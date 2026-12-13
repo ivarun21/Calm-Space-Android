@@ -3,11 +3,20 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { useAuth } from '@/providers/AuthProvider';
+import { journalStorageKey, journalStorageKeys, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
 
 type GratitudeEntry = { date: string; items: string[] };
 
 export default function Journal() {
   const router = useRouter();
+  const { session, loading: authLoading } = useAuth();
+  const userId = session?.user.id ?? null;
+  const activeUserRef = useRef(userId);
+  activeUserRef.current = userId;
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const journalWriteQueue = useRef<Promise<void>>(Promise.resolve());
+  const gratitudeSaveInFlight = useRef(false);
   const [journalText, setJournalText] = useState('');
   const [gratitudeModal, setGratitudeModal] = useState(false);
   const [gratitudeInputs, setGratitudeInputs] = useState(['', '', '']);
@@ -20,39 +29,133 @@ export default function Journal() {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [backgroundImage, setBackgroundImage] = useState<string | null>(null);
 
-  // Load journal text and gratitude entries from AsyncStorage
+  // Keep old account content out of memory while a new account's data loads.
+  // Legacy unscoped notes have no trustworthy owner. Never auto-import them.
   useEffect(() => {
-    (async () => {
-      const storedJournal = await AsyncStorage.getItem('journal_text');
-      if (storedJournal) setJournalText(storedJournal);
+    let active = true;
+    setLoadedUserId(null);
+    setJournalText('');
+    setGratitudeEntries([]);
+    setGratitudeInputs(['', '', '']);
+    setGratitudeModal(false);
+    setGratitudeSaved(false);
+    setIsDarkMode(false);
+    setBackgroundImage(null);
+    if (!userId) return () => { active = false; };
 
-      const stored = await AsyncStorage.getItem('gratitude_entries');
-      if (stored) setGratitudeEntries(JSON.parse(stored));
+    const applySaved = (rows: readonly (readonly [string, string | null])[]) => {
+      const saved = new Map(rows);
+      setJournalText(saved.get(journalStorageKey(userId, 'journal_text')) ?? '');
+      const gratitude = saved.get(journalStorageKey(userId, 'gratitude_entries'));
+      if (gratitude) {
+        try {
+          const parsed: unknown = JSON.parse(gratitude);
+          setGratitudeEntries(Array.isArray(parsed)
+            ? parsed.filter((entry): entry is GratitudeEntry =>
+                !!entry && typeof entry.date === 'string' &&
+                Array.isArray(entry.items) && entry.items.every((item: unknown) => typeof item === 'string'))
+            : []);
+        } catch {
+          setGratitudeEntries([]);
+        }
+      } else {
+        setGratitudeEntries([]);
+      }
+      setIsDarkMode(saved.get(journalStorageKey(userId, 'journal_dark_mode')) === 'true');
+      setBackgroundImage(saved.get(journalStorageKey(userId, 'journal_background')) || null);
+    };
 
-      // Load background settings
-      const storedDarkMode = await AsyncStorage.getItem('journal_dark_mode');
-      if (storedDarkMode) setIsDarkMode(JSON.parse(storedDarkMode));
+    const load = async () => {
+      try {
+        const keys = journalStorageKeys(userId);
+        const scoped = await AsyncStorage.multiGet(keys);
+        if (!active || activeUserRef.current !== userId) return;
+        applySaved(scoped);
+        setLoadedUserId(userId);
 
-      const storedBackground = await AsyncStorage.getItem('journal_background');
-      if (storedBackground) setBackgroundImage(storedBackground);
-    })();
-  }, []);
+        if (scoped.some(([, value]) => value !== null)) return;
+        const legacy = await AsyncStorage.multiGet([...LEGACY_JOURNAL_KEYS]);
+        if (!active || activeUserRef.current !== userId ||
+            !legacy.some(([, value]) => value !== null && value !== '')) return;
 
-  // Save journal text to AsyncStorage
-  const saveJournalText = async (text: string) => {
+        Alert.alert(
+          'Older journal notes found',
+          'This device has notes from an older app version without an account ID. Import only if they are yours; otherwise leave them untouched.',
+          [
+            { text: 'Not mine', style: 'cancel' },
+            {
+              text: 'Import my notes',
+              onPress: () => {
+                void (async () => {
+                  try {
+                    if (!active || activeUserRef.current !== userId) return;
+                    const current = await AsyncStorage.multiGet(keys);
+                    if (current.some(([, value]) => value !== null)) {
+                      Alert.alert('Import skipped', 'Your account already has journal data.');
+                      return;
+                    }
+                    const oldRows = await AsyncStorage.multiGet([...LEGACY_JOURNAL_KEYS]);
+                    const toImport = oldRows
+                      .filter((row): row is [string, string] => row[1] !== null)
+                      .map(([field, value]) =>
+                        [journalStorageKey(userId, field as typeof LEGACY_JOURNAL_KEYS[number]), value] as [string, string]);
+                    if (!toImport.length || !active || activeUserRef.current !== userId) return;
+                    await AsyncStorage.multiSet(toImport);
+                    await AsyncStorage.multiRemove([...LEGACY_JOURNAL_KEYS]);
+                    if (active && activeUserRef.current === userId) {
+                      applySaved(await AsyncStorage.multiGet(keys));
+                    }
+                  } catch {
+                    Alert.alert('Import failed', 'Your older journal data was not intentionally discarded. Please try again.');
+                  }
+                })();
+              },
+            },
+          ]
+        );
+      } catch {
+        if (active && activeUserRef.current === userId) {
+          setLoadedUserId(null);
+          Alert.alert('Journal unavailable', 'Unable to load your journal safely. Please reopen this page.');
+        }
+      }
+    };
+
+    void load();
+    return () => { active = false; };
+  }, [userId]);
+
+  // Serialize rapid typing writes to prevent late writes replacing newer text.
+  const saveJournalText = (text: string) => {
+    if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
     setJournalText(text);
-    await AsyncStorage.setItem('journal_text', text);
+    const key = journalStorageKey(userId, 'journal_text');
+    journalWriteQueue.current = journalWriteQueue.current
+      .catch(() => {})
+      .then(() => AsyncStorage.setItem(key, text))
+      .catch(() => Alert.alert('Save failed', 'Your journal change could not be saved on this device.'));
   };
 
-  // Save gratitude entries to AsyncStorage
   const saveGratitudeEntry = async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const newEntry: GratitudeEntry = { date: today, items: gratitudeInputs };
-    const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
-    setGratitudeEntries(updated);
-    await AsyncStorage.setItem('gratitude_entries', JSON.stringify(updated));
-    setGratitudeSaved(true);
-    setTimeout(() => setGratitudeModal(false), 1200);
+    if (!userId || loadedUserId !== userId || activeUserRef.current !== userId ||
+        gratitudeSaveInFlight.current) return;
+    gratitudeSaveInFlight.current = true;
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const newEntry: GratitudeEntry = { date: today, items: gratitudeInputs };
+      const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
+      await AsyncStorage.setItem(journalStorageKey(userId, 'gratitude_entries'), JSON.stringify(updated));
+      if (activeUserRef.current !== userId) return;
+      setGratitudeEntries(updated);
+      setGratitudeSaved(true);
+      setTimeout(() => {
+        if (activeUserRef.current === userId) setGratitudeModal(false);
+      }, 1200);
+    } catch {
+      Alert.alert('Save failed', 'Your gratitude entry could not be saved. Please try again.');
+    } finally {
+      gratitudeSaveInFlight.current = false;
+    }
   };
 
   // Export journal as text file
@@ -87,7 +190,12 @@ export default function Journal() {
   const toggleDarkMode = async () => {
     const newDarkMode = !isDarkMode;
     setIsDarkMode(newDarkMode);
-    await AsyncStorage.setItem('journal_dark_mode', JSON.stringify(newDarkMode));
+    if (!userId || loadedUserId !== userId) return;
+    try {
+      await AsyncStorage.setItem(journalStorageKey(userId, 'journal_dark_mode'), JSON.stringify(newDarkMode));
+    } catch {
+      Alert.alert('Save failed', 'Theme preference could not be saved.');
+    }
   };
 
   const selectBackgroundImage = () => {
@@ -107,7 +215,12 @@ export default function Journal() {
 
   const setCustomBackground = async (backgroundType: string | null) => {
     setBackgroundImage(backgroundType);
-    await AsyncStorage.setItem('journal_background', backgroundType || '');
+    if (!userId || loadedUserId !== userId) return;
+    try {
+      await AsyncStorage.setItem(journalStorageKey(userId, 'journal_background'), backgroundType || '');
+    } catch {
+      Alert.alert('Save failed', 'Background preference could not be saved.');
+    }
   };
 
   // Get dynamic background colors based on settings
@@ -156,6 +269,14 @@ export default function Journal() {
 
     return baseStyle;
   };
+
+  if (authLoading || !userId || loadedUserId !== userId) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Text>{authLoading || userId ? 'Loading journal...' : 'Sign in to view your journal.'}</Text>
+      </View>
+    );
+  }
 
   return (
     <View ref={viewRef} style={{ flex: 1, backgroundColor: '#f8f4e6' }}>
