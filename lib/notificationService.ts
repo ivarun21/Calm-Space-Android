@@ -71,7 +71,11 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
     }
 
     // Get push token from Expo config
+    // EAS Build is not required for local Android Studio builds.
+    // Preserve the Expo Push Service project identity separately from EAS.
+    // Legacy fallback covers already-generated native projects until refreshed.
     const projectId =
+      Constants.expoConfig?.extra?.expoPushProjectId ??
       Constants.expoConfig?.extra?.eas?.projectId ??
       Constants.easConfig?.projectId;
 

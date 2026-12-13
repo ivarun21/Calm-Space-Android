@@ -1,65 +1,48 @@
 const { verifyAndroidRelease } = require('../scripts/check-android-release.cjs');
 
-const fixture = () => ({
-  app: {
-    expo: {
-      name: 'Calm Space',
-      slug: 'calm-space',
-      owner: 'example-team',
-      android: { package: 'com.calmspace.helpdeskapp' },
-      extra: { eas: { projectId: '346bfa06-6746-4ad2-8bd2-54bfed189daa' } },
-      updates: { enabled: true, url: 'https://u.expo.dev/346bfa06-6746-4ad2-8bd2-54bfed189daa' },
-      runtimeVersion: '1.0.1',
+function fixture() {
+  return {
+    app: {
+      expo: {
+        android: { package: 'com.calmspace.helpdeskapp' },
+        updates: { enabled: false },
+        extra: { expoPushProjectId: '346bfa06-6746-4ad2-8bd2-54bfed189daa' },
+      },
     },
-  },
-  eas: {
-    cli: { appVersionSource: 'remote' },
-    build: { production: { channel: 'production', android: { buildType: 'app-bundle' } } },
-    submit: { production: { android: { track: 'internal' } } },
-  },
-  easignore: [
-    '.env',
-    '.env.*',
-    '!.env.example',
-    'google-service-account.json',
-    'service-account*.json',
-    '*.jks',
-    '*.keystore',
-    '*.p12',
-    '*.key',
-    '*.pem',
-  ].join('\n'),
-});
+    pkg: {
+      dependencies: { expo: '~55.0.28', 'expo-router': '~55.0.17' },
+    },
+  };
+}
 
-describe('Android release preflight configuration', () => {
-  it('accepts internally consistent, secret-excluding AAB configuration', () => {
+describe('local Android Studio release preflight', () => {
+  it('accepts a correct offline Gradle configuration', () => {
     expect(verifyAndroidRelease(fixture()).errors).toEqual([]);
   });
 
-  it('blocks a mismatched Expo Update project ID', () => {
+  it('blocks accidental changes to the Google Play application ID', () => {
     const config = fixture();
-    config.app.expo.updates.url = 'https://u.expo.dev/766744c8-deca-4ae4-b33e-04085a5d31b2';
-    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('does not match');
+    config.app.expo.android.package = 'com.other.app';
+    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('applicationId');
   });
 
-  it('blocks APK builds or a Gradle override that produces the wrong artifact', () => {
+  it('blocks re-enabling cloud OTA updates accidentally', () => {
     const config = fixture();
-    config.eas.build.production.android.buildType = 'apk';
-    config.eas.build.production.android.gradleCommand = ':app:assembleRelease';
-    const errors = verifyAndroidRelease(config).errors.join(' ');
-    expect(errors).toContain('AAB');
-    expect(errors).toContain('gradleCommand');
+    config.app.expo.updates.enabled = true;
+    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('Remote Expo Updates');
   });
 
-  it('blocks missing credential exclusions from EAS uploads', () => {
+  it('blocks removal of Expo SDK or Router required by the current app', () => {
     const config = fixture();
-    config.easignore = config.easignore.replace('*.jks\n', '');
-    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('*.jks');
+    delete config.pkg.dependencies['expo-router'];
+    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('Expo SDK and Expo Router');
   });
 
-  it('refuses an unexpected Android package identifier', () => {
+  it('warns about an invalid push project ID without blocking a local build', () => {
     const config = fixture();
-    config.app.expo.android.package = 'com.example.other';
-    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('Android package');
+    config.app.expo.extra.expoPushProjectId = 'not-a-uuid';
+    const result = verifyAndroidRelease(config);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join(' ')).toContain('Push Service');
   });
 });

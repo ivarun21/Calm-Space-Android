@@ -21,9 +21,10 @@
     "lint": "expo lint",
     "test": "jest",
     "git:quick": "node scripts/git-quick-update.js",
-    "build:android": "npm run check:android && npx eas-cli build --platform android --profile production",
-    "submit:android": "npm run check:android && npx eas-cli submit --platform android --profile production --latest",
-    "check:android": "node scripts/check-android-release.cjs"
+    "build:android": "npm run check:android && node scripts/build-android-local.cjs aab",
+    "check:android": "node scripts/check-android-release.cjs",
+    "android:prebuild": "expo prebuild --platform android",
+    "build:apk": "npm run check:android && node scripts/build-android-local.cjs apk"
   },
   "dependencies": {
     "@expo/metro-runtime": "~55.0.12",

@@ -72,11 +72,43 @@ To start the Expo development server:
 npx expo start --dev-client
 ```
 
-### Production Build
-To generate a production-ready Android App Bundle (.aab):
-```bash
-npm run build:android
-```
+### Android Studio builds (no EAS login or cloud build required)
+
+Expo SDK and Expo Router remain installed because this React Native app uses
+their navigation, native modules and Android project generation. **EAS Build,
+EAS Submit and over-the-air Expo Updates are not used.** App changes ship in
+your next APK/AAB.
+
+1. If the local `android/` folder does not exist, generate it from the
+   project root with `npm run android:prebuild`. Do **not** run
+   `expo prebuild --clean` on an existing modified Android Studio project:
+   that can delete manual native changes.
+2. Open the **android/** folder in Android Studio, sync Gradle and select the
+   appropriate Android build variant.
+3. For Google Play, configure your **existing Play upload signing key** in
+   the native release configuration. Keep keystore files and passwords
+   outside Git. The default generated debug signing key is **not** suitable
+   for a Play Store upload.
+4. In Android Studio, use **Build > Generate Signed Bundle / APK** and choose
+   **Android App Bundle** for Play, or **APK** for local distribution.
+5. Optional local Gradle tasks from the project root (release signing must
+   already be configured in `android/`):
+   ```bash
+   npm run build:android
+   npm run build:apk
+   ```
+   These use your local Gradle wrapper, not EAS. Preflight:
+   `npm run check:android`.
+
+On a machine where `android/` already exists, review and carefully sync
+app-config changes into native files before the next release; regenerating
+native code may overwrite custom Android Studio edits.
+
+**Push notifications:** This app still uses the **Expo Push Service**, which
+needs an Expo Push project ID (`expo.extra.expoPushProjectId`). That public
+identifier is retained from the existing configuration and its ownership must
+be validated before relying on production push delivery. It is unrelated to
+EAS building/signing. No Expo account login is needed to compile locally.
 
 ---
 

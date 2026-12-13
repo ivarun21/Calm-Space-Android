@@ -8,7 +8,7 @@ jest.mock('expo-constants', () => ({
   default: {
     appOwnership: 'standalone',
     executionEnvironment: 'standalone',
-    expoConfig: { extra: { eas: { projectId: 'test-project' } } },
+    expoConfig: { extra: { expoPushProjectId: 'test-project' } },
   },
 }));
 jest.mock('react-native', () => ({
@@ -53,6 +53,11 @@ describe('push token registration', () => {
     expect(await registerForPushNotificationsAsync('user-one')).toBe('ExpoPushToken[test-token]');
     expect(channel.mock.invocationCallOrder[0]).toBeLessThan(getPermissions.mock.invocationCallOrder[0]);
     expect(getPermissions.mock.invocationCallOrder[0]).toBeLessThan(getToken.mock.invocationCallOrder[0]);
+  });
+
+  it('passes the explicit Expo Push project ID without requiring an EAS build', async () => {
+    await registerForPushNotificationsAsync('user-one');
+    expect(getToken).toHaveBeenCalledWith({ projectId: 'test-project' });
   });
 
   it('does not report a token as registered when database persistence fails', async () => {

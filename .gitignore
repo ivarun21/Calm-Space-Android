@@ -75,4 +75,3 @@ supabase/.temp/
 
 # Generated artifacts and build logs
 .artifacts/
-eas-build-log.txt
