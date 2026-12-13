@@ -30,9 +30,9 @@ React Native Reanimated 4.
 
 ## Section C — Home animations and rendering performance
 
-- [ ] Reduce the 14 continuously repeating background bubbles if needed.
-- [ ] Cancel or pause animations on screen blur/unmount and low-motion settings.
-- [ ] Prefer UI-thread transforms/opacity over costly layout animations.
+- [x] Reduce continuously animated background bubbles from 14 to 8 deterministic instances.
+- [x] Cancel animated loops on screen blur/unmount; omit motion for reduced-motion users.
+- [x] Keep ambient bubble motion on Reanimated UI-thread transform values, with memoized bubble children.
 - [ ] Avoid unnecessary rerenders in the Student and Expert home dashboards.
 
 ## Section D — Modals and micro-interactions
@@ -84,3 +84,7 @@ no dependency upgrade and no forced audit fixes.
   use React Native's `animationType="slide"`; they need interaction review.
 * Backend credentials are unavailable locally; do not claim end-to-end
   functionality from TypeScript compilation alone.
+
+## Section C implementation note
+
+The Student and Expert home screens both use `AnimatedBackground`. Its ambient bubble count is now 8 (previously 14), with fixed positions/timings. `useFocusEffect` mounts moving bubbles only while the route is focused, and `cancelAnimation` cleans up their infinite loops. `useReducedMotion` disables ambient motion when the system setting was active at app startup. Visual smoothness and device performance still require Android testing; these source changes do not prove measured FPS improvements.
