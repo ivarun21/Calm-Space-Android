@@ -37,10 +37,13 @@ React Native Reanimated 4.
 
 ## Section D — Modals and micro-interactions
 
-- [ ] Standardize Toolkit, Mood Check-In, and permission modal entrances.
-- [ ] Audit overlays, Android back press, keyboard, and tapping outside.
+- [x] Use subtle fade (or no motion when requested) for Toolkit and Mood Check-In modals.
+- [ ] Review Permission Rationale and remaining modal entrances.
+- [x] Use dedicated backdrop close targets for Toolkit and Mood Check-In; keep native back close.
+- [ ] Check keyboard and small-screen behavior on Android.
 - [ ] Keep animations subtle; never animate sensitive content distractingly.
-- [ ] Ensure all modal actions actually work and handle failure safely.
+- [x] Use absolute Student toolkit URLs and guard rapid repeated toolkit navigation.
+- [ ] Test toolkit opens and mood submission in Android; audit remaining modal actions.
 
 ## Section E — Chat, lists and toolkit screens
 

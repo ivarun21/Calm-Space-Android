@@ -1,7 +1,8 @@
-import React from 'react';
-import { Modal, View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Modal, View, Text, TouchableOpacity, Image, StyleSheet, Pressable } from 'react-native';
 import { Colors } from '@/constants/Colors';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
+import { useReducedMotion } from 'react-native-reanimated';
 
 interface ToolkitModalProps {
   visible: boolean;
@@ -11,18 +12,39 @@ interface ToolkitModalProps {
 
 export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalProps) => {
   const router = useRouter();
+  const reducedMotion = useReducedMotion();
+  const navigationInProgress = useRef(false);
 
+  useEffect(() => {
+    if (visible) navigationInProgress.current = false;
+  }, [visible]);
+
+  // Absolute URLs remain valid after reorganizing Expo Router route groups.
   const toolkitItems = [
-    { name: 'Grounding', icon: require('@/assets/images/grounding.png'), route: `./toolkit-grounding` },
-    { name: 'Breathing', icon: require('@/assets/images/breathing.png'), route: `./toolkit-breathing` },
-    { name: 'Mandala', icon: require('@/assets/images/mandala.png'), route: `./mandala-editor` },
-    { name: 'Movement', icon: require('@/assets/images/movement.png'), route: `./toolkit-movement` },
-    { name: 'Focus', icon: require('@/assets/images/focus.png'), route: `./toolkit-focus` },
+    { name: 'Grounding', icon: require('@/assets/images/grounding.png'), route: '/student/toolkit-grounding' },
+    { name: 'Breathing', icon: require('@/assets/images/breathing.png'), route: '/student/toolkit-breathing' },
+    { name: 'Mandala', icon: require('@/assets/images/mandala.png'), route: '/student/mandala-editor' },
+    { name: 'Movement', icon: require('@/assets/images/movement.png'), route: '/student/toolkit-movement' },
+    { name: 'Focus', icon: require('@/assets/images/focus.png'), route: '/student/toolkit-focus' },
   ];
 
+  const openToolkit = (route: string) => {
+    if (navigationInProgress.current) return;
+    navigationInProgress.current = true;
+    onClose();
+    const href = registration ? `${route}?registration=${encodeURIComponent(registration)}` : route;
+    router.push(href as Href);
+  };
+
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
+        <Pressable
+          style={StyleSheet.absoluteFillObject}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close self-help toolkit"
+        />
         <View style={styles.container}>
           <View style={styles.header}>
             <Text style={styles.title}>Self-help Toolkit</Text>
@@ -32,14 +54,13 @@ export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalPro
           </View>
 
           <View style={styles.grid}>
-            {toolkitItems.map((item, idx) => (
+            {toolkitItems.map((item) => (
               <TouchableOpacity
-                key={idx}
+                key={item.route}
                 style={styles.item}
-                onPress={() => {
-                  onClose();
-                  router.push(`${item.route}?registration=${registration}` as any);
-                }}
+                onPress={() => openToolkit(item.route)}
+                accessibilityRole="button"
+                accessibilityLabel={item.name}
               >
                 <Image source={item.icon} style={styles.icon} />
                 <Text style={styles.itemText}>{item.name}</Text>
