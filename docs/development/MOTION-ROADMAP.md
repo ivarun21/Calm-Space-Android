@@ -57,7 +57,8 @@ React Native Reanimated 4.
 - [x] Guard four schedule write actions per role against simultaneous taps; preserve local-date formatting.
 - [ ] Audit schedule fetch lifecycle and loading states on Android.
 - [x] Focus, Movement and Gratitude countdowns pause on screen blur; Focus warning pulse no longer restarts every second.
-- [ ] Audit Breathing audio/animation lifecycle and Grounding screens for cleanup bugs.
+- [x] Shift Breathing ball movements to native-driven transforms and pause audio/animation on route blur.
+- [ ] Audit Grounding screens and additional audio edge cases on Android.
 - [ ] Test navigation when rapidly switching screens and returning back.
 
 ## Section F — Functional regression checklist
@@ -111,3 +112,7 @@ Peer and Expert calendars now lock all four confirmed slot mutations (add custom
 ## Section E — Toolkit timer behavior
 
 Focus Scanner, Shake It Out, and Three-Minute Gratitude keep their remaining countdown state when navigating away, pause timers during route blur, and resume when focused. Focus's final-seconds pulse now runs continuously during the warning phase instead of restarting after every second. More complex Breathing animations and audio handling still need review. Timers intentionally pause rather than count elapsed background time; Android lifecycle needs a device check.
+
+## Section E — Breathing animation and audio lifecycle
+
+Box guide scaling and triangle/star ball movements now use native-driven transforms. Exercise animation/timers stop on route blur and resume when focused. Removed delayed start/stop callbacks that could restart after leaving the screen. Soundtracks are paused when leaving the route or app becomes inactive; `useAudioPlayer` manages the player lifecycle. This has not yet been runtime-tested on Android. Confirm smoothness, resume behavior, audio playback, and background handling during smoke testing.

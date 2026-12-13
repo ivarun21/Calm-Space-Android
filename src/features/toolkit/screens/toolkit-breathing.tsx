@@ -1,19 +1,21 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, AppState, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 // Box Breathing Visual Guide component (imported from home page)
-function BoxBreathingGuide({ duration = 4000 }) {
-  const size = React.useRef(new Animated.Value(100)).current;
+function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: number; isActive?: boolean }) {
+  // Scale a fixed-size square instead of animating width/height on the JS thread.
+  const scale = React.useRef(new Animated.Value(1)).current;
   const [phase, setPhase] = useState('Inhale');
   const [count, setCount] = useState(0);
   const animationRef = React.useRef<Animated.CompositeAnimation | null>(null);
 
   React.useEffect(() => {
+    if (!isActive) return;
     let isMounted = true;
-    let phases = ['Inhale', 'Hold', 'Exhale', 'Hold'];
+    const phases = ['Inhale', 'Hold', 'Exhale', 'Hold'];
     let i = 0;
     let phaseTimeout: ReturnType<typeof setTimeout>;
 
@@ -28,10 +30,10 @@ function BoxBreathingGuide({ duration = 4000 }) {
       }
 
       if (phases[i % 4] === 'Inhale') {
-        animationRef.current = Animated.timing(size, {
-          toValue: 180,
+        animationRef.current = Animated.timing(scale, {
+          toValue: 1.8,
           duration: duration,
-          useNativeDriver: false,
+          useNativeDriver: true,
           easing: Easing.inOut(Easing.ease)
         });
 
@@ -43,10 +45,10 @@ function BoxBreathingGuide({ duration = 4000 }) {
           }
         });
       } else if (phases[i % 4] === 'Exhale') {
-        animationRef.current = Animated.timing(size, {
-          toValue: 100,
+        animationRef.current = Animated.timing(scale, {
+          toValue: 1,
           duration: duration,
-          useNativeDriver: false,
+          useNativeDriver: true,
           easing: Easing.inOut(Easing.ease)
         });
 
@@ -88,11 +90,11 @@ function BoxBreathingGuide({ duration = 4000 }) {
         clearTimeout(phaseTimeout);
       }
     };
-  }, [duration, size]);
+  }, [duration, scale, isActive]);
 
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Animated.View style={{ width: size, height: size, borderRadius: 20, borderWidth: 4, borderColor: '#3498db', backgroundColor: '#e8f4fd', justifyContent: 'center', alignItems: 'center' }}>
+      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 20, borderWidth: 4, borderColor: '#3498db', backgroundColor: '#e8f4fd', justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: '#2c3e50', fontSize: 22, fontWeight: 'bold' }}>{phase}</Text>
       </Animated.View>
       <Text style={{ color: '#2c3e50', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
@@ -117,6 +119,30 @@ function BreathPacerWithAudio() {
   const status = useAudioPlayerStatus(player);
   const audioLoadingRef = React.useRef(false);
 
+  // Pause the selected soundtrack on route blur and app background.
+  const pausePlayback = useCallback(() => {
+    try {
+      player.pause();
+    } catch (error) {
+      console.warn('Unable to pause breathing audio:', error);
+    }
+    setIsPlaying(false);
+    setCurrentTrack(null);
+  }, [player]);
+
+  useFocusEffect(
+    useCallback(() => () => {
+      pausePlayback();
+    }, [pausePlayback])
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') pausePlayback();
+    });
+    return () => subscription.remove();
+  }, [pausePlayback]);
+
   const pickAudio = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: 'audio/*' });
@@ -131,38 +157,26 @@ function BreathPacerWithAudio() {
     }
   };
 
-  const startAudio = async (idx: number) => {
+  const startAudio = (idx: number) => {
+    if (audioLoadingRef.current || !audioFiles[idx]) return;
+    audioLoadingRef.current = true;
     try {
-      // Prevent multiple simultaneous loading attempts
-      if (audioLoadingRef.current) return;
-      audioLoadingRef.current = true;
-
-      if (currentTrack !== null && isPlaying) {
-        await player.pause();
-      }
-
-      await player.replace(audioFiles[idx].uri);
-      await player.play();
-
+      // SDK 55 player methods are synchronous; do not schedule playback after blur.
+      player.pause();
+      player.replace(audioFiles[idx].uri);
+      player.play();
       setCurrentTrack(idx);
       setIsPlaying(true);
-    } catch (e) {
-      console.warn('Error playing audio:', e);
-      setIsPlaying(false);
-      setCurrentTrack(null);
+    } catch (error) {
+      console.warn('Error playing audio:', error);
+      pausePlayback();
     } finally {
       audioLoadingRef.current = false;
     }
   };
 
-  const stopAudio = async () => {
-    try {
-      await player.pause();
-      setIsPlaying(false);
-      setCurrentTrack(null);
-    } catch (e) {
-      console.warn('Error stopping audio:', e);
-    }
+  const stopAudio = () => {
+    pausePlayback();
   };
 
   React.useEffect(() => {
@@ -274,6 +288,13 @@ export default function ToolkitBreathing() {
   const [activeExercise, setActiveExercise] = useState<string | null>(null);
   const [phase, setPhase] = useState('Inhale');
   const [isRunning, setIsRunning] = useState(false);
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+
+  useFocusEffect(useCallback(() => {
+    setIsScreenFocused(true);
+    return () => setIsScreenFocused(false);
+  }, []));
+
   const size = useRef(new Animated.Value(100)).current;
   const ballX = useRef(new Animated.Value(0)).current;
   const ballY = useRef(new Animated.Value(0)).current;
@@ -317,7 +338,7 @@ export default function ToolkitBreathing() {
     let animationTimeout: ReturnType<typeof setTimeout>;
     let currentAnimation: Animated.CompositeAnimation | null = null;
 
-    if (isRunning && activeExercise) {
+    if (isRunning && activeExercise && isScreenFocused) {
       const exercise = breathingExercises.find(ex => ex.id === activeExercise);
       if (!exercise) return;
 
@@ -362,13 +383,13 @@ export default function ToolkitBreathing() {
             Animated.timing(ballX, {
               toValue: targetX,
               duration: currentPhase.duration,
-              useNativeDriver: false,
+              useNativeDriver: true,
               easing: Easing.inOut(Easing.ease)
             }),
             Animated.timing(ballY, {
               toValue: targetY,
               duration: currentPhase.duration,
-              useNativeDriver: false,
+              useNativeDriver: true,
               easing: Easing.inOut(Easing.ease)
             })
           ]);
@@ -427,13 +448,13 @@ export default function ToolkitBreathing() {
             Animated.timing(ballX, {
               toValue: targetPoint.x,
               duration: movementDuration,
-              useNativeDriver: false,
+              useNativeDriver: true,
               easing: Easing.inOut(Easing.ease)
             }),
             Animated.timing(ballY, {
               toValue: targetPoint.y,
               duration: movementDuration,
-              useNativeDriver: false,
+              useNativeDriver: true,
               easing: Easing.inOut(Easing.ease)
             })
           ]);
@@ -482,46 +503,25 @@ export default function ToolkitBreathing() {
         clearTimeout(animationTimeout);
       }
     };
-  }, [isRunning, activeExercise, size, ballX, ballY]);  const startExercise = (exerciseId: string) => {
-    try {
-      // Don't allow starting a new exercise if one is already running
-      if (isRunning) {
-        stopExercise(); // Stop the current exercise first
-      }
+  }, [isRunning, activeExercise, isScreenFocused, size, ballX, ballY]);
 
-      // Reset all animation values to initial state
-      size.setValue(100);
-      ballX.setValue(-60);
-      ballY.setValue(40);
-
-      // Delay starting to ensure animations are reset
-      setTimeout(() => {
-        setActiveExercise(exerciseId);
-        setIsRunning(true);
-      }, 50);
-    } catch (error) {
-      console.warn('Error starting breathing exercise:', error);
-      setIsRunning(false);
-      setActiveExercise(null);
-    }
+  const startExercise = (exerciseId: string) => {
+    if (isRunning) return;
+    // No delayed writes that could reactivate this screen after navigating away.
+    size.setValue(100);
+    ballX.setValue(-60);
+    ballY.setValue(40);
+    setActiveExercise(exerciseId);
+    setIsRunning(true);
   };
 
   const stopExercise = () => {
-    try {
-      // First update state to prevent new animations from starting
-      setIsRunning(false);
-      setActiveExercise(null);
-
-      // Then reset values
-      setTimeout(() => {
-        setPhase('Ready');
-        size.setValue(100);
-        ballX.setValue(-60);
-        ballY.setValue(40);
-      }, 50);
-    } catch (error) {
-      console.warn('Error stopping breathing exercise:', error);
-    }
+    setIsRunning(false);
+    setActiveExercise(null);
+    setPhase('Ready');
+    size.setValue(100);
+    ballX.setValue(-60);
+    ballY.setValue(40);
   };
 
   return (
@@ -552,7 +552,7 @@ export default function ToolkitBreathing() {
                 {/* Box Breathing Guide */}
                 <View style={styles.breathingComponentCard}>
                   <Text style={styles.componentTitle}>Box Breathing Guide</Text>
-                  <BoxBreathingGuide />
+                  <BoxBreathingGuide isActive={isScreenFocused} />
                 </View>
 
                 {/* Breath Pacer with Audio */}
