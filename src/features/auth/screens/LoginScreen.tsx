@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
@@ -18,6 +18,9 @@ export default function FrontPage() {
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const [isForgotPasswordLoading, setIsForgotPasswordLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  // Synchronous guards prevent duplicate auth requests before React rerenders.
+  const loginRequestInFlight = useRef(false);
+  const passwordResetInFlight = useRef(false);
   const { session, loading } = useAuth();
 
   const isCaptchaAuthError = (error: { message?: string } | null | undefined) => {
@@ -68,11 +71,13 @@ export default function FrontPage() {
   };
 
   const handleForgotPassword = async () => {
+  if (passwordResetInFlight.current || loginRequestInFlight.current) return;
   if (!loginInput.trim()) {
     Toast.show({ type: 'error', text1: 'Enter your email or registration number first' });
     return;
   }
 
+  passwordResetInFlight.current = true;
   setIsForgotPasswordLoading(true);
   try {
     // If user typed registration number → convert to email first (same logic you already have)
@@ -122,6 +127,7 @@ export default function FrontPage() {
       text2: 'Please check your internet connection' 
     });
   } finally {
+    passwordResetInFlight.current = false;
     setIsForgotPasswordLoading(false);
   }
 };
@@ -186,6 +192,12 @@ useEffect(() => {
 }, [session?.user?.id, loading]);
 
   async function signInWithEmail() {
+    if (loginRequestInFlight.current || passwordResetInFlight.current) return;
+    if (!loginInput.trim() || !password) {
+      Toast.show({ type: 'error', text1: 'Enter your email or registration number and password' });
+      return;
+    }
+    loginRequestInFlight.current = true;
     setIsLoading(true);
     
     try {
@@ -264,6 +276,9 @@ useEffect(() => {
         visibilityTime: 2000 
       });
       setIsLoading(false);
+    } finally {
+      loginRequestInFlight.current = false;
+      setIsLoading(false);
     }
   }
 
@@ -310,7 +325,7 @@ useEffect(() => {
         </TouchableOpacity>
       </View>
 
-      <Modal visible={loginModalVisible} animationType="slide" transparent={true} onRequestClose={() => setLoginModalVisible(false)}>
+      <Modal visible={loginModalVisible} animationType="slide" transparent={true} onRequestClose={() => { if (!isLoading && !isForgotPasswordLoading) setLoginModalVisible(false); }}>
         <View style={styles.modalBackground}>
           <View style={styles.modalContainer}>
             <Text style={styles.modalTitle}>Login</Text>
@@ -328,8 +343,8 @@ useEffect(() => {
 
             <TouchableOpacity 
               onPress={handleForgotPassword} 
-              style={{ alignSelf: 'flex-end', marginBottom: 20, marginTop: -10, opacity: isForgotPasswordLoading ? 0.5 : 1 }}
-              disabled={isForgotPasswordLoading}
+              style={{ alignSelf: 'flex-end', marginBottom: 20, marginTop: -10, opacity: isForgotPasswordLoading || isLoading ? 0.5 : 1 }}
+              disabled={isForgotPasswordLoading || isLoading}
             >
               <Text style={{ color: '#4F21A2', fontSize: 15, fontWeight: '600', fontFamily: 'Tinos', textDecorationLine: 'underline' }}>
                 {isForgotPasswordLoading ? 'Sending...' : 'Forgot Password?'}
@@ -337,10 +352,11 @@ useEffect(() => {
             </TouchableOpacity>
 
             <View style={styles.modalButtonsRow}>
-              <TouchableOpacity style={styles.cancelButton} onPress={() => { setLoginModalVisible(false); setLoginInput(''); setPassword(''); }}>
+              <TouchableOpacity style={[styles.cancelButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.5 }]} disabled={isLoading || isForgotPasswordLoading} onPress={() => { setLoginModalVisible(false); setLoginInput(''); setPassword(''); }}>
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.confirmButton} onPress={() => { signInWithEmail(); }}>
+              <TouchableOpacity style={[styles.confirmButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading || isForgotPasswordLoading} accessibilityState={{ disabled: isLoading || isForgotPasswordLoading, busy: isLoading }}>
+                {isLoading && <ActivityIndicator size="small" color="#ffffff" style={{ marginBottom: 4 }} />}
                 <Text style={styles.confirmButtonText}>{isLoading ? 'Logging in...' : 'Login'}</Text>
               </TouchableOpacity>
             </View>

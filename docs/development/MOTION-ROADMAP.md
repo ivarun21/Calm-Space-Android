@@ -19,9 +19,11 @@ React Native Reanimated 4.
 
 ## Section B — Button response and duplicate-action prevention
 
-- [ ] Audit press handlers on login, registration, messages, booking, and SOS.
-- [ ] Disable repeated submissions while an async operation is pending.
-- [ ] Give disabled/loading/success/error feedback without changing semantics.
+- [x] Audit login and registration press handlers; other flows remain pending.
+- [x] Guard concurrent login, password reset and registration requests.
+- [x] Disable relevant auth controls while pending; show login spinner and registration status.
+- [ ] Audit chat, booking and SOS press handlers for duplicate actions.
+- [ ] Standardize async loading/success/error feedback across remaining screens.
 - [ ] Preserve immediate access to emergency features: do not add delay.
 
 ## Section C — Home animations and rendering performance

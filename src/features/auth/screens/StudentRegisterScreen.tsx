@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Colors } from '@/constants/Colors';
@@ -25,6 +25,7 @@ export default function StudentRegister() {
   const [courseModalVisible, setCourseModalVisible] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [lastAttemptTime, setLastAttemptTime] = useState<number>(0);
+  const registrationRequestInFlight = useRef(false);
 
   const isCaptchaAuthError = (message?: string) => {
     const text = (message || '').toLowerCase();
@@ -223,6 +224,7 @@ export default function StudentRegister() {
   };
 
   async function signUpWithEmail() {
+    if (registrationRequestInFlight.current) return;
     // Check if enough time has passed since last attempt (60 seconds cooldown)
     const now = Date.now();
     const timeSinceLastAttempt = now - lastAttemptTime;
@@ -248,8 +250,9 @@ export default function StudentRegister() {
       password
     });
 
-    if (!isValidated) return;
+    if (!isValidated || registrationRequestInFlight.current) return;
 
+    registrationRequestInFlight.current = true;
     setLoading(true);
     setLastAttemptTime(now);
 
@@ -335,6 +338,7 @@ export default function StudentRegister() {
       logger.error('Registration logic exception', err);
       Alert.alert("Error", "An unexpected error occurred. Please check your connection.");
     } finally {
+      registrationRequestInFlight.current = false;
       setLoading(false);
     }
   }
@@ -529,7 +533,7 @@ export default function StudentRegister() {
                     style={styles.input}
                     value={password}
                     onChangeText={setPassword}
-                    placeholder="Create a password (min 6 characters)"
+                    placeholder="Create a password (min 8 characters)"
                     placeholderTextColor="#a8a8a8"
                     secureTextEntry={!passwordVisible}
                   />
@@ -549,7 +553,7 @@ export default function StudentRegister() {
                 disabled={loading}                        // ← disable button while loading
               >
                 <Text style={styles.registerButtonText}>
-                  {loading ? 'Registering...' : 'Register'}
+                  {loading ? 'Creating account...' : 'Register'}
                 </Text>
               </TouchableOpacity>
             </View>
