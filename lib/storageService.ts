@@ -1,6 +1,34 @@
 import { supabase } from './supabase';
 import { logger } from './logger';
 
+// Only remove files hosted in this app's own Supabase Storage bucket.
+// Never derive a deletion path from an arbitrary external URL.
+function ownedStoragePath(url: string, bucket: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+
+  const projectUrl = new URL(supabase.supabaseUrl);
+  if (parsed.origin !== projectUrl.origin) return null;
+
+  for (const access of ['public', 'sign']) {
+    const prefix = `/storage/v1/object/${access}/${bucket}/`;
+    if (parsed.pathname.startsWith(prefix)) {
+      try {
+        const path = decodeURIComponent(parsed.pathname.slice(prefix.length));
+        if (!path || path.split('/').some(part => !part || part === '.' || part === '..')) return null;
+        return path;
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Service to handle Supabase Storage operations
  */
@@ -11,28 +39,20 @@ export const storageService = {
    * @param bucket Bucket name
    */
   async deleteFilesByUrls(urls: (string | null)[], bucket: string = 'media') {
-    const validUrls = urls.filter((url): url is string => !!url && url.includes(bucket));
-    if (validUrls.length === 0) return;
-
-    logger.info(`Attempting to clean up ${validUrls.length} files from storage bucket: ${bucket}`);
-
+    const validUrls = urls.filter((url): url is string =>
+      typeof url === 'string' && url.includes('/storage/v1/object/')
+    );
     for (const url of validUrls) {
-      try {
-        // Extract path from public URL
-        // Example URL: https://.../storage/v1/object/public/media/community/filename.jpg
-        // Path needed: community/filename.jpg
-        const pathMatch = url.match(new RegExp(`${bucket}/(.+)`));
-        if (pathMatch && pathMatch[1]) {
-          const path = pathMatch[1];
-          const { error } = await supabase.storage.from(bucket).remove([path]);
-          if (error) {
-            logger.warn(`Failed to delete storage file: ${path}`, error);
-          } else {
-            logger.debug(`Deleted storage file: ${path}`);
-          }
-        }
-      } catch (err) {
-        logger.error('Error extracting path from storage URL', err);
+      const path = ownedStoragePath(url, bucket);
+      if (!path) {
+        // Do not claim account-data cleanup succeeded if an owned media URL
+        // cannot be safely resolved. Leave the account for a retry.
+        throw new Error('Unable to verify an owned storage object');
+      }
+      const { error } = await supabase.storage.from(bucket).remove([path]);
+      if (error) {
+        logger.warn('Failed to remove owned storage object');
+        throw new Error('Account media cleanup failed');
       }
     }
   },
@@ -42,7 +62,7 @@ export const storageService = {
    */
   async cleanupUserStorage(userId: string) {
     try {
-      logger.info(`Searching for storage files to clean up for user: ${userId}`);
+      logger.info('Checking account-owned storage before deletion');
 
       // 1. Find community post media (Using profile_id/UUID)
       const { data: posts, error: postsError } = await supabase
@@ -51,7 +71,7 @@ export const storageService = {
         .eq('profile_id', userId);
 
       if (postsError) {
-        logger.error('Error fetching posts for cleanup', postsError);
+        throw new Error('Unable to verify community media for account deletion');
       } else if (posts && posts.length > 0) {
         const urls = posts.map(p => p.media_url);
         await this.deleteFilesByUrls(urls, 'media');
@@ -66,7 +86,7 @@ export const storageService = {
         .maybeSingle();
 
       if (profileError) {
-          logger.error('Error fetching profile for legacy cleanup', profileError);
+          throw new Error('Unable to verify account media ownership');
       } else if (profile?.registration_number) {
         const { data: legacyPosts, error: legacyPostsError } = await supabase
           .from('community_post')
@@ -74,7 +94,7 @@ export const storageService = {
           .eq('user_id', profile.registration_number.toString());
 
         if (legacyPostsError) {
-            logger.error('Error fetching legacy posts for cleanup', legacyPostsError);
+            throw new Error('Unable to verify legacy community media');
         } else if (legacyPosts && legacyPosts.length > 0) {
           const urls = legacyPosts.map(p => p.media_url);
           await this.deleteFilesByUrls(urls, 'media');
@@ -82,7 +102,8 @@ export const storageService = {
       }
 
     } catch (error) {
-      logger.error('Storage cleanup failed', error);
+      logger.warn('Account storage cleanup did not finish');
+      throw error;
     }
   }
 };

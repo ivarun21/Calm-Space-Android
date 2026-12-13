@@ -127,11 +127,13 @@ export const useDeleteAccount = () => {
       await storageService.cleanupUserStorage(userId);
 
       // Existing database cascade/RLS behavior still needs live verification.
-      const { error: profileError } = await supabase
+      const { data: deletedProfile, error: profileError } = await supabase
         .from("profiles")
         .delete()
-        .eq("id", userId);
-      if (profileError) {
+        .eq("id", userId)
+        .select("id")
+        .maybeSingle();
+      if (profileError || deletedProfile?.id !== userId) {
         logger.error('Failed to delete profile record');
         throw new Error('Profile deletion failed');
       }
