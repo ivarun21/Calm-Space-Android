@@ -704,7 +704,7 @@ export default function MessagesPage() {
           <Text style={styles.headerTitle}>My Conversations</Text>
           <Text style={styles.headerSubtitle}>Private chats with {profile?.name}</Text>
         </View>
-        <View style={styles.headerSpacer} />
+        <View style={{ width: 40 }} />
       </View>
 
       {/* Search Box */}
