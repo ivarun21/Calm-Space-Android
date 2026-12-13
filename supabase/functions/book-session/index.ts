@@ -2,24 +2,36 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/
+const REQUIRED_STRINGS = [
+  'expertId', 'slotId', 'expertRegistrationNumber', 'expertName',
+  'date', 'time', 'idempotencyKey',
+] as const
 
 const json = (body: Record<string, unknown>, status: number) => new Response(JSON.stringify(body), {
   status,
   headers: { 'Content-Type': 'application/json' },
 })
 
+const validDate = (value: string) => {
+  if (!DATE_PATTERN.test(value)) return false
+  const date = new Date(value + 'T00:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
 serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405)
 
-  const supabase = createClient(
-    Deno.env.get('SUPABASE_URL') ?? '',
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-  )
+  const url = Deno.env.get('SUPABASE_URL')
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!url || !serviceRoleKey) return json({ error: 'SERVICE_UNAVAILABLE' }, 503)
+
+  const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1]
+  if (!token) return json({ error: 'UNAUTHORIZED' }, 401)
 
   try {
-    const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
-    if (!token) return json({ error: 'UNAUTHORIZED' }, 401)
-
+    const supabase = createClient(url, serviceRoleKey)
     const { data: authData, error: authError } = await supabase.auth.getUser(token)
     if (authError || !authData.user) return json({ error: 'UNAUTHORIZED' }, 401)
 
@@ -31,17 +43,37 @@ serve(async (req) => {
 
     if (profileError || profile?.type !== 'STUDENT') return json({ error: 'PERMISSION_DENIED' }, 403)
 
-    const body = await req.json()
-    const requiredStrings = ['expertId', 'slotId', 'expertRegistrationNumber', 'expertName', 'date', 'time', 'idempotencyKey']
-    if (requiredStrings.some((field) => typeof body[field] !== 'string' || body[field].length === 0)) {
+    let payload: unknown
+    try {
+      payload = await req.json()
+    } catch {
       return json({ error: 'INVALID_REQUEST' }, 400)
     }
-    if (!UUID_PATTERN.test(body.expertId) || !UUID_PATTERN.test(body.idempotencyKey)) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return json({ error: 'INVALID_REQUEST' }, 400)
+    }
+    const body = payload as Record<string, unknown>
+
+    if (REQUIRED_STRINGS.some((field) =>
+      typeof body[field] !== 'string' ||
+      !(body[field] as string).trim() ||
+      (body[field] as string).length > 256
+    )) {
+      return json({ error: 'INVALID_REQUEST' }, 400)
+    }
+    if (!UUID_PATTERN.test(body.expertId as string) ||
+        !UUID_PATTERN.test(body.idempotencyKey as string) ||
+        !validDate(body.date as string) ||
+        !TIME_PATTERN.test(body.time as string)) {
       return json({ error: 'INVALID_REQUEST' }, 400)
     }
     if (body.type !== 'EXPERT' && body.type !== 'PEER') return json({ error: 'INVALID_REQUEST' }, 400)
-    if (body.mode !== null && body.mode !== 'online' && body.mode !== 'offline') return json({ error: 'INVALID_REQUEST' }, 400)
+    if (body.mode !== null && body.mode !== 'online' && body.mode !== 'offline') {
+      return json({ error: 'INVALID_REQUEST' }, 400)
+    }
 
+    // The RPC must independently verify slot ownership, availability and
+    // idempotency. Client fields are never trusted for authorization.
     const { data, error } = await supabase.rpc('book_legacy_session', {
       p_student_id: authData.user.id,
       p_expert_id: body.expertId,
@@ -62,8 +94,9 @@ serve(async (req) => {
     }
 
     return json(data ?? {}, 201)
-  } catch (error) {
-    console.error('book-session failed', error)
+  } catch {
+    // Avoid exposing database errors or sensitive booking inputs in logs.
+    console.error('book-session failed')
     return json({ error: 'INTERNAL_SERVER_ERROR' }, 500)
   }
 })
