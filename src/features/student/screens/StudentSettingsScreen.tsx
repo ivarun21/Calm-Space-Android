@@ -9,7 +9,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
 import { handleLogout } from '@/api/OtherMethods';
 import { logger } from '@/lib/logger';
-import { journalStorageKeys } from '@/lib/journalStorage';
+import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 
 const profilePics = [
   require('@/assets/images/profile/pic1.png'),
@@ -104,7 +104,14 @@ export default function StudentSetting() {
             try {
               // Keep local drafts until the server confirms deletion.
               await deleteAccount.mutateAsync(session.user.id);
-              await AsyncStorage.multiRemove(journalStorageKeys(session.user.id));
+              const deletedUserId = session.user.id;
+              const legacyReg = profile?.id === deletedUserId && profile.registration_number != null
+                ? String(profile.registration_number) : null;
+              await AsyncStorage.multiRemove([
+                ...journalStorageKeys(deletedUserId),
+                toolkitGratitudeKey(deletedUserId),
+                ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
+              ]);
               if (profile?.id) {
                 await AsyncStorage.removeItem(`profilePic_${profile.id}`);
               }

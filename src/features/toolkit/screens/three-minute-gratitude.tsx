@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useAuth } from '@/providers/AuthProvider';
+import { useProfile } from '@/api/Profile';
+import { toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -10,10 +13,29 @@ interface GratitudeEntry {
   timestamp: string;
 }
 
+// Treat local files as untrusted: old/corrupt data must not crash the screen.
+function parseEntries(raw: string): GratitudeEntry[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is GratitudeEntry =>
+      typeof entry === 'object' && entry !== null &&
+      typeof entry.id === 'string' && typeof entry.date === 'string' &&
+      typeof entry.timestamp === 'string' &&
+      Array.isArray(entry.items) && entry.items.every((item: unknown) => typeof item === 'string'));
+  } catch {
+    return [];
+  }
+}
+
 export default function ThreeMinuteGratitude() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ registration?: string }>();
-  const [studentRegNo, setStudentRegNo] = useState<string>('');
+  const { session, loading: authLoading } = useAuth();
+  const userId = session?.user.id ?? null;
+  const { data: profile } = useProfile(userId);
+  const activeUserRef = useRef(userId);
+  activeUserRef.current = userId;
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [gratitudeInputs, setGratitudeInputs] = useState(['', '', '']);
   const [gratitudeEntries, setGratitudeEntries] = useState<GratitudeEntry[]>([]);
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
@@ -35,9 +57,80 @@ export default function ThreeMinuteGratitude() {
     };
   }, []));
 
+  // Never read a stale shared registration number as an account identity.
+  // Data is loaded only for the authenticated account; account switching
+  // immediately hides the previous user's entries.
   useEffect(() => {
-    loadUserData();
-  }, []);
+    let mounted = true;
+    setLoadedUserId(null);
+    setGratitudeEntries([]);
+    setGratitudeInputs(['', '', '']);
+    setGratitudeSaved(false);
+    setIsSaving(false);
+    setIsTimerRunning(false);
+    if (navigationTimeoutRef.current) {
+      clearTimeout(navigationTimeoutRef.current);
+      navigationTimeoutRef.current = null;
+    }
+    if (!userId) return () => { mounted = false; };
+
+    const load = async () => {
+      try {
+        const scopedKey = toolkitGratitudeKey(userId);
+        const stored = await AsyncStorage.getItem(scopedKey);
+        if (!mounted || activeUserRef.current !== userId) return;
+        if (stored !== null) {
+          setGratitudeEntries(parseEntries(stored));
+          setLoadedUserId(userId);
+          return;
+        }
+        setLoadedUserId(userId);
+
+        // Legacy notes are never imported silently. Only offer import for
+        // the registration number belonging to this user's fetched profile.
+        if (!profile || profile.id !== userId ||
+            !Number.isSafeInteger(Number(profile.registration_number))) return;
+        const legacyKey = legacyToolkitGratitudeKey(String(profile.registration_number));
+        const legacyValue = await AsyncStorage.getItem(legacyKey);
+        if (!legacyValue || !mounted || activeUserRef.current !== userId) return;
+        const legacyEntries = parseEntries(legacyValue);
+        if (!legacyEntries.length) return;
+
+        Alert.alert(
+          'Older gratitude entries found',
+          'This account has older locally saved gratitude entries. Import them only if they belong to you.',
+          [
+            { text: 'Not mine', style: 'cancel' },
+            { text: 'Import my entries', onPress: () => {
+              void (async () => {
+                try {
+                  if (!mounted || activeUserRef.current !== userId) return;
+                  if (await AsyncStorage.getItem(scopedKey) !== null) return;
+                  const existing = await AsyncStorage.getItem(legacyKey);
+                  if (!existing) return;
+                  const validated = parseEntries(existing);
+                  if (!validated.length || !mounted || activeUserRef.current !== userId) return;
+                  await AsyncStorage.setItem(scopedKey, JSON.stringify(validated));
+                  // Only delete legacy copy after successful scoped write.
+                  await AsyncStorage.removeItem(legacyKey);
+                  if (mounted && activeUserRef.current === userId) setGratitudeEntries(validated);
+                } catch {
+                  Alert.alert('Import failed', 'Older entries were not intentionally discarded. Please try again.');
+                }
+              })();
+            } },
+          ]
+        );
+      } catch {
+        if (mounted && activeUserRef.current === userId) {
+          setLoadedUserId(null);
+          Alert.alert('Gratitude unavailable', 'Unable to load entries safely. Please reopen this page.');
+        }
+      }
+    };
+    void load();
+    return () => { mounted = false; };
+  }, [userId, profile?.id, profile?.registration_number]);
 
   useEffect(() => {
     if (!isScreenFocused) return;
@@ -52,32 +145,12 @@ export default function ThreeMinuteGratitude() {
     }
   }, [isTimerRunning, timeRemaining, isScreenFocused]);
 
-  const loadUserData = async () => {
-    try {
-      let regNo = params.registration;
-      if (!regNo) {
-        const storedReg = await AsyncStorage.getItem('currentStudentReg');
-        if (storedReg) regNo = storedReg;
-      }
 
-      if (regNo) {
-        setStudentRegNo(regNo);
-
-        // Load gratitude entries for this user
-        const stored = await AsyncStorage.getItem(`gratitude_entries_${regNo}`);
-        if (stored) {
-          setGratitudeEntries(JSON.parse(stored));
-        }
-      }
-    } catch (error) {
-      console.error('Error loading user data:', error);
-    }
-  };
 
   const saveGratitudeEntry = async () => {
     if (saveInFlight.current || gratitudeSaved) return;
-    if (!studentRegNo) {
-      Alert.alert('Unable to save', 'Your profile is still loading. Please try again.');
+    if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) {
+      Alert.alert('Unable to save', 'Your account data is still loading. Please try again.');
       return;
     }
     saveInFlight.current = true;
@@ -94,13 +167,14 @@ export default function ThreeMinuteGratitude() {
     const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
 
     try {
-      await AsyncStorage.setItem(`gratitude_entries_${studentRegNo}`, JSON.stringify(updated));
+      await AsyncStorage.setItem(toolkitGratitudeKey(userId), JSON.stringify(updated));
+      if (activeUserRef.current !== userId) return;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);
       setIsTimerRunning(false);
       navigationTimeoutRef.current = setTimeout(() => {
         navigationTimeoutRef.current = null;
-        router.back();
+        if (activeUserRef.current === userId) router.back();
       }, 1500);
     } catch (error) {
       console.error('Error saving gratitude entry:', error);
@@ -122,7 +196,16 @@ export default function ThreeMinuteGratitude() {
     return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
   };
 
-  const canSave = gratitudeInputs.some(item => item.trim() !== '') && !gratitudeSaved && !isSaving;
+  const canSave = userId !== null && loadedUserId === userId &&
+    gratitudeInputs.some(item => item.trim() !== '') && !gratitudeSaved && !isSaving;
+
+  if (authLoading || !userId || loadedUserId !== userId) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Text>{authLoading || userId ? 'Loading gratitude...' : 'Sign in to view your gratitude entries.'}</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

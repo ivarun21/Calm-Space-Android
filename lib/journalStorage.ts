@@ -15,3 +15,11 @@ export const journalStorageKey = (userId: string, field: JournalField): string =
 
 export const journalStorageKeys = (userId: string): string[] =>
   LEGACY_JOURNAL_KEYS.map(field => journalStorageKey(userId, field));
+
+/** Local toolkit gratitude entries are scoped to the authenticated user ID. */
+export const toolkitGratitudeKey = (userId: string): string =>
+  'gratitude.v2.' + userId + '.entries';
+
+/** Previous app versions keyed entries by a registration number. */
+export const legacyToolkitGratitudeKey = (registrationNumber: string): string =>
+  'gratitude_entries_' + registrationNumber;
