@@ -1,12 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function ToolkitGrounding() {
   const router = useRouter();
   const params = useLocalSearchParams<{ registration: string }>();
   const studentRegNo = params.registration;
+  const reducedMotion = useReducedMotion();
+  const saveInFlight = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // 5-4-3-2-1 Technique State
   const [show54321, setShow54321] = useState(false);
@@ -68,6 +72,9 @@ export default function ToolkitGrounding() {
   // ...existing code...
 
   const save54321Response = async () => {
+    if (saveInFlight.current) return;
+    saveInFlight.current = true;
+    setIsSaving(true);
     try {
       const data = {
         date: new Date().toISOString(),
@@ -80,11 +87,17 @@ export default function ToolkitGrounding() {
       setShow54321(false);
       resetStates();
     } catch (error) {
-      Alert.alert('Error', 'Failed to save your session.');
+      Alert.alert('Error', 'Failed to save your session. Your answers are still here.');
+    } finally {
+      saveInFlight.current = false;
+      setIsSaving(false);
     }
   };
 
   const saveWorldDescription = async () => {
+    if (saveInFlight.current) return;
+    saveInFlight.current = true;
+    setIsSaving(true);
     try {
       const data = {
         date: new Date().toISOString(),
@@ -93,13 +106,16 @@ export default function ToolkitGrounding() {
         userReg: studentRegNo
       };
       await AsyncStorage.setItem(`grounding_world_${Date.now()}`, JSON.stringify(data));
-      Alert.alert('completed', 'Your world description has been completed.');
+      Alert.alert('Completed', 'Your world description has been saved.');
       setShowDescribeWorld(false);
       setWorldDescription({
         sounds: '', smells: '', textures: '', temperature: '', colors: '', emotions: ''
       });
     } catch (error) {
-      Alert.alert('Error', 'Failed to show your description.');
+      Alert.alert('Error', 'Failed to save your description. Your answers are still here.');
+    } finally {
+      saveInFlight.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -180,7 +196,7 @@ export default function ToolkitGrounding() {
       </ScrollView>
 
       {/* 5-4-3-2-1 Modal */}
-      <Modal visible={show54321} animationType="slide" transparent={true}>
+      <Modal visible={show54321} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShow54321(false); resetStates(); } }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxHeight: '80%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
@@ -229,8 +245,10 @@ export default function ToolkitGrounding() {
                   <TouchableOpacity
                     style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
                     onPress={save54321Response}
+                    disabled={isSaving}
+                    accessibilityState={{ disabled: isSaving, busy: isSaving }}
                   >
-                    <Text style={{ color: '#fff', fontWeight: 'bold' }}>Complete</Text>
+                    <Text style={{ color: '#fff', fontWeight: 'bold' }}>{isSaving ? 'Saving...' : 'Complete'}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -255,7 +273,7 @@ export default function ToolkitGrounding() {
       </Modal>
 
       {/* Describe Your World Modal */}
-      <Modal visible={showDescribeWorld} animationType="slide" transparent={true}>
+      <Modal visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) setShowDescribeWorld(false); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxHeight: '80%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
@@ -329,8 +347,10 @@ export default function ToolkitGrounding() {
                 <TouchableOpacity
                   style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
                   onPress={saveWorldDescription}
+                  disabled={isSaving}
+                  accessibilityState={{ disabled: isSaving, busy: isSaving }}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Save</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>{isSaving ? 'Saving...' : 'Save'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -341,7 +361,7 @@ export default function ToolkitGrounding() {
       {/* ...existing code... */}
 
       {/* Progressive Muscle Relaxation Modal */}
-      <Modal visible={showMuscleRelax} animationType="slide" transparent={true}>
+      <Modal visible={showMuscleRelax} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMuscleRelax(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
@@ -413,7 +433,7 @@ export default function ToolkitGrounding() {
       </Modal>
 
       {/* Mindful Walking Modal */}
-      <Modal visible={showMindfulWalk} animationType="slide" transparent={true}>
+      <Modal visible={showMindfulWalk} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMindfulWalk(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>

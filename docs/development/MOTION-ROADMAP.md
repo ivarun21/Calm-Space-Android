@@ -58,7 +58,9 @@ React Native Reanimated 4.
 - [ ] Audit schedule fetch lifecycle and loading states on Android.
 - [x] Focus, Movement and Gratitude countdowns pause on screen blur; Focus warning pulse no longer restarts every second.
 - [x] Shift Breathing ball movements to native-driven transforms and pause audio/animation on route blur.
-- [ ] Audit Grounding screens and additional audio edge cases on Android.
+- [x] Grounding Save actions guard rapid taps and display errors without clearing drafts; Android Back closes all four modals.
+- [x] Gratitude shows saved state only after local storage succeeds; duplicate saves blocked.
+- [ ] Verify Grounding/Gratitude storage behavior and Breathing audio on Android.
 - [ ] Test navigation when rapidly switching screens and returning back.
 
 ## Section F — Functional regression checklist
@@ -116,3 +118,7 @@ Focus Scanner, Shake It Out, and Three-Minute Gratitude keep their remaining cou
 ## Section E — Breathing animation and audio lifecycle
 
 Box guide scaling and triangle/star ball movements now use native-driven transforms. Exercise animation/timers stop on route blur and resume when focused. Removed delayed start/stop callbacks that could restart after leaving the screen. Soundtracks are paused when leaving the route or app becomes inactive; `useAudioPlayer` manages the player lifecycle. This has not yet been runtime-tested on Android. Confirm smoothness, resume behavior, audio playback, and background handling during smoke testing.
+
+## Section E — Grounding and Gratitude persistence
+
+Grounding 5-4-3-2-1 and Describe Your World have synchronous in-flight guards so rapid taps cannot create concurrent local saves. Save buttons show pending state, errors preserve unfinished answers, and all four Grounding modals support Android hardware back. Native modal entrances respect reduced motion. Gratitude now marks entries saved only after AsyncStorage resolves, reports storage failure and keeps text available for retry; the delayed navigation is canceled when the route blurs. Local persistence and hardware-back behavior must be verified on Android.

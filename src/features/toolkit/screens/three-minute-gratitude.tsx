@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 interface GratitudeEntry {
   id: string;
@@ -17,13 +17,22 @@ export default function ThreeMinuteGratitude() {
   const [gratitudeInputs, setGratitudeInputs] = useState(['', '', '']);
   const [gratitudeEntries, setGratitudeEntries] = useState<GratitudeEntry[]>([]);
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const saveInFlight = useRef(false);
+  const navigationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [timeRemaining, setTimeRemaining] = useState(180); // 3 minutes in seconds
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
 
   useFocusEffect(useCallback(() => {
     setIsScreenFocused(true);
-    return () => setIsScreenFocused(false);
+    return () => {
+      setIsScreenFocused(false);
+      if (navigationTimeoutRef.current) {
+        clearTimeout(navigationTimeoutRef.current);
+        navigationTimeoutRef.current = null;
+      }
+    };
   }, []));
 
   useEffect(() => {
@@ -66,7 +75,13 @@ export default function ThreeMinuteGratitude() {
   };
 
   const saveGratitudeEntry = async () => {
-    if (!studentRegNo) return;
+    if (saveInFlight.current || gratitudeSaved) return;
+    if (!studentRegNo) {
+      Alert.alert('Unable to save', 'Your profile is still loading. Please try again.');
+      return;
+    }
+    saveInFlight.current = true;
+    setIsSaving(true);
 
     const today = new Date().toISOString().slice(0, 10);
     const newEntry: GratitudeEntry = {
@@ -77,17 +92,22 @@ export default function ThreeMinuteGratitude() {
     };
 
     const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
-    setGratitudeEntries(updated);
 
     try {
       await AsyncStorage.setItem(`gratitude_entries_${studentRegNo}`, JSON.stringify(updated));
+      setGratitudeEntries(updated);
       setGratitudeSaved(true);
       setIsTimerRunning(false);
-      setTimeout(() => {
+      navigationTimeoutRef.current = setTimeout(() => {
+        navigationTimeoutRef.current = null;
         router.back();
       }, 1500);
     } catch (error) {
       console.error('Error saving gratitude entry:', error);
+      Alert.alert('Save failed', 'Could not save your entry. Your text is still here; please try again.');
+    } finally {
+      saveInFlight.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -102,7 +122,7 @@ export default function ThreeMinuteGratitude() {
     return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
   };
 
-  const canSave = gratitudeInputs.some(item => item.trim() !== '') && !gratitudeSaved;
+  const canSave = gratitudeInputs.some(item => item.trim() !== '') && !gratitudeSaved && !isSaving;
 
   return (
     <View style={styles.container}>
@@ -158,7 +178,7 @@ export default function ThreeMinuteGratitude() {
             disabled={!canSave}
           >
             <Text style={[styles.saveButtonText, !canSave && styles.disabledButtonText]}>
-              {gratitudeSaved ? '✅ Saved!' : 'Save Entry'}
+              {gratitudeSaved ? '✅ Saved!' : isSaving ? 'Saving...' : 'Save Entry'}
             </Text>
           </TouchableOpacity>
         </View>
