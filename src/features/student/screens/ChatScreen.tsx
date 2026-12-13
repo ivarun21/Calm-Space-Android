@@ -386,8 +386,8 @@ export default function Chat() {
 
             // Send local notification
             sendLocalNotification(
-              newMessage.sender_name || 'New Message',
-              newMessage.message.substring(0, 100),
+              'New message',
+              'You have a new message',
               { type: 'chat', senderId: newMessage.sender_id }
             ).catch((err: any) => console.error('Notification error:', err));
 

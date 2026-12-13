@@ -75,8 +75,15 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
 
     logger.info('Push token obtained successfully');
 
-    // Save token to Supabase
+    // Never register a token for an account that has already signed out or
+    // switched during the async permission / token flow.
     const { supabase } = require('./supabase');
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || authData.user?.id !== userId) {
+      return null;
+    }
+
+    // Save token to Supabase only for the authenticated account.
     const { error: dbError } = await supabase
       .from('push_tokens')
       .upsert({
@@ -119,7 +126,7 @@ export async function sendLocalNotification(
 ) {
   // Skip local notifications in Expo Go to avoid warnings
   if (isExpoGo) {
-    logger.debug(`Local notification (Expo Go): ${title} - ${body}`);
+    logger.debug('Local notification skipped in Expo Go');
     return;
   }
 
@@ -220,7 +227,7 @@ export function setupNotificationListeners(
   // Notification received while app is foregrounded
   const receivedSubscription = Notifications.addNotificationReceivedListener(
     (notification) => {
-      logger.debug('Notification received', notification);
+      logger.debug('Notification received');
       onNotificationReceived?.(notification);
     }
   );
@@ -228,7 +235,7 @@ export function setupNotificationListeners(
   // User tapped on notification
   const responseSubscription = Notifications.addNotificationResponseReceivedListener(
     (response) => {
-      logger.debug('Notification tapped', response);
+      logger.debug('Notification tapped');
       onNotificationResponse?.(response);
     }
   );

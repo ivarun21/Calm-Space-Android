@@ -59,8 +59,8 @@ export default function ExpertChatPage() {
                     // Send notification if message is from student
                     if (newMessage.sender_id === studentProfile?.id) {
                         sendLocalNotification(
-                            newMessage.sender_name || 'Student Message',
-                            newMessage.message.substring(0, 100),
+                            'New message',
+                            'You have a new message',
                             { type: 'expert_chat', senderId: newMessage.sender_id }
                         ).catch(err => console.error('Notification error:', err));
                     }

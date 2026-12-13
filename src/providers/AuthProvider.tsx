@@ -12,45 +12,51 @@ const AuthContext = createContext<AuthData>({
     loading: true,
 });
 
-export default function AuthProvider({children}: PropsWithChildren) {
+export default function AuthProvider({ children }: PropsWithChildren) {
     const [session, setSession] = useState<Session | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const fetchSession = async() => {
-            try {
-                const {data, error} = await supabase.auth.getSession();
-                if (error) {
-                    console.error('Auth getSession error:', error.message);
-                }
-                setSession(data.session);
-                setLoading(false);
-            } catch (err) {
-                console.error('Exception fetching session:', err);
-                setLoading(false);
-            }
-        };
-        fetchSession();
-        
-        const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-            console.log('Auth state changed:', _event);
-            setSession(session);
-            if (_event === 'INITIAL_SESSION' || _event === 'SIGNED_IN') {
-                setLoading(false);
-                if (session?.user?.id) {
-                    // Automatically register for push notifications on login
-                    registerForPushNotificationsAsync(session.user.id);
-                }
-            }
+        let mounted = true;
+        let authEventReceived = false;
+
+        // Subscribe first: an earlier getSession() result must not overwrite a
+        // newer SIGNED_IN / SIGNED_OUT / TOKEN_REFRESHED event.
+        const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+            if (!mounted) return;
+            authEventReceived = true;
+            setSession(nextSession);
+            setLoading(false);
         });
 
+        void supabase.auth.getSession()
+            .then(({ data, error }) => {
+                if (!mounted || authEventReceived) return;
+                if (error) console.warn('Unable to restore auth session');
+                setSession(data.session);
+            })
+            .catch(() => {
+                if (mounted) console.warn('Unable to restore auth session');
+            })
+            .finally(() => {
+                if (mounted && !authEventReceived) setLoading(false);
+            });
+
         return () => {
+            mounted = false;
             authListener.subscription.unsubscribe();
         };
-
     }, []);
 
-    return <AuthContext.Provider value={{session, loading}}>{children}</AuthContext.Provider>;
+    // Only register once when the signed-in user changes, not on every
+    // TOKEN_REFRESHED or repeated auth callback.
+    useEffect(() => {
+        if (session?.user.id) {
+            void registerForPushNotificationsAsync(session.user.id);
+        }
+    }, [session?.user.id]);
+
+    return <AuthContext.Provider value={{ session, loading }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
