@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { logger } from '@/lib/logger';
+import { createMoodSaveGate, getLocalDateKey, isCurrentMoodAccount } from '@/lib/moodSafety';
 
 export const MOOD_EMOJIS = [
   { emoji: '😄', label: 'Happy' },
@@ -14,12 +15,13 @@ export const MOOD_EMOJIS = [
 ];
 
 export function getTodayKey() {
-  const d = new Date();
-  return d.toISOString().slice(0, 10); // YYYY-MM-DD
+  // Mood calendar and reminder slots are based on the user's local day.
+  return getLocalDateKey();
 }
 
 export const useMoodTracking = (userId: string | undefined, userType: string = 'STUDENT') => {
   const queryClient = useQueryClient();
+  const saveGate = React.useRef(createMoodSaveGate());
   const [currentPromptInfo, setCurrentPromptInfo] = useState<{ timeLabel: string, scheduleKey: string } | null>(null);
   const [missedPromptsQueue, setMissedPromptsQueue] = useState<{ label: string, scheduleKey: string }[]>([]);
   const [sentNotificationsToday, setSentNotificationsToday] = useState<Set<string>>(new Set());
@@ -138,60 +140,68 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
 
   const saveMood = async (mood: string, notes: string = '') => {
     if (!userId) {
-      logger.error('Cannot save mood: No user ID');
+      logger.warn('Cannot save mood without an account');
       return false;
     }
 
-    const moodDataInfo = MOOD_EMOJIS.find(m => m.emoji === mood);
-
-    // Ensure we have a schedule key if we're responding to a prompt
-    // but allow unscheduled entries too
-    const finalScheduleKey = currentPromptInfo?.scheduleKey || '';
-    const finalScheduledLabel = currentPromptInfo?.timeLabel || 'Unscheduled';
+    // Two fast taps must not send simultaneous inserts for the same check-in.
+    if (!saveGate.current.enter()) return false;
 
     try {
+      // A mounted screen can outlive a sign-out or account switch. Do not
+      // write personal wellness notes under a stale account identity.
+      const { data: identity, error: identityError } = await supabase.auth.getUser();
+      if (identityError || !isCurrentMoodAccount(userId, identity.user?.id)) {
+        Alert.alert('Sign in required', 'Please sign in again before saving your mood.');
+        return false;
+      }
+
+      const moodDataInfo = MOOD_EMOJIS.find(m => m.emoji === mood);
+      if (!moodDataInfo) {
+        Alert.alert('Choose a mood', 'Please select a mood before saving.');
+        return false;
+      }
+
+      const finalScheduleKey = currentPromptInfo?.scheduleKey || '';
+      const finalScheduledLabel = currentPromptInfo?.timeLabel || 'Unscheduled';
+      const now = new Date();
       const moodEntry = {
         user_id: userId,
         user_type: userType || 'STUDENT',
         mood_emoji: mood,
-        mood_label: moodDataInfo?.label || 'Unknown',
-        entry_date: getTodayKey(),
-        entry_time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+        mood_label: moodDataInfo.label,
+        entry_date: getLocalDateKey(now),
+        entry_time: now.toLocaleTimeString('en-GB', { hour12: false }),
         scheduled_label: finalScheduledLabel,
         schedule_key: finalScheduleKey,
-        notes: notes.trim() || null
+        notes: notes.trim() || null,
       };
 
-      logger.info('Saving mood entry...', { key: finalScheduleKey });
-
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('mood_entries')
-        .insert([moodEntry])
-        .select()
-        .maybeSingle();
+        .insert([moodEntry]);
 
       if (error) {
-        logger.error('Supabase error saving mood:', error);
-        Alert.alert('Save Failed', `Unable to save your mood: ${error.message}`);
+        logger.warn('Mood entry could not be saved');
+        Alert.alert('Save Failed', 'Unable to save your mood. Please try again.');
         return false;
       }
 
-      logger.info('Mood saved successfully', { id: data?.id });
-
-      // Refresh data
-      await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
-
-      // Clear current prompt
+      // A successful database insert must not be reported as failed just
+      // because refreshing the read cache encounters a transient error.
+      try {
+        await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
+      } catch {
+        logger.warn('Mood entry saved; refreshing history failed');
+      }
       setCurrentPromptInfo(null);
-
-      // If we had more missed prompts, maybe don't clear the queue entirely
-      // but let the next checkForMoodPrompt handle it
-
       return true;
-    } catch (err: any) {
-      logger.error('Exception in saveMood:', err);
-      Alert.alert('Error', 'An unexpected error occurred while saving your mood.');
+    } catch {
+      logger.warn('Unexpected failure while saving mood');
+      Alert.alert('Error', 'Unable to save your mood. Please try again.');
       return false;
+    } finally {
+      saveGate.current.leave();
     }
   };
 
