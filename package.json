@@ -17,11 +17,12 @@
     "web": "expo start --web",
     "dev": "npm run start:with-enhanced-ai",
     "production": "npm run start:production",
-    "build": "expo build",
-    "publish": "expo publish",
+    "build": "npm run build:android",
     "lint": "expo lint",
     "test": "jest",
-    "git:quick": "node scripts/git-quick-update.js"
+    "git:quick": "node scripts/git-quick-update.js",
+    "build:android": "npx eas-cli build --platform android --profile production",
+    "submit:android": "npx eas-cli submit --platform android --profile production --latest"
   },
   "dependencies": {
     "@expo/metro-runtime": "~55.0.12",
