@@ -137,6 +137,8 @@ export default function Chat() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
+  // State updates are asynchronous: guard rapid taps before the next render.
+  const sendRequestInFlight = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [participantOnline, setParticipantOnline] = useState(false);
   const [participantLastSeen, setParticipantLastSeen] = useState<string | null>(null);
@@ -179,7 +181,7 @@ export default function Chat() {
   }, [tempAlias]);
 
   const handleSendMessage = useCallback(() => {
-    if (newMessage.trim() === '' || isSending) return;
+    if (newMessage.trim() === '' || sendRequestInFlight.current) return;
 
     // Validation checks
     if (!profile?.id) {
@@ -192,6 +194,7 @@ export default function Chat() {
       return;
     }
 
+    sendRequestInFlight.current = true;
     setIsSending(true);
 
     // Immediate UI update for instant feedback
@@ -219,10 +222,11 @@ export default function Chat() {
       try {
         await sendMessage(messageToSend, tempMessage.id);
       } finally {
+        sendRequestInFlight.current = false;
         setIsSending(false);
       }
     });
-  }, [newMessage, profile, resolvedParticipantId, isSending]);
+  }, [newMessage, profile, resolvedParticipantId]);
 
   // Memoized profile image getter
   const getProfileImageMemo = useMemo(() => {

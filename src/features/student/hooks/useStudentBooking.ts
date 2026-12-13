@@ -10,6 +10,8 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [availableSlots, setAvailableSlots] = useState<any[]>([]);
   const bookingKeys = useRef(new Map<string, string>());
+  // Idempotency helps retries; this set also blocks concurrent taps for a slot.
+  const bookingsInFlight = useRef(new Set<string>());
 
   const loadSlots = useCallback(async (registrationNumber: string, date: string, type: 'EXPERT' | 'PEER') => {
     setLoadingSlots(true);
@@ -52,10 +54,14 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
       }
 
       const bookingKey = `${params.type}:${selectedSlot.id}`;
-      const idempotencyKey = bookingKeys.current.get(bookingKey) ?? generateIdempotencyKey();
-      bookingKeys.current.set(bookingKey, idempotencyKey);
+      if (bookingsInFlight.current.has(bookingKey)) return false;
+      bookingsInFlight.current.add(bookingKey);
 
-      const { error } = await supabase.functions.invoke('book-session', {
+      try {
+        const idempotencyKey = bookingKeys.current.get(bookingKey) ?? generateIdempotencyKey();
+        bookingKeys.current.set(bookingKey, idempotencyKey);
+
+        const { error } = await supabase.functions.invoke('book-session', {
         body: {
           expertId: params.expertId,
           slotId: selectedSlot.id,
@@ -75,8 +81,11 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
         return false;
       }
 
-      bookingKeys.current.delete(bookingKey);
-      return true;
+        bookingKeys.current.delete(bookingKey);
+        return true;
+      } finally {
+        bookingsInFlight.current.delete(bookingKey);
+      }
     } catch (error) {
       logger.error('Error booking session', error);
       return false;

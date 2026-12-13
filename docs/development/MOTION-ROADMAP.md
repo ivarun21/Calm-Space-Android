@@ -22,7 +22,9 @@ React Native Reanimated 4.
 - [x] Audit login and registration press handlers; other flows remain pending.
 - [x] Guard concurrent login, password reset and registration requests.
 - [x] Disable relevant auth controls while pending; show login spinner and registration status.
-- [ ] Audit chat, booking and SOS press handlers for duplicate actions.
+- [x] Prevent rapid double-send in Student Chat.
+- [x] Guard concurrent booking calls for the same slot in useStudentBooking.
+- [ ] Audit schedule slot creation/deletion and SOS handlers for duplicate actions.
 - [ ] Standardize async loading/success/error feedback across remaining screens.
 - [ ] Preserve immediate access to emergency features: do not add delay.
 
