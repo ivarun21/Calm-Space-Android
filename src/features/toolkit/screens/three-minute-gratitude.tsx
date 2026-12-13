@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 interface GratitudeEntry {
@@ -19,22 +19,29 @@ export default function ThreeMinuteGratitude() {
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(180); // 3 minutes in seconds
   const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+
+  useFocusEffect(useCallback(() => {
+    setIsScreenFocused(true);
+    return () => setIsScreenFocused(false);
+  }, []));
 
   useEffect(() => {
     loadUserData();
   }, []);
 
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
+    if (!isScreenFocused) return;
     if (isTimerRunning && timeRemaining > 0) {
-      interval = setInterval(() => {
-        setTimeRemaining(prev => prev - 1);
+      const timer = setTimeout(() => {
+        setTimeRemaining(prev => Math.max(0, prev - 1));
       }, 1000);
-    } else if (timeRemaining === 0) {
+      return () => clearTimeout(timer);
+    }
+    if (isTimerRunning && timeRemaining === 0) {
       setIsTimerRunning(false);
     }
-    return () => clearInterval(interval);
-  }, [isTimerRunning, timeRemaining]);
+  }, [isTimerRunning, timeRemaining, isScreenFocused]);
 
   const loadUserData = async () => {
     try {

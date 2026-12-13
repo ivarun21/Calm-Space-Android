@@ -56,7 +56,8 @@ React Native Reanimated 4.
 - [x] Poll Chat/Messages only when focused; remove duplicate initial loads and clean up chat realtime channel on blur.
 - [x] Guard four schedule write actions per role against simultaneous taps; preserve local-date formatting.
 - [ ] Audit schedule fetch lifecycle and loading states on Android.
-- [ ] Audit audio/focus/grounding screens for cleanup and lifecycle bugs.
+- [x] Focus, Movement and Gratitude countdowns pause on screen blur; Focus warning pulse no longer restarts every second.
+- [ ] Audit Breathing audio/animation lifecycle and Grounding screens for cleanup bugs.
 - [ ] Test navigation when rapidly switching screens and returning back.
 
 ## Section F — Functional regression checklist
@@ -106,3 +107,7 @@ Both Chat and the Messages inbox now refresh on focus, poll only while focused, 
 ## Section E — Scheduling interaction update
 
 Peer and Expert calendars now lock all four confirmed slot mutations (add custom, add defaults, delete one, delete all) with an immediate ref-based guard and release in `finally`. The Expert delete-all action also uses the existing local-date formatter instead of `toISOString()` to avoid deleting the wrong day in some timezones. This only blocks concurrent requests in the current component; server-side uniqueness, access controls and scheduling conflicts still need backend verification.
+
+## Section E — Toolkit timer behavior
+
+Focus Scanner, Shake It Out, and Three-Minute Gratitude keep their remaining countdown state when navigating away, pause timers during route blur, and resume when focused. Focus's final-seconds pulse now runs continuously during the warning phase instead of restarting after every second. More complex Breathing animations and audio handling still need review. Timers intentionally pause rather than count elapsed background time; Android lifecycle needs a device check.

@@ -1,6 +1,6 @@
 import React from 'react';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 export default function ToolkitMovement() {
@@ -11,6 +11,12 @@ export default function ToolkitMovement() {
   const [shakeStep, setShakeStep] = useState(0);
   const [shakeTimer, setShakeTimer] = useState(10);
   const [isShaking, setIsShaking] = useState(false);
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+
+  useFocusEffect(useCallback(() => {
+    setIsScreenFocused(true);
+    return () => setIsScreenFocused(false);
+  }, []));
 
   // Dance and Movement Art State
   const [showDanceArt, setShowDanceArt] = useState(false);
@@ -27,7 +33,8 @@ export default function ToolkitMovement() {
 
   // Shake timer effect
   useEffect(() => {
-    let timer: any;
+    if (!isScreenFocused || !showShakeOut) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     if (isShaking && shakeTimer > 0) {
       timer = setTimeout(() => {
         setShakeTimer((prev) => prev - 1);
@@ -42,8 +49,8 @@ export default function ToolkitMovement() {
         Alert.alert('Complete!', 'How does your body feel now? More alive? More relaxed?');
       }
     }
-    return () => clearTimeout(timer);
-  }, [isShaking, shakeTimer, shakeStep]);
+    return () => { if (timer) clearTimeout(timer); };
+  }, [isShaking, shakeTimer, shakeStep, isScreenFocused, showShakeOut]);
 
   const resetStates = () => {
     setShakeStep(0);

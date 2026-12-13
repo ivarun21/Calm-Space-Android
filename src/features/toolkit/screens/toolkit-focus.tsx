@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function ToolkitFocus() {
@@ -21,6 +21,12 @@ export default function ToolkitFocus() {
   const [scannerInput, setScannerInput] = useState('');
   const [scannerTimer, setScannerTimer] = useState(60);
   const [scannerActive, setScannerActive] = useState(false);
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+
+  useFocusEffect(useCallback(() => {
+    setIsScreenFocused(true);
+    return () => setIsScreenFocused(false);
+  }, []));
 
   // Cognitive Reframe State
   const [showReframe, setShowReframe] = useState(false);
@@ -79,6 +85,7 @@ export default function ToolkitFocus() {
   // Scanner timer effect
   useEffect(() => {
     let timer: any;
+    if (!isScreenFocused || !showScanner) return;
     if (scannerActive && scannerTimer > 0) {
       timer = setTimeout(() => {
         setScannerTimer(prev => prev - 1);
@@ -88,9 +95,10 @@ export default function ToolkitFocus() {
       Alert.alert('Time\'s Up!', `Great job! You found ${scannerAnswers.length} items.`);
     }
     return () => clearTimeout(timer);
-  }, [scannerActive, scannerTimer]);
+  }, [scannerActive, scannerTimer, isScreenFocused, showScanner]);
 
-  // Animations
+  // Keep the warning pulse running without restarting it on every timer tick.
+  const timerWarningActive = isScreenFocused && showScanner && scannerActive && scannerTimer <= 10;
   useEffect(() => {
     const timerAnimation = Animated.loop(
       Animated.sequence([
@@ -107,7 +115,7 @@ export default function ToolkitFocus() {
       ])
     );
 
-    if (scannerActive && scannerTimer <= 10) {
+    if (timerWarningActive) {
       timerAnimation.start();
     } else {
       timerAnimation.stop();
@@ -116,7 +124,7 @@ export default function ToolkitFocus() {
     return () => {
       timerAnimation.stop();
     };
-  }, [scannerActive, scannerTimer]);
+  }, [timerWarningActive, timerAnim]);
 
   const resetStates = () => {
     setWordAnswers({});
