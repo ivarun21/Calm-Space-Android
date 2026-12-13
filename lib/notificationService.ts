@@ -50,6 +50,18 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
       return null;
     }
 
+    // Android 13+ requires a notification channel before permissions/token checks.
+    // Keep the channel configuration consistent with our default push channel.
+    // Configure notification channel for Android
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'default',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#FFB347',
+      });
+    }
+
     // Check permissions but don't request them here
     const permissionStatus = await Notifications.getPermissionsAsync() as { granted: boolean };
 
@@ -94,23 +106,15 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
       });
 
     if (dbError) {
-      logger.error('Failed to save push token to database', dbError);
-    } else {
-      logger.info('Push token persisted to database');
+      logger.warn('Failed to persist push token');
+      return null;
     }
+    logger.info('Push token persisted to database');
 
-    // Configure notification channel for Android
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'default',
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#FFB347',
-      });
-    }
 
-  } catch (error) {
-    logger.error('Error registering for push notifications', error);
+  } catch {
+    logger.warn('Push registration failed');
+    return null;
   }
 
   return token;

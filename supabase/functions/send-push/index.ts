@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { acceptedPushTickets } from './tickets.ts'
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -92,16 +93,27 @@ serve(async (req) => {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        to: expoTokens,
+      // One message per token gives an independently checkable push ticket.
+      body: JSON.stringify(expoTokens.map(to => ({
+        to,
         sound: 'default',
         title: 'New message',
         body: 'You have a new message',
         data: { type: 'message', senderId: auth.user.id },
-      }),
+      }))),
     })
     if (!response.ok) return json(502, { error: 'PUSH_PROVIDER_FAILED' })
-    return json(200, { success: true })
+    let tickets: unknown
+    try {
+      tickets = await response.json()
+    } catch {
+      return json(502, { error: 'INVALID_PUSH_PROVIDER_RESPONSE' })
+    }
+    if (!acceptedPushTickets(tickets, expoTokens.length)) {
+      return json(502, { error: 'PUSH_PROVIDER_REJECTED' })
+    }
+    // Expo acceptance is not delivery. Receipts must still be checked later.
+    return json(200, { success: true, status: 'accepted', ticketCount: expoTokens.length })
   } catch {
     console.error('send-push failed')
     return json(500, { error: 'INTERNAL_SERVER_ERROR' })
