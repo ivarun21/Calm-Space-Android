@@ -53,6 +53,13 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended(p_type || ':' || p_slot_id, 0));
 
+  -- Recheck under the slot lock: concurrent retries must return the first
+  -- result, rather than failing after the slot has already been reserved.
+  select result into v_existing
+  from public.booking_commands
+  where idempotency_key = p_idempotency_key and student_id = p_student_id;
+  if v_existing is not null then return v_existing; end if;
+
   -- Lock only the requested slot owned by the requested provider.
   if p_type = 'PEER' then
     select is_available, is_booked into v_available, v_booked

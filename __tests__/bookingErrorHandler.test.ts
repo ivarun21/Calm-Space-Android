@@ -1,0 +1,28 @@
+import { mapApiError } from '@/lib/errorHandler';
+
+describe('booking API error mapping', () => {
+  it('reads the HTTP status from a Supabase FunctionsHttpError response', () => {
+    const result = mapApiError({
+      message: 'Edge Function returned a non-2xx status code',
+      context: { status: 409 },
+    });
+    expect(result.code).toBe(409);
+    expect(result.userMessage).toContain('another slot');
+  });
+
+  it('explains missing student profile fields', () => {
+    const result = mapApiError({ context: { status: 422 } });
+    expect(result.code).toBe(422);
+    expect(result.userMessage).toContain('registration number');
+  });
+
+  it('prompts for sign-in when the session expires', () => {
+    const result = mapApiError({ status: 401 });
+    expect(result.code).toBe(401);
+    expect(result.userMessage).toContain('sign in');
+  });
+
+  it('returns a safe fallback for unknown errors', () => {
+    expect(mapApiError(null).code).toBe(500);
+  });
+});

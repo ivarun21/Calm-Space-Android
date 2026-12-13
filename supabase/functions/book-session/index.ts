@@ -62,6 +62,7 @@ serve(async (req) => {
       return json({ error: 'INVALID_REQUEST' }, 400)
     }
     if (!UUID_PATTERN.test(body.expertId as string) ||
+        !UUID_PATTERN.test(body.slotId as string) ||
         !UUID_PATTERN.test(body.idempotencyKey as string) ||
         !validDate(body.date as string) ||
         !TIME_PATTERN.test(body.time as string)) {
@@ -89,7 +90,9 @@ serve(async (req) => {
 
     if (error) {
       if (error.message.includes('SLOT_ALREADY_BOOKED')) return json({ error: 'SLOT_ALREADY_BOOKED' }, 409)
-      if (error.message.includes('INVALID_SLOT')) return json({ error: 'INVALID_SLOT' }, 400)
+      if (error.message.includes('INVALID_SLOT')) return json({ error: 'INVALID_SLOT' }, 409)
+      if (error.message.includes('STUDENT_PROFILE_INCOMPLETE')) return json({ error: 'STUDENT_PROFILE_INCOMPLETE' }, 422)
+      if (error.message.includes('INVALID_BOOKING')) return json({ error: 'INVALID_REQUEST' }, 400)
       throw error
     }
 
