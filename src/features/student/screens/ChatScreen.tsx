@@ -9,6 +9,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
+import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 
 
 
@@ -64,7 +65,10 @@ export default function Chat() {
   const participantType = (params.userType || params.participantType) as string;
 
   const { session } = useAuth();
-  const { data: profile } = useProfile(session?.user.id);
+  const signedInUserId = session?.user.id ?? null;
+  const activeAccountRef = useRef(signedInUserId);
+  activeAccountRef.current = signedInUserId;
+  const { data: profile } = useProfile(signedInUserId);
 
   // State to store the resolved participant UUID (in case participantId is a registration number)
   const [resolvedParticipantId, setResolvedParticipantId] = useState<string | null>(null);
@@ -143,6 +147,11 @@ export default function Chat() {
   const [participantOnline, setParticipantOnline] = useState(false);
   const [participantLastSeen, setParticipantLastSeen] = useState<string | null>(null);
   const [alias, setAlias] = useState<string | null>(null);
+
+  // Never leave a previous account or contact's nickname visible.
+  useEffect(() => {
+    setAlias(null);
+  }, [signedInUserId, resolvedParticipantId]);
   const [showChangeNameModal, setShowChangeNameModal] = useState(false);
   const [tempAlias, setTempAlias] = useState('');
   const [showOptionsModal, setShowOptionsModal] = useState(false);
@@ -261,22 +270,30 @@ export default function Chat() {
   }, [profile, resolvedParticipantId]);
 
   const loadAlias = async () => {
+    const owner = profile?.id;
+    const contact = resolvedParticipantId;
+    if (!owner || owner !== activeAccountRef.current || !contact) return;
     try {
-      if (!participantId) return;
-      const stored = await AsyncStorage.getItem(`alias_${participantId}`);
-      if (stored) setAlias(stored);
-    } catch (err) {
-      console.error('Error loading alias:', err);
+      const stored = await AsyncStorage.getItem(chatAliasStorageKey(owner, contact));
+      if (activeAccountRef.current === owner && resolvedParticipantId === contact) {
+        setAlias(stored || null);
+      }
+    } catch {
+      console.warn('Unable to load chat nickname');
     }
   };
 
   const saveAlias = async (value: string) => {
+    const owner = profile?.id;
+    const contact = resolvedParticipantId;
+    if (!owner || owner !== activeAccountRef.current || !contact) return;
     try {
-      if (!participantId) return;
-      await AsyncStorage.setItem(`alias_${participantId}`, value);
-      setAlias(value);
-    } catch (err) {
-      console.error('Error saving alias:', err);
+      await AsyncStorage.setItem(chatAliasStorageKey(owner, contact), value);
+      if (activeAccountRef.current === owner && resolvedParticipantId === contact) {
+        setAlias(value);
+      }
+    } catch {
+      console.warn('Unable to save chat nickname');
     }
   };
 

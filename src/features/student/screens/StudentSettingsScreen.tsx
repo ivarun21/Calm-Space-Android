@@ -10,6 +10,7 @@ import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Pro
 import { handleLogout } from '@/api/OtherMethods';
 import { logger } from '@/lib/logger';
 import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
+import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
 
 const profilePics = [
   require('@/assets/images/profile/pic1.png'),
@@ -107,9 +108,11 @@ export default function StudentSetting() {
               const deletedUserId = session.user.id;
               const legacyReg = profile?.id === deletedUserId && profile.registration_number != null
                 ? String(profile.registration_number) : null;
+              const savedKeys = await AsyncStorage.getAllKeys();
               await AsyncStorage.multiRemove([
                 ...journalStorageKeys(deletedUserId),
                 toolkitGratitudeKey(deletedUserId),
+                ...chatAliasKeysForUser(deletedUserId, savedKeys),
                 ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
               ]);
               if (profile?.id) {

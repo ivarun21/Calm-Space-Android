@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {  Alert,  FlatList,  Image,  RefreshControl,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { Conversation, ReceivedMessage } from '@/types/Message';
@@ -8,6 +8,7 @@ import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { sendLocalNotification } from '@/lib/notificationService';
+import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 
 // Profile pictures for chat participants
 const profilePics = [
@@ -31,7 +32,10 @@ const profilePics = [
 export default function MessagesPage() {
   const router = useRouter();
   const { session } = useAuth();
-  const { data: profile } = useProfile(session?.user.id);
+  const signedInUserId = session?.user.id ?? null;
+  const activeAccountRef = useRef(signedInUserId);
+  activeAccountRef.current = signedInUserId;
+  const { data: profile } = useProfile(signedInUserId);
 
   const [searchText, setSearchText] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -44,6 +48,16 @@ export default function MessagesPage() {
   const [isChatDeleteMode, setIsChatDeleteMode] = useState(false);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
   const [refreshing, setRefreshing] = useState(false);
+
+  // A screen may stay mounted through account switching.
+  useEffect(() => {
+    setAliases({});
+    setConversations([]);
+    setFilteredConversations([]);
+    setSentMessages([]);
+    setFilteredMessages([]);
+    setSelectedMessages([]);
+  }, [signedInUserId]);
   const [studentInfo, setStudentInfo] = useState({
     name: '',
     registration: '',
@@ -102,7 +116,7 @@ export default function MessagesPage() {
           filter: `or(sender_id.eq.${profile.id},receiver_id.eq.${profile.id})`,
         },
         (payload) => {
-          console.log('New message in conversation:', payload);
+          // Never write personal chat payloads to the device log.
           // Reload immediately for real-time update
           loadSentMessages();
           loadConversations();
@@ -117,7 +131,7 @@ export default function MessagesPage() {
           filter: `or(sender_id.eq.${profile.id},receiver_id.eq.${profile.id})`,
         },
         (payload) => {
-          console.log('Message updated in conversation:', payload);
+          // Never write personal chat payloads to the device log.
           loadSentMessages();
         }
       )
@@ -147,7 +161,7 @@ export default function MessagesPage() {
 
   const loadSentMessages = async () => {
     try {
-      if (!profile) return;
+      if (!profile || profile.id !== activeAccountRef.current) return;
 
       // Fetch ALL messages where current student is either sender OR receiver (private conversations)
       const { data: messages, error } = await supabase
@@ -220,6 +234,7 @@ export default function MessagesPage() {
           }
         });
 
+        if (profile.id !== activeAccountRef.current) return;
         const transformedMessages = Array.from(conversationMap.values());
         setSentMessages(transformedMessages);
         setFilteredMessages(transformedMessages);
@@ -348,25 +363,25 @@ export default function MessagesPage() {
 
   // Load aliases for all participants
   const loadAliases = async (participantIds: string[]) => {
+    const owner = profile?.id;
+    if (!owner || owner !== activeAccountRef.current) return;
     try {
-      const aliasMap: {[key: string]: string} = {};
-
-      for (const participantId of participantIds) {
-        const stored = await AsyncStorage.getItem(`alias_${participantId}`);
-        if (stored) {
-          aliasMap[participantId] = stored;
-        }
-      }
-
+      const aliasMap: { [key: string]: string } = {};
+      const keys = participantIds.map(contact => chatAliasStorageKey(owner, contact));
+      const entries = await AsyncStorage.multiGet(keys);
+      if (owner !== activeAccountRef.current) return;
+      entries.forEach((entry, index) => {
+        if (entry[1]) aliasMap[participantIds[index]] = entry[1];
+      });
       setAliases(aliasMap);
-    } catch (error) {
-      console.error('Error loading aliases:', error);
+    } catch {
+      console.warn('Unable to load chat nicknames');
     }
   };
 
   const loadConversations = async () => {
     try {
-      if (!profile) return;
+      if (!profile || profile.id !== activeAccountRef.current) return;
 
       // Fetch all messages where student is either sender or receiver
       const { data: messages, error } = await supabase
@@ -452,6 +467,7 @@ export default function MessagesPage() {
         // Sort by most recent message
         allConversations.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
+        if (profile.id !== activeAccountRef.current) return;
         setConversations(allConversations);
         setFilteredConversations(allConversations);
 
@@ -461,6 +477,7 @@ export default function MessagesPage() {
       }
     } catch (error) {
       console.error('Error loading conversations:', error);
+      if (profile?.id !== activeAccountRef.current) return;
       setConversations([]);
       setFilteredConversations([]);
     }
