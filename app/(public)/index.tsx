@@ -298,7 +298,7 @@ useEffect(() => {
         </TouchableOpacity>
       </View>
 
-      <Image source={require('../assets/images/icon.png')} style={styles.logo} />
+      <Image source={require('../../assets/images/icon.png')} style={styles.logo} />
       <Text style={styles.mainTitle}>Calm Space</Text>
 
       <View style={styles.buttonContainer}>

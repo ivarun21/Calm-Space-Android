@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {  Alert,  FlatList,  Image,  RefreshControl,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
-import { supabase } from '../../lib/supabase';
+import { supabase } from '../../../lib/supabase';
 import { Conversation, ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -11,19 +11,19 @@ import { sendLocalNotification } from '@/lib/notificationService';
 
 // Profile pictures for chat participants
 const profilePics = [
-  require('../../assets/images/profile/pic1.png'),
-  require('../../assets/images/profile/pic2.png'),
-  require('../../assets/images/profile/pic3.png'),
-  require('../../assets/images/profile/pic4.png'),
-  require('../../assets/images/profile/pic5.png'),
-  require('../../assets/images/profile/pic6.png'),
-  require('../../assets/images/profile/pic7.png'),
-  require('../../assets/images/profile/pic8.png'),
-  require('../../assets/images/profile/pic9.png'),
-  require('../../assets/images/profile/pic10.png'),
-  require('../../assets/images/profile/pic11.png'),
-  require('../../assets/images/profile/pic12.png'),
-  require('../../assets/images/profile/pic13.png'),
+  require('../../../assets/images/profile/pic1.png'),
+  require('../../../assets/images/profile/pic2.png'),
+  require('../../../assets/images/profile/pic3.png'),
+  require('../../../assets/images/profile/pic4.png'),
+  require('../../../assets/images/profile/pic5.png'),
+  require('../../../assets/images/profile/pic6.png'),
+  require('../../../assets/images/profile/pic7.png'),
+  require('../../../assets/images/profile/pic8.png'),
+  require('../../../assets/images/profile/pic9.png'),
+  require('../../../assets/images/profile/pic10.png'),
+  require('../../../assets/images/profile/pic11.png'),
+  require('../../../assets/images/profile/pic12.png'),
+  require('../../../assets/images/profile/pic13.png'),
 ];
 
 

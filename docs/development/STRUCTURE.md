@@ -65,3 +65,7 @@ npm run lint
 
 Verify that current `main` and the restructure branch still build before
 merging. This step is source organization, not a full security audit.
+
+## Organized Expo Router screens
+
+The `app/` directory now groups routes under `(public)`, plus feature groups within `student/`, `expert/` and `admin/`. Group names in parentheses do **not** change screen URLs. See [ROUTES.md](./ROUTES.md) for the complete screen organization and validation checklist.

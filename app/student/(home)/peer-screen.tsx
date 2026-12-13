@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Colors } from "../../constants/Colors";
+import { Colors } from "../../../constants/Colors";
 import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
 
@@ -53,7 +53,7 @@ const PeerScreen = () => {
                 >
                     <View style={styles.iconContainer}>
                         <Image 
-                            source={require('../../assets/images/community.png')} 
+                            source={require('../../../assets/images/community.png')} 
                             style={styles.icon} 
                         />
                     </View>

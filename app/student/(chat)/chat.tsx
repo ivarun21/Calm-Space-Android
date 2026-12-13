@@ -228,18 +228,18 @@ export default function Chat() {
   const getProfileImageMemo = useMemo(() => {
     return (senderType: string, isMe: boolean) => {
       if (isMe) {
-        return require('../../assets/images/profile/pic1.png');
+        return require('../../../assets/images/profile/pic1.png');
       }
 
       switch (senderType) {
         case 'expert':
-          return require('../../assets/images/profile/pic2.png');
+          return require('../../../assets/images/profile/pic2.png');
         case 'peer':
-          return require('../../assets/images/profile/pic3.png');
+          return require('../../../assets/images/profile/pic3.png');
         case 'admin':
-          return require('../../assets/images/profile/pic4.png');
+          return require('../../../assets/images/profile/pic4.png');
         default:
-          return require('../../assets/images/profile/pic5.png');
+          return require('../../../assets/images/profile/pic5.png');
       }
     };
   }, []);
@@ -582,18 +582,18 @@ export default function Chat() {
 
   const getProfileImage = (senderType: string, isMe: boolean) => {
     if (isMe) {
-      return require('../../assets/images/profile/pic1.png');
+      return require('../../../assets/images/profile/pic1.png');
     }
 
     switch (senderType) {
       case 'expert':
-        return require('../../assets/images/profile/pic2.png');
+        return require('../../../assets/images/profile/pic2.png');
       case 'peer':
-        return require('../../assets/images/profile/pic3.png');
+        return require('../../../assets/images/profile/pic3.png');
       case 'admin':
-        return require('../../assets/images/profile/pic4.png');
+        return require('../../../assets/images/profile/pic4.png');
       default:
-        return require('../../assets/images/profile/pic5.png');
+        return require('../../../assets/images/profile/pic5.png');
     }
   };
 
