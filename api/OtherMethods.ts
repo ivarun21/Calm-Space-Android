@@ -4,16 +4,10 @@ import { router } from "expo-router";
 import Toast from "react-native-toast-message";
 
 export const handleLogout = async () => {
-  const { error } = await supabase.auth.signOut();
-  if (error) {
-    logger.error("Logout failed", error);
-    Toast.show({
-      type: 'error',
-      text1: 'Could not log out',
-      position: 'bottom',
-      visibilityTime: 2000
-    });
-  } else {
+  try {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+
     logger.info("User logged out");
     router.replace("/");
     Toast.show({
@@ -21,6 +15,15 @@ export const handleLogout = async () => {
       text1: 'Log out successful',
       position: 'bottom',
       visibilityTime: 1500
+    });
+  } catch {
+    // Do not navigate to login if the authenticated session is still active.
+    logger.warn('Logout failed');
+    Toast.show({
+      type: 'error',
+      text1: 'Could not log out. Please try again.',
+      position: 'bottom',
+      visibilityTime: 2000
     });
   }
 };

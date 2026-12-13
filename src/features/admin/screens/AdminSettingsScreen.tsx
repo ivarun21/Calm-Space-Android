@@ -86,15 +86,15 @@ export default function AdminSetting() {
               const { error } = await supabase.auth.signOut();
               
               if (error) {
-                console.error('Supabase logout error:', error);
-                Alert.alert('Error', 'Failed to logout properly');
+                Alert.alert('Error', 'Could not log out. Please try again.');
+                return;
               }
-              
+
               await AsyncStorage.removeItem('adminUser');
               router.replace('/');
-            } catch (error) {
-              console.error('Logout error:', error);
-              router.replace('/');
+            } catch {
+              // Keep the current screen rather than treating an error as logout.
+              Alert.alert('Error', 'Logout could not be completed. Please try again.');
             }
           }
         }
