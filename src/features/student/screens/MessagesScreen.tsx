@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {  Alert,  FlatList,  Image,  RefreshControl,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { Conversation, ReceivedMessage } from '@/types/Message';
@@ -50,47 +50,23 @@ export default function MessagesPage() {
     profilePic: 0
   });
 
-  const autoRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-
-  // Load conversations and messages when student info is available
-  useEffect(() => {
-    if (profile) {
-      loadConversations();
-      loadSentMessages();
-    }
-  }, [profile]);
-
-  // Auto-refresh on screen focus
+  // Load once on focus, then poll only while the message inbox is visible.
+  // Avoid three simultaneous initial fetches on a fresh inbox mount.
   useFocusEffect(
     useCallback(() => {
-      if (profile) {
-        loadConversations();
-        loadSentMessages();
-      }
-    }, [profile])
+      if (!profile?.id) return;
+
+      void loadConversations();
+      void loadSentMessages();
+
+      const refreshInterval = setInterval(() => {
+        void loadConversations();
+        void loadSentMessages();
+      }, RefreshConfig.MESSAGES_REFRESH_INTERVAL);
+
+      return () => clearInterval(refreshInterval);
+    }, [profile?.id])
   );
-
-  // Setup auto-refresh interval (every 30 seconds)
-  useEffect(() => {
-    if (!profile) return;
-
-    // Initial load
-    loadConversations();
-    loadSentMessages();
-
-    // Set up interval for auto-refresh
-    autoRefreshIntervalRef.current = setInterval(() => {
-      loadConversations();
-      loadSentMessages();
-    }, RefreshConfig.MESSAGES_REFRESH_INTERVAL);
-
-    return () => {
-      if (autoRefreshIntervalRef.current) {
-        clearInterval(autoRefreshIntervalRef.current);
-      }
-    };
-  }, [profile]);
 
   // Group messages by contact for chat delete mode
   const getUniqueContacts = (messages: ReceivedMessage[]) => {
@@ -111,8 +87,9 @@ export default function MessagesPage() {
 
     return Array.from(contactMap.values());
   };  // Set up real-time subscription for new messages
-  useEffect(() => {
-    if (!profile) return;
+  useFocusEffect(
+    useCallback(() => {
+    if (!profile?.id) return;
 
     const channel = supabase
       .channel(`conversations_${profile.id}`)
@@ -147,9 +124,10 @@ export default function MessagesPage() {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
-  }, [profile]);
+    }, [profile?.id])
+  );
 
   // Filter messages based on search text
   useEffect(() => {

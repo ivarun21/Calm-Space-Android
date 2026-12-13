@@ -509,42 +509,35 @@ export default function Chat() {
     }
   };
 
-  // Auto-refresh on screen focus
+  // Keep network polling and realtime updates active only while this chat is visible.
+  // The previous separate effects performed duplicate initial loads and left a channel alive.
   useFocusEffect(
     useCallback(() => {
-      if (profile && participantId) {
-        loadChatMessages();
-        updateParticipantStatusFromMessages();
-        loadAlias();
-      }
-    }, [profile, participantId])
+      if (!profile?.id || !resolvedParticipantId) return;
+
+      void loadChatMessages();
+      void updateParticipantStatusFromMessages();
+      void loadAlias();
+
+      const unsubscribe = setupRealtimeSubscription();
+      autoRefreshIntervalRef.current = setInterval(() => {
+        void loadChatMessages();
+        void updateParticipantStatusFromMessages();
+      }, RefreshConfig.CHAT_REFRESH_INTERVAL);
+
+      return () => {
+        if (autoRefreshIntervalRef.current) {
+          clearInterval(autoRefreshIntervalRef.current);
+          autoRefreshIntervalRef.current = null;
+        }
+        if (onlineTimeoutRef.current) {
+          clearTimeout(onlineTimeoutRef.current);
+          onlineTimeoutRef.current = null;
+        }
+        unsubscribe?.();
+      };
+    }, [profile?.id, resolvedParticipantId, participantId])
   );
-
-  // Setup auto-refresh interval (every 20 seconds for active chats)
-  useEffect(() => {
-    if (!profile || !participantId) return;
-
-    // Initial load
-    loadChatMessages();
-    updateParticipantStatusFromMessages();
-    loadAlias();
-    setupRealtimeSubscription();
-
-    // Set up interval for auto-refresh
-    autoRefreshIntervalRef.current = setInterval(() => {
-      loadChatMessages();
-      updateParticipantStatusFromMessages();
-    }, RefreshConfig.CHAT_REFRESH_INTERVAL);
-
-    return () => {
-      if (autoRefreshIntervalRef.current) {
-        clearInterval(autoRefreshIntervalRef.current);
-      }
-      if (onlineTimeoutRef.current) {
-        clearTimeout(onlineTimeoutRef.current);
-      }
-    };
-  }, [profile, participantId]);
 
   const clearChat = async () => {
     Alert.alert(

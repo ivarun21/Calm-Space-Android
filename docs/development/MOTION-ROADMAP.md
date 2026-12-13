@@ -51,7 +51,8 @@ React Native Reanimated 4.
 
 ## Section E — Chat, lists and toolkit screens
 
-- [ ] Audit Chat/Messages screen performance and list virtualization.
+- [x] Audit Chat/Messages virtualization, refresh intervals and realtime lifecycle.
+- [x] Poll Chat/Messages only when focused; remove duplicate initial loads and clean up chat realtime channel on blur.
 - [ ] Audit booking/schedule refresh and loading states.
 - [ ] Audit audio/focus/grounding screens for cleanup and lifecycle bugs.
 - [ ] Test navigation when rapidly switching screens and returning back.
@@ -95,3 +96,7 @@ no dependency upgrade and no forced audit fixes.
 ## Section C implementation note
 
 The Student and Expert home screens both use `AnimatedBackground`. Its ambient bubble count is now 8 (previously 14), with fixed positions/timings. `useFocusEffect` mounts moving bubbles only while the route is focused, and `cancelAnimation` cleans up their infinite loops. `useReducedMotion` disables ambient motion when the system setting was active at app startup. Visual smoothness and device performance still require Android testing; these source changes do not prove measured FPS improvements.
+
+## Section E — Chat / Messages lifecycle update
+
+Both Chat and the Messages inbox now refresh on focus, poll only while focused, and clear polling timers when blurred. Their realtime channel subscriptions also close on blur to avoid background network work; Chat now calls the cleanup returned by `setupRealtimeSubscription()`. Existing FlatList windowing is retained. Realtime subscription delivery, message ordering, scrolling and Android performance still need live-device and Supabase tests.
