@@ -41,3 +41,12 @@ Then manually verify login, Student community and journal, Expert client
 consultation, Admin dashboard/settings, deep links, and Android navigation
 before merging into `main`. Supabase credentials and database access have
 not been modified or verified here.
+
+## Subsequent extraction batches
+
+- Moved **10** additional Expert/Admin screens to `src/features/expert/screens/` and `src/features/admin/screens/`.
+- Moved **11** remaining Student screens to `src/features/student/screens/`, rebasing their local image and module paths.
+- Moved **6** public entry screens to `src/features/auth/screens/`, `src/features/public/screens/`, and `src/features/legal/screens/`.
+- Kept `app/_layout.tsx`, role-specific `_layout.tsx` files, and the original URL-bearing Expo Router entry files in `app/`.
+
+After these batches, all **49 route screens** are thin entry modules and implementations live in `src/features/`. The three Expo Router layouts stay in `app/`, bringing its total to 52 TypeScript route/layout files. This is a file-organization milestone; internal screen logic still needs gradual decomposition, runtime tests, auth/RLS verification, and an Android release build.
