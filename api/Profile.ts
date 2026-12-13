@@ -117,40 +117,38 @@ export const useDeleteAccount = () => {
 
   return useMutation({
     mutationFn: async (userId: string) => {
-      logger.info(`Starting atomic account deletion for user: ${userId}`);
+      // Verify the active account before a destructive action.
+      const { data: identity, error: identityError } = await supabase.auth.getUser();
+      if (identityError || !identity.user || identity.user.id !== userId) {
+        throw new Error('Authenticated account does not match deletion request');
+      }
 
-      // 1. Fetch profile details first for cleanup (e.g. storage)
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('registration_number')
-        .eq('id', userId)
-        .maybeSingle();
-
-      // 2. Cleanup physical storage files
+      // Remove owned uploads before deleting their owning profile.
       await storageService.cleanupUserStorage(userId);
 
-      // 3. Single delete operation on the parent 'profiles' table.
-      // Database foreign key constraints (ON DELETE CASCADE) will
-      // automatically clean up student_locations, messages, community_post, etc.
+      // Existing database cascade/RLS behavior still needs live verification.
       const { error: profileError } = await supabase
         .from("profiles")
         .delete()
         .eq("id", userId);
-
       if (profileError) {
-        logger.error('Failed to delete profile record', profileError);
-        throw new Error(profileError.message);
+        logger.error('Failed to delete profile record');
+        throw new Error('Profile deletion failed');
       }
 
-      // 4. Request full auth deletion via Edge Function (to be implemented)
-      try {
+      // Supabase Functions invoke returns { error } for HTTP errors. It does
+      // not necessarily throw, so never report success without confirmation.
+      const { data: authDeletion, error: authDeletionError } =
         await supabase.functions.invoke('delete-user-auth');
-      } catch (authErr) {
-        logger.warn('Auth deletion via edge function failed, falling back to signout', authErr);
+      if (authDeletionError || authDeletion?.success !== true) {
+        throw new Error('Account deletion could not be confirmed by the server');
       }
 
-      // Final step: Sign out locally.
-      await supabase.auth.signOut();
+      // Clear device credentials without depending on a now-deleted server user.
+      const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+      if (signOutError) {
+        throw new Error('Account deleted, but local session cleanup failed');
+      }
 
       return { success: true };
     },
@@ -159,7 +157,7 @@ export const useDeleteAccount = () => {
       Toast.show({
         type: 'success',
         text1: 'Account Deleted',
-        text2: 'Your data has been permanently removed.',
+        text2: 'Your account has been deleted.',
         position: 'bottom',
       });
       router.replace("/");

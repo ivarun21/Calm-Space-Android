@@ -1,37 +1,41 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
 serve(async (req) => {
+  if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' })
+
+  const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1]
+  if (!token) return json(401, { error: 'UNAUTHORIZED' })
+
+  const url = Deno.env.get('SUPABASE_URL')
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!url || !key) return json(503, { error: 'SERVICE_UNAVAILABLE' })
+
   try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+    const supabase = createClient(url, key)
+    // Only the authenticated caller's own auth user may be deleted.
+    const { data: auth, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !auth.user) return json(401, { error: 'UNAUTHORIZED' })
 
-    // 1. Get current user's session
-    const authHeader = req.headers.get('Authorization')!
-    const { data: { user }, error: authError } = await supabaseClient.auth.getUser(authHeader.replace('Bearer ', ''))
+    const { error: deletionError } =
+      await supabase.auth.admin.deleteUser(auth.user.id)
 
-    if (authError || !user) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 })
+    if (deletionError) {
+      console.error('delete-user-auth failed')
+      return json(500, { error: 'ACCOUNT_DELETION_FAILED' })
     }
 
-    console.log(`Requested full account deletion for user: ${user.id}`)
-
-    // 2. Delete the user from auth.users (requires service role)
-    const { error: deleteError } = await supabaseClient.auth.admin.deleteUser(user.id)
-
-    if (deleteError) {
-      console.error('Failed to delete auth user:', deleteError)
-      return new Response(JSON.stringify({ error: deleteError.message }), { status: 500 })
-    }
-
-    return new Response(JSON.stringify({ success: true, message: 'User account and data scheduled for deletion' }), {
-      headers: { 'Content-Type': 'application/json' },
-      status: 200,
-    })
-
-  } catch (error: any) {
-    return new Response(JSON.stringify({ error: error.message }), { status: 500 })
+    // This confirms the auth user deletion only. Cascades and storage cleanup
+    // must be verified independently against the deployed database.
+    return json(200, { success: true, message: 'Authentication account deleted' })
+  } catch {
+    console.error('delete-user-auth unexpected failure')
+    return json(500, { error: 'INTERNAL_SERVER_ERROR' })
   }
 })

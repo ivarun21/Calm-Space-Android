@@ -36,6 +36,7 @@ export default function StudentSetting() {
   const { data: profile, isLoading } = useProfile(session?.user.id);
   const updateProfilePicture = useUpdateProfilePicture();
   const deleteAccount = useDeleteAccount();
+  const deletionInFlight = useRef(false);
 
   // Load profile picture from Supabase (with AsyncStorage fallback)
   useEffect(() => {
@@ -87,35 +88,34 @@ export default function StudentSetting() {
 
   // Handle Account Deletion logic (Compliance Requirement)
   const handleDeleteAccount = () => {
+    if (deletionInFlight.current || !session?.user.id) return;
     Alert.alert(
-      '⚠️ Delete All Data?',
-      'This will permanently delete your profile, journals, mood history, and all account data. This action cannot be undone.',
+      '⚠️ Delete Account & Data?',
+      'This requests permanent deletion of your account and associated data. This action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Delete Everything', 
+        {
+          text: 'Delete Everything',
           style: 'destructive',
           onPress: async () => {
+            if (deletionInFlight.current || !session?.user.id) return;
+            deletionInFlight.current = true;
             try {
-              // 1. Clear local journaling data
+              // Keep local drafts until the server confirms deletion.
+              await deleteAccount.mutateAsync(session.user.id);
               await AsyncStorage.multiRemove([
                 'journal_text',
                 'gratitude_entries',
                 'journal_dark_mode',
                 'journal_background'
               ]);
-              
-              // 2. Clear profile pic from local
               if (profile?.id) {
                 await AsyncStorage.removeItem(`profilePic_${profile.id}`);
               }
-
-              // 3. Trigger remote data wipe
-              if (session?.user.id) {
-                await deleteAccount.mutateAsync(session.user.id);
-              }
             } catch (error) {
-              logger.error('Error during data wipe', error);
+              logger.error('Account deletion/cleanup was not completed');
+            } finally {
+              deletionInFlight.current = false;
             }
           }
         }
