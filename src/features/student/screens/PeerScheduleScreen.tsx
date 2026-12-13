@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {  View,  Text,  StyleSheet,  ScrollView,  TouchableOpacity,  ActivityIndicator,  Alert,  Modal,  TextInput,} from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -51,6 +51,8 @@ export default function PeerSchedule() {
   const {data: profile} = useProfile(session?.user.id);
 
   const [loading, setLoading] = useState(false);
+  // A ref locks writes synchronously, before React can commit loading state.
+  const slotMutationInFlight = useRef(false);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [customSlotModalVisible, setCustomSlotModalVisible] = useState(false);
@@ -278,6 +280,8 @@ export default function PeerSchedule() {
         {
           text: 'Add',
           onPress: async () => {
+            if (slotMutationInFlight.current) return;
+            slotMutationInFlight.current = true;
             setLoading(true);
             try {
               const dateString = formatDateToLocalString(selectedDate);
@@ -304,6 +308,7 @@ export default function PeerSchedule() {
               console.error('Error adding custom slot:', error);
               Alert.alert('Error', 'Failed to add custom slot.');
             } finally {
+              slotMutationInFlight.current = false;
               setLoading(false);
             }
           }
@@ -323,6 +328,8 @@ export default function PeerSchedule() {
         {
           text: 'Add',
           onPress: async () => {
+            if (slotMutationInFlight.current) return;
+            slotMutationInFlight.current = true;
             setLoading(true);
             try {
               const dateString = formatDateToLocalString(selectedDate);
@@ -362,6 +369,7 @@ export default function PeerSchedule() {
               console.error('Error adding default slots:', error);
               Alert.alert('Error', 'Failed to add default slots.');
             } finally {
+              slotMutationInFlight.current = false;
               setLoading(false);
             }
           }
@@ -380,6 +388,8 @@ export default function PeerSchedule() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            if (slotMutationInFlight.current) return;
+            slotMutationInFlight.current = true;
             setLoading(true);
             try {
               const { error } = await supabase
@@ -401,6 +411,7 @@ export default function PeerSchedule() {
               console.error('Error:', error);
               Alert.alert('Error', 'An error occurred while deleting slot.');
             } finally {
+              slotMutationInFlight.current = false;
               setLoading(false);
             }
           }
@@ -421,6 +432,8 @@ export default function PeerSchedule() {
           text: 'Delete All',
           style: 'destructive',
           onPress: async () => {
+            if (slotMutationInFlight.current) return;
+            slotMutationInFlight.current = true;
             setLoading(true);
             try {
               const dateString = formatDateToLocalString(selectedDate);
@@ -442,6 +455,7 @@ export default function PeerSchedule() {
               console.error('Error:', error);
               Alert.alert('Error', 'An error occurred while deleting slots.');
             } finally {
+              slotMutationInFlight.current = false;
               setLoading(false);
             }
           }

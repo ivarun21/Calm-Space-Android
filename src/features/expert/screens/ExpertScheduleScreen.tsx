@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -66,6 +66,8 @@ export default function ExpertSchedulePage() {
   const [modalVisible, setModalVisible] = useState(false);
   const [customSlotModalVisible, setCustomSlotModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
+  // A ref locks writes synchronously, before React can commit loading state.
+  const slotMutationInFlight = useRef(false);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [allSchedules, setAllSchedules] = useState<Map<string, TimeSlot[]>>(new Map());
 
@@ -294,6 +296,8 @@ export default function ExpertSchedulePage() {
         {
           text: 'Add',
           onPress: async () => {
+            if (slotMutationInFlight.current) return;
+            slotMutationInFlight.current = true;
             setLoading(true);
             try {
               const slotToAdd = {
@@ -330,6 +334,7 @@ export default function ExpertSchedulePage() {
               console.error('Error:', error);
               Alert.alert('Error', 'An error occurred while adding slot.');
             } finally {
+              slotMutationInFlight.current = false;
               setLoading(false);
             }
           }
@@ -349,6 +354,8 @@ export default function ExpertSchedulePage() {
         {
           text: 'Add',
           onPress: async () => {
+            if (slotMutationInFlight.current) return;
+            slotMutationInFlight.current = true;
             setLoading(true);
             try {
               const dateString = formatDateToLocalString(selectedDate);
@@ -404,6 +411,7 @@ export default function ExpertSchedulePage() {
               console.error('Error:', error);
               Alert.alert('Error', 'An error occurred while adding slots.');
             } finally {
+              slotMutationInFlight.current = false;
               setLoading(false);
             }
           }
@@ -422,6 +430,8 @@ export default function ExpertSchedulePage() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            if (slotMutationInFlight.current) return;
+            slotMutationInFlight.current = true;
             setLoading(true);
             try {
               const { error } = await supabase
@@ -443,6 +453,7 @@ export default function ExpertSchedulePage() {
               console.error('Error:', error);
               Alert.alert('Error', 'An error occurred while deleting slot.');
             } finally {
+              slotMutationInFlight.current = false;
               setLoading(false);
             }
           }
@@ -463,9 +474,11 @@ export default function ExpertSchedulePage() {
           text: 'Delete All',
           style: 'destructive',
           onPress: async () => {
+            if (slotMutationInFlight.current) return;
+            slotMutationInFlight.current = true;
             setLoading(true);
             try {
-              const dateString = selectedDate.toISOString().split('T')[0];
+              const dateString = formatDateToLocalString(selectedDate);
               const { error } = await supabase
                 .from('expert_schedule')
                 .delete()
@@ -484,6 +497,7 @@ export default function ExpertSchedulePage() {
               console.error('Error:', error);
               Alert.alert('Error', 'An error occurred while deleting slots.');
             } finally {
+              slotMutationInFlight.current = false;
               setLoading(false);
             }
           }

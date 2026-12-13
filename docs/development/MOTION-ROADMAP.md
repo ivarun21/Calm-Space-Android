@@ -24,7 +24,8 @@ React Native Reanimated 4.
 - [x] Disable relevant auth controls while pending; show login spinner and registration status.
 - [x] Prevent rapid double-send in Student Chat.
 - [x] Guard concurrent booking calls for the same slot in useStudentBooking.
-- [ ] Audit schedule slot creation/deletion and SOS handlers for duplicate actions.
+- [x] Prevent duplicate slot creation/deletion requests in Student Peer and Expert calendars.
+- [ ] Audit SOS handlers for repeated actions.
 - [ ] Standardize async loading/success/error feedback across remaining screens.
 - [ ] Preserve immediate access to emergency features: do not add delay.
 
@@ -53,7 +54,8 @@ React Native Reanimated 4.
 
 - [x] Audit Chat/Messages virtualization, refresh intervals and realtime lifecycle.
 - [x] Poll Chat/Messages only when focused; remove duplicate initial loads and clean up chat realtime channel on blur.
-- [ ] Audit booking/schedule refresh and loading states.
+- [x] Guard four schedule write actions per role against simultaneous taps; preserve local-date formatting.
+- [ ] Audit schedule fetch lifecycle and loading states on Android.
 - [ ] Audit audio/focus/grounding screens for cleanup and lifecycle bugs.
 - [ ] Test navigation when rapidly switching screens and returning back.
 
@@ -100,3 +102,7 @@ The Student and Expert home screens both use `AnimatedBackground`. Its ambient b
 ## Section E — Chat / Messages lifecycle update
 
 Both Chat and the Messages inbox now refresh on focus, poll only while focused, and clear polling timers when blurred. Their realtime channel subscriptions also close on blur to avoid background network work; Chat now calls the cleanup returned by `setupRealtimeSubscription()`. Existing FlatList windowing is retained. Realtime subscription delivery, message ordering, scrolling and Android performance still need live-device and Supabase tests.
+
+## Section E — Scheduling interaction update
+
+Peer and Expert calendars now lock all four confirmed slot mutations (add custom, add defaults, delete one, delete all) with an immediate ref-based guard and release in `finally`. The Expert delete-all action also uses the existing local-date formatter instead of `toISOString()` to avoid deleting the wrong day in some timezones. This only blocks concurrent requests in the current component; server-side uniqueness, access controls and scheduling conflicts still need backend verification.
