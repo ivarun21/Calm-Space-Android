@@ -51,8 +51,8 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                 <View key={comment.id} style={styles.commentItem}>
                   <View style={styles.commentHeader}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.commentUser}>{comment.username}</Text>
-                      <Text style={styles.commentLabel}>{comment.userLabel}</Text>
+                      <Text style={styles.commentUser}>{comment.author_username}</Text>
+                      <Text style={styles.commentLabel}>{comment.author_type}</Text>
                       <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
                     </View>
                     <TouchableOpacity
