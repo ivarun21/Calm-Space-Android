@@ -20,11 +20,11 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
     <View style={styles.card}>
       <View style={styles.header}>
         <Image
-          source={profilePics[post.profilePicIndex || 0]}
+          source={profilePics[post.author_profile_pic || 0]}
           style={styles.avatar}
         />
         <View style={{ flex: 1 }}>
-          <Text style={styles.username}>{post.username}</Text>
+          <Text style={styles.username}>{post.author_username}</Text>
           <Text style={styles.time}>{formatRelativeTime(post.created_at)}</Text>
         </View>
         <TouchableOpacity onPress={() => onDeletePress(post)} style={styles.deleteBtn}>
