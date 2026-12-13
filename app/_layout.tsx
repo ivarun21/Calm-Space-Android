@@ -1,5 +1,6 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View, Alert, BackHandler } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -14,6 +15,7 @@ import JailMonkey from 'jail-monkey';
 import { useEffect, useState } from 'react';
 
 export default function RootLayout() {
+  const reducedMotion = useReducedMotion();
   const [isSecurityCheckPassed, setIsSecurityCheckPassed] = useState(false);
 
   const [fontLoaded, fontError] = useFonts({
@@ -89,7 +91,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AuthProvider>
       <QueryProvider>
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />
         <StatusBar style="auto" />
         <Toast config={toastConfig}/>
       </QueryProvider>
