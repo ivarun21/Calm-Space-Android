@@ -54,7 +54,7 @@ export default function StudentHome() {
     const tabs = [...BASE_TABS];
     if (profile?.type === "PEER") tabs.splice(2, 0, PEER_TAB);
     return tabs;
-  }, [profile]);
+  }, [profile?.type]);
 
   const { 
     isRationaleVisible, setIsRationaleVisible, requestPermission, checkPermissionStatus

@@ -58,6 +58,11 @@ export default function ExpertHome() {
     return () => removeNotificationListeners(listeners);
   }, [checkForMoodPrompt, checkPermissionStatus]);
 
+  const handleSelectMood = async (mood: string) => {
+    const saved = await saveMood(mood);
+    if (saved) setMoodModalVisible(false);
+  };
+
   const handleSendNotification = async (formData: any) => {
     setSendingNotification(true);
     try {
@@ -123,7 +128,7 @@ export default function ExpertHome() {
       <MoodCheckInModal
         visible={moodModalVisible}
         onClose={() => setMoodModalVisible(false)}
-        onSelectMood={(m) => saveMood(m).then(() => setMoodModalVisible(false))}
+        onSelectMood={handleSelectMood}
         studentName={profile?.name || 'Expert'}
         currentPromptInfo={currentPromptInfo}
         todayMoodProgress={todayMoodProgress}

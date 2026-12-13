@@ -1,5 +1,5 @@
-import React from 'react';
-import { Modal, Text, View, TouchableOpacity, KeyboardAvoidingView, Platform, Pressable, StyleSheet } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Alert, ActivityIndicator, Modal, Text, View, TouchableOpacity, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Colors } from '@/constants/Colors';
 import { MOOD_EMOJIS } from '@/hooks/useMoodTracking';
@@ -7,7 +7,7 @@ import { MOOD_EMOJIS } from '@/hooks/useMoodTracking';
 interface MoodCheckInModalProps {
   visible: boolean;
   onClose: () => void;
-  onSelectMood: (mood: string) => void;
+  onSelectMood: (mood: string) => void | Promise<void>;
   studentName: string;
   currentPromptInfo: { timeLabel: string, scheduleKey: string } | null;
   todayMoodProgress: { completed: number, total: number };
@@ -24,6 +24,22 @@ export const MoodCheckInModal = ({
   missedPromptsQueue
 }: MoodCheckInModalProps) => {
   const reducedMotion = useReducedMotion();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submissionInFlight = useRef(false);
+
+  const submitMood = async (mood: string) => {
+    if (submissionInFlight.current) return;
+    submissionInFlight.current = true;
+    setIsSubmitting(true);
+    try {
+      await onSelectMood(mood);
+    } catch {
+      Alert.alert('Save failed', 'Unable to save your mood. Please try again.');
+    } finally {
+      submissionInFlight.current = false;
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={onClose}>
@@ -39,11 +55,11 @@ export const MoodCheckInModal = ({
             style={{
               backgroundColor: Colors.white,
               borderRadius: 25,
-              padding: 30,
+              padding: 16,
               alignItems: 'center',
               width: '90%',
               maxWidth: 360,
-              maxHeight: '90%',
+              maxHeight: '85%',
               shadowColor: Colors.shadow,
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.3,
@@ -53,6 +69,12 @@ export const MoodCheckInModal = ({
               borderColor: Colors.accent
             }}
           >
+            <ScrollView
+              style={{ width: '100%' }}
+              contentContainerStyle={{ alignItems: 'center', paddingBottom: 8 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
             <Text style={{ fontSize: 28, marginBottom: 10, color: Colors.text, fontWeight: 'bold', textAlign: 'center' }}>
               🌟 Mood Check-In
             </Text>
@@ -116,7 +138,9 @@ export const MoodCheckInModal = ({
                     shadowRadius: 3,
                     elevation: 2
                   }}
-                  onPress={() => onSelectMood(mood.emoji)}
+                  onPress={() => { void submitMood(mood.emoji); }}
+                  disabled={isSubmitting}
+                  accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
                   accessibilityRole="button"
                   accessibilityLabel={`Select ${mood.label} mood`}
                 >
@@ -127,6 +151,8 @@ export const MoodCheckInModal = ({
                 </TouchableOpacity>
               ))}
             </View>
+            {isSubmitting && <ActivityIndicator size="small" color={Colors.primary} accessibilityLabel="Saving mood" />}
+            </ScrollView>
         </KeyboardAvoidingView>
       </View>
     </Modal>

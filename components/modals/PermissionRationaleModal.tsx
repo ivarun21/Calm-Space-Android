@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { Ionicons } from '@expo/vector-icons';
+import { useReducedMotion } from 'react-native-reanimated';
 
 interface PermissionRationaleModalProps {
   isVisible: boolean;
@@ -22,27 +23,29 @@ export const PermissionRationaleModal: React.FC<PermissionRationaleModalProps> =
   iconName,
   buttonText = "I Understand",
 }) => {
+  const reducedMotion = useReducedMotion();
+
   return (
     <Modal
       visible={isVisible}
       transparent={true}
-      animationType="fade"
+      animationType={reducedMotion ? "none" : "fade"}
       onRequestClose={onCancel}
     >
       <View style={styles.overlay}>
         <View style={styles.modalContainer}>
-          <ScrollView contentContainerStyle={styles.content}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.iconContainer}>
               <Ionicons name={iconName} size={48} color={Colors.primary} />
             </View>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.description}>{description}</Text>
             
-            <TouchableOpacity style={styles.confirmButton} onPress={onConfirm}>
+            <TouchableOpacity style={styles.confirmButton} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={buttonText}>
               <Text style={styles.confirmButtonText}>{buttonText}</Text>
             </TouchableOpacity>
             
-            <TouchableOpacity style={styles.cancelButton} onPress={onCancel}>
+            <TouchableOpacity style={styles.cancelButton} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Not now">
               <Text style={styles.cancelButtonText}>Not Now</Text>
             </TouchableOpacity>
           </ScrollView>
@@ -62,6 +65,7 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     width: '100%',
+    maxWidth: 420,
     backgroundColor: Colors.white,
     borderRadius: 20,
     maxHeight: '80%',

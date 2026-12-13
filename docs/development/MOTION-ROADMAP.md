@@ -33,16 +33,20 @@ React Native Reanimated 4.
 - [x] Reduce continuously animated background bubbles from 14 to 8 deterministic instances.
 - [x] Cancel animated loops on screen blur/unmount; omit motion for reduced-motion users.
 - [x] Keep ambient bubble motion on Reanimated UI-thread transform values, with memoized bubble children.
-- [ ] Avoid unnecessary rerenders in the Student and Expert home dashboards.
+- [x] Stabilize Student home tab configuration based on role rather than whole profile object.
+- [ ] Profile other home dashboard rerenders on Android.
 
 ## Section D — Modals and micro-interactions
 
 - [x] Use subtle fade (or no motion when requested) for Toolkit and Mood Check-In modals.
-- [ ] Review Permission Rationale and remaining modal entrances.
+- [x] Permission Rationale now follows reduced-motion and supports responsive width.
+- [ ] Review other remaining modal entrances.
 - [x] Use dedicated backdrop close targets for Toolkit and Mood Check-In; keep native back close.
-- [ ] Check keyboard and small-screen behavior on Android.
+- [x] Add scrollable mood content and responsive padding for smaller screens.
+- [ ] Verify small-screen and keyboard behavior on Android.
 - [ ] Keep animations subtle; never animate sensitive content distractingly.
 - [x] Use absolute Student toolkit URLs and guard rapid repeated toolkit navigation.
+- [x] Prevent overlapping Mood Check-In submissions; keep Expert modal open on failed save.
 - [ ] Test toolkit opens and mood submission in Android; audit remaining modal actions.
 
 ## Section E — Chat, lists and toolkit screens
