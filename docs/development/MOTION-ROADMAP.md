@@ -1,5 +1,7 @@
 # Calm Space — Motion, Responsiveness & Functionality Roadmap
 
+> **Master project checklist:** [MASTER-TODO.md](./MASTER-TODO.md). This file tracks only motion, interaction and related runtime verification. UI/UX visual redesign is deferred until a new user-approved design is available.
+
 Branch: `refactor/project-structure`. Do not merge into `main` until runtime verification.
 
 ## Goals
