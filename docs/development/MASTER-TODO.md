@@ -91,7 +91,8 @@
 ## Phase 5 — Security & mental-wellness privacy (P0, RELEASE BLOCKER)
 
 - [ ] Audit Supabase Auth login, registration, password reset, OTP/email verification, session expiry, token refresh and logout behavior.
-- [ ] Fix/review SecureStore adapter async method return semantics; validate that writes/removals are awaited and storage failures surface.
+- [x] Fix SecureStore adapter source: return write/remove Promises so Supabase can await persistence.
+- [ ] Verify SecureStore session refresh/logout persistence and failure handling on Android with Supabase Auth.
 - [ ] Verify Android Keystore/iOS Keychain settings, secure local session storage, device lock implications and logout cleanup.
 - [ ] Verify TLS/HTTPS, certificate and Android cleartext settings; never use privileged service-role keys in mobile builds.
 - [ ] Run role matrix of negative authorization tests for Student, Peer, Expert, Admin and unauthenticated sessions.

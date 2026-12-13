@@ -74,3 +74,7 @@ See `MOTION-ROADMAP.md` for detailed checkpoints and remaining device tests.
 - CI or local environment: `npm ci`, TypeScript, lint, Jest, Expo Doctor, prebuild/Gradle and release AAB checks.
 
 Do **not** infer failures or passes from the absence of these access paths. Keep open items in `MASTER-TODO.md` and only check them off when the relevant evidence exists.
+
+## Follow-up after the baseline
+
+The development branch subsequently changed `src/services/supabase/client.ts` so the SecureStore adapter returns `setItemAsync` and `deleteItemAsync` Promises instead of ignoring them. This corrects the **source-level** asynchronous adapter contract. It does **not** establish that tokens/session refresh, logout, or storage error paths were runtime-tested. Those remain open in the master checklist.
