@@ -172,9 +172,8 @@ export default function ExpertChatPage() {
                 // Send background push notification
                 notifyNewMessage(
                     studentProfile.id,
-                    profile.name || 'Expert',
-                    newMessage.trim(),
-                    profile.id
+                    profile.id,
+                    data.id
                 ).catch(err => console.error('Background notification failed:', err));
             }
 

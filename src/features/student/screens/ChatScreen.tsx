@@ -462,9 +462,8 @@ export default function Chat() {
       if (data) {
         notifyNewMessage(
           resolvedParticipantId,
-          profile.name || 'Student',
-          textToSend,
-          profile.id
+          profile.id,
+          data.id
         ).catch(err => console.error('Background notification failed:', err));
       }
 
