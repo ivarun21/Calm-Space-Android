@@ -10,10 +10,7 @@ Welcome to **Calm Space**, a modern mental wellness platform designed to provide
 - 💬 **AI-Powered Chatbot**: Get instant support and resources from our integrated mental health assistant.
 - 📊 **Mood Tracking**: Visualize your emotional journey with interactive charts and insights.
 - 📅 **Session Management**: Easily book and manage appointments with mental health professionals.
-- 🔒 **Production-Grade Security**: 
-  - **Row Level Security (RLS)**: Strict data isolation at the database level.
-  - **Hardware Security**: Root and hook detection via `JailMonkey`.
-  - **Secure Edge Functions**: Background operations like push notifications and account deletion are handled on the server.
+- 🔒 **Security controls under verification**: Supabase Auth, SecureStore session persistence, server-side Edge Functions and optional device-security checks. Live database RLS, storage policies, account deletion and role authorization must be tested before production release.
 - 📂 **Resource Library**: Access a curated collection of wellness articles, audios, and videos.
 
 ---
@@ -35,23 +32,23 @@ Welcome to **Calm Space**, a modern mental wellness platform designed to provide
 
 - [Node.js](https://nodejs.org/) (LTS)
 - [npm](https://www.npmjs.com/)
-- [Expo Go](https://expo.dev/go) app (for mobile testing)
+- Android Studio/emulator or a physical Android device with an Expo development build (`expo-dev-client`); Expo Go does not support all required native modules.
 
 ### Installation
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/shawshank725/calm-space-app-final.git
-   cd calm-space-app-final
+   git clone --branch refactor/project-structure https://github.com/ivarun21/Calm-Space-Android.git
+   cd Calm-Space-Android
    ```
 
 2. **Install dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 
 3. **Configure Environment Variables**:
-   Create a `.env` file in the root directory:
+   Copy `.env.example` to a local `.env` file and fill in your environment's public Supabase URL and anon/publishable key. Never put a service-role or secret key in `EXPO_PUBLIC_*` variables:
    ```env
    EXPO_PUBLIC_SUPABASE_URL=YOUR_SUPABASE_URL
    EXPO_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
@@ -61,20 +58,9 @@ Welcome to **Calm Space**, a modern mental wellness platform designed to provide
 
 ## 🔐 Database & Security Setup (CRITICAL)
 
-To ensure the application is production-ready, you **must** apply the security migrations provided in the `supabase/migrations/` directory.
+**Do not run a schema export or the SQL files against production as an initial setup script.** This repository contains legacy migrations but does not have a verified reproducible clean-install baseline or evidence of live RLS policies. First compare the actual Supabase database, migrations, table permissions, storage policies and function versions in a staging project, take a restorable backup, then deploy reviewed changes.
 
-### 1. Apply Migrations
-Run the following files in your Supabase SQL Editor in this specific order:
-1. `20260812_production_security_hardening.sql`: Enables RLS and secures core tables.
-2. `20260812_community_privacy_fix.sql`: Migrates community features to UUIDs for better privacy.
-3. `20260812_storage_security.sql`: Secures storage buckets and enforces file ownership.
-
-### 2. Edge Functions
-The app uses Supabase Edge Functions for secure operations. You must deploy these using the Supabase CLI:
-```bash
-supabase functions deploy send-push
-supabase functions deploy delete-user-auth
-```
+The app uses these Edge Functions: `book-session`, `send-push`, and `delete-user-auth`. Deploy each to the correct Supabase project only after validating its database dependencies, authorization and environment secrets. Service-role keys belong only in the server environment, never in Expo source or `.env` variables exposed with `EXPO_PUBLIC_`.
 
 ---
 
@@ -83,13 +69,13 @@ supabase functions deploy delete-user-auth
 ### Mobile App (Expo)
 To start the Expo development server:
 ```bash
-npm run dev
+npx expo start --dev-client
 ```
 
 ### Production Build
 To generate a production-ready Android App Bundle (.aab):
 ```bash
-npx eas build --platform android --profile production
+npm run build:android
 ```
 
 ---
@@ -111,7 +97,7 @@ npx eas build --platform android --profile production
 
 The app includes unit and security tests. To run them:
 ```bash
-npm run test
+npm test -- --runInBand
 ```
 
 ---
