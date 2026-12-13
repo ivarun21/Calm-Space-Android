@@ -72,6 +72,8 @@ export default function Chat() {
 
   // State to store the resolved participant UUID (in case participantId is a registration number)
   const [resolvedParticipantId, setResolvedParticipantId] = useState<string | null>(null);
+  const activeContactRef = useRef(resolvedParticipantId);
+  activeContactRef.current = resolvedParticipantId;
   const [isResolvingId, setIsResolvingId] = useState(true);
 
   // Resolve participantId - if it's a registration number, look up the UUID
@@ -275,7 +277,7 @@ export default function Chat() {
     if (!owner || owner !== activeAccountRef.current || !contact) return;
     try {
       const stored = await AsyncStorage.getItem(chatAliasStorageKey(owner, contact));
-      if (activeAccountRef.current === owner && resolvedParticipantId === contact) {
+      if (activeAccountRef.current === owner && activeContactRef.current === contact) {
         setAlias(stored || null);
       }
     } catch {
@@ -289,7 +291,7 @@ export default function Chat() {
     if (!owner || owner !== activeAccountRef.current || !contact) return;
     try {
       await AsyncStorage.setItem(chatAliasStorageKey(owner, contact), value);
-      if (activeAccountRef.current === owner && resolvedParticipantId === contact) {
+      if (activeAccountRef.current === owner && activeContactRef.current === contact) {
         setAlias(value);
       }
     } catch {
