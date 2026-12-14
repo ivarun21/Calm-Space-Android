@@ -2,13 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { resolveLoginEmail } from '@/lib/loginEmail';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function FrontPage() {
   const router = useRouter();
@@ -292,7 +295,7 @@ useEffect(() => {
   return (
     <View style={styles.container}>
       {/* Help Button - Top Right */}
-      <View style={{ position: 'absolute', top: 60, right: 16, zIndex: 100 }}>
+      <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, right: 16, zIndex: 100 }}>
         <TouchableOpacity
           style={{
             backgroundColor: '#4F21A2',
@@ -312,7 +315,7 @@ useEffect(() => {
       </View>
 
       <Image source={require('../../../../assets/images/icon.png')} style={styles.logo} />
-      <Text style={styles.mainTitle}>Calm Space</Text>
+      <Text style={styles.mainTitle} numberOfLines={1} adjustsFontSizeToFit>Calm Space</Text>
 
       <View style={styles.buttonContainer}>
         <TouchableOpacity style={styles.loginButton} onPress={() => setLoginModalVisible(true)}>
@@ -324,7 +327,8 @@ useEffect(() => {
       </View>
 
       <Modal visible={loginModalVisible} animationType="slide" transparent={true} onRequestClose={() => { if (!isLoading && !isForgotPasswordLoading) setLoginModalVisible(false); }}>
-        <View style={styles.modalBackground}>
+        <KeyboardAvoidingView style={styles.modalBackground} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled">
           <View style={styles.modalContainer}>
             <Text style={styles.modalTitle}>Login</Text>
 
@@ -338,14 +342,14 @@ useEffect(() => {
               <TextInput style={styles.passwordInput} placeholder="Enter password" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible}
               maxLength={INPUT_LIMITS.existingPassword}
             />
-              <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon}>
+              <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
                 <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />
               </TouchableOpacity>
             </View>
 
             <TouchableOpacity 
               onPress={handleForgotPassword} 
-              style={{ alignSelf: 'flex-end', marginBottom: 20, marginTop: -10, opacity: isForgotPasswordLoading || isLoading ? 0.5 : 1 }}
+              style={{ alignSelf: 'flex-end', marginBottom: 8, marginTop: -10, minHeight: 44, justifyContent: 'center', opacity: isForgotPasswordLoading || isLoading ? 0.5 : 1 }}
               disabled={isForgotPasswordLoading || isLoading}
             >
               <Text style={{ color: '#4F21A2', fontSize: 15, fontWeight: '600', fontFamily: 'Tinos', textDecorationLine: 'underline' }}>
@@ -363,7 +367,8 @@ useEffect(() => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -372,14 +377,15 @@ useEffect(() => {
 const styles = StyleSheet.create({
   loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'white' },
-  logo: { width: 400, height: 250, marginLeft: 5 },
-  mainTitle: { textAlign: 'center', fontSize: 80, fontWeight: '600', color: '#4F21A2', fontFamily: 'Agbalumo', letterSpacing: -1 },
+  logo: { width: '100%', maxWidth: 400, aspectRatio: 400 / 250, maxHeight: 250, marginLeft: 5 },
+  mainTitle: { textAlign: 'center', fontSize: 80, maxWidth: '100%', paddingHorizontal: 16, fontWeight: '600', color: '#4F21A2', fontFamily: 'Agbalumo', letterSpacing: -1 },
   buttonContainer: { marginTop: 40, width: '80%', alignItems: 'center' },
   loginButton: { backgroundColor: '#4F21A2', paddingVertical: 15, paddingHorizontal: 40, borderRadius: 25, marginBottom: 15, width: '100%', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5 },
   loginButtonText: { color: 'white', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
   signupButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4F21A2', paddingVertical: 15, paddingHorizontal: 40, borderRadius: 25, width: '100%', alignItems: 'center' },
   signupButtonText: { color: '#4F21A2', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
-  modalBackground: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
+  modalBackground: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  modalScrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
   modalContainer: { backgroundColor: 'white', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
   modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#4F21A2', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
   inputLabel: { fontSize: 16, color: '#666', marginBottom: 8, fontFamily: 'Tinos' },

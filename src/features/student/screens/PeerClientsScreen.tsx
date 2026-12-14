@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {  ActivityIndicator,  Alert,  RefreshControl,  ScrollView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View, Modal, Linking} from 'react-native';
+import {  ActivityIndicator,  Alert,  RefreshControl,  ScrollView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View, Modal, Linking, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
@@ -11,6 +11,9 @@ import { logger } from '@/lib/logger';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { openExternalUrl, safeMailtoUrl, safeTelUrl } from '@/lib/externalLinkSafety';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 interface ClientSession {
   id: string;
@@ -560,11 +563,13 @@ export default function PeerClientsPage() {
         <TouchableOpacity
           onPress={() => router.back()}
           style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Ionicons name="arrow-back" size={24} color={Colors.primary} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>My Clients</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Clients</Text>
           {profile?.registration_number && (
             <Text style={styles.headerSubtitle}>
               Reg No: {profile.registration_number}
@@ -584,9 +589,12 @@ export default function PeerClientsPage() {
           onChangeText={setSearchQuery}
           placeholderTextColor={Colors.textSecondary}
           maxLength={INPUT_LIMITS.search}
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
         />
         {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
+          <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Clear search">
             <Ionicons name="close-circle" size={20} color={Colors.textSecondary} />
           </TouchableOpacity>
         )}
@@ -607,6 +615,8 @@ export default function PeerClientsPage() {
               selectedFilter === filter && styles.filterTabActive
             ]}
             onPress={() => setSelectedFilter(filter)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: selectedFilter === filter }}
           >
             <Text
               style={[
@@ -656,7 +666,7 @@ export default function PeerClientsPage() {
               {/* Client Header */}
               <View style={styles.clientHeader}>
                 <View style={styles.clientInfo}>
-                  <Text style={styles.clientName}>{client.studentName}</Text>
+                  <Text style={styles.clientName} numberOfLines={1}>{client.studentName}</Text>
                   <Text style={styles.clientReg}>Reg: {client.studentReg}</Text>
                 </View>
                 <View
@@ -704,7 +714,7 @@ export default function PeerClientsPage() {
               {client.notes && (
                 <View style={styles.notesContainer}>
                   <Text style={styles.notesLabel}>Notes:</Text>
-                  <Text style={styles.notesText}>{client.notes}</Text>
+                  <Text style={styles.notesText} numberOfLines={4}>{client.notes}</Text>
                 </View>
               )}
 
@@ -788,6 +798,9 @@ export default function PeerClientsPage() {
               <TouchableOpacity
                 onPress={() => setShowDetailsModal(false)}
                 style={styles.modalCloseButton}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close client details"
               >
                 <Ionicons name="close" size={28} color={Colors.text} />
               </TouchableOpacity>
@@ -1011,7 +1024,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 15,
     backgroundColor: Colors.white,
     borderBottomWidth: 1,
@@ -1019,6 +1032,10 @@ const styles = StyleSheet.create({
   },
   backButton: {
     padding: 8,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerCenter: {
     flex: 1,
@@ -1061,7 +1078,7 @@ const styles = StyleSheet.create({
   },
   filterContainer: {
     marginBottom: 15,
-    maxHeight: 50,
+    maxHeight: 60,
   },
   filterContent: {
     paddingHorizontal: 20,
@@ -1070,6 +1087,8 @@ const styles = StyleSheet.create({
   filterTab: {
     paddingHorizontal: 20,
     paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 20,
     backgroundColor: Colors.white,
     borderWidth: 1,

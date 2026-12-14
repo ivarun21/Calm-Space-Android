@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, StyleSheet, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, StyleSheet, Alert, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
@@ -8,6 +8,9 @@ import { useSessionHistory } from '@/hooks/student/useSessionHistory';
 import { useStudentBooking } from '@/hooks/student/useStudentBooking';
 import { SessionHistoryItem } from '@/components/student/SessionHistoryItem';
 import { BookingModal } from '@/components/student/modals/BookingModal';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function StudentCalm() {
   const router = useRouter();
@@ -32,10 +35,10 @@ export default function StudentCalm() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
           <Text style={styles.backButtonText}> ← </Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Student Calm Space</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Student Calm Space</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -105,22 +108,22 @@ export default function StudentCalm() {
 const SupportButton = ({ label, onPress }: { label: string, onPress: () => void }) => (
   <TouchableOpacity style={styles.supportBtn} onPress={onPress}>
     <Image source={require('@/assets/images/connect.png')} style={styles.supportIcon} />
-    <Text style={styles.supportLabel}>{label}</Text>
+    <Text style={styles.supportLabel} numberOfLines={3}>{label}</Text>
   </TouchableOpacity>
 );
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', paddingTop: 50, paddingBottom: 15, paddingHorizontal: 20 },
-  backButton: { backgroundColor: Colors.white, borderRadius: 20, padding: 8, elevation: 3 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingBottom: 15, paddingHorizontal: 20 },
+  backButton: { backgroundColor: Colors.white, borderRadius: 20, padding: 8, elevation: 3, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   backButtonText: { color: Colors.primary, fontWeight: 'bold' },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: 'bold', color: Colors.primary },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 20, marginRight: 44, fontWeight: 'bold', color: Colors.primary },
   scrollContent: { paddingBottom: 40 },
   card: { backgroundColor: Colors.white, borderRadius: 25, padding: 25, margin: 20, elevation: 8 },
   cardTitle: { fontSize: 24, fontWeight: 'bold', color: Colors.primary, textAlign: 'center' },
   cardSubtitle: { fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  supportBtn: { width: '45%', height: 100, borderRadius: 25, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.white, elevation: 4 },
+  supportBtn: { width: '45%', minHeight: 100, paddingVertical: 10, borderRadius: 25, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.white, elevation: 4 },
   supportIcon: { width: 50, height: 50, marginBottom: 8, resizeMode: 'contain' },
   supportLabel: { color: Colors.primary, fontSize: 12, fontWeight: 'bold', textAlign: 'center' },
   infoText: { textAlign: 'center', color: Colors.textSecondary, marginTop: 10 }

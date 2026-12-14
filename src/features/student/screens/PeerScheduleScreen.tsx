@@ -1,12 +1,15 @@
 import { logger } from '@/lib/logger';
 import { useState, useEffect, useRef } from 'react';
-import {  View,  Text,  StyleSheet,  ScrollView,  TouchableOpacity,  ActivityIndicator,  Alert,  Modal,  TextInput,} from 'react-native';
+import {  View,  Text,  StyleSheet,  ScrollView,  TouchableOpacity,  ActivityIndicator,  Alert,  KeyboardAvoidingView,  Modal,  Platform,  TextInput, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 interface TimeSlot {
   id?: string;
@@ -517,15 +520,19 @@ export default function PeerSchedule() {
           <TouchableOpacity
             onPress={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}
             style={styles.monthButton}
+            accessibilityRole="button"
+            accessibilityLabel="Previous month"
           >
             <Ionicons name="chevron-back" size={24} color={Colors.primary} />
           </TouchableOpacity>
-          <Text style={styles.monthText}>
+          <Text style={[styles.monthText, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit>
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </Text>
           <TouchableOpacity
             onPress={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}
             style={styles.monthButton}
+            accessibilityRole="button"
+            accessibilityLabel="Next month"
           >
             <Ionicons name="chevron-forward" size={24} color={Colors.primary} />
           </TouchableOpacity>
@@ -553,6 +560,9 @@ export default function PeerSchedule() {
               ]}
               onPress={() => day && handleDatePress(day)}
               disabled={!day}
+              accessibilityRole="button"
+              accessibilityLabel={day ? day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : undefined}
+              accessibilityState={{ disabled: !day, selected: Boolean(day && selectedDate && day.toDateString() === selectedDate.toDateString()) }}
             >
               {day && (
                 <>
@@ -580,16 +590,16 @@ export default function PeerSchedule() {
       transparent={true}
       onRequestClose={() => setCustomSlotModalVisible(false)}
     >
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.customSlotModal}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Add Custom Time Slot</Text>
-            <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)}>
+            <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close custom slot form">
               <Ionicons name="close" size={28} color="#333" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.customSlotForm}>
+          <ScrollView style={styles.customSlotForm} keyboardShouldPersistTaps="handled">
             {/* Start Time */}
             <Text style={styles.formLabel}>Start Time</Text>
             <View style={styles.timeInputRow}>
@@ -607,6 +617,7 @@ export default function PeerSchedule() {
                 keyboardType="numeric"
                 maxLength={2}
                 placeholder="HH"
+                accessibilityLabel="Start hour"
               />
               <Text style={styles.timeSeparator}>:</Text>
               <TextInput
@@ -623,6 +634,7 @@ export default function PeerSchedule() {
                 keyboardType="numeric"
                 maxLength={2}
                 placeholder="MM"
+                accessibilityLabel="Start minute"
               />
             </View>
 
@@ -643,6 +655,7 @@ export default function PeerSchedule() {
                 keyboardType="numeric"
                 maxLength={2}
                 placeholder="HH"
+                accessibilityLabel="End hour"
               />
               <Text style={styles.timeSeparator}>:</Text>
               <TextInput
@@ -659,6 +672,7 @@ export default function PeerSchedule() {
                 keyboardType="numeric"
                 maxLength={2}
                 placeholder="MM"
+                accessibilityLabel="End minute"
               />
             </View>
 
@@ -667,7 +681,7 @@ export default function PeerSchedule() {
             </Text>
 
             <TouchableOpacity
-              style={styles.addCustomSlotButton}
+              style={[styles.addCustomSlotButton, loading && { opacity: 0.6 }]}
               onPress={handleAddCustomSlot}
               disabled={loading}
             >
@@ -682,7 +696,7 @@ export default function PeerSchedule() {
             </TouchableOpacity>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 
@@ -690,12 +704,12 @@ export default function PeerSchedule() {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerContent}>
-          <Text style={styles.headerTitle}>My Schedule</Text>
-          <Text style={styles.headerSubtitle}>{profile?.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Schedule</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>{profile?.name}</Text>
         </View>
       </View>
 
@@ -750,7 +764,7 @@ export default function PeerSchedule() {
             {/* Action Buttons */}
             <View style={styles.actionButtonsRow}>
               <TouchableOpacity
-                style={[styles.actionBtn, styles.addDefaultBtn]}
+                style={[styles.actionBtn, styles.addDefaultBtn, loading && { opacity: 0.6 }]}
                 onPress={handleAddDefaultSlots}
                 disabled={loading}
               >
@@ -759,7 +773,7 @@ export default function PeerSchedule() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, styles.addCustomBtn]}
+                style={[styles.actionBtn, styles.addCustomBtn, loading && { opacity: 0.6 }]}
                 onPress={() => setCustomSlotModalVisible(true)}
                 disabled={loading}
               >
@@ -769,7 +783,7 @@ export default function PeerSchedule() {
 
               {slots.length > 0 && (
                 <TouchableOpacity
-                  style={[styles.actionBtn, styles.deleteAllBtn]}
+                  style={[styles.actionBtn, styles.deleteAllBtn, loading && { opacity: 0.6 }]}
                   onPress={handleDeleteAllSlots}
                   disabled={loading}
                 >
@@ -815,9 +829,12 @@ export default function PeerSchedule() {
                       </View>
                     </View>
                     <TouchableOpacity
-                      style={styles.deleteSlotBtn}
+                      style={[styles.deleteSlotBtn, (loading || !slot.id) && { opacity: 0.4 }]}
                       onPress={() => slot.id && handleDeleteSlot(slot.id)}
-                      disabled={loading}
+                      disabled={loading || !slot.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
+                      accessibilityState={{ disabled: loading || !slot.id }}
                     >
                       <Ionicons name="trash-outline" size={22} color="#F44336" />
                     </TouchableOpacity>
@@ -842,7 +859,7 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: Colors.primary,
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
@@ -855,6 +872,10 @@ const styles = StyleSheet.create({
   },
   backButton: {
     marginRight: 15,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerContent: {
     flex: 1,
@@ -921,6 +942,10 @@ const styles = StyleSheet.create({
   },
   monthButton: {
     padding: 5,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   monthText: {
     fontSize: 18,
@@ -1029,6 +1054,8 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     flex: 1,
+    minHeight: 44,
+    minWidth: 100,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1099,6 +1126,10 @@ const styles = StyleSheet.create({
   },
   deleteSlotBtn: {
     padding: 8,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scheduleSection: {
     backgroundColor: '#fff',
@@ -1121,6 +1152,7 @@ const styles = StyleSheet.create({
   },
   actionButtonsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 15,
   },
@@ -1140,10 +1172,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: '70%',
+    maxHeight: '85%',
     width: '100%',
-    position: 'absolute',
-    bottom: 0,
   },
   customSlotForm: {
     padding: 20,

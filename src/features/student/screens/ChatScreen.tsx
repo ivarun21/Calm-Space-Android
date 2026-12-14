@@ -2,7 +2,7 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {  Alert,  Dimensions,  FlatList,  Image,  InteractionManager,  KeyboardAvoidingView,  Modal,  Platform,  RefreshControl,  SafeAreaView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
+import {  Alert,  FlatList,  Image,  InteractionManager,  KeyboardAvoidingView,  Modal,  Platform,  RefreshControl,  SafeAreaView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { ChatMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
@@ -25,9 +25,11 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
 
 
-const { width, height } = Dimensions.get('window');
+
 
 // Memoized message item component for better performance
 const MessageItem = React.memo(({
@@ -42,7 +44,9 @@ const MessageItem = React.memo(({
   displayName: string;
   profileImage: any;
   formatTime: (timestamp: string) => string;
-}) => (
+}) => {
+  const { width: windowWidth } = useWindowDimensions();
+  return (
   <View style={[styles.messageContainer, isSentByMe ? styles.myMessageContainer : styles.theirMessageContainer]}>
     {!isSentByMe && (
       <Image
@@ -51,7 +55,7 @@ const MessageItem = React.memo(({
       />
     )}
 
-    <View style={[styles.messageBubble, isSentByMe ? styles.myMessageBubble : styles.theirMessageBubble]}>
+    <View style={[styles.messageBubble, { maxWidth: windowWidth * 0.7 }, isSentByMe ? styles.myMessageBubble : styles.theirMessageBubble]}>
       {!isSentByMe && (
         <Text style={styles.senderName}>{displayName}</Text>
       )}
@@ -70,7 +74,8 @@ const MessageItem = React.memo(({
       />
     )}
   </View>
-));
+  );
+});
 MessageItem.displayName = 'MessageItem';
 
 export default function Chat() {
@@ -741,13 +746,13 @@ export default function Chat() {
             source={getProfileImageMemo(participantType, false)}
             style={styles.headerProfileImage}
           />
-          <View>
-            <Text style={styles.headerTitle}>{visibleAlias || participantName}</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {participantOnline ? (
                 <View style={styles.onlineDot} />
               ) : null}
-              <Text style={styles.headerStatus}>{participantOnline ? 'Online' : (participantLastSeen ? `Last seen ${participantLastSeen}` : '')}</Text>
+              <Text style={styles.headerStatus} numberOfLines={1}>{participantOnline ? 'Online' : (participantLastSeen ? `Last seen ${participantLastSeen}` : '')}</Text>
             </View>
           </View>
         </View>
@@ -782,6 +787,11 @@ export default function Chat() {
           getItemLayout={undefined}
           disableVirtualization={false}
           keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
+              <Text style={{ fontSize: 16, color: '#666', textAlign: 'center' }}>No messages yet. Say hello to start the conversation.</Text>
+            </View>
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -819,7 +829,7 @@ export default function Chat() {
         />
         <TouchableOpacity
           onPress={handleSendMessage}
-          style={[styles.sendButton, isSending && { opacity: 0.6 }]}
+          style={[styles.sendButton, (isSending || !chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === '') && { opacity: 0.5 }]}
           activeOpacity={0.3}
           delayPressIn={0}
           disabled={isSending || !chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === ''}
@@ -913,8 +923,8 @@ export default function Chat() {
         onRequestClose={handleChangeNameClose}
         hardwareAccelerated={true}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { padding: 16 }]}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={[styles.modalContent, { padding: 16, width: '85%', maxWidth: 400 }]}>
             <Text style={[styles.modalOptionText, { fontWeight: '700', marginBottom: 8 }]}>Change Display Name</Text>
             <TextInput
               value={tempAlias}
@@ -937,7 +947,7 @@ export default function Chat() {
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
               <TouchableOpacity
                 onPress={handleChangeNameClose}
-                style={{ marginRight: 12 }}
+                style={{ marginRight: 12, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}
                 activeOpacity={0.7}
                 delayPressIn={0}
               >
@@ -945,6 +955,7 @@ export default function Chat() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleSaveAlias}
+                style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}
                 activeOpacity={0.7}
                 delayPressIn={0}
               >
@@ -952,7 +963,7 @@ export default function Chat() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
     </KeyboardAvoidingView>
@@ -970,13 +981,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
   paddingVertical: 12,
-  marginTop: 30,
+  marginTop: HEADER_TOP_PADDING,
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderBottomColor: '#ccc',
   },
   backButton: {
     padding: 8,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backButtonText: {
     fontSize: 24,
@@ -1001,6 +1016,10 @@ const styles = StyleSheet.create({
   },
   menuButton: {
     padding: 8,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuButtonText: {
     fontSize: 24,
@@ -1033,7 +1052,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
   },
   messageBubble: {
-    maxWidth: width * 0.7,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
@@ -1127,8 +1145,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 8,
     minWidth: 160,
+    maxWidth: '90%',
   },
   modalOption: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 12,
     paddingHorizontal: 20,
   },

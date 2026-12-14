@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
@@ -11,6 +11,9 @@ import Toast from 'react-native-toast-message';
 import { Picker } from '@react-native-picker/picker';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function StudentRegister() {
   const router = useRouter();
@@ -360,13 +363,13 @@ export default function StudentRegister() {
       <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
             <Text style={styles.backButtonText}>{'<'}</Text>
           </TouchableOpacity>
-          <Text style={styles.headerText}>Registration Page</Text>
+          <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit>Registration Page</Text>
         </View>
 
-        <ScrollView style={styles.flex1} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={styles.scrollContainer}>
             {/* Rate Limit Notice */}
             <View style={styles.noticeBox}>
@@ -457,7 +460,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Course/Program *</Text>
                 <TouchableOpacity onPress={() => setCourseModalVisible(true)} style={styles.selectCourseButton}>
-                  <Text style={[styles.inputText, { color: course ? '#333' : '#a8a8a8' }]}>{'Faculty of ' + course.toLowerCase() || 'Select your course or program'}</Text>
+                  <Text style={[styles.inputText, { color: course ? '#333' : '#a8a8a8' }]} numberOfLines={1}>{course ? 'Faculty of ' + course.toLowerCase() : 'Select your course or program'}</Text>
                   <Ionicons name="chevron-down" size={20} color="#666" />
                 </TouchableOpacity>
               </View>
@@ -530,7 +533,7 @@ export default function StudentRegister() {
                 <Text style={styles.label}>Password *</Text>
                 <View style={styles.passwordWrapper}>
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, { paddingRight: 48 }]}
                     value={password}
                     onChangeText={setPassword}
                     placeholder="Create a password (min 8 characters)"
@@ -538,7 +541,7 @@ export default function StudentRegister() {
                     secureTextEntry={!passwordVisible}
                     maxLength={INPUT_LIMITS.newPassword}
                   />
-                  <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.passwordToggle}>
+                  <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.passwordToggle} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
                     <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#666" />
                   </TouchableOpacity>
                 </View>
@@ -568,7 +571,7 @@ export default function StudentRegister() {
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Select Faculty</Text>
-              <TouchableOpacity onPress={() => setCourseModalVisible(false)}>
+              <TouchableOpacity onPress={() => setCourseModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close faculty selection">
                 <Ionicons name="close" size={28} color={Colors.primary} />
               </TouchableOpacity>
             </View>
@@ -599,10 +602,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   flex1: { flex: 1 },
   svg: { position: 'absolute', top: '20%' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingTop: 50, paddingHorizontal: 20, paddingBottom: 15, backgroundColor: 'transparent' },
-  backButton: { backgroundColor: Colors.white, paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, marginRight: 15, elevation: 4, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, borderWidth: 2, borderColor: Colors.primary },
+  header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 15, backgroundColor: 'transparent' },
+  backButton: { backgroundColor: Colors.white, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, marginRight: 15, elevation: 4, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, borderWidth: 2, borderColor: Colors.primary },
   backButtonText: { color: Colors.primary, fontSize: 10, fontWeight: 'bold' },
-  headerText: { color: Colors.white, fontSize: 30, fontWeight: 'bold', flex: 1, textShadowColor: Colors.black, textShadowOffset: { width: 2, height: 2 }, textShadowRadius: 3 },
+  headerText: { color: Colors.white, fontSize: 30, flexShrink: 1, fontWeight: 'bold', flex: 1, textShadowColor: Colors.black, textShadowOffset: { width: 2, height: 2 }, textShadowRadius: 3 },
   scrollContainer: { paddingHorizontal: 20, paddingBottom: 30 },
   formContainer: { backgroundColor: 'white', borderRadius: 20, padding: 25, marginTop: 20, elevation: 8, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
   inputWrapper: { marginBottom: 20 },
@@ -611,8 +614,8 @@ const styles = StyleSheet.create({
   hint: { fontSize: 11, color: '#666', marginTop: 4, fontStyle: 'italic' },
   selectCourseButton: { backgroundColor: '#f5f5f5', borderRadius: 10, padding: 14, borderWidth: 1, borderColor: '#e0e0e0', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   inputText: { fontSize: 16, flex: 1 },
-  passwordWrapper: { position: 'relative', color: 'black' },
-  passwordToggle: { position: 'absolute', right: 12, top: 14, padding: 4, color: 'black' },
+  passwordWrapper: { position: 'relative' },
+  passwordToggle: { position: 'absolute', right: 12, top: 14, padding: 4 },
   registerButton: { backgroundColor: Colors.primary, paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 10, elevation: 3, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4 },
   registerButtonText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' },

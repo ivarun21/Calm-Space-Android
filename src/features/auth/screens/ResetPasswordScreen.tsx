@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
@@ -16,6 +16,7 @@ export default function ResetPassword() {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
+  const resetInFlight = useRef(false);
 
   useEffect(() => {
     const checkSession = async () => {
@@ -30,6 +31,7 @@ export default function ResetPassword() {
   }, []);
 
   const handleResetPassword = async () => {
+    if (resetInFlight.current) return;
     const passwordCheck = validateNewPassword(newPassword);
     if (!passwordCheck.ok) {
       Toast.show({ type: 'error', text1: passwordCheck.error });
@@ -40,6 +42,7 @@ export default function ResetPassword() {
       return;
     }
 
+    resetInFlight.current = true;
     setIsLoading(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
 
@@ -49,6 +52,7 @@ export default function ResetPassword() {
       Toast.show({ type: 'success', text1: 'Password updated successfully!' });
       router.replace('/');
     }
+    resetInFlight.current = false;
     setIsLoading(false);
   };
 
@@ -61,7 +65,8 @@ export default function ResetPassword() {
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.modalContainer}>
         <Text style={styles.modalTitle}>Reset Password</Text>
 
@@ -76,7 +81,7 @@ export default function ResetPassword() {
             autoCapitalize="none"
             maxLength={INPUT_LIMITS.newPassword}
           />
-          <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon}>
+          <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide new password' : 'Show new password'}>
             <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />
           </TouchableOpacity>
         </View>
@@ -92,28 +97,30 @@ export default function ResetPassword() {
             autoCapitalize="none"
             maxLength={INPUT_LIMITS.newPassword}
           />
-          <TouchableOpacity onPress={() => setConfirmVisible(!confirmVisible)} style={styles.eyeIcon}>
+          <TouchableOpacity onPress={() => setConfirmVisible(!confirmVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={confirmVisible ? 'Hide confirm password' : 'Show confirm password'}>
             <Ionicons name={confirmVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />
           </TouchableOpacity>
         </View>
 
         <View style={styles.modalButtonsRow}>
-          <TouchableOpacity style={styles.cancelButton} onPress={() => router.replace('/')}>
+          <TouchableOpacity style={[styles.cancelButton, isLoading && { opacity: 0.5 }]} onPress={() => router.replace('/')} disabled={isLoading}>
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.confirmButton} onPress={handleResetPassword} disabled={isLoading}>
+          <TouchableOpacity style={[styles.confirmButton, isLoading && { opacity: 0.6 }]} onPress={handleResetPassword} disabled={isLoading} accessibilityState={{ disabled: isLoading, busy: isLoading }}>
             <Text style={styles.confirmButtonText}>
               {isLoading ? 'Updating...' : 'Update Password'}
             </Text>
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
+  container: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
   modalContainer: { backgroundColor: 'white', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
   modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#4F21A2', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
   inputLabel: { fontSize: 16, color: '#666', marginBottom: 8, fontFamily: 'Tinos' },

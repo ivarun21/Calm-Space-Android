@@ -1,15 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from 'react-native';
+  View, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -17,6 +19,9 @@ import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
@@ -27,15 +32,21 @@ export default function ChangePasswordScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitInFlight = useRef(false);
 
   const email = session?.user?.email;
 
   async function signInWithEmail() {
+    if (submitInFlight.current) return;
     if (!email) {
       Alert.alert("Error", "Email not found in session");
       return;
     }
 
+    submitInFlight.current = true;
+    setIsSubmitting(true);
+    try {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
@@ -73,6 +84,10 @@ export default function ChangePasswordScreen() {
     setPassword("");
     setNewPassword("");
     handleLogout();
+    } finally {
+      submitInFlight.current = false;
+      setIsSubmitting(false);
+    }
   }
 
   if (isLoading) {
@@ -89,15 +104,16 @@ export default function ChangePasswordScreen() {
     <LinearGradient colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]} style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
           <Text style={styles.backButtonText}>{'<'}</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Change Password</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
         <View style={styles.headerSpacer} />
       </View>
 
       {/* Main Content */}
-      <View style={styles.content}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.welcomeText}>Hello, {profile?.name}!</Text>
 
         {/* Current Password */}
@@ -116,6 +132,9 @@ export default function ChangePasswordScreen() {
             <TouchableOpacity
               style={styles.eyeIcon}
               onPress={() => setShowCurrentPassword(!showCurrentPassword)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={showCurrentPassword ? 'Hide current password' : 'Show current password'}
             >
               <Ionicons
                 name={showCurrentPassword ? "eye-off-outline" : "eye-outline"}
@@ -142,6 +161,9 @@ export default function ChangePasswordScreen() {
             <TouchableOpacity
               style={styles.eyeIcon}
               onPress={() => setShowNewPassword(!showNewPassword)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={showNewPassword ? 'Hide new password' : 'Show new password'}
             >
               <Ionicons
                 name={showNewPassword ? "eye-off-outline" : "eye-outline"}
@@ -153,11 +175,12 @@ export default function ChangePasswordScreen() {
         </View>
 
         {/* Change Password Button */}
-        <TouchableOpacity style={styles.changePasswordBtn} onPress={signInWithEmail}>
+        <TouchableOpacity style={[styles.changePasswordBtn, isSubmitting && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isSubmitting} accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}>
           <Ionicons name="key-outline" size={20} color={Colors.white} />
-          <Text style={styles.changePasswordText}>Change Password</Text>
+          <Text style={styles.changePasswordText}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </LinearGradient>
   );
 }
@@ -168,7 +191,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 16,
     backgroundColor: Colors.white,
@@ -181,6 +204,10 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   backButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
     backgroundColor: Colors.white,
@@ -196,8 +223,8 @@ const styles = StyleSheet.create({
   backButtonText: { color: Colors.primary, fontSize: 16, fontWeight: 'bold' },
   headerTitle: { color: Colors.text, fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' },
   headerSpacer: { width: 80 },
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 40, alignItems: 'center' },
-  welcomeText: { color: Colors.primary, fontSize: 22, fontWeight: 'bold', marginBottom: 40 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 40, paddingBottom: 24, alignItems: 'center' },
+  welcomeText: { color: Colors.primary, fontSize: 22, fontWeight: 'bold', marginBottom: 40, textAlign: 'center' },
 
   inputContainer: { width: '100%', marginBottom: 24 },
   inputLabel: { color: Colors.text, fontSize: 16, fontWeight: '600', marginBottom: 8 },

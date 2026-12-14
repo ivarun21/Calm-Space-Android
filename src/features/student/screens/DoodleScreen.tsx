@@ -4,8 +4,11 @@ import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Dimensions, Modal, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 // Conditional import for Skia to handle Expo Go limitations
 let Canvas: any = null;
@@ -19,17 +22,18 @@ try {
   logger.warn('Skia not available in this environment:', error instanceof Error ? error.message : String(error));
 }
 
-const { width, height } = Dimensions.get('window');
 
 export default function EnhancedDoodle() {
   const router = useRouter();
+  const { width, height } = useWindowDimensions();
+  const [isSaving, setIsSaving] = useState(false);
 
   const [paths, setPaths] = useState<{ d: string; color: string; strokeWidth: number }[]>([]);
   const [redoStack, setRedoStack] = useState<{ d: string; color: string; strokeWidth: number }[]>([]);
   const [zoomLevel, setZoomLevel] = useState(1);
 
   const [currentPath, setCurrentPath] = useState<string>('');
-  const [currentColor, setCurrentColor] = useState<string>('#222');
+  const [currentColor, setCurrentColor] = useState<string>('#222222');
   const [brushSize, setBrushSize] = useState<number>(5);
   const [eraserSize, setEraserSize] = useState<number>(10);
   const [isEraser, setIsEraser] = useState<boolean>(false);
@@ -109,8 +113,15 @@ export default function EnhancedDoodle() {
 
 
   const handleClear = () => {
-    setPaths([]);
-    setCurrentPath('');
+    if (paths.length === 0 && !currentPath) return;
+    Alert.alert('Clear Doodle', 'Remove the whole drawing? This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: () => {
+        setPaths([]);
+        setRedoStack([]);
+        setCurrentPath('');
+      } },
+    ]);
   };
 
   const handleColorSelect = (color: string) => {
@@ -177,6 +188,8 @@ export default function EnhancedDoodle() {
   }, [customColor]);
 
   const saveToGallery = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
     try {
       if (canvasRef.current) {
         // Capture the canvas as an image
@@ -200,6 +213,8 @@ export default function EnhancedDoodle() {
     } catch (error) {
       logger.error('Error saving doodle:', error);
       Alert.alert('Error', 'Failed to save your doodle. Please try again.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -239,12 +254,16 @@ export default function EnhancedDoodle() {
       backgroundColor: '#F5F5F5', // Light gray background
     }}>
       {/* Back Button - Top Left */}
-      <View style={{ position: 'absolute', top: 50, left: 20, zIndex: 10 }}>
+      <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 20, zIndex: 10 }}>
         <TouchableOpacity
           style={{
             backgroundColor: '#4A90E2',
             paddingVertical: 10,
             paddingHorizontal: 16,
+            minWidth: 44,
+            minHeight: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
             borderRadius: 20,
             elevation: 4,
             shadowColor: '#AAAAAA',
@@ -253,6 +272,8 @@ export default function EnhancedDoodle() {
             shadowRadius: 4,
           }}
           onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: 'bold' }}>{'<'}</Text>
         </TouchableOpacity>
@@ -261,18 +282,22 @@ export default function EnhancedDoodle() {
       {/* Header */}
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 40, paddingHorizontal: 16, marginBottom: 10 }}>
         <View style={{ width: 80 }} />
-        <Text style={{ color: '#333333', fontSize: 35, fontWeight: 'bold', marginTop: 8, flex: 1, textAlign: 'center' }}>
+        <Text style={{ color: '#333333', fontSize: 35, fontWeight: 'bold', marginTop: 8, flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           Digital Doodle
         </Text>
         <View style={{ width: 80 }} />
       </View>
 
       {/* Color Palette - Pastel Colors */}
-      <View style={{ flexDirection: 'row', marginBottom: 10, marginHorizontal: 16, justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10, marginHorizontal: 16, justifyContent: 'center' }}>
         {colors.map((color, idx) => (
           <TouchableOpacity
             key={color}
             onPress={() => handleColorSelect(color)}
+            hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Brush color ${color}`}
+            accessibilityState={{ selected: currentColor === color && !isEraser }}
             style={{
               width: 25,
               height: 25,
@@ -292,6 +317,10 @@ export default function EnhancedDoodle() {
         {/* Eraser Button */}
         <TouchableOpacity
           onPress={toggleEraser}
+          hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
+          accessibilityRole="button"
+          accessibilityLabel="Eraser"
+          accessibilityState={{ selected: isEraser }}
           style={{
             width: 25,
             height: 25,
@@ -315,6 +344,9 @@ export default function EnhancedDoodle() {
         {/* Custom Color Picker Button */}
         <TouchableOpacity
           onPress={openColorPicker}
+          hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
+          accessibilityRole="button"
+          accessibilityLabel="Custom color picker"
           style={{
             width: 25,
             height: 25,
@@ -464,6 +496,8 @@ export default function EnhancedDoodle() {
       {/* Bottom Controls */}
       <View style={{
         flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
         marginBottom: 40,
         justifyContent: 'space-around',
         paddingHorizontal: 20,
@@ -476,6 +510,8 @@ export default function EnhancedDoodle() {
       }}>
         <TouchableOpacity
           onPress={handleClear}
+          accessibilityRole="button"
+          accessibilityLabel="Clear doodle"
           style={{
             backgroundColor: '#FCA5A5',
             paddingVertical: 12,
@@ -493,6 +529,10 @@ export default function EnhancedDoodle() {
 
         <TouchableOpacity
           onPress={saveToGallery}
+          disabled={isSaving}
+          accessibilityRole="button"
+          accessibilityLabel="Save or share doodle"
+          accessibilityState={{ disabled: isSaving, busy: isSaving }}
           style={{
             backgroundColor: '#A7F3D0',
             paddingVertical: 12,
@@ -509,6 +549,8 @@ export default function EnhancedDoodle() {
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleUndo}
+          accessibilityRole="button"
+          accessibilityLabel="Undo stroke"
           disabled={paths.length === 0}
           style={{
             backgroundColor: paths.length === 0 ? "#E5E7EB" : "#FDE68A",
@@ -522,6 +564,8 @@ export default function EnhancedDoodle() {
 
         <TouchableOpacity
           onPress={handleRedo}
+          accessibilityRole="button"
+          accessibilityLabel="Redo stroke"
           disabled={redoStack.length === 0}
           style={{
             backgroundColor: redoStack.length === 0 ? "#E5E7EB" : "#BFDBFE",
@@ -542,13 +586,8 @@ export default function EnhancedDoodle() {
         animationType="fade"
         onRequestClose={() => setShowColorPicker(false)}
       >
-        <View style={{
-          flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          justifyContent: 'center',
-          alignItems: 'center',
-          paddingHorizontal: 20,
-        }}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
             backgroundColor: '#fff',
             borderRadius: 16,
@@ -609,7 +648,7 @@ export default function EnhancedDoodle() {
                 minimumValue={0}
                 maximumValue={360}
                 value={hue}
-                onSlidingComplete={(value) => {
+                onValueChange={(value) => {
                   const newHue = Math.round(value);
                   setHue(newHue);
                   setCustomColor(hslToHex(newHue, saturation, lightness));
@@ -631,7 +670,7 @@ export default function EnhancedDoodle() {
                 minimumValue={0}
                 maximumValue={100}
                 value={saturation}
-                onSlidingComplete={(value) => {
+                onValueChange={(value) => {
                   const newSaturation = Math.round(value);
                   setSaturation(newSaturation);
                   setCustomColor(hslToHex(hue, newSaturation, lightness));
@@ -653,7 +692,7 @@ export default function EnhancedDoodle() {
                 minimumValue={0}
                 maximumValue={100}
                 value={lightness}
-                onSlidingComplete={(value) => {
+                onValueChange={(value) => {
                   const newLightness = Math.round(value);
                   setLightness(newLightness);
                   setCustomColor(hslToHex(hue, saturation, newLightness));
@@ -720,8 +759,11 @@ export default function EnhancedDoodle() {
 
               <TouchableOpacity
                 onPress={applyCustomColor}
+                disabled={customColor.length !== 7}
+                accessibilityState={{ disabled: customColor.length !== 7 }}
                 style={{
                   flex: 1,
+                  opacity: customColor.length !== 7 ? 0.5 : 1,
                   backgroundColor: '#A7F3D0',
                   paddingVertical: 12,
                   borderRadius: 8,
@@ -732,7 +774,8 @@ export default function EnhancedDoodle() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
 
     </View>

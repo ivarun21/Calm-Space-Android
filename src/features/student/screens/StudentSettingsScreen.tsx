@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -15,6 +15,9 @@ import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } fr
 import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
 import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
 import { chatClearKeysForUser } from '@/lib/chatClearStorage';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 const profilePics = [
   require('@/assets/images/profile/pic1.png'),
@@ -194,10 +197,12 @@ export default function StudentSetting() {
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Text style={styles.backButtonText}>{'<'}</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -317,7 +322,7 @@ export default function StudentSetting() {
       </ScrollView>
 
       {/* Profile Picture Selection Modal */}
-      <Modal visible={choosePicModal} transparent animationType="fade">
+      <Modal visible={choosePicModal} transparent animationType="fade" onRequestClose={() => setChoosePicModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.choosePicModalContent}>
             <Text style={styles.modalTitle}>Choose Profile Photo</Text>
@@ -328,6 +333,9 @@ export default function StudentSetting() {
                     <Pressable
                       key={rowIdx * 4 + idx}
                       onPress={() => handleSelectProfilePic(rowIdx * 4 + idx)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Profile photo ${rowIdx * 4 + idx + 1}`}
+                      accessibilityState={{ selected: visibleProfilePhoto === rowIdx * 4 + idx }}
                     >
                       <Image source={pic} style={[
                         styles.picOption,
@@ -364,7 +372,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 16,
     backgroundColor: Colors.white,
@@ -380,6 +388,10 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   backButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
     backgroundColor: Colors.white,
@@ -445,6 +457,8 @@ const styles = StyleSheet.create({
     resizeMode: 'cover',
   },
   welcomeText: {
+    textAlign: 'center',
+    alignSelf: 'stretch',
     color: Colors.primary,
     fontSize: 22,
     fontWeight: 'bold',
@@ -456,6 +470,8 @@ const styles = StyleSheet.create({
   editPhotoBtn: {
     backgroundColor: Colors.white,
     borderRadius: 20,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 20,
     marginBottom: 30,
@@ -503,6 +519,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: 14,
     paddingBottom: 8,
     borderBottomWidth: 1,
@@ -546,7 +564,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
     alignItems: 'center',
-    width: 340,
+    width: '92%',
+    maxWidth: 340,
     maxHeight: '80%',
     borderWidth: 1,
     borderColor: Colors.border,
@@ -580,12 +599,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   picOption: {
-    width: 65,
-    height: 65,
-    borderRadius: 32.5,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     borderWidth: 2,
     borderColor: Colors.border,
-    marginHorizontal: 8,
+    marginHorizontal: 6,
     resizeMode: 'cover',
     shadowColor: Colors.shadow,
     shadowOffset: {
@@ -601,6 +620,8 @@ const styles = StyleSheet.create({
     borderWidth: 3,
   },
   closePicModalBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     marginTop: 24,
     backgroundColor: Colors.white,
     borderRadius: 16,

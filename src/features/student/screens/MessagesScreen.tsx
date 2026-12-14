@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {  Alert,  FlatList,  Image,  RefreshControl,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
+import {  Alert,  FlatList,  Image,  RefreshControl,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { Conversation, ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
@@ -12,6 +12,9 @@ import { logger } from '@/lib/logger';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 // Profile pictures for chat participants
 const profilePics = [
@@ -640,7 +643,7 @@ export default function MessagesPage() {
 
         <View style={styles.messageHeader}>
           <View style={styles.profileContainer}>
-            <Image source={profilePics[item.profilePic || 0]} style={styles.profilePic} />
+            <Image source={profilePics[item.profilePic || 0] ?? profilePics[0]} style={styles.profilePic} />
             <View style={styles.senderTypeIndicator}>
               <Text style={styles.senderTypeIcon}>{getSenderTypeIcon(item.sender_type)}</Text>
             </View>
@@ -648,7 +651,7 @@ export default function MessagesPage() {
 
           <View style={styles.messageContent}>
             <View style={styles.messageTop}>
-              <Text style={styles.senderName}>
+              <Text style={styles.senderName} numberOfLines={1}>
                 {item.sender_name}
               </Text>
               <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
@@ -665,10 +668,12 @@ export default function MessagesPage() {
                   item.sender_type === 'PEER' ? 'Peer Listener' :
                   item.sender_type === 'ADMIN' ? 'Administrator' : 'Contact'}
             </Text>
-              {!isSelectMode && (
+              {!isSelectMode && !isChatDeleteMode && (
                 <View style={styles.chatButtonWrapper}>
                   <TouchableOpacity
                     style={styles.chatButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Chat with ${item.sender_name}`}
                     onPress={() => handleChatWithSender(item)}
                     activeOpacity={0.3}
                     delayPressIn={0}
@@ -695,7 +700,7 @@ export default function MessagesPage() {
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => {
-            router.push(`./student-home?registration=${studentInfo.registration}`);
+            router.push(studentInfo.registration ? `./student-home?registration=${studentInfo.registration}` : './student-home');
           }}
           style={styles.backButton}
           accessibilityRole="button"
@@ -704,8 +709,8 @@ export default function MessagesPage() {
           <Text style={styles.backButtonText}>{'<'}</Text>
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>My Conversations</Text>
-          <Text style={styles.headerSubtitle}>Private chats with {profile?.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Conversations</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
         </View>
         <View style={{ width: 40 }} />
       </View>
@@ -721,6 +726,9 @@ export default function MessagesPage() {
             value={searchText}
             onChangeText={setSearchText}
             maxLength={INPUT_LIMITS.search}
+            returnKeyType="search"
+            autoCapitalize="none"
+            autoCorrect={false}
           />
           {searchText.length > 0 && (
             <TouchableOpacity
@@ -873,7 +881,7 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#7b1fa2',
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     elevation: 4,
@@ -887,6 +895,10 @@ const styles = StyleSheet.create({
   },
   backButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 20,
     borderRadius: 25,
@@ -954,6 +966,10 @@ const styles = StyleSheet.create({
   },
   clearButton: {
     padding: 5,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 10,
   },
   clearButtonText: {
@@ -1015,6 +1031,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#333',
     flex: 1,
+    marginRight: 8,
   },
   timestamp: {
     fontSize: 12,
@@ -1117,8 +1134,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#4caf50',
     paddingHorizontal: 20,
     paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 20,
-    marginTop: -45,
   },
   chatButtonText: {
     color: '#ffffff',
@@ -1163,6 +1181,7 @@ const styles = StyleSheet.create({
   },
   selectModeControls: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: '#ffffff',
@@ -1172,6 +1191,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e0e0e0',
   },
   selectModeButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
@@ -1190,6 +1211,8 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   selectAllButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 15,
@@ -1201,6 +1224,8 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   deleteButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
@@ -1242,6 +1267,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   chatDeleteButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,

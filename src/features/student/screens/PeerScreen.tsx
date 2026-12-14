@@ -10,7 +10,7 @@ const PeerScreen = () => {
     const {data: profile} = useProfile(session?.user.id);
     
     const handleSchedule = () => {
-        router.push(`./peer-schedule?registration=${profile?.registration_number}`);
+        router.push(profile?.registration_number ? `./peer-schedule?registration=${profile.registration_number}` : './peer-schedule');
     };
 
     const handleMyClients = () => {
@@ -21,7 +21,7 @@ const PeerScreen = () => {
         <View style={styles.container}>
             {/* Header */}
             <View style={styles.header}>
-                <Text style={styles.welcomeText}>Welcome, {profile?.name}! 👋</Text>
+                <Text style={styles.welcomeText} numberOfLines={2}>Welcome{profile?.name ? `, ${profile.name}` : ''}! 👋</Text>
                 <Text style={styles.subText}>Peer Listener Dashboard</Text>
             </View>
 
@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     welcomeText: {
+        textAlign: 'center',
         fontSize: 24,
         fontWeight: 'bold',
         color: Colors.text,

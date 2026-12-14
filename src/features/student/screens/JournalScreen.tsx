@@ -1,13 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '@/providers/AuthProvider';
 import { journalStorageKey, journalStorageKeys, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
 import { scheduleClipboardClear } from '@/lib/clipboardSafety';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(45, (StatusBar.currentHeight ?? 0) + 20);
 
 type GratitudeEntry = { date: string; items: string[] };
 
@@ -300,7 +303,7 @@ export default function Journal() {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingTop: 45,
+        paddingTop: HEADER_TOP_PADDING,
         paddingHorizontal: 15,
         paddingBottom: 10,
         backgroundColor: colors.secondary,
@@ -309,10 +312,16 @@ export default function Journal() {
       }}>
         {/* Back Button */}
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
           onPress={() => router.replace('./student-home')}
           style={{
             backgroundColor: colors.input,
             paddingVertical: 8,
+            minHeight: 44,
+            minWidth: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
             paddingHorizontal: 16,
             borderRadius: 20,
             borderWidth: 1,
@@ -329,16 +338,22 @@ export default function Journal() {
           fontWeight: '700',
           flex: 1,
           textAlign: 'center',
-        }}>
+        }} numberOfLines={1} adjustsFontSizeToFit>
           My Journal
         </Text>
 
         {/* Background/Upload Button */}
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Customize journal background"
           onPress={() => setBackgroundModal(true)}
           style={{
             backgroundColor: '#e8f5e8',
             paddingVertical: 8,
+            minHeight: 44,
+            minWidth: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
             paddingHorizontal: 12,
             borderRadius: 20,
             borderWidth: 1,
@@ -351,10 +366,16 @@ export default function Journal() {
 
         {/* Export Button */}
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Export journal"
           onPress={exportJournal}
           style={{
             backgroundColor: '#e8f5e8',
             paddingVertical: 8,
+            minHeight: 44,
+            minWidth: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
             paddingHorizontal: 12,
             borderRadius: 20,
             borderWidth: 1,
@@ -366,7 +387,8 @@ export default function Journal() {
       </View>
 
       {/* Main Notebook Text Area */}
-      <ScrollView style={{ flex: 1, padding: 20 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView style={{ flex: 1, padding: 20 }} keyboardShouldPersistTaps="handled">
         <TextInput
           style={{
             flex: 1,
@@ -376,7 +398,7 @@ export default function Journal() {
             textAlignVertical: 'top',
             marginLeft: 20,
             marginTop: 10,
-            minHeight: 500,
+            minHeight: 320,
             fontFamily: 'monospace',
           }}
           multiline
@@ -455,9 +477,10 @@ Goals for tomorrow..."
           <Text style={{ fontSize: 15 }}>Gratitude</Text>
         </TouchableOpacity>
       </View>
+      </KeyboardAvoidingView>
 
       {/* Background Customization Modal */}
-      <Modal visible={backgroundModal} transparent animationType="slide">
+      <Modal visible={backgroundModal} transparent animationType="slide" onRequestClose={() => setBackgroundModal(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{
             backgroundColor: colors.primary,
@@ -551,8 +574,9 @@ Goals for tomorrow..."
       </Modal>
 
       {/* Gratitude Modal */}
-      <Modal visible={gratitudeModal} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(106, 76, 147, 0.3)', justifyContent: 'center', alignItems: 'center' }}>
+      <Modal visible={gratitudeModal} transparent animationType="fade" onRequestClose={() => setGratitudeModal(false)}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(106, 76, 147, 0.3)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
             backgroundColor: colors.primary,
             borderRadius: 25,
@@ -560,13 +584,12 @@ Goals for tomorrow..."
             width: '95%',
             maxWidth: 450,
             alignItems: 'center',
-            maxHeight: '90%',
             marginHorizontal: 10,
             borderWidth: 1,
             borderColor: colors.border,
             elevation: 8,
           }}>
-            <Text style={{ color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 15 }}>
+            <Text style={{ color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 15, textAlign: 'center' }}>
               3 Things You're Grateful For
             </Text>
             <Text style={{ color: colors.text, fontSize: 17, marginBottom: 25, textAlign: 'center', lineHeight: 24, opacity: 0.8 }}>
@@ -611,8 +634,10 @@ Goals for tomorrow..."
                 elevation: 4,
                 borderWidth: 2,
                 borderColor: '#c8e6c9',
+                opacity: gratitudeInputs.some(i => !i.trim()) && !gratitudeSaved ? 0.5 : 1,
               }}
               disabled={gratitudeInputs.some(i => !i.trim()) || gratitudeSaved}
+              accessibilityState={{ disabled: gratitudeInputs.some(i => !i.trim()) || gratitudeSaved }}
             >
               <Text style={{ color: '#2e7d32', fontWeight: '600', fontSize: 18 }}>
                 {gratitudeSaved ? '✅ Saved!' : '💾 Save Entry'}
@@ -621,7 +646,9 @@ Goals for tomorrow..."
 
             <TouchableOpacity
               onPress={() => setGratitudeModal(false)}
-              style={{ marginTop: 22 }}
+              style={{ marginTop: 10, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}
+              accessibilityRole="button"
+              accessibilityLabel="Close gratitude entry"
             >
               <Text style={{ color: colors.text, fontSize: 16, fontWeight: '500', opacity: 0.7 }}>Close</Text>
             </TouchableOpacity>
@@ -664,7 +691,8 @@ Goals for tomorrow..."
               </ScrollView>
             )}
           </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
