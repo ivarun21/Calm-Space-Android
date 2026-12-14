@@ -4,6 +4,8 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CommunityPost } from '@/types/Community';
+import { useBlockedUsers } from '@/lib/useBlockedUsers';
+import { filterBlockedContent } from '@/lib/userSafety';
 import {
   isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostDelete,
   normalizeJoinedProfile,
@@ -18,6 +20,7 @@ export const useCommunity = (_userRegNo: string | undefined) => {
   activeAccount.current = viewerId;
   const deleting = useRef(new Set<string>());
   const queryClient = useQueryClient();
+  const { blockedIds } = useBlockedUsers(viewerId);
 
   const verifiedViewer = async (expectedId: string) => {
     const { data, error } = await supabase.auth.getUser();
@@ -106,5 +109,9 @@ export const useCommunity = (_userRegNo: string | undefined) => {
     }
   };
 
-  return { posts: viewerId ? posts : [], loadingPosts, deletePost };
+  return {
+    posts: viewerId ? filterBlockedContent(posts, blockedIds, viewerId) : [],
+    loadingPosts,
+    deletePost,
+  };
 };

@@ -32,6 +32,8 @@ export default function TermsPage() {
             shadowRadius: 4,
           }}
           onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Text style={[globalStyles.button, { color: Colors.white, fontSize: 16, fontWeight: 'bold' }]}>{'<'}</Text>
         </TouchableOpacity>
@@ -62,13 +64,19 @@ export default function TermsPage() {
             {"\n\n"}
             1. You will use this app for lawful and respectful purposes only.
             {"\n\n"}
-            2. Your personal data will be handled according to our privacy policy.
+            2. Community posts, comments, and messages must not contain harassment, hate speech, sexual content, spam, or anything that harms others. You can report any post, comment, or user, and block any user, from the options menu on that content or chat.
             {"\n\n"}
-            3. The app is provided "as is" without warranties of any kind.
+            3. We may remove content and suspend or delete accounts that break these rules, including after reviewing user reports.
             {"\n\n"}
-            4. We may update these terms at any time. Continued use means you accept the new terms.
+            4. Calm Space supports mental wellness but is not an emergency service and does not replace professional medical care. In an emergency, contact local emergency services or the helplines listed in the app.
             {"\n\n"}
-            5. For questions, contact support@calmspace.com.
+            5. Your personal data will be handled according to our privacy policy. You can delete your account and data from Settings, or by emailing support@calmspace.com.
+            {"\n\n"}
+            6. The app is provided "as is" without warranties of any kind.
+            {"\n\n"}
+            7. We may update these terms at any time. Continued use means you accept the new terms.
+            {"\n\n"}
+            8. For questions, contact support@calmspace.com.
             {"\n\n"}
             Thank you for using our app!
           </Text>

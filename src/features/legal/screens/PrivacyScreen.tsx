@@ -12,9 +12,15 @@ export default function PrivacyPolicy() {
       title: '1. Information We Collect',
       items: [
         'Profile Information: When you register, we collect your name, email address, registration number, course, and phone number.',
-        'User Content: Journals, mood logs, and messages shared within the app.',
-        'Location Data: We collect your precise location (GPS coordinates) ONLY when you explicitly use the \"Share My Location\" feature in the Emergency tab. This data is collected to facilitate emergency assistance.',
-        'Background Location: We do NOT collect your location in the background.'
+        'Mood Logs: Mood entries you save are stored in our Supabase database so your trends can be shown to you.',
+        'Journal and Gratitude Entries: These stay on your device only. They are not uploaded to our servers.',
+        'Messages and Community Content: Chat messages, community posts, comments, and media you upload are stored in Supabase. Community posts and comments are visible to other signed-in users; chat messages are visible only to the conversation participants.',
+        'Bookings and Help Requests: Session booking details and messages you send through the Help form are stored so experts and admins can respond.',
+        'Notifications: If you allow notifications, we store your device push token to send message and announcement notifications. You can turn notifications off in your device settings.',
+        'Reports and Blocks: If you report content or block a user, we store that report/block so our team can review it and keep blocked content hidden from you. The reported user is not told who reported them.',
+        'Location Data: We collect your precise location (GPS coordinates) ONLY when you explicitly use the "Share My Location" feature in the Emergency tab. This data is collected to facilitate emergency assistance.',
+        'Background Location: We do NOT collect your location in the background.',
+        'We do not sell your data, show ads, or use third-party analytics trackers.'
       ]
     },
     {
@@ -22,14 +28,15 @@ export default function PrivacyPolicy() {
       items: [
         'To provide mental wellness support and resources.',
         'To facilitate emergency assistance by sharing your coordinates with designated responders.',
-        'To display your mood trends and journaling history.'
+        'To display your mood trends and journaling history.',
+        'To review reported content and keep the community safe.'
       ]
     },
     {
       title: '3. Data Sharing and Disclosure',
       items: [
         'Emergency Responders: Your location is shared with authorized responders during an active emergency request.',
-        'Service Providers: We use Supabase (a backend-as-a-service) to store your profile, location history, and app data.',
+        'Service Providers: We use Supabase (a backend-as-a-service) to store your profile, mood logs, messages, community content, bookings, and location history. Push notifications are delivered through Expo notification services.',
         'Legal Requirements: We may disclose information if required by law.'
       ]
     },
@@ -37,13 +44,15 @@ export default function PrivacyPolicy() {
       title: '4. Your Rights and Data Deletion',
       items: [
         'You can view and edit your profile information in the Settings screen.',
-        'You can delete your entire account and all associated data (journals, mood logs, location history) via the \"Delete Account & Data\" button in Settings. This action is permanent and irreversible.'
+        'Students can delete their entire account and associated server data (profile, mood logs, messages, community posts, bookings, location history, push tokens) via the "Delete Account & Data" button in Settings. Journal and gratitude entries stored on your device are also removed. This action is permanent and irreversible.',
+        'Experts and admins, or anyone who cannot access the app, can request account and data deletion by emailing support@calmspace.com from their registered email address.',
+        'You can delete your own community posts at any time, and block any user so their posts, comments, and messages are hidden from you.'
       ]
     },
     {
       title: '5. Security',
       items: [
-        'We use industry-standard security measures, including Supabase\'s secure authentication and encryption, to protect your data.'
+        'We use industry-standard security measures, including Supabase\'s secure authentication, encrypted connections, and access rules that restrict private data to its owner, to protect your data.'
       ]
     }
   ];
@@ -58,6 +67,8 @@ export default function PrivacyPolicy() {
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Text style={styles.backButtonText}>{'<'}</Text>
         </TouchableOpacity>
@@ -70,7 +81,7 @@ export default function PrivacyPolicy() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.effectiveDate}>Effective Date: March 23, 2026</Text>
+        <Text style={styles.effectiveDate}>Effective Date: December 14, 2026</Text>
         <Text style={styles.introText}>
           Calm Space is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and share your information when you use the Calm Space mobile application.
         </Text>

@@ -10,6 +10,9 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CommunityPost, PostComment } from '@/types/Community';
+import { useBlockedUsers } from '@/lib/useBlockedUsers';
+import { filterBlockedContent } from '@/lib/userSafety';
+import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 
 const profilePics = [
@@ -66,7 +69,8 @@ export default function BuddyConnect() {
   const [comments, setComments] = useState<PostComment[]>([]);
   const [newComment, setNewComment] = useState('');
 
-  const { data: posts = [], isLoading: loadingPosts } = useQuery<CommunityPost[]>({
+  const { blockedIds, block } = useBlockedUsers(viewerId);
+  const { data: posts = [], isLoading: loadingPosts, isError: postsError, refetch: refetchPosts } = useQuery<CommunityPost[]>({
     queryKey: ['community_posts', viewerId],
     enabled: Boolean(viewerId),
     queryFn: async () => {
@@ -353,6 +357,35 @@ export default function BuddyConnect() {
     setNewComment('');
   };
 
+  const visiblePosts = filterBlockedContent(posts, blockedIds, viewerId);
+  const visibleComments = filterBlockedContent(comments, blockedIds, viewerId);
+
+  const openPostMenu = (post: CommunityPost) => {
+    if (!viewerId) return;
+    Alert.alert('Post options', undefined, [
+      { text: 'Report post', onPress: () => promptReport({
+          reporterId: viewerId, targetType: 'post', targetId: post.id,
+          reportedUserId: post.author_id,
+        }) },
+      { text: 'Block author', style: 'destructive', onPress: () =>
+          promptBlock(post.author_name, () => { void block(post.author_id); }) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const openCommentMenu = (comment: PostComment) => {
+    if (!viewerId) return;
+    Alert.alert('Comment options', undefined, [
+      { text: 'Report comment', onPress: () => promptReport({
+          reporterId: viewerId, targetType: 'comment', targetId: comment.id,
+          reportedUserId: comment.author_id,
+        }) },
+      { text: 'Block author', style: 'destructive', onPress: () =>
+          promptBlock(comment.author_name, () => { void block(comment.author_id); }) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
   const formatRelativeTime = (dateString: string) => {
     const now = new Date();
     const date = new Date(dateString);
@@ -386,6 +419,8 @@ export default function BuddyConnect() {
             padding: 8,
           }}
           onPress={() => router.push('/student/student-home')}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Text style={{ marginLeft: 8, color: Colors.white, fontSize: 16 }}>{'<'}</Text>
         </TouchableOpacity>
@@ -408,6 +443,8 @@ export default function BuddyConnect() {
             setDraftOwnerId(viewerId);
             setModalVisible(true);
           }}
+          accessibilityRole="button"
+          accessibilityLabel="Create new post"
         >
           <Ionicons name="add" size={24} color={Colors.white} />
         </TouchableOpacity>
@@ -415,7 +452,7 @@ export default function BuddyConnect() {
 
       {/* Posts List */}
       <FlatList
-        data={posts}
+        data={visiblePosts}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <View style={{
@@ -460,7 +497,7 @@ export default function BuddyConnect() {
                   {formatRelativeTime(item.created_at)}
                 </Text>
               </View>
-              {item.author_id === session?.user?.id && (
+              {item.author_id === session?.user?.id ? (
                 <TouchableOpacity
                   style={{
                     padding: 8,
@@ -468,8 +505,19 @@ export default function BuddyConnect() {
                     backgroundColor: Colors.error,
                   }}
                   onPress={() => deletePost(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete your post"
                 >
                   <Ionicons name="trash" size={16} color={Colors.white} />
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={{ padding: 8, borderRadius: 20 }}
+                  onPress={() => openPostMenu(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Report or block this post's author"
+                >
+                  <Ionicons name="ellipsis-horizontal" size={20} color={Colors.textSecondary} />
                 </TouchableOpacity>
               )}
             </View>
@@ -543,7 +591,34 @@ export default function BuddyConnect() {
           </View>
         )}
         ListEmptyComponent={
-          loadingPosts ? (
+          postsError && !loadingPosts ? (
+            <View style={{
+              alignItems: 'center',
+              padding: 50,
+            }}>
+              <Text style={{
+                color: Colors.textSecondary,
+                fontSize: 16,
+                textAlign: 'center',
+                marginBottom: 16,
+              }}>
+                Could not load posts. Check your connection and try again.
+              </Text>
+              <TouchableOpacity
+                style={{
+                  backgroundColor: Colors.primary,
+                  paddingHorizontal: 24,
+                  paddingVertical: 12,
+                  borderRadius: 10,
+                }}
+                onPress={() => void refetchPosts()}
+                accessibilityRole="button"
+                accessibilityLabel="Retry loading posts"
+              >
+                <Text style={{ color: Colors.white, fontSize: 16, fontWeight: '600' }}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : loadingPosts ? (
             <View style={{
               alignItems: 'center',
               padding: 50,
@@ -649,6 +724,8 @@ export default function BuddyConnect() {
                     padding: 5,
                   }}
                   onPress={() => setSelectedMedia(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove selected media"
                 >
                   <Ionicons name="close" size={20} color={Colors.error} />
                 </TouchableOpacity>
@@ -769,6 +846,8 @@ export default function BuddyConnect() {
               <TouchableOpacity
                 onPress={closeComments}
                 style={{ padding: 5 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close comments"
               >
                 <Ionicons name="close" size={24} color={Colors.text} />
               </TouchableOpacity>
@@ -817,7 +896,7 @@ export default function BuddyConnect() {
             )}
 
             <FlatList
-              data={comments}
+              data={visibleComments}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
                 <View style={{
@@ -876,14 +955,27 @@ export default function BuddyConnect() {
                       </Text>
                     </View>
                   </View>
-                  <Text style={{
-                    fontSize: 14,
-                    color: Colors.text,
-                    lineHeight: 18,
-                    marginLeft: 33,
-                  }}>
-                    {item.content}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                    <Text style={{
+                      fontSize: 14,
+                      color: Colors.text,
+                      lineHeight: 18,
+                      marginLeft: 33,
+                      flex: 1,
+                    }}>
+                      {item.content}
+                    </Text>
+                    {item.author_id !== viewerId && (
+                      <TouchableOpacity
+                        style={{ padding: 6 }}
+                        onPress={() => openCommentMenu(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Report or block this comment's author"
+                      >
+                        <Ionicons name="ellipsis-horizontal" size={18} color={Colors.textSecondary} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
               )}
               ListEmptyComponent={
@@ -938,6 +1030,8 @@ export default function BuddyConnect() {
                   justifyContent: 'center',
                 }}
                 onPress={addComment}
+                accessibilityRole="button"
+                accessibilityLabel="Send comment"
               >
                 <Ionicons name="send" size={16} color={Colors.white} />
               </TouchableOpacity>

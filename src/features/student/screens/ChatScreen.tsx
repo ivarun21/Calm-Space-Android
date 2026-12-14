@@ -22,6 +22,8 @@ import { isConfirmedMessageInsert } from '@/lib/messageAccessSafety';
 import { logger } from '@/lib/logger';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { useBlockedUsers } from '@/lib/useBlockedUsers';
+import { promptBlock, promptReport } from '@/lib/reportPrompt';
 
 
 
@@ -84,11 +86,13 @@ export default function Chat() {
   const activeAccountRef = useRef(signedInUserId);
   activeAccountRef.current = signedInUserId;
   const { data: profile } = useProfile(signedInUserId);
+  const { blockedIds, block, unblock } = useBlockedUsers(signedInUserId);
 
   // State to store the resolved participant UUID (in case participantId is a registration number)
   const [resolvedContact, setResolvedContact] = useState<{ request: string; id: string } | null>(null);
   // Never reuse a prior route's resolved UUID before the new lookup finishes.
   const resolvedParticipantId = resolvedContact?.request === participantId ? resolvedContact.id : null;
+  const isContactBlocked = Boolean(resolvedParticipantId && blockedIds.has(resolvedParticipantId));
   const activeContactRef = useRef(resolvedParticipantId);
   activeContactRef.current = resolvedParticipantId;
   const chatKey = signedInUserId && profile?.id === signedInUserId && resolvedParticipantId &&
@@ -166,7 +170,9 @@ export default function Chat() {
   const visibleChatMessages = chatKey && displayedChatKey === chatKey &&
     clearCutoffRef.current?.key === chatKey
     ? chatMessages.filter(message =>
-        isMessageVisibleAfterClear(message, clearCutoffRef.current?.cutoff ?? null)) : [];
+        isMessageVisibleAfterClear(message, clearCutoffRef.current?.cutoff ?? null) &&
+        // Blocked contact's messages stay hidden; own messages remain.
+        !(isContactBlocked && message.sender_id === resolvedParticipantId)) : [];
   const [newMessage, setNewMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
@@ -721,6 +727,8 @@ export default function Chat() {
       <View style={styles.header}>
         <TouchableOpacity
           onPress={handleBackPress}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
           style={styles.backButton}
           activeOpacity={0.3}
           delayPressIn={0}
@@ -746,6 +754,8 @@ export default function Chat() {
 
         <TouchableOpacity
           onPress={handleMenuPress}
+          accessibilityRole="button"
+          accessibilityLabel="Chat options"
           style={styles.menuButton}
           activeOpacity={0.3}
           delayPressIn={0}
@@ -783,13 +793,22 @@ export default function Chat() {
         />
       </View>
 
+      {isContactBlocked && (
+        <View style={{ paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center' }}>
+          <Text style={{ color: '#666', fontSize: 14, textAlign: 'center' }}>
+            You blocked this user. Their messages are hidden and you cannot send messages.
+            Unblock from the chat options menu.
+          </Text>
+        </View>
+      )}
+
       {/* Input */}
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.messageInput}
           value={chatKey ? newMessage : ''}
           onChangeText={setNewMessage}
-          editable={Boolean(chatKey) && displayedChatKey === chatKey}
+          editable={Boolean(chatKey) && displayedChatKey === chatKey && !isContactBlocked}
           placeholder="Type a message..."
           placeholderTextColor="#666"
           multiline
@@ -803,7 +822,7 @@ export default function Chat() {
           style={[styles.sendButton, isSending && { opacity: 0.6 }]}
           activeOpacity={0.3}
           delayPressIn={0}
-          disabled={isSending || !chatKey || displayedChatKey !== chatKey || newMessage.trim() === ''}
+          disabled={isSending || !chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === ''}
         >
           <Text style={styles.sendButtonText}>{isSending ? 'Sending...' : 'Send'}</Text>
         </TouchableOpacity>
@@ -839,6 +858,40 @@ export default function Chat() {
               delayPressIn={0}
             >
               <Text style={styles.modalOptionText}>Clear Chat</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.modalOption}
+              onPress={() => {
+                setShowOptionsModal(false);
+                if (signedInUserId && resolvedParticipantId) {
+                  promptReport({
+                    reporterId: signedInUserId, targetType: 'user',
+                    targetId: resolvedParticipantId, reportedUserId: resolvedParticipantId,
+                  });
+                }
+              }}
+              activeOpacity={0.7}
+              delayPressIn={0}
+            >
+              <Text style={styles.modalOptionText}>Report User</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.modalOption}
+              onPress={() => {
+                setShowOptionsModal(false);
+                if (!resolvedParticipantId) return;
+                if (isContactBlocked) {
+                  void unblock(resolvedParticipantId);
+                } else {
+                  promptBlock(participantName || 'this user', () => {
+                    void block(resolvedParticipantId);
+                  });
+                }
+              }}
+              activeOpacity={0.7}
+              delayPressIn={0}
+            >
+              <Text style={styles.modalOptionText}>{isContactBlocked ? 'Unblock User' : 'Block User'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.modalOption}

@@ -12,6 +12,7 @@ import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { logger } from '@/lib/logger';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { useBlockedUsers } from '@/lib/useBlockedUsers';
 
 // Profile pictures for chat participants
 const profilePics = [
@@ -51,6 +52,8 @@ export default function MessagesPage() {
   const [isChatDeleteMode, setIsChatDeleteMode] = useState(false);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const { blockedIds } = useBlockedUsers(signedInUserId);
 
   // A screen may stay mounted through account switching.
   useEffect(() => {
@@ -148,10 +151,12 @@ export default function MessagesPage() {
 
   // Filter messages based on search text
   useEffect(() => {
+    // Blocked users' conversations stay hidden from the inbox.
+    const visible = sentMessages.filter(message => !blockedIds.has(message.sender_id));
     if (searchText.trim() === '') {
-      setFilteredMessages(sentMessages);
+      setFilteredMessages(visible);
     } else {
-      const filteredMsgs = sentMessages.filter(message =>
+      const filteredMsgs = visible.filter(message =>
         message.sender_name.toLowerCase().includes(searchText.toLowerCase()) ||
         message.message.toLowerCase().includes(searchText.toLowerCase())
       );
@@ -159,7 +164,7 @@ export default function MessagesPage() {
     }
     // Clear selection when filtering changes
     setSelectedMessages([]);
-  }, [searchText, sentMessages]);
+  }, [searchText, sentMessages, blockedIds]);
 
 
   const loadSentMessages = async () => {
@@ -175,6 +180,7 @@ export default function MessagesPage() {
 
       if (error) {
         logger.error('Error fetching messages:', error);
+        if (profile.id === activeAccountRef.current) setLoadError(true);
         return;
       }
 
@@ -236,6 +242,7 @@ export default function MessagesPage() {
         });
 
         if (profile.id !== activeAccountRef.current) return;
+        setLoadError(false);
         const transformedMessages = Array.from(conversationMap.values());
         setSentMessages(transformedMessages);
         setFilteredMessages(transformedMessages);
@@ -245,6 +252,7 @@ export default function MessagesPage() {
       if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
         logger.debug('Network error while loading messages');
       }
+      setLoadError(true);
       setSentMessages([]);
       setFilteredMessages([]);
     }
@@ -691,6 +699,8 @@ export default function MessagesPage() {
             router.push(`./student-home?registration=${studentInfo.registration}`);
           }}
           style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Text style={styles.backButtonText}>{'<'}</Text>
         </TouchableOpacity>
@@ -717,6 +727,8 @@ export default function MessagesPage() {
             <TouchableOpacity
               onPress={() => setSearchText('')}
               style={styles.clearButton}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
             >
               <Text style={styles.clearButtonText}>✕</Text>
             </TouchableOpacity>
@@ -782,7 +794,23 @@ export default function MessagesPage() {
         {/* My Messages View */}
         {(isChatDeleteMode ? getUniqueContacts(filteredMessages) : filteredMessages).length === 0 ? (
             <View style={styles.emptyContainer}>
-              {searchText.length > 0 ? (
+              {loadError && searchText.length === 0 ? (
+                <>
+                  <Text style={styles.emptyIcon}>📡</Text>
+                  <Text style={styles.emptyTitle}>Could Not Load Conversations</Text>
+                  <Text style={styles.emptyText}>
+                    Check your connection and try again.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.chatButton}
+                    onPress={() => void onRefresh()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Retry loading conversations"
+                  >
+                    <Text style={styles.chatButtonText}>Retry</Text>
+                  </TouchableOpacity>
+                </>
+              ) : searchText.length > 0 ? (
                 <>
                   <Text style={styles.emptyIcon}>🔍</Text>
                   <Text style={styles.emptyTitle}>No Conversations Found</Text>
