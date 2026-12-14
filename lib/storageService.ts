@@ -40,7 +40,7 @@ export const storageService = {
    * media URL merely because an account's post record referenced it.
    */
   async deleteFilesByUrls(
-    urls: (string | null)[], bucket: string = 'media', accountId: string,
+    urls: (string | null)[], accountId: string, bucket: string = 'media',
   ): Promise<void> {
     const paths = new Set<string>();
     for (const url of urls) {
@@ -98,7 +98,7 @@ export const storageService = {
       // Validate all owned and legacy rows before deleting even one object.
       const urls = [...(ownedPosts ?? []).map(row => row.media_url), ...legacyUrls];
       await assertCurrentStorageOwner(userId);
-      await this.deleteFilesByUrls(urls, 'media', userId);
+      await this.deleteFilesByUrls(urls, userId, 'media');
     } catch {
       logger.warn('Account storage cleanup did not finish');
       throw new Error('Account storage cleanup could not be verified');

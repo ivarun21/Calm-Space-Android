@@ -38,7 +38,7 @@ describe('account media cleanup safeguards', () => {
   it('deduplicates verified files before removing them', async () => {
     const remove = jest.fn().mockResolvedValue({ error: null });
     (supabase.storage.from as jest.Mock).mockReturnValue({ remove });
-    await storageService.deleteFilesByUrls([ownMedia('photo.jpg'), ownMedia('photo.jpg')], 'media', 'user-1');
+    await storageService.deleteFilesByUrls([ownMedia('photo.jpg'), ownMedia('photo.jpg')], 'user-1', 'media');
     expect(remove).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledWith(['community/user-1/photo.jpg']);
   });
@@ -49,7 +49,7 @@ describe('account media cleanup safeguards', () => {
     await expect(storageService.deleteFilesByUrls([
       ownMedia('safe.jpg'),
       'https://example.supabase.co/storage/v1/object/public/media/community/other/unsafe.jpg',
-    ], 'media', 'user-1')).rejects.toThrow('Unable to verify');
+    ], 'user-1', 'media')).rejects.toThrow('Unable to verify');
     expect(remove).not.toHaveBeenCalled();
   });
 
@@ -58,10 +58,10 @@ describe('account media cleanup safeguards', () => {
     (supabase.storage.from as jest.Mock).mockReturnValue({ remove });
     await expect(storageService.deleteFilesByUrls([
       'https://other.supabase.co/storage/v1/object/public/media/community/user-1/photo.jpg',
-    ], 'media', 'user-1')).rejects.toThrow('Unable to verify');
+    ], 'user-1', 'media')).rejects.toThrow('Unable to verify');
     await expect(storageService.deleteFilesByUrls([
       'https://example.supabase.co/storage/v1/object/public/media/community/photo.jpg',
-    ], 'media', 'user-1')).rejects.toThrow('Unable to verify');
+    ], 'user-1', 'media')).rejects.toThrow('Unable to verify');
     expect(remove).not.toHaveBeenCalled();
   });
 
@@ -73,7 +73,7 @@ describe('account media cleanup safeguards', () => {
     (supabase.storage.from as jest.Mock).mockReturnValue({ remove });
     await expect(storageService.deleteFilesByUrls([
       ownMedia('photo.jpg'),
-    ], 'media', 'user-1')).rejects.toThrow('Account changed');
+    ], 'user-1', 'media')).rejects.toThrow('Account changed');
     expect(remove).not.toHaveBeenCalled();
   });
 
@@ -82,7 +82,7 @@ describe('account media cleanup safeguards', () => {
     (supabase.storage.from as jest.Mock).mockReturnValue({ remove });
     await expect(storageService.deleteFilesByUrls([
       ownMedia('photo.jpg'),
-    ], 'media', 'user-1')).rejects.toThrow('Account media cleanup failed');
+    ], 'user-1', 'media')).rejects.toThrow('Account media cleanup failed');
   });
 
   it('does not delete media before both database lookups finish', async () => {
