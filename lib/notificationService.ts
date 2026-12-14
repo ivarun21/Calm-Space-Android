@@ -36,10 +36,45 @@ export interface PushNotificationToken {
   created_at?: string;
 }
 
-/**
- * Register for push notifications and save token to database
- */
-export async function registerForPushNotificationsAsync(userId: string): Promise<string | null> {
+const pendingRegistrations = new Map<string, Promise<string | null>>();
+const loggingOutAccounts = new Set<string>();
+const savedTokens = new Map<string, string>();
+
+const expoProjectId = () =>
+  Constants.expoConfig?.extra?.expoPushProjectId ??
+  Constants.expoConfig?.extra?.eas?.projectId ??
+  Constants.easConfig?.projectId;
+
+/** Stop new registrations while logout is revoking this account's device token. */
+export function beginPushLogout(userId: string): void {
+  loggingOutAccounts.add(userId);
+}
+
+export function endPushLogout(userId: string): void {
+  loggingOutAccounts.delete(userId);
+}
+
+/** A registration started before logout must settle before revocation. */
+export async function waitForPushRegistration(userId: string): Promise<void> {
+  const pending = pendingRegistrations.get(userId);
+  if (pending) await pending;
+}
+
+/** Deduplicate simultaneous registrations for the same authenticated account. */
+export function registerForPushNotificationsAsync(userId: string): Promise<string | null> {
+  if (!userId || loggingOutAccounts.has(userId)) return Promise.resolve(null);
+  const ongoing = pendingRegistrations.get(userId);
+  if (ongoing) return ongoing;
+  const job = registerPushToken(userId);
+  pendingRegistrations.set(userId, job);
+  void job.finally(() => {
+    if (pendingRegistrations.get(userId) === job) pendingRegistrations.delete(userId);
+  });
+  return job;
+}
+
+/** Register for push notifications and persist only to the verified account. */
+async function registerPushToken(userId: string): Promise<string | null> {
   let token: string | null = null;
   const Notifications = getNotificationsModule();
 
@@ -74,10 +109,7 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
     // EAS Build is not required for local Android Studio builds.
     // Preserve the Expo Push Service project identity separately from EAS.
     // Legacy fallback covers already-generated native projects until refreshed.
-    const projectId =
-      Constants.expoConfig?.extra?.expoPushProjectId ??
-      Constants.expoConfig?.extra?.eas?.projectId ??
-      Constants.easConfig?.projectId;
+    const projectId = expoProjectId();
 
     if (!projectId) {
       logger.error('No Expo Project ID found in configuration. Push notifications will not work.');
@@ -95,7 +127,7 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
     // switched during the async permission / token flow.
     const { supabase } = require('./supabase');
     const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || authData.user?.id !== userId) {
+    if (authError || authData.user?.id !== userId || loggingOutAccounts.has(userId)) {
       return null;
     }
 
@@ -113,8 +145,8 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
       logger.warn('Failed to persist push token');
       return null;
     }
+    savedTokens.set(userId, token);
     logger.info('Push token persisted to database');
-
 
   } catch {
     logger.warn('Push registration failed');
@@ -122,6 +154,72 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
   }
 
   return token;
+}
+
+/**
+ * Revoke only this device's Expo token for the authenticated account. A failed
+ * or unconfirmed DELETE is never presented as successful revocation.
+ * Database RLS must enforce user_id = auth.uid() for both reads and deletes.
+ */
+export async function revokeCurrentDevicePushToken(userId: string): Promise<boolean> {
+  const Notifications = getNotificationsModule();
+  if (!Notifications) return true; // No native push token exists in Expo Go.
+  if (!userId) return false;
+  try {
+    const { supabase } = require('./supabase');
+    const { data: identity, error: authError } = await supabase.auth.getUser();
+    if (authError || identity.user?.id !== userId) return false;
+
+    let token = savedTokens.get(userId);
+    if (!token) {
+      const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
+      if (!permission.granted) return false;
+      const projectId = expoProjectId();
+      if (!projectId) return false;
+      token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    }
+    if (!token) return false;
+    const { data: latest, error: latestError } = await supabase.auth.getUser();
+    if (latestError || latest.user?.id !== userId) return false;
+
+    const { data: removed, error } = await supabase.from('push_tokens')
+      .delete()
+      .eq('user_id', userId)
+      .eq('push_token', token)
+      .select('user_id, push_token')
+      .maybeSingle();
+    if (error || removed?.user_id !== userId || removed?.push_token !== token) {
+      logger.warn('Current device push-token revocation was not confirmed');
+      return false;
+    }
+    savedTokens.delete(userId);
+    return true;
+  } catch {
+    logger.warn('Current device push-token revocation failed');
+    return false;
+  }
+}
+
+/** Remove displayed and scheduled account-specific local notifications after
+ * a confirmed sign-out. Never cancel them while the account is still signed in.
+ */
+export async function clearLocalNotificationsAfterLogout(): Promise<boolean> {
+  const Notifications = getNotificationsModule();
+  if (!Notifications) return true;
+  let allCleared = true;
+  for (const clear of [
+    () => Notifications.dismissAllNotificationsAsync(),
+    () => Notifications.cancelAllScheduledNotificationsAsync(),
+    () => Notifications.setBadgeCountAsync(0),
+  ]) {
+    try {
+      await clear();
+    } catch {
+      allCleared = false;
+    }
+  }
+  if (!allCleared) logger.warn('Some local notifications could not be cleared');
+  return allCleared;
 }
 
 /**

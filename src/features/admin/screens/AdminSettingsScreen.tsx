@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {   Alert,   ScrollView,   Text,   TouchableOpacity,   View,   StyleSheet, 
@@ -98,15 +99,17 @@ export default function AdminSetting() {
           style: 'destructive',
           onPress: async () => {
             try {
-              const { error } = await supabase.auth.signOut();
-              
-              if (error) {
-                Alert.alert('Error', 'Could not log out. Please try again.');
-                return;
+              const status = await signOutCurrentSession();
+              try {
+                await AsyncStorage.removeItem('adminUser');
+              } catch {
+                // Authentication already signed out. Local legacy cache cleanup
+                // failure should not be misreported as a failed logout.
               }
-
-              await AsyncStorage.removeItem('adminUser');
               router.replace('/');
+              if (!status.pushTokenRemoved || !status.localNotificationsCleared) {
+                Alert.alert('Logout complete', 'Notification cleanup could not be fully confirmed.');
+              }
             } catch {
               // Keep the current screen rather than treating an error as logout.
               Alert.alert('Error', 'Logout could not be completed. Please try again.');
