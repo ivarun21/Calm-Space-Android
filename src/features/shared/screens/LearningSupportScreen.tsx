@@ -17,7 +17,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
   const router = useRouter();
   const {session} = useAuth();
   const {data:profile } = useProfile(session?.user.id);
-  const { data: resources, refetch: refetchResources, isLoading, isError, isRefetching } = useLibraryResources(session?.user.id);
+  const { data: resources, refetch: refetchResources, isLoading, isError, isRefetching, fetchNextPage, hasNextPage } = useLibraryResources(session?.user.id);
   const { width: windowWidth } = useWindowDimensions();
   const modalWidth = Math.min(windowWidth * 0.9, 560);
 
@@ -190,6 +190,8 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
     contentContainerStyle={styles.resourcesList}
     refreshing={isRefetching}
     onRefresh={refetchResources}
+    onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
+    onEndReachedThreshold={0.5}
   />
 )}
 

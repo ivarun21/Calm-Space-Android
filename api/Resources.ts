@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { mergePages, nextPageParam, pageRange } from "@/lib/pagination";
 import { supabase } from "@/lib/supabase";
 import { LearningResource } from "@/types/LearningResource";
 import { Alert, Linking } from "react-native";
@@ -14,15 +15,19 @@ interface PreviewHandlers {
 
 
 export const useLibraryResources = (userId?: string | null) => {
-  return useQuery<LearningResource[]>({
+  const query = useInfiniteQuery({
     // User-scoped so one account's cached list is never served to the
     // next account on the same device.
     queryKey: ["libraryResources", userId ?? "anonymous"],
     enabled: !!userId,
-    queryFn: async () => {
+    initialPageParam: 0,
+    getNextPageParam: (lastPage: LearningResource[], allPages: LearningResource[][]) => nextPageParam(lastPage.length, allPages.length),
+    queryFn: async ({ pageParam }: { pageParam: number }) => {
+      const [from, to] = pageRange(pageParam);
       const { data: libraryData, error } = await supabase
         .from("library")
-        .select("*");
+        .select("*")
+        .range(from, to);
 
       if (error) {
         if (error.code === "42P01") {
@@ -40,6 +45,7 @@ export const useLibraryResources = (userId?: string | null) => {
     },
     staleTime: 1000 * 60 * 5,
   });
+  return { ...query, data: mergePages(query.data?.pages ?? []) };
 };
 
 export const downloadResource = async (

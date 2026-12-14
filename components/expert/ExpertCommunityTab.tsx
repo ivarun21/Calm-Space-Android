@@ -14,6 +14,7 @@ const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPo
   onDeletePost: (post: CommunityPostType) => void;
   onOpenComments: (post: CommunityPostType) => void;
   onOpenPostMenu: (post: CommunityPostType) => void;
+  onEndReached?: () => void;
 }) => {
   const [failedMediaUri, setFailedMediaUri] = useState<string | null>(null);
   const mediaFailed = !!item.media_url && failedMediaUri === item.media_url;
@@ -92,6 +93,7 @@ interface ExpertCommunityTabProps {
   onDeletePost: (post: CommunityPostType) => void;
   onOpenComments: (post: CommunityPostType) => void;
   onOpenPostMenu: (post: CommunityPostType) => void;
+  onEndReached?: () => void;
 }
 
 export const ExpertCommunityTab = ({
@@ -101,7 +103,8 @@ export const ExpertCommunityTab = ({
   onAddPost,
   onDeletePost,
   onOpenComments,
-  onOpenPostMenu
+  onOpenPostMenu,
+  onEndReached
 }: ExpertCommunityTabProps) => {
   const insets = useSafeAreaInsets();
   return (
@@ -120,6 +123,8 @@ export const ExpertCommunityTab = ({
 
       <FlatList
         data={posts}
+        onEndReached={onEndReached}
+        onEndReachedThreshold={0.5}
         keyExtractor={(item, index) => String(item.id ?? index)}
         renderItem={({ item }) => (
           <CommunityPost

@@ -25,6 +25,8 @@ import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
+import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -532,7 +534,11 @@ export default function Chat() {
         table: 'messages',
         filter: `sender_id=eq.${owner}`,
       }, onMessageInserted)
-      .subscribe();
+      .subscribe((status) => {
+        // Catch up on connect/reconnect; poll faster while socket is down.
+        if (shouldCatchUp(status)) void loadChatMessages();
+        else if (shouldRetry(status)) void loadChatMessages();
+      });
 
     return () => {
       supabase.removeChannel(channel);
@@ -702,25 +708,17 @@ export default function Chat() {
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  const getProfileImage = (senderType: string, isMe: boolean) => {
-    if (isMe) {
-      return require('../../../../assets/images/profile/pic1.png');
-    }
-
-    switch (senderType) {
-      case 'expert':
-        return require('../../../../assets/images/profile/pic2.png');
-      case 'peer':
-        return require('../../../../assets/images/profile/pic3.png');
-      case 'admin':
-        return require('../../../../assets/images/profile/pic4.png');
-      default:
-        return require('../../../../assets/images/profile/pic5.png');
-    }
-  };
-
   // Optimized memoized message renderer
-  const renderMessage = useCallback(({ item }: { item: ChatMessage }) => {
+  const chatListItems = useMemo(() => withDateSeparators(visibleChatMessages), [visibleChatMessages]);
+  const renderMessage = useCallback(({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
+    if (listItem.kind === 'separator') {
+      return (
+        <View style={{ alignSelf: 'center', backgroundColor: '#E1BEE7', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
+          <Text style={{ color: '#4A148C', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+        </View>
+      );
+    }
+    const item = listItem.message;
     const isSentByMe = item.sender_id === profile?.id;
     const displayName = item.sender_id === resolvedParticipantId && visibleAlias ? visibleAlias : item.sender_name;
     const profileImage = getProfileImageMemo(item.sender_type, isSentByMe);
@@ -737,7 +735,7 @@ export default function Chat() {
   }, [profile, resolvedParticipantId, visibleAlias, getProfileImageMemo]);
 
   // Memoized message key extractor for better FlatList performance
-  const keyExtractor = useCallback((item: ChatMessage) => item.id, []);
+  const keyExtractor = useCallback((item: ChatListItem<ChatMessage>) => item.id, []);
 
   // Show loading while resolving participant ID
   if (isResolvingId || !resolvedParticipantId) {
@@ -782,7 +780,7 @@ export default function Chat() {
               {participantOnline ? (
                 <View style={styles.onlineDot} />
               ) : null}
-              <Text style={styles.headerStatus} numberOfLines={1}>{participantOnline ? 'Online' : (participantLastSeen ? `Last seen ${participantLastSeen}` : '')}</Text>
+              <Text style={styles.headerStatus} numberOfLines={1}>{participantOnline ? 'Active recently' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
             </View>
           </View>
         </View>
@@ -803,7 +801,7 @@ export default function Chat() {
       <View style={{ flex: 1 }}>
         <FlatList
           ref={flatListRef}
-          data={visibleChatMessages}
+          data={chatListItems}
           renderItem={renderMessage}
           keyExtractor={keyExtractor}
           style={styles.messagesList}
@@ -1098,15 +1096,19 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   myMessageBubble: {
-    backgroundColor: '#000',
+    backgroundColor: '#6A1B9A',
+    borderBottomRightRadius: 6,
   },
   theirMessageBubble: {
-    backgroundColor: '#000',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D1C4E9',
+    borderBottomLeftRadius: 6,
   },
   senderName: {
     fontSize: 12,
     fontWeight: 'bold',
-    color: '#fff',
+    color: '#6A1B9A',
     marginBottom: 4,
   },
   messageText: {
@@ -1117,7 +1119,7 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   theirMessageText: {
-    color: '#fff',
+    color: '#2E1B3D',
   },
   messageTime: {
     fontSize: 11,
@@ -1128,7 +1130,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   theirMessageTime: {
-    color: '#ccc',
+    color: '#8B7B93',
   },
   inputContainer: {
     flexDirection: 'row',

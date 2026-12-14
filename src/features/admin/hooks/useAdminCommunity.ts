@@ -4,6 +4,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { CommunityPost, PostComment } from '@/types/Community';
 import { uploadMediaToSupabase } from '@/lib/utils';
+import { mergePages, pageRange, PAGE_SIZE } from '@/lib/pagination';
 import {
   isValidAdminCommunityPost,
   isValidAdminCommunityComment,
@@ -27,6 +28,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [postsOwner, setPostsOwner] = useState<string | null>(null);
   const [loadingPosts, setLoadingPosts] = useState(false);
+  const [postsPage, setPostsPage] = useState(0);
+  const [hasMorePosts, setHasMorePosts] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
   const [comments, setComments] = useState<PostComment[]>([]);
   const [commentsOwner, setCommentsOwner] = useState<string | null>(null);
@@ -53,16 +56,18 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     setCommentsPostId(null);
   }, []);
 
-  const fetchPosts = useCallback(async () => {
+  const fetchPosts = useCallback(async (page = 0) => {
     const viewer = accountId;
     if (!viewer || currentTab.current !== 'BuddyConnect') return;
     setLoadingPosts(true);
     try {
       if (!await verifyViewer(viewer)) return;
+      const [from, to] = pageRange(page);
       const { data, error } = await supabase
         .from('community_feed')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .range(from, to);
 
       let nextPosts: CommunityPost[];
       if (error) {
@@ -70,7 +75,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
         const { data: legacy, error: legacyError } = await supabase
           .from('community_post')
           .select('*, profiles(name, username, profile_picture_index, type)')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .range(from, to);
         if (legacyError) throw new Error('Community posts unavailable');
         nextPosts = (legacy || []).map(post => ({
           ...post,
@@ -86,7 +92,9 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
 
       if (!activeFor(viewer) || currentTab.current !== 'BuddyConnect' ||
           !await verifyViewer(viewer)) return;
-      setPosts(nextPosts);
+      setPosts((prev) => page === 0 ? nextPosts : mergePages([prev, nextPosts]));
+      setPostsPage(page);
+      setHasMorePosts(nextPosts.length >= PAGE_SIZE);
       setPostsOwner(viewer);
     } catch {
       if (activeFor(viewer)) {
@@ -302,6 +310,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     comments: commentsOwner === accountId && commentsPostId === selectedPostId.current ? comments : [],
     loadingComments,
     fetchPosts,
+    loadMorePosts: () => { if (hasMorePosts && !loadingPosts) void fetchPosts(postsPage + 1); },
+    hasMorePosts,
     createPost,
     deletePost,
     updatePost,

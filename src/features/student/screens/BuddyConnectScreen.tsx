@@ -7,7 +7,8 @@ import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { pickMediaFromGallery } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { mergePages, nextPageParam, pageRange } from '@/lib/pagination';
 import { CommunityPost, PostComment } from '@/types/Community';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { filterBlockedContent } from '@/lib/userSafety';
@@ -75,19 +76,22 @@ export default function BuddyConnect() {
   const [newComment, setNewComment] = useState('');
 
   const { blockedIds, block } = useBlockedUsers(viewerId);
-  const { data: posts = [], isLoading: loadingPosts, isError: postsError, refetch: refetchPosts } = useQuery<CommunityPost[]>({
+  const { data: postPages, isLoading: loadingPosts, isError: postsError, refetch: refetchPosts, fetchNextPage, hasNextPage } = useInfiniteQuery({
     queryKey: ['community_posts', viewerId],
     enabled: Boolean(viewerId),
-    queryFn: async () => {
+    initialPageParam: 0,
+    getNextPageParam: (lastPage: CommunityPost[], allPages: CommunityPost[][]) => nextPageParam(lastPage.length, allPages.length),
+    queryFn: async ({ pageParam }: { pageParam: number }) => {
       const id = viewerId;
       if (!id || !await verifiedViewer(id)) throw new Error('Community login required');
+      const [from, to] = pageRange(pageParam);
       const { data, error } = await supabase.from('community_feed')
-        .select('*').order('created_at', { ascending: false });
+        .select('*').order('created_at', { ascending: false }).range(from, to);
       let rows: CommunityPost[];
       if (error) {
         const { data: legacy, error: fallbackError } = await supabase.from('community_post')
           .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(name, username, profile_picture_index, type)')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false }).range(from, to);
         if (fallbackError) throw new Error('Feed unavailable');
         rows = (legacy ?? []).map(p => {
           const author = normalizeJoinedProfile(p.profiles);
@@ -108,6 +112,8 @@ export default function BuddyConnect() {
     },
     staleTime: 1000 * 60 * 5,
   });
+
+  const posts = mergePages(postPages?.pages ?? []);
 
   useEffect(() => {
     // Avoid keeping another signed-in user's drafts and comments.
@@ -439,6 +445,8 @@ export default function BuddyConnect() {
       {/* Posts List */}
       <FlatList
         data={visiblePosts}
+        onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
+        onEndReachedThreshold={0.5}
         keyExtractor={(item) => item.id}
         initialNumToRender={8}
         maxToRenderPerBatch={8}

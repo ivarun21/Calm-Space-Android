@@ -35,9 +35,10 @@ export default function AdminHome() {
 
   // Hooks
   const { users, loadingUsers, stats, changingType, handleChangeUserType } = useAdminUsers(activeTab);
+  const [visibleUserCount, setVisibleUserCount] = useState(30);
   const {
     posts, loadingPosts, isPosting, comments,
-    fetchPosts, createPost, deletePost, updatePost, fetchComments, clearComments, addComment, deleteComment
+    fetchPosts, loadMorePosts, createPost, deletePost, fetchComments, clearComments, addComment, deleteComment
   } = useAdminCommunity(activeTab);
 
   // Modal States
@@ -185,13 +186,18 @@ export default function AdminHome() {
       ) : filteredUsers.length === 0 ? (
         <Text style={styles.infoText}>No users found</Text>
       ) : (
-        filteredUsers.map(user => (
+        filteredUsers.slice(0, visibleUserCount).map(user => (
           <AdminUserCard
             key={user.id}
             user={user}
             onChangeTypePress={(u) => { setSelectedUser(u); setUserTypeModalVisible(true); }}
           />
         ))
+      )}
+      {filteredUsers.length > visibleUserCount && (
+        <TouchableOpacity onPress={() => setVisibleUserCount((c) => c + 30)} accessibilityRole="button" accessibilityLabel="Load more users" style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={styles.infoText}>Load more users ({filteredUsers.length - visibleUserCount} remaining)</Text>
+        </TouchableOpacity>
       )}
     </ScrollView>
   );
@@ -216,7 +222,9 @@ export default function AdminHome() {
           />
         )}
         refreshing={loadingPosts}
-        onRefresh={fetchPosts}
+        onRefresh={() => { void fetchPosts(); }}
+        onEndReached={loadMorePosts}
+        onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
         ListEmptyComponent={(

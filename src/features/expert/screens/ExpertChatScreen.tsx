@@ -2,6 +2,8 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { logger } from '@/lib/logger';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import {    Alert,    FlatList,    KeyboardAvoidingView,    Platform,    StatusBar,    StyleSheet,    Text,    TextInput,    TouchableOpacity,    View} from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -162,7 +164,9 @@ export default function ExpertChatPage() {
                 table: 'messages',
                 filter: `sender_id=eq.${expertId}`,
             }, onMessageInserted)
-            .subscribe();
+            .subscribe((status) => {
+                if (shouldCatchUp(status) || shouldRetry(status)) void loadMessages();
+            });
 
         setActiveChatSenderId(studentId);
         void loadMessages();
@@ -192,6 +196,13 @@ export default function ExpertChatPage() {
         if (sendInFlightRef.current) return;
         sendInFlightRef.current = true;
         setIsSending(true);
+        const tempId = `temp_${Date.now()}`;
+        setMessages(previous => [...previous, {
+            id: tempId, sender_id: expertId, receiver_id: studentId,
+            sender_name: profile.name || 'Expert', sender_type: 'EXPERT',
+            message: text, created_at: new Date().toISOString(), is_read: false,
+        } as ChatMessage]);
+        scrollToLatest(true);
 
         try {
             // Revalidate the signed-in owner immediately before creating a
@@ -219,6 +230,7 @@ export default function ExpertChatPage() {
                 .maybeSingle();
 
             if (error || !data) {
+                setMessages(previous => previous.filter(item => item.id !== tempId));
                 if (activeChatRef.current === chatKey) {
                     Alert.alert('Error', 'Failed to send message. Please try again.');
                 }
@@ -226,8 +238,10 @@ export default function ExpertChatPage() {
             }
             if (activeChatRef.current !== chatKey) return;
 
+            // Replace the optimistic copy; realtime may already have the row.
             setMessages(previous => previous.some(item => item.id === data.id)
-                ? previous : [...previous, data]);
+                ? previous.filter(item => item.id !== tempId)
+                : [...previous.filter(item => item.id !== tempId), data]);
             setDisplayedChatKey(chatKey);
             scrollToLatest(true);
 
@@ -236,6 +250,7 @@ export default function ExpertChatPage() {
                 .catch(() => logger.warn('Message push notification unavailable'));
             setNewMessage(current => current === text ? '' : current);
         } catch {
+            setMessages(previous => previous.filter(item => item.id !== tempId));
             if (activeChatRef.current === chatKey) {
                 Alert.alert('Error', 'Failed to send message. Please try again.');
             }
@@ -260,7 +275,16 @@ export default function ExpertChatPage() {
         }
     };
 
-    const renderMessageItem = ({ item }: { item: ChatMessage }) => (
+    const renderMessageItem = ({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
+        if (listItem.kind === 'separator') {
+            return (
+                <View style={{ alignSelf: 'center', backgroundColor: '#E1BEE7', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
+                    <Text style={{ color: '#4A148C', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+                </View>
+            );
+        }
+        const item = listItem.message;
+        return (
         <View style={[
             styles.messageItem,
             item.sender_type === 'EXPERT' ? styles.expertMessage : styles.studentMessage
@@ -273,7 +297,8 @@ export default function ExpertChatPage() {
             </View>
             <Text style={styles.messageText}>{item.message}</Text>
         </View>
-    );
+        );
+    };
 
     return (
         <KeyboardAvoidingView
@@ -336,7 +361,7 @@ export default function ExpertChatPage() {
                 ) : (
                     <FlatList
                         ref={flatListRef}
-                        data={visibleMessages}
+                        data={withDateSeparators(visibleMessages)}
                         renderItem={renderMessageItem}
                         keyExtractor={(item) => item.id}
                         keyboardShouldPersistTaps="handled"

@@ -2,7 +2,8 @@ import { useRef } from 'react';
 import { Alert } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { mergePages, nextPageParam, pageRange } from '@/lib/pagination';
 import type { CommunityPost, PostComment } from '@/types/Community';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { filterBlockedContent } from '@/lib/userSafety';
@@ -33,17 +34,21 @@ export const useCommunity = (userRegNo: string | undefined) => {
       activeAccount.current === expectedId;
   };
 
-  const { data: posts = [], isLoading: loadingPosts } = useQuery<CommunityPost[]>({
+  const { data: postPages, isLoading: loadingPosts, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['community_posts', viewerId],
     enabled: Boolean(viewerId),
-    queryFn: async () => {
+    initialPageParam: 0,
+    getNextPageParam: (lastPage: CommunityPost[], allPages: CommunityPost[][]) => nextPageParam(lastPage.length, allPages.length),
+    queryFn: async ({ pageParam }: { pageParam: number }) => {
       if (!viewerId || !await verifiedViewer(viewerId)) {
         throw new Error('Community login required');
       }
+      const [from, to] = pageRange(pageParam);
       const { data, error } = await supabase
         .from('community_feed')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .range(from, to);
 
       let nextPosts: CommunityPost[];
       if (error) {
@@ -52,7 +57,8 @@ export const useCommunity = (userRegNo: string | undefined) => {
         const { data: legacy, error: legacyError } = await supabase
           .from('community_post')
           .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(name, username, profile_picture_index, type)')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .range(from, to);
         if (legacyError) throw new Error('Community posts unavailable');
         nextPosts = (legacy ?? []).map(post => {
           const author = normalizeJoinedProfile(post.profiles);
@@ -79,6 +85,8 @@ export const useCommunity = (userRegNo: string | undefined) => {
     },
     staleTime: 1000 * 60 * 5,
   });
+
+  const posts = mergePages(postPages?.pages ?? []);
 
   const deletePost = async (postId: string): Promise<boolean> => {
     const viewer = viewerId;
@@ -258,6 +266,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
   return {
     posts: viewerId ? filterBlockedContent(posts, blockedIds, viewerId) : [],
     loadingPosts,
+    fetchNextPage, hasNextPage: Boolean(hasNextPage), isFetchingNextPage,
     deletePost,
     createPost,
     fetchComments,
