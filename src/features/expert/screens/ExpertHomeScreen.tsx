@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View, Image } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
@@ -19,12 +19,14 @@ import { useCommunity } from '@/hooks/useCommunity';
 import { ExpertMoodTab } from '@/components/expert/ExpertMoodTab';
 import { ExpertCommunityTab } from '@/components/expert/ExpertCommunityTab';
 import { NotificationSender } from '@/components/expert/NotificationSender';
+import type { AnnouncementForm } from '@/components/expert/NotificationSender';
 
 export default function ExpertHome() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>('home');
   const [moodModalVisible, setMoodModalVisible] = useState(false);
   const [sendingNotification, setSendingNotification] = useState(false);
+  const notificationInFlight = useRef(false);
 
   const { session } = useAuth();
   const { data: profile } = useProfile(session?.user.id);
@@ -63,12 +65,19 @@ export default function ExpertHome() {
     if (saved) setMoodModalVisible(false);
   };
 
-  const handleSendNotification = async (formData: any) => {
+  const handleSendNotification = async (formData: AnnouncementForm): Promise<boolean> => {
+    if (notificationInFlight.current) return false;
+    if (!session?.user.id || profile?.id !== session.user.id || profile.type !== 'EXPERT') {
+      Toast.show({ type: 'error', text1: 'Sign in as an expert to save an announcement' });
+      return false;
+    }
+
+    notificationInFlight.current = true;
     setSendingNotification(true);
     try {
       await insertNotification({
-        sender_id: session?.user.id ?? '',
-        sender_name: profile?.name ?? 'Expert',
+        sender_id: session.user.id,
+        sender_name: profile.name,
         sender_type: 'EXPERT',
         receiver_type: formData.receiver_type,
         title: formData.title,
@@ -77,10 +86,14 @@ export default function ExpertHome() {
         is_read: false,
         created_at: new Date().toISOString(),
       });
-      Toast.show({ type: 'success', text1: 'Notification sent successfully' });
-    } catch (error) {
-      Toast.show({ type: 'error', text1: 'Failed to send notification' });
+      // A saved database row does not imply push delivery to every recipient.
+      Toast.show({ type: 'success', text1: 'Announcement saved' });
+      return true;
+    } catch {
+      Toast.show({ type: 'error', text1: 'Could not save announcement', text2: 'Your draft has been kept.' });
+      return false;
     } finally {
+      notificationInFlight.current = false;
       setSendingNotification(false);
     }
   };

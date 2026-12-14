@@ -1,12 +1,27 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import type { Notification } from "@/types/Notification";
+import {
+  isAuthenticatedNotificationOwner,
+  isAuthorizedNotificationAuthor,
+  isValidNotificationDraft,
+  isConfirmedNotificationInsert,
+  isConfirmedNotificationDelete,
+} from "@/lib/notificationAccessSafety";
+
+async function getAuthenticatedId(): Promise<string | null> {
+  const { data, error } = await supabase.auth.getUser();
+  return error ? null : data.user?.id ?? null;
+}
 
 export const useNotificationsByExpertId = (expertId: string | null | undefined) => {
   return useQuery<Notification[]>({
     queryKey: ["notifications", expertId],
     queryFn: async () => {
       if (!expertId) return [];
+      if (!isAuthenticatedNotificationOwner(expertId, await getAuthenticatedId())) {
+        throw new Error('Cannot load another account\'s notifications');
+      }
 
       const { data, error } = await supabase
         .from("notifications")
@@ -14,8 +29,11 @@ export const useNotificationsByExpertId = (expertId: string | null | undefined) 
         .eq("sender_id", expertId)
         .order("created_at", { ascending: false });
 
-      if (error) throw new Error(error.message);
-      return data as Notification[];
+      if (error) throw new Error('Unable to load notifications');
+      if (!isAuthenticatedNotificationOwner(expertId, await getAuthenticatedId())) {
+        throw new Error('Account changed while loading notifications');
+      }
+      return (data ?? []).filter((row) => row.sender_id === expertId) as Notification[];
     },
     enabled: !!expertId,
   });
@@ -26,18 +44,50 @@ export const useInsertNotification = () => {
 
   return useMutation({
     mutationFn: async (newNotification: Omit<Notification, "id">) => {
+      const senderId = await getAuthenticatedId();
+      if (!isAuthenticatedNotificationOwner(newNotification.sender_id, senderId) ||
+          !isValidNotificationDraft(newNotification)) {
+        throw new Error('Invalid announcement or account');
+      }
+
+      // Never trust caller-provided sender name or role. Validate the role
+      // against a fresh profile read before attempting to save.
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, name, type')
+        .eq('id', senderId!)
+        .maybeSingle();
+      if (profileError || !isAuthorizedNotificationAuthor(senderId, profile, newNotification.sender_type)) {
+        throw new Error('Announcement permission could not be verified');
+      }
+      if (!isAuthenticatedNotificationOwner(senderId, await getAuthenticatedId())) {
+        throw new Error('Account changed while preparing announcement');
+      }
+
+      const announcement: Omit<Notification, 'id'> = {
+        sender_id: senderId!,
+        sender_name: (profile.name as string).trim(),
+        sender_type: newNotification.sender_type,
+        receiver_type: newNotification.receiver_type,
+        title: newNotification.title.trim(),
+        message: newNotification.message.trim(),
+        priority: newNotification.priority,
+        is_read: false,
+        created_at: new Date().toISOString(),
+      };
       const { data, error } = await supabase
         .from("notifications")
-        .insert([newNotification])
+        .insert([announcement])
         .select()
         .maybeSingle();
 
-      if (error) throw new Error(error.message);
+      if (error || !isConfirmedNotificationInsert(data, announcement)) {
+        throw new Error('Announcement save was not confirmed');
+      }
       return data as Notification;
     },
     onSuccess: (data) => {
-      // invalidate cache so it refetches updated list
-      queryClient.invalidateQueries({ queryKey: ["notifications", data.sender_id] });
+      void queryClient.invalidateQueries({ queryKey: ["notifications", data.sender_id] });
     },
   });
 };
@@ -47,19 +97,24 @@ export const useDeleteNotification = () => {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      const senderId = await getAuthenticatedId();
+      if (!id || !senderId) throw new Error('Sign in before deleting an announcement');
+
+      const { data, error } = await supabase
         .from("notifications")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .eq("sender_id", senderId)
+        .select('id')
+        .maybeSingle();
 
-      if (error) throw new Error(error.message);
-      return id;
+      if (error || !isConfirmedNotificationDelete(data, id)) {
+        throw new Error('Announcement deletion was not confirmed');
+      }
+      return { id, senderId };
     },
-    onSuccess: (_, id) => {
-      // remove deleted notification from cache
-      queryClient.setQueryData<Notification[]>(["notifications"], (old) =>
-        old ? old.filter((n) => n.id !== id) : []
-      );
+    onSuccess: ({ senderId }) => {
+      void queryClient.invalidateQueries({ queryKey: ["notifications", senderId] });
     },
   });
 };
