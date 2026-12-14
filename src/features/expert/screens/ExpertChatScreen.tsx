@@ -306,6 +306,10 @@ export default function ExpertChatPage() {
                         renderItem={renderMessageItem}
                         keyExtractor={(item) => item.id}
                         showsVerticalScrollIndicator={false}
+                        initialNumToRender={15}
+                        maxToRenderPerBatch={10}
+                        windowSize={10}
+                        removeClippedSubviews
                         style={styles.messagesList}
                         contentContainerStyle={styles.messagesContainer}
                     />

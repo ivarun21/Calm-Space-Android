@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
-import { Alert } from 'react-native';
 
 export const useSessionHistory = (profileId: string | undefined) => {
   const [sessionHistory, setSessionHistory] = useState<any[]>([]);

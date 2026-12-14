@@ -5,7 +5,6 @@ import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { AdminUser, UserStatistics } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { formatRelativeTime } from '@/lib/utils';
 import Toast from 'react-native-toast-message';
 
 export const useAdminDashboard = (activeTab: string) => {

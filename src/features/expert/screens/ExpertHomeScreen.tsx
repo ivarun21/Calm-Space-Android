@@ -1,14 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View, Image } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import Toast from 'react-native-toast-message';
 import { useInsertNotification } from '@/api/Notifications';
-import { profilePics } from '@/constants/ProfilePhotos';
 import { setupNotificationListeners, removeNotificationListeners } from '@/lib/notificationService';
 import { usePermissions } from '@/lib/useAppPermissions';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';

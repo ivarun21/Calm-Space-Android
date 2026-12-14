@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CommunityPost } from '@/types/Community';
 
 interface PostModalProps {
   visible: boolean;

@@ -120,6 +120,10 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
     data={resources}
     renderItem={renderResourceItem}
     keyExtractor={(item) => item.id}
+    initialNumToRender={10}
+    maxToRenderPerBatch={8}
+    windowSize={7}
+    removeClippedSubviews
     contentContainerStyle={styles.resourcesList}
   />
 )}

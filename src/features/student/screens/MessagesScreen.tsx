@@ -7,7 +7,6 @@ import { Conversation, ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
-import { sendLocalNotification } from '@/lib/notificationService';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { logger } from '@/lib/logger';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
@@ -835,6 +834,10 @@ export default function MessagesPage() {
               renderItem={renderReceivedMessage}
               keyExtractor={(item) => isChatDeleteMode ? `chat_${item.sender_id}` : item.id}
               showsVerticalScrollIndicator={false}
+              initialNumToRender={12}
+              maxToRenderPerBatch={10}
+              windowSize={9}
+              removeClippedSubviews
               style={styles.messagesList}
               refreshControl={
                 <RefreshControl
