@@ -1,8 +1,15 @@
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Linking, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { formatDateTime } from '@/lib/utils';
+import { useAuth } from '@/providers/AuthProvider';
+import { useProfile } from '@/api/Profile';
+import {
+  isAuthorizedAdminLocationViewer,
+  isValidLocationCoordinates,
+  isConfirmedLocationDeactivation,
+} from '@/lib/adminLocationSafety';
 
 interface StudentLocation {
   id: number;
@@ -18,123 +25,157 @@ interface StudentLocation {
 
 export default function AdminLocation() {
   const router = useRouter();
+  const { session } = useAuth();
+  const { data: adminProfile, isLoading: profileLoading } = useProfile(session?.user.id);
+  const adminId = isAuthorizedAdminLocationViewer(session?.user.id, adminProfile) ? session!.user.id : null;
+  const activeAdminId = useRef<string | null>(null);
+  const inactiveRequests = useRef(new Set<number>());
   const [studentLocations, setStudentLocations] = useState<StudentLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Fetch student locations from Supabase
-  const fetchStudentLocations = async () => {
+  // Client-side gating avoids cross-account cached data. Live RLS must
+  // independently restrict location access to authorized ADMIN accounts.
+  const fetchStudentLocations = async (viewerId: string, refresh = false) => {
+    if (activeAdminId.current !== viewerId) return;
     try {
-      setIsLoading(true);
+      if (!refresh) setIsLoading(true);
+      const { data: identity, error: authError } = await supabase.auth.getUser();
+      if (activeAdminId.current !== viewerId) return;
+      if (authError || identity.user?.id !== viewerId) {
+        setStudentLocations([]);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('student_locations')
         .select('*')
         .eq('status', 'active')
         .order('shared_at', { ascending: false });
-
+      if (activeAdminId.current !== viewerId) return;
       if (error) {
-        console.error('Error fetching student locations:', error);
-        if (error.message.includes('relation "student_locations" does not exist')) {
-          Alert.alert(
-            'Database Setup Required',
-            'The student_locations table needs to be created in Supabase. Please contact the developer to set up the database schema.',
-            [{ text: 'OK', style: 'default' }]
-          );
-        } else if (error.code === '42501' || error.message.includes('row-level security policy')) {
-          Alert.alert(
-            'Database Permissions Required',
-            'Row Level Security policies need to be configured for the student_locations table. Please contact the administrator.',
-            [{ text: 'OK', style: 'default' }]
-          );
-        } else if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
-          Alert.alert('Network Error', 'Unable to fetch locations. Please check your internet connection.');
-        } else {
-          Alert.alert('Error', `Failed to fetch student locations: ${error.message}`);
-        }
+        setStudentLocations([]);
+        Alert.alert('Location unavailable', 'Unable to load locations. Check your connection or admin permissions.');
       } else {
-        setStudentLocations(data || []);
+        setStudentLocations((data ?? []).filter((row) => row.status === 'active') as StudentLocation[]);
       }
-    } catch (error) {
-      console.error('Unexpected error:', error);
-      Alert.alert('Error', 'An unexpected error occurred.');
+    } catch {
+      if (activeAdminId.current === viewerId) {
+        setStudentLocations([]);
+        Alert.alert('Location unavailable', 'Unable to load locations. Please try again.');
+      }
     } finally {
-      setIsLoading(false);
-      setRefreshing(false);
+      if (activeAdminId.current === viewerId) {
+        setIsLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchStudentLocations();
+    activeAdminId.current = adminId;
+    inactiveRequests.current.clear();
+    setStudentLocations([]);
+    if (!adminId) {
+      setIsLoading(false);
+      setRefreshing(false);
+      return;
+    }
 
-    // Set up real-time subscription for new location shares
-    const subscription = supabase
-      .channel('student_locations')
+    let active = true;
+    void fetchStudentLocations(adminId);
+    const applyLocation = (row: StudentLocation) => {
+      if (!active || activeAdminId.current !== adminId || typeof row?.id !== 'number') return;
+      setStudentLocations((previous) => {
+        const otherLocations = previous.filter((item) => item.id !== row.id);
+        return row.status === 'active' ? [row, ...otherLocations] : otherLocations;
+      });
+    };
+    const channel = supabase
+      .channel('student_locations_admin_' + adminId)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'student_locations' },
-        async (payload) => {
-          console.log('New location shared');
-          setStudentLocations(prev => [payload.new as StudentLocation, ...prev]);
-        }
-      )
+        (payload) => applyLocation(payload.new as StudentLocation))
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'student_locations' },
-        async (payload) => {
-          console.log('Location updated');
-          setStudentLocations(prev =>
-            prev.map(loc =>
-              loc.id === payload.new.id ? payload.new as StudentLocation : loc
-            )
-          );
-        }
-      )
+        (payload) => applyLocation(payload.new as StudentLocation))
       .subscribe();
 
     return () => {
-      subscription.unsubscribe();
+      active = false;
+      if (activeAdminId.current === adminId) activeAdminId.current = null;
+      void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [adminId]);
 
   const onRefresh = () => {
+    if (!adminId || activeAdminId.current !== adminId || refreshing) return;
     setRefreshing(true);
-    fetchStudentLocations();
+    void fetchStudentLocations(adminId, true);
   };
 
   const openInMaps = (latitude: number, longitude: number, name: string) => {
-    Alert.alert(
-      'Open Location',
-      `Open ${name}'s location in maps?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Open Maps',
-          onPress: () => {
-            // You can implement map opening functionality here
-            Alert.alert('Maps', `Opening location: ${latitude}, ${longitude}`);
-          }
-        }
-      ]
-    );
+    if (!isValidLocationCoordinates(latitude, longitude)) {
+      Alert.alert('Invalid location', 'This location does not have valid coordinates.');
+      return;
+    }
+    Alert.alert('Open Location', `Open ${name}'s location in maps?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Open Maps',
+        onPress: () => {
+          const query = encodeURIComponent(`${latitude},${longitude}`);
+          void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`)
+            .catch(() => Alert.alert('Maps unavailable', 'Could not open the maps app. Please try again.'));
+        },
+      },
+    ]);
   };
 
   const markAsInactive = async (locationId: number) => {
+    if (!adminId || activeAdminId.current !== adminId ||
+        inactiveRequests.current.has(locationId)) return;
+    inactiveRequests.current.add(locationId);
     try {
-      const { error } = await supabase
+      const { data: identity, error: authError } = await supabase.auth.getUser();
+      if (activeAdminId.current !== adminId) return;
+      if (authError || identity.user?.id !== adminId) {
+        Alert.alert('Access denied', 'Your admin session has changed. Please sign in again.');
+        return;
+      }
+      const { data, error } = await supabase
         .from('student_locations')
         .update({ status: 'inactive' })
-        .eq('id', locationId);
+        .eq('id', locationId)
+        .eq('status', 'active')
+        .select('id, status')
+        .maybeSingle();
 
-      if (error) {
-        console.error('Error updating location status:', error);
-        Alert.alert('Error', 'Failed to update location status.');
-      } else {
-        setStudentLocations(prev => prev.filter(loc => loc.id !== locationId));
-        Alert.alert('Success', 'Location marked as inactive.');
+      if (activeAdminId.current !== adminId) return;
+      if (error || !isConfirmedLocationDeactivation(data, locationId)) {
+        Alert.alert('Update failed', 'Location could not be marked inactive. Refresh and try again.');
+        return;
       }
-    } catch (error) {
-      console.error('Unexpected error:', error);
-      Alert.alert('Error', 'An unexpected error occurred.');
+      setStudentLocations((previous) => previous.filter((row) => row.id !== locationId));
+      Alert.alert('Success', 'Location marked as inactive.');
+    } catch {
+      if (activeAdminId.current === adminId) {
+        Alert.alert('Update failed', 'Unable to update location status. Please try again.');
+      }
+    } finally {
+      inactiveRequests.current.delete(locationId);
     }
   };
+
+  if (!adminId) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#D8BFD8', padding: 24, justifyContent: 'center' }}>
+        <Text style={{ color: '#333', textAlign: 'center', fontSize: 16 }}>
+          {session?.user.id && profileLoading ? 'Checking admin access...' : 'Admin access required.'}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: '#D8BFD8', padding: 24 }}>
