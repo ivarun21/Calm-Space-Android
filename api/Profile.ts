@@ -146,13 +146,8 @@ export const useUpdateProfilePicture = () => {
   });
 };
 
-/**
- * Account deletion is a staged workflow, NOT a transaction.
- * Storage cleanup precedes profile/auth deletion. If any step fails the
- * process stops, but earlier Storage operations cannot be rolled back.
- * A future server-side deletion coordinator and deployed RLS/FK checks
- * are required to verify complete deletion end-to-end.
- */
+// Account deletion: storage first, then server deletes rows + auth user.
+// Staged, not a transaction; earlier steps cannot roll back.
 export const useDeleteAccount = () => {
   const queryClient = useQueryClient();
 
@@ -174,12 +169,9 @@ export const useDeleteAccount = () => {
         throw new Error('Account changed during deletion');
       }
 
-      // The server-side coordinator deletes user-content rows, the
-      // profile row and finally the auth user, in retry-safe order.
-      // Deleting the profile here first could strand a half-deleted
-      // account that can never retry, so the client must not do it.
-      // Supabase Functions invoke returns { error } for HTTP errors. It does
-      // not necessarily throw, so never report success without confirmation.
+      // Server deletes rows + auth user in retry-safe order; the client
+      // must not delete the profile first. Invoke returns { error } for
+      // HTTP errors, so check it instead of assuming success.
       const { data: authDeletion, error: authDeletionError } =
         await supabase.functions.invoke('delete-user-auth', {
           body: { confirm: 'DELETE_MY_ACCOUNT' },

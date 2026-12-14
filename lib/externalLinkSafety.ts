@@ -1,16 +1,5 @@
-/**
- * External-link allowlist for Calm Space (Varun Kumar).
- *
- * URLs that come from the database or other users (learning-resource
- * files, playlist links, client phone/email) must never be handed to
- * Linking.openURL unchecked: a stored `javascript:`, `data:`,
- * `file:` or arbitrary app-scheme URL could execute or deep-link
- * into another app. Only these shapes may leave the app:
- *   - https:// with a real host and no embedded credentials
- *   - tel: followed by a plain phone number (3-15 digits, optional +)
- *   - mailto: followed by a plain email address (no headers/query)
- * Everything else is blocked.
- */
+// External-link allowlist: only https, tel: and mailto: may leave the app.
+// Blocks javascript:/data:/file: and other unsafe schemes from stored URLs.
 
 import { Linking } from 'react-native';
 import { logger } from '@/lib/logger';

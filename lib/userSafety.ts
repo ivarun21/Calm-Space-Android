@@ -1,16 +1,5 @@
-/**
- * Report / block safety for user-generated content (Varun Kumar).
- *
- * Play UGC policy requires in-app reporting and blocking. The server
- * tables (user_blocks, content_reports) arrive with
- * supabase/migrations/20261214_user_safety.sql, which Varun applies
- * after review. Until then this module fails safe:
- *  - blocks are stored per-account on the device first, so hiding a
- *    blocked author's posts/comments/conversations works immediately,
- *    and are also written to the server when the table exists;
- *  - reports go to content_reports, falling back to the existing
- *    admin-read `help` table (IDs only, never private message text).
- */
+// Report/block for user content (Play UGC policy). Blocks save on-device
+// first, then server; reports fall back to the admin `help` table.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';

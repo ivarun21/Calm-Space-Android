@@ -2,13 +2,8 @@ import { useEffect } from 'react';
 import * as ScreenCapture from 'expo-screen-capture';
 import { logger } from '@/lib/logger';
 
-/**
- * Blocks screenshots / screen recording while a sensitive screen
- * (journal, private chat) is mounted — Android FLAG_SECURE, iOS
- * capture protection. Development builds stay unblocked so Varun can
- * still test and capture bug reports. Applied per-screen only, so
- * doodle/mandala image sharing keeps working elsewhere.
- */
+// Blocks screenshots on sensitive screens (journal, private chat).
+// Development builds stay unblocked for testing.
 export function useScreenCaptureProtection(screenKey: string) {
   useEffect(() => {
     if (__DEV__) return;

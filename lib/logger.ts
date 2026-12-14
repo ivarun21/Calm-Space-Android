@@ -1,15 +1,5 @@
-/**
- * Production-safe logger for Calm Space (Varun Kumar).
- *
- * Private student data (chat, journal, mood, SOS location, auth) must
- * never reach device logs in a release build: anything logged can be
- * read by other apps with log access on older Android, crash reporters
- * and anyone with the unlocked phone. Rules:
- * - debug/info/sensitive: development only, silent in production.
- * - warn/error: message kept, attached data sanitized (sensitive keys
- *   redacted at any depth, emails/JWTs/long digit runs scrubbed from
- *   strings, Error reduced to name + scrubbed message, no stack).
- */
+// Production-safe logger: debug/info silent in release, warn/error data
+// sanitized so private student data never reaches device logs.
 
 const SENSITIVE_KEYS = new Set([
   'password',

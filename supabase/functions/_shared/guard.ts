@@ -1,11 +1,5 @@
-/**
- * Shared request guards for Calm Space Edge Functions.
- *
- * Pure, dependency-free helpers so they can be unit-tested with Jest and
- * imported from Deno functions. No CORS headers are emitted anywhere:
- * the only legitimate caller is the native mobile app, which is not
- * subject to CORS, so the most restrictive posture is to send none.
- */
+// Shared Edge Function request guards. No CORS headers: the only caller
+// is the native app, which is not subject to CORS.
 
 export const JSON_HEADERS = {
   'Content-Type': 'application/json',

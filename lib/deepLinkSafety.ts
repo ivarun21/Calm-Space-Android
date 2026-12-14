@@ -1,13 +1,5 @@
-/**
- * Deep-link validation for Calm Space (Varun Kumar).
- *
- * The `calmspace://` scheme is browsable, so any website/app can try to
- * open arbitrary routes with arbitrary params (e.g. jumping straight to
- * admin screens or smuggling tokens). Only known route prefixes are
- * allowed through; unknown paths fall back to the home route. Query
- * params are allowlisted per name with strict value shapes — anything
- * else (tokens, passwords, redirect URLs) is dropped.
- */
+// Deep-link validation: only known routes/params pass, the rest fall back
+// home. Stops other apps opening admin screens or smuggling tokens.
 
 const ALLOWED_PREFIXES = [
   'help',

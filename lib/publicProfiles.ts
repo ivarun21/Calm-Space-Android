@@ -1,10 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
-// Limited, non-sensitive profile fields other users may see. Email, phone
-// number and date of birth are deliberately excluded. Queries prefer the
-// public_profiles view (see supabase/migrations/20261214_public_profiles.sql)
-// and fall back to the same explicit columns on profiles until that
-// migration is applied, so existing flows keep working either way.
+// Public profile fields only — email/phone/DOB excluded. Prefers the
+// public_profiles view, falls back to the same columns on profiles.
 export const PUBLIC_PROFILE_COLUMNS =
   'id, name, username, type, registration_number, course, profile_picture_index';
 
@@ -74,11 +71,7 @@ export async function searchPublicStudents(
   return { data: (data ?? []) as PublicProfile[], error };
 }
 
-// Full profile rows for the admin dashboard. Prefers the admin-only RPC;
-// falls back to the direct table read until the migration is applied.
-// The RPC returns no rows for non-admins, so a non-empty result is proof
-// of admin access; an empty result falls through to the legacy read,
-// which RLS will scope once phase 2 lands.
+// Full profiles for admin: admin RPC first, direct read as fallback.
 export async function fetchAdminProfileList(
   client: any = supabase,
 ): Promise<{ data: any[]; error: any }> {

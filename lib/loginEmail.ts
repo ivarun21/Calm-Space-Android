@@ -1,14 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
-/**
- * Resolve a registration number to its login email WITHOUT anonymous
- * direct reads on the profiles table (an enumeration hole).
- *
- * Primary path is the get_login_email RPC (security definer, returns a
- * single email for an exact registration number). The direct-select
- * fallback only exists so older deployed databases without the RPC keep
- * working; once the RLS migration is applied it simply fails closed.
- */
+// Registration number -> login email via get_login_email RPC (no anonymous
+// profile reads). Direct-select fallback fails closed after RLS migration.
 export async function resolveLoginEmail(
   registrationNumber: string,
 ): Promise<{ email: string | null; lookupFailed: boolean }> {

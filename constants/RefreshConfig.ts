@@ -1,11 +1,4 @@
-/**
- * Global Refresh Configuration
- * 
- * This file centralizes all auto-refresh intervals across the app.
- * Adjust these values to control how frequently different screens update.
- * 
- * All intervals are in milliseconds (1000ms = 1 second)
- */
+// Auto-refresh intervals for all screens, in milliseconds.
 
 export const RefreshConfig = {
   // Chat page - Most frequent updates for real-time messaging

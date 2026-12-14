@@ -50,10 +50,6 @@ export default function ConsultationPage() {
     const [activeTab, setActiveTab] = useState<'students' | 'messages'>('messages'); // Default to messages
     const [isSearching, setIsSearching] = useState(false);
     const searchInFlight = useRef(false);
-    // const expertInfo = {
-    //     name: profile?.name,
-    //     registration: profile?.registration_number.toString()
-    // };
 
     // Load messages when expert info is available
     useEffect(() => {

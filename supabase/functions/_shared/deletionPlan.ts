@@ -1,12 +1,5 @@
-/**
- * Server-side account-deletion plan for Calm Space.
- *
- * Pure data builder (unit-testable). The delete-user-auth Edge Function
- * executes these steps with the service role BEFORE deleting the auth
- * user, so a failure leaves the account able to retry instead of
- * half-deleted. Only tables/columns evidenced in app queries and
- * existing migrations are listed.
- */
+// Account-deletion plan: rows deleted before the auth user, so a failure
+// leaves the account able to retry instead of half-deleted.
 
 export interface DeletionStep {
   table: string;

@@ -2,12 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { MEDICAL_DISCLAIMER_TEXT } from '@/lib/crisisHelplines';
 
-/**
- * Short "not a substitute for treatment" disclaimer (Varun Kumar),
- * shown where support is offered so the app never reads as medical
- * care. Text lives in lib/crisisHelplines so every screen says the
- * same thing.
- */
+// "Not a substitute for treatment" disclaimer. Text lives in
+// lib/crisisHelplines so every screen says the same thing.
 export default function MedicalDisclaimer() {
   return (
     <View style={styles.container}>

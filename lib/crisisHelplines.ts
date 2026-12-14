@@ -1,10 +1,5 @@
-/**
- * India crisis helplines shown at the top of the SOS screens
- * (Varun Kumar). Google Play's health-app policy expects a clear,
- * immediate route to crisis help in mental-wellness apps, so these
- * official national numbers stay pinned above the longer helpline
- * list instead of being buried inside it.
- */
+// India crisis helplines pinned at the top of the SOS screens
+// (Play health-app policy: clear route to crisis help).
 
 export interface CrisisHelpline {
   id: string;

@@ -1,14 +1,5 @@
-/**
- * Input limits + new-password policy for Calm Space (Varun Kumar).
- *
- * Every TextInput gets a maxLength so a pasted megabyte of text can
- * never reach AsyncStorage, Supabase, or a notification payload.
- * Limits are generous for real use and consistent with the caps the
- * app already had (community post 5000, comment 2000, chat 500,
- * notification title 120 / message 1000, gratitude 200).
- * The database schema uses unbounded text columns, so these are
- * client-side abuse/DoS guards, not schema mirrors.
- */
+// Input length limits + new-password policy. Client-side abuse guards so
+// oversized text never reaches storage, Supabase or notifications.
 
 export const INPUT_LIMITS = {
   /** Display/full name. */

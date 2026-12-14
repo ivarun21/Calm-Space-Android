@@ -1,11 +1,5 @@
-/**
- * Clipboard safety for private content (Varun Kumar).
- *
- * Journal text copied to the clipboard can be read by other apps and
- * syncs to cloud clipboards. After a short window we clear it — but
- * only if the clipboard still holds exactly what we put there, so we
- * never wipe something the user copied afterwards.
- */
+// Clipboard safety: copied journal text is cleared after a short window,
+// only if the clipboard still holds exactly what we put there.
 
 export interface ClipboardAdapter {
   getStringAsync: () => Promise<string>;

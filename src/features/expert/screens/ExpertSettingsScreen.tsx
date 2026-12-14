@@ -291,6 +291,11 @@ export default function ExpertSetting() {
             <Ionicons name="trash-outline" size={20} color="#ff4d4d" style={{marginRight: 8}} />
             <Text style={[styles.logoutText, { color: '#ff4d4d' }]} numberOfLines={1}>Delete Account & Data</Text>
           </TouchableOpacity>
+
+          {/* Developer credit */}
+          <Text style={{ marginTop: 24, textAlign: 'center', fontSize: 12, color: Colors.textLight }}>
+            Developed by Varun Kumar
+          </Text>
         </View>
       </ScrollView>
 

@@ -1,7 +1,5 @@
-/** The Edge Function currently supports only authenticated, one-recipient
- * message pushes, validated against a recently saved message. These values
- * describe Expo's response, NOT confirmation of device delivery.
- */
+// Push request check: one authenticated recipient only. Status describes
+// Expo's response, not device delivery.
 export type PushRequestStatus = 'accepted' | 'no_registered_tokens' | 'rejected';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

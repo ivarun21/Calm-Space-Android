@@ -1,9 +1,5 @@
-/** Pure Supabase client configuration validation.
- *
- * The mobile app must only ever use the public anon/publishable key over
- * HTTPS. A service_role key bypasses Row Level Security, so refuse to start
- * if one is configured by mistake. Database protection still depends on
- * live RLS policies; this guard only prevents a catastrophic misconfig. */
+// Supabase config check: HTTPS + anon key only. Refuse to start if a
+// service_role key is configured by mistake (it bypasses RLS).
 
 export interface SupabaseConfig {
   url: string;

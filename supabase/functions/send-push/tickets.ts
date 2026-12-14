@@ -1,8 +1,4 @@
-/**
- * Expo Push Service "ok" tickets acknowledge acceptance by Expo only.
- * They do NOT confirm device delivery; receipts still need later checks.
- * We send one message per token so each token has one corresponding ticket.
- */
+// Expo "ok" tickets mean Expo accepted the push, not device delivery.
 export function acceptedPushTickets(payload: unknown, expectedCount: number): boolean {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
       !Number.isInteger(expectedCount) || expectedCount < 1) return false;
