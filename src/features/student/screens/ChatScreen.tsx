@@ -130,7 +130,7 @@ export default function Chat() {
         const { data: latest, error: latestError } = await supabase.auth.getUser();
         if (latestError || latest.user?.id !== signedInUserId || !active) return;
 
-        if (error || parseChatParticipantReference(contact?.id)?.kind !== 'uuid') {
+        if (error || !contact || parseChatParticipantReference(contact.id)?.kind !== 'uuid') {
           Alert.alert('Contact unavailable', 'Could not find this participant.');
           router.back();
           return;
@@ -437,7 +437,7 @@ export default function Chat() {
     // Use two filters so both incoming and outgoing messages (other device)
     // are delivered; the shared callback validates both chat participants.
     const onMessageInserted = (payload: { new: Record<string, unknown> }) => {
-          const newMessage = payload.new as ChatMessage;
+          const newMessage = payload.new as unknown as ChatMessage;
           if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner ||
               activeContactRef.current !== contact || clearInFlightRef.current === key ||
               clearCutoffRef.current?.key !== key ||

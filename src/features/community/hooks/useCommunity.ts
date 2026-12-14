@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CommunityPost } from '@/types/Community';
 import {
   isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostDelete,
+  normalizeJoinedProfile,
 } from '@/lib/communitySafety';
 
 /** Community feed for the signed-in expert. Must not expose stale account data.
@@ -45,18 +46,21 @@ export const useCommunity = (_userRegNo: string | undefined) => {
           .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(name, username, profile_picture_index, type)')
           .order('created_at', { ascending: false });
         if (legacyError) throw new Error('Community posts unavailable');
-        nextPosts = (legacy ?? []).map(post => ({
+        nextPosts = (legacy ?? []).map(post => {
+          const author = normalizeJoinedProfile(post.profiles);
+          return {
           id: post.id,
           author_id: post.profile_id || post.user_id,
-          author_name: post.profiles?.name || post.profiles?.username || 'User',
-          author_username: post.profiles?.username || post.profiles?.name || 'User',
-          author_profile_pic: post.profiles?.profile_picture_index || 0,
-          author_type: post.profiles?.type || 'STUDENT',
+          author_name: author?.name || author?.username || 'User',
+          author_username: author?.username || author?.name || 'User',
+          author_profile_pic: author?.profile_picture_index || 0,
+          author_type: author?.type || 'STUDENT',
           content: post.content,
           media_url: post.media_url,
           media_type: post.media_type,
           created_at: post.created_at,
-        }));
+          };
+        });
       } else {
         nextPosts = (data ?? []) as CommunityPost[];
       }

@@ -1,1 +1,1 @@
-export { supabase } from '@/src/services/supabase/client';
+export { supabase, SUPABASE_URL } from '@/src/services/supabase/client';

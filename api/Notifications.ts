@@ -57,7 +57,7 @@ export const useInsertNotification = () => {
         .select('id, name, type')
         .eq('id', senderId!)
         .maybeSingle();
-      if (profileError || !isAuthorizedNotificationAuthor(senderId, profile, newNotification.sender_type)) {
+      if (profileError || !profile || !isAuthorizedNotificationAuthor(senderId, profile, newNotification.sender_type)) {
         throw new Error('Announcement permission could not be verified');
       }
       if (!isAuthenticatedNotificationOwner(senderId, await getAuthenticatedId())) {

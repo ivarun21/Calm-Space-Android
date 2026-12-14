@@ -7,6 +7,7 @@ import {
   isConfirmedCommunityCommentInsert,
   isConfirmedCommunityPostDelete,
   getOwnedCommunityMediaPath,
+  normalizeJoinedProfile,
 } from '@/lib/communitySafety';
 
 describe('community owner isolation and safe mutations', () => {
@@ -43,5 +44,25 @@ describe('community owner isolation and safe mutations', () => {
     expect(getOwnedCommunityMediaPath(url,'b',base)).toBe(null);
     expect(getOwnedCommunityMediaPath('https://elsewhere.test/storage/v1/object/public/media/community/a/picture.jpg','a',base)).toBe(null);
     expect(getOwnedCommunityMediaPath('https://example.supabase.co/storage/v1/object/public/media/community/a/%2e%2e%2Fsecret.jpg','a',base)).toBe(null);
+  });
+});
+
+describe('normalizeJoinedProfile', () => {
+  const profile = { name: 'Asha', username: 'asha', profile_picture_index: 3, type: 'EXPERT' };
+  it('accepts a single joined object', () => {
+    expect(normalizeJoinedProfile(profile)).toEqual(profile);
+  });
+  it('accepts an array-wrapped join', () => {
+    expect(normalizeJoinedProfile([profile])).toEqual(profile);
+  });
+  it('returns null for missing or malformed joins', () => {
+    expect(normalizeJoinedProfile(null)).toBeNull();
+    expect(normalizeJoinedProfile([])).toBeNull();
+    expect(normalizeJoinedProfile('asha')).toBeNull();
+  });
+  it('drops non-summary and wrongly typed fields', () => {
+    expect(normalizeJoinedProfile({ name: 42, email: 'a@b.c', type: 'STUDENT' })).toEqual({
+      name: null, username: null, profile_picture_index: null, type: 'STUDENT',
+    });
   });
 });

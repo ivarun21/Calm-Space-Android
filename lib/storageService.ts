@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabase, SUPABASE_URL } from './supabase';
 import { logger } from './logger';
 import { isAccountOwnedStoragePath, isAccountStorageOwner } from './accountStorageSafety';
 
@@ -6,7 +6,7 @@ function ownedStoragePath(url: string, bucket: string, accountId: string): strin
   if (!/^[a-z0-9_-]{1,64}$/i.test(bucket)) return null;
   try {
     const parsed = new URL(url);
-    const project = new URL(supabase.supabaseUrl);
+    const project = new URL(SUPABASE_URL);
     if (parsed.protocol !== 'https:' || parsed.origin !== project.origin) return null;
     for (const access of ['public', 'sign']) {
       const prefix = '/storage/v1/object/' + access + '/' + bucket + '/';

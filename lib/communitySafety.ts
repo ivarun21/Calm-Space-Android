@@ -69,3 +69,26 @@ export function getOwnedCommunityMediaPath(
     return null;
   }
 }
+
+export interface JoinedProfileSummary {
+  name: string | null;
+  username: string | null;
+  profile_picture_index: number | null;
+  type: string | null;
+}
+
+/** Supabase joins may arrive as a single object or an array depending on
+ * the relationship shape. Normalize defensively and only keep the public
+ * summary fields the community UI is allowed to display. */
+export function normalizeJoinedProfile(value: unknown): JoinedProfileSummary | null {
+  const row = Array.isArray(value) ? value[0] : value;
+  if (!row || typeof row !== 'object') return null;
+  const record = row as Record<string, unknown>;
+  return {
+    name: typeof record.name === 'string' ? record.name : null,
+    username: typeof record.username === 'string' ? record.username : null,
+    profile_picture_index:
+      typeof record.profile_picture_index === 'number' ? record.profile_picture_index : null,
+    type: typeof record.type === 'string' ? record.type : null,
+  };
+}

@@ -7,8 +7,8 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 jest.mock('@/lib/supabase', () => ({
+  SUPABASE_URL: 'https://example.supabase.co',
   supabase: {
-    supabaseUrl: 'https://example.supabase.co',
     auth: { getUser: jest.fn() },
     storage: { from: jest.fn() },
     from: jest.fn(),

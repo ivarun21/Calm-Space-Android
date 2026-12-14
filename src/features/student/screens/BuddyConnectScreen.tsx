@@ -3,14 +3,14 @@ import { View, TouchableOpacity, Text, Modal, TextInput, Alert, FlatList, Image,
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
-import { supabase } from '@/lib/supabase';
+import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import * as FileSystem from 'expo-file-system';
 import { pickMediaFromGallery } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CommunityPost, PostComment } from '@/types/Community';
-import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath } from '@/lib/communitySafety';
+import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 
 const profilePics = [
   require('@/assets/images/profile/pic1.png'),
@@ -80,14 +80,17 @@ export default function BuddyConnect() {
           .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(name, username, profile_picture_index, type)')
           .order('created_at', { ascending: false });
         if (fallbackError) throw new Error('Feed unavailable');
-        rows = (legacy ?? []).map(p => ({
+        rows = (legacy ?? []).map(p => {
+          const author = normalizeJoinedProfile(p.profiles);
+          return {
           id: p.id, author_id: p.profile_id || p.user_id,
-          author_name: p.profiles?.name || p.profiles?.username || 'User',
-          author_username: p.profiles?.username || p.profiles?.name || 'User',
-          author_profile_pic: p.profiles?.profile_picture_index || 0,
-          author_type: p.profiles?.type || 'STUDENT',
+          author_name: author?.name || author?.username || 'User',
+          author_username: author?.username || author?.name || 'User',
+          author_profile_pic: author?.profile_picture_index || 0,
+          author_type: author?.type || 'STUDENT',
           content: p.content, media_url: p.media_url, media_type: p.media_type, created_at: p.created_at,
-        }));
+          };
+        });
       } else {
         rows = (data ?? []) as CommunityPost[];
       }
@@ -218,15 +221,18 @@ export default function BuddyConnect() {
           .select('id, post_id, profile_id, content, created_at, profiles(name, username, profile_picture_index, type)')
           .eq('post_id', postId).order('created_at', { ascending: true });
         if (fbError) throw new Error('Comments unavailable');
-        next = (fallback ?? []).map(c => ({
+        next = (fallback ?? []).map(c => {
+          const author = normalizeJoinedProfile(c.profiles);
+          return {
           id: c.id, post_id: c.post_id, author_id: c.profile_id,
-          author_name: c.profiles?.name || c.profiles?.username || 'User',
-          author_username: c.profiles?.username || c.profiles?.name || 'User',
-          author_profile_pic: c.profiles?.profile_picture_index || 0,
-          author_type: c.profiles?.type || 'STUDENT',
+          author_name: author?.name || author?.username || 'User',
+          author_username: author?.username || author?.name || 'User',
+          author_profile_pic: author?.profile_picture_index || 0,
+          author_type: author?.type || 'STUDENT',
           content: c.content, created_at: c.created_at,
-          isExpert: c.profiles?.type === 'EXPERT',
-        }));
+          isExpert: author?.type === 'EXPERT',
+          };
+        });
       } else {
         next = (data ?? []).map(c => ({ ...c, isExpert: c.author_type === 'EXPERT' }));
       }
@@ -296,7 +302,7 @@ export default function BuddyConnect() {
           }
           let mediaCleaned = true;
           if (post.media_url) {
-            const mediaPath = getOwnedCommunityMediaPath(post.media_url, owner, supabase.supabaseUrl);
+            const mediaPath = getOwnedCommunityMediaPath(post.media_url, owner, SUPABASE_URL);
             if (!mediaPath) {
               mediaCleaned = false;
             } else {
