@@ -1,13 +1,12 @@
-import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Colors } from '@/constants/Colors';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { usePermissions } from '@/lib/useAppPermissions';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
-import { useState } from 'react';
+import { useRef } from 'react';
+import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
 
 export default function Emergency() {
   const router = useRouter();
@@ -20,118 +19,69 @@ export default function Emergency() {
     checkPermissionStatus 
   } = usePermissions();
 
-  const handleShareLocation = async () => {
-    try {
-      // Check current permission status
-      const { status } = await checkPermissionStatus('location');
-      
-      if (status !== 'granted') {
-        // Show rationale first
-        setIsRationaleVisible(true);
-        return;
-      }
+  const sharingInFlight = useRef(false);
+  const permissionRequestInFlight = useRef(false);
 
-      await executeLocationSharing();
-    } catch (error) {
-      console.error('❌ Error in handleShareLocation:', error);
-      Alert.alert('Error', 'Failed to initiate location sharing.');
+  const executeLocationSharing = async () => {
+    if (sharingInFlight.current) return;
+    if (!session?.user?.id || !profile || profile.id !== session.user.id) {
+      Alert.alert('Account required', 'Please sign in again before sharing your location.');
+      return;
+    }
+
+    sharingInFlight.current = true;
+    try {
+      const result: EmergencyLocationShareResult = await shareEmergencyLocation(profile, session.user.id);
+      if (result.success) {
+        Alert.alert('Location shared', 'Your emergency location was saved for the admin team.');
+      } else if (result.reason === 'ACCOUNT_CHANGED') {
+        Alert.alert('Account changed', 'Please sign in again before sharing your location.');
+      } else if (result.reason === 'PERMISSION_DENIED') {
+        Alert.alert('Location permission needed', 'You can still use the emergency helplines below.');
+      } else if (result.reason === 'INVALID_LOCATION' || result.reason === 'LOCATION_UNAVAILABLE') {
+        Alert.alert('Location unavailable', 'Check that GPS is enabled and try again. Emergency helplines are still available below.');
+      } else {
+        Alert.alert('Sharing failed', 'Your location was not confirmed as saved. Please try again or use an emergency helpline.');
+      }
+    } finally {
+      sharingInFlight.current = false;
+    }
+  };
+
+  const handleShareLocation = async () => {
+    if (sharingInFlight.current || permissionRequestInFlight.current) return;
+    if (!session?.user?.id || !profile || !isEmergencyLocationOwner(session.user.id, profile.id, session.user.id)) {
+      Alert.alert('Account required', 'Please sign in again before sharing your location.');
+      return;
+    }
+    permissionRequestInFlight.current = true;
+    try {
+      const { status } = await checkPermissionStatus('location');
+      if (status !== 'granted') {
+        setIsRationaleVisible(true);
+      } else {
+        await executeLocationSharing();
+      }
+    } catch {
+      Alert.alert('Location unavailable', 'Please try again. Emergency helplines remain available.');
+    } finally {
+      permissionRequestInFlight.current = false;
     }
   };
 
   const onRationaleConfirm = async () => {
+    if (sharingInFlight.current || permissionRequestInFlight.current) return;
+    permissionRequestInFlight.current = true;
     setIsRationaleVisible(false);
-    const granted = await requestPermission('location');
-    if (granted) {
-      await executeLocationSharing();
-    }
-  };
-
-  const executeLocationSharing = async () => {
-    if (!profile) {
-      Alert.alert('Error', 'Profile data not loaded. Please try again.');
-      return;
-    }
     try {
-      // Get current location
-      const location = await Location.getCurrentPositionAsync({});
-      const { latitude, longitude } = location.coords;
-
-      // Get address from coordinates (optional)
-      let address = '';
-      try {
-        const reverseGeocode = await Location.reverseGeocodeAsync({
-          latitude,
-          longitude,
-        });
-        if (reverseGeocode.length > 0) {
-          const location = reverseGeocode[0];
-          address = `${location.street || ''} ${location.city || ''} ${location.region || ''} ${location.country || ''}`.trim();
-        }
-      } catch (error) {
-        console.log('Reverse geocoding failed:', error);
+      const granted = await requestPermission('location');
+      if (granted) {
+        await executeLocationSharing();
+      } else {
+        Alert.alert('Location permission needed', 'You can still use the emergency helplines below.');
       }
-
-      // Save location to Supabase database
-      const locationData = {
-        student_reg: profile.registration_number,
-        student_name: profile.name,
-        latitude: latitude,
-        longitude: longitude,
-        address: address || null,
-        shared_at: new Date().toISOString(),
-        is_emergency: true, // Mark as emergency since it's from emergency tab
-        status: 'active'
-      };
-
-      console.log('📍 Sharing location');
-
-      const { data, error } = await supabase
-        .from('student_locations')
-        .insert([locationData])
-        .select();
-
-      if (error) {
-        console.error('❌ Error saving location:', error);
-
-        if (error.code === '42501' || error.message.includes('row-level security policy')) {
-          Alert.alert(
-            'Database Setup Required',
-            'The location sharing feature needs to be configured in the database. Please contact the administrator to set up the required permissions.\n\nError: Row Level Security policy violation',
-            [
-              { text: 'Copy Error Details', onPress: () => {
-                // In a real app, you could copy to clipboard here
-                console.log('RLS Error occurred');
-              }},
-              { text: 'OK', style: 'default' }
-            ]
-          );
-        } else if (error.message.includes('relation "student_locations" does not exist')) {
-          Alert.alert(
-            'Database Setup Required',
-            'The student_locations table needs to be created in the database. Please contact the administrator.',
-            [{ text: 'OK', style: 'default' }]
-          );
-        } else {
-          Alert.alert('Error', `Failed to share location with admin: ${error.message}`);
-        }
-        return;
-      }
-
-      console.log('✅ Location shared successfully');
-      Alert.alert(
-        '✅ Location Shared Successfully!',
-        `Your emergency location has been shared with the admin.\n\n` +
-        `📍 Coordinates: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}` +
-        `${address ? `\n📍 Address: ${address}` : ''}\n\n` +
-        `Student: ${profile.name}\n` +
-        `Reg No: ${profile.registration_number}\n\n` +
-        `The admin can now see your location on their dashboard.`,
-        [{ text: 'OK', style: 'default' }]
-      );
-
-    } catch (error) {
-      console.error('❌ Error sharing location:', error);
-      Alert.alert('Error', 'Failed to share location. Please try again.');
+    } finally {
+      permissionRequestInFlight.current = false;
     }
   };
 
