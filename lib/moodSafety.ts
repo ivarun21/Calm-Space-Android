@@ -92,3 +92,10 @@ export function isValidLocalDateKey(key: string): boolean {
     date.getDate() === day
   );
 }
+
+/** Moods that should offer a gentle support follow-up after saving. */
+export const SUPPORT_MOOD_LABELS = ['Sad', 'Angry', 'Anxious', 'Stressed'] as const;
+
+export function moodNeedsSupport(label: string | null | undefined): boolean {
+  return !!label && (SUPPORT_MOOD_LABELS as readonly string[]).includes(label);
+}

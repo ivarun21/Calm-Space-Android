@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { Colors } from '@/constants/Colors';
-import { getTodayKey } from '@/hooks/useMoodTracking';
 import { countCompletedMoodSlots } from '@/lib/moodSafety';
+import { getTodayKey, MOOD_EMOJIS } from '@/hooks/useMoodTracking';
 
 interface MoodCalendarProps {
   moodHistory: { [key: string]: string };
   dailyMoodEntries: { [key: string]: any[] };
   todayMoodProgress: { completed: number, total: number };
+  onUpdateEntry?: (id: string, emoji: string, note?: string) => Promise<boolean>;
+  onDeleteEntry?: (id: string) => Promise<boolean>;
 }
 
 export const MoodCalendar = ({
   moodHistory,
   dailyMoodEntries,
-  todayMoodProgress
+  todayMoodProgress, onUpdateEntry, onDeleteEntry
 }: MoodCalendarProps) => {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
@@ -45,10 +47,26 @@ export const MoodCalendar = ({
         String(a.time ?? '').localeCompare(String(b.time ?? '')));
       let entriesText = `📊 Mood check-ins for this day (${countCompletedMoodSlots(sortedEntries)}/6):\n\n`;
       sortedEntries.forEach((entry: any, index: number) => {
-        entriesText += `${index + 1}. ${entry.emoji} ${entry.label} at ${entry.time}\n`;
+        entriesText += `${index + 1}. ${entry.emoji} ${entry.label} at ${entry.time}${entry.notes ? ` — ${entry.notes}` : ''}\n`;
       });
 
-      Alert.alert(`📅 ${dateKey}`, entriesText);
+      const last = sortedEntries[sortedEntries.length - 1];
+      const buttons: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [{ text: 'Close', style: 'cancel' }];
+      if (last?.id && onUpdateEntry) {
+        buttons.push({ text: 'Edit last', onPress: () => {
+          Alert.alert('Change mood', 'Pick the corrected mood for the last entry.', [
+            ...MOOD_EMOJIS.slice(0, 4).map((m) => ({ text: `${m.emoji} ${m.label}`, onPress: () => { void onUpdateEntry(last.id, m.emoji, last.notes ?? ''); } })),
+            { text: 'More…', onPress: () => Alert.alert('Change mood', 'Pick the corrected mood.', [
+              ...MOOD_EMOJIS.slice(4).map((m) => ({ text: `${m.emoji} ${m.label}`, onPress: () => { void onUpdateEntry(last.id, m.emoji, last.notes ?? ''); } })),
+              { text: 'Cancel', style: 'cancel' as const },
+            ]) },
+          ]);
+        } });
+      }
+      if (last?.id && onDeleteEntry) {
+        buttons.push({ text: 'Delete last', style: 'destructive', onPress: () => { void onDeleteEntry(last.id); } });
+      }
+      Alert.alert(`📅 ${dateKey}`, entriesText, buttons);
     } else {
       Alert.alert(`📅 ${dateKey}`, "No mood entries found for this date.");
     }

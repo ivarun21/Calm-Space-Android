@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import type { Notification } from "@/types/Notification";
+import { audiencesForProfile, visibleAnnouncements } from "@/lib/announcements";
 import {
   isAuthenticatedNotificationOwner,
   isAuthorizedNotificationAuthor,
@@ -116,5 +117,25 @@ export const useDeleteNotification = () => {
     onSuccess: ({ senderId }) => {
       void queryClient.invalidateQueries({ queryKey: ["notifications", senderId] });
     },
+  });
+};
+
+/** Announcements addressed to this profile's audience (receiver side). */
+export const useAnnouncements = (profileType: string | null | undefined) => {
+  const audiences = audiencesForProfile(profileType);
+  return useQuery<Notification[]>({
+    queryKey: ["announcements", audiences.join(",")],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("*")
+        .in("receiver_type", audiences)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) throw new Error('Unable to load announcements');
+      return visibleAnnouncements((data ?? []) as Notification[], profileType, 20);
+    },
+    enabled: !!profileType,
+    staleTime: 1000 * 60 * 5,
   });
 };

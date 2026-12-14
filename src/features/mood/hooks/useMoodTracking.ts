@@ -21,6 +21,9 @@ export const MOOD_EMOJIS = [
   { emoji: '😐', label: 'Neutral' },
   { emoji: '😔', label: 'Sad' },
   { emoji: '😡', label: 'Angry' },
+  { emoji: '😰', label: 'Anxious' },
+  { emoji: '😖', label: 'Stressed' },
+  { emoji: '🥱', label: 'Tired' },
 ];
 
 export function getTodayKey() {
@@ -40,12 +43,17 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     queryKey: ['mood_entries', userId],
     queryFn: async () => {
       if (!userId) return [];
+      // Bounded history: last 366 days, explicit cap (calendar window).
+      const since = new Date();
+      since.setDate(since.getDate() - 366);
       const { data, error } = await supabase
         .from('mood_entries')
         .select('*')
         .eq('user_id', userId)
+        .gte('entry_date', getLocalDateKey(since))
         .order('entry_date', { ascending: true })
-        .order('entry_time', { ascending: true });
+        .order('entry_time', { ascending: true })
+        .limit(1000);
       if (error) throw error;
       return data || [];
     },
@@ -68,6 +76,8 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       const date = entry.entry_date;
       if (!daily[date]) daily[date] = [];
       daily[date].push({
+        id: entry.id,
+        notes: entry.notes,
         emoji: entry.mood_emoji,
         label: entry.mood_label,
         time: entry.entry_time,
@@ -210,9 +220,11 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         notes: notes.trim() || null,
       };
 
-      const { error } = await supabase
+      const { data: inserted, error } = await supabase
         .from('mood_entries')
-        .insert([moodEntry]);
+        .insert([moodEntry])
+        .select('id')
+        .maybeSingle();
 
       if (error) {
         logger.warn('Mood entry could not be saved');
@@ -228,7 +240,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         logger.warn('Mood entry saved; refreshing history failed');
       }
       setCurrentPromptInfo(null);
-      return true;
+      return inserted?.id ?? true;
     } catch {
       logger.warn('Unexpected failure while saving mood');
       Alert.alert('Error', 'Unable to save your mood. Please try again.');
@@ -238,7 +250,28 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     }
   };
 
+  const updateMoodEntry = async (id: string, mood: string, notes: string = '') => {
+    if (!userId || !id) return false;
+    const info = MOOD_EMOJIS.find(m => m.emoji === mood);
+    if (!info) return false;
+    const { error } = await supabase.from('mood_entries')
+      .update({ mood_emoji: mood, mood_label: info.label, notes: notes.trim() || null })
+      .eq('id', id).eq('user_id', userId);
+    if (error) { Alert.alert('Save Failed', 'Unable to update your mood. Please try again.'); return false; }
+    await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
+    return true;
+  };
+
+  const deleteMoodEntry = async (id: string) => {
+    if (!userId || !id) return false;
+    const { error } = await supabase.from('mood_entries').delete().eq('id', id).eq('user_id', userId);
+    if (error) { Alert.alert('Delete Failed', 'Unable to remove this mood entry. Please try again.'); return false; }
+    await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
+    return true;
+  };
+
   return {
+    updateMoodEntry, deleteMoodEntry,
     moodHistory, dailyMoodEntries, detailedMoodEntries, todayMoodProgress,
     currentPromptInfo, missedPromptsQueue, loadMoodData, checkForMoodPrompt, saveMood, isLoadingMoods, isMoodQueryError
   };

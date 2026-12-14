@@ -11,6 +11,7 @@ import { AnimatedBackground } from '@/components/AnimatedBackground';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
 import { ToolkitModal } from '@/components/student/ToolkitModal';
+import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
 import { profilePics } from '@/constants/ProfilePhotos';
 
@@ -45,7 +46,7 @@ export default function StudentHome() {
   const { data: profile } = useProfile(session?.user.id);
   const {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
-    missedPromptsQueue, checkForMoodPrompt, saveMood
+    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry
   } = useMoodTracking(session?.user.id, profile?.type);
 
   const router = useRouter();
@@ -89,10 +90,7 @@ export default function StudentHome() {
     }, [profile])
   );
 
-  const handleSelectMood = async (mood: string) => {
-    const success = await saveMood(mood);
-    if (success) setMoodModalVisible(false);
-  };
+  const handleSelectMood = async (mood: string, note?: string) => saveMood(mood, note ?? '');
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
@@ -108,7 +106,7 @@ export default function StudentHome() {
               </View>
             </View>
 
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 80 }}>
+            <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: 110, paddingHorizontal: 8 }} showsVerticalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
                 <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="Calm Space" onPress={() => router.push('./student-calm')} />
@@ -117,13 +115,14 @@ export default function StudentHome() {
                 <HomeButton icon={require('@/assets/images/supportself.png')} label="Support" onPress={() => router.push('./support')} />
                 <HomeButton icon={require('@/assets/images/message.png')} label="Messages" onPress={() => router.push(params.registration ? `./message?registration=${params.registration}` : './message')} />
               </View>
-            </View>
+              <AnnouncementsCard profileType={profile?.type} />
+            </ScrollView>
           </>
         )}
 
         {activeTab === 'mood' && (
           <ScrollView style={{ flex: 1, width: '100%' }}>
-            <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} />
+            <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
           </ScrollView>
         )}
         {activeTab === 'peer' && profile?.type === "PEER" && <PeerScreen />}
@@ -139,6 +138,9 @@ export default function StudentHome() {
         currentPromptInfo={currentPromptInfo}
         todayMoodProgress={todayMoodProgress}
         missedPromptsQueue={missedPromptsQueue}
+        onUndoMood={deleteMoodEntry}
+        onOpenToolkit={() => setShowToolkitPage(true)}
+        onOpenSupport={() => router.push('./support')}
       />
 
       <ToolkitModal

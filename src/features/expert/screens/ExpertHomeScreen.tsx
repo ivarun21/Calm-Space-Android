@@ -42,11 +42,11 @@ export default function ExpertHome() {
 
   const { 
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
-    missedPromptsQueue, checkForMoodPrompt, saveMood
+    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry
   } = useMoodTracking(session?.user.id, 'EXPERT');
 
   const {
-    posts, loadingPosts, deletePost, createPost,
+    posts, loadingPosts, fetchNextPage, hasNextPage, deletePost, createPost,
     fetchComments, addComment, deleteOwnComment,
   } = useCommunity(profile?.registration_number?.toString());
   const { block } = useBlockedUsers(session?.user.id ?? null);
@@ -181,10 +181,7 @@ export default function ExpertHome() {
     void init();
   }, [checkForMoodPrompt]);
 
-  const handleSelectMood = async (mood: string) => {
-    const saved = await saveMood(mood);
-    if (saved) setMoodModalVisible(false);
-  };
+  const handleSelectMood = async (mood: string, note?: string) => saveMood(mood, note ?? '');
 
   const handleSendNotification = async (formData: AnnouncementForm): Promise<boolean> => {
     if (notificationInFlight.current) return false;
@@ -255,6 +252,7 @@ export default function ExpertHome() {
             onDeletePost={(post) => { void deletePost(post.id); }}
             onOpenComments={handleOpenComments}
             onOpenPostMenu={handleOpenPostMenu}
+            onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
           />
         )}
       </View>
@@ -269,6 +267,7 @@ export default function ExpertHome() {
         currentPromptInfo={currentPromptInfo}
         todayMoodProgress={todayMoodProgress}
         missedPromptsQueue={missedPromptsQueue}
+        onUndoMood={deleteMoodEntry}
       />
 
       <PostModal
