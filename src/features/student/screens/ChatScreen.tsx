@@ -10,6 +10,7 @@ import { RefreshConfig } from '@/constants/RefreshConfig';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
+import { isConversationMessage } from '@/lib/chatConversationSafety';
 
 
 
@@ -74,6 +75,12 @@ export default function Chat() {
   const [resolvedParticipantId, setResolvedParticipantId] = useState<string | null>(null);
   const activeContactRef = useRef(resolvedParticipantId);
   activeContactRef.current = resolvedParticipantId;
+  const chatKey = signedInUserId && profile?.id === signedInUserId && resolvedParticipantId &&
+    resolvedParticipantId !== signedInUserId ? signedInUserId + ':' + resolvedParticipantId : null;
+  const activeChatKeyRef = useRef(chatKey);
+  activeChatKeyRef.current = chatKey;
+  const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
+  const latestChatRequest = useRef(0);
   const [isResolvingId, setIsResolvingId] = useState(true);
 
   // Resolve participantId - if it's a registration number, look up the UUID
@@ -141,6 +148,7 @@ export default function Chat() {
   }, [participantId, params]);
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const visibleChatMessages = chatKey && displayedChatKey === chatKey ? chatMessages : [];
   const [newMessage, setNewMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
@@ -149,11 +157,23 @@ export default function Chat() {
   const [participantOnline, setParticipantOnline] = useState(false);
   const [participantLastSeen, setParticipantLastSeen] = useState<string | null>(null);
   const [alias, setAlias] = useState<string | null>(null);
+  const [aliasOwnerKey, setAliasOwnerKey] = useState<string | null>(null);
+  const visibleAlias = chatKey && aliasOwnerKey === chatKey ? alias : null;
 
   // Never leave a previous account or contact's nickname visible.
   useEffect(() => {
     setAlias(null);
-  }, [signedInUserId, resolvedParticipantId]);
+    setAliasOwnerKey(null);
+  }, [chatKey]);
+
+  useEffect(() => {
+    latestChatRequest.current += 1;
+    setChatMessages([]);
+    setDisplayedChatKey(null);
+    setNewMessage('');
+    setParticipantOnline(false);
+    setParticipantLastSeen(null);
+  }, [chatKey]);
   const [showChangeNameModal, setShowChangeNameModal] = useState(false);
   const [tempAlias, setTempAlias] = useState('');
   const [showOptionsModal, setShowOptionsModal] = useState(false);
@@ -176,9 +196,9 @@ export default function Chat() {
 
   const handleChangeNamePress = useCallback(() => {
     setShowOptionsModal(false);
-    setTempAlias(alias || participantName || '');
+    setTempAlias(visibleAlias || participantName || '');
     setShowChangeNameModal(true);
-  }, [alias, participantName]);
+  }, [visibleAlias, participantName]);
 
   const handleChangeNameClose = useCallback(() => {
     setShowChangeNameModal(false);
@@ -259,17 +279,7 @@ export default function Chat() {
     };
   }, []);
 
-  useEffect(() => {
-    if (profile && resolvedParticipantId) {
-      loadChatMessages();
-      const cleanup = setupRealtimeSubscription();
-      // compute initial online/last-seen from recent messages
-      updateParticipantStatusFromMessages();
-      // load stored alias if exists
-      loadAlias();
-      return cleanup;
-    }
-  }, [profile, resolvedParticipantId]);
+
 
   const loadAlias = async () => {
     const owner = profile?.id;
@@ -279,6 +289,7 @@ export default function Chat() {
       const stored = await AsyncStorage.getItem(chatAliasStorageKey(owner, contact));
       if (activeAccountRef.current === owner && activeContactRef.current === contact) {
         setAlias(stored || null);
+        setAliasOwnerKey(owner + ':' + contact);
       }
     } catch {
       console.warn('Unable to load chat nickname');
@@ -293,6 +304,7 @@ export default function Chat() {
       await AsyncStorage.setItem(chatAliasStorageKey(owner, contact), value);
       if (activeAccountRef.current === owner && activeContactRef.current === contact) {
         setAlias(value);
+        setAliasOwnerKey(owner + ':' + contact);
       }
     } catch {
       console.warn('Unable to save chat nickname');
@@ -347,32 +359,45 @@ export default function Chat() {
 
 
   const loadChatMessages = async () => {
+    const owner = signedInUserId;
+    const contact = resolvedParticipantId;
+    const key = chatKey;
+    const request = ++latestChatRequest.current;
+    if (!owner || !contact || !key || profile?.id !== owner) return;
     try {
-      if (!resolvedParticipantId || !profile) return;
-
-      const { data: messages, error } = await supabase
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || auth.user?.id !== owner || activeChatKeyRef.current !== key) return;
+      const { data, error } = await supabase
         .from('messages')
         .select('*')
-        .or(`and(sender_id.eq.${profile.id},receiver_id.eq.${resolvedParticipantId}),and(sender_id.eq.${resolvedParticipantId},receiver_id.eq.${profile.id})`)
+        .or(`and(sender_id.eq.${owner},receiver_id.eq.${contact}),and(sender_id.eq.${contact},receiver_id.eq.${owner})`)
         .order('created_at', { ascending: true });
-
-      if (error) {
-        console.error('Error loading messages:', error);
-        return;
-      }
-
-      setChatMessages(messages || []);
-
+      if (error) throw new Error('Chat unavailable');
+      const { data: fresh, error: freshError } = await supabase.auth.getUser();
+      if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key ||
+          request !== latestChatRequest.current) return;
+      const conversation = (data ?? []).filter((msg: ChatMessage) =>
+        isConversationMessage(msg, owner, contact));
+      setChatMessages(conversation);
+      setDisplayedChatKey(key);
       setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: false });
+        if (activeChatKeyRef.current === key) {
+          flatListRef.current?.scrollToEnd({ animated: false });
+        }
       }, 100);
-    } catch (error) {
-      console.error('Error loading chat messages:', error);
+    } catch {
+      if (activeChatKeyRef.current === key && request === latestChatRequest.current) {
+        setChatMessages([]);
+        setDisplayedChatKey(null);
+      }
     }
   };
 
   const setupRealtimeSubscription = () => {
-    if (!profile || !resolvedParticipantId) return;
+    const owner = signedInUserId;
+    const contact = resolvedParticipantId;
+    const key = chatKey;
+    if (!key || !owner || profile?.id !== owner || !contact) return;
 
     const channel = supabase
       .channel(`chat_messages_${profile.id}_${resolvedParticipantId}`)
@@ -385,8 +410,10 @@ export default function Chat() {
           filter: `or(and(sender_id.eq.${resolvedParticipantId},receiver_id.eq.${profile.id}),and(sender_id.eq.${profile.id},receiver_id.eq.${resolvedParticipantId}))`,
         },
         (payload) => {
-          console.log('New message received');
           const newMessage = payload.new as ChatMessage;
+          if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner ||
+              activeContactRef.current !== contact ||
+              !isConversationMessage(newMessage, owner, contact)) return;
           setChatMessages(prev => {
             const exists = prev.some(msg => msg.id === newMessage.id);
             if (exists) return prev;
@@ -531,7 +558,7 @@ export default function Chat() {
   // The previous separate effects performed duplicate initial loads and left a channel alive.
   useFocusEffect(
     useCallback(() => {
-      if (!profile?.id || !resolvedParticipantId) return;
+      if (!chatKey || !profile?.id || !resolvedParticipantId) return;
 
       void loadChatMessages();
       void updateParticipantStatusFromMessages();
@@ -554,7 +581,7 @@ export default function Chat() {
         }
         unsubscribe?.();
       };
-    }, [profile?.id, resolvedParticipantId, participantId])
+    }, [profile?.id, resolvedParticipantId, participantId, chatKey])
   );
 
   const clearChat = async () => {
@@ -615,7 +642,7 @@ export default function Chat() {
   // Optimized memoized message renderer
   const renderMessage = useCallback(({ item }: { item: ChatMessage }) => {
     const isSentByMe = item.sender_id === profile?.id;
-    const displayName = item.sender_id === resolvedParticipantId && alias ? alias : item.sender_name;
+    const displayName = item.sender_id === resolvedParticipantId && visibleAlias ? visibleAlias : item.sender_name;
     const profileImage = getProfileImageMemo(item.sender_type, isSentByMe);
 
     return (
@@ -627,7 +654,7 @@ export default function Chat() {
         formatTime={formatTime}
       />
     );
-  }, [profile, resolvedParticipantId, alias, getProfileImageMemo]);
+  }, [profile, resolvedParticipantId, visibleAlias, getProfileImageMemo]);
 
   // Memoized message key extractor for better FlatList performance
   const keyExtractor = useCallback((item: ChatMessage) => item.id, []);
@@ -668,7 +695,7 @@ export default function Chat() {
             style={styles.headerProfileImage}
           />
           <View>
-            <Text style={styles.headerTitle}>{alias || participantName}</Text>
+            <Text style={styles.headerTitle}>{visibleAlias || participantName}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {participantOnline ? (
                 <View style={styles.onlineDot} />
@@ -692,7 +719,7 @@ export default function Chat() {
       <View style={{ flex: 1 }}>
         <FlatList
           ref={flatListRef}
-          data={chatMessages}
+          data={visibleChatMessages}
           renderItem={renderMessage}
           keyExtractor={keyExtractor}
           style={styles.messagesList}
