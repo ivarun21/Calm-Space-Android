@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
+import { supabase } from '@/lib/supabase';
+import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
 import { handleLogout } from '@/api/OtherMethods';
 import { logger } from '@/lib/logger';
@@ -30,61 +32,90 @@ const profilePics = [
 
 export default function StudentSetting() {
   const [selectedProfilePic, setSelectedProfilePic] = useState(0);
+  const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
+  const photoSaveInFlight = useRef(false);
   const [choosePicModal, setChoosePicModal] = useState(false);
   const router = useRouter();
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   const { session } = useAuth();
-  const { data: profile, isLoading } = useProfile(session?.user.id);
+  const currentUserId = session?.user.id ?? null;
+  const currentUserRef = useRef(currentUserId);
+  currentUserRef.current = currentUserId;
+  const { data: profile, isLoading } = useProfile(currentUserId);
+  const safeProfile = profile?.id === currentUserId ? profile : null;
+  const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
+    ? selectedProfilePic : 0;
   const updateProfilePicture = useUpdateProfilePicture();
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
 
-  // Load profile picture from Supabase (with AsyncStorage fallback)
+  // Prefer the server photo; use only this authenticated user's local key.
   useEffect(() => {
+    let active = true;
+    setSelectedProfilePic(0);
+    setPhotoOwnerId(null);
+    setChoosePicModal(false);
+    if (!currentUserId || profile?.id !== currentUserId) {
+      return () => { active = false; };
+    }
+
     const loadProfilePic = async () => {
-      if (profile?.id) {
-        try {
-          // First try to get from Supabase profile
-          if (profile.profile_picture_index !== undefined && profile.profile_picture_index !== null) {
-            setSelectedProfilePic(profile.profile_picture_index);
-            // Also save to AsyncStorage for offline access
-            await AsyncStorage.setItem(`profilePic_${profile.id}`, profile.profile_picture_index.toString());
-          } else {
-            // Fallback to AsyncStorage if not in Supabase
-            const picIdx = await AsyncStorage.getItem(`profilePic_${profile.id}`);
-            if (picIdx !== null) {
-              setSelectedProfilePic(parseInt(picIdx, 10));
-            }
-          }
-        } catch (error) {
-          console.error('Error loading profile pic:', error);
+      const remoteIndex = profile.profile_picture_index;
+      if (isValidProfilePhotoIndex(remoteIndex, profilePics.length)) {
+        if (active && currentUserRef.current === currentUserId) {
+          setSelectedProfilePic(remoteIndex);
+          setPhotoOwnerId(currentUserId);
         }
+        try {
+          await AsyncStorage.setItem(profilePhotoStorageKey(currentUserId), String(remoteIndex));
+        } catch {
+          logger.warn('Unable to cache student profile photo');
+        }
+        return;
+      }
+      try {
+        const stored = await AsyncStorage.getItem(profilePhotoStorageKey(currentUserId));
+        const candidate = stored === null ? NaN : Number(stored);
+        if (active && currentUserRef.current === currentUserId) {
+          setSelectedProfilePic(isValidProfilePhotoIndex(candidate, profilePics.length) ? candidate : 0);
+          setPhotoOwnerId(currentUserId);
+        }
+      } catch {
+        if (active && currentUserRef.current === currentUserId) setPhotoOwnerId(currentUserId);
       }
     };
-    loadProfilePic();
-  }, [profile?.id, profile?.profile_picture_index]);
+    void loadProfilePic();
+    return () => { active = false; };
+  }, [currentUserId, profile?.id, profile?.profile_picture_index]);
 
-  // Handle profile picture selection and save to both AsyncStorage and Supabase
   const handleSelectProfilePic = async (index: number) => {
-    setSelectedProfilePic(index);
+    const owner = currentUserId;
+    if (!owner || safeProfile?.id !== owner || photoSaveInFlight.current ||
+        !isValidProfilePhotoIndex(index, profilePics.length)) return;
+    photoSaveInFlight.current = true;
     setChoosePicModal(false);
     try {
-      if (profile?.id) {
-        // Save to AsyncStorage for immediate access
-        await AsyncStorage.setItem(`profilePic_${profile.id}`, index.toString());
-        
-        // Save to Supabase for persistent storage across devices
-        await updateProfilePicture.mutateAsync({
-          id: profile.id,
-          profilePictureIndex: index,
-        });
-        
-        logger.info("Profile picture saved to both AsyncStorage and Supabase");
+      const { data: identity, error: authError } = await supabase.auth.getUser();
+      if (authError || identity.user?.id !== owner || currentUserRef.current !== owner) {
+        throw new Error('Stale profile session');
       }
-    } catch (error) {
-      logger.error('Error saving profile pic', error);
-      Alert.alert('Error', 'Failed to save profile picture');
+
+      await updateProfilePicture.mutateAsync({ id: owner, profilePictureIndex: index });
+      if (currentUserRef.current !== owner) return;
+      setSelectedProfilePic(index);
+      setPhotoOwnerId(owner);
+      try {
+        await AsyncStorage.setItem(profilePhotoStorageKey(owner), String(index));
+      } catch {
+        logger.warn('Unable to cache student profile photo');
+      }
+    } catch {
+      if (currentUserRef.current === owner) {
+        Alert.alert('Save failed', 'Unable to update your profile photo. Please try again.');
+      }
+    } finally {
+      photoSaveInFlight.current = false;
     }
   };
 
@@ -115,9 +146,7 @@ export default function StudentSetting() {
                 ...chatAliasKeysForUser(deletedUserId, savedKeys),
                 ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
               ]);
-              if (profile?.id) {
-                await AsyncStorage.removeItem(`profilePic_${profile.id}`);
-              }
+              await AsyncStorage.removeItem(profilePhotoStorageKey(deletedUserId));
             } catch (error) {
               logger.error('Account deletion/cleanup was not completed');
             } finally {
@@ -176,7 +205,7 @@ export default function StudentSetting() {
       >
         <View style={styles.settingContainer}>
         <Animated.View style={[styles.profilePicContainer, { opacity: fadeAnim }]}>
-          <Image source={profilePics[selectedProfilePic]} style={styles.profilePic} />
+          <Image source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
         </Animated.View>
         <Text style={styles.welcomeText}>Welcome, {profile?.name}!</Text>
 
@@ -298,7 +327,7 @@ export default function StudentSetting() {
                     >
                       <Image source={pic} style={[
                         styles.picOption,
-                        selectedProfilePic === rowIdx * 4 + idx && styles.selectedPicOption
+                        visibleProfilePhoto === rowIdx * 4 + idx && styles.selectedPicOption
                       ]} />
                     </Pressable>
                   ))}

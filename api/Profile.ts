@@ -6,6 +6,7 @@ import { Alert } from "react-native";
 import Toast from "react-native-toast-message";
 import { logger } from "@/lib/logger";
 import { storageService } from "@/lib/storageService";
+import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
 
 export const useGetProfileList = (user_type: string) => {
   return useQuery({
@@ -91,7 +92,10 @@ export const useUpdateProfilePicture = () => {
         .select()
         .maybeSingle();
 
-      if (error) throw new Error(error.message);
+      if (error) throw new Error('Profile photo update failed');
+      if (!isConfirmedProfilePhotoUpdate(updatedProfile, data.id, data.profilePictureIndex)) {
+        throw new Error('Profile photo update was not confirmed');
+      }
       return updatedProfile;
     },
 

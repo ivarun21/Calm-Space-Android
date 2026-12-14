@@ -1,20 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated,Image, Modal, Pressable, ScrollView, StyleSheet,Text,TouchableOpacity, View} from 'react-native';
+import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useUpdateProfilePicture } from '@/api/Profile';
 import { handleLogout } from '@/api/OtherMethods';
+import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 
 export default function ExpertSetting() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ registration?: string }>();
-  const [expertName, setExpertName] = useState('');
-  const [expertRegNo, setExpertRegNo] = useState('');
   const [loading, setLoading] = useState(false);
 
   // Settings states
@@ -34,72 +32,101 @@ export default function ExpertSetting() {
     require('@/assets/images/profile/pic13.png'),
   ];
   const [selectedProfilePic, setSelectedProfilePic] = useState(0);
+  const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
   const [choosePicModal, setChoosePicModal] = useState(false);
+  const photoSaveInFlight = useRef(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
-  const {session } = useAuth();
-  const {data: profile} = useProfile(session?.user.id);
+  const { session } = useAuth();
+  const currentUserId = session?.user.id ?? null;
+  const currentUserRef = useRef(currentUserId);
+  currentUserRef.current = currentUserId;
+  const { data: profile } = useProfile(currentUserId);
   const updateProfilePicture = useUpdateProfilePicture();
+  const safeProfile = profile?.id === currentUserId ? profile : null;
+  const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
+    ? selectedProfilePic : 0;
 
-  // Load profile picture from Supabase (with AsyncStorage fallback)
+  // Never display or import an avatar stored under a previous account.
   useEffect(() => {
+    let active = true;
+    setSelectedProfilePic(0);
+    setPhotoOwnerId(null);
+    setChoosePicModal(false);
+
+    if (!currentUserId || profile?.id !== currentUserId) {
+      return () => { active = false; };
+    }
+
     const loadProfilePic = async () => {
-      if (profile?.id) {
-        try {
-          // First try to get from Supabase profile
-          if (profile.profile_picture_index !== undefined && profile.profile_picture_index !== null) {
-            setSelectedProfilePic(profile.profile_picture_index);
-            // Also save to AsyncStorage for offline access
-            await AsyncStorage.setItem(`expertProfilePic_${profile.registration_number}`, profile.profile_picture_index.toString());
-          } else if (expertRegNo) {
-            // Fallback to AsyncStorage if not in Supabase
-            const picIdx = await AsyncStorage.getItem(`expertProfilePic_${expertRegNo}`);
-            if (picIdx !== null) {
-              setSelectedProfilePic(parseInt(picIdx, 10));
-            }
-          }
-        } catch (error) {
-          console.error('Error loading expert profile pic:', error);
+      const remoteIndex = profile.profile_picture_index;
+      if (isValidProfilePhotoIndex(remoteIndex, profilePics.length)) {
+        if (active && currentUserRef.current === currentUserId) {
+          setSelectedProfilePic(remoteIndex);
+          setPhotoOwnerId(currentUserId);
         }
+        try {
+          await AsyncStorage.setItem(profilePhotoStorageKey(currentUserId), String(remoteIndex));
+        } catch {
+          console.warn('Unable to cache expert profile photo');
+        }
+        return;
+      }
+
+      try {
+        const stored = await AsyncStorage.getItem(profilePhotoStorageKey(currentUserId));
+        const candidate = stored === null ? NaN : Number(stored);
+        if (active && currentUserRef.current === currentUserId) {
+          setSelectedProfilePic(isValidProfilePhotoIndex(candidate, profilePics.length) ? candidate : 0);
+          setPhotoOwnerId(currentUserId);
+        }
+      } catch {
+        if (active && currentUserRef.current === currentUserId) setPhotoOwnerId(currentUserId);
       }
     };
-    loadProfilePic();
-  }, [profile?.id, profile?.profile_picture_index, expertRegNo]);
+    void loadProfilePic();
+    return () => { active = false; };
+  }, [currentUserId, profile?.id, profile?.profile_picture_index]);
 
-  // Profile pic fade-in animation
   useEffect(() => {
     Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }).start();
   }, [fadeAnim]);
 
   const handleSelectExpertProfilePic = async (index: number) => {
-    setSelectedProfilePic(index);
+    const owner = currentUserId;
+    if (!owner || safeProfile?.id !== owner || photoSaveInFlight.current ||
+        !isValidProfilePhotoIndex(index, profilePics.length)) return;
+    photoSaveInFlight.current = true;
+    setLoading(true);
     setChoosePicModal(false);
+
     try {
-      if (profile?.id) {
-        // Save to AsyncStorage for immediate access
-        const regNo = expertRegNo || profile.registration_number;
-        if (regNo) {
-          await AsyncStorage.setItem(`expertProfilePic_${regNo}`, index.toString());
-          const persistentData = await AsyncStorage.getItem(`persistentExpertData_${regNo}`);
-          const data = persistentData ? JSON.parse(persistentData) : {};
-          data.profilePicIndex = index;
-          await AsyncStorage.setItem(`persistentExpertData_${regNo}`, JSON.stringify(data));
-          await AsyncStorage.setItem('currentExpertData', JSON.stringify(data));
-        }
-        
-        // Save to Supabase for persistent storage across devices
-        await updateProfilePicture.mutateAsync({
-          id: profile.id,
-          profilePictureIndex: index,
-        });
-        
-        console.log("✅ Expert profile picture saved to both AsyncStorage and Supabase");
+      const { data: identity, error: authError } = await supabase.auth.getUser();
+      if (authError || identity.user?.id !== owner || currentUserRef.current !== owner) {
+        throw new Error('Stale profile session');
       }
-    } catch (err) {
-      console.error('❌ Error saving expert profile pic:', err);
+
+      // Only publish the new selection after the server confirms the row.
+      await updateProfilePicture.mutateAsync({ id: owner, profilePictureIndex: index });
+      if (currentUserRef.current !== owner) return;
+      setSelectedProfilePic(index);
+      setPhotoOwnerId(owner);
+
+      try {
+        await AsyncStorage.setItem(profilePhotoStorageKey(owner), String(index));
+      } catch {
+        // The server change succeeded; cache failure is not a failed save.
+        console.warn('Unable to cache expert profile photo');
+      }
+    } catch {
+      if (currentUserRef.current === owner) {
+        Alert.alert('Save failed', 'Unable to update your profile photo. Please try again.');
+      }
+    } finally {
+      photoSaveInFlight.current = false;
+      setLoading(false);
     }
   };
-
 
   return (
     <LinearGradient
@@ -137,7 +164,7 @@ export default function ExpertSetting() {
               shadowOpacity: 0.3,
               shadowRadius: 10,
             }}>
-              <Image source={profilePics[selectedProfilePic]} style={styles.profilePic} />
+              <Image source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
             </View>
           </Animated.View>
 
@@ -158,7 +185,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Full Name</Text>
-                <Text style={styles.infoValue}>{profile?.name}</Text>
+                <Text style={styles.infoValue}>{safeProfile?.name}</Text>
               </View>
             </View>
 
@@ -168,7 +195,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Registration ID</Text>
-                <Text style={styles.infoValue}>{profile?.registration_number}</Text>
+                <Text style={styles.infoValue}>{safeProfile?.registration_number}</Text>
               </View>
             </View>
 
@@ -178,7 +205,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Email</Text>
-                <Text style={styles.infoValue}>{profile?.email}</Text>
+                <Text style={styles.infoValue}>{safeProfile?.email}</Text>
               </View>
             </View>
           </View>
@@ -215,7 +242,7 @@ export default function ExpertSetting() {
                     <Pressable key={rowIdx * 4 + idx} onPress={() => handleSelectExpertProfilePic(rowIdx * 4 + idx)}>
                       <Image source={pic} style={[
                         styles.exPicOption,
-                        selectedProfilePic === rowIdx * 4 + idx && styles.exSelectedPicOption,
+                        visibleProfilePhoto === rowIdx * 4 + idx && styles.exSelectedPicOption,
                       ]} />
                     </Pressable>
                   ))}
