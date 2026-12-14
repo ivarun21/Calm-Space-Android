@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useRef } from 'react';
@@ -98,7 +99,7 @@ export default function ExpertSchedulePage() {
         .lte('date', formatDateToLocalString(endOfMonth));
 
       if (fetchError) {
-        console.error('Error fetching existing slots:', fetchError);
+        logger.error('Error fetching existing slots:', fetchError);
         return;
       }
 
@@ -140,21 +141,21 @@ export default function ExpertSchedulePage() {
 
       // Insert all slots at once if there are any
       if (slotsToInsert.length > 0) {
-        console.log(`📅 Auto-generating ${slotsToInsert.length} slots for the month...`);
+        logger.debug(`📅 Auto-generating ${slotsToInsert.length} slots for the month...`);
         
         const { error: insertError } = await supabase
           .from('expert_schedule')
           .insert(slotsToInsert);
 
         if (insertError) {
-          console.error('Error auto-generating slots:', insertError);
+          logger.error('Error auto-generating slots:', insertError);
         } else {
-          console.log('✅ Successfully auto-generated monthly slots');
+          logger.debug('✅ Successfully auto-generated monthly slots');
           await loadAllSchedules();
         }
       }
     } catch (error) {
-      console.error('Error in autoGenerateMonthlySlots:', error);
+      logger.error('Error in autoGenerateMonthlySlots:', error);
     }
   };
 
@@ -198,7 +199,7 @@ export default function ExpertSchedulePage() {
         .lte('date', formatDateToLocalString(endOfMonth));
 
       if (error) {
-        console.error('Error loading schedules:', error);
+        logger.error('Error loading schedules:', error);
       } else if (data) {
         const scheduleMap = new Map<string, TimeSlot[]>();
         data.forEach((slot: TimeSlot) => {
@@ -211,7 +212,7 @@ export default function ExpertSchedulePage() {
         setAllSchedules(scheduleMap);
       }
     } catch (error) {
-      console.error('Error loading schedules:', error);
+      logger.error('Error loading schedules:', error);
     }
   };
 
@@ -227,13 +228,13 @@ export default function ExpertSchedulePage() {
         .order('start_time', { ascending: true });
 
       if (error) {
-        console.error('Error loading slots:', error);
+        logger.error('Error loading slots:', error);
         setSlots([]);
       } else {
         setSlots(data || []);
       }
     } catch (error) {
-      console.error('Error loading slots:', error);
+      logger.error('Error loading slots:', error);
       setSlots([]);
     } finally {
       setLoading(false);
@@ -315,7 +316,7 @@ export default function ExpertSchedulePage() {
                 .insert([slotToAdd]);
 
               if (error) {
-                console.error('Error adding custom slot:', error);
+                logger.error('Error adding custom slot:', error);
                 Alert.alert('Error', 'Failed to add slot.');
               } else {
                 Alert.alert('Success', 'Custom slot added successfully!');
@@ -331,7 +332,7 @@ export default function ExpertSchedulePage() {
                 });
               }
             } catch (error) {
-              console.error('Error:', error);
+              logger.error('Error:', error);
               Alert.alert('Error', 'An error occurred while adding slot.');
             } finally {
               slotMutationInFlight.current = false;
@@ -394,7 +395,7 @@ export default function ExpertSchedulePage() {
                 .insert(slotsToAdd);
 
               if (error) {
-                console.error('Error adding slots:', error);
+                logger.error('Error adding slots:', error);
                 Alert.alert('Error', 'Failed to add slots.');
               } else {
                 const addedCount = slotsToAdd.length;
@@ -408,7 +409,7 @@ export default function ExpertSchedulePage() {
                 await loadAllSchedules();
               }
             } catch (error) {
-              console.error('Error:', error);
+              logger.error('Error:', error);
               Alert.alert('Error', 'An error occurred while adding slots.');
             } finally {
               slotMutationInFlight.current = false;
@@ -440,7 +441,7 @@ export default function ExpertSchedulePage() {
                 .eq('id', slotId);
 
               if (error) {
-                console.error('Error deleting slot:', error);
+                logger.error('Error deleting slot:', error);
                 Alert.alert('Error', 'Failed to delete slot.');
               } else {
                 Alert.alert('Success', 'Slot deleted successfully!');
@@ -450,7 +451,7 @@ export default function ExpertSchedulePage() {
                 }
               }
             } catch (error) {
-              console.error('Error:', error);
+              logger.error('Error:', error);
               Alert.alert('Error', 'An error occurred while deleting slot.');
             } finally {
               slotMutationInFlight.current = false;
@@ -486,7 +487,7 @@ export default function ExpertSchedulePage() {
                 .eq('date', dateString);
 
               if (error) {
-                console.error('Error deleting slots:', error);
+                logger.error('Error deleting slots:', error);
                 Alert.alert('Error', 'Failed to delete slots.');
               } else {
                 Alert.alert('Success', 'All slots deleted successfully!');
@@ -494,7 +495,7 @@ export default function ExpertSchedulePage() {
                 await loadAllSchedules();
               }
             } catch (error) {
-              console.error('Error:', error);
+              logger.error('Error:', error);
               Alert.alert('Error', 'An error occurred while deleting slots.');
             } finally {
               slotMutationInFlight.current = false;

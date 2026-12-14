@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { supabase } from "@/lib/supabase";
 import { Session } from "@supabase/supabase-js";
 import { createContext, PropsWithChildren, useContext, useEffect, useState } from "react";
@@ -32,11 +33,11 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         void supabase.auth.getSession()
             .then(({ data, error }) => {
                 if (!mounted || authEventReceived) return;
-                if (error) console.warn('Unable to restore auth session');
+                if (error) logger.warn('Unable to restore auth session');
                 setSession(data.session);
             })
             .catch(() => {
-                if (mounted) console.warn('Unable to restore auth session');
+                if (mounted) logger.warn('Unable to restore auth session');
             })
             .finally(() => {
                 if (mounted && !authEventReceived) setLoading(false);

@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { useState, useEffect, useRef } from 'react';
 import {  View,  Text,  StyleSheet,  ScrollView,  TouchableOpacity,  ActivityIndicator,  Alert,  Modal,  TextInput,} from 'react-native';
 import { useRouter } from 'expo-router';
@@ -73,7 +74,7 @@ export default function PeerSchedule() {
     try {
       const regNum = parseInt(profile.registration_number.toString(), 10);
       if (isNaN(regNum)) {
-          console.error('Invalid peer registration number for auto-generation');
+          logger.error('Invalid peer registration number for auto-generation');
           return;
       }
 
@@ -91,7 +92,7 @@ export default function PeerSchedule() {
         .lte('date', formatDateToLocalString(endOfMonth));
 
       if (fetchError) {
-        console.error('Error fetching existing slots:', fetchError);
+        logger.error('Error fetching existing slots:', fetchError);
         return;
       }
 
@@ -133,21 +134,21 @@ export default function PeerSchedule() {
 
       // Insert all slots at once if there are any
       if (slotsToInsert.length > 0) {
-        console.log(`📅 Auto-generating ${slotsToInsert.length} peer slots for the month...`);
+        logger.debug(`📅 Auto-generating ${slotsToInsert.length} peer slots for the month...`);
         
         const { error: insertError } = await supabase
           .from('student_schedule')
           .insert(slotsToInsert);
 
         if (insertError) {
-          console.error('Error auto-generating peer slots:', insertError);
+          logger.error('Error auto-generating peer slots:', insertError);
         } else {
-          console.log('✅ Successfully auto-generated peer monthly slots');
+          logger.debug('✅ Successfully auto-generated peer monthly slots');
           await loadAllSchedules();
         }
       }
     } catch (error) {
-      console.error('Error in autoGenerateMonthlySlots:', error);
+      logger.error('Error in autoGenerateMonthlySlots:', error);
     }
   };
 
@@ -169,7 +170,7 @@ export default function PeerSchedule() {
             filter: `peer_registration_number=eq.${profile.registration_number}`,
           },
           (payload) => {
-            console.log('Schedule changed:', payload);
+            logger.debug('Schedule changed:', payload);
             loadAllSchedules();
           }
         )
@@ -209,7 +210,7 @@ export default function PeerSchedule() {
 
       setAllSchedules(scheduleMap);
     } catch (error) {
-      console.error('Error loading schedules:', error);
+      logger.error('Error loading schedules:', error);
     }
   };
 
@@ -229,7 +230,7 @@ export default function PeerSchedule() {
       if (error) throw error;
       setSlots(data || []);
     } catch (error) {
-      console.error('Error loading slots:', error);
+      logger.error('Error loading slots:', error);
       Alert.alert('Error', 'Failed to load time slots.');
     } finally {
       setLoading(false);
@@ -305,7 +306,7 @@ export default function PeerSchedule() {
               await loadSlotsForDate(selectedDate);
               await loadAllSchedules();
             } catch (error) {
-              console.error('Error adding custom slot:', error);
+              logger.error('Error adding custom slot:', error);
               Alert.alert('Error', 'Failed to add custom slot.');
             } finally {
               slotMutationInFlight.current = false;
@@ -366,7 +367,7 @@ export default function PeerSchedule() {
               await loadSlotsForDate(selectedDate);
               await loadAllSchedules();
             } catch (error) {
-              console.error('Error adding default slots:', error);
+              logger.error('Error adding default slots:', error);
               Alert.alert('Error', 'Failed to add default slots.');
             } finally {
               slotMutationInFlight.current = false;
@@ -398,7 +399,7 @@ export default function PeerSchedule() {
                 .eq('id', slotId);
 
               if (error) {
-                console.error('Error deleting slot:', error);
+                logger.error('Error deleting slot:', error);
                 Alert.alert('Error', 'Failed to delete slot.');
               } else {
                 Alert.alert('Success', 'Slot deleted successfully!');
@@ -408,7 +409,7 @@ export default function PeerSchedule() {
                 }
               }
             } catch (error) {
-              console.error('Error:', error);
+              logger.error('Error:', error);
               Alert.alert('Error', 'An error occurred while deleting slot.');
             } finally {
               slotMutationInFlight.current = false;
@@ -444,7 +445,7 @@ export default function PeerSchedule() {
                 .eq('date', dateString);
 
               if (error) {
-                console.error('Error deleting slots:', error);
+                logger.error('Error deleting slots:', error);
                 Alert.alert('Error', 'Failed to delete slots.');
               } else {
                 Alert.alert('Success', 'All slots deleted successfully!');
@@ -452,7 +453,7 @@ export default function PeerSchedule() {
                 await loadAllSchedules();
               }
             } catch (error) {
-              console.error('Error:', error);
+              logger.error('Error:', error);
               Alert.alert('Error', 'An error occurred while deleting slots.');
             } finally {
               slotMutationInFlight.current = false;

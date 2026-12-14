@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -63,7 +64,7 @@ export default function StudentHome() {
   useEffect(() => {
     const init = async () => {
       const { status } = await checkPermissionStatus('notifications');
-      if (status !== 'granted') console.log('ℹ️ Notification permission not granted');
+      if (status !== 'granted') logger.debug('ℹ️ Notification permission not granted');
 
       const shouldShow = await checkForMoodPrompt();
       if (shouldShow) setMoodModalVisible(true);

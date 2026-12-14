@@ -1,3 +1,5 @@
+import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
+import { logger } from '@/lib/logger';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {    Alert,    FlatList,    KeyboardAvoidingView,    Platform,    StyleSheet,    Text,    TextInput,    TouchableOpacity,    View} from 'react-native';
@@ -11,6 +13,7 @@ import { isExpertConversationReady, isConversationMessage } from '@/lib/chatConv
 
 
 export default function ExpertChatPage() {
+  useScreenCaptureProtection('expert-chat');
     const router = useRouter();
     const params = useLocalSearchParams<{ studentId?: string }>();
     const requestedStudentId = typeof params.studentId === 'string' ? params.studentId : null;
@@ -78,7 +81,7 @@ export default function ExpertChatPage() {
 
                 if (!stillActive() || request !== requestNumber) return;
                 if (error) {
-                    console.warn('Expert chat history could not be loaded');
+                    logger.warn('Expert chat history could not be loaded');
                     return;
                 }
 
@@ -88,7 +91,7 @@ export default function ExpertChatPage() {
                 setDisplayedChatKey(chatKey);
                 scrollToLatest(false);
             } catch {
-                if (stillActive()) console.warn('Expert chat history unavailable');
+                if (stillActive()) logger.warn('Expert chat history unavailable');
             } finally {
                 if (stillActive() && request === requestNumber && initialLoad) {
                     initialLoad = false;
@@ -112,7 +115,7 @@ export default function ExpertChatPage() {
                 void sendLocalNotification(
                     'New message', 'You have a new message',
                     { type: 'expert_chat', senderId: studentId }
-                ).catch(() => console.warn('Local notification unavailable'));
+                ).catch(() => logger.warn('Local notification unavailable'));
             }
             scrollToLatest(true);
         };
@@ -199,7 +202,7 @@ export default function ExpertChatPage() {
 
             // Push is best-effort; the message was already persisted.
             void notifyNewMessage(studentId, expertId, data.id)
-                .catch(() => console.warn('Message push notification unavailable'));
+                .catch(() => logger.warn('Message push notification unavailable'));
             setNewMessage(current => current === text ? '' : current);
         } catch {
             if (activeChatRef.current === chatKey) {

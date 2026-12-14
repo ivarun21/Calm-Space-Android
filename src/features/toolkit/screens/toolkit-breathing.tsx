@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -124,7 +125,7 @@ function BreathPacerWithAudio() {
     try {
       player.pause();
     } catch (error) {
-      console.warn('Unable to pause breathing audio:', error);
+      logger.warn('Unable to pause breathing audio:', error);
     }
     setIsPlaying(false);
     setCurrentTrack(null);
@@ -153,7 +154,7 @@ function BreathPacerWithAudio() {
         }]);
       }
     } catch (error) {
-      console.warn('Error picking audio:', error);
+      logger.warn('Error picking audio:', error);
     }
   };
 
@@ -168,7 +169,7 @@ function BreathPacerWithAudio() {
       setCurrentTrack(idx);
       setIsPlaying(true);
     } catch (error) {
-      console.warn('Error playing audio:', error);
+      logger.warn('Error playing audio:', error);
       pausePlayback();
     } finally {
       audioLoadingRef.current = false;

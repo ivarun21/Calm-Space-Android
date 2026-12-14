@@ -1,3 +1,4 @@
+import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -68,6 +69,7 @@ const MessageItem = React.memo(({
 ));
 
 export default function Chat() {
+  useScreenCaptureProtection('student-chat');
   const params = useLocalSearchParams();
   const rawParticipantId = params.expertId || params.peerId || params.participantId;
   const participantId = typeof rawParticipantId === 'string' ? rawParticipantId : '';

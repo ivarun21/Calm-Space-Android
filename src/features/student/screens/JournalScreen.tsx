@@ -5,10 +5,13 @@ import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } fro
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '@/providers/AuthProvider';
 import { journalStorageKey, journalStorageKeys, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
+import { scheduleClipboardClear } from '@/lib/clipboardSafety';
+import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 
 type GratitudeEntry = { date: string; items: string[] };
 
 export default function Journal() {
+  useScreenCaptureProtection('journal');
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
   const userId = session?.user.id ?? null;
@@ -176,7 +179,8 @@ export default function Journal() {
           text: 'Copy to Clipboard', 
           onPress: async () => {
             await Clipboard.setStringAsync(content);
-            Alert.alert('Success', 'Journal copied to clipboard! You can now paste it anywhere.');
+            scheduleClipboardClear(Clipboard, content);
+            Alert.alert('Copied', 'Journal copied. For your privacy it will be cleared from the clipboard in 60 seconds.');
           }
         },
         { text: 'Cancel', style: 'cancel' }

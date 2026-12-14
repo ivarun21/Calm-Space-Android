@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -145,7 +146,7 @@ export default function ToolkitFocus() {
       };
       await AsyncStorage.setItem(`focus_${type}_${Date.now()}`, JSON.stringify(sessionData));
     } catch (error) {
-      console.error('Error saving session:', error);
+      logger.error('Error saving session:', error);
     }
   };
 

@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { ReactNativeZoomableView } from '@openspacelabs/react-native-zoomable-view';
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
@@ -15,7 +16,7 @@ try {
   Canvas = Skia.Canvas;
   Path = Skia.Path;
 } catch (error) {
-  console.warn('Skia not available in this environment:', error instanceof Error ? error.message : String(error));
+  logger.warn('Skia not available in this environment:', error instanceof Error ? error.message : String(error));
 }
 
 const { width, height } = Dimensions.get('window');
@@ -227,7 +228,7 @@ export default function EnhancedDoodle() {
         }
       }
     } catch (error) {
-      console.error('Error saving doodle:', error);
+      logger.error('Error saving doodle:', error);
       Alert.alert('Error', 'Failed to save your doodle. Please try again.');
     }
   };

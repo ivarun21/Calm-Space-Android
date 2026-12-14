@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { useState, useCallback } from 'react';
 import * as Location from 'expo-location';
 import Constants from 'expo-constants';
@@ -40,7 +41,7 @@ export const usePermissions = () => {
         status = 'undetermined';
       }
     } catch (error) {
-      console.error(`Error checking ${type} permission:`, error);
+      logger.error(`Error checking ${type} permission:`, error);
     }
 
     return { status };
@@ -71,7 +72,7 @@ export const usePermissions = () => {
 
       return false;
     } catch (error) {
-      console.error(`Error requesting ${type} permission:`, error);
+      logger.error(`Error requesting ${type} permission:`, error);
       return false;
     }
   }, []);

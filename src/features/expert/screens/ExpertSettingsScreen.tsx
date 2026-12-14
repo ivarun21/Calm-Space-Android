@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -68,7 +69,7 @@ export default function ExpertSetting() {
         try {
           await AsyncStorage.setItem(profilePhotoStorageKey(currentUserId), String(remoteIndex));
         } catch {
-          console.warn('Unable to cache expert profile photo');
+          logger.warn('Unable to cache expert profile photo');
         }
         return;
       }
@@ -116,7 +117,7 @@ export default function ExpertSetting() {
         await AsyncStorage.setItem(profilePhotoStorageKey(owner), String(index));
       } catch {
         // The server change succeeded; cache failure is not a failed save.
-        console.warn('Unable to cache expert profile photo');
+        logger.warn('Unable to cache expert profile photo');
       }
     } catch {
       if (currentUserRef.current === owner) {

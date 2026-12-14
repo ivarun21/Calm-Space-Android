@@ -133,7 +133,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         return true;
       }
     } catch (err) {
-      console.error('Error in checkForMoodPrompt:', err);
+      logger.error('Error in checkForMoodPrompt:', err);
     }
     return false;
   }, [userId, lastNotificationDate, sentNotificationsToday]);

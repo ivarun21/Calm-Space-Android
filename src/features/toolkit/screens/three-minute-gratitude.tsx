@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
@@ -177,7 +178,7 @@ export default function ThreeMinuteGratitude() {
         if (activeUserRef.current === userId) router.back();
       }, 1500);
     } catch (error) {
-      console.error('Error saving gratitude entry:', error);
+      logger.error('Error saving gratitude entry:', error);
       Alert.alert('Save failed', 'Could not save your entry. Your text is still here; please try again.');
     } finally {
       saveInFlight.current = false;

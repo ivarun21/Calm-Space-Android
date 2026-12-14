@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -28,7 +29,7 @@ export default function RootLayout() {
   // Resilient Font Handling: Continue if fonts fail or take too long
   useEffect(() => {
     if (fontError) {
-      console.warn('⚠️ Font loading failed, falling back to system fonts:', fontError);
+      logger.warn('⚠️ Font loading failed, falling back to system fonts:', fontError);
     }
   }, [fontError]);
 
@@ -38,7 +39,7 @@ export default function RootLayout() {
     const checkSecurity = async () => {
       // In development mode, we skip strict security checks to allow testing
       if (__DEV__) {
-        console.log('🛠️ Development mode detected: Skipping hardware security checks');
+        logger.debug('🛠️ Development mode detected: Skipping hardware security checks');
         setIsSecurityCheckPassed(true);
         return;
       }
@@ -61,14 +62,14 @@ export default function RootLayout() {
 
         // High risk: Emulators in production (optional blocking)
         if (isEmulator) {
-          console.warn('⚠️ Emulator detected in non-dev build');
+          logger.warn('⚠️ Emulator detected in non-dev build');
           // For now we allow emulators but could block them here if needed for strict production
           setIsSecurityCheckPassed(true);
         } else {
           setIsSecurityCheckPassed(true);
         }
       } catch (err) {
-        console.error('Security check failed:', err);
+        logger.error('Security check failed:', err);
         // Fail-safe: allow if check itself fails, but log it
         setIsSecurityCheckPassed(true);
       }

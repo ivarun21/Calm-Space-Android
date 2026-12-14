@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {  ActivityIndicator,  Dimensions,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StyleSheet,  Text,  TouchableOpacity,  View} from 'react-native';
@@ -30,7 +31,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
             table: 'library'
           },
           () => {
-            console.log('Library resource change detected');
+            logger.debug('Library resource change detected');
             // Reload resources when changes occur
             refetchResources();
           }

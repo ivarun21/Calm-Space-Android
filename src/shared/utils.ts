@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 /**
  * Common utility functions used across the application
  * Centralized to avoid code duplication
@@ -344,7 +345,7 @@ export const pickMediaFromGallery = async (): Promise<{ uri: string; type: 'imag
       type: type as 'image' | 'video',
     };
   } catch (error) {
-    console.error('Error picking media via Photo Picker:', error);
+    logger.error('Error picking media via Photo Picker:', error);
     return null;
   }
 };
@@ -399,7 +400,7 @@ export const uploadMediaToSupabase = async (
 
     return urlData.publicUrl;
   } catch (error) {
-    console.error('Error uploading media:', error);
+    logger.error('Error uploading media:', error);
     throw new Error(`Failed to upload media: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 };
