@@ -15,7 +15,7 @@ Calm Space is an Android mental wellness application built with React Native, Ex
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/ivarun21/Calm-Space-Android.git
+   git clone --branch refactor/project-structure https://github.com/ivarun21/Calm-Space-Android.git
    ```
 
 2. Open the project:
@@ -39,7 +39,8 @@ Calm Space is an Android mental wellness application built with React Native, Ex
 
 ## Project Structure
 
-- `app/` — Navigation and application screens
+- `app/` — Thin Expo Router navigation entries
+- `src/features/` — Student, expert, admin, auth and shared screen implementations
 - `components/` — Reusable UI components
 - `providers/` — Shared application context
 - `hooks/` — Custom React hooks
@@ -65,7 +66,7 @@ npm run lint
 
 ## Android Release
 
-The final Android App Bundle (`.aab`) must be generated using a secure release signing configuration. Release signing, testing, and Play Store submission instructions will be documented separately.
+Generate a local APK/AAB using the Android Studio Gradle project. EAS Build is not required. Use `npm run check:android` for configuration preflight, then `npm run build:apk` or `npm run build:android` once local `android/` and release signing are configured. Preserve the existing Play signing key; no secrets belong in Git.
 
 ## Project Maintainer
 

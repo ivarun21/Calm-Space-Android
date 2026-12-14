@@ -7,7 +7,7 @@ Welcome to **Calm Space**, a modern mental wellness platform designed to provide
 ## ✨ Key Features
 
 - 🧘 **Personalized Experience**: Tailored dashboards for Students, Peer Listeners, and Experts.
-- 💬 **AI-Powered Chatbot**: Get instant support and resources from our integrated mental health assistant.
+- 💬 **Support and resources**: Book support sessions and explore wellbeing resources. An AI chatbot backend is **not included** in this repository and is not started by the app scripts.
 - 📊 **Mood Tracking**: Visualize your emotional journey with interactive charts and insights.
 - 📅 **Session Management**: Easily book and manage appointments with mental health professionals.
 - 🔒 **Security controls under verification**: Supabase Auth, SecureStore session persistence, server-side Edge Functions and optional device-security checks. Live database RLS, storage policies, account deletion and role authorization must be tested before production release.
