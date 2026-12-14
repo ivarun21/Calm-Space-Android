@@ -54,10 +54,12 @@ export default function BuddyConnect() {
     }
   };
   const [modalVisible, setModalVisible] = useState(false);
+  const [draftOwnerId, setDraftOwnerId] = useState<string | null>(null);
   const [postText, setPostText] = useState('');
   const [selectedMedia, setSelectedMedia] = useState<{ uri: string; type: 'image' | 'video' } | null>(null);
   const [isPosting, setIsPosting] = useState(false);
   const [commentsModalVisible, setCommentsModalVisible] = useState(false);
+  const [commentsOwnerId, setCommentsOwnerId] = useState<string | null>(null);
 
 // ... inside BuddyConnect component
   const [selectedPostForComments, setSelectedPostForComments] = useState<CommunityPost | null>(null);
@@ -100,7 +102,9 @@ export default function BuddyConnect() {
     commentsRequest.current++;
     selectedPostRef.current = null;
     setModalVisible(false);
+    setDraftOwnerId(null);
     setCommentsModalVisible(false);
+    setCommentsOwnerId(null);
     setSelectedPostForComments(null);
     setComments([]);
     setNewComment('');
@@ -183,6 +187,7 @@ export default function BuddyConnect() {
       if (accountRef.current !== owner) return;
       Alert.alert('Success', 'Post created successfully!');
       setModalVisible(false);
+      setDraftOwnerId(null);
       setPostText('');
       setSelectedMedia(null);
       void queryClient.invalidateQueries({ queryKey: ['community_posts', owner] });
@@ -321,6 +326,8 @@ export default function BuddyConnect() {
   };
 
   const openComments = (post: CommunityPost) => {
+    if (!viewerId) return;
+    setCommentsOwnerId(viewerId);
     selectedPostRef.current = post.id;
     commentsRequest.current++;
     setComments([]);
@@ -331,6 +338,7 @@ export default function BuddyConnect() {
   };
 
   const closeComments = () => {
+    setCommentsOwnerId(null);
     commentsRequest.current++;
     selectedPostRef.current = null;
     setCommentsModalVisible(false);
@@ -389,7 +397,11 @@ export default function BuddyConnect() {
           style={{
             padding: 8,
           }}
-          onPress={() => setModalVisible(true)}
+          onPress={() => {
+            if (!viewerId) return;
+            setDraftOwnerId(viewerId);
+            setModalVisible(true);
+          }}
         >
           <Ionicons name="add" size={24} color={Colors.white} />
         </TouchableOpacity>
@@ -557,7 +569,7 @@ export default function BuddyConnect() {
       <Modal
         animationType="slide"
         transparent={true}
-        visible={modalVisible}
+        visible={modalVisible && Boolean(viewerId) && draftOwnerId === viewerId}
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={{
@@ -719,7 +731,7 @@ export default function BuddyConnect() {
       <Modal
         animationType="slide"
         transparent={true}
-        visible={commentsModalVisible}
+        visible={commentsModalVisible && Boolean(viewerId) && commentsOwnerId === viewerId}
         onRequestClose={closeComments}
       >
         <View style={{
