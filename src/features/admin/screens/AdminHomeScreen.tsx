@@ -3,6 +3,8 @@ import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Flat
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
+import { useProfile } from '@/api/Profile';
+import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { pickMediaFromGallery } from '@/lib/utils';
 import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
@@ -18,6 +20,8 @@ import { CommunityPost } from '@/types/Community';
 export default function AdminHome() {
   const router = useRouter();
   const { session } = useAuth();
+  const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
+  const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile);
   const [activeTab, setActiveTab] = useState<'home' | 'settings' | 'BuddyConnect'>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
@@ -150,6 +154,16 @@ export default function AdminHome() {
     </View>
   );
 
+  if (!hasAdminAccess) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Text style={styles.infoText}>
+          {session?.user.id && checkingAdmin ? 'Checking admin access...' : 'Admin access required.'}
+        </Text>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
@@ -168,7 +182,11 @@ export default function AdminHome() {
         user={selectedUser}
         changingType={changingType}
         onClose={() => setUserTypeModalVisible(false)}
-        onTypeSelect={(type) => handleChangeUserType(selectedUser!.id, selectedUser!.name, type).then(() => setUserTypeModalVisible(false))}
+        onTypeSelect={(type) => {
+          if (!selectedUser) return;
+          void handleChangeUserType(selectedUser.id, selectedUser.name, type)
+            .then((confirmed) => { if (confirmed) setUserTypeModalVisible(false); });
+        }}
       />
 
       <PostModal

@@ -1,34 +1,65 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
-import { logger } from '@/lib/logger';
 import { AdminUser, UserStatistics } from '@/types/Admin';
 import Toast from 'react-native-toast-message';
+import { useAuth } from '@/providers/AuthProvider';
+import {
+  verifyActiveAdminAccount, isAllowedAdminRoleChange, isConfirmedAdminRoleUpdate,
+} from '@/lib/adminAccountSafety';
 
 export const useAdminUsers = (activeTab: string) => {
+  const { session } = useAuth();
+  const accountId = session?.user.id ?? null;
+  const activeAccount = useRef<string | null>(accountId);
+  activeAccount.current = accountId;
+  const changingTypeNow = useRef(false);
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [changingType, setChangingType] = useState(false);
 
+  // Never show the previous account's cached profile list during an account switch.
+  const visibleUsers = loadedFor === accountId ? users : [];
   const stats: UserStatistics = {
-    studentCount: users.filter(u => u.type === 'STUDENT').length,
-    expertCount: users.filter(u => u.type === 'EXPERT').length,
-    peerCount: users.filter(u => u.type === 'PEER').length,
-    totalCount: users.length,
+    studentCount: visibleUsers.filter(u => u.type === 'STUDENT').length,
+    expertCount: visibleUsers.filter(u => u.type === 'EXPERT').length,
+    peerCount: visibleUsers.filter(u => u.type === 'PEER').length,
+    totalCount: visibleUsers.length,
   };
 
   const fetchUsers = useCallback(async () => {
+    const viewer = accountId;
+    if (!viewer) {
+      setUsers([]);
+      setLoadedFor(null);
+      return;
+    }
     setLoadingUsers(true);
     try {
+      if (!await verifyActiveAdminAccount(viewer)) {
+        if (activeAccount.current === viewer) {
+          setUsers([]);
+          setLoadedFor(null);
+        }
+        return;
+      }
+
       const { data, error } = await supabase
         .from('profiles')
         .select('id, name, username, type, registration_number, email, course, phone_number, date_of_birth');
-
-      if (error) throw error;
+      if (error) throw new Error('Admin user list unavailable');
+      if (activeAccount.current !== viewer || !await verifyActiveAdminAccount(viewer)) {
+        if (activeAccount.current === viewer) {
+          setUsers([]);
+          setLoadedFor(null);
+        }
+        return;
+      }
 
       const allUsers: AdminUser[] = (data || []).map(p => ({
         id: p.id,
         name: p.name,
-        username: p.username || p.registration_number.toString(),
+        username: p.username || String(p.registration_number),
         reg_no: p.registration_number,
         email: p.email || 'N/A',
         course: p.course || 'N/A',
@@ -37,53 +68,84 @@ export const useAdminUsers = (activeTab: string) => {
         phone: p.phone_number || 0,
         dob: p.date_of_birth || 'N/A',
         details: 'N/A',
-        category: p.type?.toLowerCase() || 'student'
+        category: p.type?.toLowerCase() || 'student',
       }));
-
-      allUsers.sort((a, b) => {
-        if (a.type !== b.type) {
-          const typeOrder: Record<string, number> = { 'STUDENT': 1, 'EXPERT': 2, 'PEER': 3, 'ADMIN': 4 };
-          return (typeOrder[a.type] || 99) - (typeOrder[b.type] || 99);
-        }
-        return a.name.localeCompare(b.name);
-      });
-
-      setUsers(allUsers);
-    } catch (error) {
-      logger.error('Error fetching users', error);
+      const typeOrder: Record<string, number> = { STUDENT: 1, EXPERT: 2, PEER: 3, ADMIN: 4 };
+      allUsers.sort((a, b) => (typeOrder[a.type] || 99) - (typeOrder[b.type] || 99) ||
+        a.name.localeCompare(b.name));
+      if (activeAccount.current === viewer) {
+        setUsers(allUsers);
+        setLoadedFor(viewer);
+      }
+    } catch {
+      if (activeAccount.current === viewer) {
+        setUsers([]);
+        setLoadedFor(null);
+      }
     } finally {
-      setLoadingUsers(false);
+      if (activeAccount.current === viewer) setLoadingUsers(false);
     }
-  }, []);
+  }, [accountId]);
 
-  const handleChangeUserType = async (userId: string, userName: string, newType: string) => {
+  const handleChangeUserType = async (userId: string, userName: string, newType: string): Promise<boolean> => {
+    const viewer = accountId;
+    if (!isAllowedAdminRoleChange(viewer, userId, newType) || changingTypeNow.current) {
+      return false;
+    }
+    const currentUser = visibleUsers.find(user => user.id === userId);
+    if (!currentUser || currentUser.type === newType) return false;
+
+    changingTypeNow.current = true;
     setChangingType(true);
     try {
-      const { error } = await supabase
+      if (!await verifyActiveAdminAccount(viewer)) return false;
+      const { data, error } = await supabase
         .from('profiles')
         .update({ type: newType })
-        .eq('id', userId);
+        .eq('id', userId)
+        .eq('type', currentUser.type)
+        .select('id, type')
+        .maybeSingle();
 
-      if (error) throw error;
-
-      setUsers(prev => prev.map(u => u.id === userId ? { ...u, type: newType } : u));
+      if (error || !isConfirmedAdminRoleUpdate(data, userId, newType)) {
+        throw new Error('User role change was not confirmed');
+      }
+      if (activeAccount.current !== viewer || !await verifyActiveAdminAccount(viewer)) {
+        setUsers([]);
+        setLoadedFor(null);
+        return false;
+      }
+      setUsers(previous => previous.map(user =>
+        user.id === userId ? { ...user, type: newType, category: newType.toLowerCase() } : user
+      ));
       Toast.show({ type: 'success', text1: 'User type updated', text2: `${userName} is now ${newType}` });
       return true;
-    } catch (error) {
-      logger.error('Failed to update user type', error);
+    } catch {
+      Toast.show({ type: 'error', text1: 'Role change failed', text2: 'Refresh and try again.' });
       return false;
     } finally {
+      changingTypeNow.current = false;
       setChangingType(false);
     }
   };
 
   useEffect(() => {
-    if (activeTab === 'home') {
-      fetchUsers();
-      const sub = supabase.channel('admin_users').on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => fetchUsers()).subscribe();
-      return () => { sub.unsubscribe(); };
+    setUsers([]);
+    setLoadedFor(null);
+    if (activeTab !== 'home' || !accountId) {
+      setLoadingUsers(false);
+      return;
     }
-  }, [activeTab, fetchUsers]);
+    void fetchUsers();
+    const channel = supabase
+      .channel('admin_users_' + accountId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' },
+        () => { void fetchUsers(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [activeTab, accountId, fetchUsers]);
 
-  return { users, loadingUsers, stats, changingType, fetchUsers, handleChangeUserType };
+  return {
+    users: visibleUsers, loadingUsers, stats, changingType, fetchUsers, handleChangeUserType,
+  };
 };

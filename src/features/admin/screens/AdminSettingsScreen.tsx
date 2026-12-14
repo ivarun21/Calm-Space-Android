@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {   Alert,   ScrollView,   Text,   TouchableOpacity,   View,   StyleSheet, 
   ActivityIndicator,  StatusBar,  RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,68 +8,83 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/Colors';
 import { formatDateTime } from '@/lib/utils';
+import { useAuth } from '@/providers/AuthProvider';
+import { useProfile } from '@/api/Profile';
+import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 
 
 export default function AdminSetting() {
   const router = useRouter();
+  const { session } = useAuth();
+  const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
+  const adminId = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile)
+    ? session!.user.id : null;
+  const currentAdminId = useRef<string | null>(adminId);
+  currentAdminId.current = adminId;
   const [helpMessages, setHelpMessages] = useState<{ id: string; message: string; sender_type?: string; created_at: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchHelpMessages = async () => {
+  const fetchHelpMessages = useCallback(async (isRefresh = false) => {
+    const viewerId = adminId;
+    if (!viewerId || currentAdminId.current !== viewerId) {
+      setHelpMessages([]);
+      return;
+    }
+    if (!isRefresh) setIsLoading(true);
     try {
+      if (!await verifyActiveAdminAccount(viewerId)) {
+        if (currentAdminId.current === viewerId) setHelpMessages([]);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('help')
         .select('*')
         .order('created_at', { ascending: false });
+      if (error) throw new Error('Help messages are unavailable');
 
-      if (error) {
-        console.error('Error fetching help messages:', error);
-        if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
-          Alert.alert('Network Error', 'Unable to fetch help messages. Please check your internet connection.');
-        } else {
-          Alert.alert('Error', 'Failed to fetch help messages.');
-        }
-      } else {
-        setHelpMessages(data || []);
+      if (currentAdminId.current !== viewerId || !await verifyActiveAdminAccount(viewerId)) {
+        if (currentAdminId.current === viewerId) setHelpMessages([]);
+        return;
       }
-    } catch (error) {
-      console.error('Unexpected error:', error);
-      Alert.alert('Error', 'An unexpected error occurred.');
+      setHelpMessages(data || []);
+    } catch {
+      if (currentAdminId.current === viewerId) {
+        setHelpMessages([]);
+        Alert.alert('Help messages unavailable', 'Check your connection or admin permissions and try again.');
+      }
     } finally {
-      setIsLoading(false);
-      setRefreshing(false);
+      if (currentAdminId.current === viewerId) {
+        setIsLoading(false);
+        setRefreshing(false);
+      }
     }
-  };
+  }, [adminId]);
 
   useEffect(() => {
-    fetchHelpMessages();
+    setHelpMessages([]);
+    if (!adminId) {
+      setIsLoading(false);
+      setRefreshing(false);
+      return;
+    }
 
-    // Set up real-time subscription for help messages
+    void fetchHelpMessages();
     const channel = supabase
-      .channel('admin_help_messages')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'help',
-        },
-        (payload) => {
-          console.log('Help message changed');
-          fetchHelpMessages();
-        }
-      )
+      .channel('admin_help_messages_' + adminId)
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'help',
+      }, () => { void fetchHelpMessages(true); })
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+    return () => { void supabase.removeChannel(channel); };
+  }, [adminId, fetchHelpMessages]);
 
   const onRefresh = () => {
+    if (!adminId || refreshing) return;
     setRefreshing(true);
-    fetchHelpMessages();
+    void fetchHelpMessages(true);
   };
 
   const handleLogout = async () => {
@@ -127,6 +142,16 @@ export default function AdminSetting() {
         return '#9B59B6';
     }
   };
+
+  if (!adminId) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', padding: 24 }]}>
+        <Text style={{ textAlign: 'center', color: '#333' }}>
+          {session?.user.id && checkingAdmin ? 'Checking admin access...' : 'Admin access required.'}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
