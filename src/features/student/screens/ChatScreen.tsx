@@ -433,17 +433,10 @@ export default function Chat() {
     const key = chatKey;
     if (!key || !owner || profile?.id !== owner || !contact) return;
 
-    const channel = supabase
-      .channel(`chat_messages_${profile.id}_${resolvedParticipantId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `or(and(sender_id.eq.${resolvedParticipantId},receiver_id.eq.${profile.id}),and(sender_id.eq.${profile.id},receiver_id.eq.${resolvedParticipantId}))`,
-        },
-        (payload) => {
+    // Postgres Changes supports a single-column filter per subscription.
+    // Use two filters so both incoming and outgoing messages (other device)
+    // are delivered; the shared callback validates both chat participants.
+    const onMessageInserted = (payload: { new: Record<string, unknown> }) => {
           const newMessage = payload.new as ChatMessage;
           if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner ||
               activeContactRef.current !== contact || clearInFlightRef.current === key ||
@@ -480,8 +473,22 @@ export default function Chat() {
               setParticipantLastSeen(formatTime(newMessage.created_at));
             }, 90 * 1000);
           }
-        }
-      )
+    };
+
+    const channel = supabase
+      .channel(`chat_messages_${owner}_${contact}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `receiver_id=eq.${owner}`,
+      }, onMessageInserted)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `sender_id=eq.${owner}`,
+      }, onMessageInserted)
       .subscribe();
 
     return () => {
