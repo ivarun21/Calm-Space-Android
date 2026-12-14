@@ -42,7 +42,7 @@ export function normalizeSenderType(
  * Optimistic (temp_) messages and realtime arrivals newer than the
  * snapshot must not vanish because a poll started before they landed.
  */
-export function mergeChatMessages<T extends { id: string; created_at: string }>(
+export function mergeChatMessages<T extends { id: string; created_at: string; sender_id?: string; message?: string }>(
     serverMessages: readonly T[],
     currentMessages: readonly T[],
 ): T[] {
@@ -54,7 +54,17 @@ export function mergeChatMessages<T extends { id: string; created_at: string }>(
 
     const preserved = currentMessages.filter(message => {
         if (serverIds.has(message.id)) return false;
-        if (message.id.startsWith('temp_')) return true;
+        if (message.id.startsWith('temp_')) {
+            // Realtime/poll may deliver the saved row before the send
+            // confirms: drop the optimistic copy it matches.
+            const tempTime = Date.parse(message.created_at);
+            const confirmed = !!message.sender_id && !!message.message &&
+              serverMessages.some(server =>
+                server.sender_id === message.sender_id &&
+                server.message === message.message &&
+                Math.abs(Date.parse(server.created_at) - tempTime) <= 2 * 60 * 1000);
+            return !confirmed;
+        }
         const time = Date.parse(message.created_at);
         return Number.isFinite(time) && time > newestServerTime;
     });

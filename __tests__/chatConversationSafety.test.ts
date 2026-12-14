@@ -50,6 +50,12 @@ describe('chat poll merge', () => {
         expect(merged.map(m => m.id)).toEqual(['a', 'b', 'new']);
     });
 
+    it('drops the optimistic copy once realtime delivers the saved row', () => {
+        const real = { id: 'real', created_at: '2026-12-14T10:01:05Z', sender_id: 'me', message: 'hi' };
+        const temp = { id: 'temp_1', created_at: '2026-12-14T10:01:00Z', sender_id: 'me', message: 'hi' };
+        expect(mergeChatMessages([real], [temp]).map(m => m.id)).toEqual(['real']);
+    });
+
     it('dedupes and sorts by time', () => {
         const merged = mergeChatMessages(
             [msg('b', '2026-12-14T10:02:00Z'), msg('a', '2026-12-14T10:00:00Z')],
