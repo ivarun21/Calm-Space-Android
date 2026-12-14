@@ -37,12 +37,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 32,
     fontWeight: 'bold',
-    lineHeight: 32,
+    // lineHeight equal to fontSize clips descenders at larger font scales.
+    lineHeight: 38,
     fontFamily: 'Tinos',
   },
   subtitle: {
     fontSize: 20,
     fontWeight: 'bold',
+    lineHeight: 26,
     fontFamily: 'Tinos',
   },
   link: {

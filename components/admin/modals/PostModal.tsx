@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 interface PostModalProps {
@@ -32,10 +32,14 @@ export const PostModal: React.FC<PostModalProps> = ({
       animationType="slide"
       transparent={true}
       visible={visible}
-      onRequestClose={onClose}
+      onRequestClose={() => { if (!isPosting) onClose(); }}
     >
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <View style={styles.container}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Text style={styles.title}>
             {isEdit ? 'Edit Post' : 'Create New Post'}
           </Text>
@@ -43,12 +47,13 @@ export const PostModal: React.FC<PostModalProps> = ({
           <TextInput
             style={styles.input}
             placeholder="Share your thoughts..."
-            placeholderTextColor="#666"
+            placeholderTextColor="#888"
             multiline
             value={postText}
             onChangeText={onPostTextChange}
             maxLength={5000}
             editable={!isPosting}
+            accessibilityLabel={isEdit ? 'Edit post text' : 'Post text'}
           />
 
           {selectedMedia && (
@@ -56,13 +61,16 @@ export const PostModal: React.FC<PostModalProps> = ({
               <Text style={styles.mediaLabel}>
                 Selected {selectedMedia.type}:
               </Text>
-              <Text style={styles.mediaName}>
+              <Text style={styles.mediaName} numberOfLines={1}>
                 {selectedMedia.uri.split('/').pop()}
               </Text>
               <TouchableOpacity
                 style={styles.removeMediaBtn}
                 onPress={onRemoveMedia}
                 disabled={isPosting}
+                accessibilityRole="button"
+                accessibilityLabel="Remove selected media"
+                accessibilityState={{ disabled: isPosting }}
               >
                 <Ionicons name="close" size={20} color="#e74c3c" />
               </TouchableOpacity>
@@ -73,6 +81,9 @@ export const PostModal: React.FC<PostModalProps> = ({
             style={styles.pickMediaBtn}
             onPress={onPickMedia}
             disabled={isPosting}
+            accessibilityRole="button"
+            accessibilityLabel={isEdit ? 'Change image or video' : 'Select image or video'}
+            accessibilityState={{ disabled: isPosting }}
           >
             <Ionicons name="images" size={24} color="#FFB347" />
             <Text style={styles.pickMediaText}>
@@ -85,6 +96,9 @@ export const PostModal: React.FC<PostModalProps> = ({
               style={styles.cancelBtn}
               onPress={onClose}
               disabled={isPosting}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              accessibilityState={{ disabled: isPosting }}
             >
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
@@ -93,14 +107,18 @@ export const PostModal: React.FC<PostModalProps> = ({
               style={[styles.submitBtn, isPosting && styles.disabledBtn]}
               onPress={onSubmit}
               disabled={isPosting}
+              accessibilityRole="button"
+              accessibilityLabel={isEdit ? 'Update post' : 'Publish post'}
+              accessibilityState={{ disabled: isPosting, busy: isPosting }}
             >
               <Text style={styles.submitBtnText}>
                 {isPosting ? (isEdit ? 'Updating...' : 'Posting...') : (isEdit ? 'Update' : 'Post')}
               </Text>
             </TouchableOpacity>
           </View>
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -111,13 +129,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingVertical: 16,
   },
   container: {
     backgroundColor: '#222',
     borderRadius: 20,
     padding: 20,
     width: '90%',
-    maxHeight: '80%',
+    maxWidth: 560,
+    maxHeight: '90%',
   },
   title: {
     fontSize: 18,
@@ -134,6 +154,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: 'white',
     minHeight: 100,
+    maxHeight: 220,
     textAlignVertical: 'top',
     marginBottom: 20,
     backgroundColor: '#111',
@@ -151,15 +172,22 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   mediaName: {
-    color: '#888',
+    color: '#aaa',
     fontSize: 12,
+    maxWidth: '100%',
   },
   removeMediaBtn: {
-    marginTop: 10,
+    marginTop: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 5,
   },
   pickMediaBtn: {
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 64,
     padding: 15,
     backgroundColor: '#111',
     borderRadius: 15,
@@ -175,6 +203,8 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: '#444',
     padding: 15,
     borderRadius: 10,
@@ -186,6 +216,8 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     flex: 1,
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: '#FFB347',
     padding: 15,
     borderRadius: 10,

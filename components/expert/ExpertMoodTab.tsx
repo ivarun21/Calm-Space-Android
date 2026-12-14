@@ -14,7 +14,11 @@ export const ExpertMoodTab = ({
   todayMoodProgress
 }: ExpertMoodTabProps) => {
   return (
-    <ScrollView style={{ flex: 1, width: '100%' }}>
+    <ScrollView
+      style={{ flex: 1, width: '100%' }}
+      contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <MoodCalendar
         moodHistory={moodHistory}
         dailyMoodEntries={dailyMoodEntries}

@@ -1,5 +1,5 @@
-import { useState, FC } from "react";
-import { Modal, View, Text, TouchableOpacity, TextInput, StyleSheet } from "react-native";
+import { useEffect, useState, FC } from "react";
+import { Modal, View, Text, TouchableOpacity, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import Slider from "@react-native-community/slider";
 
 // Type definitions for props
@@ -22,20 +22,41 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
     const [saturation, setSaturation] = useState(100);
     const [lightness, setLightness] = useState(50);
 
+    // Reopening must start from the caller's current color, not a stale pick.
+    useEffect(() => {
+        if (visible && /^#[0-9A-F]{6}$/i.test(initialColor)) {
+            setCustomColor(initialColor.toUpperCase());
+            const [h, s, l] = hexToHsl(initialColor);
+            setHue(h);
+            setSaturation(s);
+            setLightness(l);
+        }
+    }, [visible, initialColor]);
+
+    const isValidHex = /^#[0-9A-F]{6}$/i.test(customColor);
+
     const applyCustomColor = () => {
-        onApply(customColor);
+        if (!isValidHex) return;
+        onApply(customColor.toUpperCase());
         onClose();
     };
 
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-            <View style={styles.overlay}>
+            <KeyboardAvoidingView
+                style={styles.overlay}
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+            >
                 <View style={styles.modalContainer}>
-                    <Text style={styles.title}>🎨 Custom Color Picker</Text>
+                  <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                    <Text style={styles.title} numberOfLines={2}>🎨 Custom Color Picker</Text>
 
                     {/* Color Preview */}
                     <View style={styles.previewContainer}>
-                        <View style={[styles.colorPreview, { backgroundColor: customColor }]} />
+                        <View
+                            style={[styles.colorPreview, { backgroundColor: isValidHex ? customColor : "#CCCCCC" }]}
+                            accessibilityLabel={`Selected color ${customColor.toUpperCase()}`}
+                        />
                         <Text style={styles.colorText}>{customColor.toUpperCase()}</Text>
                     </View>
 
@@ -56,6 +77,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             maximumTrackTintColor="#CCCCCC"
                             thumbTintColor="#4A90E2"
                             step={1}
+                            accessibilityLabel="Hue"
                         />
                     </View>
 
@@ -76,6 +98,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             maximumTrackTintColor="#4A90E2"
                             thumbTintColor="#4A90E2"
                             step={1}
+                            accessibilityLabel="Saturation"
                         />
                     </View>
 
@@ -96,6 +119,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             maximumTrackTintColor="#fff"
                             thumbTintColor="#4A90E2"
                             step={1}
+                            accessibilityLabel="Lightness"
                         />
                     </View>
 
@@ -118,22 +142,41 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                                 }
                             }}
                             placeholder="#FF0000"
+                            placeholderTextColor="#888888"
                             maxLength={7}
                             autoCapitalize="characters"
+                            autoCorrect={false}
+                            accessibilityLabel="Hex color code"
                         />
+                        {!isValidHex && (
+                            <Text style={styles.hexError}>Enter a full hex code, for example #FF0000</Text>
+                        )}
                     </View>
 
                     {/* Action Buttons */}
                     <View style={styles.buttonContainer}>
-                        <TouchableOpacity onPress={onClose} style={[styles.button, { backgroundColor: "#FCA5A5" }]}>
+                        <TouchableOpacity
+                            onPress={onClose}
+                            style={[styles.button, { backgroundColor: "#FCA5A5" }]}
+                            accessibilityRole="button"
+                            accessibilityLabel="Cancel"
+                        >
                             <Text style={{ color: "#DC2626", fontSize: 16, fontWeight: "bold" }}>Cancel</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity onPress={applyCustomColor} style={[styles.button, { backgroundColor: "#A7F3D0" }]}>
+                        <TouchableOpacity
+                            onPress={applyCustomColor}
+                            disabled={!isValidHex}
+                            style={[styles.button, { backgroundColor: "#A7F3D0", opacity: isValidHex ? 1 : 0.5 }]}
+                            accessibilityRole="button"
+                            accessibilityLabel="Apply color"
+                            accessibilityState={{ disabled: !isValidHex }}
+                        >
                             <Text style={{ color: "#059669", fontSize: 16, fontWeight: "bold" }}>Apply</Text>
                         </TouchableOpacity>
                     </View>
+                  </ScrollView>
                 </View>
-            </View>
+            </KeyboardAvoidingView>
         </Modal>
     );
 };
@@ -146,6 +189,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         alignItems: "center",
         paddingHorizontal: 20,
+        paddingVertical: 16,
     },
     modalContainer: {
         backgroundColor: "#fff",
@@ -153,6 +197,7 @@ const styles = StyleSheet.create({
         padding: 24,
         width: "100%",
         maxWidth: 350,
+        maxHeight: "90%",
         elevation: 10,
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 4 },
@@ -201,8 +246,14 @@ const styles = StyleSheet.create({
         width: "100%",
         height: 40,
     },
+    hexError: {
+        color: "#DC2626",
+        fontSize: 13,
+        marginTop: 6,
+    },
     hexInput: {
         borderWidth: 2,
+        minHeight: 50,
         borderColor: "#CCCCCC",
         borderRadius: 8,
         padding: 12,
@@ -217,6 +268,8 @@ const styles = StyleSheet.create({
     },
     button: {
         flex: 1,
+        minHeight: 50,
+        justifyContent: "center",
         paddingVertical: 12,
         borderRadius: 8,
         alignItems: "center",

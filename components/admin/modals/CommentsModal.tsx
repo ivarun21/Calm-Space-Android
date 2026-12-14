@@ -1,5 +1,6 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, StyleSheet } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PostComment, CommunityPost } from '@/types/Community';
 import { formatRelativeTime } from '@/lib/utils';
@@ -25,7 +26,24 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
   onAddComment,
   onDeleteComment
 }) => {
+  const insets = useSafeAreaInsets();
+  // A fast double-tap must not post/delete the same comment twice.
+  const sendingRef = useRef(false);
+  const deletingRef = useRef<Set<string>>(new Set());
   if (!post) return null;
+
+  const handleAddComment = () => {
+    if (sendingRef.current || !newComment.trim()) return;
+    sendingRef.current = true;
+    onAddComment();
+    setTimeout(() => { sendingRef.current = false; }, 1000);
+  };
+  const handleDeleteComment = (id: string) => {
+    if (deletingRef.current.has(id)) return;
+    deletingRef.current.add(id);
+    onDeleteComment(id);
+    setTimeout(() => deletingRef.current.delete(id), 1500);
+  };
 
   return (
     <Modal
@@ -34,30 +52,40 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
       visible={visible}
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
-        <View style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={[styles.container, { paddingBottom: 20 + insets.bottom }]}>
           <View style={styles.header}>
-            <Text style={styles.title}>Comments</Text>
-            <TouchableOpacity onPress={onClose}>
+            <Text style={styles.title} numberOfLines={1}>Comments</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close comments"
+            >
               <Ionicons name="close" size={28} color="#FFB347" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.scroll}>
+          <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
             {comments.length === 0 ? (
               <Text style={styles.emptyText}>No comments yet</Text>
             ) : (
               comments.map((comment) => (
                 <View key={comment.id} style={styles.commentItem}>
                   <View style={styles.commentHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.commentUser}>{comment.author_username}</Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.commentUser} numberOfLines={1}>{comment.author_username}</Text>
                       <Text style={styles.commentLabel}>{comment.author_type}</Text>
                       <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
                     </View>
                     <TouchableOpacity
-                      onPress={() => onDeleteComment(comment.id)}
+                      onPress={() => handleDeleteComment(comment.id)}
                       style={styles.trashBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete comment by ${comment.author_username}`}
                     >
                       <Ionicons name="trash" size={16} color="#e74c3c" />
                     </TouchableOpacity>
@@ -72,15 +100,19 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
             <TextInput
               style={styles.input}
               placeholder="Add a comment..."
-              placeholderTextColor="#666"
+              placeholderTextColor="#888"
               value={newComment}
               onChangeText={onNewCommentChange}
               maxLength={2000}
               multiline
+              accessibilityLabel="Add a comment"
             />
             <TouchableOpacity
-              onPress={onAddComment}
+              onPress={handleAddComment}
               disabled={!newComment.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Send comment"
+              accessibilityState={{ disabled: !newComment.trim() }}
               style={[
                 styles.sendBtn,
                 !newComment.trim() && styles.disabledSendBtn
@@ -90,7 +122,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -106,7 +138,16 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
-    maxHeight: '80%',
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    maxHeight: '85%',
+  },
+  iconBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   header: {
     flexDirection: 'row',
@@ -120,7 +161,7 @@ const styles = StyleSheet.create({
     color: '#FFB347',
   },
   scroll: {
-    maxHeight: 400,
+    flexShrink: 1,
     marginBottom: 15,
   },
   emptyText: {
@@ -154,6 +195,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   trashBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 5,
   },
   commentContent: {
@@ -170,12 +215,20 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    maxHeight: 120,
+    textAlignVertical: 'center',
     color: 'white',
     padding: 10,
     fontSize: 14,
   },
   sendBtn: {
     backgroundColor: '#FFB347',
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderRadius: 8,

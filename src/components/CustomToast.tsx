@@ -5,7 +5,7 @@ const toastConfig = {
   success: (props: ToastConfigParams<any>) => (
     <BaseToast
       {...props}
-      style={{ borderLeftColor: "green" }}
+      style={{ borderLeftColor: "green", width: "92%", maxWidth: 560, alignSelf: "center" }}
       contentContainerStyle={{ paddingHorizontal: 15, justifyContent: "center" }}
       text1Style={{
         fontSize: 18,
@@ -15,14 +15,14 @@ const toastConfig = {
       text2Style={{
         textAlign: "center",
       }}
-      text1NumberOfLines={1}
-      text2NumberOfLines={2}
+      text1NumberOfLines={2}
+      text2NumberOfLines={3}
     />
   ),
   error: (props: ToastConfigParams<any>) => (
     <ErrorToast
       {...props}
-      style={{ borderLeftColor: "red" }}
+      style={{ borderLeftColor: "red", width: "92%", maxWidth: 560, alignSelf: "center" }}
       contentContainerStyle={{ paddingHorizontal: 15, justifyContent: "center" }}
       text1Style={{
         fontSize: 18,
@@ -32,6 +32,8 @@ const toastConfig = {
       text2Style={{
         textAlign: "center",
       }}
+      text1NumberOfLines={2}
+      text2NumberOfLines={3}
     />
   ),
 };

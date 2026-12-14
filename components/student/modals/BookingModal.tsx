@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet, Alert } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { Profile } from '@/types/Profile';
@@ -31,8 +32,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [bookingMode, setBookingMode] = useState<'online' | 'offline' | null>(null);
   const [booking, setBooking] = useState(false);
+  const bookingInFlight = useRef(false);
+  const insets = useSafeAreaInsets();
 
-  const dates = useMemo(() => {
+  // Computed per render (14 items) so dates never go stale across midnight.
+  const dates = (() => {
     const result: { value: string; label: string }[] = [];
     const today = new Date();
 
@@ -51,7 +55,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }
 
     return result;
-  }, []);
+  })();
 
   useEffect(() => {
     if (!visible) {
@@ -74,13 +78,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     setSelectedDate(date);
     setSelectedTime(null);
     if (selectedExpert) {
-      loadSlots(selectedExpert.registration_number.toString(), date, type);
+      void loadSlots(selectedExpert.registration_number.toString(), date, type).catch(() => {
+        Alert.alert('Unable to load times', 'Available times could not be loaded. Please try again.');
+      });
     }
   };
 
   const handleBook = async () => {
+    if (bookingInFlight.current) return;
     if (!selectedExpert || !selectedDate || !selectedTime || (type === 'EXPERT' && !bookingMode)) return;
 
+    bookingInFlight.current = true;
     setBooking(true);
     try {
       const success = await onBook({
@@ -99,28 +107,54 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       } else {
         Alert.alert('Unable to book', 'The session could not be booked. Please try again.');
       }
+    } catch {
+      Alert.alert('Unable to book', 'The session could not be booked. Please try again.');
     } finally {
+      bookingInFlight.current = false;
       setBooking(false);
     }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={() => { if (!booking) onClose(); }}>
       <View style={styles.overlay}>
         <View style={styles.content}>
           <View style={styles.header}>
-            <Text style={styles.title}>Book {type === 'EXPERT' ? 'Psychologist' : 'Peer'}</Text>
-            <TouchableOpacity onPress={onClose}><Text style={styles.closeX}>✕</Text></TouchableOpacity>
+            <Text style={styles.title} numberOfLines={2}>Book {type === 'EXPERT' ? 'Psychologist' : 'Peer'}</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              disabled={booking}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close booking"
+              accessibilityState={{ disabled: booking }}
+            >
+              <Text style={styles.closeX}>✕</Text>
+            </TouchableOpacity>
           </View>
-          <ScrollView style={styles.body}>
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ padding: 20, paddingBottom: 28 + insets.bottom }}
+            keyboardShouldPersistTaps="handled"
+          >
             <Text style={styles.sectionTitle}>Select {type === 'EXPERT' ? 'Expert' : 'Peer'}</Text>
-            {loadingExperts ? <Text>Loading...</Text> : experts.map(e => (
+            {loadingExperts ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading available people" />
+                <Text style={styles.infoText}>Loading...</Text>
+              </View>
+            ) : experts.length === 0 ? (
+              <Text style={styles.infoText}>No {type === 'EXPERT' ? 'psychologists' : 'peer listeners'} are available right now.</Text>
+            ) : experts.map(e => (
               <TouchableOpacity
                 key={e.id}
                 onPress={() => handleExpertSelect(e)}
                 style={[styles.expertCard, selectedExpert?.id === e.id && styles.selectedCard]}
+                accessibilityRole="button"
+                accessibilityLabel={e.name}
+                accessibilityState={{ selected: selectedExpert?.id === e.id }}
               >
-                <Text style={styles.expertName}>{e.name}</Text>
+                <Text style={styles.expertName} numberOfLines={2}>{e.name}</Text>
               </TouchableOpacity>
             ))}
 
@@ -133,6 +167,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       key={date.value}
                       onPress={() => handleDateSelect(date.value)}
                       style={[styles.option, selectedDate === date.value && styles.selectedOption]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Date ${date.label}`}
+                      accessibilityState={{ selected: selectedDate === date.value }}
                     >
                       <Text style={[styles.optionText, selectedDate === date.value && styles.selectedOptionText]}>
                         {date.label}
@@ -147,19 +184,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <>
                 <Text style={styles.sectionTitle}>Select Time</Text>
                 {loadingSlots ? (
-                  <ActivityIndicator color={Colors.primary} />
+                  <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading available times" />
                 ) : availableSlots.length === 0 ? (
                   <Text style={styles.infoText}>No available times for this date.</Text>
                 ) : (
                   <View style={styles.optionsWrap}>
                     {availableSlots.map(slot => {
                       const time = slot.start_time;
+                      if (!time) return null;
                       const label = slot.end_time ? `${time.slice(0, 5)} - ${slot.end_time.slice(0, 5)}` : time.slice(0, 5);
                       return (
                         <TouchableOpacity
                           key={slot.id || `${slot.start_time}-${slot.end_time}`}
                           onPress={() => setSelectedTime(time)}
                           style={[styles.option, selectedTime === time && styles.selectedOption]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Time ${label}`}
+                          accessibilityState={{ selected: selectedTime === time }}
                         >
                           <Text style={[styles.optionText, selectedTime === time && styles.selectedOptionText]}>{label}</Text>
                         </TouchableOpacity>
@@ -179,6 +220,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       key={mode}
                       onPress={() => setBookingMode(mode)}
                       style={[styles.option, bookingMode === mode && styles.selectedOption]}
+                      accessibilityRole="button"
+                      accessibilityLabel={mode === 'online' ? 'Online session' : 'In person session'}
+                      accessibilityState={{ selected: bookingMode === mode }}
                     >
                       <Text style={[styles.optionText, bookingMode === mode && styles.selectedOptionText]}>
                         {mode === 'online' ? 'Online' : 'In person'}
@@ -192,10 +236,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             {selectedExpert && (
               <TouchableOpacity
                 style={[styles.bookBtn, (!selectedTime || (type === 'EXPERT' && !bookingMode) || booking) && styles.disabledBtn]}
-                onPress={handleBook}
+                onPress={() => { void handleBook(); }}
                 disabled={!selectedTime || (type === 'EXPERT' && !bookingMode) || booking}
+                accessibilityRole="button"
+                accessibilityLabel="Book now"
+                accessibilityState={{ disabled: !selectedTime || (type === 'EXPERT' && !bookingMode) || booking, busy: booking }}
               >
-                {booking ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.bookBtnText}>Book Now</Text>}
+                {booking ? <ActivityIndicator color={Colors.white} accessibilityLabel="Booking session" /> : <Text style={styles.bookBtnText}>Book Now</Text>}
               </TouchableOpacity>
             )}
           </ScrollView>
@@ -207,22 +254,24 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  content: { backgroundColor: 'white', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '80%' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', padding: 20, borderBottomWidth: 1, borderColor: '#eee' },
-  title: { fontSize: 18, fontWeight: 'bold' },
+  content: { backgroundColor: 'white', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderColor: '#eee' },
+  title: { fontSize: 18, fontWeight: 'bold', flex: 1, minWidth: 0, marginRight: 10 },
+  closeBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   closeX: { fontSize: 20, color: '#666' },
-  body: { padding: 20 },
+  body: { flex: 1 },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   sectionTitle: { fontSize: 16, fontWeight: 'bold', marginVertical: 10 },
-  expertCard: { padding: 15, backgroundColor: '#f9f9f9', borderRadius: 10, marginBottom: 10 },
+  expertCard: { padding: 15, minHeight: 52, justifyContent: 'center', backgroundColor: '#f9f9f9', borderRadius: 10, marginBottom: 10 },
   selectedCard: { borderColor: Colors.primary, borderWidth: 2 },
   expertName: { fontSize: 16 },
-  option: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: '#ddd', marginRight: 8, marginBottom: 8 },
+  option: { paddingVertical: 10, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#ddd', marginRight: 8, marginBottom: 8 },
   selectedOption: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   optionText: { color: Colors.text, fontSize: 14 },
   selectedOptionText: { color: Colors.white, fontWeight: 'bold' },
   optionsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   infoText: { color: Colors.textSecondary, marginBottom: 8 },
-  bookBtn: { backgroundColor: Colors.primary, padding: 15, borderRadius: 10, alignItems: 'center', marginTop: 20 },
+  bookBtn: { backgroundColor: Colors.primary, padding: 15, minHeight: 52, justifyContent: 'center', borderRadius: 10, alignItems: 'center', marginTop: 20 },
   disabledBtn: { opacity: 0.5 },
   bookBtnText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
 });

@@ -5,6 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View, Alert, BackHandler } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
 import '@/constants/GlobalStyles'; // Import global styles to make Tinos font available
 import QueryProvider from '@/providers/QueryProvider';
@@ -82,21 +83,28 @@ export default function RootLayout() {
 
   if (!isReady || !isSecurityCheckPassed) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff' }}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-      </View>
+      <SafeAreaProvider>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff', padding: 24 }}>
+          <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Loading Calm Space" />
+        </View>
+      </SafeAreaProvider>
     );
   }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AuthProvider>
-      <QueryProvider>
-        <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />
-        <StatusBar style="auto" />
-        <Toast config={toastConfig}/>
-      </QueryProvider>
-      </AuthProvider>
+      {/* Safe-area insets for every screen/modal. Existing react-native
+          SafeAreaView screens do not consume this context, so their
+          layout is unchanged. */}
+      <SafeAreaProvider>
+        <AuthProvider>
+          <QueryProvider>
+            <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />
+            <StatusBar style="auto" />
+            <Toast config={toastConfig}/>
+          </QueryProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 

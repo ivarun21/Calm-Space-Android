@@ -28,9 +28,9 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
   return (
     <View style={[styles.card, { borderLeftColor: getStatusColor(user.request_status) }]}>
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.userName}>{user.name}</Text>
-          <Text style={styles.userId}>User ID: {user.id}</Text>
+        <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+          <Text style={styles.userName} numberOfLines={2}>{user.name}</Text>
+          <Text style={styles.userId} numberOfLines={1}>User ID: {user.id}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <View style={[styles.badge, { backgroundColor: getTypeColor(user.type) }]}>
@@ -47,11 +47,11 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
         <View style={styles.row}>
           <View style={styles.col}>
             <Text style={styles.label}>REGISTRATION NUMBER</Text>
-            <Text style={styles.value}>{user.reg_no || 'N/A'}</Text>
+            <Text style={styles.value} numberOfLines={2}>{user.reg_no || 'N/A'}</Text>
           </View>
           <View style={styles.col}>
             <Text style={styles.label}>PHONE NUMBER</Text>
-            <Text style={styles.value}>{user.phone || 'N/A'}</Text>
+            <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>{user.phone || 'N/A'}</Text>
           </View>
         </View>
 
@@ -61,11 +61,11 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
             <View style={styles.row}>
               <View style={styles.col}>
                 <Text style={styles.label}>EMAIL ADDRESS</Text>
-                <Text style={styles.value}>{user.email}</Text>
+                <Text style={styles.value} numberOfLines={2}>{user.email || 'N/A'}</Text>
               </View>
               <View style={styles.col}>
                 <Text style={styles.label}>COURSE/PROGRAM</Text>
-                <Text style={styles.value}>{user.course}</Text>
+                <Text style={styles.value} numberOfLines={2}>{user.course || 'N/A'}</Text>
               </View>
             </View>
           </View>
@@ -74,6 +74,8 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
         <TouchableOpacity
           style={styles.changeTypeButton}
           onPress={() => onChangeTypePress(user)}
+          accessibilityRole="button"
+          accessibilityLabel={`Change user type for ${user.name}, currently ${user.type}`}
         >
           <Text style={styles.changeTypeText}>🔄 Change User Type</Text>
           <View style={styles.currentTypeBadge}>
@@ -152,6 +154,7 @@ const styles = StyleSheet.create({
   },
   col: {
     flex: 1,
+    minWidth: 0,
     marginRight: 8,
   },
   label: {
@@ -166,6 +169,9 @@ const styles = StyleSheet.create({
   },
   changeTypeButton: {
     backgroundColor: '#9b59b6',
+    minHeight: 48,
+    flexWrap: 'wrap',
+    rowGap: 6,
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 10,
@@ -179,6 +185,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
     marginRight: 8,
+    flexShrink: 1,
   },
   currentTypeBadge: {
     backgroundColor: 'rgba(255,255,255,0.2)',

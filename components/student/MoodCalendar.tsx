@@ -56,18 +56,38 @@ export const MoodCalendar = ({
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
 
-  return (
-    <View style={{ alignItems: 'center', backgroundColor: Colors.backgroundLight, borderRadius: 20, margin: 10, paddingVertical: 20, borderWidth: 1, borderColor: Colors.border }}>
-      <Text style={{ color: Colors.text, fontSize: 32, fontWeight: 'bold', marginBottom: 10 }}>Mood Calendar</Text>
+  // Month navigation must roll the year over (Dec -> Jan is next year).
+  const goToPreviousMonth = () => {
+    if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear(prev => prev - 1); }
+    else setCurrentMonth(prev => prev - 1);
+  };
+  const goToNextMonth = () => {
+    if (currentMonth === 11) { setCurrentMonth(0); setCurrentYear(prev => prev + 1); }
+    else setCurrentMonth(prev => prev + 1);
+  };
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 15 }}>
-        <TouchableOpacity onPress={() => setCurrentMonth(prev => prev === 0 ? 11 : prev - 1)} style={{ padding: 10 }}>
+  return (
+    <View style={{ alignItems: 'center', backgroundColor: Colors.backgroundLight, borderRadius: 20, margin: 10, paddingVertical: 20, paddingHorizontal: 8, borderWidth: 1, borderColor: Colors.border, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+      <Text style={{ color: Colors.text, fontSize: 32, fontWeight: 'bold', marginBottom: 10, maxWidth: '100%' }} numberOfLines={1} adjustsFontSizeToFit>Mood Calendar</Text>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 15, width: '100%', justifyContent: 'center' }}>
+        <TouchableOpacity
+          onPress={goToPreviousMonth}
+          style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Previous month"
+        >
           <Text style={{ fontSize: 24 }}>‹</Text>
         </TouchableOpacity>
-        <Text style={{ fontSize: 20, fontWeight: '600', minWidth: 150, textAlign: 'center' }}>
+        <Text style={{ fontSize: 20, fontWeight: '600', flex: 1, maxWidth: 220, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           {monthNames[currentMonth]} {currentYear}
         </Text>
-        <TouchableOpacity onPress={() => setCurrentMonth(prev => prev === 11 ? 0 : prev + 1)} style={{ padding: 10 }}>
+        <TouchableOpacity
+          onPress={goToNextMonth}
+          style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Next month"
+        >
           <Text style={{ fontSize: 24 }}>›</Text>
         </TouchableOpacity>
       </View>
@@ -79,12 +99,17 @@ export const MoodCalendar = ({
             <TouchableOpacity
               key={index}
               style={{
-                width: 45, height: 55, alignItems: 'center', justifyContent: 'center', margin: 4,
+                // 7 columns that shrink on narrow screens instead of overflowing.
+                width: '12.2%', minHeight: 55, alignItems: 'center', justifyContent: 'center', margin: '0.55%',
                 backgroundColor: isToday ? Colors.accent + '30' : Colors.white,
                 borderRadius: 12, borderWidth: 1, borderColor: isToday ? Colors.primary : Colors.border
               }}
               onPress={() => day && handleCalendarPress(day)}
               disabled={!day}
+              accessible={!!day}
+              accessibilityRole={day ? 'button' : undefined}
+              accessibilityLabel={day ? `${day} ${monthNames[currentMonth]} ${currentYear}${getMoodForDate(day) ? `, mood ${getMoodForDate(day)}` : ', no mood recorded'}${isToday ? ', today' : ''}` : undefined}
+              accessibilityState={{ selected: !!isToday }}
             >
               {day && (
                 <>

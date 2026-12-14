@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +24,14 @@ export const PermissionRationaleModal: React.FC<PermissionRationaleModalProps> =
   buttonText = "I Understand",
 }) => {
   const reducedMotion = useReducedMotion();
+  // A double-tap must not fire the permission request twice.
+  const confirmingRef = useRef(false);
+  useEffect(() => { if (isVisible) confirmingRef.current = false; }, [isVisible]);
+  const handleConfirm = () => {
+    if (confirmingRef.current) return;
+    confirmingRef.current = true;
+    onConfirm();
+  };
 
   return (
     <Modal
@@ -35,13 +43,13 @@ export const PermissionRationaleModal: React.FC<PermissionRationaleModalProps> =
       <View style={styles.overlay}>
         <View style={styles.modalContainer}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <View style={styles.iconContainer}>
+            <View style={styles.iconContainer} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Ionicons name={iconName} size={48} color={Colors.primary} />
             </View>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.description}>{description}</Text>
             
-            <TouchableOpacity style={styles.confirmButton} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={buttonText}>
+            <TouchableOpacity style={styles.confirmButton} onPress={handleConfirm} accessibilityRole="button" accessibilityLabel={buttonText}>
               <Text style={styles.confirmButtonText}>{buttonText}</Text>
             </TouchableOpacity>
             
@@ -100,6 +108,8 @@ const styles = StyleSheet.create({
   },
   confirmButton: {
     width: '100%',
+    minHeight: 50,
+    justifyContent: 'center',
     backgroundColor: Colors.primary,
     paddingVertical: 14,
     borderRadius: 12,
@@ -110,9 +120,12 @@ const styles = StyleSheet.create({
     color: Colors.white,
     fontSize: 16,
     fontWeight: 'bold',
+    textAlign: 'center',
   },
   cancelButton: {
     width: '100%',
+    minHeight: 48,
+    justifyContent: 'center',
     paddingVertical: 14,
     alignItems: 'center',
   },

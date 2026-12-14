@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Modal, View, Text, TouchableOpacity, Image, StyleSheet, Pressable } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Modal, View, Text, TouchableOpacity, Image, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useRouter, type Href } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -14,6 +14,7 @@ export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalPro
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const navigationInProgress = useRef(false);
+  const [failedIcons, setFailedIcons] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (visible) navigationInProgress.current = false;
@@ -47,12 +48,18 @@ export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalPro
         />
         <View style={styles.container}>
           <View style={styles.header}>
-            <Text style={styles.title}>Self-help Toolkit</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <Text style={styles.title} numberOfLines={2}>Self-help Toolkit</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeButton}
+              accessibilityRole="button"
+              accessibilityLabel="Close self-help toolkit"
+            >
               <Text style={{ fontWeight: 'bold' }}>✕</Text>
             </TouchableOpacity>
           </View>
 
+          <ScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.grid}>
             {toolkitItems.map((item) => (
               <TouchableOpacity
@@ -62,11 +69,23 @@ export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalPro
                 accessibilityRole="button"
                 accessibilityLabel={item.name}
               >
-                <Image source={item.icon} style={styles.icon} />
-                <Text style={styles.itemText}>{item.name}</Text>
+                {!failedIcons.has(item.route) ? (
+                  <Image
+                    source={item.icon}
+                    style={styles.icon}
+                    accessible={false}
+                    onError={() => setFailedIcons(prev => new Set(prev).add(item.route))}
+                  />
+                ) : (
+                  <View style={[styles.icon, styles.iconFallback]} accessible={false}>
+                    <Text style={styles.iconFallbackText}>{item.name.charAt(0)}</Text>
+                  </View>
+                )}
+                <Text style={styles.itemText} numberOfLines={2}>{item.name}</Text>
               </TouchableOpacity>
             ))}
           </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -75,12 +94,14 @@ export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalPro
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.7)' },
-  container: { backgroundColor: Colors.background, borderRadius: 25, padding: 20, width: '90%', maxWidth: 400 },
+  container: { backgroundColor: Colors.background, borderRadius: 25, padding: 20, width: '90%', maxWidth: 400, maxHeight: '90%' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  title: { fontSize: 20, fontWeight: 'bold', color: Colors.text },
-  closeButton: { padding: 10, backgroundColor: Colors.white, borderRadius: 15, borderWidth: 1, borderColor: Colors.border },
+  title: { fontSize: 20, fontWeight: 'bold', color: Colors.text, flex: 1, minWidth: 0, marginRight: 10 },
+  closeButton: { padding: 10, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0, backgroundColor: Colors.white, borderRadius: 15, borderWidth: 1, borderColor: Colors.border },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  item: { width: '45%', height: 100, borderRadius: 20, justifyContent: 'center', alignItems: 'center', margin: 5, backgroundColor: Colors.white, borderWidth: 2, borderColor: Colors.primary },
+  item: { width: '45%', minHeight: 100, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 20, justifyContent: 'center', alignItems: 'center', margin: 5, backgroundColor: Colors.white, borderWidth: 2, borderColor: Colors.primary },
   icon: { width: 50, height: 50, marginBottom: 5, resizeMode: 'contain' },
-  itemText: { fontSize: 12, fontWeight: 'bold', color: Colors.primary }
+  itemText: { fontSize: 12, fontWeight: 'bold', color: Colors.primary, textAlign: 'center' },
+  iconFallback: { borderRadius: 25, backgroundColor: Colors.backgroundLight, alignItems: 'center', justifyContent: 'center' },
+  iconFallbackText: { fontSize: 22, fontWeight: 'bold', color: Colors.primary }
 });

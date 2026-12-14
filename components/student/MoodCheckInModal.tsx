@@ -42,11 +42,11 @@ export const MoodCheckInModal = ({
   };
 
   return (
-    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) onClose(); }}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay }}>
         <Pressable
           style={StyleSheet.absoluteFillObject}
-          onPress={onClose}
+          onPress={() => { if (!isSubmitting) onClose(); }}
           accessibilityRole="button"
           accessibilityLabel="Close mood check-in"
         />
@@ -75,7 +75,7 @@ export const MoodCheckInModal = ({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <Text style={{ fontSize: 28, marginBottom: 10, color: Colors.text, fontWeight: 'bold', textAlign: 'center' }}>
+            <Text style={{ fontSize: 28, marginBottom: 10, color: Colors.text, fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }} numberOfLines={2}>
               🌟 Mood Check-In
             </Text>
 
@@ -84,7 +84,7 @@ export const MoodCheckInModal = ({
                 <Text style={{ fontSize: 14, color: Colors.primary, textAlign: 'center', fontWeight: 'bold', marginBottom: 8 }}>
                   {currentPromptInfo.timeLabel}
                 </Text>
-                <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 5 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', marginBottom: 5 }}>
                   {[1, 2, 3, 4, 5, 6].map((num) => (
                     <View
                       key={num}
@@ -117,7 +117,7 @@ export const MoodCheckInModal = ({
               </View>
             )}
 
-            <Text style={{ fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 15 }}>
+            <Text style={{ fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 15 }} numberOfLines={3}>
               Hi {studentName}! How are you feeling right now?
             </Text>
 
@@ -128,6 +128,10 @@ export const MoodCheckInModal = ({
                   style={{
                     padding: 15,
                     margin: 8,
+                    minWidth: 84,
+                    minHeight: 84,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     borderRadius: 15,
                     backgroundColor: Colors.white,
                     borderWidth: 2,
@@ -145,7 +149,7 @@ export const MoodCheckInModal = ({
                   accessibilityLabel={`Select ${mood.label} mood`}
                 >
                   <Text style={{ fontSize: 40 }}>{mood.emoji}</Text>
-                  <Text style={{ fontSize: 12, textAlign: 'center', marginTop: 5, color: Colors.primary }}>
+                  <Text style={{ fontSize: 12, textAlign: 'center', marginTop: 5, color: Colors.primary }} numberOfLines={2}>
                     {mood.label}
                   </Text>
                 </TouchableOpacity>

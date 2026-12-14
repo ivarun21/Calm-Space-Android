@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { AdminUser } from '@/types/Admin';
 
 interface UserTypeModalProps {
@@ -26,11 +26,12 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
       visible={visible}
       transparent={true}
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={() => { if (!changingType) onClose(); }}
     >
       <View style={styles.overlay}>
         <View style={styles.container}>
-          <Text style={styles.title}>🔄 Change User Type</Text>
+          <ScrollView showsVerticalScrollIndicator={false}>
+          <Text style={styles.title} numberOfLines={2}>🔄 Change User Type</Text>
 
           <Text style={styles.subtitle}>
             Change type for: <Text style={styles.highlight}>{user.name}</Text>
@@ -48,6 +49,9 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
                 ]}
                 onPress={() => onTypeSelect(type)}
                 disabled={changingType || user.type === type}
+                accessibilityRole="button"
+                accessibilityLabel={user.type === type ? `${type}, current type` : `Change type to ${type}`}
+                accessibilityState={{ disabled: changingType || user.type === type, selected: user.type === type, busy: changingType }}
               >
                 <View style={styles.optionRow}>
                   <Text style={styles.optionEmoji}>
@@ -63,16 +67,23 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
           </View>
 
           {changingType && (
-            <Text style={styles.loadingText}>Updating user type...</Text>
+            <View style={styles.loadingRow}>
+              <ActivityIndicator color="#f39c12" accessibilityLabel="Updating user type" />
+              <Text style={styles.loadingText}>Updating user type...</Text>
+            </View>
           )}
 
           <TouchableOpacity
             style={styles.cancelBtn}
             onPress={onClose}
             disabled={changingType}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+            accessibilityState={{ disabled: changingType }}
           >
             <Text style={styles.cancelBtnText}>Cancel</Text>
           </TouchableOpacity>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -93,6 +104,7 @@ const styles = StyleSheet.create({
     padding: 24,
     width: '90%',
     maxWidth: 400,
+    maxHeight: '90%',
     elevation: 10,
     borderWidth: 2,
     borderColor: '#9b59b6',
@@ -123,6 +135,7 @@ const styles = StyleSheet.create({
   },
   optionBtn: {
     backgroundColor: '#333',
+    minHeight: 52,
     paddingVertical: 14,
     paddingHorizontal: 20,
     borderRadius: 12,
@@ -141,6 +154,8 @@ const styles = StyleSheet.create({
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
+    minWidth: 0,
   },
   optionEmoji: {
     fontSize: 20,
@@ -156,14 +171,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
   },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 16,
+  },
   loadingText: {
     color: '#f39c12',
     textAlign: 'center',
-    marginBottom: 16,
     fontSize: 14,
   },
   cancelBtn: {
     backgroundColor: '#e74c3c',
+    minHeight: 48,
+    justifyContent: 'center',
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 10,

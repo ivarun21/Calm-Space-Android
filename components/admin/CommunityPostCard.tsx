@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CommunityPost } from '@/types/Community';
@@ -16,18 +16,27 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
   onCommentsPress,
   onDeletePress
 }) => {
+  // Broken/expired media URLs fall back to a placeholder instead of a blank box.
+  const [failedMediaUri, setFailedMediaUri] = useState<string | null>(null);
+  const mediaFailed = !!post.media_url && failedMediaUri === post.media_url;
   return (
     <View style={styles.card}>
       <View style={styles.header}>
         <Image
-          source={profilePics[post.author_profile_pic || 0]}
+          source={profilePics[post.author_profile_pic ?? 0] ?? profilePics[0]}
           style={styles.avatar}
+          accessible={false}
         />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.username}>{post.author_username}</Text>
-          <Text style={styles.time}>{formatRelativeTime(post.created_at)}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.username} numberOfLines={1}>{post.author_username}</Text>
+          <Text style={styles.time} numberOfLines={1}>{formatRelativeTime(post.created_at)}</Text>
         </View>
-        <TouchableOpacity onPress={() => onDeletePress(post)} style={styles.deleteBtn}>
+        <TouchableOpacity
+          onPress={() => onDeletePress(post)}
+          style={styles.deleteBtn}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete post by ${post.author_username}`}
+        >
           <Ionicons name="trash-outline" size={20} color="#e74c3c" />
         </TouchableOpacity>
       </View>
@@ -38,12 +47,19 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
 
       {post.media_url && (
         <View style={styles.mediaContainer}>
-          {post.media_type === 'image' ? (
+          {post.media_type === 'image' && !mediaFailed ? (
             <Image
               source={{ uri: post.media_url }}
               style={styles.media}
               resizeMode="cover"
+              onError={() => setFailedMediaUri(post.media_url ?? null)}
+              accessibilityLabel="Post image"
             />
+          ) : post.media_type === 'image' ? (
+            <View style={styles.videoPlaceholder} accessibilityLabel="Post image could not be loaded">
+              <Ionicons name="image-outline" size={48} color="white" />
+              <Text style={styles.videoText}>Image unavailable</Text>
+            </View>
           ) : (
             <View style={styles.videoPlaceholder}>
               <Ionicons name="videocam" size={48} color="white" />
@@ -56,6 +72,8 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
       <TouchableOpacity
         style={styles.commentsBtn}
         onPress={() => onCommentsPress(post)}
+        accessibilityRole="button"
+        accessibilityLabel={`View comments on post by ${post.author_username}`}
       >
         <Ionicons name="chatbubble-outline" size={16} color="#FFB347" />
         <Text style={styles.commentsText}>Comments</Text>
@@ -94,6 +112,10 @@ const styles = StyleSheet.create({
     color: '#888',
   },
   deleteBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 8,
   },
   content: {
@@ -107,12 +129,14 @@ const styles = StyleSheet.create({
   },
   media: {
     width: '100%',
-    height: 200,
+    aspectRatio: 16 / 10,
+    maxHeight: 320,
     borderRadius: 10,
   },
   videoPlaceholder: {
     width: '100%',
-    height: 200,
+    aspectRatio: 16 / 10,
+    maxHeight: 320,
     backgroundColor: '#000',
     borderRadius: 10,
     alignItems: 'center',
@@ -126,7 +150,9 @@ const styles = StyleSheet.create({
   commentsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 8,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     backgroundColor: '#111',
     borderRadius: 8,
     alignSelf: 'flex-start',
