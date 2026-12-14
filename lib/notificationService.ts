@@ -67,9 +67,12 @@ export function registerForPushNotificationsAsync(userId: string): Promise<strin
   if (ongoing) return ongoing;
   const job = registerPushToken(userId);
   pendingRegistrations.set(userId, job);
-  void job.finally(() => {
+  const release = () => {
     if (pendingRegistrations.get(userId) === job) pendingRegistrations.delete(userId);
-  });
+  };
+  // Both branches settle the cleanup promise, even if the native module
+  // unexpectedly rejects. Do not create an unhandled rejected finally() chain.
+  void job.then(release, release);
   return job;
 }
 
