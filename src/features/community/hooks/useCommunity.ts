@@ -1,59 +1,106 @@
-import { useState, useCallback } from 'react';
+import { useRef } from 'react';
 import { Alert } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/AuthProvider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CommunityPost } from '@/types/Community';
+import {
+  isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostDelete,
+} from '@/lib/communitySafety';
 
-export const useCommunity = (userRegNo: string | undefined) => {
+/** Community feed for the signed-in expert. Must not expose stale account data.
+ * Database RLS remains responsible for reads and writes server-side. */
+export const useCommunity = (_userRegNo: string | undefined) => {
+  const { session } = useAuth();
+  const viewerId = session?.user.id ?? null;
+  const activeAccount = useRef(viewerId);
+  activeAccount.current = viewerId;
+  const deleting = useRef(new Set<string>());
   const queryClient = useQueryClient();
 
-  const { data: posts = [], isLoading: loadingPosts } = useQuery({
-    queryKey: ['community_posts'],
+  const verifiedViewer = async (expectedId: string) => {
+    const { data, error } = await supabase.auth.getUser();
+    return !error && isMatchingCommunityAccount(expectedId, data.user?.id) &&
+      activeAccount.current === expectedId;
+  };
+
+  const { data: posts = [], isLoading: loadingPosts } = useQuery<CommunityPost[]>({
+    queryKey: ['community_posts', viewerId],
+    enabled: Boolean(viewerId),
     queryFn: async () => {
-      // Use the SECURE VIEW to avoid PII leakage
+      if (!viewerId || !await verifiedViewer(viewerId)) {
+        throw new Error('Community login required');
+      }
       const { data, error } = await supabase
         .from('community_feed')
         .select('*')
         .order('created_at', { ascending: false });
 
+      let nextPosts: CommunityPost[];
       if (error) {
-        // Fallback for legacy support or if migration isn't applied yet
-        const { data: postsData, error: postsError } = await supabase
+        // Keep legacy database compatibility, but never return joined profile
+        // internals or the unrestricted community_post row to screen components.
+        const { data: legacy, error: legacyError } = await supabase
           .from('community_post')
-          .select('*, profiles(name, username, profile_picture_index, type)')
+          .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(name, username, profile_picture_index, type)')
           .order('created_at', { ascending: false });
-
-        if (postsError) throw postsError;
-
-        return (postsData || []).map(post => ({
-          ...post,
+        if (legacyError) throw new Error('Community posts unavailable');
+        nextPosts = (legacy ?? []).map(post => ({
+          id: post.id,
+          author_id: post.profile_id || post.user_id,
           author_name: post.profiles?.name || post.profiles?.username || 'User',
+          author_username: post.profiles?.username || post.profiles?.name || 'User',
           author_profile_pic: post.profiles?.profile_picture_index || 0,
           author_type: post.profiles?.type || 'STUDENT',
-          author_id: post.profile_id || post.user_id
+          content: post.content,
+          media_url: post.media_url,
+          media_type: post.media_type,
+          created_at: post.created_at,
         }));
+      } else {
+        nextPosts = (data ?? []) as CommunityPost[];
       }
-
-      return data || [];
+      if (!await verifiedViewer(viewerId)) {
+        throw new Error('Community account changed');
+      }
+      return nextPosts;
     },
     staleTime: 1000 * 60 * 5,
   });
 
-  const deletePost = async (postId: string) => {
-    try {
-      const { error } = await supabase.from('community_post').delete().eq('id', postId);
-      if (error) throw error;
-      queryClient.invalidateQueries({ queryKey: ['community_posts'] });
-      return true;
-    } catch (err) {
-      console.error('Error deleting post:', err);
-      Alert.alert('Error', 'Failed to delete post');
+  const deletePost = async (postId: string): Promise<boolean> => {
+    const viewer = viewerId;
+    const post = posts.find(item => item.id === postId);
+    if (!viewer || !postId || !isOwnedCommunityPost(post, viewer)) {
+      Alert.alert('Not permitted', 'You can only delete your own posts.');
       return false;
+    }
+    if (deleting.current.has(postId)) return false;
+    deleting.current.add(postId);
+    try {
+      if (!await verifiedViewer(viewer)) throw new Error('Account changed');
+      const { data, error } = await supabase
+        .from('community_post')
+        .delete()
+        .eq('id', postId)
+        .eq('profile_id', viewer)
+        .select('id')
+        .maybeSingle();
+      if (error || !isConfirmedCommunityPostDelete(data, postId)) {
+        throw new Error('Deletion not confirmed');
+      }
+      if (!await verifiedViewer(viewer)) return false;
+      await queryClient.invalidateQueries({ queryKey: ['community_posts', viewer] });
+      return true;
+    } catch {
+      if (activeAccount.current === viewer) {
+        Alert.alert('Deletion failed', 'The post could not be confirmed as deleted. Please try again.');
+      }
+      return false;
+    } finally {
+      deleting.current.delete(postId);
     }
   };
 
-  return {
-    posts,
-    loadingPosts,
-    deletePost
-  };
+  return { posts: viewerId ? posts : [], loadingPosts, deletePost };
 };
