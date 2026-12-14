@@ -1,224 +1,313 @@
-import { useState, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
-import { logger } from '@/lib/logger';
+import { useAuth } from '@/providers/AuthProvider';
+import { verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { CommunityPost, PostComment } from '@/types/Community';
 import { uploadMediaToSupabase } from '@/lib/utils';
-import { profilePics } from '@/constants/ProfilePhotos';
-import { Alert } from 'react-native';
+import {
+  isValidAdminCommunityPost,
+  isValidAdminCommunityComment,
+  isConfirmedCommunityWrite,
+  isConfirmedCommunityDelete,
+  isActiveAdminCommunityViewer,
+} from '@/lib/adminCommunitySafety';
 
-export const useAdminCommunity = () => {
+type PostMedia = { uri: string; type: 'image' | 'video' } | null;
+
+export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
+  const { session } = useAuth();
+  const accountId = session?.user.id ?? null;
+  const currentAccount = useRef<string | null>(accountId);
+  currentAccount.current = accountId;
+  const currentTab = useRef(activeTab);
+  currentTab.current = activeTab;
+
+  const mutationLocks = useRef(new Set<string>());
+  const selectedPostId = useRef<string | null>(null);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [postsOwner, setPostsOwner] = useState<string | null>(null);
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
   const [comments, setComments] = useState<PostComment[]>([]);
+  const [commentsOwner, setCommentsOwner] = useState<string | null>(null);
+  const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
   const [loadingComments, setLoadingComments] = useState(false);
 
+  const activeFor = (viewer: string | null): viewer is string =>
+    isActiveAdminCommunityViewer(viewer, currentAccount.current);
+
+  const verifyViewer = async (viewer: string | null) =>
+    activeFor(viewer) && await verifyActiveAdminAccount(viewer);
+
+  const lock = (key: string) => {
+    if (mutationLocks.current.has(key)) return false;
+    mutationLocks.current.add(key);
+    return true;
+  };
+  const unlock = (key: string) => { mutationLocks.current.delete(key); };
+
+  const clearComments = useCallback(() => {
+    selectedPostId.current = null;
+    setComments([]);
+    setCommentsOwner(null);
+    setCommentsPostId(null);
+  }, []);
+
   const fetchPosts = useCallback(async () => {
+    const viewer = accountId;
+    if (!viewer || currentTab.current !== 'BuddyConnect') return;
     setLoadingPosts(true);
     try {
-      // Use secure view
+      if (!await verifyViewer(viewer)) return;
       const { data, error } = await supabase
         .from('community_feed')
         .select('*')
         .order('created_at', { ascending: false });
 
+      let nextPosts: CommunityPost[];
       if (error) {
-        // Fallback for legacy support
-        const { data: postsData, error: postsError } = await supabase
+        // Legacy database fallback, still gated by the same admin identity.
+        const { data: legacy, error: legacyError } = await supabase
           .from('community_post')
           .select('*, profiles(name, username, profile_picture_index, type)')
           .order('created_at', { ascending: false });
-
-        if (postsError) throw postsError;
-
-        setPosts((postsData || []).map(post => ({
+        if (legacyError) throw new Error('Community posts unavailable');
+        nextPosts = (legacy || []).map(post => ({
           ...post,
           author_name: post.profiles?.name || post.profiles?.username || 'User',
+          author_username: post.profiles?.username || post.profiles?.name || 'User',
           author_profile_pic: post.profiles?.profile_picture_index || 0,
           author_type: post.profiles?.type || 'STUDENT',
-          author_id: post.profile_id || post.user_id
-        })));
-        return;
+          author_id: post.profile_id || post.user_id,
+        }));
+      } else {
+        nextPosts = data || [];
       }
 
-      setPosts(data || []);
-    } catch (error) {
-      logger.error('Error fetching posts', error);
-    } finally {
-      setLoadingPosts(false);
-    }
-  }, []);
-
-  const createPost = async (text: string, media: { uri: string; type: 'image' | 'video' } | null, adminId: string) => {
-    if (!text.trim() && !media) return false;
-
-    setIsPosting(true);
-    try {
-      let mediaUrl = null;
-      if (media) {
-        mediaUrl = await uploadMediaToSupabase(media.uri, media.type);
+      if (!activeFor(viewer) || currentTab.current !== 'BuddyConnect' ||
+          !await verifyViewer(viewer)) return;
+      setPosts(nextPosts);
+      setPostsOwner(viewer);
+    } catch {
+      if (activeFor(viewer)) {
+        setPosts([]);
+        setPostsOwner(null);
       }
-
-      const { error } = await supabase
-        .from('community_post')
-        .insert([{
-          profile_id: adminId,
-          content: text.trim(),
-          media_url: mediaUrl,
-          media_type: media?.type || null,
-          created_at: new Date().toISOString(),
-        }]);
-
-      if (error) throw error;
-      await fetchPosts();
-      return true;
-    } catch (error) {
-      logger.error('Error creating post', error);
-      return false;
     } finally {
-      setIsPosting(false);
+      if (activeFor(viewer)) setLoadingPosts(false);
     }
-  };
+  }, [accountId]);
 
-  const deletePost = async (postId: string) => {
-    try {
-      const { error } = await supabase
-        .from('community_post')
-        .delete()
-        .eq('id', postId);
-
-      if (error) throw error;
-      setPosts(prev => prev.filter(p => p.id !== postId));
-      return true;
-    } catch (error) {
-      logger.error('Error deleting post', error);
-      return false;
-    }
-  };
-
-  const updatePost = async (postId: string, text: string, media: { uri: string; type: 'image' | 'video' } | null, existingMediaUrl: string | null) => {
-    setIsPosting(true);
-    try {
-      let mediaUrl = existingMediaUrl;
-      let mediaType = media?.type || null;
-
-      if (media && media.uri !== existingMediaUrl) {
-        mediaUrl = await uploadMediaToSupabase(media.uri, media.type);
-      } else if (!media) {
-        mediaUrl = null;
-        mediaType = null;
-      }
-
-      const { error } = await supabase
-        .from('community_post')
-        .update({
-          content: text.trim(),
-          media_url: mediaUrl,
-          media_type: mediaType,
-        })
-        .eq('id', postId);
-
-      if (error) throw error;
-      await fetchPosts();
-      return true;
-    } catch (error) {
-      logger.error('Error updating post', error);
-      return false;
-    } finally {
-      setIsPosting(false);
-    }
-  };
-
-  const fetchComments = async (postId: string) => {
+  const fetchComments = useCallback(async (postId: string) => {
+    const viewer = accountId;
+    selectedPostId.current = postId;
+    setComments([]);
+    setCommentsOwner(null);
+    setCommentsPostId(null);
+    if (!viewer || !postId) return;
     setLoadingComments(true);
     try {
-      // Use secure view
+      if (!await verifyViewer(viewer)) return;
       const { data, error } = await supabase
         .from('community_comments')
         .select('*')
         .eq('post_id', postId)
         .order('created_at', { ascending: true });
 
+      let nextComments: PostComment[];
       if (error) {
-        // Fallback
-        const { data: fbData, error: fbError } = await supabase
+        const { data: legacy, error: legacyError } = await supabase
           .from('post_comment')
           .select('*, profiles(name, username, profile_picture_index, type)')
           .eq('post_id', postId)
           .order('created_at', { ascending: true });
-
-        if (fbError) throw fbError;
-
-        setComments((fbData || []).map(c => ({
-          ...c,
-          author_name: c.profiles?.name || c.profiles?.username || 'User',
-          author_profile_pic: c.profiles?.profile_picture_index || 0,
-          author_type: c.profiles?.type || 'STUDENT',
-          isExpert: c.profiles?.type === 'EXPERT',
-          author_id: c.profile_id || c.user_id
-        })));
-        return;
+        if (legacyError) throw new Error('Community comments unavailable');
+        nextComments = (legacy || []).map(comment => ({
+          ...comment,
+          author_name: comment.profiles?.name || comment.profiles?.username || 'User',
+          author_username: comment.profiles?.username || comment.profiles?.name || 'User',
+          author_profile_pic: comment.profiles?.profile_picture_index || 0,
+          author_type: comment.profiles?.type || 'STUDENT',
+          isExpert: comment.profiles?.type === 'EXPERT',
+          author_id: comment.profile_id || comment.user_id,
+        }));
+      } else {
+        nextComments = (data || []).map(comment => ({
+          ...comment,
+          isExpert: comment.author_type === 'EXPERT',
+        }));
       }
-
-      setComments((data || []).map(c => ({
-        ...c,
-        isExpert: c.author_type === 'EXPERT'
-      })));
-    } catch (error) {
-      logger.error('Error fetching comments', error);
+      if (!activeFor(viewer) || selectedPostId.current !== postId ||
+          !await verifyViewer(viewer)) return;
+      setComments(nextComments);
+      setCommentsOwner(viewer);
+      setCommentsPostId(postId);
+    } catch {
+      if (activeFor(viewer) && selectedPostId.current === postId) {
+        setComments([]);
+        setCommentsOwner(null);
+      }
     } finally {
-      setLoadingComments(false);
+      if (activeFor(viewer) && selectedPostId.current === postId) setLoadingComments(false);
     }
-  };
+  }, [accountId]);
 
-  const addComment = async (postId: string, text: string, adminId: string) => {
+  const createPost = async (text: string, media: PostMedia, adminId: string): Promise<boolean> => {
+    const viewer = accountId;
+    if (!isActiveAdminCommunityViewer(adminId, viewer) ||
+        !isValidAdminCommunityPost(text, Boolean(media))) return false;
+    const key = 'post:create';
+    if (!lock(key)) return false;
+    setIsPosting(true);
     try {
-      const { error } = await supabase
-        .from('post_comment')
-        .insert([{
-          post_id: postId,
-          profile_id: adminId,
-          content: text.trim(),
-          created_at: new Date().toISOString()
-        }]);
-
-      if (error) throw error;
-      await fetchComments(postId);
-      return true;
-    } catch (error) {
-      logger.error('Error adding comment', error);
+      if (!await verifyViewer(viewer)) return false;
+      const mediaUrl = media ? await uploadMediaToSupabase(media.uri, media.type) : null;
+      if (!await verifyViewer(viewer)) return false;
+      const { data, error } = await supabase.from('community_post').insert([{
+        profile_id: viewer,
+        content: text.trim(),
+        media_url: mediaUrl,
+        media_type: media?.type || null,
+        created_at: new Date().toISOString(),
+      }]).select('id').maybeSingle();
+      if (error || !isConfirmedCommunityWrite(data)) return false;
+      if (activeFor(viewer)) {
+        void fetchPosts();
+        return true;
+      }
       return false;
+    } catch {
+      return false;
+    } finally {
+      unlock(key);
+      if (activeFor(viewer)) setIsPosting(false);
     }
   };
 
-  const deleteComment = async (commentId: string, postId: string) => {
+  const deletePost = async (postId: string): Promise<boolean> => {
+    const viewer = accountId;
+    if (!viewer || !postId) return false;
+    const key = 'post:delete:' + postId;
+    if (!lock(key)) return false;
     try {
-      const { error } = await supabase
-        .from('post_comment')
-        .delete()
-        .eq('id', commentId);
-
-      if (error) throw error;
-      await fetchComments(postId);
+      if (!await verifyViewer(viewer)) return false;
+      const { data, error } = await supabase.from('community_post')
+        .delete().eq('id', postId).select('id').maybeSingle();
+      if (error || !isConfirmedCommunityDelete(data, postId) || !activeFor(viewer)) return false;
+      setPosts(prev => prev.filter(post => post.id !== postId));
       return true;
-    } catch (error) {
-      logger.error('Error deleting comment', error);
+    } catch {
       return false;
+    } finally {
+      unlock(key);
     }
   };
+
+  const updatePost = async (
+    postId: string, text: string, media: PostMedia, existingMediaUrl: string | null,
+  ): Promise<boolean> => {
+    const viewer = accountId;
+    if (!viewer || !postId || !isValidAdminCommunityPost(text, Boolean(media))) return false;
+    const key = 'post:update:' + postId;
+    if (!lock(key)) return false;
+    setIsPosting(true);
+    try {
+      if (!await verifyViewer(viewer)) return false;
+      let mediaUrl = existingMediaUrl;
+      let mediaType: 'image' | 'video' | null = media?.type ?? null;
+      if (media && media.uri !== existingMediaUrl) {
+        mediaUrl = await uploadMediaToSupabase(media.uri, media.type);
+      } else if (!media) {
+        mediaUrl = null;
+        mediaType = null;
+      }
+      if (!await verifyViewer(viewer)) return false;
+      const { data, error } = await supabase.from('community_post').update({
+        content: text.trim(),
+        media_url: mediaUrl,
+        media_type: mediaType,
+      }).eq('id', postId).select('id').maybeSingle();
+      if (error || !isConfirmedCommunityWrite(data)) return false;
+      if (!activeFor(viewer)) return false;
+      void fetchPosts();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      unlock(key);
+      if (activeFor(viewer)) setIsPosting(false);
+    }
+  };
+
+  const addComment = async (postId: string, text: string, adminId: string): Promise<boolean> => {
+    const viewer = accountId;
+    if (!postId || !isActiveAdminCommunityViewer(adminId, viewer) ||
+        !isValidAdminCommunityComment(text)) return false;
+    const key = 'comment:add:' + postId;
+    if (!lock(key)) return false;
+    try {
+      if (!await verifyViewer(viewer)) return false;
+      const { data, error } = await supabase.from('post_comment').insert([{
+        post_id: postId,
+        profile_id: viewer,
+        content: text.trim(),
+        created_at: new Date().toISOString(),
+      }]).select('id, post_id').maybeSingle();
+      if (error || !isConfirmedCommunityWrite(data, postId) || !activeFor(viewer)) return false;
+      if (selectedPostId.current === postId) void fetchComments(postId);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      unlock(key);
+    }
+  };
+
+  const deleteComment = async (commentId: string, postId: string): Promise<boolean> => {
+    const viewer = accountId;
+    if (!viewer || !commentId || !postId) return false;
+    const key = 'comment:delete:' + commentId;
+    if (!lock(key)) return false;
+    try {
+      if (!await verifyViewer(viewer)) return false;
+      const { data, error } = await supabase.from('post_comment')
+        .delete().eq('id', commentId).eq('post_id', postId)
+        .select('id').maybeSingle();
+      if (error || !isConfirmedCommunityDelete(data, commentId) || !activeFor(viewer)) return false;
+      if (selectedPostId.current === postId) void fetchComments(postId);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      unlock(key);
+    }
+  };
+
+  useEffect(() => {
+    setPosts([]);
+    setPostsOwner(null);
+    clearComments();
+    setLoadingComments(false);
+    if (activeTab === 'BuddyConnect' && accountId) {
+      void fetchPosts();
+    } else {
+      setLoadingPosts(false);
+    }
+  }, [activeTab, accountId, clearComments, fetchPosts]);
 
   return {
-    posts,
+    posts: postsOwner === accountId && activeTab === 'BuddyConnect' ? posts : [],
     loadingPosts,
     isPosting,
-    comments,
+    comments: commentsOwner === accountId && commentsPostId === selectedPostId.current ? comments : [],
     loadingComments,
     fetchPosts,
     createPost,
     deletePost,
     updatePost,
     fetchComments,
+    clearComments,
     addComment,
-    deleteComment
+    deleteComment,
   };
 };

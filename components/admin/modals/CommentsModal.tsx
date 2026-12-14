@@ -75,6 +75,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               placeholderTextColor="#666"
               value={newComment}
               onChangeText={onNewCommentChange}
+              maxLength={2000}
               multiline
             />
             <TouchableOpacity

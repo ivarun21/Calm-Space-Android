@@ -48,6 +48,8 @@ export const PostModal: React.FC<PostModalProps> = ({
             multiline
             value={postText}
             onChangeText={onPostTextChange}
+            maxLength={5000}
+            editable={!isPosting}
           />
 
           {selectedMedia && (
@@ -61,6 +63,7 @@ export const PostModal: React.FC<PostModalProps> = ({
               <TouchableOpacity
                 style={styles.removeMediaBtn}
                 onPress={onRemoveMedia}
+                disabled={isPosting}
               >
                 <Ionicons name="close" size={20} color="#e74c3c" />
               </TouchableOpacity>
@@ -70,6 +73,7 @@ export const PostModal: React.FC<PostModalProps> = ({
           <TouchableOpacity
             style={styles.pickMediaBtn}
             onPress={onPickMedia}
+            disabled={isPosting}
           >
             <Ionicons name="images" size={24} color="#FFB347" />
             <Text style={styles.pickMediaText}>
@@ -81,6 +85,7 @@ export const PostModal: React.FC<PostModalProps> = ({
             <TouchableOpacity
               style={styles.cancelBtn}
               onPress={onClose}
+              disabled={isPosting}
             >
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>

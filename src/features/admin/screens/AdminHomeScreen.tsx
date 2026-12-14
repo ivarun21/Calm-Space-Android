@@ -30,8 +30,8 @@ export default function AdminHome() {
   const { users, loadingUsers, stats, changingType, handleChangeUserType } = useAdminUsers(activeTab);
   const {
     posts, loadingPosts, isPosting, comments,
-    fetchPosts, createPost, deletePost, updatePost, fetchComments, addComment, deleteComment
-  } = useAdminCommunity();
+    fetchPosts, createPost, deletePost, updatePost, fetchComments, clearComments, addComment, deleteComment
+  } = useAdminCommunity(activeTab);
 
   // Modal States
   const [userTypeModalVisible, setUserTypeModalVisible] = useState(false);
@@ -57,7 +57,7 @@ export default function AdminHome() {
   };
 
   const handleCreatePost = async () => {
-    if (!session?.user?.id) return;
+    if (!hasAdminAccess || !session?.user?.id || isPosting) return;
     const success = await createPost(postText, selectedMedia, session.user.id);
     if (success) {
       setPostModalVisible(false);
@@ -70,14 +70,44 @@ export default function AdminHome() {
   const handleDeletePost = (post: CommunityPost) => {
     Alert.alert('Delete Post', 'Are you sure?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deletePost(post.id) }
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        if (!await deletePost(post.id)) {
+          Alert.alert('Deletion not confirmed', 'Could not delete this post. Please refresh and retry.');
+        }
+      } }
     ]);
   };
 
   const handleOpenComments = (post: CommunityPost) => {
+    if (!hasAdminAccess) return;
     setSelectedPost(post);
+    setNewComment('');
     setCommentsModalVisible(true);
-    fetchComments(post.id);
+    void fetchComments(post.id);
+  };
+
+  const handleAddComment = async () => {
+    if (!hasAdminAccess || !selectedPost || !session?.user.id) return;
+    const commentText = newComment;
+    const saved = await addComment(selectedPost.id, commentText, session.user.id);
+    if (saved) {
+      setNewComment(current => current === commentText ? '' : current);
+    } else {
+      Alert.alert('Comment not saved', 'Please try again. Your draft is still available.');
+    }
+  };
+
+  const handleDeleteComment = (commentId: string) => {
+    if (!selectedPost || !hasAdminAccess) return;
+    const postId = selectedPost.id;
+    Alert.alert('Delete Comment', 'Are you sure?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        if (!await deleteComment(commentId, postId)) {
+          Alert.alert('Deletion not confirmed', 'Could not delete the comment. Please try again.');
+        }
+      } },
+    ]);
   };
 
   const filteredUsers = users
@@ -206,14 +236,15 @@ export default function AdminHome() {
         post={selectedPost}
         comments={comments}
         newComment={newComment}
-        onClose={() => setCommentsModalVisible(false)}
-        onNewCommentChange={setNewComment}
-        onAddComment={() => {
-          if (session?.user?.id) {
-            addComment(selectedPost!.id, newComment, session.user.id).then(() => setNewComment(''));
-          }
+        onClose={() => {
+          setCommentsModalVisible(false);
+          setSelectedPost(null);
+          setNewComment('');
+          clearComments();
         }}
-        onDeleteComment={(id) => deleteComment(id, selectedPost!.id)}
+        onNewCommentChange={setNewComment}
+        onAddComment={() => { void handleAddComment(); }}
+        onDeleteComment={handleDeleteComment}
       />
     </SafeAreaView>
   );
