@@ -18,6 +18,8 @@ import {
   parseMessageNotificationTarget,
 } from '@/lib/notificationNavigation';
 import { logger } from '@/lib/logger';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { notificationsPrefKey } from '@/lib/accountSettings';
 
 interface HomeNotificationOptions {
   userId: string | null | undefined;
@@ -61,6 +63,8 @@ export function useHomeNotifications({
     };
 
     const init = async () => {
+      // Respect the in-app notifications toggle from Settings.
+      if (userId && (await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') return;
       const { status } = await checkPermissionStatus('notifications');
       if (!active) return;
       if (status === 'undetermined') {

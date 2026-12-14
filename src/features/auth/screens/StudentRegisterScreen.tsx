@@ -7,7 +7,8 @@ import Svg, { Path } from 'react-native-svg';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { FACULTY } from '@/constants/courses';
-import { checkUsernameExists, checkRegistrationNumberExists } from "@/api/Profile";
+import { checkPhoneExists, checkUsernameExists, checkRegistrationNumberExists } from "@/api/Profile";
+import { ageFromDob, MINIMUM_REGISTRATION_AGE } from "@/lib/accountSettings";
 import Toast from 'react-native-toast-message';
 import { Picker } from '@react-native-picker/picker';
 import { logger } from '@/lib/logger';
@@ -27,6 +28,8 @@ export default function StudentRegister() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [courseModalVisible, setCourseModalVisible] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
   // Set only when Supabase rate-limits us; a normal failed attempt
@@ -108,7 +111,9 @@ export default function StudentRegister() {
     phone,
     dob,
     email,
-    password
+    password,
+    confirmPassword,
+    consentAccepted
   }: {
     name: string;
     username: string;
@@ -118,6 +123,8 @@ export default function StudentRegister() {
     dob: string;
     email: string;
     password: string;
+    confirmPassword: string;
+    consentAccepted: boolean;
   }) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -153,6 +160,23 @@ export default function StudentRegister() {
     const passwordCheck = validateNewPassword(password);
     if (!passwordCheck.ok) {
       Alert.alert("Invalid Password", passwordCheck.error);
+      return false;
+    }
+    if (password !== confirmPassword) {
+      Alert.alert("Passwords do not match", "Please re-enter the same password in both fields.");
+      return false;
+    }
+    if (!consentAccepted) {
+      Alert.alert("Consent required", "Please accept the Terms of Service and Privacy Policy to register.");
+      return false;
+    }
+    const age = ageFromDob(dob);
+    if (age === null || age < MINIMUM_REGISTRATION_AGE) {
+      Alert.alert("Age requirement", `You must be at least ${MINIMUM_REGISTRATION_AGE} years old to register.`);
+      return false;
+    }
+    if (await checkPhoneExists(phone)) {
+      Alert.alert("Phone number taken", "This phone number is already registered. Try signing in instead.");
       return false;
     }
 
@@ -250,7 +274,9 @@ export default function StudentRegister() {
         phone,
         dob,
         email,
-        password
+        password,
+        confirmPassword,
+        consentAccepted
       });
       if (!isValidated) return;
 
@@ -544,6 +570,41 @@ export default function StudentRegister() {
                     <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#666" />
                   </TouchableOpacity>
                 </View>
+              </View>
+
+              {/* Confirm Password */}
+              <View style={styles.inputWrapper}>
+                <Text style={styles.label}>Confirm Password *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  placeholder="Re-enter your password"
+                  placeholderTextColor="#a8a8a8"
+                  secureTextEntry={!passwordVisible}
+                  maxLength={INPUT_LIMITS.newPassword}
+                  accessibilityLabel="Confirm password"
+                />
+              </View>
+
+              {/* Consent */}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 16 }}>
+                <TouchableOpacity
+                  onPress={() => setConsentAccepted((v) => !v)}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel="Accept Terms of Service and Privacy Policy"
+                  accessibilityState={{ checked: consentAccepted }}
+                  style={{ width: 28, height: 28, borderWidth: 2, borderColor: Colors.primary, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: consentAccepted ? Colors.primary : Colors.white }}
+                >
+                  {consentAccepted && <Ionicons name="checkmark" size={18} color="#fff" />}
+                </TouchableOpacity>
+                <Text style={{ flex: 1, color: '#444', lineHeight: 20 }}>
+                  I agree to the{' '}
+                  <Text style={{ color: Colors.primary, fontWeight: 'bold' }} onPress={() => router.push('/term')}>Terms of Service</Text>
+                  {' '}and{' '}
+                  <Text style={{ color: Colors.primary, fontWeight: 'bold' }} onPress={() => router.push('/settings/privacy')}>Privacy Policy</Text>
+                  .
+                </Text>
               </View>
 
               {/* Register Button */}

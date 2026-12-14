@@ -247,3 +247,44 @@ export const checkRegistrationNumberExists = async (regNo: string): Promise<bool
   }
 };
 
+
+/** Edit own phone/course with owner check and confirmed write. */
+export const useUpdateProfileDetails = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { id: string; phoneNumber: string; course: string }) => {
+      const { data: identity, error: identityError } = await supabase.auth.getUser();
+      if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
+        throw new Error('Cannot update another account');
+      }
+      const { data: updated, error } = await supabase
+        .from("profiles")
+        .update({ phone_number: Number(data.phoneNumber), course: data.course.trim() })
+        .eq("id", data.id)
+        .select()
+        .maybeSingle();
+      if (error || !updated || String(updated.phone_number) !== data.phoneNumber ||
+          updated.course !== data.course.trim()) {
+        throw new Error('Profile details could not be saved');
+      }
+      return updated;
+    },
+    onSuccess: async (_, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ['profile', variables.id] });
+    },
+  });
+};
+
+/** Phone duplicate check; best-effort until the RPC migration is applied. */
+export const checkPhoneExists = async (phone: string): Promise<boolean> => {
+  try {
+    if (!/^\d{10}$/.test(phone)) return true;
+    const { data, error } = await supabase.rpc('check_phone_exists', {
+      phone_to_check: Number(phone),
+    });
+    if (error) return false; // migration pending: do not block registration
+    return !!data;
+  } catch {
+    return false;
+  }
+};

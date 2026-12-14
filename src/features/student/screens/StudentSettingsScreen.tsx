@@ -10,6 +10,9 @@ import { supabase } from '@/lib/supabase';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
 import { handleLogout } from '@/api/OtherMethods';
+import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
+import { exportMyData } from '@/lib/dataExport';
 import { logger } from '@/lib/logger';
 import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
@@ -54,6 +57,7 @@ export default function StudentSetting() {
   const updateProfilePicture = useUpdateProfilePicture();
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
+  const [deleteGateVisible, setDeleteGateVisible] = useState(false);
 
   // Prefer the server photo; use only this authenticated user's local key.
   useEffect(() => {
@@ -125,17 +129,7 @@ export default function StudentSetting() {
   };
 
   // Handle Account Deletion logic (Compliance Requirement)
-  const handleDeleteAccount = () => {
-    if (deletionInFlight.current || !session?.user.id) return;
-    Alert.alert(
-      '⚠️ Delete Account & Data?',
-      'This requests permanent deletion of your account and associated data. This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Everything',
-          style: 'destructive',
-          onPress: async () => {
+  const performDeleteAccount = async () => {
             if (deletionInFlight.current || !session?.user.id) return;
             deletionInFlight.current = true;
             const deletedUserId = session.user.id;
@@ -180,10 +174,11 @@ export default function StudentSetting() {
                 : 'Your account and associated data have been deleted.',
               [{ text: 'OK', onPress: () => router.replace('/') }],
             );
-          }
-        }
-      ]
-    );
+  };
+
+  const handleDeleteAccount = () => {
+    if (deletionInFlight.current || !session?.user.id) return;
+    setDeleteGateVisible(true);
   };
 
   // Fade in animation for profile picture
@@ -313,6 +308,8 @@ export default function StudentSetting() {
           </View>
         </View>
 
+        <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
+
         {/* Privacy Policy Button */}
         <TouchableOpacity style={styles.logoutBtn} onPress={()=> router.push('/settings/privacy')}>
           <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} />
@@ -353,6 +350,13 @@ export default function StudentSetting() {
       </View>
       </ScrollView>
 
+            <DeleteAccountGate
+        visible={deleteGateVisible}
+        email={safeProfile?.email ?? session?.user.email}
+        onClose={() => setDeleteGateVisible(false)}
+        onExport={async () => { if (currentUserId) await exportMyData(currentUserId, safeProfile); }}
+        onConfirmed={() => { void performDeleteAccount(); }}
+      />
       {/* Profile Picture Selection Modal */}
       <Modal visible={choosePicModal} transparent animationType="fade" onRequestClose={() => setChoosePicModal(false)}>
         <View style={styles.modalOverlay}>

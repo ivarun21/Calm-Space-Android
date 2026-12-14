@@ -14,6 +14,9 @@ import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } fr
 import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
 import { chatClearKeysForUser } from '@/lib/chatClearStorage';
 import { handleLogout } from '@/api/OtherMethods';
+import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
+import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 
 
@@ -54,22 +57,13 @@ export default function ExpertSetting() {
   const updateProfilePicture = useUpdateProfilePicture();
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
+  const [deleteGateVisible, setDeleteGateVisible] = useState(false);
   const safeProfile = profile?.id === currentUserId ? profile : null;
   const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
     ? selectedProfilePic : 0;
 
   // Account deletion (Play compliance): same flow as student settings.
-  const handleDeleteAccount = () => {
-    if (deletionInFlight.current || !session?.user.id) return;
-    Alert.alert(
-      '⚠️ Delete Account & Data?',
-      'This requests permanent deletion of your account and associated data. This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Everything',
-          style: 'destructive',
-          onPress: async () => {
+  const performDeleteAccount = async () => {
             if (deletionInFlight.current || !session?.user.id) return;
             deletionInFlight.current = true;
             const deletedUserId = session.user.id;
@@ -111,10 +105,11 @@ export default function ExpertSetting() {
                 : 'Your account and associated data have been deleted.',
               [{ text: 'OK', onPress: () => router.replace('/') }],
             );
-          },
-        },
-      ]
-    );
+  };
+
+  const handleDeleteAccount = () => {
+    if (deletionInFlight.current || !session?.user.id) return;
+    setDeleteGateVisible(true);
   };
 
   // Never display or import an avatar stored under a previous account.
@@ -286,7 +281,9 @@ export default function ExpertSetting() {
             </View>
           </View>
 
-          {/* Privacy Policy Button */}
+          <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
+
+        {/* Privacy Policy Button */}
           <TouchableOpacity style={styles.logoutBtn} onPress={()=> {router.push('/settings/privacy')}}>
             <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} style={{marginRight: 8}} />
             <Text style={[styles.logoutText, {color: Colors.primary}]} numberOfLines={1}>Privacy Policy</Text>
@@ -328,6 +325,13 @@ export default function ExpertSetting() {
         </View>
       </ScrollView>
 
+            <DeleteAccountGate
+        visible={deleteGateVisible}
+        email={safeProfile?.email ?? session?.user.email}
+        onClose={() => setDeleteGateVisible(false)}
+        onExport={async () => { if (currentUserId) await exportMyData(currentUserId, safeProfile); }}
+        onConfirmed={() => { void performDeleteAccount(); }}
+      />
       {/* Profile Picture Selection Modal */}
       <Modal visible={choosePicModal} transparent animationType="fade" onRequestClose={() => setChoosePicModal(false)}>
         <View style={styles.modalOverlay}>
