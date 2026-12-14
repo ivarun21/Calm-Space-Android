@@ -11,6 +11,7 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { isConversationMessage } from '@/lib/chatConversationSafety';
+import { isConfirmedMessageInsert } from '@/lib/messageAccessSafety';
 
 
 
@@ -212,7 +213,8 @@ export default function Chat() {
   }, [tempAlias]);
 
   const handleSendMessage = useCallback(() => {
-    if (newMessage.trim() === '' || sendRequestInFlight.current) return;
+    if (newMessage.trim() === '' || sendRequestInFlight.current ||
+        !chatKey || displayedChatKey !== chatKey || profile?.id !== signedInUserId) return;
 
     // Validation checks
     if (!profile?.id) {
@@ -257,7 +259,7 @@ export default function Chat() {
         setIsSending(false);
       }
     });
-  }, [newMessage, profile, resolvedParticipantId]);
+  }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey]);
 
   // Memoized profile image getter
   const getProfileImageMemo = useMemo(() => {
@@ -453,89 +455,62 @@ export default function Chat() {
   };
 
   const sendMessage = async (messageText?: string, tempId?: string) => {
-    const textToSend = messageText || newMessage.trim();
-    if (textToSend === '') return;
-
-    // Validation checks
-    if (!profile?.id) {
-      console.error('No profile id');
-      Alert.alert('Error', 'User profile not loaded');
-      if (tempId) {
-        setChatMessages(prev => prev.filter(msg => msg.id !== tempId));
-      }
-      return;
-    }
-
-    if (!resolvedParticipantId) {
-      console.error('No resolvedParticipantId available');
-      Alert.alert('Error', 'Recipient information is missing');
-      if (tempId) {
-        setChatMessages(prev => prev.filter(msg => msg.id !== tempId));
-      }
-      return;
-    }
-
-    const messageData = {
-      sender_id: profile.id,
-      receiver_id: resolvedParticipantId,
-      sender_name: profile.name,
-      sender_type: 'STUDENT' as const,
-      message: textToSend,
-      created_at: new Date(),
-    };
-
-    // Log sanitized for production
-    console.log('Sending message to participant');
+    const text = messageText || newMessage.trim();
+    const owner = signedInUserId;
+    const contact = resolvedParticipantId;
+    const key = chatKey;
+    if (!text.trim() || !owner || !contact || !key || profile?.id !== owner ||
+        displayedChatKey !== key) return;
 
     try {
-      const { data, error } = await supabase
-        .from('messages')
+      const { data: identity, error: identityError } = await supabase.auth.getUser();
+      if (identityError || identity.user?.id !== owner || activeChatKeyRef.current !== key) {
+        throw new Error('Chat account changed');
+      }
+      const messageData = {
+        sender_id: owner,
+        receiver_id: contact,
+        sender_name: profile.name,
+        sender_type: 'STUDENT' as const,
+        message: text,
+        created_at: new Date().toISOString(),
+      };
+      const { data, error } = await supabase.from('messages')
         .insert([messageData])
         .select()
         .maybeSingle();
 
-      if (error) {
-        console.error('Error sending message:', error);
-        // Remove temp message and show error
-        if (tempId) {
-          setChatMessages(prev => prev.filter(msg => msg.id !== tempId));
+      if (error || !isConfirmedMessageInsert(data, messageData)) {
+        throw new Error('Saved message was not confirmed');
+      }
+      if (activeChatKeyRef.current !== key) return;
+      const { data: fresh, error: freshError } = await supabase.auth.getUser();
+      if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key) return;
+
+      // Push is best effort and is not proof of device delivery.
+      void notifyNewMessage(contact, owner, data.id);
+      setChatMessages(prev => {
+        if (prev.some(item => item.id === data.id)) {
+          return tempId ? prev.filter(item => item.id !== tempId) : prev;
         }
-        Alert.alert('Error', 'Failed to send message');
-        return;
-      }
-
-      // Send background push notification
-      if (data) {
-        notifyNewMessage(
-          resolvedParticipantId,
-          profile.id,
-          data.id
-        ).catch(err => console.error('Background notification failed:', err));
-      }
-
-      if (data && tempId) {
-        // Replace temp message with real message
-        setChatMessages(prev =>
-          prev.map(msg => msg.id === tempId ? data : msg)
-        );
-      } else if (data && !tempId) {
-        // Legacy path - add message normally
-        setChatMessages(prev => [...prev, data]);
+        const others = tempId ? prev.filter(item => item.id !== tempId) : prev;
+        return [...others, data];
+      });
+      if (!messageText) setNewMessage('');
+      if (!tempId) {
         setTimeout(() => {
-          flatListRef.current?.scrollToEnd({ animated: true });
+          if (activeChatKeyRef.current === key) {
+            flatListRef.current?.scrollToEnd({ animated: true });
+          }
         }, 100);
       }
-
-      if (!messageText) {
-        setNewMessage('');
+    } catch {
+      if (activeChatKeyRef.current === key) {
+        if (tempId) setChatMessages(prev => prev.filter(item => item.id !== tempId));
+        // If the user has not begun another draft, restore the failed message.
+        setNewMessage(current => current || text);
+        Alert.alert('Message not confirmed', 'Could not confirm the message was sent. Please retry.');
       }
-    } catch (error) {
-      console.error('Error sending message:', error);
-      // Remove temp message and show error
-      if (tempId) {
-        setChatMessages(prev => prev.filter(msg => msg.id !== tempId));
-      }
-      Alert.alert('Error', 'Failed to send message');
     }
   };
 
@@ -748,8 +723,9 @@ export default function Chat() {
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.messageInput}
-          value={newMessage}
+          value={chatKey ? newMessage : ''}
           onChangeText={setNewMessage}
+          editable={Boolean(chatKey) && displayedChatKey === chatKey}
           placeholder="Type a message..."
           placeholderTextColor="#666"
           multiline
@@ -763,7 +739,7 @@ export default function Chat() {
           style={[styles.sendButton, isSending && { opacity: 0.6 }]}
           activeOpacity={0.3}
           delayPressIn={0}
-          disabled={isSending || newMessage.trim() === ''}
+          disabled={isSending || !chatKey || displayedChatKey !== chatKey || newMessage.trim() === ''}
         >
           <Text style={styles.sendButtonText}>{isSending ? 'Sending...' : 'Send'}</Text>
         </TouchableOpacity>
