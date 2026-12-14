@@ -37,10 +37,11 @@ describe('community owner isolation and safe mutations', () => {
     expect(isConfirmedCommunityPostDelete(null,'p')).toBe(false);
   });
   it('never authorizes deleting external or another account media', () => {
+    const base = 'https://example.supabase.co';
     const url='https://example.supabase.co/storage/v1/object/public/media/community/a/picture.jpg';
-    expect(getOwnedCommunityMediaPath(url,'a')).toBe('community/a/picture.jpg');
-    expect(getOwnedCommunityMediaPath(url,'b')).toBe(null);
-    expect(getOwnedCommunityMediaPath('https://elsewhere.test/some/file.jpg','a')).toBe(null);
-    expect(getOwnedCommunityMediaPath('https://example.supabase.co/storage/v1/object/public/media/community/a/%2e%2e%2Fsecret.jpg','a')).toBe(null);
+    expect(getOwnedCommunityMediaPath(url,'a',base)).toBe('community/a/picture.jpg');
+    expect(getOwnedCommunityMediaPath(url,'b',base)).toBe(null);
+    expect(getOwnedCommunityMediaPath('https://elsewhere.test/storage/v1/object/public/media/community/a/picture.jpg','a',base)).toBe(null);
+    expect(getOwnedCommunityMediaPath('https://example.supabase.co/storage/v1/object/public/media/community/a/%2e%2e%2Fsecret.jpg','a',base)).toBe(null);
   });
 });

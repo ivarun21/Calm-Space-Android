@@ -291,7 +291,7 @@ export default function BuddyConnect() {
           }
           let mediaCleaned = true;
           if (post.media_url) {
-            const mediaPath = getOwnedCommunityMediaPath(post.media_url, owner);
+            const mediaPath = getOwnedCommunityMediaPath(post.media_url, owner, supabase.supabaseUrl);
             if (!mediaPath) {
               mediaCleaned = false;
             } else {

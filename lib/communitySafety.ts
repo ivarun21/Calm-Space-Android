@@ -53,11 +53,13 @@ export function isConfirmedCommunityPostDelete(
 export function getOwnedCommunityMediaPath(
   publicUrl: string,
   userId: string,
+  supabaseUrl: string,
 ): string | null {
   if (!userId || !/^[a-z0-9-]+$/i.test(userId)) return null;
   try {
     const parsed = new URL(publicUrl);
-    if (parsed.protocol !== 'https:') return null;
+    const expectedOrigin = new URL(supabaseUrl).origin;
+    if (parsed.protocol !== 'https:' || parsed.origin !== expectedOrigin) return null;
     const marker = '/storage/v1/object/public/media/community/' + userId + '/';
     if (!parsed.pathname.startsWith(marker)) return null;
     const basename = parsed.pathname.slice(marker.length);
