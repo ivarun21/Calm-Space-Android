@@ -138,12 +138,25 @@ export default function StudentSetting() {
           onPress: async () => {
             if (deletionInFlight.current || !session?.user.id) return;
             deletionInFlight.current = true;
+            const deletedUserId = session.user.id;
+            const legacyReg = profile?.id === deletedUserId && profile.registration_number != null
+              ? String(profile.registration_number) : null;
+
+            let signOutFailed = false;
             try {
               // Keep local drafts until the server confirms deletion.
-              await deleteAccount.mutateAsync(session.user.id);
-              const deletedUserId = session.user.id;
-              const legacyReg = profile?.id === deletedUserId && profile.registration_number != null
-                ? String(profile.registration_number) : null;
+              const result = await deleteAccount.mutateAsync(deletedUserId);
+              signOutFailed = result.signOutFailed;
+            } catch {
+              logger.error('Account deletion was not completed');
+              Alert.alert('Deletion failed', 'Your account could not be deleted. Please check your connection and try again.');
+              deletionInFlight.current = false;
+              return;
+            }
+
+            // Server deletion confirmed: remove every local trace of the
+            // account BEFORE reporting success.
+            try {
               const savedKeys = await AsyncStorage.getAllKeys();
               await AsyncStorage.multiRemove([
                 ...journalStorageKeys(deletedUserId),
@@ -152,13 +165,21 @@ export default function StudentSetting() {
                 ...chatClearKeysForUser(deletedUserId, savedKeys),
                 ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
                 ...accountDeletionExtraKeys(deletedUserId, savedKeys),
+                profilePhotoStorageKey(deletedUserId),
               ]);
-              await AsyncStorage.removeItem(profilePhotoStorageKey(deletedUserId));
-            } catch (error) {
-              logger.error('Account deletion/cleanup was not completed');
+            } catch {
+              logger.error('Local cleanup after account deletion was not completed');
             } finally {
               deletionInFlight.current = false;
             }
+
+            Alert.alert(
+              'Account deleted',
+              signOutFailed
+                ? 'Your account and associated data have been deleted. Local sign-out could not be confirmed; please restart the app.'
+                : 'Your account and associated data have been deleted.',
+              [{ text: 'OK', onPress: () => router.replace('/') }],
+            );
           }
         }
       ]
@@ -337,12 +358,13 @@ export default function StudentSetting() {
         <View style={styles.modalOverlay}>
           <View style={styles.choosePicModalContent}>
             <Text style={styles.modalTitle}>Choose Profile Photo</Text>
-            <View style={styles.picGridContainer}>
+            <ScrollView style={styles.picGridScroll} contentContainerStyle={styles.picGridContainer} showsVerticalScrollIndicator={false}>
               {Array.from({ length: Math.ceil(profilePics.length / 4) }).map((_, rowIdx) => (
                 <View key={rowIdx} style={styles.picGridRow}>
                   {profilePics.slice(rowIdx * 4, rowIdx * 4 + 4).map((pic, idx) => (
                     <Pressable
                       key={rowIdx * 4 + idx}
+                      style={styles.picPressable}
                       onPress={() => handleSelectProfilePic(rowIdx * 4 + idx)}
                       accessibilityRole="button"
                       accessibilityLabel={`Profile photo ${rowIdx * 4 + idx + 1}`}
@@ -356,7 +378,7 @@ export default function StudentSetting() {
                   ))}
                 </View>
               ))}
-            </View>
+            </ScrollView>
             <TouchableOpacity onPress={() => setChoosePicModal(false)} style={styles.closePicModalBtn}>
               <Text style={styles.closePicModalText}>Cancel</Text>
             </TouchableOpacity>
@@ -599,6 +621,10 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
+  picGridScroll: {
+    width: '100%',
+    flexShrink: 1,
+  },
   picGridContainer: {
     width: '100%',
     alignItems: 'center',
@@ -607,15 +633,23 @@ const styles = StyleSheet.create({
   picGridRow: {
     flexDirection: 'row',
     justifyContent: 'center',
+    width: '100%',
     marginBottom: 16,
   },
+  picPressable: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   picOption: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: '90%',
+    maxWidth: 58,
+    aspectRatio: 1,
+    borderRadius: 999,
     borderWidth: 2,
     borderColor: Colors.border,
-    marginHorizontal: 6,
+    marginHorizontal: 4,
     resizeMode: 'cover',
     shadowColor: Colors.shadow,
     shadowOffset: {

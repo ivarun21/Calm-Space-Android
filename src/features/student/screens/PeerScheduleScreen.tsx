@@ -7,6 +7,13 @@ import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  autoGenerateMarkerKey,
+  isBookedSlot,
+  shouldAutoGenerateMonth,
+  validateCustomSlot,
+} from '@/lib/peerScheduleSafety';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -99,6 +106,33 @@ export default function PeerSchedule() {
         return;
       }
 
+      // Auto-generate only the first time a month is seen empty. The
+      // marker (also set when slots are deleted) stops deleted default
+      // slots from resurrecting on every visit.
+      const markerKey = autoGenerateMarkerKey(
+        regNum, currentMonth.getFullYear(), currentMonth.getMonth());
+      let hasMarker = false;
+      try {
+        hasMarker = (await AsyncStorage.getItem(markerKey)) !== null;
+      } catch {
+        hasMarker = true; // Storage unreadable: do not resurrect anything.
+      }
+      if (!shouldAutoGenerateMonth({
+        hasMarker,
+        existingSlotCount: existingSlots?.length ?? 0,
+      })) {
+        if (!hasMarker) {
+          // Month already has slots: never top it up automatically.
+          try { await AsyncStorage.setItem(markerKey, 'seen'); } catch { /* best effort */ }
+        }
+        return;
+      }
+      try {
+        await AsyncStorage.setItem(markerKey, 'generated');
+      } catch {
+        return;
+      }
+
       // Create a Set of date+time combinations that already exist
       const existingSlotKeys = new Set(
         existingSlots?.map(slot => `${slot.date}_${slot.start_time}_${slot.end_time}`) || []
@@ -145,6 +179,8 @@ export default function PeerSchedule() {
 
         if (insertError) {
           logger.error('Error auto-generating peer slots:', insertError);
+          // Allow a retry next visit; nothing was generated.
+          try { await AsyncStorage.removeItem(markerKey); } catch { /* best effort */ }
         } else {
           logger.debug('✅ Successfully auto-generated peer monthly slots');
           await loadAllSchedules();
@@ -245,6 +281,20 @@ export default function PeerSchedule() {
     await loadSlotsForDate(date);
   };
 
+  // Deleting slots opts the month out of auto-generation for good.
+  const markAutoGenerateOptOut = async (date: Date) => {
+    if (!profile?.registration_number) return;
+    try {
+      await AsyncStorage.setItem(
+        autoGenerateMarkerKey(
+          profile.registration_number, date.getFullYear(), date.getMonth()),
+        'opted-out',
+      );
+    } catch {
+      // Best effort; the generated/seen marker normally already exists.
+    }
+  };
+
   const handleAddCustomSlot = async () => {
     if (!selectedDate || !profile) return;
 
@@ -258,21 +308,16 @@ export default function PeerSchedule() {
     const startTime = `${startHour.padStart(2, '0')}:${startMinute.padStart(2, '0')}:00`;
     const endTime = `${endHour.padStart(2, '0')}:${endMinute.padStart(2, '0')}:00`;
 
-    if (startTime >= endTime) {
-      Alert.alert('Error', 'End time must be after start time.');
-      return;
-    }
-
-    // Check for duplicate slots (including date)
+    // Overlap + past-time check against this date's existing slots.
     const dateString = formatDateToLocalString(selectedDate);
-    const isDuplicate = slots.some(slot => 
-      slot.date === dateString &&
-      slot.start_time === startTime && 
-      slot.end_time === endTime
-    );
-    
-    if (isDuplicate) {
-      Alert.alert('Duplicate Slot', 'This exact time slot already exists for this date.');
+    const validationError = validateCustomSlot({
+      date: dateString,
+      start_time: startTime,
+      end_time: endTime,
+      existingSlots: slots.filter(slot => slot.date === dateString),
+    });
+    if (validationError) {
+      Alert.alert('Invalid Slot', validationError);
       return;
     }
 
@@ -382,7 +427,16 @@ export default function PeerSchedule() {
     );
   };
 
-  const handleDeleteSlot = async (slotId: string) => {
+  const handleDeleteSlot = async (slot: TimeSlot) => {
+    if (!slot.id) return;
+    if (isBookedSlot(slot)) {
+      Alert.alert(
+        'Slot Booked',
+        'This slot is booked by a student and cannot be deleted. Reject or complete the session first.',
+      );
+      return;
+    }
+    const slotId = slot.id;
     Alert.alert(
       'Delete Slot',
       'Are you sure you want to delete this time slot?',
@@ -396,15 +450,25 @@ export default function PeerSchedule() {
             slotMutationInFlight.current = true;
             setLoading(true);
             try {
-              const { error } = await supabase
+              // Conditional delete: a slot booked in the meantime (race)
+              // must not be removed from under the student.
+              const { data: deleted, error } = await supabase
                 .from('student_schedule')
                 .delete()
-                .eq('id', slotId);
+                .eq('id', slotId)
+                .eq('is_available', true)
+                .select('id')
+                .maybeSingle();
 
-              if (error) {
+              if (error || !deleted) {
                 logger.error('Error deleting slot:', error);
-                Alert.alert('Error', 'Failed to delete slot.');
+                Alert.alert(
+                  'Slot Not Deleted',
+                  'This slot may have just been booked. Refresh and try again.',
+                );
+                if (selectedDate) await loadSlotsForDate(selectedDate);
               } else {
+                if (selectedDate) await markAutoGenerateOptOut(selectedDate);
                 Alert.alert('Success', 'Slot deleted successfully!');
                 if (selectedDate) {
                   await loadSlotsForDate(selectedDate);
@@ -426,10 +490,20 @@ export default function PeerSchedule() {
 
   const handleDeleteAllSlots = async () => {
     if (!selectedDate) return;
+    const bookedCount = slots.filter(isBookedSlot).length;
+    if (bookedCount > 0 && bookedCount === slots.length) {
+      Alert.alert(
+        'Slots Booked',
+        'All slots on this date are booked and cannot be deleted.',
+      );
+      return;
+    }
 
     Alert.alert(
       'Delete All Slots',
-      `Delete all time slots for ${selectedDate.toLocaleDateString()}?`,
+      bookedCount > 0
+        ? `Delete the available time slots for ${selectedDate.toLocaleDateString()}? ${bookedCount} booked slot(s) will be kept.`
+        : `Delete all time slots for ${selectedDate.toLocaleDateString()}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -441,18 +515,23 @@ export default function PeerSchedule() {
             setLoading(true);
             try {
               const dateString = formatDateToLocalString(selectedDate);
+              // Booked slots are never deleted, even in delete-all.
               const { error } = await supabase
                 .from('student_schedule')
                 .delete()
                 .eq('peer_registration_number', profile?.registration_number)
-                .eq('date', dateString);
+                .eq('date', dateString)
+                .eq('is_available', true);
 
               if (error) {
                 logger.error('Error deleting slots:', error);
                 Alert.alert('Error', 'Failed to delete slots.');
               } else {
-                Alert.alert('Success', 'All slots deleted successfully!');
-                setSlots([]);
+                await markAutoGenerateOptOut(selectedDate);
+                Alert.alert('Success', bookedCount > 0
+                  ? 'Available slots deleted. Booked slots were kept.'
+                  : 'All slots deleted successfully!');
+                await loadSlotsForDate(selectedDate);
                 await loadAllSchedules();
               }
             } catch (error) {
@@ -721,7 +800,7 @@ export default function PeerSchedule() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap on any date to view and manage time slots. Default slots (9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically.
+              Tap on any date to view and manage time slots. Default slots (9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically the first time a month is opened. Deleted slots stay deleted.
             </Text>
           </View>
         </View>
@@ -829,11 +908,13 @@ export default function PeerSchedule() {
                       </View>
                     </View>
                     <TouchableOpacity
-                      style={[styles.deleteSlotBtn, (loading || !slot.id) && { opacity: 0.4 }]}
-                      onPress={() => slot.id && handleDeleteSlot(slot.id)}
+                      style={[styles.deleteSlotBtn, (loading || !slot.id || isBookedSlot(slot)) && { opacity: 0.4 }]}
+                      onPress={() => handleDeleteSlot(slot)}
                       disabled={loading || !slot.id}
                       accessibilityRole="button"
-                      accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
+                      accessibilityLabel={isBookedSlot(slot)
+                        ? `Booked slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)} cannot be deleted`
+                        : `Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
                       accessibilityState={{ disabled: loading || !slot.id }}
                     >
                       <Ionicons name="trash-outline" size={22} color="#F44336" />

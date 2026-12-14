@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { starBreathingPhase } from '@/lib/toolkitLogic';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -18,6 +19,11 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
 
   React.useEffect(() => {
     if (!isActive) return;
+    // Restart from a known state on resume: the previous run may have
+    // been stopped mid-phase with the square partly/fully expanded.
+    scale.setValue(1);
+    setPhase('Inhale');
+    setCount(0);
     let isMounted = true;
     const phases = ['Inhale', 'Hold', 'Exhale', 'Hold'];
     let i = 0;
@@ -352,7 +358,8 @@ export default function ToolkitBreathing() {
   useEffect(() => {
     let isMounted = true;
     let currentPhaseIndex = 0;
-    let animationTimeout: ReturnType<typeof setTimeout>;
+    let starStepCount = 0;
+    let animationTimeout: ReturnType<typeof setTimeout> | undefined;
     let currentAnimation: Animated.CompositeAnimation | null = null;
 
     if (isRunning && activeExercise && isActive) {
@@ -419,7 +426,7 @@ export default function ToolkitBreathing() {
               if (animationTimeout) {
                 clearTimeout(animationTimeout);
               }
-              animationTimeout = setTimeout(animateBreathing, 200);
+              animateBreathing();
             }
           });
 
@@ -431,25 +438,25 @@ export default function ToolkitBreathing() {
           // 5-pointed star coordinates (5 peaks)
           // Starting from top, going clockwise
           const starPoints = [
-            { x: 0, y: -80, label: 'Inhale' },       // Top peak (Point 1)
-            { x: 76, y: -25, label: 'Exhale' },      // Right upper peak (Point 2)
-            { x: 47, y: 65, label: 'Inhale' },       // Right lower peak (Point 3)
-            { x: -47, y: 65, label: 'Exhale' },      // Left lower peak (Point 4)
-            { x: -76, y: -25, label: 'Inhale' },     // Left upper peak (Point 5)
+            { x: 0, y: -80 },       // Top peak (Point 1)
+            { x: 76, y: -25 },      // Right upper peak (Point 2)
+            { x: 47, y: 65 },       // Right lower peak (Point 3)
+            { x: -47, y: 65 },      // Left lower peak (Point 4)
+            { x: -76, y: -25 },     // Left upper peak (Point 5)
           ];
 
-          const currentStarPoint = starPoints[currentPhaseIndex % starPoints.length];
           const nextPointIndex = (currentPhaseIndex + 1) % starPoints.length;
           const targetPoint = starPoints[nextPointIndex];
 
-          // Set initial phase
-          setPhase(currentStarPoint.label);
+          // Phase alternates strictly by step: with 5 points, labelling
+          // points gave Inhale at both point 5 and point 1, i.e. two
+          // inhales in a row on the wrap.
+          setPhase(starBreathingPhase(starStepCount));
 
           // Start ball at first position if this is the first animation
-          if (currentPhaseIndex === 0) {
+          if (starStepCount === 0) {
             ballX.setValue(starPoints[0].x);
             ballY.setValue(starPoints[0].y);
-            setPhase(starPoints[0].label);
           }
 
           // Stop any ongoing animation before starting a new one
@@ -480,29 +487,20 @@ export default function ToolkitBreathing() {
             if (!isMounted || !isRunning) return;
             if (finished) {
               currentPhaseIndex = nextPointIndex;
+              starStepCount += 1;
               // Clear any existing timeout
               if (animationTimeout) {
                 clearTimeout(animationTimeout);
               }
-              animationTimeout = setTimeout(animateBreathing, 200);
+              animateBreathing();
             }
           });
 
           return;
         } else {
-          // For box breathing, just cycle through phases without circle animation
-          const currentPhase = exercise.pattern[currentPhaseIndex];
-          setPhase(currentPhase.label);
-
-          // Clear any existing timeout
-          if (animationTimeout) {
-            clearTimeout(animationTimeout);
-          }
-          animationTimeout = setTimeout(() => {
-            if (!isMounted || !isRunning) return;
-            currentPhaseIndex = (currentPhaseIndex + 1) % exercise.pattern.length;
-            animateBreathing();
-          }, currentPhase.duration);
+          // Box breathing: BoxBreathingGuide owns the phase and scale.
+          // A second parent timer here only desynced from the guide.
+          return;
         }
       };
 

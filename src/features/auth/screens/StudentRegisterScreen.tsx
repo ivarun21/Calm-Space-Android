@@ -29,7 +29,9 @@ export default function StudentRegister() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [courseModalVisible, setCourseModalVisible] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
-  const [lastAttemptTime, setLastAttemptTime] = useState<number>(0);
+  // Set only when Supabase rate-limits us; a normal failed attempt
+  // (validation, taken username, ...) must not lock the form for 60s.
+  const [rateLimitedUntil, setRateLimitedUntil] = useState<number>(0);
   const registrationRequestInFlight = useRef(false);
 
   const isCaptchaAuthError = (message?: string) => {
@@ -224,39 +226,34 @@ export default function StudentRegister() {
   };
 
   async function signUpWithEmail() {
+    // Double-tap guard first, before any await: validation below does
+    // network checks, so claiming the slot only after it would let a
+    // second tap start a parallel registration.
     if (registrationRequestInFlight.current) return;
-    // Check if enough time has passed since last attempt (60 seconds cooldown)
-    const now = Date.now();
-    const timeSinceLastAttempt = now - lastAttemptTime;
-    const cooldownPeriod = 60000; // 60 seconds
-
-    if (timeSinceLastAttempt < cooldownPeriod && lastAttemptTime > 0) {
-      const remainingSeconds = Math.ceil((cooldownPeriod - timeSinceLastAttempt) / 1000);
-      Alert.alert(
-        "Please wait",
-        `Please wait ${remainingSeconds} seconds before trying again to avoid rate limits.`
-      );
-      return;
-    }
-
-    const isValidated = await validateStudentData({
-      name,
-      username,
-      registrationNumber,
-      course,
-      phone,
-      dob,
-      email,
-      password
-    });
-
-    if (!isValidated || registrationRequestInFlight.current) return;
-
     registrationRequestInFlight.current = true;
     setLoading(true);
-    setLastAttemptTime(now);
-
     try {
+      const remainingMs = rateLimitedUntil - Date.now();
+      if (remainingMs > 0) {
+        Alert.alert(
+          "Please wait",
+          `Please wait ${Math.ceil(remainingMs / 1000)} seconds before trying again to avoid rate limits.`
+        );
+        return;
+      }
+
+      const isValidated = await validateStudentData({
+        name,
+        username,
+        registrationNumber,
+        course,
+        phone,
+        dob,
+        email,
+        password
+      });
+      if (!isValidated) return;
+
       logger.info('Attempting registration for email:', { email });
 
       // Step 1: Sign up the user with all profile data in metadata
@@ -289,6 +286,7 @@ export default function StudentRegister() {
         // Handle specific Supabase errors
         const msg = authError.message.toLowerCase();
         if (msg.includes('rate limit') || authError.status === 429) {
+          setRateLimitedUntil(Date.now() + 60000);
           Alert.alert("⏱️ Rate Limit", "Too many attempts. Please wait a few minutes.");
         } else if (msg.includes('already registered') || msg.includes('exists')) {
           Alert.alert("Account exists", "This email is already registered. Please login instead.", [
@@ -461,7 +459,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Course/Program *</Text>
                 <TouchableOpacity onPress={() => setCourseModalVisible(true)} style={styles.selectCourseButton}>
-                  <Text style={[styles.inputText, { color: course ? '#333' : '#a8a8a8' }]} numberOfLines={1}>{course ? 'Faculty of ' + course.toLowerCase() : 'Select your course or program'}</Text>
+                  <Text style={[styles.inputText, { color: course ? '#333' : '#a8a8a8' }]} numberOfLines={1}>{course ? (FACULTY[course as keyof typeof FACULTY] ?? course.replace(/_/g, ' ')) : 'Select your course or program'}</Text>
                   <Ionicons name="chevron-down" size={20} color="#666" />
                 </TouchableOpacity>
               </View>
@@ -607,7 +605,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 15, backgroundColor: 'transparent' },
   backButton: { backgroundColor: Colors.white, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, marginRight: 15, elevation: 4, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, borderWidth: 2, borderColor: Colors.primary },
   backButtonText: { color: Colors.primary, fontSize: 10, fontWeight: 'bold' },
-  headerText: { color: Colors.white, fontSize: 30, flexShrink: 1, fontWeight: 'bold', flex: 1, textShadowColor: Colors.black, textShadowOffset: { width: 2, height: 2 }, textShadowRadius: 3 },
+  headerText: { color: Colors.primary, fontSize: 30, flexShrink: 1, fontWeight: 'bold', flex: 1, textShadowColor: 'transparent', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0 },
   scrollContainer: { paddingHorizontal: 20, paddingBottom: 30 },
   formContainer: { backgroundColor: 'white', borderRadius: 20, padding: 25, marginTop: 20, elevation: 8, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
   inputWrapper: { marginBottom: 20 },

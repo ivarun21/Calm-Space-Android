@@ -1,10 +1,16 @@
 import * as Location from 'expo-location';
 import { supabase } from '@/lib/supabase';
+import { logger } from '@/lib/logger';
 import type { Profile } from '@/types/Profile';
 
 export type EmergencyLocationShareResult =
   | { success: true }
   | { success: false; reason: 'ACCOUNT_CHANGED' | 'PERMISSION_DENIED' | 'INVALID_LOCATION' | 'LOCATION_UNAVAILABLE' | 'SAVE_FAILED' };
+
+export const EMERGENCY_LOCATION_TIMEOUT_MS = 10000;
+export const EMERGENCY_LAST_KNOWN_MAX_AGE_MS = 5 * 60 * 1000;
+// A fix worse than this is only used when nothing better is available.
+export const EMERGENCY_POOR_ACCURACY_METERS = 1000;
 
 export function isEmergencyLocationOwner(
   sessionUserId: string | null | undefined,
@@ -26,6 +32,56 @@ export function isConfirmedEmergencyLocationSave(saved: { id?: unknown } | null 
   ));
 }
 
+export interface EmergencyPositionLike {
+  coords: { latitude: number; longitude: number; accuracy?: number | null };
+  timestamp?: number;
+}
+
+function usablePosition(position: EmergencyPositionLike | null | undefined): boolean {
+  return Boolean(position && isValidEmergencyCoordinates(
+    position.coords.latitude, position.coords.longitude));
+}
+
+function accuracyOf(position: EmergencyPositionLike): number {
+  const accuracy = position.coords.accuracy;
+  return typeof accuracy === 'number' && Number.isFinite(accuracy) && accuracy >= 0
+    ? accuracy : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Prefer the fresh fix; fall back to the last known position when the
+ * fresh fix is missing/invalid, or when it is very inaccurate and the
+ * last known fix is both recent and more accurate.
+ */
+export function chooseEmergencyPosition(
+  current: EmergencyPositionLike | null | undefined,
+  lastKnown: EmergencyPositionLike | null | undefined,
+  nowMs: number = Date.now(),
+): EmergencyPositionLike | null {
+  const fresh = usablePosition(current) ? current! : null;
+  const last = usablePosition(lastKnown) &&
+    typeof lastKnown!.timestamp === 'number' &&
+    nowMs - lastKnown!.timestamp <= EMERGENCY_LAST_KNOWN_MAX_AGE_MS
+    ? lastKnown! : null;
+  if (!fresh) return last;
+  if (last && accuracyOf(fresh) > EMERGENCY_POOR_ACCURACY_METERS &&
+      accuracyOf(last) < accuracyOf(fresh)) {
+    return last;
+  }
+  return fresh;
+}
+
+/** Reject after timeoutMs so a hung GPS fix cannot block an SOS share. */
+export function withEmergencyTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('LOCATION_TIMEOUT')), timeoutMs);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 /** Only an explicit user action should call this function. Never track in the background.
  * Backend RLS must still enforce authenticated ownership and admin-only reads.
  */
@@ -43,11 +99,31 @@ export async function shareEmergencyLocation(
     if (permission.status !== 'granted') {
       return { success: false, reason: 'PERMISSION_DENIED' };
     }
-    const position = await Location.getCurrentPositionAsync({});
-    coords = position.coords;
-    if (!isValidEmergencyCoordinates(coords.latitude, coords.longitude)) {
-      return { success: false, reason: 'INVALID_LOCATION' };
+    let current: Location.LocationObject | null = null;
+    try {
+      current = await withEmergencyTimeout(
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+        EMERGENCY_LOCATION_TIMEOUT_MS,
+      );
+    } catch {
+      current = null; // Timed out or GPS failed: try the last known fix.
     }
+    let lastKnown: Location.LocationObject | null = null;
+    if (!usablePosition(current) ||
+        accuracyOf(current!) > EMERGENCY_POOR_ACCURACY_METERS) {
+      try {
+        lastKnown = await Location.getLastKnownPositionAsync({
+          maxAge: EMERGENCY_LAST_KNOWN_MAX_AGE_MS,
+        });
+      } catch {
+        lastKnown = null;
+      }
+    }
+    const position = chooseEmergencyPosition(current, lastKnown);
+    if (!position) {
+      return { success: false, reason: 'LOCATION_UNAVAILABLE' };
+    }
+    coords = position.coords;
   } catch {
     return { success: false, reason: 'LOCATION_UNAVAILABLE' };
   }
@@ -72,6 +148,9 @@ export async function shareEmergencyLocation(
     if (authError || !isEmergencyLocationOwner(sessionUserId, profile.id, identity.user?.id)) {
       return { success: false, reason: 'ACCOUNT_CHANGED' };
     }
+    // shared_at is stamped by the database default (see migration
+    // 20261215_booking_cast_and_sos_location.sql); the client must not
+    // send it, so a skewed device clock cannot fake the share time.
     const { data: saved, error: saveError } = await supabase
       .from('student_locations')
       .insert([{
@@ -80,7 +159,6 @@ export async function shareEmergencyLocation(
         latitude: coords.latitude,
         longitude: coords.longitude,
         address,
-        shared_at: new Date().toISOString(),
         is_emergency: true,
         status: 'active',
       }])
@@ -89,6 +167,21 @@ export async function shareEmergencyLocation(
 
     if (saveError || !isConfirmedEmergencyLocationSave(saved)) {
       return { success: false, reason: 'SAVE_FAILED' };
+    }
+
+    // Supersede earlier active shares so the admin sees one current SOS
+    // row per student. Done after the new row is saved: if this fails,
+    // the new location is still shared (admin list is newest-first).
+    // RLS allows a student to deactivate only their own active rows.
+    const { error: deactivateError } = await supabase
+      .from('student_locations')
+      .update({ status: 'inactive' })
+      .eq('student_reg', profile.registration_number)
+      .eq('status', 'active')
+      .neq('id', saved!.id);
+    if (deactivateError) {
+      // Do not log coordinates/profile details; the share itself succeeded.
+      logger.warn('Previous emergency locations could not be deactivated');
     }
     return { success: true };
   } catch {

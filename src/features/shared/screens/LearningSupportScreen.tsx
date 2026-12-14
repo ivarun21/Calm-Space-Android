@@ -17,13 +17,13 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
   const router = useRouter();
   const {session} = useAuth();
   const {data:profile } = useProfile(session?.user.id);
-  const { data: resources, refetch: refetchResources, isLoading, isError, isRefetching } = useLibraryResources();
+  const { data: resources, refetch: refetchResources, isLoading, isError, isRefetching } = useLibraryResources(session?.user.id);
   const { width: windowWidth } = useWindowDimensions();
   const modalWidth = Math.min(windowWidth * 0.9, 560);
 
   const [selectedResource, setSelectedResource] = useState<LearningResource | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const downloadInFlight = useRef(false);
   const [previewImageError, setPreviewImageError] = useState(false);
   const [previewImageLoading, setPreviewImageLoading] = useState(false);
@@ -34,42 +34,53 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
     setPreviewImageLoading(false);
   }, [selectedResource?.id, selectedResource?.file_url]);
 
-  const handleModalDownload = async () => {
-    if (!selectedResource || downloadInFlight.current) return;
+  // One guarded download path for both the list and the preview modal:
+  // the ref flips synchronously, so a double-tap cannot open two
+  // downloads before state re-renders.
+  const handleDownload = async (resource: LearningResource) => {
+    if (downloadInFlight.current) return;
     downloadInFlight.current = true;
-    setDownloading(true);
-    setShowPreviewModal(false);
+    setDownloadingId(resource.id);
     try {
-      await downloadResource(selectedResource);
+      await downloadResource(resource);
     } finally {
       downloadInFlight.current = false;
-      setDownloading(false);
+      setDownloadingId(null);
     }
   };
 
-  useEffect(() => {
-    if (profile) {
-      const subscription = supabase
-        .channel('library_changes')
-        .on('postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'library'
-          },
-          () => {
-            logger.debug('Library resource change detected');
-            // Reload resources when changes occur
-            refetchResources();
-          }
-        )
-        .subscribe();
+  const handleModalDownload = async () => {
+    if (!selectedResource || downloadInFlight.current) return;
+    setShowPreviewModal(false);
+    await handleDownload(selectedResource);
+  };
 
-      return () => {
-        subscription.unsubscribe();
-      };
-    }
-  }, [profile]);
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId) return undefined;
+    // Channel scoped to this user: a shared name collides when the
+    // student and expert screens (or a remount) overlap, and
+    // removeChannel fully releases it instead of leaving a zombie.
+    const channel = supabase
+      .channel(`library_changes_${userId}`)
+      .on('postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'library'
+        },
+        () => {
+          logger.debug('Library resource change detected');
+          // Reload resources when changes occur
+          refetchResources();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, refetchResources]);
 
 
   const renderResourceItem = ({ item }: { item: LearningResource }) => (
@@ -103,12 +114,14 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
 
         <TouchableOpacity
           style={styles.downloadButton}
-          onPress={() => downloadResource(item)}
+          onPress={() => handleDownload(item)}
+          disabled={downloadingId !== null}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel={`Download ${item.resource_title}`}
+          accessibilityState={{ disabled: downloadingId !== null, busy: downloadingId === item.id }}
         >
-          <Text style={styles.downloadButtonText} numberOfLines={1}>⬇️ Download</Text>
+          <Text style={styles.downloadButtonText} numberOfLines={1}>{downloadingId === item.id ? '⬇️ Opening...' : '⬇️ Download'}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -136,7 +149,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
 
       {/* Resources List */}
       <View style={styles.resourcesContainer}>
-        {isLoading ? (
+        {isLoading || !session?.user.id ? (
   <View style={styles.loadingContainer}>
     <ActivityIndicator size="large" color="#7b1fa2" />
     <Text style={styles.loadingText}>📚 Loading resources...</Text>
@@ -246,7 +259,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
                 </View>
 
                 <View style={styles.modalActions}>
-                  {downloading ? (
+                  {downloadingId !== null ? (
                     <View style={styles.downloadingContainer}>
                       <ActivityIndicator size="small" color="#7b1fa2" />
                       <Text style={styles.downloadingText}>Downloading...</Text>

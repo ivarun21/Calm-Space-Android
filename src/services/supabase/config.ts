@@ -49,10 +49,12 @@ export function resolveSupabaseConfig(
     throw new Error('Supabase configuration invalid: the Supabase URL must use HTTPS.');
   }
 
-  if (jwtRole(anonKey) === 'service_role') {
+  // Reject both privileged key formats: legacy service_role JWTs and
+  // the newer sb_secret_ keys. sb_publishable_ keys are fine.
+  if (jwtRole(anonKey) === 'service_role' || anonKey.startsWith('sb_secret_')) {
     throw new Error(
-      'Supabase configuration invalid: a service_role key must never be used in the mobile app. ' +
-        'Use the public anon key and protect data with RLS.',
+      'Supabase configuration invalid: a service_role/secret key must never be used in the mobile app. ' +
+        'Use the public anon/publishable key and protect data with RLS.',
     );
   }
 

@@ -1,20 +1,119 @@
 import { logger } from '@/lib/logger';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, Alert, BackHandler } from 'react-native';
+import { ActivityIndicator, View, Alert, BackHandler, Text, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
 import '@/constants/GlobalStyles'; // Import global styles to make Tinos font available
 import QueryProvider from '@/providers/QueryProvider';
-import AuthProvider from '@/providers/AuthProvider';
+import AuthProvider, { useAuth } from '@/providers/AuthProvider';
+import { supabase } from '@/lib/supabase';
+import { decideNavigationGuard } from '@/lib/navigationGuard';
 import toastConfig from '@/components/CustomToast';
 import Toast from 'react-native-toast-message';
 import * as Device from 'expo-device';
 import JailMonkey from 'jail-monkey';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+/**
+ * Navigation guard: protected areas (student/expert/admin) render only for
+ * a signed-in user whose profile type matches the area. Logged-out or
+ * role-mismatched navigation bounces to login; public routes (login,
+ * register, reset-password, help, terms, privacy) always render. While
+ * the session/role check resolves, a loader replaces the stack so a
+ * protected screen never flashes. A failed role fetch shows retry
+ * instead of guessing an area.
+ */
+function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
+  const { session, loading: sessionLoading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+  const navigationState = useRootNavigationState();
+  const userId = session?.user.id ?? null;
+  // undefined = not fetched for this user yet; null = fetched, unknown type.
+  const [profileType, setProfileType] = useState<string | null | undefined>(undefined);
+  const [roleFetchFailed, setRoleFetchFailed] = useState(false);
+  const [roleRetryNonce, setRoleRetryNonce] = useState(0);
+  const roleForUserRef = useRef<string | null>(null);
+
+  const fetchRole = useCallback(async (forUserId: string) => {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('type')
+      .eq('id', forUserId)
+      .maybeSingle();
+    if (roleForUserRef.current !== forUserId) return; // account changed mid-fetch
+    if (error) {
+      logger.warn('Navigation guard role fetch failed');
+      setRoleFetchFailed(true);
+      return;
+    }
+    setRoleFetchFailed(false);
+    setProfileType(typeof data?.type === 'string' ? data.type : null);
+  }, []);
+
+  useEffect(() => {
+    roleForUserRef.current = userId;
+    setProfileType(undefined);
+    setRoleFetchFailed(false);
+    if (userId) void fetchRole(userId);
+  }, [userId, roleRetryNonce, fetchRole]);
+
+  const decision = decideNavigationGuard({
+    segments,
+    sessionLoading,
+    hasSession: !!userId,
+    profileType,
+    roleFetchFailed,
+  });
+
+  useEffect(() => {
+    if (decision.action === 'redirect-login' && navigationState?.key) {
+      router.replace('/');
+    }
+  }, [decision.action, navigationState?.key, router]);
+
+  // The Stack stays mounted under an opaque overlay while the guard
+  // decides: unmounting it would lose the navigation state the redirect
+  // depends on, and the overlay keeps protected screens from flashing.
+  return (
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />
+      {decision.action !== 'allow' && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff', padding: 24 }}>
+          {decision.action === 'role-error' ? (
+            <>
+              <Text style={{ color: Colors.text, fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
+                We could not verify your account type. Please check your connection and try again.
+              </Text>
+              <TouchableOpacity
+                onPress={() => setRoleRetryNonce((nonce) => nonce + 1)}
+                accessibilityRole="button"
+                accessibilityLabel="Retry account check"
+                style={{ backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+              >
+                <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => router.replace('/')}
+                accessibilityRole="button"
+                accessibilityLabel="Go to login"
+                style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
+              >
+                <Text style={{ color: Colors.primary, fontSize: 16, fontWeight: 'bold' }}>Go to Login</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Checking your session" />
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const reducedMotion = useReducedMotion();
@@ -99,7 +198,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <AuthProvider>
           <QueryProvider>
-            <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />
+            <GuardedStack reducedMotion={!!reducedMotion} />
             <StatusBar style="auto" />
             <Toast config={toastConfig}/>
           </QueryProvider>

@@ -4,6 +4,7 @@ import { LearningResource } from "@/types/LearningResource";
 import { Alert, Linking } from "react-native";
 import { logger } from "@/lib/logger";
 import { isSafeExternalUrl, openExternalUrl } from "@/lib/externalLinkSafety";
+import { mapLibraryResources } from "@/lib/learningResources";
 
 
 interface PreviewHandlers {
@@ -12,9 +13,12 @@ interface PreviewHandlers {
 }
 
 
-export const useLibraryResources = () => {
+export const useLibraryResources = (userId?: string | null) => {
   return useQuery<LearningResource[]>({
-    queryKey: ["libraryResources"],
+    // User-scoped so one account's cached list is never served to the
+    // next account on the same device.
+    queryKey: ["libraryResources", userId ?? "anonymous"],
+    enabled: !!userId,
     queryFn: async () => {
       const { data: libraryData, error } = await supabase
         .from("library")
@@ -28,14 +32,8 @@ export const useLibraryResources = () => {
         throw new Error(`Failed to load library resources: ${error.message}`);
       }
 
-      const mappedResources: LearningResource[] = (libraryData || []).map(item => ({
-        id: item.id || String(Math.random()),
-        resource_title: item.resource_title || item.title || item.name || "Untitled Resource",
-        description: item.description || "No description available",
-        file_url: item.file_url || item.url || "",
-        file_type: item.file_type || item.type || "unknown",
-        category: item.category || "REMEMBER BETTER",
-      }));
+      // Stable ids + deterministic order (see lib/learningResources).
+      const mappedResources = mapLibraryResources(libraryData);
 
       logger.debug(`Loaded ${mappedResources.length} resources from library`);
       return mappedResources;

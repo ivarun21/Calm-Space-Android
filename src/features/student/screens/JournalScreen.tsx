@@ -8,6 +8,7 @@ import { journalStorageKey, journalStorageKeys, LEGACY_JOURNAL_KEYS } from '@/li
 import { scheduleClipboardClear } from '@/lib/clipboardSafety';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { getLocalDateKey } from '@/lib/moodSafety';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(45, (StatusBar.currentHeight ?? 0) + 20);
@@ -22,6 +23,8 @@ export default function Journal() {
   const activeUserRef = useRef(userId);
   activeUserRef.current = userId;
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadRetryNonce, setLoadRetryNonce] = useState(0);
   const journalWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const gratitudeSaveInFlight = useRef(false);
   const [journalText, setJournalText] = useState('');
@@ -41,6 +44,7 @@ export default function Journal() {
   useEffect(() => {
     let active = true;
     setLoadedUserId(null);
+    setLoadFailed(false);
     setJournalText('');
     setGratitudeEntries([]);
     setGratitudeInputs(['', '', '']);
@@ -123,14 +127,14 @@ export default function Journal() {
       } catch {
         if (active && activeUserRef.current === userId) {
           setLoadedUserId(null);
-          Alert.alert('Journal unavailable', 'Unable to load your journal safely. Please reopen this page.');
+          setLoadFailed(true);
         }
       }
     };
 
     void load();
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, loadRetryNonce]);
 
   // Serialize rapid typing writes to prevent late writes replacing newer text.
   const saveJournalText = (text: string) => {
@@ -143,12 +147,49 @@ export default function Journal() {
       .catch(() => Alert.alert('Save failed', 'Your journal change could not be saved on this device.'));
   };
 
+  const openGratitudeModal = () => {
+    // Prefill today's saved entry so reopening shows (and edits) what is
+    // already there instead of silently replacing it with blanks.
+    const today = getLocalDateKey();
+    const todaysEntry = gratitudeEntries.find((entry) => entry.date === today);
+    setGratitudeInputs(
+      todaysEntry
+        ? [todaysEntry.items[0] ?? '', todaysEntry.items[1] ?? '', todaysEntry.items[2] ?? '']
+        : ['', '', ''],
+    );
+    setGratitudeSaved(false);
+    setGratitudeModal(true);
+  };
+
   const saveGratitudeEntry = async () => {
+    if (!userId || loadedUserId !== userId || activeUserRef.current !== userId ||
+        gratitudeSaveInFlight.current) return;
+
+    const today = getLocalDateKey();
+    const existing = gratitudeEntries.find((entry) => entry.date === today);
+    const nextItems = gratitudeInputs.map(item => item.trim());
+    const isUnchanged = !!existing &&
+      existing.items.length === nextItems.length &&
+      existing.items.every((item, index) => item === nextItems[index]);
+    if (existing && !isUnchanged) {
+      Alert.alert(
+        "Replace today's entry?",
+        'You already saved a gratitude entry today. Saving will replace it.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Replace', onPress: () => { void writeGratitudeEntry(today); } },
+        ],
+      );
+      return;
+    }
+    await writeGratitudeEntry(today);
+  };
+
+  const writeGratitudeEntry = async (today: string) => {
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId ||
         gratitudeSaveInFlight.current) return;
     gratitudeSaveInFlight.current = true;
     try {
-      const today = new Date().toISOString().slice(0, 10);
       const newEntry: GratitudeEntry = { date: today, items: gratitudeInputs.map(item => item.trim()) };
       const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
       await AsyncStorage.setItem(journalStorageKey(userId, 'gratitude_entries'), JSON.stringify(updated));
@@ -168,7 +209,7 @@ export default function Journal() {
   // Export journal as text file
   const exportJournal = async () => {
     try {
-      const currentDate = new Date().toISOString().slice(0, 10);
+      const currentDate = getLocalDateKey();
       const gratitudeText = gratitudeEntries.length > 0
         ? '\n\n--- Gratitude Entries ---\n' +
           gratitudeEntries.map(entry =>
@@ -189,14 +230,13 @@ export default function Journal() {
         },
         { text: 'Cancel', style: 'cancel' }
       ]);
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to export journal');
     }
   };
 
   // Background customization functions
-  const toggleDarkMode = async () => {
-    const newDarkMode = !isDarkMode;
+  const setDarkMode = async (newDarkMode: boolean) => {
     setIsDarkMode(newDarkMode);
     if (!userId || loadedUserId !== userId) return;
     try {
@@ -252,7 +292,11 @@ export default function Journal() {
     }
   };
 
-  const colors = getBackgroundColors();
+  const baseColors = getBackgroundColors();
+  // The space background is dark in both modes; keep text readable on it.
+  const colors = backgroundImage === 'space' && !isDarkMode
+    ? { ...baseColors, text: '#ecf0f1' }
+    : baseColors;
 
   // Get background style based on selected image
   const getBackgroundStyle = () => {
@@ -277,6 +321,24 @@ export default function Journal() {
 
     return baseStyle;
   };
+
+  if (loadFailed && userId && !authLoading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <Text style={{ textAlign: 'center', marginBottom: 16 }}>
+          Unable to load your journal safely. Please try again.
+        </Text>
+        <TouchableOpacity
+          onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading journal"
+          style={{ backgroundColor: '#e8f5e8', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 20, borderWidth: 1, borderColor: '#c8e6c9', minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text style={{ color: '#2e7d32', fontWeight: '600', fontSize: 16 }}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   if (authLoading || !userId || loadedUserId !== userId) {
     return (
@@ -411,7 +473,7 @@ What happened today...
 My thoughts and reflections...
 
 Goals for tomorrow..."
-          placeholderTextColor={isDarkMode ? '#7f8c8d' : '#95a5a6'}
+          placeholderTextColor={isDarkMode || backgroundImage === 'space' ? '#b0bec5' : '#95a5a6'}
           value={journalText}
           onChangeText={saveJournalText}
           textBreakStrategy="balanced"
@@ -451,16 +513,12 @@ Goals for tomorrow..."
             shadowRadius: 4,
           }}
         >
-          <Text style={{ fontSize: 15 }}>Doodle</Text>
+          <Text style={{ fontSize: 15, color: '#2c3e50' }}>Doodle</Text>
         </TouchableOpacity>
 
         {/* 3 Minute Gratitude Button */}
         <TouchableOpacity
-          onPress={() => {
-            setGratitudeModal(true);
-            setGratitudeSaved(false);
-            setGratitudeInputs(['', '', '']);
-          }}
+          onPress={openGratitudeModal}
           style={{
             backgroundColor: '#fff3e0',
             padding: 15,
@@ -474,7 +532,7 @@ Goals for tomorrow..."
             shadowRadius: 4,
           }}
         >
-          <Text style={{ fontSize: 15 }}>Gratitude</Text>
+          <Text style={{ fontSize: 15, color: '#2c3e50' }}>Gratitude</Text>
         </TouchableOpacity>
       </View>
       </KeyboardAvoidingView>
@@ -502,7 +560,10 @@ Goals for tomorrow..."
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
                 <TouchableOpacity
-                  onPress={toggleDarkMode}
+                  onPress={() => { void setDarkMode(false); }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Light theme"
+                  accessibilityState={{ selected: !isDarkMode }}
                   style={{
                     backgroundColor: !isDarkMode ? '#fff3e0' : colors.secondary,
                     paddingVertical: 12,
@@ -516,7 +577,10 @@ Goals for tomorrow..."
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  onPress={toggleDarkMode}
+                  onPress={() => { void setDarkMode(true); }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dark theme"
+                  accessibilityState={{ selected: isDarkMode }}
                   style={{
                     backgroundColor: isDarkMode ? '#34495e' : colors.secondary,
                     paddingVertical: 12,

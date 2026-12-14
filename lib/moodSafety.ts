@@ -21,3 +21,74 @@ export function createMoodSaveGate() {
     leave: () => { busy = false; },
   };
 }
+
+// Six daily check-in windows (local time). A prompt is only ever for the
+// window the user is currently inside: once a window ends, its check-in
+// expires instead of queueing up behind the current one.
+export interface MoodTimeSlot {
+  start: number; // inclusive local hour
+  end: number; // exclusive local hour
+  scheduleKey: string;
+  label: string;
+}
+
+export const MOOD_TIME_SLOTS: readonly MoodTimeSlot[] = [
+  { start: 8, end: 11, scheduleKey: 'slot_1', label: 'Morning (8-11 AM)' },
+  { start: 11, end: 13, scheduleKey: 'slot_2', label: 'Late Morning (11 AM-1 PM)' },
+  { start: 13, end: 15, scheduleKey: 'slot_3', label: 'Afternoon (1-3 PM)' },
+  { start: 15, end: 17, scheduleKey: 'slot_4', label: 'Late Afternoon (3-5 PM)' },
+  { start: 17, end: 19, scheduleKey: 'slot_5', label: 'Evening (5-7 PM)' },
+  { start: 19, end: 21, scheduleKey: 'slot_6', label: 'Night (7-9 PM)' },
+];
+
+/** The slot containing `now`, or null outside check-in hours. */
+export function currentMoodSlot(now: Date = new Date()): MoodTimeSlot | null {
+  const hour = now.getHours();
+  return MOOD_TIME_SLOTS.find((slot) => hour >= slot.start && hour < slot.end) ?? null;
+}
+
+/**
+ * The slot to prompt for right now: only the current window, and only if
+ * it has no entry yet. Expired earlier windows never prompt.
+ */
+export function promptableMoodSlot(
+  now: Date,
+  completedScheduleKeys: ReadonlySet<string>,
+): MoodTimeSlot | null {
+  const slot = currentMoodSlot(now);
+  if (!slot || completedScheduleKeys.has(slot.scheduleKey)) return null;
+  return slot;
+}
+
+/**
+ * Today's progress counts distinct completed slots (capped at the number
+ * of slots), so duplicate/unscheduled entries cannot inflate it past 6/6
+ * or count one window twice.
+ */
+export function countCompletedMoodSlots(
+  entries: readonly { scheduleKey?: string | null }[],
+): number {
+  const valid = new Set(MOOD_TIME_SLOTS.map((slot) => slot.scheduleKey));
+  const done = new Set<string>();
+  for (const entry of entries) {
+    if (entry.scheduleKey && valid.has(entry.scheduleKey)) {
+      done.add(entry.scheduleKey);
+    }
+  }
+  return done.size;
+}
+
+/** A YYYY-MM-DD key that is a real calendar date (rejects 2026-02-31). */
+export function isValidLocalDateKey(key: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+}

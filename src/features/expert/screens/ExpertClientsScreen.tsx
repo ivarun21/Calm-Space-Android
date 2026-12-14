@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {  ActivityIndicator,  Alert,  KeyboardAvoidingView,  Platform,  RefreshControl,  ScrollView,  StatusBar,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
@@ -9,6 +9,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { normalizeSessionTime } from '@/lib/bookingSlots';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -38,7 +39,6 @@ export default function ExpertClientPage() {
   const { data: profile } = useProfile(session?.user.id);
 
   const [sessionRequests, setSessionRequests] = useState<SessionRequest[]>([]);
-  const [filteredSessions, setFilteredSessions] = useState<SessionRequest[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -58,6 +58,20 @@ export default function ExpertClientPage() {
   };
 
   const autoRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Search is derived from the latest list, so a refresh keeps the filter.
+  const filteredSessions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return sessionRequests;
+    return sessionRequests.filter(session =>
+      (session.student_name ?? '').toLowerCase().includes(q) ||
+      String(session.student_registration_number ?? '').toLowerCase().includes(q) ||
+      (session.status ?? '').toLowerCase().includes(q)
+    );
+  }, [sessionRequests, searchQuery]);
+  // Spinner only on the very first load; background refreshes keep the
+  // list on screen instead of flickering to a loading state.
+  const hasLoadedOnce = useRef(false);
+  const loadRequestSeq = useRef(0);
 
   useEffect(() => {
     if (profile) {
@@ -111,27 +125,22 @@ export default function ExpertClientPage() {
   }, [profile]);
 
   const loadSessionRequests = async () => {
-    setLoading(true);
+    if (!profile) return;
+    const requestSeq = ++loadRequestSeq.current;
+    const expertId = profile.id;
+    if (!hasLoadedOnce.current) setLoading(true);
     try {
-      if (!profile) {
-        logger.debug('No expert registration or name found');
-        setSessionRequests([]);
-        setFilteredSessions([]);
-        setLoading(false);
-        return;
-      }
+      const { data: sessionsData, error } = await supabase.from('book_request').select('*').eq("expert_id", expertId).order('updated_at', { ascending: false });
 
-      const { data: sessionsData, error } = await supabase.from('book_request').select('*').eq("expert_id", profile.id).order('updated_at', { ascending: false });
-
+      // A slower earlier request must not overwrite a newer result.
+      if (loadRequestSeq.current !== requestSeq) return;
       if (error) {
         logger.error('Error loading session requests:', error);
         if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
           Alert.alert('Network Error', 'Unable to load session requests. Please check your internet connection.');
         }
-        setSessionRequests([]);
-        setFilteredSessions([]);
+        // Keep the previous list on a failed refresh instead of blanking it.
       } else if (sessionsData) {
-        logger.debug('Successfully loaded sessions');
         const transformedSessions: SessionRequest[] = sessionsData.map(session => ({
   id: session.id,
   student_id: session.student_id,
@@ -147,34 +156,52 @@ export default function ExpertClientPage() {
   updated_at: session.updated_at || session.created_at || '',
   notes: session.notes || '',
   expert_name: session.expert_name || '',
-  expert_registration_number: session.expert_registration_number || ''
+  expert_registration_number: String(session.expert_registration_number ?? '')
 }));
         setSessionRequests(transformedSessions);
-        setFilteredSessions(transformedSessions);
       }
     } catch (error) {
+      if (loadRequestSeq.current !== requestSeq) return;
       logger.error('Error loading session requests:', error);
-      setSessionRequests([]);
-      setFilteredSessions([]);
     } finally {
-      setLoading(false);
+      if (loadRequestSeq.current === requestSeq) {
+        hasLoadedOnce.current = true;
+        setLoading(false);
+      }
     }
   };
 
   const handleSearch = (text: string) => {
-  setSearchQuery(text);
-  if (!text.trim()) {
-    setFilteredSessions(sessionRequests);
-    return;
-  }
-  const q = text.toLowerCase();
-  const filtered = sessionRequests.filter(s =>
-    (s.student_name ?? '').toLowerCase().includes(q) ||
-    String(s.student_registration_number ?? '').toLowerCase().includes(q) ||
-    (s.status ?? '').toLowerCase().includes(q)
-  );
-  setFilteredSessions(filtered);
-};
+    setSearchQuery(text);
+  };
+
+  /**
+   * Free the schedule slot reserved for this request, whatever its status:
+   * a pending booking already holds the slot (booking RPC), so rejecting
+   * or deleting a pending request must release it too. booked_by is the
+   * student UUID everywhere; the legacy registration-number value written
+   * by older builds is also matched so those slots can still be freed,
+   * without ever freeing a slot now held by someone else.
+   */
+  const freeSlotForSession = async (session: SessionRequest): Promise<boolean> => {
+    const startTime = normalizeSessionTime(session.session_time);
+    if (!startTime || !session.session_date) return false;
+    const bookedByValues = [session.student_id, String(session.student_registration_number ?? '')]
+      .filter((value, index, all) => value && value !== 'N/A' && all.indexOf(value) === index);
+    for (const bookedBy of bookedByValues) {
+      const { data, error } = await supabase
+        .from('expert_schedule')
+        .update({ is_available: true, is_booked: false, booked_by: null })
+        .eq('expert_id', session.expert_id)
+        .eq('date', session.session_date)
+        .eq('start_time', startTime)
+        .eq('booked_by', bookedBy)
+        .select('id');
+      if (!error && data?.length) return true;
+      if (error) logger.error('Error freeing schedule slot:', error);
+    }
+    return false;
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -193,61 +220,54 @@ export default function ExpertClientPage() {
           onPress: async () => {
             if (!beginAction(session.id)) return;
             try {
-              // Update the booking request status
-              const { error: bookingError } = await supabase
+              // Status guard + row check: only a still-pending request
+              // can be approved, and success needs the updated row back.
+              const { data: updated, error: bookingError } = await supabase
                 .from('book_request')
                 .update({
                   status: 'approved',
                   updated_at: new Date().toISOString()
                 })
-                .eq('id', session.id);
+                .eq('id', session.id)
+                .eq('status', 'pending')
+                .select('id, status')
+                .maybeSingle();
 
-              if (bookingError) {
-                logger.error('Error approving session:', bookingError);
-                Alert.alert('Error', 'Failed to approve session. Please try again.');
+              if (bookingError || !updated || updated.status !== 'approved') {
+                if (bookingError) logger.error('Error approving session:', bookingError);
+                Alert.alert('Not approved', 'This request may have already changed. Refresh and try again.');
+                await loadSessionRequests();
                 return;
               }
 
-              // Mark the time slot as unavailable in expert_schedule
-              // Convert time format from "HH:MM AM/PM" to "HH:MM:SS"
-              const convertTimeFormat = (timeStr: string): string => {
-                const [time, period] = timeStr.split(' ');
-                let [hours, minutes] = time.split(':');
-                let hour = parseInt(hours);
-
-                if (period === 'PM' && hour !== 12) {
-                  hour += 12;
-                } else if (period === 'AM' && hour === 12) {
-                  hour = 0;
+              // Keep the slot reserved under the student's UUID (the same
+              // booked_by format the booking RPC writes).
+              const startTime = normalizeSessionTime(session.session_time);
+              let slotConfirmed = false;
+              if (startTime) {
+                const { data: slotRows, error: scheduleError } = await supabase
+                  .from('expert_schedule')
+                  .update({
+                    is_available: false,
+                    is_booked: true,
+                    booked_by: session.student_id
+                  })
+                  .eq('expert_id', session.expert_id)
+                  .eq('date', session.session_date)
+                  .eq('start_time', startTime)
+                  .select('id');
+                slotConfirmed = !scheduleError && Boolean(slotRows?.length);
+                if (!slotConfirmed) {
+                  logger.error('Warning: Could not update schedule slot:', scheduleError);
                 }
-
-                return `${hour.toString().padStart(2, '0')}:${minutes}:00`;
-              };
-
-              const startTime = convertTimeFormat(session.session_time);
-              const expertRegNum = parseInt(session.expert_registration_number || '0', 10);
-              const studentRegNum = parseInt(session.student_registration_number || '0', 10);
-
-              // Update the expert_schedule to mark slot as booked
-              const { error: scheduleError } = await supabase
-                .from('expert_schedule')
-                .update({
-                  is_available: false,
-                  booked_by: studentRegNum
-                })
-                .eq('expert_registration_number', expertRegNum)
-                .eq('date', session.session_date)
-                .eq('start_time', startTime);
-
-              if (scheduleError) {
-                logger.error('Warning: Could not update schedule slot:', scheduleError);
-                // Don't fail the approval if schedule update fails
-                logger.debug('Session approved but schedule slot update failed');
-              } else {
-                logger.debug('Successfully marked time slot as unavailable');
               }
 
-              Alert.alert('✅ Success', 'Session approved and booked successfully!');
+              Alert.alert(
+                slotConfirmed ? '✅ Success' : 'Approved with a warning',
+                slotConfirmed
+                  ? 'Session approved and booked successfully!'
+                  : 'Session approved, but the schedule slot could not be confirmed. Please check your schedule.',
+              );
               await loadSessionRequests();
             } catch (err) {
               logger.error('Error:', err);
@@ -273,53 +293,35 @@ export default function ExpertClientPage() {
           onPress: async () => {
             if (!beginAction(session.id)) return;
             try {
-              // Get current session status before updating
-              const wasApproved = session.status === 'approved';
-
-              const { error } = await supabase
+              // Only pending/approved requests can be rejected; verify
+              // the updated row instead of assuming the write landed.
+              const { data: updated, error } = await supabase
                 .from('book_request')
                 .update({
                   status: 'rejected',
                   updated_at: new Date().toISOString()
                 })
-                .eq('id', session.id);
+                .eq('id', session.id)
+                .in('status', ['pending', 'approved'])
+                .select('id, status')
+                .maybeSingle();
 
-              if (error) {
-                logger.error('Error rejecting session:', error);
-                Alert.alert('Error', 'Failed to reject session. Please try again.');
-              } else {
-                // If session was previously approved, free the slot
-                if (wasApproved) {
-                  const convertTimeFormat = (timeStr: string): string => {
-                    const [time, period] = timeStr.split(' ');
-                    let [hours, minutes] = time.split(':');
-                    let hour = parseInt(hours);
-
-                    if (period === 'PM' && hour !== 12) {
-                      hour += 12;
-                    } else if (period === 'AM' && hour === 12) {
-                      hour = 0;
-                    }
-
-                    return `${hour.toString().padStart(2, '0')}:${minutes}:00`;
-                  };
-
-                  const startTime = convertTimeFormat(session.session_time);
-
-                  await supabase
-                    .from('expert_schedule')
-                    .update({
-                      is_available: true,
-                      booked_by: null
-                    })
-                    .eq('expert_registration_number', session.expert_registration_number)
-                    .eq('date', session.session_date)
-                    .eq('start_time', startTime);
-                }
-
-                Alert.alert('Success', 'Session rejected and slot freed.');
+              if (error || !updated || updated.status !== 'rejected') {
+                if (error) logger.error('Error rejecting session:', error);
+                Alert.alert('Not rejected', 'This request may have already changed. Refresh and try again.');
                 await loadSessionRequests();
+                return;
               }
+
+              // Pending requests hold a reserved slot too: always free it.
+              const slotFreed = await freeSlotForSession(session);
+              Alert.alert(
+                slotFreed ? 'Success' : 'Rejected with a warning',
+                slotFreed
+                  ? 'Session rejected and slot freed.'
+                  : 'Session rejected, but its slot could not be freed. Please check your schedule.',
+              );
+              await loadSessionRequests();
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred. Please try again.');
@@ -344,50 +346,35 @@ export default function ExpertClientPage() {
           onPress: async () => {
             if (!beginAction(session.id)) return;
             try {
-              // Check if session was approved before deleting
-              const wasApproved = session.status === 'approved';
-
-              const { error } = await supabase
+              // Delete only if the status is still what this screen saw,
+              // and confirm a row was actually removed.
+              const { data: deleted, error } = await supabase
                 .from('book_request')
                 .delete()
-                .eq('id', session.id);
+                .eq('id', session.id)
+                .eq('status', session.status)
+                .select('id');
 
-              if (error) {
-                logger.error('Error deleting session:', error);
-                Alert.alert('Error', 'Failed to delete session. Please try again.');
-              } else {
-                // If session was approved, free the slot
-                if (wasApproved) {
-                  const convertTimeFormat = (timeStr: string): string => {
-                    const [time, period] = timeStr.split(' ');
-                    let [hours, minutes] = time.split(':');
-                    let hour = parseInt(hours);
-
-                    if (period === 'PM' && hour !== 12) {
-                      hour += 12;
-                    } else if (period === 'AM' && hour === 12) {
-                      hour = 0;
-                    }
-
-                    return `${hour.toString().padStart(2, '0')}:${minutes}:00`;
-                  };
-
-                  const startTime = convertTimeFormat(session.session_time);
-
-                  await supabase
-                    .from('expert_schedule')
-                    .update({
-                      is_available: true,
-                      booked_by: null
-                    })
-                    .eq('expert_registration_number', session.expert_registration_number)
-                    .eq('date', session.session_date)
-                    .eq('start_time', startTime);
-                }
-
-                Alert.alert('Success', 'Session request deleted and slot freed.');
+              if (error || !deleted?.length) {
+                if (error) logger.error('Error deleting session:', error);
+                Alert.alert('Not deleted', 'This request may have already changed. Refresh and try again.');
                 await loadSessionRequests();
+                return;
               }
+
+              // Pending/approved requests hold a reserved slot: free it.
+              // (For an already-rejected request the booked_by guard in
+              // freeSlotForSession prevents freeing someone else's slot.)
+              const slotFreed = session.status === 'rejected'
+                ? true
+                : await freeSlotForSession(session);
+              Alert.alert(
+                slotFreed ? 'Success' : 'Deleted with a warning',
+                slotFreed
+                  ? 'Session request deleted and slot freed.'
+                  : 'Session request deleted, but its slot could not be freed. Please check your schedule.',
+              );
+              await loadSessionRequests();
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred. Please try again.');
@@ -421,7 +408,12 @@ export default function ExpertClientPage() {
   const formatDate = (dateString: string) => {
     if (!dateString) return 'Not specified';
     try {
-      const date = new Date(dateString);
+      // Date-only values parse as UTC midnight; build them locally so the
+      // displayed day never shifts.
+      const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
+      const date = dateOnly
+        ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+        : new Date(dateString);
       return date.toLocaleDateString('en-US', {
         weekday: 'short',
         year: 'numeric',

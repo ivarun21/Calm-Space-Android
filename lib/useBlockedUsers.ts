@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { blockUser, loadBlockedIds, unblockUser } from '@/lib/userSafety';
+import { setBlockedSenderIds } from '@/lib/notificationNavigation';
 
 export function useBlockedUsers(viewerId: string | null) {
   const [blockedIds, setBlockedIds] = useState<ReadonlySet<string>>(new Set());
@@ -14,10 +15,15 @@ export function useBlockedUsers(viewerId: string | null) {
   const reload = useCallback(async () => {
     if (!viewerId) {
       setBlockedIds(new Set());
+      setBlockedSenderIds(new Set());
       return;
     }
     const ids = await loadBlockedIds(viewerId);
-    if (activeViewer.current === viewerId) setBlockedIds(ids);
+    if (activeViewer.current === viewerId) {
+      setBlockedIds(ids);
+      // Foreground message notifications from blocked senders stay silent.
+      setBlockedSenderIds(ids);
+    }
   }, [viewerId]);
 
   useEffect(() => {
@@ -29,28 +35,24 @@ export function useBlockedUsers(viewerId: string | null) {
     async (blockedId: string): Promise<boolean> => {
       if (!viewerId) return false;
       const ok = await blockUser(viewerId, blockedId);
-      if (ok && activeViewer.current === viewerId) {
-        setBlockedIds((prev) => new Set(prev).add(blockedId));
-      }
+      // Reflect the real stored state even when the server write failed:
+      // the device list already hides this author.
+      if (activeViewer.current === viewerId) await reload();
       return ok;
     },
-    [viewerId],
+    [viewerId, reload],
   );
 
   const unblock = useCallback(
     async (blockedId: string): Promise<boolean> => {
       if (!viewerId) return false;
       const ok = await unblockUser(viewerId, blockedId);
-      if (ok && activeViewer.current === viewerId) {
-        setBlockedIds((prev) => {
-          const next = new Set(prev);
-          next.delete(blockedId);
-          return next;
-        });
-      }
+      // A failed server unblock means the server copy still blocks; the
+      // reload shows that instead of pretending the unblock succeeded.
+      if (activeViewer.current === viewerId) await reload();
       return ok;
     },
-    [viewerId],
+    [viewerId, reload],
   );
 
   return { blockedIds, block, unblock, reloadBlocked: reload };

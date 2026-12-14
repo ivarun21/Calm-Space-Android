@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { Alert, Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
 import { logger } from '@/lib/logger';
 import { isSafeExternalUrl, openExternalUrl } from '@/lib/externalLinkSafety';
@@ -19,6 +19,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Happy Music',
       description: 'Upbeat songs to boost your mood and energy',
       color: '#FFD700',
+      textColor: '#3a2e00',
       icon: '😊',
       url: 'https://open.spotify.com/playlist/6JBDXA9ZwgtUkDqUxYXqLG?si=pKA8acIHSgmEqXMiCGkK_Q'
     },
@@ -27,6 +28,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Calming Music',
       description: 'Peaceful melodies for relaxation and mindfulness',
       color: '#87CEEB',
+      textColor: '#0b2a3a',
       icon: '🧘',
       url: 'https://open.spotify.com/playlist/68FXxPnSiuIvoBPf7PWDPK?si=MH8qZ3fDT6CgDT-bPd390Q'
     },
@@ -35,6 +37,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Morning Playlists',
       description: 'Fresh tunes to start your day with positivity',
       color: '#FFA500',
+      textColor: '#3a2400',
       icon: '🌅',
       url: 'https://open.spotify.com/playlist/2nMnQYNZcWdiWtRiij9hq4?si=nCyGyLmOTZios868K5oHJg'
     },
@@ -43,6 +46,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Sleep Music',
       description: 'Soothing sounds for better sleep and dreams',
       color: '#4B0082',
+      textColor: '#ffffff',
       icon: '😴',
       url: 'https://open.spotify.com/playlist/2K0YlYKMWw9i5114pkJ2B1?si=ylFex2TWSES4kbLCWg1AnA'
     },
@@ -51,6 +55,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'When I Feel Angry',
       description: 'Music to help process and release anger',
       color: '#DC143C',
+      textColor: '#ffffff',
       icon: '😤',
       url: 'https://open.spotify.com/playlist/6r2A8KNMlCF1BaRZsvDej5?si=wiGDGOu4QxykjW7vMOnlUQ'
     },
@@ -59,12 +64,17 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Stress Relief Music',
       description: 'Therapeutic sounds to melt away stress',
       color: '#32CD32',
+      textColor: '#0c2b0c',
       icon: '💆',
       url: 'https://open.spotify.com/playlist/3EXiSSiEH5Zld8N6qH94ez?si=1JQyxsqpQ-q5Tv-KLeCBXQ'
     }
   ];
 
   const openingRef = useRef(false);
+  const { width: windowWidth } = useWindowDimensions();
+  // On narrow screens the icon + text + Spotify pill row squeezes the
+  // title/description; let the pill wrap under the text instead.
+  const isNarrow = windowWidth < 380;
 
   const openPlaylist = async (playlist: typeof playlists[0]) => {
     if (openingRef.current) return;
@@ -146,23 +156,23 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
           {playlists.map((playlist) => (
             <TouchableOpacity
               key={playlist.id}
-              style={[styles.playlistCard, { backgroundColor: playlist.color }]}
+              style={[styles.playlistCard, isNarrow && styles.playlistCardNarrow, { backgroundColor: playlist.color }]}
               onPress={() => openPlaylist(playlist)}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel={`Open ${playlist.title} playlist in Spotify`}
             >
-              <View style={styles.playlistIconContainer}>
+              <View style={[styles.playlistIconContainer, isNarrow && styles.playlistIconContainerNarrow]}>
                 <Text style={styles.playlistIcon}>{playlist.icon}</Text>
               </View>
 
               <View style={styles.playlistContent}>
-                <Text style={styles.playlistTitle} numberOfLines={1} adjustsFontSizeToFit>{playlist.title}</Text>
-                <Text style={styles.playlistDescription} numberOfLines={3}>{playlist.description}</Text>
+                <Text style={[styles.playlistTitle, { color: playlist.textColor }]} numberOfLines={2}>{playlist.title}</Text>
+                <Text style={[styles.playlistDescription, { color: playlist.textColor }]} numberOfLines={3}>{playlist.description}</Text>
               </View>
 
-              <View style={styles.spotifyIndicator}>
-                <Text style={styles.spotifyText} numberOfLines={1}>🎵 Spotify</Text>
+              <View style={[styles.spotifyIndicator, isNarrow && styles.spotifyIndicatorNarrow]}>
+                <Text style={[styles.spotifyText, { color: playlist.textColor }]} numberOfLines={1}>🎵 Spotify</Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -253,6 +263,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 100,
+  },
+  playlistCardNarrow: {
+    flexWrap: 'wrap',
+    padding: 16,
+  },
+  playlistIconContainerNarrow: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    marginRight: 12,
+  },
+  spotifyIndicatorNarrow: {
+    marginTop: 12,
+    marginLeft: 60,
   },
   playlistIconContainer: {
     width: 60,

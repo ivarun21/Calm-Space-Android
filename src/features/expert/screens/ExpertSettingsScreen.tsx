@@ -10,6 +10,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
 import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
+import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
+import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
+import { chatClearKeysForUser } from '@/lib/chatClearStorage';
 import { handleLogout } from '@/api/OtherMethods';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 
@@ -69,19 +72,45 @@ export default function ExpertSetting() {
           onPress: async () => {
             if (deletionInFlight.current || !session?.user.id) return;
             deletionInFlight.current = true;
+            const deletedUserId = session.user.id;
+            const legacyReg = profile?.id === deletedUserId && profile.registration_number != null
+              ? String(profile.registration_number) : null;
+            let signOutFailed = false;
             try {
-              await deleteAccount.mutateAsync(session.user.id);
-              const deletedUserId = session.user.id;
+              const result = await deleteAccount.mutateAsync(deletedUserId);
+              signOutFailed = result.signOutFailed;
+            } catch {
+              logger.error('Account deletion was not completed');
+              Alert.alert('Deletion failed', 'Your account could not be deleted. Please check your connection and try again.');
+              deletionInFlight.current = false;
+              return;
+            }
+            // The account is deleted; remove every local trace (same
+            // key set as student settings) before reporting success.
+            // Cleanup failure must not be reported as failed deletion.
+            try {
               const savedKeys = await AsyncStorage.getAllKeys();
               await AsyncStorage.multiRemove([
+                ...journalStorageKeys(deletedUserId),
+                toolkitGratitudeKey(deletedUserId),
+                ...chatAliasKeysForUser(deletedUserId, savedKeys),
+                ...chatClearKeysForUser(deletedUserId, savedKeys),
+                ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
                 ...accountDeletionExtraKeys(deletedUserId, savedKeys),
                 profilePhotoStorageKey(deletedUserId),
               ]);
             } catch {
-              logger.error('Account deletion/cleanup was not completed');
+              logger.error('Local cleanup after account deletion was not completed');
             } finally {
               deletionInFlight.current = false;
             }
+            Alert.alert(
+              'Account deleted',
+              signOutFailed
+                ? 'Your account and associated data have been deleted. Local sign-out could not be confirmed; please restart the app.'
+                : 'Your account and associated data have been deleted.',
+              [{ text: 'OK', onPress: () => router.replace('/') }],
+            );
           },
         },
       ]
@@ -304,7 +333,7 @@ export default function ExpertSetting() {
         <View style={styles.modalOverlay}>
           <View style={styles.exChoosePicModalContent}>
             <Text style={styles.exModalTitle} numberOfLines={1} adjustsFontSizeToFit>Choose Profile Photo</Text>
-            <View style={styles.exPicGridContainer}>
+            <ScrollView style={styles.exPicGridScroll} contentContainerStyle={styles.exPicGridContainer} showsVerticalScrollIndicator={false}>
               {Array.from({ length: Math.ceil(profilePics.length / 4) }).map((_, rowIdx) => (
                 <View key={rowIdx} style={styles.exPicGridRow}>
                   {profilePics.slice(rowIdx * 4, rowIdx * 4 + 4).map((pic, idx) => (
@@ -317,7 +346,7 @@ export default function ExpertSetting() {
                   ))}
                 </View>
               ))}
-            </View>
+            </ScrollView>
             <TouchableOpacity onPress={() => setChoosePicModal(false)} style={styles.exClosePicModalBtn} accessibilityRole="button" accessibilityLabel="Cancel">
               <Text style={styles.exClosePicModalText} numberOfLines={1}>Cancel</Text>
             </TouchableOpacity>
@@ -652,6 +681,10 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0, 0, 0, 0.1)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
+  },
+  exPicGridScroll: {
+    width: '100%',
+    flexShrink: 1,
   },
   exPicGridContainer: {
     width: '100%',

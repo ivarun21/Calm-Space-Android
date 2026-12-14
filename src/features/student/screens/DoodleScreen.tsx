@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
+import { doodlePathForCommit } from '@/lib/toolkitLogic';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -44,6 +45,12 @@ export default function EnhancedDoodle() {
   const [saturation, setSaturation] = useState(100);
   const [lightness, setLightness] = useState(50);
   const canvasRef = useRef<View>(null);
+  // Refs mirror the in-progress stroke so touch handlers never act on
+  // stale state (the source of ghost strokes), and guard saving
+  // synchronously against double-taps before state re-renders.
+  const currentPathRef = useRef('');
+  const drawingRef = useRef(false);
+  const savingRef = useRef(false);
   const scrollViewRef = useRef<ScrollView>(null);
 
   const colors = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#FFA500', '#800080'];
@@ -52,41 +59,58 @@ export default function EnhancedDoodle() {
   const CANVAS_WIDTH = width - 30;
   const CANVAS_HEIGHT = height * 0.55; // Increased from 0.5 to 0.85 for more drawing space
 
-  const handleTouchStart = (e: any) => {
-  // 👇 only start drawing if exactly one finger
-  if (e.nativeEvent.touches.length === 1) {
-    const { locationX, locationY } = e.nativeEvent;
-    setCurrentPath(`M${locationX},${locationY}`);
-    setDrawing(true);
-  } else {
-    setDrawing(false); // disable drawing for multi-touch
-  }
-};
-
-  const handleTouchMove = (e: any) => {
-    if (!drawing) return;
-    if (e.nativeEvent.touches.length !== 1) return; // ignore if multi-touch
-    const { locationX, locationY } = e.nativeEvent;
-    setCurrentPath((prev) => prev + ` L${locationX},${locationY}`);
-  };
-
-  const handleTouchEnd = (e: any) => {
-    if (!drawing) return;
-
-    // If it was a single finger drawing
-    if (currentPath) {
+  // Commit the in-progress stroke (if any) and clear the ghost path.
+  // Every touch exit — end, cancel, second finger for zoom — goes
+  // through here so a half-drawn stroke is never left floating
+  // uncommitted on the canvas.
+  const commitCurrentPath = () => {
+    const committed = doodlePathForCommit(currentPathRef.current);
+    currentPathRef.current = '';
+    drawingRef.current = false;
+    setCurrentPath('');
+    setDrawing(false);
+    if (committed) {
       setPaths((prev) => [
         ...prev,
         {
-          d: currentPath,
+          d: committed,
           color: isEraser ? "#fff" : currentColor,
           strokeWidth: isEraser ? eraserSize : brushSize,
         },
       ]);
-      setCurrentPath("");
       setRedoStack([]);
     }
-    setDrawing(false);
+  };
+
+  const handleTouchStart = (e: any) => {
+    // Only start drawing if exactly one finger; a second finger means
+    // zoom, so commit what was drawn instead of leaving a ghost.
+    if (e.nativeEvent.touches.length === 1) {
+      if (currentPathRef.current) commitCurrentPath();
+      const { locationX, locationY } = e.nativeEvent;
+      currentPathRef.current = `M${locationX},${locationY}`;
+      drawingRef.current = true;
+      setCurrentPath(currentPathRef.current);
+      setDrawing(true);
+    } else {
+      commitCurrentPath();
+    }
+  };
+
+  const handleTouchMove = (e: any) => {
+    if (!drawingRef.current) return;
+    if (e.nativeEvent.touches.length !== 1) return; // ignore if multi-touch
+    const { locationX, locationY } = e.nativeEvent;
+    currentPathRef.current += ` L${locationX},${locationY}`;
+    setCurrentPath(currentPathRef.current);
+  };
+
+  const handleTouchEnd = () => {
+    commitCurrentPath();
+  };
+
+  const handleTouchCancel = () => {
+    commitCurrentPath();
   };
 
   const handleUndo = () => {
@@ -119,7 +143,10 @@ export default function EnhancedDoodle() {
       { text: 'Clear', style: 'destructive', onPress: () => {
         setPaths([]);
         setRedoStack([]);
+        currentPathRef.current = '';
+        drawingRef.current = false;
         setCurrentPath('');
+        setDrawing(false);
       } },
     ]);
   };
@@ -188,7 +215,8 @@ export default function EnhancedDoodle() {
   }, [customColor]);
 
   const saveToGallery = async () => {
-    if (isSaving) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setIsSaving(true);
     try {
       if (canvasRef.current) {
@@ -214,6 +242,7 @@ export default function EnhancedDoodle() {
       logger.error('Error saving doodle:', error);
       Alert.alert('Error', 'Failed to save your doodle. Please try again.');
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -463,6 +492,7 @@ export default function EnhancedDoodle() {
                   onTouchStart={handleTouchStart}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleTouchEnd}
+                  onTouchCancel={handleTouchCancel}
                 >
                   {paths.map((p, i) => (
                     <Path
@@ -475,9 +505,9 @@ export default function EnhancedDoodle() {
                       strokeJoin="round"
                     />
                   ))}
-                  {currentPath ? (
+                  {drawing && currentPath ? (
                     <Path
-                      path={currentPath}
+                      path={doodlePathForCommit(currentPath) ?? currentPath}
                       color={isEraser ? '#fff' : currentColor}
                       style="stroke"
                       strokeWidth={isEraser ? eraserSize : brushSize}

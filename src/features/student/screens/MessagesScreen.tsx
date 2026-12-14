@@ -12,6 +12,14 @@ import { logger } from '@/lib/logger';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
+import { isUnreadIncomingMessage, normalizeSenderType } from '@/lib/chatConversationSafety';
+import {
+  chatClearPrefix,
+  chatClearStorageKey,
+  isMessageVisibleAfterClear,
+  parseChatClearCutoff,
+  parseChatClearCutoffs,
+} from '@/lib/chatClearStorage';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -35,6 +43,15 @@ const profilePics = [
 
 
 
+// Stable avatar per partner; a random pick changed on every poll.
+const profilePicForPartner = (partnerId: string): number => {
+  let hash = 0;
+  for (let i = 0; i < partnerId.length; i++) {
+    hash = (hash * 31 + partnerId.charCodeAt(i)) >>> 0;
+  }
+  return hash % profilePics.length;
+};
+
 export default function MessagesPage() {
   const router = useRouter();
   const { session } = useAuth();
@@ -50,6 +67,8 @@ export default function MessagesPage() {
   const [filteredMessages, setFilteredMessages] = useState<ReceivedMessage[]>([]);
   const [viewMode, setViewMode] = useState<'messages'>('messages');
   const [isSelectMode, setIsSelectMode] = useState(false);
+  // Selection holds partner ids, not latest-message ids: a poll that
+  // brings a newer message must not silently drop the selection.
   const [selectedMessages, setSelectedMessages] = useState<string[]>([]);
   const [isChatDeleteMode, setIsChatDeleteMode] = useState(false);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
@@ -113,36 +132,33 @@ export default function MessagesPage() {
     useCallback(() => {
     if (!profile?.id) return;
 
+    // Postgres Changes supports a single-column filter per binding; an
+    // or(...) filter never matches. Subscribe to each direction separately.
+    const onInsert = () => {
+      loadSentMessages();
+      loadConversations();
+    };
+    const onUpdate = () => {
+      loadSentMessages();
+    };
     const channel = supabase
       .channel(`conversations_${profile.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `or(sender_id.eq.${profile.id},receiver_id.eq.${profile.id})`,
-        },
-        (payload) => {
-          // Never write personal chat payloads to the device log.
-          // Reload immediately for real-time update
-          loadSentMessages();
-          loadConversations();
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'messages',
-          filter: `or(sender_id.eq.${profile.id},receiver_id.eq.${profile.id})`,
-        },
-        (payload) => {
-          // Never write personal chat payloads to the device log.
-          loadSentMessages();
-        }
-      )
+      .on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'messages',
+        filter: `receiver_id=eq.${profile.id}`,
+      }, onInsert)
+      .on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'messages',
+        filter: `sender_id=eq.${profile.id}`,
+      }, onInsert)
+      .on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'messages',
+        filter: `receiver_id=eq.${profile.id}`,
+      }, onUpdate)
+      .on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'messages',
+        filter: `sender_id=eq.${profile.id}`,
+      }, onUpdate)
       .subscribe();
 
     return () => {
@@ -164,10 +180,23 @@ export default function MessagesPage() {
       );
       setFilteredMessages(filteredMsgs);
     }
-    // Clear selection when filtering changes
-    setSelectedMessages([]);
+    // Selection is intentionally kept across polls and filtering; it is
+    // cleared only by the user's own actions (toggle/delete).
   }, [searchText, sentMessages, blockedIds]);
 
+
+  // Local-hide cutoffs (delete-chat / clear-chat) for this account.
+  const loadClearCutoffs = async (ownerId: string): Promise<Map<string, number>> => {
+    try {
+      const keys = (await AsyncStorage.getAllKeys())
+        .filter(key => key.startsWith(chatClearPrefix(ownerId)));
+      if (keys.length === 0) return new Map();
+      const entries = await AsyncStorage.multiGet(keys);
+      return parseChatClearCutoffs(ownerId, entries);
+    } catch {
+      return new Map();
+    }
+  };
 
   const loadSentMessages = async () => {
     try {
@@ -187,12 +216,19 @@ export default function MessagesPage() {
       }
 
       if (messages) {
+        const cutoffs = await loadClearCutoffs(profile.id);
+        if (profile.id !== activeAccountRef.current) return;
+        // Locally hidden conversations stay hidden until a newer message.
+        const visibleMessages = messages.filter(msg => {
+          const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
+          return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
+        });
         // Group messages by conversation partner
         const conversationMap = new Map<string, any>();
         const participantIds = new Set<string>();
 
         // First, collect all unique participant IDs
-        messages.forEach(msg => {
+        visibleMessages.forEach(msg => {
           const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
           participantIds.add(partnerId);
         });
@@ -213,18 +249,22 @@ export default function MessagesPage() {
           });
         }
 
-        messages.forEach(msg => {
+        visibleMessages.forEach(msg => {
           // Determine who the conversation partner is
           const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
-          
+
           // Only keep the most recent message for each conversation
           if (!conversationMap.has(partnerId) ||
               new Date(msg.created_at) > new Date(conversationMap.get(partnerId)!.created_at)) {
 
-            // Get partner's profile info
+            // Partner identity: the latest message may be our own, so its
+            // sender_name/type describe us, not the partner.
             const partnerProfile = profilesMap.get(partnerId);
-            const partnerName = partnerProfile?.name || msg.sender_name || 'Unknown User';
-            const partnerType = partnerProfile?.type?.toLowerCase() || msg.sender_type || 'student';
+            const partnerName = partnerProfile?.name ||
+              (msg.sender_id === partnerId ? msg.sender_name : null) || 'Unknown User';
+            const partnerType = normalizeSenderType(
+              partnerProfile?.type ||
+              (msg.sender_id === partnerId ? msg.sender_type : 'student'));
 
             // Create a standardized message format for display
             conversationMap.set(partnerId, {
@@ -237,7 +277,7 @@ export default function MessagesPage() {
                 `You: ${msg.message}` : msg.message, // Prefix with "You:" if student sent it
               created_at: msg.created_at,
               is_read: msg.is_read,
-              profilePic: Math.floor(Math.random() * profilePics.length),
+              profilePic: profilePicForPartner(partnerId),
               originalSenderId: msg.sender_id // Keep track of who actually sent the message
             });
           }
@@ -254,9 +294,8 @@ export default function MessagesPage() {
       if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
         logger.debug('Network error while loading messages');
       }
+      // Keep the inbox already on screen; only flag the error.
       setLoadError(true);
-      setSentMessages([]);
-      setFilteredMessages([]);
     }
   };
 
@@ -269,11 +308,11 @@ export default function MessagesPage() {
     }
   };
 
-  const toggleMessageSelection = (messageId: string) => {
+  const toggleMessageSelection = (partnerId: string) => {
     setSelectedMessages(prev =>
-      prev.includes(messageId)
-        ? prev.filter(id => id !== messageId)
-        : [...prev, messageId]
+      prev.includes(partnerId)
+        ? prev.filter(id => id !== partnerId)
+        : [...prev, partnerId]
     );
   };
 
@@ -281,86 +320,89 @@ export default function MessagesPage() {
     if (selectedMessages.length === filteredMessages.length) {
       setSelectedMessages([]);
     } else {
-      setSelectedMessages(filteredMessages.map(msg => msg.id));
+      setSelectedMessages(filteredMessages.map(msg => msg.sender_id));
+    }
+  };
+
+  // Delete in the inbox is a local hide on this device (the existing
+  // clear-chat cutoff). Server rows belong to both participants and are
+  // never deleted from here; the other person keeps their copy.
+  const hideConversationsLocally = async (
+    partners: { partnerId: string; latestAt: string }[],
+  ): Promise<boolean> => {
+    const owner = profile?.id;
+    if (!owner || owner !== activeAccountRef.current || partners.length === 0) return false;
+    try {
+      for (const { partnerId, latestAt } of partners) {
+        const key = chatClearStorageKey(owner, partnerId);
+        const previous = parseChatClearCutoff(await AsyncStorage.getItem(key)) ?? 0;
+        const latest = Date.parse(latestAt);
+        const cutoff = Math.max(Date.now(), previous,
+          Number.isFinite(latest) ? latest : 0);
+        await AsyncStorage.setItem(key, String(cutoff));
+      }
+      if (owner !== activeAccountRef.current) return false;
+      const hiddenIds = new Set(partners.map(partner => partner.partnerId));
+      setSentMessages(prev => prev.filter(msg => !hiddenIds.has(msg.sender_id)));
+      setFilteredMessages(prev => prev.filter(msg => !hiddenIds.has(msg.sender_id)));
+      return true;
+    } catch {
+      return false;
     }
   };
 
   const deleteSelectedMessages = async () => {
     if (selectedMessages.length === 0) return;
-
-    try {
-      Alert.alert(
-        'Delete Messages',
-        `Are you sure you want to delete ${selectedMessages.length} message(s)? This action cannot be undone.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Delete',
-            style: 'destructive',
-            onPress: async () => {
-              const { error } = await supabase
-                .from('messages')
-                .delete()
-                .in('id', selectedMessages);
-
-              if (error) {
-                if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
-                  Alert.alert('Network Error', 'Unable to delete messages. Please check your internet connection.');
-                } else {
-                  Alert.alert('Error', 'Failed to delete messages');
-                }
-                logger.error('Delete error:', error);
-              } else {
-                // Remove deleted messages from local state
-                setSentMessages(prev => prev.filter(msg => !selectedMessages.includes(msg.id)));
-                setSelectedMessages([]);
-                setIsSelectMode(false);
-                Alert.alert('Success', 'Messages deleted successfully');
-              }
+    const selected = sentMessages.filter(msg => selectedMessages.includes(msg.sender_id));
+    Alert.alert(
+      'Hide Conversations',
+      `Hide ${selected.length} conversation(s) on this device? The other person keeps their messages. A new message will show the conversation again.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Hide',
+          style: 'destructive',
+          onPress: async () => {
+            const ok = await hideConversationsLocally(
+              selected.map(msg => ({ partnerId: msg.sender_id, latestAt: msg.created_at })),
+            );
+            if (ok) {
+              setSelectedMessages([]);
+              setIsSelectMode(false);
+              Alert.alert('Hidden', 'Conversation(s) hidden on this device.');
+            } else {
+              Alert.alert('Error', 'Could not hide the conversation(s). Please try again.');
             }
-          }
-        ]
-      );
-    } catch (error) {
-      logger.error('Delete messages error:', error);
-      Alert.alert('Error', 'Failed to delete messages');
-    }
+          },
+        },
+      ],
+    );
   };
 
   const deleteChatWithContact = async (partnerId: string, partnerName: string) => {
-    try {
-      Alert.alert(
-        'Delete Conversation',
-        `Are you sure you want to delete your entire conversation with ${partnerName}? This action cannot be undone.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Delete Conversation',
-            style: 'destructive',
-            onPress: async () => {
-              // Delete all messages between current student and the specific contact
-              const { error } = await supabase
-                .from('messages')
-                .delete()
-                .or(`and(sender_id.eq.${profile?.id},receiver_id.eq.${partnerId}),and(sender_id.eq.${partnerId},receiver_id.eq.${profile?.id})`);
-
-              if (error) {
-                Alert.alert('Error', 'Failed to delete conversation');
-                logger.error('Delete conversation error:', error);
-              } else {
-                // Refresh the messages list
-                loadSentMessages();
-                loadConversations();
-                Alert.alert('Success', `Conversation with ${partnerName} deleted successfully`);
-              }
+    const latest = sentMessages.find(msg => msg.sender_id === partnerId);
+    Alert.alert(
+      'Hide Conversation',
+      `Hide your conversation with ${partnerName} on this device? ${partnerName} keeps their messages. A new message will show the conversation again.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Hide Conversation',
+          style: 'destructive',
+          onPress: async () => {
+            const ok = await hideConversationsLocally([
+              { partnerId, latestAt: latest?.created_at ?? new Date().toISOString() },
+            ]);
+            if (ok) {
+              setIsChatDeleteMode(false);
+              Alert.alert('Hidden', `Conversation with ${partnerName} hidden on this device.`);
+            } else {
+              Alert.alert('Error', 'Could not hide the conversation. Please try again.');
             }
-          }
-        ]
-      );
-    } catch (error) {
-      logger.error('Delete conversation error:', error);
-      Alert.alert('Error', 'Failed to delete conversation');
-    }
+          },
+        },
+      ],
+    );
   };
 
   const toggleChatDeleteMode = () => {
@@ -407,12 +449,18 @@ export default function MessagesPage() {
       }
 
       if (messages) {
+        const cutoffs = await loadClearCutoffs(profile.id);
+        if (profile.id !== activeAccountRef.current) return;
+        const visibleMessages = messages.filter(msg => {
+          const participantId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
+          return isMessageVisibleAfterClear(msg, cutoffs.get(participantId) ?? null);
+        });
         // Group messages by participant to create conversations
         const conversationMap = new Map<string, Conversation>();
         const participantIds = new Set<string>();
 
         // Collect all unique participant IDs
-        messages.forEach(msg => {
+        visibleMessages.forEach(msg => {
           const participantId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
           participantIds.add(participantId);
         });
@@ -433,11 +481,14 @@ export default function MessagesPage() {
           });
         }
 
-        messages.forEach(msg => {
+        visibleMessages.forEach(msg => {
           const participantId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
           const participantProfile = profilesMap.get(participantId);
-          const participantName = participantProfile?.name || msg.sender_name || 'Unknown User';
-          const participantType = participantProfile?.type?.toLowerCase() || msg.sender_type || 'student';
+          const participantName = participantProfile?.name ||
+            (msg.sender_id === participantId ? msg.sender_name : null) || 'Unknown User';
+          const participantType = normalizeSenderType(
+            participantProfile?.type ||
+            (msg.sender_id === participantId ? msg.sender_type : 'student'));
 
           if (!conversationMap.has(participantId)) {
             conversationMap.set(participantId, {
@@ -448,7 +499,7 @@ export default function MessagesPage() {
               lastMessage: msg.message,
               timestamp: msg.created_at,
               unreadCount: 0, // Will be calculated below
-              profilePic: Math.floor(Math.random() * profilePics.length),
+              profilePic: profilePicForPartner(participantId),
               isOnline: Math.random() > 0.5
             });
           } else {
@@ -463,7 +514,7 @@ export default function MessagesPage() {
 
         // Calculate unread count for each conversation
         for (const conversation of conversationMap.values()) {
-          const unreadMessages = messages.filter(msg =>
+          const unreadMessages = visibleMessages.filter(msg =>
             msg.sender_id === conversation.participantId &&
             msg.receiver_id === profile.id &&
             !msg.is_read
@@ -485,10 +536,8 @@ export default function MessagesPage() {
         loadAliases(participantIdsList);
       }
     } catch (error) {
+      // Keep the conversations already on screen on a failed poll.
       logger.error('Error loading conversations:', error);
-      if (profile?.id !== activeAccountRef.current) return;
-      setConversations([]);
-      setFilteredConversations([]);
     }
   };
 
@@ -521,7 +570,7 @@ export default function MessagesPage() {
   };
 
   const getSenderTypeIcon = (senderType: string) => {
-    switch (senderType) {
+    switch (normalizeSenderType(senderType)) {
       case 'expert': return '🩺';
       case 'peer': return '👥';
       default: return '💬';
@@ -540,8 +589,8 @@ export default function MessagesPage() {
   };
 
   const handleChatWithSender = (message: ReceivedMessage) => {
-    // Mark message as read when opening chat
-    markMessageAsRead(message.id);
+    // Mark every incoming message from this partner as read on open.
+    void markConversationAsRead(message.sender_id);
 
     router.push({
       pathname: './chat',
@@ -553,32 +602,23 @@ export default function MessagesPage() {
     });
   };
 
-  const markMessageAsRead = async (messageId: string) => {
+  const markConversationAsRead = async (partnerId: string) => {
+    const owner = profile?.id;
+    if (!owner || owner !== activeAccountRef.current) return;
     try {
-      // Update in Supabase
       const { error } = await supabase
         .from('messages')
         .update({ is_read: true })
-        .eq('id', messageId);
-
-      if (error) {
-        logger.error('Error marking message as read:', error);
-        return;
-      }
-
-      // Update the local state
-      setSentMessages(prev =>
-        prev.map(msg =>
-          msg.id === messageId ? { ...msg, is_read: true } : msg
-        )
-      );
-      setFilteredMessages(prev =>
-        prev.map(msg =>
-          msg.id === messageId ? { ...msg, is_read: true } : msg
-        )
-      );
-    } catch (error) {
-      logger.error('Error marking message as read:', error);
+        .eq('sender_id', partnerId)
+        .eq('receiver_id', owner)
+        .eq('is_read', false);
+      if (error || owner !== activeAccountRef.current) return;
+      setSentMessages(prev => prev.map(msg =>
+        msg.sender_id === partnerId ? { ...msg, is_read: true } : msg));
+      setFilteredMessages(prev => prev.map(msg =>
+        msg.sender_id === partnerId ? { ...msg, is_read: true } : msg));
+    } catch {
+      logger.warn('Unable to mark conversation as read');
     }
   };
 
@@ -607,7 +647,7 @@ export default function MessagesPage() {
 
 
   const renderReceivedMessage = ({ item }: { item: ReceivedMessage }) => {
-    const isSelected = selectedMessages.includes(item.id);
+    const isSelected = selectedMessages.includes(item.sender_id);
 
     return (
       <TouchableOpacity
@@ -618,7 +658,7 @@ export default function MessagesPage() {
         ]}
         onPress={() => {
           if (isSelectMode) {
-            toggleMessageSelection(item.id);
+            toggleMessageSelection(item.sender_id);
           } else if (isChatDeleteMode) {
             deleteChatWithContact(item.sender_id, item.sender_name);
           } else {
@@ -664,9 +704,9 @@ export default function MessagesPage() {
             <Text style={styles.senderTypeLabel}>
               {isChatDeleteMode
                 ? 'Tap to delete all messages with this contact'
-                : item.sender_type === 'EXPERT' ? 'Mental Health Expert' :
-                  item.sender_type === 'PEER' ? 'Peer Listener' :
-                  item.sender_type === 'ADMIN' ? 'Administrator' : 'Contact'}
+                : normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
+                  normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
+                  normalizeSenderType(item.sender_type) === 'admin' ? 'Administrator' : 'Contact'}
             </Text>
               {!isSelectMode && !isChatDeleteMode && (
                 <View style={styles.chatButtonWrapper}>
@@ -684,7 +724,7 @@ export default function MessagesPage() {
               )}
           </View>
 
-          {!item.is_read && (
+          {isUnreadIncomingMessage(item, profile?.id) && (
             <View style={styles.unreadIndicator} />
           )}
         </View>
@@ -699,9 +739,7 @@ export default function MessagesPage() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => {
-            router.push(studentInfo.registration ? `./student-home?registration=${studentInfo.registration}` : './student-home');
-          }}
+          onPress={() => router.back()}
           style={styles.backButton}
           accessibilityRole="button"
           accessibilityLabel="Go back"

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, AppState, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { canAddScannerAnswer, hasAnyText, remainingMs, remainingSeconds } from '@/lib/toolkitLogic';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
@@ -27,6 +28,13 @@ export default function ToolkitFocus() {
   const [scannerInput, setScannerInput] = useState('');
   const [scannerTimer, setScannerTimer] = useState(60);
   const [scannerActive, setScannerActive] = useState(false);
+  const [scannerStarted, setScannerStarted] = useState(false);
+  // End-time based countdown (no 1s-decrement drift); pause preserves
+  // the remaining milliseconds.
+  const scannerEndTimeRef = useRef<number | null>(null);
+  const scannerRemainingMsRef = useRef(60_000);
+  const scannerAnswersRef = useRef<string[]>([]);
+  useEffect(() => { scannerAnswersRef.current = scannerAnswers; }, [scannerAnswers]);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
 
   useFocusEffect(useCallback(() => {
@@ -96,20 +104,37 @@ export default function ToolkitFocus() {
 
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
-  // Scanner timer effect
+  // Scanner timer effect (end-time based; pause/background preserves time)
   useEffect(() => {
-    let timer: any;
-    if (!isScreenFocused || !isAppActive || !showScanner) return;
-    if (scannerActive && scannerTimer > 0) {
-      timer = setTimeout(() => {
-        setScannerTimer(prev => prev - 1);
-      }, 1000);
-    } else if (scannerActive && scannerTimer === 0) {
-      setScannerActive(false);
-      Alert.alert('Time\'s Up!', `Great job! You found ${scannerAnswers.length} items.`);
+    if (!scannerActive || !isScreenFocused || !isAppActive || !showScanner) return undefined;
+    if (scannerEndTimeRef.current === null) {
+      scannerEndTimeRef.current = Date.now() + scannerRemainingMsRef.current;
     }
-    return () => clearTimeout(timer);
-  }, [scannerActive, scannerTimer, isScreenFocused, isAppActive, showScanner]);
+    let finished = false;
+    const tick = () => {
+      if (finished || scannerEndTimeRef.current === null) return;
+      const now = Date.now();
+      const leftMs = remainingMs(scannerEndTimeRef.current, now);
+      setScannerTimer(remainingSeconds(scannerEndTimeRef.current, now));
+      if (leftMs > 0) return;
+      finished = true;
+      scannerEndTimeRef.current = null;
+      scannerRemainingMsRef.current = 0;
+      setScannerTimer(0);
+      setScannerActive(false);
+      setScannerStarted(false);
+      Alert.alert('Time\'s Up!', `Great job! You found ${scannerAnswersRef.current.length} items.`);
+    };
+    tick();
+    const interval = setInterval(tick, 250);
+    return () => {
+      clearInterval(interval);
+      if (scannerEndTimeRef.current !== null) {
+        scannerRemainingMsRef.current = remainingMs(scannerEndTimeRef.current, Date.now());
+        scannerEndTimeRef.current = null;
+      }
+    };
+  }, [scannerActive, isScreenFocused, isAppActive, showScanner]);
 
   // Keep the warning pulse running without restarting it on every timer tick.
   const timerWarningActive = isScreenFocused && isAppActive && showScanner && scannerActive && scannerTimer <= 10;
@@ -147,6 +172,67 @@ export default function ToolkitFocus() {
     setScannerInput('');
     setScannerTimer(60);
     setScannerActive(false);
+    setScannerStarted(false);
+    scannerEndTimeRef.current = null;
+    scannerRemainingMsRef.current = 60_000;
+  };
+
+  // Switching category wipes the words typed so far — confirm first
+  // when there is anything to lose.
+  const selectCategory = (index: number) => {
+    if (index === selectedCategory) return;
+    const apply = () => {
+      setSelectedCategory(index);
+      setWordAnswers({});
+    };
+    if (hasAnyText(Object.values(wordAnswers))) {
+      Alert.alert('Switch category?', 'Your current words will be cleared.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Switch', style: 'destructive', onPress: apply },
+      ]);
+    } else {
+      apply();
+    }
+  };
+
+  const selectScanType = (index: number) => {
+    if (index === selectedScanType) return;
+    const apply = () => {
+      setSelectedScanType(index);
+      setScannerAnswers([]);
+      setScannerInput('');
+      setScannerTimer(60);
+      setScannerActive(false);
+      setScannerStarted(false);
+      scannerEndTimeRef.current = null;
+      scannerRemainingMsRef.current = 60_000;
+    };
+    if (scannerAnswers.length > 0 || scannerStarted) {
+      Alert.alert('Switch challenge?', 'Your current items and timer will be cleared.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Switch', style: 'destructive', onPress: apply },
+      ]);
+    } else {
+      apply();
+    }
+  };
+
+  // Label and behaviour match: Pause keeps items/time, Resume
+  // continues, Start Challenge begins fresh (previous items cleared).
+  const toggleScanner = () => {
+    if (scannerActive) {
+      setScannerActive(false);
+    } else if (scannerStarted) {
+      setScannerActive(true);
+    } else {
+      setScannerAnswers([]);
+      setScannerInput('');
+      setScannerTimer(60);
+      scannerEndTimeRef.current = null;
+      scannerRemainingMsRef.current = 60_000;
+      setScannerStarted(true);
+      setScannerActive(true);
+    }
   };
 
   // Focus answers are never read back, so they are not persisted in
@@ -166,6 +252,8 @@ export default function ToolkitFocus() {
   };
 
   const addScannerAnswer = () => {
+    // No adding before the challenge starts or after it ends/pauses.
+    if (!canAddScannerAnswer(scannerActive, scannerTimer)) return;
     if (scannerInput.trim()) {
       setScannerAnswers(prev => [...prev, scannerInput.trim()]);
       setScannerInput('');
@@ -250,10 +338,7 @@ export default function ToolkitFocus() {
                     minWidth: 120,
                     alignItems: 'center',
                   }}
-                  onPress={() => {
-                    setSelectedCategory(index);
-                    setWordAnswers({});
-                  }}
+                  onPress={() => selectCategory(index)}
                   accessibilityRole="button"
                   accessibilityLabel={category.name}
                   accessibilityState={{ selected: selectedCategory === index }}
@@ -326,10 +411,10 @@ export default function ToolkitFocus() {
                 }}
                 onPress={() => {
                   saveSession('word-builder', { category: categories[selectedCategory].name, answers: wordAnswers });
-                  Alert.alert('completed', `Great job! You completed ${getCompletionPercentage()}% of the alphabet.`);
+                  Alert.alert('Completed', `Great job! You completed ${getCompletionPercentage()}% of the alphabet.`);
                 }}
               >
-                <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }} numberOfLines={1}>💾 Save Progress</Text>
+                <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }} numberOfLines={1}>✓ Done</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -364,12 +449,7 @@ export default function ToolkitFocus() {
                   accessibilityRole="button"
                   accessibilityLabel={type.challenge}
                   accessibilityState={{ selected: selectedScanType === index }}
-                  onPress={() => {
-                    setSelectedScanType(index);
-                    setScannerAnswers([]);
-                    setScannerTimer(60);
-                    setScannerActive(false);
-                  }}
+                  onPress={() => selectScanType(index)}
                 >
                   <Text style={{ fontSize: 20, marginBottom: 3 }}>{type.icon}</Text>
                   <Text style={{
@@ -426,13 +506,16 @@ export default function ToolkitFocus() {
                   fontSize: 16
                 }}
                 onSubmitEditing={addScannerAnswer}
+                editable={canAddScannerAnswer(scannerActive, scannerTimer)}
                 maxLength={INPUT_LIMITS.toolkitLongText}
                 accessibilityLabel="Item you can see"
                 returnKeyType="done"
               />
               <TouchableOpacity
                 onPress={addScannerAnswer}
+                disabled={!canAddScannerAnswer(scannerActive, scannerTimer)}
                 style={{
+                  opacity: canAddScannerAnswer(scannerActive, scannerTimer) ? 1 : 0.5,
                   backgroundColor: scannerTypes[selectedScanType].color,
                   borderRadius: 10,
                   paddingHorizontal: 15,
@@ -443,6 +526,7 @@ export default function ToolkitFocus() {
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Add item"
+                accessibilityState={{ disabled: !canAddScannerAnswer(scannerActive, scannerTimer) }}
               >
                 <Text style={{ color: '#fff', fontWeight: 'bold' }} numberOfLines={1}>Add</Text>
               </TouchableOpacity>
@@ -450,14 +534,9 @@ export default function ToolkitFocus() {
 
             {/* Start/Stop Button */}
             <TouchableOpacity
-              onPress={() => {
-                if (scannerActive) {
-                  setScannerActive(false);
-                } else {
-                  setScannerActive(true);
-                  setScannerTimer(60);
-                }
-              }}
+              onPress={toggleScanner}
+              accessibilityRole="button"
+              accessibilityLabel={scannerActive ? 'Pause challenge' : scannerStarted ? 'Resume challenge' : 'Start challenge'}
               style={{
                 backgroundColor: scannerActive ? '#e74c3c' : '#2ecc71',
                 borderRadius: 12,
@@ -469,7 +548,7 @@ export default function ToolkitFocus() {
               }}
             >
               <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }}>
-                {scannerActive ? '⏸️ Stop' : '▶️ Start Challenge'}
+                {scannerActive ? '⏸️ Pause' : scannerStarted ? '▶️ Resume' : '▶️ Start Challenge'}
               </Text>
             </TouchableOpacity>
 
@@ -503,7 +582,7 @@ export default function ToolkitFocus() {
             <TouchableOpacity
               onPress={() => {
                 saveSession('scanner', { challenge: scannerTypes[selectedScanType].challenge, answers: scannerAnswers });
-                Alert.alert('completed!', `Great observation skills! You found ${scannerAnswers.length} items.`);
+                Alert.alert('Completed!', `Great observation skills! You found ${scannerAnswers.length} items.`);
               }}
               style={{
                 backgroundColor: scannerTypes[selectedScanType].color,

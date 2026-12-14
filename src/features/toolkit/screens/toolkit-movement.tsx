@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { remainingMs, remainingSeconds } from '@/lib/toolkitLogic';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Alert, AppState, Modal, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 
@@ -13,6 +14,11 @@ export default function ToolkitMovement() {
   const [shakeStep, setShakeStep] = useState(0);
   const [shakeTimer, setShakeTimer] = useState(10);
   const [isShaking, setIsShaking] = useState(false);
+  const [shakeStarted, setShakeStarted] = useState(false);
+  // End-time based countdown: remaining time is always derived from a
+  // wall-clock end timestamp, so interval jitter cannot drift the timer.
+  const shakeEndTimeRef = useRef<number | null>(null);
+  const shakeRemainingMsRef = useRef(10_000);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
 
   useFocusEffect(useCallback(() => {
@@ -40,31 +46,74 @@ export default function ToolkitMovement() {
     { name: 'Deep Breath & Stillness', duration: 10, instruction: 'Stop and take three deep breaths. Notice how alive you feel!' }
   ];
 
-  // Shake timer effect
+  // Shake timer effect (end-time based; pauses preserve remaining time)
   useEffect(() => {
-    if (!isScreenFocused || !isAppActive || !showShakeOut) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (isShaking && shakeTimer > 0) {
-      timer = setTimeout(() => {
-        setShakeTimer((prev) => prev - 1);
-      }, 1000);
-    } else if (isShaking && shakeTimer === 0) {
-      // Move to next shake step
+    if (!isShaking || !isScreenFocused || !isAppActive || !showShakeOut) return undefined;
+    if (shakeEndTimeRef.current === null) {
+      shakeEndTimeRef.current = Date.now() + shakeRemainingMsRef.current;
+    }
+    let finished = false;
+    const tick = () => {
+      if (finished || shakeEndTimeRef.current === null) return;
+      const now = Date.now();
+      const leftMs = remainingMs(shakeEndTimeRef.current, now);
+      setShakeTimer(remainingSeconds(shakeEndTimeRef.current, now));
+      if (leftMs > 0) return;
       if (shakeStep < shakeSteps.length - 1) {
-        setShakeStep((prev) => prev + 1);
-        setShakeTimer(shakeSteps[shakeStep + 1]?.duration || 10);
+        const nextDuration = shakeSteps[shakeStep + 1]?.duration || 10;
+        shakeRemainingMsRef.current = nextDuration * 1000;
+        shakeEndTimeRef.current = now + nextDuration * 1000;
+        setShakeStep(shakeStep + 1);
+        setShakeTimer(nextDuration);
       } else {
+        finished = true;
+        shakeEndTimeRef.current = null;
+        shakeRemainingMsRef.current = 0;
+        setShakeTimer(0);
         setIsShaking(false);
+        setShakeStarted(false);
         Alert.alert('Complete!', 'How does your body feel now? More alive? More relaxed?');
       }
-    }
-    return () => { if (timer) clearTimeout(timer); };
-  }, [isShaking, shakeTimer, shakeStep, isScreenFocused, isAppActive, showShakeOut]);
+    };
+    tick();
+    const interval = setInterval(tick, 250);
+    return () => {
+      clearInterval(interval);
+      // Preserve the remaining time so Pause/background/blur resume
+      // from the same point instead of restarting the step.
+      if (shakeEndTimeRef.current !== null) {
+        shakeRemainingMsRef.current = remainingMs(shakeEndTimeRef.current, Date.now());
+        shakeEndTimeRef.current = null;
+      }
+    };
+    // shakeSteps is a static literal defined in the component.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isShaking, shakeStep, isScreenFocused, isAppActive, showShakeOut]);
 
   const resetStates = () => {
     setShakeStep(0);
-    setShakeTimer(10);
+    setShakeTimer(shakeSteps[0].duration);
     setIsShaking(false);
+    setShakeStarted(false);
+    shakeEndTimeRef.current = null;
+    shakeRemainingMsRef.current = shakeSteps[0].duration * 1000;
+  };
+
+  // Label and behaviour match: Pause keeps the step/remaining time,
+  // Resume continues it, Start begins a fresh run from step one.
+  const toggleShake = () => {
+    if (isShaking) {
+      setIsShaking(false);
+    } else if (shakeStarted) {
+      setIsShaking(true);
+    } else {
+      setShakeStep(0);
+      setShakeTimer(shakeSteps[0].duration);
+      shakeEndTimeRef.current = null;
+      shakeRemainingMsRef.current = shakeSteps[0].duration * 1000;
+      setShakeStarted(true);
+      setIsShaking(true);
+    }
   };
 
   return (
@@ -115,7 +164,7 @@ export default function ToolkitMovement() {
               {shakeSteps[shakeStep]?.instruction}
             </Text>
 
-            {isShaking && (
+            {(isShaking || shakeStarted) && (
               <View style={{ alignItems: 'center', marginBottom: 20 }}>
                 <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#e74c3c' }}>{shakeTimer}</Text>
                 <Text style={{ fontSize: 16, color: '#2c3e50' }}>seconds remaining</Text>
@@ -136,17 +185,11 @@ export default function ToolkitMovement() {
 
               <TouchableOpacity
                 style={{ backgroundColor: isShaking ? '#e74c3c' : '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
-                onPress={() => {
-                  if (isShaking) {
-                    setIsShaking(false);
-                  } else {
-                    setIsShaking(true);
-                    setShakeStep(0);
-                    setShakeTimer(shakeSteps[0].duration);
-                  }
-                }}
+                onPress={toggleShake}
+                accessibilityRole="button"
+                accessibilityLabel={isShaking ? 'Pause shaking' : shakeStarted ? 'Resume shaking' : 'Start shaking'}
               >
-                <Text style={{ color: '#fff', fontWeight: 'bold' }}>{isShaking ? 'Stop' : 'Start Shaking!'}</Text>
+                <Text style={{ color: '#fff', fontWeight: 'bold' }}>{isShaking ? 'Pause' : shakeStarted ? 'Resume' : 'Start Shaking!'}</Text>
               </TouchableOpacity>
             </View>
           </View>

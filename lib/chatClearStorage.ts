@@ -30,3 +30,19 @@ export function isMessageVisibleAfterClear(
     ? Date.parse(message.created_at) : NaN;
   return Number.isFinite(timestamp) && timestamp > cutoff;
 }
+
+/** Build contact -> cutoff map from AsyncStorage entries for one account. */
+export function parseChatClearCutoffs(
+  accountId: string,
+  entries: readonly (readonly [string, string | null])[],
+): Map<string, number> {
+  const prefix = chatClearPrefix(accountId);
+  const cutoffs = new Map<string, number>();
+  for (const [key, value] of entries) {
+    if (!key.startsWith(prefix)) continue;
+    const contactId = key.slice(prefix.length);
+    const cutoff = parseChatClearCutoff(value);
+    if (contactId && cutoff !== null) cutoffs.set(contactId, cutoff);
+  }
+  return cutoffs;
+}

@@ -30,8 +30,10 @@ export default function ChangePasswordScreen() {
 
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitInFlight = useRef(false);
 
@@ -44,46 +46,55 @@ export default function ChangePasswordScreen() {
       return;
     }
 
-    submitInFlight.current = true;
-    setIsSubmitting(true);
-    try {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-    if (error) {
-      Alert.alert("Incorrect Password", error.message);
+    // Local validation first: never spend a re-auth attempt (or leak
+    // whether the current password was right) on a form that is
+    // already invalid.
+    if (!password) {
+      Alert.alert("Error", "Enter your current password.");
       return;
     }
-
     const passwordCheck = validateNewPassword(newPassword);
     if (!passwordCheck.ok) {
       Alert.alert("Invalid Password", passwordCheck.error);
       return;
     }
-
+    if (newPassword !== confirmPassword) {
+      Alert.alert("Error", "New password and confirmation do not match.");
+      return;
+    }
     if (password === newPassword) {
       Alert.alert("Error", "New password cannot be the same as the current password.");
       return;
     }
 
-    const { error: updateError } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
+    submitInFlight.current = true;
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        Alert.alert("Incorrect Password", error.message);
+        return;
+      }
 
-    if (updateError) {
-      Alert.alert("Error", updateError.message);
-      return;
-    }
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (updateError) {
+        Alert.alert("Error", updateError.message);
+        return;
+      }
 
-    Toast.show({
-      type: 'success',
-      text1: 'Password updated successfully!',
-      position: 'bottom',
-      visibilityTime: 2000,
-    });
+      Toast.show({
+        type: 'success',
+        text1: 'Password updated successfully!',
+        position: 'bottom',
+        visibilityTime: 2000,
+      });
 
-    setPassword("");
-    setNewPassword("");
-    handleLogout();
+      setPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      handleLogout();
     } finally {
       submitInFlight.current = false;
       setIsSubmitting(false);
@@ -167,6 +178,35 @@ export default function ChangePasswordScreen() {
             >
               <Ionicons
                 name={showNewPassword ? "eye-off-outline" : "eye-outline"}
+                size={24}
+                color={Colors.primary}
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Confirm New Password */}
+        <View style={styles.inputContainer}>
+          <Text style={styles.inputLabel}>Confirm New Password</Text>
+          <View style={styles.passwordWrapper}>
+            <TextInput
+              style={styles.textInput}
+              secureTextEntry={!showConfirmPassword}
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="Confirm new password"
+              placeholderTextColor={Colors.textSecondary}
+              maxLength={INPUT_LIMITS.newPassword}
+            />
+            <TouchableOpacity
+              style={styles.eyeIcon}
+              onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+            >
+              <Ionicons
+                name={showConfirmPassword ? "eye-off-outline" : "eye-outline"}
                 size={24}
                 color={Colors.primary}
               />

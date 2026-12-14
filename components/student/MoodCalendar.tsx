@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { getTodayKey } from '@/hooks/useMoodTracking';
+import { countCompletedMoodSlots } from '@/lib/moodSafety';
 
 interface MoodCalendarProps {
   moodHistory: { [key: string]: string };
@@ -39,8 +40,11 @@ export const MoodCalendar = ({
     const dayEntries = dailyMoodEntries[dateKey];
 
     if (dayEntries && dayEntries.length > 0) {
-      let entriesText = `📊 Mood check-ins for this day (${dayEntries.length}/6):\n\n`;
-      dayEntries.forEach((entry: any, index: number) => {
+      // Time order, and progress counts distinct slots, not raw rows.
+      const sortedEntries = [...dayEntries].sort((a: any, b: any) =>
+        String(a.time ?? '').localeCompare(String(b.time ?? '')));
+      let entriesText = `📊 Mood check-ins for this day (${countCompletedMoodSlots(sortedEntries)}/6):\n\n`;
+      sortedEntries.forEach((entry: any, index: number) => {
         entriesText += `${index + 1}. ${entry.emoji} ${entry.label} at ${entry.time}\n`;
       });
 

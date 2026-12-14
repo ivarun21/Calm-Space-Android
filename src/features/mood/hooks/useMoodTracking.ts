@@ -4,7 +4,16 @@ import { supabase } from '@/lib/supabase';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { logger } from '@/lib/logger';
-import { createMoodSaveGate, getLocalDateKey, isCurrentMoodAccount } from '@/lib/moodSafety';
+import {
+  countCompletedMoodSlots,
+  createMoodSaveGate,
+  currentMoodSlot,
+  getLocalDateKey,
+  isCurrentMoodAccount,
+  isValidLocalDateKey,
+  MOOD_TIME_SLOTS,
+  promptableMoodSlot,
+} from '@/lib/moodSafety';
 
 export const MOOD_EMOJIS = [
   { emoji: '😄', label: 'Happy' },
@@ -27,7 +36,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
   const [sentNotificationsToday, setSentNotificationsToday] = useState<Set<string>>(new Set());
   const [lastNotificationDate, setLastNotificationDate] = useState<string>('');
 
-  const { data: moodData = [], isLoading: isLoadingMoods, refetch: loadMoodData } = useQuery({
+  const { data: moodData = [], isLoading: isLoadingMoods, isError: isMoodQueryError, refetch: loadMoodData } = useQuery({
     queryKey: ['mood_entries', userId],
     queryFn: async () => {
       if (!userId) return [];
@@ -35,7 +44,8 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         .from('mood_entries')
         .select('*')
         .eq('user_id', userId)
-        .order('entry_date', { ascending: true });
+        .order('entry_date', { ascending: true })
+        .order('entry_time', { ascending: true });
       if (error) throw error;
       return data || [];
     },
@@ -65,13 +75,19 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         scheduleKey: entry.schedule_key
       });
     });
+    // Secondary sort by entry_time so a day's check-ins always list in
+    // time order, whatever order rows arrived in.
+    Object.values(daily).forEach((entries) =>
+      entries.sort((a, b) => String(a.time ?? '').localeCompare(String(b.time ?? ''))));
     return daily;
   }, [moodData]);
 
   const todayMoodProgress = React.useMemo(() => {
     const today = getTodayKey();
-    const completedCount = dailyMoodEntries[today]?.length || 0;
-    return { completed: completedCount, total: 6 };
+    return {
+      completed: countCompletedMoodSlots(dailyMoodEntries[today] ?? []),
+      total: MOOD_TIME_SLOTS.length,
+    };
   }, [dailyMoodEntries]);
 
   const detailedMoodEntries = React.useMemo(() => {
@@ -87,7 +103,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
   }, [moodData]);
 
   const checkForMoodPrompt = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) return false;
     const now = new Date();
     const today = getTodayKey();
 
@@ -96,44 +112,51 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       setLastNotificationDate(today);
     }
 
+    // Only the current window can prompt; expired windows are gone.
+    if (!currentMoodSlot(now)) {
+      setCurrentPromptInfo(null);
+      setMissedPromptsQueue([]);
+      return false;
+    }
+
     try {
-      const { data: todayMoods } = await supabase
+      const { data: todayMoods, error } = await supabase
         .from('mood_entries')
         .select('schedule_key')
         .eq('user_id', userId)
         .eq('entry_date', today);
 
-      const completedSlots = new Set(todayMoods?.map((m: any) => m.schedule_key).filter(Boolean) || []);
-      const currentHour = now.getHours();
-      const missed: any[] = [];
-
-      const timeSlots = [
-        { start: 8, end: 11, scheduleKey: 'slot_1', label: 'Morning (8-11 AM)' },
-        { start: 11, end: 13, scheduleKey: 'slot_2', label: 'Late Morning (11 AM-1 PM)' },
-        { start: 13, end: 15, scheduleKey: 'slot_3', label: 'Afternoon (1-3 PM)' },
-        { start: 15, end: 17, scheduleKey: 'slot_4', label: 'Late Afternoon (3-5 PM)' },
-        { start: 17, end: 19, scheduleKey: 'slot_5', label: 'Evening (5-7 PM)' },
-        { start: 19, end: 21, scheduleKey: 'slot_6', label: 'Night (7-9 PM)' }
-      ];
-
-      for (const slot of timeSlots) {
-        if ((currentHour >= slot.start) && !completedSlots.has(slot.scheduleKey)) {
-          missed.push({ label: slot.label, scheduleKey: slot.scheduleKey });
-        }
+      // If today's entries cannot be read, do not prompt: we cannot know
+      // whether this slot is already done, and a duplicate prompt/save
+      // is worse than a missed one.
+      if (error) {
+        logger.warn('Mood prompt check skipped: today entries unavailable');
+        setCurrentPromptInfo(null);
+        setMissedPromptsQueue([]);
+        return false;
       }
 
-      if (missed.length > 0) {
-        const next = missed[0];
-        if (!sentNotificationsToday.has(next.scheduleKey)) {
-          await sendLocalNotification('😊 Time for Mood Check-in', `${next.label} - How are you feeling right now?`);
-          setSentNotificationsToday(prev => new Set(prev).add(next.scheduleKey));
-        }
-        setCurrentPromptInfo({ timeLabel: next.label, scheduleKey: next.scheduleKey });
-        setMissedPromptsQueue(missed);
-        return true;
+      const completedSlots = new Set(
+        (todayMoods ?? []).map((m: any) => m.schedule_key).filter(Boolean),
+      );
+      const slot = promptableMoodSlot(now, completedSlots);
+      if (!slot) {
+        setCurrentPromptInfo(null);
+        setMissedPromptsQueue([]);
+        return false;
       }
+
+      if (!sentNotificationsToday.has(slot.scheduleKey)) {
+        await sendLocalNotification('😊 Time for Mood Check-in', `${slot.label} - How are you feeling right now?`);
+        setSentNotificationsToday(prev => new Set(prev).add(slot.scheduleKey));
+      }
+      setCurrentPromptInfo({ timeLabel: slot.label, scheduleKey: slot.scheduleKey });
+      setMissedPromptsQueue([{ label: slot.label, scheduleKey: slot.scheduleKey }]);
+      return true;
     } catch (err) {
       logger.error('Error in checkForMoodPrompt:', err);
+      setCurrentPromptInfo(null);
+      setMissedPromptsQueue([]);
     }
     return false;
   }, [userId, lastNotificationDate, sentNotificationsToday]);
@@ -162,15 +185,25 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         return false;
       }
 
-      const finalScheduleKey = currentPromptInfo?.scheduleKey || '';
-      const finalScheduledLabel = currentPromptInfo?.timeLabel || 'Unscheduled';
       const now = new Date();
+      const entryDate = getLocalDateKey(now);
+      if (!isValidLocalDateKey(entryDate)) {
+        Alert.alert('Save Failed', 'Unable to save your mood. Please try again.');
+        return false;
+      }
+      // A prompt left open past its window saves as unscheduled rather
+      // than back-filling an expired slot.
+      const activeSlot = currentMoodSlot(now);
+      const promptStillCurrent =
+        !!currentPromptInfo && activeSlot?.scheduleKey === currentPromptInfo.scheduleKey;
+      const finalScheduleKey = promptStillCurrent ? currentPromptInfo.scheduleKey : '';
+      const finalScheduledLabel = promptStillCurrent ? currentPromptInfo.timeLabel : 'Unscheduled';
       const moodEntry = {
         user_id: userId,
         user_type: userType || 'STUDENT',
         mood_emoji: mood,
         mood_label: moodDataInfo.label,
-        entry_date: getLocalDateKey(now),
+        entry_date: entryDate,
         entry_time: now.toLocaleTimeString('en-GB', { hour12: false }),
         scheduled_label: finalScheduledLabel,
         schedule_key: finalScheduleKey,
@@ -207,6 +240,6 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
 
   return {
     moodHistory, dailyMoodEntries, detailedMoodEntries, todayMoodProgress,
-    currentPromptInfo, missedPromptsQueue, loadMoodData, checkForMoodPrompt, saveMood, isLoadingMoods
+    currentPromptInfo, missedPromptsQueue, loadMoodData, checkForMoodPrompt, saveMood, isLoadingMoods, isMoodQueryError
   };
 };

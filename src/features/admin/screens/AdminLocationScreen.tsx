@@ -10,19 +10,11 @@ import {
   isAuthorizedAdminLocationViewer,
   isValidLocationCoordinates,
   isConfirmedLocationDeactivation,
+  normalizeStudentLocation,
+  type NormalizedStudentLocation,
 } from '@/lib/adminLocationSafety';
 
-interface StudentLocation {
-  id: number;
-  student_reg: string;
-  student_name: string;
-  latitude: number;
-  longitude: number;
-  address?: string;
-  shared_at: string;
-  is_emergency?: boolean;
-  status: 'active' | 'inactive';
-}
+type StudentLocation = NormalizedStudentLocation;
 
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
@@ -34,11 +26,11 @@ export default function AdminLocation() {
   const { data: adminProfile, isLoading: profileLoading } = useProfile(session?.user.id);
   const adminId = isAuthorizedAdminLocationViewer(session?.user.id, adminProfile) ? session!.user.id : null;
   const activeAdminId = useRef<string | null>(null);
-  const inactiveRequests = useRef(new Set<number>());
+  const inactiveRequests = useRef(new Set<string>());
   const [studentLocations, setStudentLocations] = useState<StudentLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [inactiveInFlightIds, setInactiveInFlightIds] = useState<Set<number>>(new Set());
+  const [inactiveInFlightIds, setInactiveInFlightIds] = useState<Set<string>>(new Set());
 
   // Client-side gating avoids cross-account cached data. Live RLS must
   // independently restrict location access to authorized ADMIN accounts.
@@ -63,7 +55,9 @@ export default function AdminLocation() {
         setStudentLocations([]);
         Alert.alert('Location unavailable', 'Unable to load locations. Check your connection or admin permissions.');
       } else {
-        setStudentLocations((data ?? []).filter((row) => row.status === 'active') as StudentLocation[]);
+        setStudentLocations((data ?? [])
+          .map(normalizeStudentLocation)
+          .filter((row): row is StudentLocation => row?.status === 'active'));
       }
     } catch {
       if (activeAdminId.current === viewerId) {
@@ -90,8 +84,9 @@ export default function AdminLocation() {
 
     let active = true;
     void fetchStudentLocations(adminId);
-    const applyLocation = (row: StudentLocation) => {
-      if (!active || activeAdminId.current !== adminId || typeof row?.id !== 'number') return;
+    const applyLocation = (rawRow: unknown) => {
+      const row = normalizeStudentLocation(rawRow);
+      if (!active || activeAdminId.current !== adminId || !row) return;
       setStudentLocations((previous) => {
         const otherLocations = previous.filter((item) => item.id !== row.id);
         return row.status === 'active' ? [row, ...otherLocations] : otherLocations;
@@ -101,10 +96,10 @@ export default function AdminLocation() {
       .channel('student_locations_admin_' + adminId)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'student_locations' },
-        (payload) => applyLocation(payload.new as StudentLocation))
+        (payload) => applyLocation(payload.new))
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'student_locations' },
-        (payload) => applyLocation(payload.new as StudentLocation))
+        (payload) => applyLocation(payload.new))
       .subscribe();
 
     return () => {
@@ -140,7 +135,7 @@ export default function AdminLocation() {
     ]);
   };
 
-  const markAsInactive = async (locationId: number) => {
+  const markAsInactive = async (locationId: string) => {
     if (!adminId || activeAdminId.current !== adminId ||
         inactiveRequests.current.has(locationId)) return;
     inactiveRequests.current.add(locationId);
@@ -195,7 +190,7 @@ export default function AdminLocation() {
     <View style={{ flex: 1, backgroundColor: '#D8BFD8', padding: 24 }}>
       {/* Back Button */}
       <TouchableOpacity
-        onPress={() => router.push('/admin/admin-setting')}
+        onPress={() => router.back()}
         style={{ marginBottom: 20, marginTop: BACK_TOP_MARGIN, minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
         accessibilityRole="button"
         accessibilityLabel="Go back"
@@ -268,7 +263,9 @@ export default function AdminLocation() {
               <View style={{ backgroundColor: '#f8f9fa', padding: 12, borderRadius: 8, marginBottom: 12 }}>
                 <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>COORDINATES</Text>
                 <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
-                  {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
+                  {isValidLocationCoordinates(location.latitude, location.longitude)
+                    ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
+                    : 'Unavailable'}
                 </Text>
 
                 {location.address && (

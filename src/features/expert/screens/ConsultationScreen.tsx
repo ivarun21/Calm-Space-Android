@@ -21,6 +21,7 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { searchPublicStudents } from '@/lib/publicProfiles';
+import { useBlockedUsers } from '@/lib/useBlockedUsers';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -50,6 +51,10 @@ export default function ConsultationPage() {
     const [activeTab, setActiveTab] = useState<'students' | 'messages'>('messages'); // Default to messages
     const [isSearching, setIsSearching] = useState(false);
     const searchInFlight = useRef(false);
+    const notifiedMessageIds = useRef(new Set<string>());
+    const { blockedIds } = useBlockedUsers(session?.user.id ?? null);
+    const blockedIdsRef = useRef(blockedIds);
+    blockedIdsRef.current = blockedIds;
 
     // Load messages when expert info is available
     useEffect(() => {
@@ -76,22 +81,23 @@ export default function ConsultationPage() {
                 (payload: any) => {
                     logger.debug('New message received');
                     const newMessage = payload.new as ChatMessage;
+                    // Generic text only: never put sender name or message
+                    // content in a lock-screen notification. Blocked
+                    // senders and duplicates stay silent.
+                    if (newMessage.id && !notifiedMessageIds.current.has(newMessage.id) &&
+                        !blockedIdsRef.current.has(newMessage.sender_id)) {
+                        notifiedMessageIds.current.add(newMessage.id);
+                        sendLocalNotification(
+                            'New message',
+                            'You have a new message',
+                            { type: 'message', senderId: newMessage.sender_id }
+                        ).catch(() => logger.warn('Local notification unavailable'));
+                    }
                     setMessages(prev => {
                         const exists = prev.some(msg => msg.id === newMessage.id);
                         if (exists) return prev;
                         const updatedMessages = [newMessage, ...prev];
-
-                        // Update grouped conversations immediately
-                        const grouped = groupMessagesBySender(updatedMessages);
-                        setGroupedConversations(grouped);
-
-                        // Send notification for new message
-                        sendLocalNotification(
-                            newMessage.sender_name || 'New Message',
-                            newMessage.message.substring(0, 100),
-                            { type: 'consultation', senderId: newMessage.sender_id }
-                        ).catch((err: any) => logger.error('Notification error:', err));
-
+                        setGroupedConversations(groupMessagesBySender(updatedMessages));
                         return updatedMessages;
                     });
                 }

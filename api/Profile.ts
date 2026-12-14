@@ -1,8 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { Profile } from "@/types/Profile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { Alert } from "react-native";
 import Toast from "react-native-toast-message";
 import { logger } from "@/lib/logger";
 import { storageService } from "@/lib/storageService";
@@ -180,27 +178,22 @@ export const useDeleteAccount = () => {
         throw new Error('Account deletion could not be confirmed by the server');
       }
 
-      // Clear device credentials without depending on a now-deleted server user.
+      // Clear device credentials without depending on a now-deleted
+      // server user. The account is already deleted at this point, so a
+      // sign-out failure is a warning on a successful deletion, never a
+      // failed deletion the user might retry against a gone account.
       const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
-      if (signOutError) {
-        throw new Error('Account deleted, but local session cleanup failed');
-      }
-
-      return { success: true };
+      return { success: true, signOutFailed: !!signOutError };
     },
+    // No success toast/navigation here: the caller first removes local
+    // account data, then reports success (with a warning when sign-out
+    // failed) and navigates. Reporting success before local cleanup
+    // would leave private drafts behind on a "deleted" account.
     onSuccess: () => {
       queryClient.clear();
-      Toast.show({
-        type: 'success',
-        text1: 'Account Deleted',
-        text2: 'Your account has been deleted.',
-        position: 'bottom',
-      });
-      router.replace("/");
     },
     onError: (error: any) => {
       logger.error('Error deleting account', error);
-      Alert.alert('Error', 'Failed to delete account data. Please contact support.');
     }
   });
 };

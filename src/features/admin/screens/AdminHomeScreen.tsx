@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +17,7 @@ import { CommentsModal } from '@/components/admin/modals/CommentsModal';
 import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
@@ -28,7 +29,7 @@ export default function AdminHome() {
   const { session } = useAuth();
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
   const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile);
-  const [activeTab, setActiveTab] = useState<'home' | 'settings' | 'BuddyConnect'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect'>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
 
@@ -51,12 +52,6 @@ export default function AdminHome() {
   const [selectedMedia, setSelectedMedia] = useState<{ uri: string; type: 'image' | 'video' } | null>(null);
   const [newComment, setNewComment] = useState('');
 
-  useEffect(() => {
-    if (activeTab === 'settings') {
-      router.push('./admin-setting');
-    }
-  }, [activeTab, router]);
-
   const handlePickMedia = async () => {
     const result = await pickMediaFromGallery();
     if (result) setSelectedMedia(result);
@@ -64,13 +59,46 @@ export default function AdminHome() {
 
   const handleCreatePost = async () => {
     if (!hasAdminAccess || !session?.user?.id || isPosting) return;
+    if (!isValidAdminCommunityPost(postText, Boolean(selectedMedia))) {
+      Alert.alert('Empty post', 'Write something or attach an image/video before posting.');
+      return;
+    }
     const success = await createPost(postText, selectedMedia, session.user.id);
     if (success) {
       setPostModalVisible(false);
       setPostText('');
       setSelectedMedia(null);
       Alert.alert('Success', 'Post created successfully!');
+    } else {
+      Alert.alert('Post not saved', 'Your post could not be published. Please try again.');
     }
+  };
+
+  // Role changes are privileged: always confirm, with a stronger warning
+  // when granting (or removing) ADMIN access.
+  const handleRoleChangeRequest = (type: string) => {
+    if (!selectedUser || selectedUser.type === type) return;
+    const user = selectedUser;
+    const warning = type === 'ADMIN'
+      ? `\n\n⚠️ ADMIN gives ${user.name} full admin access, including user management and student locations.`
+      : user.type === 'ADMIN'
+        ? `\n\n⚠️ ${user.name} will lose full admin access.`
+        : '';
+    Alert.alert(
+      'Change user type?',
+      `Change ${user.name} from ${user.type} to ${type}?${warning}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: type === 'ADMIN' ? 'Make ADMIN' : 'Change type',
+          style: type === 'ADMIN' || user.type === 'ADMIN' ? 'destructive' : 'default',
+          onPress: () => {
+            void handleChangeUserType(user.id, user.name, type)
+              .then((confirmed) => { if (confirmed) setUserTypeModalVisible(false); });
+          },
+        },
+      ],
+    );
   };
 
   const handleDeletePost = (post: CommunityPost) => {
@@ -218,7 +246,7 @@ export default function AdminHome() {
 
       <View style={styles.tabBar}>
         <TabItem icon="🏠" label="Home" active={activeTab === 'home'} onPress={() => setActiveTab('home')} />
-        <TabItem icon="⚙️" label="Settings" active={activeTab === 'settings'} onPress={() => setActiveTab('settings')} />
+        <TabItem icon="⚙️" label="Settings" active={false} onPress={() => router.push('/admin/admin-setting')} />
         <TabItem icon="👥" label="Community" active={activeTab === 'BuddyConnect'} onPress={() => setActiveTab('BuddyConnect')} />
       </View>
       </KeyboardAvoidingView>
@@ -228,11 +256,7 @@ export default function AdminHome() {
         user={selectedUser}
         changingType={changingType}
         onClose={() => setUserTypeModalVisible(false)}
-        onTypeSelect={(type) => {
-          if (!selectedUser) return;
-          void handleChangeUserType(selectedUser.id, selectedUser.name, type)
-            .then((confirmed) => { if (confirmed) setUserTypeModalVisible(false); });
-        }}
+        onTypeSelect={handleRoleChangeRequest}
       />
 
       <PostModal

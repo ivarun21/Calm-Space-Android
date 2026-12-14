@@ -14,6 +14,9 @@ interface CommentsModalProps {
   onNewCommentChange: (text: string) => void;
   onAddComment: () => void;
   onDeleteComment: (id: string) => void;
+  /** When set, the delete action shows only on this user's comments.
+   * Omitted for admin moderation, where every comment can be removed. */
+  currentUserId?: string | null;
 }
 
 export const CommentsModal: React.FC<CommentsModalProps> = ({
@@ -24,7 +27,8 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
   onClose,
   onNewCommentChange,
   onAddComment,
-  onDeleteComment
+  onDeleteComment,
+  currentUserId
 }) => {
   const insets = useSafeAreaInsets();
   // A fast double-tap must not post/delete the same comment twice.
@@ -81,6 +85,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                       <Text style={styles.commentLabel}>{comment.author_type}</Text>
                       <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
                     </View>
+                    {(currentUserId === undefined || comment.author_id === currentUserId) && (
                     <TouchableOpacity
                       onPress={() => handleDeleteComment(comment.id)}
                       style={styles.trashBtn}
@@ -89,6 +94,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                     >
                       <Ionicons name="trash" size={16} color="#e74c3c" />
                     </TouchableOpacity>
+                    )}
                   </View>
                   <Text style={styles.commentContent}>{comment.content}</Text>
                 </View>

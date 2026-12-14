@@ -39,9 +39,11 @@ export interface ReceivedMessage {
   sender_id: string; // uuid
   receiver_id: string; // uuid
   sender_name: string;
-  sender_type: 'STUDENT' | 'EXPERT' | 'PEER' | 'ADMIN';
+  sender_type: 'student' | 'expert' | 'peer' | 'admin';
   message: string;
   created_at: string;
   is_read: boolean;
   profilePic?: number;
+  /** Actual sender when sender_id holds the conversation partner. */
+  originalSenderId?: string;
 }

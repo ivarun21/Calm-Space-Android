@@ -4,6 +4,7 @@ import {
   chatClearKeysForUser,
   parseChatClearCutoff,
   isMessageVisibleAfterClear,
+  parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 
 describe('account-specific local Clear Chat behavior', () => {
@@ -47,5 +48,18 @@ describe('account-specific local Clear Chat behavior', () => {
 
   it('does not resurrect malformed timestamps after an existing clear', () => {
     expect(isMessageVisibleAfterClear({ created_at: 'invalid' }, Date.now())).toBe(false);
+  });
+});
+
+describe('inbox local-hide cutoffs', () => {
+  it('builds a contact map for one account only', () => {
+    const entries: [string, string | null][] = [
+      [chatClearStorageKey('account-a', 'contact-1'), '1760000000000'],
+      [chatClearStorageKey('account-b', 'contact-2'), '1760000000000'],
+      [chatClearStorageKey('account-a', 'contact-3'), 'garbage'],
+      ['unrelated', '1760000000000'],
+    ];
+    const cutoffs = parseChatClearCutoffs('account-a', entries);
+    expect([...cutoffs.entries()]).toEqual([['contact-1', 1760000000000]]);
   });
 });

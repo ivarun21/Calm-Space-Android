@@ -2,6 +2,7 @@ import {
   isVerifiedAdminAccount,
   isAllowedAdminRoleChange,
   isConfirmedAdminRoleUpdate,
+  normalizeAdminRequestStatus,
 } from '@/lib/adminAccountSafety';
 
 describe('admin identity and role change safeguards', () => {
@@ -24,5 +25,17 @@ describe('admin identity and role change safeguards', () => {
     expect(isConfirmedAdminRoleUpdate(null, 'b', 'EXPERT')).toBe(false);
     expect(isConfirmedAdminRoleUpdate({ id: 'c', type: 'EXPERT' }, 'b', 'EXPERT')).toBe(false);
     expect(isConfirmedAdminRoleUpdate({ id: 'b', type: 'STUDENT' }, 'b', 'EXPERT')).toBe(false);
+  });
+});
+
+describe('admin request status badge', () => {
+  it('only shows a real status from the profile row', () => {
+    expect(normalizeAdminRequestStatus('approved')).toBe('approved');
+    expect(normalizeAdminRequestStatus(' Pending ')).toBe('pending');
+    expect(normalizeAdminRequestStatus('rejected')).toBe('rejected');
+    // No fabricated APPROVED badge when the row has no status.
+    expect(normalizeAdminRequestStatus(undefined)).toBeNull();
+    expect(normalizeAdminRequestStatus(null)).toBeNull();
+    expect(normalizeAdminRequestStatus('active')).toBeNull();
   });
 });

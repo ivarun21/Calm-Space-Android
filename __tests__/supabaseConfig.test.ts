@@ -35,6 +35,15 @@ describe('Supabase client configuration guard', () => {
     ).toThrow(/service_role/);
   });
 
+  it('rejects sb_secret_ keys in the mobile app', () => {
+    expect(() =>
+      resolveSupabaseConfig(undefined, 'sb_secret_example', FALLBACK_URL, FALLBACK_KEY),
+    ).toThrow(/secret/);
+    expect(() =>
+      resolveSupabaseConfig(undefined, undefined, FALLBACK_URL, 'sb_secret_example'),
+    ).toThrow(/secret/);
+  });
+
   it('accepts non-JWT publishable keys', () => {
     expect(
       resolveSupabaseConfig(undefined, 'sb_publishable_example', FALLBACK_URL, FALLBACK_KEY).anonKey,

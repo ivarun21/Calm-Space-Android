@@ -35,8 +35,10 @@ export default function ExpertChangePassword() {
 
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitInFlight = useRef(false);
 
@@ -49,46 +51,53 @@ export default function ExpertChangePassword() {
       return;
     }
 
-    submitInFlight.current = true;
-    setIsSubmitting(true);
-    try {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-    if (error) {
-      Alert.alert("Incorrect Password", error.message);
+    // Local validation first, re-authentication only after it passes.
+    if (!password) {
+      Alert.alert("Error", "Enter your current password.");
       return;
     }
-
     const passwordCheck = validateNewPassword(newPassword);
     if (!passwordCheck.ok) {
       Alert.alert("Invalid Password", passwordCheck.error);
       return;
     }
-
+    if (newPassword !== confirmPassword) {
+      Alert.alert("Error", "New password and confirmation do not match.");
+      return;
+    }
     if (password === newPassword) {
       Alert.alert("Error", "New password cannot be the same as the current one.");
       return;
     }
 
-    const { error: updateError } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
+    submitInFlight.current = true;
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        Alert.alert("Incorrect Password", error.message);
+        return;
+      }
 
-    if (updateError) {
-      Alert.alert("Error", updateError.message);
-      return;
-    }
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (updateError) {
+        Alert.alert("Error", updateError.message);
+        return;
+      }
 
-    Toast.show({
-      type: 'success',
-      text1: 'Password changed successfully!',
-      position: 'bottom',
-      visibilityTime: 2000,
-    });
+      Toast.show({
+        type: 'success',
+        text1: 'Password changed successfully!',
+        position: 'bottom',
+        visibilityTime: 2000,
+      });
 
-    setPassword('');
-    setNewPassword('');
-    handleLogout();
+      setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      handleLogout();
     } finally {
       submitInFlight.current = false;
       setIsSubmitting(false);
@@ -155,6 +164,25 @@ export default function ExpertChangePassword() {
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNew(!showNew)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showNew ? 'Hide new password' : 'Show new password'}>
               <Ionicons name={showNew ? "eye-off-outline" : "eye-outline"} size={24} color={Colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Confirm New Password */}
+        <View style={styles.inputCard}>
+          <Text style={styles.inputLabel}>Confirm New Password</Text>
+          <View style={styles.passwordInputWrapper}>
+            <TextInput
+              style={styles.passwordInput}
+              secureTextEntry={!showConfirm}
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="Confirm new password"
+              placeholderTextColor="#999"
+              maxLength={INPUT_LIMITS.newPassword}
+            />
+            <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowConfirm(!showConfirm)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showConfirm ? 'Hide confirm password' : 'Show confirm password'}>
+              <Ionicons name={showConfirm ? "eye-off-outline" : "eye-outline"} size={24} color={Colors.primary} />
             </TouchableOpacity>
           </View>
         </View>

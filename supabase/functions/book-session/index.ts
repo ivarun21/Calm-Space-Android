@@ -1,12 +1,13 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { bearerToken, createRateLimiter, JSON_HEADERS, readJsonBody } from '../_shared/guard.ts'
+import { isPastKolkataSlot } from '../_shared/bookingTime.ts'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/
 const REQUIRED_STRINGS = [
-  'expertId', 'slotId', 'expertRegistrationNumber', 'expertName',
+  'expertId', 'expertRegistrationNumber', 'expertName',
   'date', 'time', 'idempotencyKey',
 ] as const
 
@@ -59,14 +60,23 @@ serve(async (req) => {
     )) {
       return json({ error: 'INVALID_REQUEST' }, 400)
     }
-    if (!UUID_PATTERN.test(body.expertId as string) ||
-        !UUID_PATTERN.test(body.slotId as string) ||
+    // Legacy schedule ids may be numeric; the RPC compares id::text, so
+    // accept a UUID or a positive integer id and normalize it to text.
+    const slotId = typeof body.slotId === 'number' && Number.isSafeInteger(body.slotId) && body.slotId > 0
+      ? String(body.slotId)
+      : typeof body.slotId === 'string' && body.slotId.trim().length <= 64
+        ? body.slotId.trim()
+        : null
+    if (!slotId ||
+        !UUID_PATTERN.test(body.expertId as string) ||
         !UUID_PATTERN.test(body.idempotencyKey as string) ||
         !validDate(body.date as string) ||
         !TIME_PATTERN.test(body.time as string)) {
       return json({ error: 'INVALID_REQUEST' }, 400)
     }
-    if ((body.date as string) < new Date().toISOString().slice(0, 10)) {
+    // Slots are Asia/Kolkata wall-clock times; reject past date/times
+    // against IST now, not the server's UTC date.
+    if (isPastKolkataSlot(body.date as string, body.time as string)) {
       return json({ error: 'INVALID_REQUEST' }, 400)
     }
     if (body.type !== 'EXPERT' && body.type !== 'PEER') return json({ error: 'INVALID_REQUEST' }, 400)
@@ -79,7 +89,7 @@ serve(async (req) => {
     const { data, error } = await supabase.rpc('book_legacy_session', {
       p_student_id: authData.user.id,
       p_expert_id: body.expertId,
-      p_slot_id: body.slotId,
+      p_slot_id: slotId,
       p_expert_registration_number: body.expertRegistrationNumber,
       p_expert_name: body.expertName,
       p_date: body.date,

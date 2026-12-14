@@ -20,6 +20,7 @@ import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
+import { isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 
 interface TimeSlot {
   id?: string;
@@ -30,7 +31,8 @@ interface TimeSlot {
   start_time: string;
   end_time: string;
   is_available: boolean;
-  booked_by?: string;
+  is_booked?: boolean;
+  booked_by?: string | null;
   created_at?: string;
 }
 
@@ -52,13 +54,8 @@ const generateDefaultSlots = (): { start: string; end: string }[] => {
 
 const DEFAULT_SLOTS = generateDefaultSlots();
 
-// Helper function to format date to YYYY-MM-DD in local timezone (no UTC conversion)
-const formatDateToLocalString = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
+// Local YYYY-MM-DD (no UTC conversion, which shifts the calendar day in IST).
+const formatDateToLocalString = localDateString;
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -87,89 +84,11 @@ export default function ExpertSchedulePage() {
     endMinute: '50'
   });
 
-  // Function to automatically generate default slots for all dates in the month
-  const autoGenerateMonthlySlots = async () => {
-    if (!profile) return;
-
-    try {
-      const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-      const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      // Get all existing slots for the month
-      const { data: existingSlots, error: fetchError } = await supabase
-        .from('expert_schedule')
-        .select('date, start_time, end_time')
-        .eq('expert_id', profile?.id)
-        .gte('date', formatDateToLocalString(startOfMonth))
-        .lte('date', formatDateToLocalString(endOfMonth));
-
-      if (fetchError) {
-        logger.error('Error fetching existing slots:', fetchError);
-        return;
-      }
-
-      // Create a Set of date+time combinations that already exist
-      const existingSlotKeys = new Set(
-        existingSlots?.map(slot => `${slot.date}_${slot.start_time}_${slot.end_time}`) || []
-      );
-
-      // Generate slots for all dates in the month that don't have slots yet
-      const slotsToInsert: any[] = [];
-      
-      for (let day = 1; day <= endOfMonth.getDate(); day++) {
-        const currentDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
-        const dateString = formatDateToLocalString(currentDate);
-
-        // Skip if date is in the past
-        if (currentDate < today) {
-          continue;
-        }
-
-        // Add default slots for this date if they don't exist
-        DEFAULT_SLOTS.forEach(slot => {
-          const slotKey = `${dateString}_${slot.start}_${slot.end}`;
-          
-          // Only add if this exact slot doesn't exist
-          if (!existingSlotKeys.has(slotKey)) {
-            slotsToInsert.push({
-              expert_registration_number: profile?.registration_number,
-              expert_name: profile?.name,
-              expert_id: profile?.id,
-              date: dateString,
-              start_time: slot.start,
-              end_time: slot.end,
-              is_available: true
-            });
-          }
-        });
-      }
-
-      // Insert all slots at once if there are any
-      if (slotsToInsert.length > 0) {
-        logger.debug(`📅 Auto-generating ${slotsToInsert.length} slots for the month...`);
-        
-        const { error: insertError } = await supabase
-          .from('expert_schedule')
-          .insert(slotsToInsert);
-
-        if (insertError) {
-          logger.error('Error auto-generating slots:', insertError);
-        } else {
-          logger.debug('✅ Successfully auto-generated monthly slots');
-          await loadAllSchedules();
-        }
-      }
-    } catch (error) {
-      logger.error('Error in autoGenerateMonthlySlots:', error);
-    }
-  };
-
   useEffect(() => {
     if (profile && currentMonth) {
+      // No auto-generation: slots the expert deleted must stay deleted.
+      // Default slots are added explicitly via "Add Default".
       loadAllSchedules();
-      autoGenerateMonthlySlots();
 
       const channel = supabase
         .channel(`expert_schedule_${profile.id}`)
@@ -367,20 +286,20 @@ export default function ExpertSchedulePage() {
             setLoading(true);
             try {
               const dateString = formatDateToLocalString(selectedDate);
-              
-              // Check for existing slots on this date
-              const existingSlots = slots.filter(slot => slot.date === dateString);
-              
-              // Filter out slots that already exist
+
+              // Re-read existing slots: local state may be stale, and a
+              // custom slot (e.g. 9:30-10:20) must block overlapping
+              // defaults, not only exact duplicates.
+              const { data: existingSlots, error: fetchError } = await supabase
+                .from('expert_schedule')
+                .select('start_time, end_time')
+                .eq('expert_id', profile?.id)
+                .eq('date', dateString);
+              if (fetchError) throw fetchError;
+
               const slotsToAdd = DEFAULT_SLOTS
-                .filter(defaultSlot => {
-                  // Check if this slot already exists
-                  const exists = existingSlots.some(existing => 
-                    existing.start_time === defaultSlot.start && 
-                    existing.end_time === defaultSlot.end
-                  );
-                  return !exists;
-                })
+                .filter(defaultSlot => !overlapsExistingSlot(
+                  defaultSlot.start, defaultSlot.end, existingSlots || []))
                 .map(slot => ({
                   expert_registration_number: profile?.registration_number,
                   expert_name: profile?.name,
@@ -392,8 +311,7 @@ export default function ExpertSchedulePage() {
                 }));
 
               if (slotsToAdd.length === 0) {
-                Alert.alert('Info', 'All default slots already exist for this date.');
-                setLoading(false);
+                Alert.alert('Info', 'All default slots already exist or overlap existing slots for this date.');
                 return;
               }
 
@@ -409,7 +327,7 @@ export default function ExpertSchedulePage() {
                 const skippedCount = DEFAULT_SLOTS.length - addedCount;
                 let message = `${addedCount} slot${addedCount !== 1 ? 's' : ''} added successfully!`;
                 if (skippedCount > 0) {
-                  message += ` (${skippedCount} duplicate${skippedCount !== 1 ? 's' : ''} skipped)`;
+                  message += ` (${skippedCount} duplicate/overlapping slot${skippedCount !== 1 ? 's' : ''} skipped)`;
                 }
                 Alert.alert('Success', message);
                 await loadSlotsForDate(selectedDate);
@@ -428,7 +346,15 @@ export default function ExpertSchedulePage() {
     );
   };
 
-  const handleDeleteSlot = async (slotId: string) => {
+  const handleDeleteSlot = async (slot: TimeSlot) => {
+    if (!slot.id) return;
+    // A booked slot backs a student's session request; deleting it would
+    // orphan that booking. Reject/delete the request first to free it.
+    if (isBookedSlot(slot)) {
+      Alert.alert('Slot is booked', 'This slot has a booking and cannot be deleted. Reject or delete the session request first.');
+      return;
+    }
+    const slotId = slot.id;
     Alert.alert(
       'Delete Slot',
       'Are you sure you want to delete this time slot?',
@@ -442,14 +368,22 @@ export default function ExpertSchedulePage() {
             slotMutationInFlight.current = true;
             setLoading(true);
             try {
-              const { error } = await supabase
+              // Guard in the query too: the slot may have been booked
+              // after this screen loaded.
+              const { data: deleted, error } = await supabase
                 .from('expert_schedule')
                 .delete()
-                .eq('id', slotId);
+                .eq('id', slotId)
+                .eq('is_booked', false)
+                .is('booked_by', null)
+                .select('id');
 
               if (error) {
                 logger.error('Error deleting slot:', error);
                 Alert.alert('Error', 'Failed to delete slot.');
+              } else if (!deleted?.length) {
+                Alert.alert('Slot not deleted', 'This slot may have just been booked. Refresh and try again.');
+                if (selectedDate) await loadSlotsForDate(selectedDate);
               } else {
                 Alert.alert('Success', 'Slot deleted successfully!');
                 if (selectedDate) {
@@ -473,9 +407,17 @@ export default function ExpertSchedulePage() {
   const handleDeleteAllSlots = async () => {
     if (!selectedDate) return;
 
+    const bookedCount = slots.filter(isBookedSlot).length;
+    if (slots.length > 0 && bookedCount === slots.length) {
+      Alert.alert('Slots are booked', 'All slots for this date have bookings and cannot be deleted.');
+      return;
+    }
+
     Alert.alert(
       'Delete All Slots',
-      `Delete all time slots for ${selectedDate.toLocaleDateString()}?`,
+      bookedCount > 0
+        ? `Delete the unbooked time slots for ${selectedDate.toLocaleDateString()}? ${bookedCount} booked slot${bookedCount !== 1 ? 's' : ''} will be kept.`
+        : `Delete all time slots for ${selectedDate.toLocaleDateString()}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -487,18 +429,27 @@ export default function ExpertSchedulePage() {
             setLoading(true);
             try {
               const dateString = formatDateToLocalString(selectedDate);
-              const { error } = await supabase
+              // Only unbooked slots are deleted; booked ones stay.
+              const { data: deleted, error } = await supabase
                 .from('expert_schedule')
                 .delete()
                 .eq('expert_id', profile?.id)
-                .eq('date', dateString);
+                .eq('date', dateString)
+                .eq('is_booked', false)
+                .is('booked_by', null)
+                .select('id');
 
               if (error) {
                 logger.error('Error deleting slots:', error);
                 Alert.alert('Error', 'Failed to delete slots.');
               } else {
-                Alert.alert('Success', 'All slots deleted successfully!');
-                setSlots([]);
+                Alert.alert(
+                  'Success',
+                  bookedCount > 0
+                    ? `${deleted?.length ?? 0} unbooked slot(s) deleted. Booked slots were kept.`
+                    : 'All slots deleted successfully!',
+                );
+                await loadSlotsForDate(selectedDate);
                 await loadAllSchedules();
               }
             } catch (error) {
@@ -551,7 +502,7 @@ export default function ExpertSchedulePage() {
   };
 
   const hasSchedule = (date: Date) => {
-    const dateString = date.toISOString().split('T')[0];
+    const dateString = formatDateToLocalString(date);
     return allSchedules.has(dateString) && (allSchedules.get(dateString)?.length || 0) > 0;
   };
 
@@ -711,7 +662,7 @@ export default function ExpertSchedulePage() {
                   </View>
                   <TouchableOpacity
                     style={styles.deleteSlotBtn}
-                    onPress={() => slot.id && handleDeleteSlot(slot.id)}
+                    onPress={() => handleDeleteSlot(slot)}
                     disabled={loading}
                     accessibilityRole="button"
                     accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
@@ -866,7 +817,7 @@ export default function ExpertSchedulePage() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap on any date to view and manage time slots. Default slots (9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically.
+              Tap on any date to view and manage time slots. Use 'Add Default' to add the default slots (9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) for a date.
             </Text>
           </View>
         </View>
@@ -975,7 +926,7 @@ export default function ExpertSchedulePage() {
                     </View>
                     <TouchableOpacity
                       style={styles.deleteSlotBtn}
-                      onPress={() => slot.id && handleDeleteSlot(slot.id)}
+                      onPress={() => handleDeleteSlot(slot)}
                       disabled={loading}
                       accessibilityRole="button"
                       accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}

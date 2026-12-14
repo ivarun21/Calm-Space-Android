@@ -59,9 +59,24 @@ export const useSessionHistory = (profileId: string | undefined) => {
 
   useEffect(() => {
     loadSessionHistory();
-    const sub = supabase.channel('session_history').on('postgres_changes', { event: '*', schema: 'public', table: 'book_request' }, () => loadSessionHistory()).subscribe();
-    return () => { sub.unsubscribe(); };
-  }, [loadSessionHistory]);
+    if (!profileId) return undefined;
+    // Channel scoped to this student (a shared name collides across
+    // mounts/accounts) and filtered to their own rows only.
+    const channel = supabase
+      .channel(`session_history_${profileId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'book_request',
+          filter: `student_id=eq.${profileId}`,
+        },
+        () => loadSessionHistory(),
+      )
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [loadSessionHistory, profileId]);
 
   return { sessionHistory, loadingHistory, refreshHistory: loadSessionHistory, deleteSession };
 };

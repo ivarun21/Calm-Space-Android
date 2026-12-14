@@ -5,7 +5,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { usePermissions } from '@/lib/useAppPermissions';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 import CrisisHelplines from '@/components/CrisisHelplines';
@@ -23,6 +23,7 @@ export default function Emergency() {
 
   const sharingInFlight = useRef(false);
   const permissionRequestInFlight = useRef(false);
+  const [isSharing, setIsSharing] = useState(false);
 
   const executeLocationSharing = async () => {
     if (sharingInFlight.current) return;
@@ -32,6 +33,7 @@ export default function Emergency() {
     }
 
     sharingInFlight.current = true;
+    setIsSharing(true);
     try {
       const result: EmergencyLocationShareResult = await shareEmergencyLocation(profile, session.user.id);
       if (result.success) {
@@ -47,6 +49,7 @@ export default function Emergency() {
       }
     } finally {
       sharingInFlight.current = false;
+      setIsSharing(false);
     }
   };
 
@@ -108,11 +111,15 @@ export default function Emergency() {
         {/* Share Location Button */}
         <TouchableOpacity
           onPress={handleShareLocation}
-          style={styles.shareLocationButton}
+          style={[styles.shareLocationButton, isSharing && { opacity: 0.6 }]}
+          disabled={isSharing}
+          accessibilityRole="button"
+          accessibilityLabel={isSharing ? 'Sharing your location' : 'Share my location'}
+          accessibilityState={{ disabled: isSharing, busy: isSharing }}
         >
           <Text style={styles.shareLocationButtonIcon}>📍</Text>
-          <Text style={styles.shareLocationButtonText}>Share My Location</Text>
-          <Text style={styles.buttonDescription}>Send location to admin dashboard</Text>
+          <Text style={styles.shareLocationButtonText}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
+          <Text style={styles.buttonDescription}>{isSharing ? 'Getting your location, please wait' : 'Send location to admin dashboard'}</Text>
         </TouchableOpacity>
 
         {/* Emergency Hotline */}

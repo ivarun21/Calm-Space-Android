@@ -81,12 +81,33 @@ export async function loadLocalBlockedIds(viewerId: string): Promise<Set<string>
   }
 }
 
-async function saveLocalBlockedIds(viewerId: string, ids: ReadonlySet<string>): Promise<void> {
+async function saveLocalBlockedIds(viewerId: string, ids: ReadonlySet<string>): Promise<boolean> {
   try {
     await AsyncStorage.setItem(blockedStorageKey(viewerId), JSON.stringify([...ids]));
+    return true;
   } catch {
-    // Best effort; the server copy is authoritative once migrated.
+    return false;
   }
+}
+
+interface ServerErrorLike {
+  code?: string;
+  message?: string;
+}
+
+/** Pre-migration the user_blocks table may not exist yet; the device list
+ * is the documented fail-safe for exactly that case, not for real errors. */
+export function isMissingUserBlocksTable(error: ServerErrorLike | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === '42P01' || error.code === 'PGRST205') return true;
+  const message = (error.message ?? '').toLowerCase();
+  return message.includes('user_blocks') &&
+    (message.includes('does not exist') || message.includes('could not find'));
+}
+
+/** Blocking an already-blocked user is a success, not an error. */
+export function isDuplicateBlockError(error: ServerErrorLike | null | undefined): boolean {
+  return error?.code === '23505';
 }
 
 /**
@@ -111,40 +132,62 @@ export async function loadBlockedIds(viewerId: string): Promise<Set<string>> {
   return ids;
 }
 
+/**
+ * Block a user. The device list is updated first so the author is hidden
+ * immediately, but the returned result is honest: false when the server
+ * rejected the write for a real reason (RLS, network, ...). A missing
+ * pre-migration table and an already-blocked duplicate count as success.
+ */
 export async function blockUser(viewerId: string, blockedId: string): Promise<boolean> {
   if (!isValidUserId(viewerId) || !isValidUserId(blockedId) || viewerId === blockedId) {
     return false;
   }
   const ids = await loadLocalBlockedIds(viewerId);
   ids.add(blockedId);
-  await saveLocalBlockedIds(viewerId, ids);
+  const localSaved = await saveLocalBlockedIds(viewerId, ids);
   try {
-    // Duplicate (already blocked) is fine; missing table is fine too —
-    // the device list above already hides this author.
-    await supabase
+    const { error } = await supabase
       .from('user_blocks')
       .insert([{ blocker_id: viewerId, blocked_id: blockedId }]);
+    if (!error || isDuplicateBlockError(error)) return true;
+    if (isMissingUserBlocksTable(error)) {
+      logger.debug('Block saved on device only (server table not migrated yet)');
+      return localSaved;
+    }
+    logger.warn('Block could not be saved on the server');
+    return false;
   } catch {
-    logger.debug('Block saved on device only (server unavailable)');
+    logger.warn('Block could not be saved on the server');
+    return false;
   }
-  return true;
 }
 
+/**
+ * Unblock a user. Same honest-result rule as blockUser: a real server
+ * error returns false (the server copy still blocks on other devices).
+ */
 export async function unblockUser(viewerId: string, blockedId: string): Promise<boolean> {
   if (!isValidUserId(viewerId) || !isValidUserId(blockedId)) return false;
   const ids = await loadLocalBlockedIds(viewerId);
   ids.delete(blockedId);
-  await saveLocalBlockedIds(viewerId, ids);
+  const localSaved = await saveLocalBlockedIds(viewerId, ids);
   try {
-    await supabase
+    const { error } = await supabase
       .from('user_blocks')
       .delete()
       .eq('blocker_id', viewerId)
       .eq('blocked_id', blockedId);
+    if (!error) return true;
+    if (isMissingUserBlocksTable(error)) {
+      logger.debug('Unblock saved on device only (server table not migrated yet)');
+      return localSaved;
+    }
+    logger.warn('Unblock could not be saved on the server');
+    return false;
   } catch {
-    logger.debug('Unblock saved on device only (server unavailable)');
+    logger.warn('Unblock could not be saved on the server');
+    return false;
   }
-  return true;
 }
 
 /**

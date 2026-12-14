@@ -125,6 +125,31 @@ describe('block / unblock (pre-migration fail-safe)', () => {
     expect([...ids].sort()).toEqual([OTHER, THIRD].sort());
   });
 
+  it('returns false on a real server error but keeps the device block', async () => {
+    mockFrom.mockImplementation(() =>
+      queryStub({ error: { code: '42501', message: 'row-level security policy' } }),
+    );
+    await expect(blockUser(VIEWER, OTHER)).resolves.toBe(false);
+    // Device list still hides the author immediately.
+    expect((await loadBlockedIds(VIEWER)).has(OTHER)).toBe(true);
+  });
+
+  it('treats an already-blocked duplicate as success', async () => {
+    mockFrom.mockImplementation(() =>
+      queryStub({ error: { code: '23505', message: 'duplicate key' } }),
+    );
+    await expect(blockUser(VIEWER, OTHER)).resolves.toBe(true);
+  });
+
+  it('returns false when the server unblock fails', async () => {
+    mockFrom.mockImplementation(() => queryStub({ error: null }));
+    await expect(blockUser(VIEWER, OTHER)).resolves.toBe(true);
+    mockFrom.mockImplementation(() =>
+      queryStub({ error: { code: '42501', message: 'row-level security policy' } }),
+    );
+    await expect(unblockUser(VIEWER, OTHER)).resolves.toBe(false);
+  });
+
   it('refuses self-block and invalid ids', async () => {
     await expect(blockUser(VIEWER, VIEWER)).resolves.toBe(false);
     await expect(blockUser(VIEWER, 'nope')).resolves.toBe(false);

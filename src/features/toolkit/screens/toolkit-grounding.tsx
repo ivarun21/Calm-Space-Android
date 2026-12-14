@@ -6,6 +6,7 @@ import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, Te
 
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
+import { hasAnyText } from '@/lib/toolkitLogic';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
@@ -77,6 +78,10 @@ export default function ToolkitGrounding() {
 
   const save54321Response = async () => {
     if (saveInFlight.current) return;
+    if (!hasAnyText(Object.values(responses54321))) {
+      Alert.alert('Nothing entered yet', 'Write at least one thing you notice before completing.');
+      return;
+    }
     saveInFlight.current = true;
     setIsSaving(true);
     try {
@@ -98,6 +103,10 @@ export default function ToolkitGrounding() {
 
   const saveWorldDescription = async () => {
     if (saveInFlight.current) return;
+    if (!hasAnyText(Object.values(worldDescription))) {
+      Alert.alert('Nothing entered yet', 'Write at least one observation before completing.');
+      return;
+    }
     saveInFlight.current = true;
     setIsSaving(true);
     try {
@@ -106,15 +115,19 @@ export default function ToolkitGrounding() {
       if (stale.length > 0) await AsyncStorage.multiRemove(stale);
       Alert.alert('Completed', 'Your world description exercise is complete.');
       setShowDescribeWorld(false);
-      setWorldDescription({
-        sounds: '', smells: '', textures: '', temperature: '', colors: '', emotions: ''
-      });
+      clearWorldDescription();
     } catch (error) {
       Alert.alert('Error', 'Something went wrong. Your answers are still here.');
     } finally {
       saveInFlight.current = false;
       setIsSaving(false);
     }
+  };
+
+  const clearWorldDescription = () => {
+    setWorldDescription({
+      sounds: '', smells: '', textures: '', temperature: '', colors: '', emotions: ''
+    });
   };
 
   const resetStates = () => {
@@ -250,7 +263,7 @@ export default function ToolkitGrounding() {
                     disabled={isSaving}
                     accessibilityState={{ disabled: isSaving, busy: isSaving }}
                   >
-                    <Text style={{ color: '#fff', fontWeight: 'bold' }}>{isSaving ? 'Saving...' : 'Complete'}</Text>
+                    <Text style={{ color: '#fff', fontWeight: 'bold' }}>{isSaving ? 'Completing...' : 'Complete'}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -275,7 +288,7 @@ export default function ToolkitGrounding() {
       </Modal>
 
       {/* Describe Your World Modal */}
-      <Modal visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) setShowDescribeWorld(false); }}>
+      <Modal visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShowDescribeWorld(false); clearWorldDescription(); } }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
@@ -348,7 +361,7 @@ export default function ToolkitGrounding() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 20, flexWrap: 'wrap', gap: 8 }}>
                 <TouchableOpacity
                   style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
-                  onPress={() => setShowDescribeWorld(false)}
+                  onPress={() => { setShowDescribeWorld(false); clearWorldDescription(); }}
                   disabled={isSaving}
                   accessibilityState={{ disabled: isSaving }}
                 >
@@ -360,7 +373,7 @@ export default function ToolkitGrounding() {
                   disabled={isSaving}
                   accessibilityState={{ disabled: isSaving, busy: isSaving }}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>{isSaving ? 'Saving...' : 'Save'}</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>{isSaving ? 'Completing...' : 'Complete'}</Text>
                 </TouchableOpacity>
               </View>
             </View>

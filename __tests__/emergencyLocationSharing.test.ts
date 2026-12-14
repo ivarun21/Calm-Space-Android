@@ -2,6 +2,8 @@ import {
   isEmergencyLocationOwner,
   isValidEmergencyCoordinates,
   isConfirmedEmergencyLocationSave,
+  chooseEmergencyPosition,
+  withEmergencyTimeout,
 } from '@/lib/emergencyLocationSharing';
 
 describe('emergency location sharing safeguards', () => {
@@ -22,5 +24,34 @@ describe('emergency location sharing safeguards', () => {
     expect(isConfirmedEmergencyLocationSave({ id: '42' })).toBe(true);
     expect(isConfirmedEmergencyLocationSave({})).toBe(false);
     expect(isConfirmedEmergencyLocationSave(null)).toBe(false);
+  });
+});
+
+describe('emergency position choice and timeout', () => {
+  const now = 1_000_000_000_000;
+  const fresh = { coords: { latitude: 28.61, longitude: 77.2, accuracy: 20 }, timestamp: now };
+  const lastKnown = { coords: { latitude: 28.6, longitude: 77.21, accuracy: 50 }, timestamp: now - 60_000 };
+
+  it('prefers a good fresh fix', () => {
+    expect(chooseEmergencyPosition(fresh, lastKnown, now)).toBe(fresh);
+  });
+  it('falls back to a recent last-known fix when GPS fails', () => {
+    expect(chooseEmergencyPosition(null, lastKnown, now)).toBe(lastKnown);
+    expect(chooseEmergencyPosition(
+      { coords: { latitude: 999, longitude: 0 }, timestamp: now }, lastKnown, now,
+    )).toBe(lastKnown);
+  });
+  it('ignores a stale last-known fix', () => {
+    const stale = { ...lastKnown, timestamp: now - 10 * 60_000 };
+    expect(chooseEmergencyPosition(null, stale, now)).toBeNull();
+  });
+  it('uses last-known when the fresh fix is very inaccurate', () => {
+    const poor = { coords: { latitude: 28.61, longitude: 77.2, accuracy: 5000 }, timestamp: now };
+    expect(chooseEmergencyPosition(poor, lastKnown, now)).toBe(lastKnown);
+  });
+  it('times out a hung GPS request', async () => {
+    await expect(withEmergencyTimeout(new Promise(() => {}), 10))
+      .rejects.toThrow('LOCATION_TIMEOUT');
+    await expect(withEmergencyTimeout(Promise.resolve('ok'), 1000)).resolves.toBe('ok');
   });
 });

@@ -1,10 +1,10 @@
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
-import { Alert } from 'react-native';
 import { Profile } from '@/types/Profile';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { mapApiError } from '@/lib/errorHandler';
+import { filterBookableSlots } from '@/lib/bookingSlots';
 
 export const useStudentBooking = (profile: Profile | null | undefined) => {
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -12,8 +12,12 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
   const bookingKeys = useRef(new Map<string, string>());
   // Idempotency helps retries; this set also blocks concurrent taps for a slot.
   const bookingsInFlight = useRef(new Set<string>());
+  // Only the latest loadSlots call may publish results: a slow response for
+  // a previously selected expert/date must not overwrite the current one.
+  const loadRequestSeq = useRef(0);
 
   const loadSlots = useCallback(async (registrationNumber: string, date: string, type: 'EXPERT' | 'PEER') => {
+    const requestSeq = ++loadRequestSeq.current;
     setLoadingSlots(true);
     const table = type === 'EXPERT' ? 'expert_schedule' : 'student_schedule';
     const regField = type === 'EXPERT' ? 'expert_registration_number' : 'peer_registration_number';
@@ -24,15 +28,22 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
         .select('*')
         .eq(regField, registrationNumber)
         .eq('date', date)
+        .eq('is_available', true)
+        .eq('is_booked', false)
         .order('start_time', { ascending: true });
 
       if (error) throw error;
-      setAvailableSlots(data || []);
+      if (loadRequestSeq.current !== requestSeq) return;
+      // Hide slots that have already started today (local time).
+      setAvailableSlots(filterBookableSlots(data || [], date));
     } catch (error) {
+      if (loadRequestSeq.current !== requestSeq) return;
       logger.error(`Error loading slots from ${table}`, error);
       setAvailableSlots([]);
+      // Rethrow so the caller can show exactly one error alert.
+      throw error;
     } finally {
-      setLoadingSlots(false);
+      if (loadRequestSeq.current === requestSeq) setLoadingSlots(false);
     }
   }, []);
 
@@ -45,26 +56,27 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     mode: 'online' | 'offline' | null;
     type: 'EXPERT' | 'PEER';
   }) => {
-    if (!profile) return false;
+    if (!profile) throw new Error('Please sign in again before booking.');
+
+    const selectedSlot = availableSlots.find((slot) => slot.start_time === params.time);
+    if (!selectedSlot?.id) {
+      throw new Error('This time is no longer available. Please choose another slot.');
+    }
+
+    const bookingKey = `${params.type}:${selectedSlot.id}`;
+    if (bookingsInFlight.current.has(bookingKey)) return false;
+    bookingsInFlight.current.add(bookingKey);
 
     try {
-      const selectedSlot = availableSlots.find((slot) => slot.start_time === params.time);
-      if (!selectedSlot?.id) {
-        throw new Error('INVALID_REQUEST: Selected slot is no longer available');
-      }
+      const idempotencyKey = bookingKeys.current.get(bookingKey) ?? generateIdempotencyKey();
+      bookingKeys.current.set(bookingKey, idempotencyKey);
 
-      const bookingKey = `${params.type}:${selectedSlot.id}`;
-      if (bookingsInFlight.current.has(bookingKey)) return false;
-      bookingsInFlight.current.add(bookingKey);
-
-      try {
-        const idempotencyKey = bookingKeys.current.get(bookingKey) ?? generateIdempotencyKey();
-        bookingKeys.current.set(bookingKey, idempotencyKey);
-
-        const { error } = await supabase.functions.invoke('book-session', {
+      const { error } = await supabase.functions.invoke('book-session', {
         body: {
           expertId: params.expertId,
-          slotId: selectedSlot.id,
+          // Schedule ids may be numeric in the legacy schema; the edge
+          // function/RPC compare them as text.
+          slotId: String(selectedSlot.id),
           expertRegistrationNumber: params.expertReg,
           expertName: params.expertName,
           date: params.date,
@@ -76,19 +88,17 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
       });
 
       if (error) {
-        const mapped = mapApiError(error);
-        Alert.alert('Unable to book', mapped.userMessage);
-        return false;
+        // Throw the mapped message; the modal shows the single alert.
+        throw new Error(mapApiError(error).userMessage);
       }
 
-        bookingKeys.current.delete(bookingKey);
-        return true;
-      } finally {
-        bookingsInFlight.current.delete(bookingKey);
-      }
+      bookingKeys.current.delete(bookingKey);
+      return true;
     } catch (error) {
       logger.error('Error booking session', error);
-      return false;
+      throw error;
+    } finally {
+      bookingsInFlight.current.delete(bookingKey);
     }
   };
 

@@ -8,10 +8,11 @@ import { ChatMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
-import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
-import { isConversationMessage } from '@/lib/chatConversationSafety';
+import { isConversationMessage, isNearChatBottom, mergeChatMessages, normalizeSenderType } from '@/lib/chatConversationSafety';
+import { setActiveChatSenderId } from '@/lib/notificationNavigation';
+import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
 import {
   chatClearStorageKey,
@@ -105,6 +106,8 @@ export default function Chat() {
   const activeChatKeyRef = useRef(chatKey);
   activeChatKeyRef.current = chatKey;
   const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
+  const displayedChatKeyRef = useRef<string | null>(null);
+  displayedChatKeyRef.current = displayedChatKey;
   const latestChatRequest = useRef(0);
   const latestStatusRequest = useRef(0);
   const clearCutoffRef = useRef<{ key: string; cutoff: number | null } | null>(null);
@@ -209,6 +212,8 @@ export default function Chat() {
   const [tempAlias, setTempAlias] = useState('');
   const [showOptionsModal, setShowOptionsModal] = useState(false);
   const flatListRef = useRef<FlatList>(null);
+  // Auto-scroll on new messages only while the reader is at the bottom.
+  const isNearBottomRef = useRef(true);
   const onlineTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -298,7 +303,7 @@ export default function Chat() {
         return require('../../../../assets/images/profile/pic1.png');
       }
 
-      switch (senderType) {
+      switch (normalizeSenderType(senderType)) {
         case 'expert':
           return require('../../../../assets/images/profile/pic2.png');
         case 'peer':
@@ -401,6 +406,27 @@ export default function Chat() {
     }
   };
 
+  // Opening the chat reads everything the contact sent; realtime arrivals
+  // while it stays open are read too.
+  const markIncomingAsRead = async (owner: string, contact: string, key: string) => {
+    try {
+      const { error } = await supabase
+        .from('messages')
+        .update({ is_read: true })
+        .eq('sender_id', contact)
+        .eq('receiver_id', owner)
+        .eq('is_read', false);
+      if (!error && activeChatKeyRef.current === key) {
+        setChatMessages(prev => prev.map(message =>
+          message.sender_id === contact && !message.is_read
+            ? { ...message, is_read: true }
+            : message));
+      }
+    } catch {
+      // Read receipts are best effort; history stays visible either way.
+    }
+  };
+
   const loadChatMessages = async () => {
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
@@ -427,17 +453,24 @@ export default function Chat() {
         isConversationMessage(msg, owner, contact) &&
         isMessageVisibleAfterClear(msg, cutoff));
       clearCutoffRef.current = { key, cutoff };
-      setChatMessages(conversation);
+      const firstLoad = displayedChatKeyRef.current !== key;
+      // Poll merge: optimistic/realtime messages survive the snapshot.
+      setChatMessages(prev => mergeChatMessages(conversation, prev));
       setDisplayedChatKey(key);
-      setTimeout(() => {
-        if (activeChatKeyRef.current === key) {
-          flatListRef.current?.scrollToEnd({ animated: false });
-        }
-      }, 100);
+      if (conversation.some(message => message.sender_id === contact && !message.is_read)) {
+        void markIncomingAsRead(owner, contact, key);
+      }
+      if (firstLoad || isNearBottomRef.current) {
+        setTimeout(() => {
+          if (activeChatKeyRef.current === key) {
+            flatListRef.current?.scrollToEnd({ animated: false });
+          }
+        }, 100);
+      }
     } catch {
+      // A failed poll keeps the history already on screen.
       if (activeChatKeyRef.current === key && request === latestChatRequest.current) {
-        setChatMessages([]);
-        setDisplayedChatKey(null);
+        logger.warn('Chat refresh failed; keeping loaded history');
       }
     }
   };
@@ -461,25 +494,20 @@ export default function Chat() {
           setChatMessages(prev => {
             const exists = prev.some(msg => msg.id === newMessage.id);
             if (exists) return prev;
-            const updated = [...prev, newMessage];
-            // Auto-scroll immediately
+            return [...prev, newMessage];
+          });
+          if (isNearBottomRef.current) {
             setTimeout(() => {
               flatListRef.current?.scrollToEnd({ animated: true });
             }, 50);
-            return updated;
-          });
+          }
 
-          // If the incoming message is from the participant, mark them online briefly and send notification
+          // Incoming while this chat is open: no local notification (the
+          // message is already on screen; blocked senders stay hidden).
           if (newMessage.sender_id === resolvedParticipantId) {
             setParticipantOnline(true);
             setParticipantLastSeen(null);
-
-            // Send local notification
-            sendLocalNotification(
-              'New message',
-              'You have a new message',
-              { type: 'chat', senderId: newMessage.sender_id }
-            ).catch((err: any) => logger.error('Notification error:', err));
+            void markIncomingAsRead(owner, contact, key);
 
             if (onlineTimeoutRef.current) clearTimeout(onlineTimeoutRef.current);
             onlineTimeoutRef.current = setTimeout(() => {
@@ -592,6 +620,7 @@ export default function Chat() {
     useCallback(() => {
       if (!chatKey || !profile?.id || !resolvedParticipantId) return;
 
+      setActiveChatSenderId(resolvedParticipantId);
       void loadChatMessages();
       void updateParticipantStatusFromMessages();
       void loadAlias();
@@ -603,6 +632,7 @@ export default function Chat() {
       }, RefreshConfig.CHAT_REFRESH_INTERVAL);
 
       return () => {
+        setActiveChatSenderId(null);
         if (autoRefreshIntervalRef.current) {
           clearInterval(autoRefreshIntervalRef.current);
           autoRefreshIntervalRef.current = null;
@@ -747,7 +777,7 @@ export default function Chat() {
             style={styles.headerProfileImage}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName}</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName || 'Chat'}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {participantOnline ? (
                 <View style={styles.onlineDot} />
@@ -787,6 +817,15 @@ export default function Chat() {
           getItemLayout={undefined}
           disableVirtualization={false}
           keyboardShouldPersistTaps="handled"
+          onScroll={(event) => {
+            const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+            isNearBottomRef.current = isNearChatBottom({
+              contentOffsetY: contentOffset.y,
+              layoutHeight: layoutMeasurement.height,
+              contentHeight: contentSize.height,
+            });
+          }}
+          scrollEventThrottle={100}
           ListEmptyComponent={
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
               <Text style={{ fontSize: 16, color: '#666', textAlign: 'center' }}>No messages yet. Say hello to start the conversation.</Text>
@@ -965,6 +1004,7 @@ export default function Chat() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      <ReportReasonHost />
     </SafeAreaView>
     </KeyboardAvoidingView>
   );

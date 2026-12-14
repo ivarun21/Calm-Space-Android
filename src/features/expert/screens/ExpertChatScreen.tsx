@@ -7,9 +7,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { ChatMessage } from '@/types/Message';
-import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
-import { isExpertConversationReady, isConversationMessage } from '@/lib/chatConversationSafety';
+import { isExpertConversationReady, isConversationMessage, isNearChatBottom, mergeChatMessages } from '@/lib/chatConversationSafety';
+import { setActiveChatSenderId } from '@/lib/notificationNavigation';
 
 
 
@@ -45,6 +45,7 @@ export default function ExpertChatPage() {
     const flatListRef = useRef<FlatList>(null);
     const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const sendInFlightRef = useRef(false);
+    const isNearBottomRef = useRef(true);
 
     // Immediately mask the old conversation during sign-out or account switches.
     const visibleMessages = chatKey !== null && displayedChatKey === chatKey ? messages : [];
@@ -75,6 +76,25 @@ export default function ExpertChatPage() {
         let initialLoad = true;
         const stillActive = () => active && activeChatRef.current === chatKey;
 
+        const markIncomingAsRead = async () => {
+            try {
+                const { error } = await supabase
+                    .from('messages')
+                    .update({ is_read: true })
+                    .eq('sender_id', studentId)
+                    .eq('receiver_id', expertId)
+                    .eq('is_read', false);
+                if (!error && stillActive()) {
+                    setMessages(previous => previous.map(message =>
+                        message.sender_id === studentId && !message.is_read
+                            ? { ...message, is_read: true }
+                            : message));
+                }
+            } catch {
+                // Read receipts are best effort.
+            }
+        };
+
         const loadMessages = async () => {
             const request = ++requestNumber;
             try {
@@ -92,9 +112,16 @@ export default function ExpertChatPage() {
 
                 const conversation = (data ?? []).filter((message: ChatMessage) =>
                     isConversationMessage(message, expertId, studentId));
-                setMessages(conversation);
+                const firstLoad = initialLoad;
+                // Poll merge keeps realtime/just-sent messages; a failed
+                // poll above returns early and keeps the loaded history.
+                setMessages(previous => mergeChatMessages(conversation, previous));
                 setDisplayedChatKey(chatKey);
-                scrollToLatest(false);
+                if (firstLoad || isNearBottomRef.current) scrollToLatest(false);
+                if (conversation.some(message =>
+                    message.sender_id === studentId && !message.is_read)) {
+                    void markIncomingAsRead();
+                }
             } catch {
                 if (stillActive()) logger.warn('Expert chat history unavailable');
             } finally {
@@ -116,13 +143,9 @@ export default function ExpertChatPage() {
                 ? previous : [...previous, incoming]);
             setDisplayedChatKey(chatKey);
 
-            if (incoming.sender_id === studentId) {
-                void sendLocalNotification(
-                    'New message', 'You have a new message',
-                    { type: 'expert_chat', senderId: studentId }
-                ).catch(() => logger.warn('Local notification unavailable'));
-            }
-            scrollToLatest(true);
+            // This chat is on screen: no local notification for it.
+            if (incoming.sender_id === studentId) void markIncomingAsRead();
+            if (isNearBottomRef.current) scrollToLatest(true);
         };
 
         const channel = supabase
@@ -141,10 +164,12 @@ export default function ExpertChatPage() {
             }, onMessageInserted)
             .subscribe();
 
+        setActiveChatSenderId(studentId);
         void loadMessages();
         const refreshInterval = setInterval(() => { void loadMessages(); }, 30000);
         return () => {
             active = false;
+            setActiveChatSenderId(null);
             clearInterval(refreshInterval);
             if (scrollTimeoutRef.current) {
                 clearTimeout(scrollTimeoutRef.current);
@@ -322,6 +347,15 @@ export default function ExpertChatPage() {
                         removeClippedSubviews
                         style={styles.messagesList}
                         contentContainerStyle={styles.messagesContainer}
+                        onScroll={(event) => {
+                            const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+                            isNearBottomRef.current = isNearChatBottom({
+                                contentOffsetY: contentOffset.y,
+                                layoutHeight: layoutMeasurement.height,
+                                contentHeight: contentSize.height,
+                            });
+                        }}
+                        scrollEventThrottle={100}
                     />
                 )}
             </View>

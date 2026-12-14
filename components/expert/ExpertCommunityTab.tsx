@@ -5,32 +5,57 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { formatRelativeTime } from '@/lib/utils';
+import type { CommunityPost as CommunityPostType } from '@/types/Community';
+import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
 
-const CommunityPost = ({ item, onDeletePost, onOpenComments }: { item: any; onDeletePost: (post: any) => void; onOpenComments: (post: any) => void }) => {
+const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPostMenu }: {
+  item: CommunityPostType;
+  isOwnPost: boolean;
+  onDeletePost: (post: CommunityPostType) => void;
+  onOpenComments: (post: CommunityPostType) => void;
+  onOpenPostMenu: (post: CommunityPostType) => void;
+}) => {
   const [failedMediaUri, setFailedMediaUri] = useState<string | null>(null);
   const mediaFailed = !!item.media_url && failedMediaUri === item.media_url;
+  const isVideo = item.media_type === 'video' ||
+    (!item.media_type && /\.(mp4|mov|webm)(\?|$)/i.test(item.media_url ?? ''));
+  const authorName = item.author_name || item.author_username || 'User';
   return (
     <View style={styles.postCard}>
       <View style={styles.postHeader}>
-        <Image source={profilePics[item.profilePicIndex ?? 0] ?? profilePics[0]} style={styles.avatar} accessible={false} />
+        <Image source={profilePics[item.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.avatar} accessible={false} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.username} numberOfLines={1}>{item.username}</Text>
-          <Text style={styles.userLabel} numberOfLines={1}>{item.userLabel}</Text>
+          <Text style={styles.username} numberOfLines={1}>{authorName}</Text>
+          <Text style={styles.userLabel} numberOfLines={1}>{item.author_type}</Text>
           <Text style={styles.time} numberOfLines={1}>{formatRelativeTime(item.created_at)}</Text>
         </View>
-        <TouchableOpacity
-          onPress={() => onDeletePost(item)}
-          style={styles.iconBtn}
-          accessibilityRole="button"
-          accessibilityLabel={`Delete post by ${item.username}`}
-        >
-          <Ionicons name="trash" size={20} color={Colors.error} />
-        </TouchableOpacity>
+        {isOwnPost ? (
+          <TouchableOpacity
+            onPress={() => onDeletePost(item)}
+            style={styles.iconBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Delete your post"
+          >
+            <Ionicons name="trash" size={20} color={Colors.error} />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={() => onOpenPostMenu(item)}
+            style={styles.iconBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Report or block ${authorName}`}
+          >
+            <Ionicons name="ellipsis-horizontal" size={20} color={Colors.textSecondary} />
+          </TouchableOpacity>
+        )}
       </View>
 
       {!!item.content && <Text style={styles.content}>{item.content}</Text>}
 
-      {!!item.media_url && !mediaFailed && (
+      {!!item.media_url && isVideo && (
+        <CommunityVideoPlayer uri={item.media_url} style={styles.video} />
+      )}
+      {!!item.media_url && !isVideo && !mediaFailed && (
         <Image
           source={{ uri: item.media_url }}
           style={styles.media}
@@ -39,7 +64,7 @@ const CommunityPost = ({ item, onDeletePost, onOpenComments }: { item: any; onDe
           accessibilityLabel="Post image"
         />
       )}
-      {!!item.media_url && mediaFailed && (
+      {!!item.media_url && !isVideo && mediaFailed && (
         <View style={styles.mediaFallback} accessibilityLabel="Post image could not be loaded">
           <Ionicons name="image-outline" size={40} color={Colors.textSecondary} />
           <Text style={styles.mediaFallbackText}>Image unavailable</Text>
@@ -50,7 +75,7 @@ const CommunityPost = ({ item, onDeletePost, onOpenComments }: { item: any; onDe
         style={styles.commentButton}
         onPress={() => onOpenComments(item)}
         accessibilityRole="button"
-        accessibilityLabel={`View comments on post by ${item.username}`}
+        accessibilityLabel={`View comments on post by ${authorName}`}
       >
         <Ionicons name="chatbubble-outline" size={16} color={Colors.primary} />
         <Text style={styles.commentText}>Comments</Text>
@@ -60,19 +85,23 @@ const CommunityPost = ({ item, onDeletePost, onOpenComments }: { item: any; onDe
 };
 
 interface ExpertCommunityTabProps {
-  posts: any[];
+  posts: CommunityPostType[];
   loadingPosts: boolean;
+  currentUserId: string | null;
   onAddPost: () => void;
-  onDeletePost: (post: any) => void;
-  onOpenComments: (post: any) => void;
+  onDeletePost: (post: CommunityPostType) => void;
+  onOpenComments: (post: CommunityPostType) => void;
+  onOpenPostMenu: (post: CommunityPostType) => void;
 }
 
 export const ExpertCommunityTab = ({
   posts,
   loadingPosts,
+  currentUserId,
   onAddPost,
   onDeletePost,
-  onOpenComments
+  onOpenComments,
+  onOpenPostMenu
 }: ExpertCommunityTabProps) => {
   const insets = useSafeAreaInsets();
   return (
@@ -93,7 +122,13 @@ export const ExpertCommunityTab = ({
         data={posts}
         keyExtractor={(item, index) => String(item.id ?? index)}
         renderItem={({ item }) => (
-          <CommunityPost item={item} onDeletePost={onDeletePost} onOpenComments={onOpenComments} />
+          <CommunityPost
+            item={item}
+            isOwnPost={Boolean(currentUserId) && item.author_id === currentUserId}
+            onDeletePost={onDeletePost}
+            onOpenComments={onOpenComments}
+            onOpenPostMenu={onOpenPostMenu}
+          />
         )}
         contentContainerStyle={{ paddingBottom: 16 + insets.bottom, flexGrow: 1 }}
         ListEmptyComponent={
@@ -124,6 +159,7 @@ const styles = StyleSheet.create({
   time: { fontSize: 12, color: Colors.textSecondary },
   content: { fontSize: 16, color: Colors.text, marginBottom: 10 },
   media: { width: '100%', aspectRatio: 16 / 10, maxHeight: 320, borderRadius: 10, marginBottom: 10 },
+  video: { aspectRatio: 16 / 10, height: undefined, maxHeight: 320, marginBottom: 10 },
   mediaFallback: { width: '100%', aspectRatio: 16 / 10, maxHeight: 320, borderRadius: 10, marginBottom: 10, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' },
   mediaFallbackText: { color: Colors.textSecondary, marginTop: 8, fontSize: 14 },
   commentButton: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Colors.background, borderRadius: 8, alignSelf: 'flex-start' },

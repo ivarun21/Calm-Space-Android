@@ -1,14 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import Toast from 'react-native-toast-message';
 import { useInsertNotification } from '@/api/Notifications';
-import { setupNotificationListeners, removeNotificationListeners } from '@/lib/notificationService';
-import { usePermissions } from '@/lib/useAppPermissions';
+import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { AnimatedBackground } from '@/components/AnimatedBackground';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
@@ -18,6 +17,13 @@ import { ExpertMoodTab } from '@/components/expert/ExpertMoodTab';
 import { ExpertCommunityTab } from '@/components/expert/ExpertCommunityTab';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
+import { PostModal } from '@/components/admin/modals/PostModal';
+import { CommentsModal } from '@/components/admin/modals/CommentsModal';
+import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
+import { promptBlock, promptReport } from '@/lib/reportPrompt';
+import { useBlockedUsers } from '@/lib/useBlockedUsers';
+import { pickMediaFromGallery } from '@/lib/utils';
+import type { CommunityPost, PostComment } from '@/types/Community';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -39,28 +45,141 @@ export default function ExpertHome() {
     missedPromptsQueue, checkForMoodPrompt, saveMood
   } = useMoodTracking(session?.user.id, 'EXPERT');
 
-  const { posts, loadingPosts, deletePost } = useCommunity(profile?.registration_number?.toString());
+  const {
+    posts, loadingPosts, deletePost, createPost,
+    fetchComments, addComment, deleteOwnComment,
+  } = useCommunity(profile?.registration_number?.toString());
+  const { block } = useBlockedUsers(session?.user.id ?? null);
 
-  const { isRationaleVisible, setIsRationaleVisible, requestPermission, checkPermissionStatus } = usePermissions();
+  // Community add-post / comments (existing modals reused).
+  const [postModalVisible, setPostModalVisible] = useState(false);
+  const [postText, setPostText] = useState('');
+  const [selectedMedia, setSelectedMedia] = useState<{ uri: string; type: 'image' | 'video' } | null>(null);
+  const [isPosting, setIsPosting] = useState(false);
+  const [commentsModalVisible, setCommentsModalVisible] = useState(false);
+  const [selectedPost, setSelectedPost] = useState<CommunityPost | null>(null);
+  const [comments, setComments] = useState<PostComment[]>([]);
+  const [newComment, setNewComment] = useState('');
+  const commentsRequest = useRef(0);
+
+  // Never keep another account's drafts/comments on screen.
+  useEffect(() => {
+    commentsRequest.current++;
+    setPostModalVisible(false);
+    setCommentsModalVisible(false);
+    setSelectedPost(null);
+    setComments([]);
+    setNewComment('');
+    setPostText('');
+    setSelectedMedia(null);
+  }, [session?.user.id]);
+
+  const handlePickMedia = async () => {
+    const media = await pickMediaFromGallery();
+    if (media) setSelectedMedia(media);
+  };
+
+  const handleCreatePost = async () => {
+    if (isPosting) return;
+    setIsPosting(true);
+    try {
+      if (await createPost(postText, selectedMedia)) {
+        setPostModalVisible(false);
+        setPostText('');
+        setSelectedMedia(null);
+        Alert.alert('Success', 'Post created successfully!');
+      }
+    } finally {
+      setIsPosting(false);
+    }
+  };
+
+  const loadComments = async (postId: string) => {
+    const request = ++commentsRequest.current;
+    const next = await fetchComments(postId);
+    if (commentsRequest.current !== request) return;
+    if (next === null) {
+      Alert.alert('Comments unavailable', 'Please try again.');
+      return;
+    }
+    setComments(next);
+  };
+
+  const handleOpenComments = (post: CommunityPost) => {
+    setSelectedPost(post);
+    setComments([]);
+    setNewComment('');
+    setCommentsModalVisible(true);
+    void loadComments(post.id);
+  };
+
+  const handleAddComment = async () => {
+    if (!selectedPost) return;
+    const draft = newComment;
+    if (await addComment(selectedPost.id, draft)) {
+      setNewComment(current => current === draft ? '' : current);
+      void loadComments(selectedPost.id);
+    }
+  };
+
+  const handleDeleteComment = (commentId: string) => {
+    if (!selectedPost) return;
+    Alert.alert('Delete Comment', 'Are you sure?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive', onPress: async () => {
+          if (await deleteOwnComment(commentId) && selectedPost) {
+            void loadComments(selectedPost.id);
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleOpenPostMenu = (post: CommunityPost) => {
+    const viewerId = session?.user.id;
+    if (!viewerId) return;
+    Alert.alert('Post options', undefined, [
+      {
+        text: 'Report post',
+        onPress: () => promptReport({
+          reporterId: viewerId, targetType: 'post', targetId: post.id,
+          reportedUserId: post.author_id,
+        }),
+      },
+      {
+        text: 'Block author', style: 'destructive',
+        onPress: () => promptBlock(post.author_name || 'this user', () => {
+          void block(post.author_id);
+        }),
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const { isRationaleVisible, confirmRationale, cancelRationale } =
+    useHomeNotifications({
+      userId: session?.user.id,
+      onMessageTap: (senderId) => {
+        router.push({
+          pathname: '/expert/expert-chat',
+          params: { studentId: senderId },
+        });
+      },
+      onMoodTap: () => {
+        void (async () => {
+          await checkForMoodPrompt();
+          setMoodModalVisible(true);
+        })();
+      },
+    });
 
   useEffect(() => {
     const init = async () => {
-      await checkPermissionStatus('notifications');
       if (await checkForMoodPrompt()) setMoodModalVisible(true);
     };
-    init();
-
-    const listeners = setupNotificationListeners(
-      () => {},
-      async (response) => {
-        if (response.notification.request.content.data?.type === 'mood_reminder') {
-          await checkForMoodPrompt();
-          setMoodModalVisible(true);
-        }
-      }
-    );
-    return () => removeNotificationListeners(listeners);
-  }, [checkForMoodPrompt, checkPermissionStatus]);
+    void init();
+  }, [checkForMoodPrompt]);
 
   const handleSelectMood = async (mood: string) => {
     const saved = await saveMood(mood);
@@ -131,9 +250,11 @@ export default function ExpertHome() {
           <ExpertCommunityTab
             posts={posts}
             loadingPosts={loadingPosts}
-            onAddPost={() => {}}
-            onDeletePost={(p) => deletePost(p.id)}
-            onOpenComments={() => {}}
+            currentUserId={session?.user.id ?? null}
+            onAddPost={() => setPostModalVisible(true)}
+            onDeletePost={(post) => { void deletePost(post.id); }}
+            onOpenComments={handleOpenComments}
+            onOpenPostMenu={handleOpenPostMenu}
           />
         )}
       </View>
@@ -150,10 +271,42 @@ export default function ExpertHome() {
         missedPromptsQueue={missedPromptsQueue}
       />
 
+      <PostModal
+        visible={postModalVisible}
+        postText={postText}
+        selectedMedia={selectedMedia}
+        isPosting={isPosting}
+        onClose={() => setPostModalVisible(false)}
+        onPostTextChange={setPostText}
+        onPickMedia={() => { void handlePickMedia(); }}
+        onRemoveMedia={() => setSelectedMedia(null)}
+        onSubmit={() => { void handleCreatePost(); }}
+      />
+
+      <CommentsModal
+        visible={commentsModalVisible}
+        post={selectedPost}
+        comments={comments}
+        newComment={newComment}
+        currentUserId={session?.user.id ?? null}
+        onClose={() => {
+          commentsRequest.current++;
+          setCommentsModalVisible(false);
+          setSelectedPost(null);
+          setComments([]);
+          setNewComment('');
+        }}
+        onNewCommentChange={setNewComment}
+        onAddComment={() => { void handleAddComment(); }}
+        onDeleteComment={handleDeleteComment}
+      />
+
+      <ReportReasonHost />
+
       <PermissionRationaleModal
         isVisible={isRationaleVisible}
-        onConfirm={async () => { setIsRationaleVisible(false); await requestPermission('notifications'); }}
-        onCancel={() => setIsRationaleVisible(false)}
+        onConfirm={() => { void confirmRationale(); }}
+        onCancel={cancelRationale}
         title="Notifications"
         description="Calm Space sends notifications only for session reminders, new messages and mood check-ins. You can turn them off anytime in your phone settings."
         iconName="notifications"

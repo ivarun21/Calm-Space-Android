@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
-import * as FileSystem from 'expo-file-system';
 import { pickMediaFromGallery } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -13,6 +12,9 @@ import { CommunityPost, PostComment } from '@/types/Community';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { filterBlockedContent } from '@/lib/userSafety';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
+import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
+import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
+import { uploadCommunityMedia } from '@/lib/communityMedia';
 import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -146,27 +148,6 @@ export default function BuddyConnect() {
     }
   };
 
-  const uploadMediaToSupabase = async (
-    uri: string, type: 'image' | 'video', owner: string,
-  ): Promise<string> => {
-    if (!uri.startsWith('file://') || !await verifiedViewer(owner)) throw new Error('Invalid media');
-    const info = await FileSystem.getInfoAsync(uri);
-    if (!info.exists) throw new Error('Media not found');
-    const name = String(Date.now()) + '_' + Math.random().toString(36).substring(7) +
-      (type === 'image' ? '.jpg' : '.mp4');
-    const path = 'community/' + owner + '/' + name;
-    const response = await fetch(uri);
-    const data = await response.blob();
-    if (!await verifiedViewer(owner)) throw new Error('Account changed');
-    const { error } = await supabase.storage.from('media').upload(path, data, {
-      contentType: type === 'image' ? 'image/jpeg' : 'video/mp4', upsert: false,
-    });
-    if (error) throw new Error('Media upload failed');
-    const { data: url } = supabase.storage.from('media').getPublicUrl(path);
-    if (!url?.publicUrl) throw new Error('Media URL unavailable');
-    return url.publicUrl;
-  };
-
   const createPost = async () => {
     if (postingLock.current) return;
     const owner = viewerId;
@@ -184,7 +165,7 @@ export default function BuddyConnect() {
     setIsPosting(true);
     try {
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
-      const mediaUrl = media ? await uploadMediaToSupabase(media.uri, media.type, owner) : null;
+      const mediaUrl = media ? await uploadCommunityMedia(media.uri, media.type, owner, verifiedViewer) : null;
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
       const { data, error } = await supabase.from('community_post').insert([{
         profile_id: owner, user_id: studentRegNo,
@@ -421,7 +402,7 @@ export default function BuddyConnect() {
             alignItems: 'center',
             padding: 8,
           }}
-          onPress={() => router.push('/student/student-home')}
+          onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="Go back"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -557,23 +538,7 @@ export default function BuddyConnect() {
                     resizeMode="cover"
                   />
                 ) : (
-                  <View style={{
-                    width: '100%',
-                    height: 200,
-                    backgroundColor: '#000',
-                    borderRadius: 10,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                    <Ionicons name="videocam" size={48} color={Colors.white} />
-                    <Text style={{
-                      color: Colors.white,
-                      marginTop: 10,
-                      fontSize: 14,
-                    }}>
-                      Video
-                    </Text>
-                  </View>
+                  <CommunityVideoPlayer uri={item.media_url} />
                 )}
               </View>
             )}
@@ -1054,6 +1019,7 @@ export default function BuddyConnect() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      <ReportReasonHost />
     </View>
   );
 }

@@ -173,7 +173,7 @@ export default function AdminSetting() {
       >
         <View style={styles.headerContent}>
           <TouchableOpacity
-            onPress={() => router.push('/admin/admin-home')}
+            onPress={() => router.back()}
             style={styles.backButton}
             accessibilityRole="button"
             accessibilityLabel="Go back"

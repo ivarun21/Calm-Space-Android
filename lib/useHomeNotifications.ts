@@ -1,0 +1,109 @@
+/**
+ * Home-screen notification wiring (Varun Kumar), shared by student and
+ * expert homes: rationale modal while permission is undetermined,
+ * immediate push registration on grant, and message-push taps (including
+ * the cold-start response) routed to the chat.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePermissions } from '@/lib/useAppPermissions';
+import {
+  clearLastNotificationResponse,
+  getLastNotificationResponse,
+  registerForPushNotificationsAsync,
+  removeNotificationListeners,
+  setupNotificationListeners,
+} from '@/lib/notificationService';
+import {
+  claimNotificationResponse,
+  parseMessageNotificationTarget,
+} from '@/lib/notificationNavigation';
+import { logger } from '@/lib/logger';
+
+interface HomeNotificationOptions {
+  userId: string | null | undefined;
+  onMessageTap: (senderId: string) => void;
+  onMoodTap: () => void;
+}
+
+export function useHomeNotifications({
+  userId,
+  onMessageTap,
+  onMoodTap,
+}: HomeNotificationOptions) {
+  const { requestPermission, checkPermissionStatus } = usePermissions();
+  const [isRationaleVisible, setIsRationaleVisible] = useState(false);
+  const rationaleShownFor = useRef<string | null>(null);
+  const callbacksRef = useRef({ onMessageTap, onMoodTap, userId });
+  callbacksRef.current = { onMessageTap, onMoodTap, userId };
+
+  useEffect(() => {
+    let active = true;
+
+    const handleResponse = (response: {
+      notification: {
+        request: { identifier: string; content: { data?: unknown } };
+      };
+    }) => {
+      if (!claimNotificationResponse(response.notification.request.identifier)) {
+        return;
+      }
+      const data = response.notification.request.content.data as
+        | { type?: unknown }
+        | undefined;
+      if (data?.type === 'mood_reminder') {
+        callbacksRef.current.onMoodTap();
+        return;
+      }
+      const target = parseMessageNotificationTarget(data);
+      if (target && target.senderId !== callbacksRef.current.userId) {
+        callbacksRef.current.onMessageTap(target.senderId);
+      }
+    };
+
+    const init = async () => {
+      const { status } = await checkPermissionStatus('notifications');
+      if (!active) return;
+      if (status === 'undetermined') {
+        // Ask once per mount/account; "Not Now" must not reopen it.
+        const key = userId ?? 'signed-out';
+        if (rationaleShownFor.current !== key) {
+          rationaleShownFor.current = key;
+          setIsRationaleVisible(true);
+        }
+      } else if (status === 'granted' && userId) {
+        void registerForPushNotificationsAsync(userId);
+      } else {
+        logger.debug('Notification permission not granted');
+      }
+
+      // Cold start: the tap that launched the app never hit the listener.
+      const lastResponse = await getLastNotificationResponse();
+      if (active && lastResponse) {
+        handleResponse(lastResponse);
+        clearLastNotificationResponse();
+      }
+    };
+    void init();
+
+    const listeners = setupNotificationListeners(() => {}, handleResponse);
+    return () => {
+      active = false;
+      removeNotificationListeners(listeners);
+    };
+  }, [checkPermissionStatus, userId]);
+
+  const confirmRationale = useCallback(async () => {
+    setIsRationaleVisible(false);
+    const granted = await requestPermission('notifications');
+    // Register right away on grant; do not wait for the next sign-in.
+    if (granted && callbacksRef.current.userId) {
+      void registerForPushNotificationsAsync(callbacksRef.current.userId);
+    }
+  }, [requestPermission]);
+
+  const cancelRationale = useCallback(() => {
+    setIsRationaleVisible(false);
+  }, []);
+
+  return { isRationaleVisible, confirmRationale, cancelRationale };
+}

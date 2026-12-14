@@ -1,4 +1,3 @@
-import { logger } from '@/lib/logger';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
@@ -6,8 +5,7 @@ import { Colors } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import PeerScreen from './PeerScreen';
-import { setupNotificationListeners, removeNotificationListeners } from '@/lib/notificationService';
-import { usePermissions } from '@/lib/useAppPermissions';
+import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { AnimatedBackground } from '@/components/AnimatedBackground';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
@@ -58,32 +56,30 @@ export default function StudentHome() {
     return tabs;
   }, [profile?.type]);
 
-  const { 
-    isRationaleVisible, setIsRationaleVisible, requestPermission, checkPermissionStatus
-  } = usePermissions();
+  const { isRationaleVisible, confirmRationale, cancelRationale } =
+    useHomeNotifications({
+      userId: session?.user.id,
+      onMessageTap: (senderId) => {
+        router.push({
+          pathname: '/student/chat',
+          params: { participantId: senderId },
+        });
+      },
+      onMoodTap: () => {
+        void (async () => {
+          await checkForMoodPrompt();
+          setMoodModalVisible(true);
+        })();
+      },
+    });
 
   useEffect(() => {
     const init = async () => {
-      const { status } = await checkPermissionStatus('notifications');
-      if (status !== 'granted') logger.debug('ℹ️ Notification permission not granted');
-
       const shouldShow = await checkForMoodPrompt();
       if (shouldShow) setMoodModalVisible(true);
     };
-    init();
-
-    const listeners = setupNotificationListeners(
-      () => {},
-      async (response) => {
-        if (response.notification.request.content.data?.type === 'mood_reminder') {
-          // Refresh prompt info before showing modal
-          await checkForMoodPrompt();
-          setMoodModalVisible(true);
-        }
-      }
-    );
-    return () => removeNotificationListeners(listeners);
-  }, [checkForMoodPrompt, checkPermissionStatus]);
+    void init();
+  }, [checkForMoodPrompt]);
 
   useFocusEffect(
     useCallback(() => {
@@ -153,8 +149,8 @@ export default function StudentHome() {
 
       <PermissionRationaleModal
         isVisible={isRationaleVisible}
-        onConfirm={async () => { setIsRationaleVisible(false); await requestPermission('notifications'); }}
-        onCancel={() => setIsRationaleVisible(false)}
+        onConfirm={() => { void confirmRationale(); }}
+        onCancel={cancelRationale}
         title="Notifications"
         description="Calm Space sends notifications only for session reminders, new messages and mood check-ins. You can turn them off anytime in your phone settings."
         iconName="notifications"

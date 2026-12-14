@@ -5,16 +5,24 @@ export type ApiError = {
 };
 
 export function mapApiError(error: unknown): ApiError {
-  const candidate = error as { status?: number; code?: number | string; message?: string } | null;
-  const response = candidate as (typeof candidate & { context?: { status?: number } }) | null;
-  const code = typeof candidate?.status === 'number'
-    ? candidate.status
-    : typeof response?.context?.status === 'number'
-      ? response.context.status
-      : typeof candidate?.code === 'number'
-        ? candidate.code
-        : 500;
-  const message = candidate?.message ?? 'Unknown error';
+  const candidate = (
+    error !== null && typeof error === 'object' ? error : null
+  ) as { status?: unknown; code?: unknown; message?: unknown; context?: { status?: unknown } } | null;
+  const numeric = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const code =
+    numeric(candidate?.status) ??
+    numeric(candidate?.context?.status) ??
+    numeric(candidate?.code) ??
+    500;
+  // message is not guaranteed to be a string (numbers, nested objects,
+  // a bare string error) — never call .includes on it unchecked.
+  const message =
+    typeof error === 'string' && error
+      ? error
+      : typeof candidate?.message === 'string' && candidate.message
+        ? candidate.message
+        : 'Unknown error';
 
   if (code === 409 || message.includes('SLOT_ALREADY_BOOKED')) {
     return {

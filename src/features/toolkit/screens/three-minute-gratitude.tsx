@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
+import { getLocalDateKey } from '@/lib/moodSafety';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -40,6 +41,9 @@ export default function ThreeMinuteGratitude() {
   const activeUserRef = useRef(userId);
   activeUserRef.current = userId;
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadRetryNonce, setLoadRetryNonce] = useState(0);
+  const legacyImportOfferedForRef = useRef<string | null>(null);
   const [gratitudeInputs, setGratitudeInputs] = useState(['', '', '']);
   const [gratitudeEntries, setGratitudeEntries] = useState<GratitudeEntry[]>([]);
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
@@ -69,17 +73,33 @@ export default function ThreeMinuteGratitude() {
     };
   }, []));
 
+  // Prefill today's saved entry (only into untouched inputs) so saving
+  // again edits it instead of silently replacing it with blanks.
+  const prefillTodaysEntry = useCallback((entries: GratitudeEntry[]) => {
+    const todaysEntry = entries.find((entry) => entry.date === getLocalDateKey());
+    if (!todaysEntry) return;
+    setGratitudeInputs((current) =>
+      current.every((item) => item.trim() === '')
+        ? [todaysEntry.items[0] ?? '', todaysEntry.items[1] ?? '', todaysEntry.items[2] ?? '']
+        : current);
+  }, []);
+
   // Never read a stale shared registration number as an account identity.
   // Data is loaded only for the authenticated account; account switching
-  // immediately hides the previous user's entries.
+  // immediately hides the previous user's entries. This effect depends
+  // only on the account, so a late profile fetch cannot wipe typed text
+  // or reset a running timer.
   useEffect(() => {
     let mounted = true;
     setLoadedUserId(null);
+    setLoadFailed(false);
     setGratitudeEntries([]);
     setGratitudeInputs(['', '', '']);
     setGratitudeSaved(false);
     setIsSaving(false);
     setIsTimerRunning(false);
+    setTimeRemaining(180);
+    legacyImportOfferedForRef.current = null;
     if (navigationTimeoutRef.current) {
       clearTimeout(navigationTimeoutRef.current);
       navigationTimeoutRef.current = null;
@@ -88,21 +108,45 @@ export default function ThreeMinuteGratitude() {
 
     const load = async () => {
       try {
-        const scopedKey = toolkitGratitudeKey(userId);
-        const stored = await AsyncStorage.getItem(scopedKey);
+        const stored = await AsyncStorage.getItem(toolkitGratitudeKey(userId));
         if (!mounted || activeUserRef.current !== userId) return;
-        if (stored !== null) {
-          setGratitudeEntries(parseEntries(stored));
-          setLoadedUserId(userId);
-          return;
-        }
+        const entries = stored !== null ? parseEntries(stored) : [];
+        setGratitudeEntries(entries);
+        prefillTodaysEntry(entries);
         setLoadedUserId(userId);
+      } catch {
+        if (mounted && activeUserRef.current === userId) {
+          setLoadedUserId(null);
+          setLoadFailed(true);
+        }
+      }
+    };
+    void load();
+    return () => { mounted = false; };
+  }, [userId, loadRetryNonce, prefillTodaysEntry]);
 
-        // Legacy notes are never imported silently. Only offer import for
-        // the registration number belonging to this user's fetched profile.
-        if (!profile || profile.id !== userId ||
-            !Number.isSafeInteger(Number(profile.registration_number))) return;
-        const legacyKey = legacyToolkitGratitudeKey(String(profile.registration_number));
+  // Legacy notes are never imported silently. Only offer import for the
+  // registration number belonging to this user's fetched profile, and
+  // only once per account. This never resets inputs or the timer.
+  useEffect(() => {
+    let mounted = true;
+    if (!userId || loadedUserId !== userId || gratitudeEntries.length > 0) {
+      return () => { mounted = false; };
+    }
+    if (!profile || profile.id !== userId ||
+        !Number.isSafeInteger(Number(profile.registration_number))) {
+      return () => { mounted = false; };
+    }
+    if (legacyImportOfferedForRef.current === userId) {
+      return () => { mounted = false; };
+    }
+    legacyImportOfferedForRef.current = userId;
+
+    const scopedKey = toolkitGratitudeKey(userId);
+    const legacyKey = legacyToolkitGratitudeKey(String(profile.registration_number));
+    const offer = async () => {
+      try {
+        if (await AsyncStorage.getItem(scopedKey) !== null) return;
         const legacyValue = await AsyncStorage.getItem(legacyKey);
         if (!legacyValue || !mounted || activeUserRef.current !== userId) return;
         const legacyEntries = parseEntries(legacyValue);
@@ -125,7 +169,10 @@ export default function ThreeMinuteGratitude() {
                   await AsyncStorage.setItem(scopedKey, JSON.stringify(validated));
                   // Only delete legacy copy after successful scoped write.
                   await AsyncStorage.removeItem(legacyKey);
-                  if (mounted && activeUserRef.current === userId) setGratitudeEntries(validated);
+                  if (mounted && activeUserRef.current === userId) {
+                    setGratitudeEntries(validated);
+                    prefillTodaysEntry(validated);
+                  }
                 } catch {
                   Alert.alert('Import failed', 'Older entries were not intentionally discarded. Please try again.');
                 }
@@ -134,15 +181,13 @@ export default function ThreeMinuteGratitude() {
           ]
         );
       } catch {
-        if (mounted && activeUserRef.current === userId) {
-          setLoadedUserId(null);
-          Alert.alert('Gratitude unavailable', 'Unable to load entries safely. Please reopen this page.');
-        }
+        // Legacy import is optional; failing to offer it must not break
+        // the screen or disturb anything the user has typed.
       }
     };
-    void load();
+    void offer();
     return () => { mounted = false; };
-  }, [userId, profile?.id, profile?.registration_number]);
+  }, [userId, loadedUserId, gratitudeEntries.length, profile?.id, profile?.registration_number, prefillTodaysEntry]);
 
   useEffect(() => {
     if (!isScreenFocused || !isAppActive) return;
@@ -165,14 +210,37 @@ export default function ThreeMinuteGratitude() {
       Alert.alert('Unable to save', 'Your account data is still loading. Please try again.');
       return;
     }
+
+    const today = getLocalDateKey();
+    const nextItems = gratitudeInputs.map(item => item.trim()).filter(item => item !== '');
+    const existing = gratitudeEntries.find((entry) => entry.date === today);
+    const isUnchanged = !!existing &&
+      existing.items.length === nextItems.length &&
+      existing.items.every((item, index) => item === nextItems[index]);
+    if (existing && !isUnchanged) {
+      Alert.alert(
+        "Replace today's entry?",
+        'You already saved a gratitude entry today. Saving will replace it.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Replace', onPress: () => { void writeGratitudeEntry(today); } },
+        ],
+      );
+      return;
+    }
+    await writeGratitudeEntry(today);
+  };
+
+  const writeGratitudeEntry = async (today: string) => {
+    if (saveInFlight.current || gratitudeSaved) return;
+    if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
     saveInFlight.current = true;
     setIsSaving(true);
 
-    const today = new Date().toISOString().slice(0, 10);
     const newEntry: GratitudeEntry = {
       id: Date.now().toString(),
       date: today,
-      items: gratitudeInputs.filter(item => item.trim() !== ''),
+      items: gratitudeInputs.map(item => item.trim()).filter(item => item !== ''),
       timestamp: new Date().toISOString()
     };
 
@@ -210,6 +278,24 @@ export default function ThreeMinuteGratitude() {
 
   const canSave = userId !== null && loadedUserId === userId &&
     gratitudeInputs.some(item => item.trim() !== '') && !gratitudeSaved && !isSaving;
+
+  if (loadFailed && userId && !authLoading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <Text style={{ textAlign: 'center', marginBottom: 16 }}>
+          Unable to load your gratitude entries safely. Please try again.
+        </Text>
+        <TouchableOpacity
+          onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading gratitude entries"
+          style={{ backgroundColor: '#6dd5ed', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   if (authLoading || !userId || loadedUserId !== userId) {
     return (
@@ -289,11 +375,15 @@ export default function ThreeMinuteGratitude() {
             {gratitudeEntries.slice(0, 5).map((entry, index) => (
               <View key={entry.id} style={styles.historyEntry}>
                 <Text style={styles.historyDate}>
-                  {new Date(entry.date).toLocaleDateString('en-US', {
-                    weekday: 'long',
-                    month: 'short',
-                    day: 'numeric'
-                  })}
+                  {(() => {
+                    const [y, m, d] = entry.date.split('-').map(Number);
+                    const localDate = y && m && d ? new Date(y, m - 1, d) : new Date(entry.date);
+                    return localDate.toLocaleDateString('en-US', {
+                      weekday: 'long',
+                      month: 'short',
+                      day: 'numeric'
+                    });
+                  })()}
                 </Text>
                 {entry.items.map((item, i) => (
                   <Text key={i} style={styles.historyItem}>• {item}</Text>

@@ -105,11 +105,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       if (success) {
         onClose();
         Alert.alert('Success', 'Session booked successfully!');
-      } else {
-        Alert.alert('Unable to book', 'The session could not be booked. Please try again.');
       }
-    } catch {
-      Alert.alert('Unable to book', 'The session could not be booked. Please try again.');
+      // A false result means a booking is already in flight; failures
+      // throw below so exactly one alert is shown.
+    } catch (error) {
+      Alert.alert(
+        'Unable to book',
+        error instanceof Error && error.message
+          ? error.message
+          : 'The session could not be booked. Please try again.',
+      );
     } finally {
       bookingInFlight.current = false;
       setBooking(false);

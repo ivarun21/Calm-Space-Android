@@ -6,6 +6,7 @@ import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
 import {
   verifyActiveAdminAccount, isAllowedAdminRoleChange, isConfirmedAdminRoleUpdate,
+  normalizeAdminRequestStatus,
 } from '@/lib/adminAccountSafety';
 
 export const useAdminUsers = (activeTab: string) => {
@@ -63,7 +64,7 @@ export const useAdminUsers = (activeTab: string) => {
         email: p.email || 'N/A',
         course: p.course || 'N/A',
         type: p.type,
-        request_status: 'approved',
+        request_status: normalizeAdminRequestStatus(p.request_status),
         phone: p.phone_number || 0,
         dob: p.date_of_birth || 'N/A',
         details: 'N/A',

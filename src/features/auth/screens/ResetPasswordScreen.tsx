@@ -16,22 +16,70 @@ export default function ResetPassword() {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
+  const [isRecoverySession, setIsRecoverySession] = useState(false);
   const resetInFlight = useRef(false);
+  const exchangeStarted = useRef(false);
 
+  // A reset is only possible with a recovery credential from the email
+  // link: fragment tokens (forwarded by the deep-link sanitizer as
+  // access_token/refresh_token with type=recovery) or a PKCE ?code=.
+  // An ordinary signed-in session must never reset a password here --
+  // that path is change-password, which re-authenticates first.
   useEffect(() => {
-    const checkSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session || params.type !== 'recovery') {
-        Toast.show({ type: 'error', text1: 'Invalid or expired link' });
-        router.replace('/');
-      }
-      setIsChecking(false);
+    if (exchangeStarted.current) return;
+    exchangeStarted.current = true;
+
+    const firstParam = (value: string | string[] | undefined) =>
+      Array.isArray(value) ? value[0] : value;
+    const accessToken = firstParam(params.access_token);
+    const refreshToken = firstParam(params.refresh_token);
+    const code = firstParam(params.code);
+    const isRecoveryLink = params.type === 'recovery' && !!accessToken && !!refreshToken;
+
+    const fail = () => {
+      Toast.show({ type: 'error', text1: 'Invalid or expired link' });
+      router.replace('/');
     };
-    checkSession();
+
+    const exchange = async () => {
+      try {
+        if (isRecoveryLink) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (error || !data.session) return fail();
+        } else if (code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error || !data.session) return fail();
+        } else {
+          return fail();
+        }
+        setIsRecoverySession(true);
+      } catch {
+        return fail();
+      } finally {
+        setIsChecking(false);
+      }
+    };
+    void exchange();
+    // Params are read once on mount; the credential is single-use.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Leaving this screen (cancel or success) ends the recovery session so
+  // it cannot be reused as a general login.
+  const leaveWithSignOut = async () => {
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      // Local sign-out is best-effort; still leave the reset screen.
+    }
+    router.replace('/');
+  };
+
   const handleResetPassword = async () => {
-    if (resetInFlight.current) return;
+    if (resetInFlight.current || !isRecoverySession) return;
     const passwordCheck = validateNewPassword(newPassword);
     if (!passwordCheck.ok) {
       Toast.show({ type: 'error', text1: passwordCheck.error });
@@ -44,16 +92,20 @@ export default function ResetPassword() {
 
     resetInFlight.current = true;
     setIsLoading(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-
-    if (error) {
-      Toast.show({ type: 'error', text1: error.message });
-    } else {
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        Toast.show({ type: 'error', text1: error.message });
+        return;
+      }
       Toast.show({ type: 'success', text1: 'Password updated successfully!' });
-      router.replace('/');
+      await leaveWithSignOut();
+    } catch {
+      Toast.show({ type: 'error', text1: 'Unable to update password. Please try again.' });
+    } finally {
+      resetInFlight.current = false;
+      setIsLoading(false);
     }
-    resetInFlight.current = false;
-    setIsLoading(false);
   };
 
   if (isChecking) {
@@ -103,7 +155,7 @@ export default function ResetPassword() {
         </View>
 
         <View style={styles.modalButtonsRow}>
-          <TouchableOpacity style={[styles.cancelButton, isLoading && { opacity: 0.5 }]} onPress={() => router.replace('/')} disabled={isLoading}>
+          <TouchableOpacity style={[styles.cancelButton, isLoading && { opacity: 0.5 }]} onPress={() => { void leaveWithSignOut(); }} disabled={isLoading}>
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.confirmButton, isLoading && { opacity: 0.6 }]} onPress={handleResetPassword} disabled={isLoading} accessibilityState={{ disabled: isLoading, busy: isLoading }}>

@@ -50,12 +50,18 @@ export async function fetchPublicProfileByRegistration(
   return { data: (data ?? null) as PublicProfile | null, error };
 }
 
+export const PUBLIC_STUDENT_SEARCH_LIMIT = 50;
+
 export async function searchPublicStudents(
   searchTerm: string,
   client: any = supabase,
 ): Promise<{ data: PublicProfile[]; error: any }> {
   // Strip PostgREST filter syntax so a search term cannot alter the query.
-  const term = searchTerm.trim().replace(/[,()*%\\]/g, '');
+  const term = (typeof searchTerm === 'string' ? searchTerm : '')
+    .trim()
+    .replace(/[,()*%\\]/g, '');
+  // An empty term would become ilike '%%' and return every student.
+  if (!term) return { data: [], error: null };
   const isNumeric = /^\d+$/.test(term);
   const { data, error } = await withFallback((source) => {
     const base = client
@@ -64,9 +70,10 @@ export async function searchPublicStudents(
       .in('type', ['STUDENT', 'PEER']);
     // Search by name/username/registration only — never by email, so the
     // directory cannot be used to harvest other users' email addresses.
-    return isNumeric
+    const filtered = isNumeric
       ? base.eq('registration_number', term)
       : base.or(`name.ilike.%${term}%,username.ilike.%${term}%`);
+    return filtered.limit(PUBLIC_STUDENT_SEARCH_LIMIT);
   });
   return { data: (data ?? []) as PublicProfile[], error };
 }

@@ -24,6 +24,8 @@ export default function FrontPage() {
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const [isForgotPasswordLoading, setIsForgotPasswordLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [profileFetchFailed, setProfileFetchFailed] = useState(false);
+  const [profileRetryNonce, setProfileRetryNonce] = useState(0);
   // Synchronous guards prevent duplicate auth requests before React rerenders.
   const loginRequestInFlight = useRef(false);
   const passwordResetInFlight = useRef(false);
@@ -78,56 +80,57 @@ export default function FrontPage() {
 
   const handleForgotPassword = async () => {
   if (passwordResetInFlight.current || loginRequestInFlight.current) return;
-  if (!loginInput.trim()) {
+  const trimmedInput = loginInput.trim();
+  if (!trimmedInput) {
     Toast.show({ type: 'error', text1: 'Enter your email or registration number first' });
     return;
   }
 
   passwordResetInFlight.current = true;
   setIsForgotPasswordLoading(true);
+  // Neutral response either way: never reveal whether an account exists
+  // for the typed email/registration number (enumeration).
+  const showNeutralMessage = () => {
+    Toast.show({
+      type: 'success',
+      text1: 'Check your email',
+      text2: 'If an account exists for those details, a password reset link has been sent.',
+    });
+  };
   try {
-    // If user typed registration number → convert to email first (same logic you already have)
-    let emailToUse = loginInput;
+    let emailToUse = trimmedInput.toLowerCase();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(loginInput)) {
-      const { email: resolvedEmail } = await resolveLoginEmail(loginInput);
-      const data = resolvedEmail ? { email: resolvedEmail } : null;
-      if (!data) {
-        logger.info('Reset password attempt with non-existent registration number');
-        Toast.show({
-          type: 'error',
-          text1: 'Authentication failed',
-          text2: 'Unable to process request. Please check your credentials.'
-        });
-        setIsForgotPasswordLoading(false);
+    if (!emailRegex.test(emailToUse)) {
+      const { email: resolvedEmail } = await resolveLoginEmail(trimmedInput);
+      if (!resolvedEmail) {
+        showNeutralMessage();
         return;
       }
-      emailToUse = data.email;
+      emailToUse = resolvedEmail.trim().toLowerCase();
     }
 
     const { error } = await supabase.auth.resetPasswordForEmail(emailToUse, {
-      redirectTo: 'calmspace://reset-password',   // ← THIS IS THE ONLY LINE YOU NEED
+      redirectTo: 'calmspace://reset-password',
     });
 
     if (error) {
-      const authError = getAuthErrorDetails(error, 'Failed to send reset email');
-      Toast.show({
-        type: 'error',
-        text1: authError.title,
-        text2: authError.message,
-      });
+      // Rate-limit/captcha errors are safe to surface; anything that could
+      // distinguish "no such account" stays behind the neutral message.
+      const lowerMessage = (error.message || '').toLowerCase();
+      if (isCaptchaAuthError(error) || lowerMessage.includes('rate limit') || error.status === 429) {
+        const authError = getAuthErrorDetails(error, 'Failed to send reset email');
+        Toast.show({ type: 'error', text1: authError.title, text2: authError.message });
+      } else {
+        showNeutralMessage();
+      }
     } else {
-      Toast.show({ 
-        type: 'success', 
-        text1: 'Check your email', 
-        text2: 'Password reset link sent!' 
-      });
+      showNeutralMessage();
     }
-  } catch (err: any) {
-    Toast.show({ 
-      type: 'error', 
-      text1: 'Network error', 
-      text2: 'Please check your internet connection' 
+  } catch {
+    Toast.show({
+      type: 'error',
+      text1: 'Network error',
+      text2: 'Please check your internet connection'
     });
   } finally {
     passwordResetInFlight.current = false;
@@ -137,38 +140,36 @@ export default function FrontPage() {
 
 useEffect(() => {
   const redirectUser = async () => {
-    // 1. Wait for session loading
     if (loading) return;
-    
-    // 2. No session? Stop and show login
+
     if (!session?.user?.id) {
       setIsRedirecting(false);
+      setProfileFetchFailed(false);
       return;
     }
 
-    // 3. Prevent multiple redirect triggers
     if (isRedirecting || isProfileLoading) return;
 
     setIsRedirecting(true);
     setIsProfileLoading(true);
+    setProfileFetchFailed(false);
 
     try {
-      // 4. Fetch profile type to determine destination
       const { data: profile, error } = await supabase
         .from('profiles')
         .select('type')
         .eq('id', session.user.id)
         .maybeSingle();
 
+      // Never guess a destination: a failed/missing profile shows a
+      // retryable error instead of defaulting into student-home.
       if (error || !profile) {
         logger.error('Profile fetch error during redirect', error);
-        // Safety fallback: if session exists but profile doesn't,
-        // they might need to complete registration or we default safely.
-        router.replace('/student/student-home');
+        setProfileFetchFailed(true);
+        setIsRedirecting(false);
         return;
       }
 
-      // 5. Route based on verified type
       switch (profile.type) {
         case 'STUDENT':
         case 'PEER':
@@ -181,18 +182,23 @@ useEffect(() => {
           router.replace('/admin/admin-home');
           break;
         default:
-          router.replace('/student/student-home');
+          logger.error('Unknown profile type during redirect');
+          setProfileFetchFailed(true);
+          setIsRedirecting(false);
       }
     } catch (err) {
       logger.error('Redirect exception', err);
-      router.replace('/student/student-home');
+      setProfileFetchFailed(true);
+      setIsRedirecting(false);
     } finally {
       setIsProfileLoading(false);
     }
   };
 
   redirectUser();
-}, [session?.user?.id, loading]);
+  // isRedirecting/isProfileLoading are guards, not triggers.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [session?.user?.id, loading, profileRetryNonce]);
 
   async function signInWithEmail() {
     if (loginRequestInFlight.current || passwordResetInFlight.current) return;
@@ -204,17 +210,19 @@ useEffect(() => {
     setIsLoading(true);
     
     try {
-      // Check if input is email or registration number
+      // Check if input is email or registration number. Emails are
+      // trimmed and lowercased so casing/spacing never breaks sign-in.
+      const trimmedInput = loginInput.trim();
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      const isEmail = emailRegex.test(loginInput);
-      
-      let email = loginInput;
+      const isEmail = emailRegex.test(trimmedInput);
+
+      let email = trimmedInput.toLowerCase();
       
       // If input is not email, treat it as registration number
       if (!isEmail) {
         // Find user by registration number
         const { email: resolvedEmail, lookupFailed } =
-          await resolveLoginEmail(loginInput);
+          await resolveLoginEmail(trimmedInput);
         const profileData = resolvedEmail ? { email: resolvedEmail } : null;
         const profileError = lookupFailed ? new Error('lookup failed') : null;
         
@@ -244,11 +252,11 @@ useEffect(() => {
           return;
         }
         
-        email = profileData.email;
+        email = profileData.email.trim().toLowerCase();
       }
       
       // Login with email and password
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         const authError = getAuthErrorDetails(error, 'Login failed');
         Toast.show({
@@ -269,7 +277,7 @@ useEffect(() => {
       setPassword('');
       setIsLoading(false);
       // useEffect will automatically redirect when session updates
-    } catch (err: any) {
+    } catch {
       Toast.show({ 
         type: 'error', 
         text1: 'Network error', 
@@ -282,6 +290,32 @@ useEffect(() => {
       loginRequestInFlight.current = false;
       setIsLoading(false);
     }
+  }
+
+  if (profileFetchFailed && session?.user?.id) {
+    return (
+      <View style={[styles.loaderContainer, { padding: 24 }]}>
+        <Text style={{ color: '#4F21A2', fontSize: 17, textAlign: 'center', marginBottom: 16, fontFamily: 'Tinos' }}>
+          We could not load your profile. Please check your connection and try again.
+        </Text>
+        <TouchableOpacity
+          style={[styles.loginButton, { width: 'auto', paddingHorizontal: 40 }]}
+          onPress={() => setProfileRetryNonce((nonce) => nonce + 1)}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading profile"
+        >
+          <Text style={styles.loginButtonText}>Retry</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
+          onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+        >
+          <Text style={{ color: '#4F21A2', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Sign Out</Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
   // Show loader while determining destination to prevent UI flash

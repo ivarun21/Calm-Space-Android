@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useId } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { fetchAdminProfileList } from '@/lib/publicProfiles';
@@ -6,8 +6,13 @@ import { AdminUser, UserStatistics } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { profilePics } from '@/constants/ProfilePhotos';
 import Toast from 'react-native-toast-message';
+import { normalizeAdminRequestStatus } from '@/lib/adminAccountSafety';
 
 export const useAdminDashboard = (activeTab: string) => {
+  // Scope the realtime channel to this hook instance so a remount (or a
+  // second dashboard) never collides with a not-yet-removed channel of
+  // the same name.
+  const channelScope = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
@@ -32,17 +37,19 @@ export const useAdminDashboard = (activeTab: string) => {
 
       const allUsers: AdminUser[] = (profilesData || []).map(profile => ({
         id: profile.id,
-        name: profile.name,
-        username: profile.username || profile.registration_number.toString(),
-        reg_no: profile.registration_number,
+        name: profile.name || 'Unknown',
+        username:
+          profile.username ||
+          (profile.registration_number != null ? String(profile.registration_number) : 'N/A'),
+        reg_no: Number(profile.registration_number) || 0,
         email: profile.email || 'N/A',
         course: profile.course || 'N/A',
-        type: profile.type,
-        request_status: 'approved',
+        type: profile.type || 'STUDENT',
+        request_status: normalizeAdminRequestStatus(profile.request_status),
         phone: profile.phone_number || 0,
         dob: profile.date_of_birth || 'N/A',
         details: 'N/A',
-        category: profile.type?.toLowerCase() || 'student'
+        category: (profile.type || 'STUDENT').toLowerCase()
       }));
 
       // Sort by type order, then by name
@@ -56,7 +63,7 @@ export const useAdminDashboard = (activeTab: string) => {
           };
           return (typeOrder[a.type] || 99) - (typeOrder[b.type] || 99);
         }
-        return a.name.localeCompare(b.name);
+        return (a.name || '').localeCompare(b.name || '');
       });
 
       setUsers(allUsers);
@@ -128,7 +135,7 @@ export const useAdminDashboard = (activeTab: string) => {
 
       setUsers(prev => prev.map(u =>
         u.id === userId
-          ? { ...u, type: newType, category: newType.toLowerCase() }
+          ? { ...u, type: newType, category: (newType || '').toLowerCase() }
           : u
       ));
 
@@ -143,7 +150,7 @@ export const useAdminDashboard = (activeTab: string) => {
       Toast.show({
         type: 'error',
         text1: 'Update failed',
-        text2: error.message || 'An unexpected error occurred',
+        text2: (typeof error?.message === 'string' && error.message) || 'An unexpected error occurred',
       });
       return false;
     } finally {
@@ -155,17 +162,17 @@ export const useAdminDashboard = (activeTab: string) => {
     if (activeTab === 'home') {
       fetchUsers();
       const profileSubscription = supabase
-        .channel('admin_profiles_realtime')
+        .channel(`admin_profiles_realtime_${channelScope}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
           fetchUsers(); // Refresh on any change for simplicity/consistency
         })
         .subscribe();
 
       return () => {
-        profileSubscription.unsubscribe();
+        void supabase.removeChannel(profileSubscription);
       };
     }
-  }, [activeTab, fetchUsers]);
+  }, [activeTab, fetchUsers, channelScope]);
 
   useEffect(() => {
     if (activeTab === 'BuddyConnect') {

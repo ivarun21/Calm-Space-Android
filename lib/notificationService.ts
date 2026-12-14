@@ -4,6 +4,7 @@ import type * as NotificationsTypes from 'expo-notifications';
 import { logger } from './logger';
 import { classifyMessagePushResponse, isSupportedMessagePushRequest } from './pushRequestSafety';
 import type { PushRequestStatus } from './pushRequestSafety';
+import { shouldSuppressMessageNotification } from './notificationNavigation';
 
 // Check if running in Expo Go
 const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient';
@@ -21,13 +22,28 @@ function getNotificationsModule(): NotificationsModule | null {
 // Configure notification behavior only if not in Expo Go
 if (!isExpoGo) {
   getNotificationsModule()?.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowAlert: true,
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-      shouldShowBanner: true,
-      shouldShowList: true,
-    }),
+    handleNotification: async (notification) => {
+      // No banner for a message from the chat already on screen, or from
+      // a blocked sender.
+      if (shouldSuppressMessageNotification(
+        notification.request.content.data,
+      )) {
+        return {
+          shouldShowAlert: false,
+          shouldPlaySound: false,
+          shouldSetBadge: false,
+          shouldShowBanner: false,
+          shouldShowList: false,
+        };
+      }
+      return {
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
+      };
+    },
   });
 }
 
@@ -360,4 +376,31 @@ export function removeNotificationListeners(subscriptions: {
 }) {
   subscriptions.receivedSubscription.remove();
   subscriptions.responseSubscription.remove();
+}
+
+/**
+ * The notification response that cold-started the app, if any. Home
+ * screens check this on mount so a push tap still opens the chat when
+ * the tap listener was not registered yet.
+ */
+export async function getLastNotificationResponse(): Promise<
+  NotificationsTypes.NotificationResponse | null
+> {
+  const Notifications = getNotificationsModule();
+  if (!Notifications) return null;
+  try {
+    return await Notifications.getLastNotificationResponseAsync();
+  } catch {
+    return null;
+  }
+}
+
+/** Clear the stored cold-start response once it has been handled. */
+export function clearLastNotificationResponse(): void {
+  const Notifications = getNotificationsModule();
+  try {
+    Notifications?.clearLastNotificationResponse();
+  } catch {
+    // Older native builds: the in-session claim set still dedupes.
+  }
 }

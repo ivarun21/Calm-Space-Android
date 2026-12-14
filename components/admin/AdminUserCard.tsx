@@ -26,7 +26,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
   };
 
   return (
-    <View style={[styles.card, { borderLeftColor: getStatusColor(user.request_status) }]}>
+    <View style={[styles.card, { borderLeftColor: user.request_status ? getStatusColor(user.request_status) : getTypeColor(user.type) }]}>
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
           <Text style={styles.userName} numberOfLines={2}>{user.name}</Text>
@@ -36,9 +36,11 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
           <View style={[styles.badge, { backgroundColor: getTypeColor(user.type) }]}>
             <Text style={styles.badgeText}>{user.type}</Text>
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(user.request_status) }]}>
-            <Text style={styles.statusText}>{user.request_status.toUpperCase()}</Text>
-          </View>
+          {user.request_status && (
+            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(user.request_status) }]}>
+              <Text style={styles.statusText}>{user.request_status.toUpperCase()}</Text>
+            </View>
+          )}
         </View>
       </View>
 

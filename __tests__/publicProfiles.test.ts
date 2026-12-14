@@ -7,16 +7,17 @@ import {
 } from '@/lib/publicProfiles';
 
 function fakeClient(results: Record<string, { data: any; error: any }>) {
-  const calls: { source: string; columns?: string; filter?: string }[] = [];
+  const calls: { source: string; columns?: string; filter?: string; limit?: number }[] = [];
   const client = {
     from(source: string) {
-      const call: { source: string; columns?: string; filter?: string } = { source };
+      const call: { source: string; columns?: string; filter?: string; limit?: number } = { source };
       calls.push(call);
       const builder: any = {
         select(columns: string) { call.columns = columns; return builder; },
         in() { return builder; },
         eq() { return builder; },
         or(filter: string) { call.filter = filter; return builder; },
+        limit(n: number) { call.limit = n; return builder; },
         maybeSingle() { return Promise.resolve(results[source]); },
         then(resolve: any) { return Promise.resolve(results[source]).then(resolve); },
       };
@@ -64,5 +65,17 @@ describe('public profile queries', () => {
     expect(calls[0].filter).toBeDefined();
     expect(calls[0].filter).not.toContain('email.ilike.%x%');
     expect(calls[0].filter).not.toContain(')');
+    expect(calls[0].limit).toBe(50);
+  });
+
+  it('empty search returns nobody instead of every student', async () => {
+    const { client, calls } = fakeClient({
+      public_profiles: { data: [{ id: 'a' }], error: null },
+      profiles: { data: [{ id: 'a' }], error: null },
+    });
+    expect(await searchPublicStudents('', client)).toEqual({ data: [], error: null });
+    expect(await searchPublicStudents('   ', client)).toEqual({ data: [], error: null });
+    expect(await searchPublicStudents('%%%', client)).toEqual({ data: [], error: null });
+    expect(calls).toHaveLength(0);
   });
 });

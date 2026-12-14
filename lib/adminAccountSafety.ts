@@ -44,3 +44,17 @@ export async function verifyActiveAdminAccount(expectedId: string | null | undef
     return false;
   }
 }
+
+export type AdminRequestStatus = 'approved' | 'pending' | 'rejected';
+
+/**
+ * Only a real status from the profile row may be shown. Profiles without
+ * a request_status get null (no badge) instead of a fabricated APPROVED.
+ */
+export function normalizeAdminRequestStatus(value: unknown): AdminRequestStatus | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  return normalized === 'approved' || normalized === 'pending' || normalized === 'rejected'
+    ? normalized
+    : null;
+}

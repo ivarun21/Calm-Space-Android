@@ -10,7 +10,14 @@ import { logger } from '@/lib/logger';
  * @returns Formatted time string like "9:00 AM"
  */
 export const formatTime = (timeString: string): string => {
-  const [hours, minutes] = timeString.split(':').map(Number);
+  // Guard against null/malformed values from the API ('', '9', '25:99',
+  // non-strings) instead of rendering 'NaN:NaN AM' or crashing.
+  if (typeof timeString !== 'string') return '';
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(timeString.trim());
+  if (!match) return '';
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return '';
   const period = hours >= 12 ? 'PM' : 'AM';
   const displayHours = hours % 12 || 12;
   return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
@@ -264,7 +271,27 @@ export const doSlotsOverlap = (
   slot2Start: string,
   slot2End: string
 ): boolean => {
-  return slot1Start < slot2End && slot1End > slot2Start;
+  // Parse to minutes instead of comparing raw strings: string compare
+  // breaks on non-zero-padded times ('9:00' > '10:00') and silently
+  // misjudges malformed/empty values. Invalid or empty ranges
+  // (end <= start) never count as overlapping.
+  const toMinutes = (value: string): number | null => {
+    if (typeof value !== 'string') return null;
+    const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+    if (!match) return null;
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    const seconds = match[3] === undefined ? 0 : Number(match[3]);
+    if (hours > 23 || minutes > 59 || seconds > 59) return null;
+    return hours * 60 + minutes + seconds / 60;
+  };
+  const start1 = toMinutes(slot1Start);
+  const end1 = toMinutes(slot1End);
+  const start2 = toMinutes(slot2Start);
+  const end2 = toMinutes(slot2End);
+  if (start1 === null || end1 === null || start2 === null || end2 === null) return false;
+  if (end1 <= start1 || end2 <= start2) return false;
+  return start1 < end2 && end1 > start2;
 };
 
 /**
