@@ -1,7 +1,83 @@
 /**
- * Production-safe logger for Calm Space App
- * Prevents sensitive information from being logged in production
+ * Production-safe logger for Calm Space (Varun Kumar).
+ *
+ * Private student data (chat, journal, mood, SOS location, auth) must
+ * never reach device logs in a release build: anything logged can be
+ * read by other apps with log access on older Android, crash reporters
+ * and anyone with the unlocked phone. Rules:
+ * - debug/info/sensitive: development only, silent in production.
+ * - warn/error: message kept, attached data sanitized (sensitive keys
+ *   redacted at any depth, emails/JWTs/long digit runs scrubbed from
+ *   strings, Error reduced to name + scrubbed message, no stack).
  */
+
+const SENSITIVE_KEYS = new Set([
+  'password',
+  'token',
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'authorization',
+  'apikey',
+  'api_key',
+  'secret',
+  'registration_number',
+  'registrationnumber',
+  'phone',
+  'phone_number',
+  'email',
+  'content',
+  'message',
+  'message_text',
+  'body',
+  'text',
+  'journal',
+  'gratitude',
+  'mood',
+  'latitude',
+  'longitude',
+  'lat',
+  'lng',
+  'location',
+  'coordinates',
+  'push_token',
+  'expo_push_token',
+  'device_token',
+]);
+
+const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const JWT_PATTERN = /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g;
+const LONG_DIGITS_PATTERN = /\b\d{7,}\b/g;
+
+export function scrubString(value: string): string {
+  return value
+    .replace(JWT_PATTERN, '[REDACTED_JWT]')
+    .replace(EMAIL_PATTERN, '[REDACTED_EMAIL]')
+    .replace(LONG_DIGITS_PATTERN, '[REDACTED_NUMBER]');
+}
+
+export function sanitizeForLog(data: unknown, depth = 0): unknown {
+  if (data === null || data === undefined) return data;
+  if (typeof data === 'string') return scrubString(data);
+  if (typeof data === 'number' || typeof data === 'boolean') return data;
+  if (data instanceof Error) {
+    return { name: data.name, message: scrubString(data.message) };
+  }
+  if (depth > 4) return '[Truncated]';
+  if (Array.isArray(data)) {
+    return data.slice(0, 20).map((item) => sanitizeForLog(item, depth + 1));
+  }
+  if (typeof data === 'object') {
+    const clean: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+      clean[key] = SENSITIVE_KEYS.has(key.toLowerCase())
+        ? '[REDACTED]'
+        : sanitizeForLog(value, depth + 1);
+    }
+    return clean;
+  }
+  return '[Unserializable Data]';
+}
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
@@ -18,52 +94,51 @@ class Logger {
     return Logger.instance;
   }
 
-  /**
-   * Internal log formatter to sanitize data
-   */
-  private format(message: string, data?: any): string {
-    let sanitizedData = '';
-    if (data) {
-      try {
-        // Simple sanitization: remove common sensitive keys
-        const sensitiveKeys = ['password', 'token', 'access_token', 'refresh_token', 'registration_number', 'phone_number', 'email'];
-        const cleanData = JSON.parse(JSON.stringify(data), (key, value) => {
-          return sensitiveKeys.includes(key.toLowerCase()) ? '[REDACTED]' : value;
-        });
-        sanitizedData = JSON.stringify(cleanData);
-      } catch (e) {
-        sanitizedData = '[Unserializable Data]';
-      }
+  private format(message: string, data?: unknown): string {
+    const safeMessage = scrubString(message);
+    if (data === undefined) return `[CalmSpace] ${safeMessage}`;
+    let sanitizedData: string;
+    try {
+      sanitizedData = JSON.stringify(sanitizeForLog(data));
+    } catch {
+      sanitizedData = '[Unserializable Data]';
     }
-    return `[CalmSpace] ${message} ${sanitizedData}`;
+    return `[CalmSpace] ${safeMessage} ${sanitizedData}`;
   }
 
-  public debug(message: string, data?: any) {
+  public debug(message: string, data?: unknown) {
     if (this.isDev) {
       console.log(this.format(message, data));
     }
   }
 
-  public info(message: string, data?: any) {
-    // Only log essential info in production
-    console.log(this.format(message, data));
+  public info(message: string, data?: unknown) {
+    if (this.isDev) {
+      console.log(this.format(message, data));
+    }
   }
 
-  public warn(message: string, data?: any) {
+  public warn(message: string, data?: unknown) {
     console.warn(this.format(message, data));
   }
 
-  public error(message: string, error?: any) {
+  public error(message: string, error?: unknown) {
     console.error(this.format(message, error));
   }
 
   /**
-   * Helper for sensitive operations (only logs in dev)
+   * Sensitive operations: development only, and even there the data is
+   * sanitized — never log raw private content.
    */
-  public sensitive(message: string, sensitiveData: any) {
+  public sensitive(message: string, sensitiveData?: unknown) {
     if (this.isDev) {
-      console.log(this.format(`[SENSITIVE] ${message}`), sensitiveData);
+      console.log(this.format(`[SENSITIVE] ${message}`, sensitiveData));
     }
+  }
+
+  // Kept for callers that typed the level explicitly.
+  public log(level: LogLevel, message: string, data?: unknown) {
+    this[level](message, data);
   }
 }
 

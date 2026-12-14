@@ -18,6 +18,7 @@ import {
   isMessageVisibleAfterClear,
 } from '@/lib/chatClearStorage';
 import { isConfirmedMessageInsert } from '@/lib/messageAccessSafety';
+import { logger } from '@/lib/logger';
 
 
 
@@ -152,7 +153,7 @@ export default function Chat() {
   // Validation check
   useEffect(() => {
     if (!participantId) {
-      console.error('No participantId provided. Params:', params);
+      logger.error('No participantId provided. Params:', params);
       Alert.alert('Error', 'Cannot load chat. Participant information is missing.');
       router.back();
     }
@@ -309,7 +310,7 @@ export default function Chat() {
         setAliasOwnerKey(owner + ':' + contact);
       }
     } catch {
-      console.warn('Unable to load chat nickname');
+      logger.warn('Unable to load chat nickname');
     }
   };
 
@@ -324,7 +325,7 @@ export default function Chat() {
         setAliasOwnerKey(owner + ':' + contact);
       }
     } catch {
-      console.warn('Unable to save chat nickname');
+      logger.warn('Unable to save chat nickname');
     }
   };
 
@@ -464,7 +465,7 @@ export default function Chat() {
               'New message',
               'You have a new message',
               { type: 'chat', senderId: newMessage.sender_id }
-            ).catch((err: any) => console.error('Notification error:', err));
+            ).catch((err: any) => logger.error('Notification error:', err));
 
             if (onlineTimeoutRef.current) clearTimeout(onlineTimeoutRef.current);
             onlineTimeoutRef.current = setTimeout(() => {
@@ -565,7 +566,7 @@ export default function Chat() {
         updateParticipantStatusFromMessages()
       ]);
     } catch (error) {
-      console.error('Error refreshing chat:', error);
+      logger.error('Error refreshing chat:', error);
     } finally {
       setRefreshing(false);
     }

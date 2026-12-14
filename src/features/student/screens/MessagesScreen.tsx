@@ -9,6 +9,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
+import { logger } from '@/lib/logger';
 
 // Profile pictures for chat participants
 const profilePics = [
@@ -171,7 +172,7 @@ export default function MessagesPage() {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Error fetching messages:', error);
+        logger.error('Error fetching messages:', error);
         return;
       }
 
@@ -193,7 +194,7 @@ export default function MessagesPage() {
           .in('id', Array.from(participantIds));
 
         if (profilesError) {
-          console.error('Error fetching participant profiles:', profilesError);
+          logger.error('Error fetching participant profiles:', profilesError);
         }
 
         // Create a map of participant IDs to their profiles
@@ -240,9 +241,9 @@ export default function MessagesPage() {
         setFilteredMessages(transformedMessages);
       }
     } catch (error) {
-      console.error('Error loading messages:', error);
+      logger.error('Error loading messages:', error);
       if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
-        console.log('Network error while loading messages');
+        logger.debug('Network error while loading messages');
       }
       setSentMessages([]);
       setFilteredMessages([]);
@@ -298,7 +299,7 @@ export default function MessagesPage() {
                 } else {
                   Alert.alert('Error', 'Failed to delete messages');
                 }
-                console.error('Delete error:', error);
+                logger.error('Delete error:', error);
               } else {
                 // Remove deleted messages from local state
                 setSentMessages(prev => prev.filter(msg => !selectedMessages.includes(msg.id)));
@@ -311,7 +312,7 @@ export default function MessagesPage() {
         ]
       );
     } catch (error) {
-      console.error('Delete messages error:', error);
+      logger.error('Delete messages error:', error);
       Alert.alert('Error', 'Failed to delete messages');
     }
   };
@@ -335,7 +336,7 @@ export default function MessagesPage() {
 
               if (error) {
                 Alert.alert('Error', 'Failed to delete conversation');
-                console.error('Delete conversation error:', error);
+                logger.error('Delete conversation error:', error);
               } else {
                 // Refresh the messages list
                 loadSentMessages();
@@ -347,7 +348,7 @@ export default function MessagesPage() {
         ]
       );
     } catch (error) {
-      console.error('Delete conversation error:', error);
+      logger.error('Delete conversation error:', error);
       Alert.alert('Error', 'Failed to delete conversation');
     }
   };
@@ -375,7 +376,7 @@ export default function MessagesPage() {
       });
       setAliases(aliasMap);
     } catch {
-      console.warn('Unable to load chat nicknames');
+      logger.warn('Unable to load chat nicknames');
     }
   };
 
@@ -391,7 +392,7 @@ export default function MessagesPage() {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Error fetching conversations:', error);
+        logger.error('Error fetching conversations:', error);
         return;
       }
 
@@ -413,7 +414,7 @@ export default function MessagesPage() {
           .in('id', Array.from(participantIds));
 
         if (profilesError) {
-          console.error('Error fetching participant profiles:', profilesError);
+          logger.error('Error fetching participant profiles:', profilesError);
         }
 
         // Create a map of participant IDs to their profiles
@@ -476,7 +477,7 @@ export default function MessagesPage() {
         loadAliases(participantIdsList);
       }
     } catch (error) {
-      console.error('Error loading conversations:', error);
+      logger.error('Error loading conversations:', error);
       if (profile?.id !== activeAccountRef.current) return;
       setConversations([]);
       setFilteredConversations([]);
@@ -553,7 +554,7 @@ export default function MessagesPage() {
         .eq('id', messageId);
 
       if (error) {
-        console.error('Error marking message as read:', error);
+        logger.error('Error marking message as read:', error);
         return;
       }
 
@@ -569,7 +570,7 @@ export default function MessagesPage() {
         )
       );
     } catch (error) {
-      console.error('Error marking message as read:', error);
+      logger.error('Error marking message as read:', error);
     }
   };
 
@@ -581,7 +582,7 @@ export default function MessagesPage() {
         loadSentMessages()
       ]);
     } catch (error) {
-      console.error('Error refreshing messages:', error);
+      logger.error('Error refreshing messages:', error);
     } finally {
       setRefreshing(false);
     }

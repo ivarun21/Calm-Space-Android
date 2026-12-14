@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { logger } from '@/lib/logger';
 
 export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
   const router = useRouter();
@@ -59,7 +60,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
 
   const openPlaylist = async (playlist: typeof playlists[0]) => {
     try {
-      console.log('Opening playlist:', playlist.title, 'URL:', playlist.url);
+      logger.debug('Opening playlist:', { title: playlist.title });
 
       // Check if the URL can be opened
       const canOpen = await Linking.canOpenURL(playlist.url);
@@ -106,7 +107,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
         );
       }
     } catch (error) {
-      console.error('Error opening playlist:', error);
+      logger.error('Error opening playlist:', error);
       Alert.alert('Error', 'Unable to open the playlist. Please try again later.');
     }
   };

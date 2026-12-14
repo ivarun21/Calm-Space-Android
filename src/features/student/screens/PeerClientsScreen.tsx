@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
+import { logger } from '@/lib/logger';
 
 interface ClientSession {
   id: string;
@@ -75,7 +76,7 @@ export default function PeerClientsPage() {
           filter: `expert_registration_number=eq.${profile.registration_number}`,
         },
         (payload) => {
-          console.log('Client session changed:', payload);
+          logger.debug('Client session changed:', payload);
           // Reload data immediately on any change
           loadClients();
         }
@@ -111,7 +112,7 @@ export default function PeerClientsPage() {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Error loading clients:', error);
+        logger.error('Error loading clients:', error);
         Alert.alert('Error', 'Failed to load client sessions');
         setClients([]);
       } else if (data) {
@@ -130,7 +131,7 @@ export default function PeerClientsPage() {
         setClients(transformedClients);
       }
     } catch (error) {
-      console.error('Error loading clients:', error);
+      logger.error('Error loading clients:', error);
       if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
         Alert.alert('Network Error', 'Unable to load clients. Please check your internet connection.');
       } else {
@@ -179,7 +180,7 @@ export default function PeerClientsPage() {
         .maybeSingle();
 
       if (error) {
-        console.error('Error fetching client details:', error);
+        logger.error('Error fetching client details:', error);
       }
 
       // Combine client session data with profile data
@@ -192,7 +193,7 @@ export default function PeerClientsPage() {
       setSelectedClient(clientDetails);
       setShowDetailsModal(true);
     } catch (err) {
-      console.error('Error:', err);
+      logger.error('Error:', err);
       Alert.alert('Error', 'Failed to load client details');
     }
   };
@@ -252,7 +253,7 @@ export default function PeerClientsPage() {
   };
 
   const handleMessageClient = (client: ClientDetails) => {
-    console.log('Message client pressed with:', {
+    logger.debug('Message client pressed with:', {
       studentId: client.studentId,
       studentName: client.studentName,
     });
@@ -292,7 +293,7 @@ export default function PeerClientsPage() {
                 .maybeSingle();
 
               if (fetchError) {
-                console.error('Error fetching session details:', fetchError);
+                logger.error('Error fetching session details:', fetchError);
                 Alert.alert('Error', 'Failed to fetch session details');
                 return;
               }
@@ -328,7 +329,7 @@ export default function PeerClientsPage() {
                 .eq('is_available', true);
 
               if (slotCheckError) {
-                console.error('Error checking slot availability:', slotCheckError);
+                logger.error('Error checking slot availability:', slotCheckError);
                 Alert.alert('Error', 'Failed to check slot availability');
                 return;
               }
@@ -361,7 +362,7 @@ export default function PeerClientsPage() {
                 .eq('id', clientId);
 
               if (approveError) {
-                console.error('Error approving session:', approveError);
+                logger.error('Error approving session:', approveError);
                 Alert.alert('Error', 'Failed to approve session');
                 return;
               }
@@ -376,7 +377,7 @@ export default function PeerClientsPage() {
                 .eq('id', matchingSlot.id);
 
               if (updateSlotError) {
-                console.error('Error updating slot availability:', updateSlotError);
+                logger.error('Error updating slot availability:', updateSlotError);
                 // Rollback the approval
                 await supabase
                   .from('book_request')
@@ -389,7 +390,7 @@ export default function PeerClientsPage() {
               Alert.alert('Success', 'Session approved successfully and slot marked as booked');
               await loadClients();
             } catch (err) {
-              console.error('Error:', err);
+              logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
             }
           }
@@ -417,7 +418,7 @@ export default function PeerClientsPage() {
                 .maybeSingle();
 
               if (fetchError) {
-                console.error('Error fetching session details:', fetchError);
+                logger.error('Error fetching session details:', fetchError);
               }
 
               // Update the request to rejected
@@ -427,7 +428,7 @@ export default function PeerClientsPage() {
                 .eq('id', clientId);
 
               if (error) {
-                console.error('Error rejecting session:', error);
+                logger.error('Error rejecting session:', error);
                 Alert.alert('Error', 'Failed to reject session');
               } else {
                 // If session was previously approved, free the slot
@@ -451,7 +452,7 @@ export default function PeerClientsPage() {
                 await loadClients();
               }
             } catch (err) {
-              console.error('Error:', err);
+              logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
             }
           }
@@ -478,7 +479,7 @@ export default function PeerClientsPage() {
                 .maybeSingle();
 
               if (fetchError) {
-                console.error('Error fetching session details:', fetchError);
+                logger.error('Error fetching session details:', fetchError);
               }
 
               // Update the request to complete
@@ -488,7 +489,7 @@ export default function PeerClientsPage() {
                 .eq('id', clientId);
 
               if (error) {
-                console.error('Error completing session:', error);
+                logger.error('Error completing session:', error);
                 Alert.alert('Error', 'Failed to mark session as completed');
               } else {
                 // Free the slot after session is complete
@@ -512,7 +513,7 @@ export default function PeerClientsPage() {
                 await loadClients();
               }
             } catch (err) {
-              console.error('Error:', err);
+              logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
             }
           }
@@ -712,7 +713,7 @@ export default function PeerClientsPage() {
                 onPress={(e) => {
                   e.stopPropagation();
                   
-                  console.log('Chat button pressed with client:', {
+                  logger.debug('Chat button pressed with client:', {
                     studentId: client.studentId,
                     studentName: client.studentName,
                     studentReg: client.studentReg,

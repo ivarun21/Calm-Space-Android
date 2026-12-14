@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { logger } from '@/lib/logger';
 
 export default function Help() {
   const router = useRouter();
@@ -29,16 +30,16 @@ export default function Help() {
         .select();
 
       if (error) {
-        console.error('Error sending help message:', error);
-        console.error('Error details:', error.message, error.details, error.hint);
+        logger.error('Error sending help message:', error);
+        logger.error('Error details:', { code: error.code });
         Alert.alert('Error', `Failed to send your message: ${error.message}`);
       } else {
-        console.log('Help message sent successfully:', data);
+        logger.debug('Help message sent successfully:', data);
         Alert.alert('✅ Success', 'Your help request has been sent successfully!\n\nOur support team will review it shortly.');
         setMessage('');
       }
     } catch (error) {
-      console.error('Unexpected error:', error);
+      logger.error('Unexpected error:', error);
       Alert.alert('Error', 'An unexpected error occurred. Please try again.');
     } finally {
       setIsLoading(false);

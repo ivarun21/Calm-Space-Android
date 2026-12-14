@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
+import { logger } from '@/lib/logger';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -70,7 +71,7 @@ export default function ExpertClientPage() {
           filter: `expert_id=eq.${profile.id}`,
         },
         (payload) => {
-          console.log('Session request changed');
+          logger.debug('Session request changed');
           // Reload data immediately on any change
           loadSessionRequests();
         }
@@ -94,7 +95,7 @@ export default function ExpertClientPage() {
     setLoading(true);
     try {
       if (!profile) {
-        console.log('No expert registration or name found');
+        logger.debug('No expert registration or name found');
         setSessionRequests([]);
         setFilteredSessions([]);
         setLoading(false);
@@ -104,14 +105,14 @@ export default function ExpertClientPage() {
       const { data: sessionsData, error } = await supabase.from('book_request').select('*').eq("expert_id", profile.id).order('updated_at', { ascending: false });
 
       if (error) {
-        console.error('Error loading session requests:', error);
+        logger.error('Error loading session requests:', error);
         if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
           Alert.alert('Network Error', 'Unable to load session requests. Please check your internet connection.');
         }
         setSessionRequests([]);
         setFilteredSessions([]);
       } else if (sessionsData) {
-        console.log('Successfully loaded sessions');
+        logger.debug('Successfully loaded sessions');
         const transformedSessions: SessionRequest[] = sessionsData.map(session => ({
   id: session.id,
   student_id: session.student_id,
@@ -133,7 +134,7 @@ export default function ExpertClientPage() {
         setFilteredSessions(transformedSessions);
       }
     } catch (error) {
-      console.error('Error loading session requests:', error);
+      logger.error('Error loading session requests:', error);
       setSessionRequests([]);
       setFilteredSessions([]);
     } finally {
@@ -182,7 +183,7 @@ export default function ExpertClientPage() {
                 .eq('id', session.id);
 
               if (bookingError) {
-                console.error('Error approving session:', bookingError);
+                logger.error('Error approving session:', bookingError);
                 Alert.alert('Error', 'Failed to approve session. Please try again.');
                 return;
               }
@@ -219,17 +220,17 @@ export default function ExpertClientPage() {
                 .eq('start_time', startTime);
 
               if (scheduleError) {
-                console.error('Warning: Could not update schedule slot:', scheduleError);
+                logger.error('Warning: Could not update schedule slot:', scheduleError);
                 // Don't fail the approval if schedule update fails
-                console.log('Session approved but schedule slot update failed');
+                logger.debug('Session approved but schedule slot update failed');
               } else {
-                console.log('Successfully marked time slot as unavailable');
+                logger.debug('Successfully marked time slot as unavailable');
               }
 
               Alert.alert('✅ Success', 'Session approved and booked successfully!');
               await loadSessionRequests();
             } catch (err) {
-              console.error('Error:', err);
+              logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred. Please try again.');
             }
           }
@@ -261,7 +262,7 @@ export default function ExpertClientPage() {
                 .eq('id', session.id);
 
               if (error) {
-                console.error('Error rejecting session:', error);
+                logger.error('Error rejecting session:', error);
                 Alert.alert('Error', 'Failed to reject session. Please try again.');
               } else {
                 // If session was previously approved, free the slot
@@ -297,7 +298,7 @@ export default function ExpertClientPage() {
                 await loadSessionRequests();
               }
             } catch (err) {
-              console.error('Error:', err);
+              logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred. Please try again.');
             }
           }
@@ -326,7 +327,7 @@ export default function ExpertClientPage() {
                 .eq('id', session.id);
 
               if (error) {
-                console.error('Error deleting session:', error);
+                logger.error('Error deleting session:', error);
                 Alert.alert('Error', 'Failed to delete session. Please try again.');
               } else {
                 // If session was approved, free the slot
@@ -362,7 +363,7 @@ export default function ExpertClientPage() {
                 await loadSessionRequests();
               }
             } catch (err) {
-              console.error('Error:', err);
+              logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred. Please try again.');
             }
           }

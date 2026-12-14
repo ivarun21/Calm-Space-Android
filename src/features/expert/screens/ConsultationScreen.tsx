@@ -15,6 +15,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { ChatMessage, GroupedConversation } from '@/types/Message';
 import { sendLocalNotification } from '@/lib/notificationService';
+import { logger } from '@/lib/logger';
 
 interface Student {
     id: string; // uuid
@@ -66,7 +67,7 @@ export default function ConsultationPage() {
                     filter: `receiver_id=eq.${profile.id}`,
                 },
                 (payload: any) => {
-                    console.log('New message received');
+                    logger.debug('New message received');
                     const newMessage = payload.new as ChatMessage;
                     setMessages(prev => {
                         const exists = prev.some(msg => msg.id === newMessage.id);
@@ -82,7 +83,7 @@ export default function ConsultationPage() {
                             newMessage.sender_name || 'New Message',
                             newMessage.message.substring(0, 100),
                             { type: 'consultation', senderId: newMessage.sender_id }
-                        ).catch((err: any) => console.error('Notification error:', err));
+                        ).catch((err: any) => logger.error('Notification error:', err));
 
                         return updatedMessages;
                     });
@@ -97,7 +98,7 @@ export default function ConsultationPage() {
                     filter: `receiver_id=eq.${profile.id}`,
                 },
                 (payload: any) => {
-                    console.log('Message updated');
+                    logger.debug('Message updated');
                     const updatedMessage = payload.new as ChatMessage;
                     setMessages(prev => {
                         const updated = prev.map(msg => 
@@ -165,7 +166,7 @@ export default function ConsultationPage() {
                 .limit(1000); // Limit to last 1000 messages
 
             if (error) {
-                console.error('Error loading messages:', error);
+                logger.error('Error loading messages:', error);
                 if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
                     Alert.alert('Network Error', 'Unable to load messages. Please check your internet connection.');
                 }
@@ -178,7 +179,7 @@ export default function ConsultationPage() {
                 setGroupedConversations(grouped);
             }
         } catch (error) {
-            console.error('Error loading messages:', error);
+            logger.error('Error loading messages:', error);
             setMessages([]);
             setGroupedConversations([]);
         }
@@ -191,7 +192,7 @@ export default function ConsultationPage() {
         }
 
         try {
-            console.log('🔍 Searching for students/peers with term:', searchText.trim());
+            logger.debug('🔍 Searching for students/peers with term:', searchText.trim());
             
             const searchTerm = searchText.trim();
             
@@ -205,9 +206,9 @@ export default function ConsultationPage() {
                 .in('type', ['STUDENT', 'PEER'])
                 .limit(5);
 
-            console.log('📊 Total students/peers check:', allUsers?.length || 0);
+            logger.debug('📊 Total students/peers check:', allUsers?.length || 0);
             if (checkError) {
-                console.error('❌ Error checking users:', checkError);
+                logger.error('❌ Error checking users:', checkError);
             }
 
             let searchResults;
@@ -236,10 +237,10 @@ export default function ConsultationPage() {
                 error = textError;
             }
 
-            console.log('🔍 Search results:', searchResults?.length || 0);
+            logger.debug('🔍 Search results:', searchResults?.length || 0);
 
             if (error) {
-                console.error('❌ Error searching users:', error);
+                logger.error('❌ Error searching users:', error);
                 Alert.alert('Search Error', `Failed to search: ${error.message}`);
                 return;
             }
@@ -256,7 +257,7 @@ export default function ConsultationPage() {
                     username: result.username || ''
                 }));
 
-                console.log('✅ Found users:', foundStudents);
+                logger.debug('✅ Found users:', foundStudents);
                 setStudents(foundStudents);
                 setFilteredStudents(foundStudents);
 
@@ -285,7 +286,7 @@ export default function ConsultationPage() {
                 );
             }
         } catch (error: any) {
-            console.error('❌ Error during search:', error);
+            logger.error('❌ Error during search:', error);
             if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
                 Alert.alert('Network Error', 'Unable to search. Please check your internet connection and try again.');
             } else {
@@ -381,7 +382,7 @@ export default function ConsultationPage() {
                                 .or(`and(sender_id.eq.${senderId},receiver_id.eq.${profile?.id}),and(sender_id.eq.${profile?.id},receiver_id.eq.${senderId})`);
 
                             if (error) {
-                                console.error('Error deleting conversation:', error);
+                                logger.error('Error deleting conversation:', error);
                                 Alert.alert('Error', 'Failed to delete conversation. Please try again.');
                             } else {
                                 // Reload messages to update the UI
@@ -389,7 +390,7 @@ export default function ConsultationPage() {
                                 Alert.alert('Success', 'Conversation deleted successfully.');
                             }
                         } catch (error) {
-                            console.error('Error deleting conversation:', error);
+                            logger.error('Error deleting conversation:', error);
                             Alert.alert('Error', 'An unexpected error occurred.');
                         }
                     }
