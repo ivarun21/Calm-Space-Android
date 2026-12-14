@@ -5,7 +5,10 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 interface GratitudeEntry {
   id: string;
@@ -46,6 +49,14 @@ export default function ThreeMinuteGratitude() {
   const [timeRemaining, setTimeRemaining] = useState(180); // 3 minutes in seconds
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
+
+  // Pause the countdown while the app is backgrounded so it does not
+  // silently run down (or jump) behind the user's back.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => setIsAppActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
 
   useFocusEffect(useCallback(() => {
     setIsScreenFocused(true);
@@ -134,7 +145,7 @@ export default function ThreeMinuteGratitude() {
   }, [userId, profile?.id, profile?.registration_number]);
 
   useEffect(() => {
-    if (!isScreenFocused) return;
+    if (!isScreenFocused || !isAppActive) return;
     if (isTimerRunning && timeRemaining > 0) {
       const timer = setTimeout(() => {
         setTimeRemaining(prev => Math.max(0, prev - 1));
@@ -144,7 +155,7 @@ export default function ThreeMinuteGratitude() {
     if (isTimerRunning && timeRemaining === 0) {
       setIsTimerRunning(false);
     }
-  }, [isTimerRunning, timeRemaining, isScreenFocused]);
+  }, [isTimerRunning, timeRemaining, isScreenFocused, isAppActive]);
 
 
 
@@ -214,19 +225,20 @@ export default function ThreeMinuteGratitude() {
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>← Back</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
+          <Text style={styles.backButtonText} numberOfLines={1}>← Back</Text>
         </TouchableOpacity>
-  <Text style={styles.headerTitle}>3-Minute Gratitude</Text>
+  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>3-Minute Gratitude</Text>
       </View>
 
-      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps="handled">
         {/* Timer */}
         <View style={styles.timerCard}>
-          <Text style={styles.timerText}>{formatTime(timeRemaining)}</Text>
+          <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit>{formatTime(timeRemaining)}</Text>
           <Text style={styles.timerLabel}>Take 3 minutes to reflect</Text>
           {!isTimerRunning && timeRemaining === 180 && (
-            <TouchableOpacity onPress={startTimer} style={styles.startTimerButton}>
+            <TouchableOpacity onPress={startTimer} style={styles.startTimerButton} accessibilityRole="button" accessibilityLabel="Start 3 minute timer">
               <Text style={styles.startTimerText}>Start Timer</Text>
             </TouchableOpacity>
           )}
@@ -252,6 +264,7 @@ export default function ThreeMinuteGratitude() {
                 style={styles.textInput}
                 multiline
                 maxLength={200}
+                accessibilityLabel={`Gratitude item ${index + 1}`}
               />
             </View>
           ))}
@@ -260,6 +273,8 @@ export default function ThreeMinuteGratitude() {
             onPress={saveGratitudeEntry}
             style={[styles.saveButton, !canSave && styles.disabledButton]}
             disabled={!canSave}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave, busy: isSaving }}
           >
             <Text style={[styles.saveButtonText, !canSave && styles.disabledButtonText]}>
               {gratitudeSaved ? '✅ Saved!' : isSaving ? 'Saving...' : 'Save Entry'}
@@ -297,6 +312,7 @@ export default function ThreeMinuteGratitude() {
           <Text style={styles.tipText}>• Practice daily for maximum benefit</Text>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -316,11 +332,13 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingHorizontal: 20,
     paddingBottom: 20,
   },
   backButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 15,
     paddingVertical: 8,
@@ -337,14 +355,18 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     flex: 1,
+    minWidth: 0,
     textAlign: 'center',
-    marginRight: 80,
   },
   content: {
     flex: 1,
   },
   contentContainer: {
     padding: 20,
+    paddingBottom: 32,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   timerCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
@@ -370,6 +392,8 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   startTimerButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: '#6dd5ed',
     paddingHorizontal: 25,
     paddingVertical: 10,
@@ -411,6 +435,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   inputNumber: {
+    minWidth: 24,
     fontSize: 18,
     fontWeight: 'bold',
     color: '#6dd5ed',
@@ -430,6 +455,8 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   saveButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: '#6dd5ed',
     paddingVertical: 15,
     paddingHorizontal: 25,

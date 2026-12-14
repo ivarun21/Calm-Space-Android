@@ -3,7 +3,10 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, AppState, Easing, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 // Box Breathing Visual Guide component (imported from home page)
 function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: number; isActive?: boolean }) {
@@ -96,7 +99,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
       <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 20, borderWidth: 4, borderColor: '#3498db', backgroundColor: '#e8f4fd', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ color: '#2c3e50', fontSize: 22, fontWeight: 'bold' }}>{phase}</Text>
+        <Text style={{ color: '#2c3e50', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
       </Animated.View>
       <Text style={{ color: '#2c3e50', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
     </View>
@@ -119,6 +122,7 @@ function BreathPacerWithAudio() {
   const player = useAudioPlayer();
   const status = useAudioPlayerStatus(player);
   const audioLoadingRef = React.useRef(false);
+  const pickingRef = React.useRef(false);
 
   // Pause the selected soundtrack on route blur and app background.
   const pausePlayback = useCallback(() => {
@@ -145,6 +149,8 @@ function BreathPacerWithAudio() {
   }, [pausePlayback]);
 
   const pickAudio = async () => {
+    if (pickingRef.current) return;
+    pickingRef.current = true;
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: 'audio/*' });
       if (!result.canceled && result.assets && result.assets.length > 0) {
@@ -155,6 +161,8 @@ function BreathPacerWithAudio() {
       }
     } catch (error) {
       logger.warn('Error picking audio:', error);
+    } finally {
+      pickingRef.current = false;
     }
   };
 
@@ -191,27 +199,27 @@ function BreathPacerWithAudio() {
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
       <Text style={{ color: '#7f8c8d', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
       <View style={{ flexDirection: 'row', marginTop: 16 }}>
-        <TouchableOpacity onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#3498db', borderRadius: 20, padding: 10 }}>
+        <TouchableOpacity onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#3498db', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
           <Text style={{ color: '#ffffff', fontSize: 18 }}>+</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#e8f4fd', borderRadius: 20, padding: 10 }}>
+        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#e8f4fd', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
           <Text style={{ color: '#2c3e50', fontSize: 18 }}>▼</Text>
         </TouchableOpacity>
       </View>
       {showList && (
-        <View style={{ marginTop: 10, width: 260, backgroundColor: '#ffffff', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#3498db' }}>
+        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#ffffff', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#3498db' }}>
           {audioFiles.length === 0 ? (
             <Text style={{ color: '#7f8c8d', textAlign: 'center' }}>No sounds added</Text>
           ) : (
             audioFiles.map((file, idx) => (
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ color: '#2c3e50', flex: 1 }}>{file.name}</Text>
+                <Text style={{ color: '#2c3e50', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{file.name}</Text>
                 {isPlaying && currentTrack === idx ? (
-                  <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#e74c3c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 }}>
+                  <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#e74c3c', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Stop</Text>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity onPress={() => startAudio(idx)} style={{ backgroundColor: '#2ecc71', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 }}>
+                  <TouchableOpacity onPress={() => startAudio(idx)} style={{ backgroundColor: '#2ecc71', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Play ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Play</Text>
                   </TouchableOpacity>
                 )}
@@ -296,6 +304,14 @@ export default function ToolkitBreathing() {
     return () => setIsScreenFocused(false);
   }, []));
 
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
+  // Pause breathing animations while backgrounded so phases do not desync.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => setIsAppActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+  const isActive = isScreenFocused && isAppActive;
+
   const size = useRef(new Animated.Value(100)).current;
   const ballX = useRef(new Animated.Value(0)).current;
   const ballY = useRef(new Animated.Value(0)).current;
@@ -339,7 +355,7 @@ export default function ToolkitBreathing() {
     let animationTimeout: ReturnType<typeof setTimeout>;
     let currentAnimation: Animated.CompositeAnimation | null = null;
 
-    if (isRunning && activeExercise && isScreenFocused) {
+    if (isRunning && activeExercise && isActive) {
       const exercise = breathingExercises.find(ex => ex.id === activeExercise);
       if (!exercise) return;
 
@@ -504,7 +520,7 @@ export default function ToolkitBreathing() {
         clearTimeout(animationTimeout);
       }
     };
-  }, [isRunning, activeExercise, isScreenFocused, size, ballX, ballY]);
+  }, [isRunning, activeExercise, isActive, size, ballX, ballY]);
 
   const startExercise = (exerciseId: string) => {
     if (isRunning) return;
@@ -531,10 +547,10 @@ export default function ToolkitBreathing() {
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>← Back</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
+          <Text style={styles.backButtonText} numberOfLines={1}>← Back</Text>
         </TouchableOpacity>
-  <Text style={styles.headerTitle}>Breathing Exercises</Text>
+  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Breathing Exercises</Text>
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
@@ -553,7 +569,7 @@ export default function ToolkitBreathing() {
                 {/* Box Breathing Guide */}
                 <View style={styles.breathingComponentCard}>
                   <Text style={styles.componentTitle}>Box Breathing Guide</Text>
-                  <BoxBreathingGuide isActive={isScreenFocused} />
+                  <BoxBreathingGuide isActive={isActive} />
                 </View>
 
                 {/* Breath Pacer with Audio */}
@@ -623,7 +639,7 @@ export default function ToolkitBreathing() {
               </View>
             )}
 
-            <TouchableOpacity onPress={stopExercise} style={styles.stopButton}>
+            <TouchableOpacity onPress={stopExercise} style={styles.stopButton} accessibilityRole="button" accessibilityLabel="Stop exercise">
               <Text style={styles.stopButtonText}>Stop</Text>
             </TouchableOpacity>
           </View>
@@ -632,7 +648,7 @@ export default function ToolkitBreathing() {
         {/* Exercise Cards */}
         {breathingExercises.map((exercise) => (
           <View key={exercise.id} style={styles.exerciseCard}>
-            <Text style={styles.exerciseTitle}>{exercise.title}</Text>
+            <Text style={styles.exerciseTitle} numberOfLines={1} adjustsFontSizeToFit>{exercise.title}</Text>
             <Text style={styles.exerciseDescription}>{exercise.description}</Text>
 
             <TouchableOpacity
@@ -642,6 +658,9 @@ export default function ToolkitBreathing() {
                 activeExercise === exercise.id && styles.activeButton
               ]}
               disabled={isRunning}
+              accessibilityRole="button"
+              accessibilityLabel={activeExercise === exercise.id ? `${exercise.title.trim()} active` : `Start ${exercise.title.trim()}`}
+              accessibilityState={{ disabled: isRunning }}
             >
               <Text style={[
                 styles.startButtonText,
@@ -682,11 +701,13 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingHorizontal: 20,
     paddingBottom: 20,
   },
   backButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 15,
     paddingVertical: 8,
@@ -703,14 +724,18 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     flex: 1,
+    minWidth: 0,
     textAlign: 'center',
-    marginRight: 80,
   },
   content: {
     flex: 1,
   },
   contentContainer: {
     padding: 20,
+    paddingBottom: 32,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   description: {
     color: 'white',
@@ -723,6 +748,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   animationContainer: {
+    width: '100%',
     alignItems: 'center',
     marginBottom: 30,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
@@ -741,6 +767,8 @@ const styles = StyleSheet.create({
     color: '#3498db',
   },
   stopButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: '#e74c3c',
     paddingHorizontal: 25,
     paddingVertical: 10,
@@ -775,6 +803,8 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   startButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: '#3498db',
     paddingVertical: 12,
     paddingHorizontal: 25,
@@ -931,6 +961,7 @@ const styles = StyleSheet.create({
   },
   // Perfect Triangle styles for 4-7-8 breathing
   triangleContainer: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
@@ -1005,6 +1036,7 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   starContainer: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 30,

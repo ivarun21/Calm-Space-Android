@@ -1,7 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useRef } from 'react';
+import { Alert, Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
 import { logger } from '@/lib/logger';
 import { isSafeExternalUrl, openExternalUrl } from '@/lib/externalLinkSafety';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
   const router = useRouter();
@@ -59,7 +64,11 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
     }
   ];
 
+  const openingRef = useRef(false);
+
   const openPlaylist = async (playlist: typeof playlists[0]) => {
+    if (openingRef.current) return;
+    openingRef.current = true;
     try {
       logger.debug('Opening playlist:', { title: playlist.title });
 
@@ -111,6 +120,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
     } catch (error) {
       logger.error('Error opening playlist:', error);
       Alert.alert('Error', 'Unable to open the playlist. Please try again later.');
+    } finally {
+      openingRef.current = false;
     }
   };
 
@@ -118,10 +129,10 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>{backLabel}</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
+          <Text style={styles.backButtonText} numberOfLines={1}>{backLabel}</Text>
         </TouchableOpacity>
-  <Text style={styles.headerTitle}>Mood Playlists</Text>
+  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Mood Playlists</Text>
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
@@ -138,18 +149,20 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
               style={[styles.playlistCard, { backgroundColor: playlist.color }]}
               onPress={() => openPlaylist(playlist)}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${playlist.title} playlist in Spotify`}
             >
               <View style={styles.playlistIconContainer}>
                 <Text style={styles.playlistIcon}>{playlist.icon}</Text>
               </View>
 
               <View style={styles.playlistContent}>
-                <Text style={styles.playlistTitle}>{playlist.title}</Text>
-                <Text style={styles.playlistDescription}>{playlist.description}</Text>
+                <Text style={styles.playlistTitle} numberOfLines={1} adjustsFontSizeToFit>{playlist.title}</Text>
+                <Text style={styles.playlistDescription} numberOfLines={3}>{playlist.description}</Text>
               </View>
 
               <View style={styles.spotifyIndicator}>
-                <Text style={styles.spotifyText}>🎵 Spotify</Text>
+                <Text style={styles.spotifyText} numberOfLines={1}>🎵 Spotify</Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -177,12 +190,14 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingHorizontal: 20,
     paddingBottom: 20,
     backgroundColor: '#8e44ad',
   },
   backButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 15,
     paddingVertical: 8,
@@ -199,14 +214,18 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     flex: 1,
+    minWidth: 0,
     textAlign: 'center',
-    marginRight: 80,
   },
   content: {
     flex: 1,
   },
   contentContainer: {
     padding: 20,
+    paddingBottom: 32,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   description: {
     fontSize: 16,
@@ -249,6 +268,7 @@ const styles = StyleSheet.create({
   },
   playlistContent: {
     flex: 1,
+    minWidth: 0,
     paddingRight: 10,
   },
   playlistTitle: {
@@ -269,6 +289,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 1,
   },
   spotifyIndicator: {
+    flexShrink: 0,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 12,
     paddingVertical: 6,

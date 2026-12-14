@@ -1,24 +1,50 @@
 import { logger } from '@/lib/logger';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import {  ActivityIndicator,  Dimensions,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StyleSheet,  Text,  TouchableOpacity,  View} from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {  ActivityIndicator,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StatusBar,  StyleSheet,  Text,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
+
 import { supabase } from '@/lib/supabase';
 import { LearningResource } from '@/types/LearningResource';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { downloadResource, previewResource, useLibraryResources } from '@/api/Resources';
 
-const { width } = Dimensions.get('window');
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function LearningSupport({ backLabel }: { backLabel: string }) {
   const router = useRouter();
   const {session} = useAuth();
   const {data:profile } = useProfile(session?.user.id);
-  const { data: resources, refetch: refetchResources, isLoading } = useLibraryResources();
+  const { data: resources, refetch: refetchResources, isLoading, isError, isRefetching } = useLibraryResources();
+  const { width: windowWidth } = useWindowDimensions();
+  const modalWidth = Math.min(windowWidth * 0.9, 560);
 
   const [selectedResource, setSelectedResource] = useState<LearningResource | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const downloadInFlight = useRef(false);
+  const [previewImageError, setPreviewImageError] = useState(false);
+  const [previewImageLoading, setPreviewImageLoading] = useState(false);
+
+  // Reset the preview image state whenever a different resource is opened.
+  useEffect(() => {
+    setPreviewImageError(false);
+    setPreviewImageLoading(false);
+  }, [selectedResource?.id, selectedResource?.file_url]);
+
+  const handleModalDownload = async () => {
+    if (!selectedResource || downloadInFlight.current) return;
+    downloadInFlight.current = true;
+    setDownloading(true);
+    setShowPreviewModal(false);
+    try {
+      await downloadResource(selectedResource);
+    } finally {
+      downloadInFlight.current = false;
+      setDownloading(false);
+    }
+  };
 
   useEffect(() => {
     if (profile) {
@@ -52,7 +78,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
           <Text style={styles.resourceIconText}>📄</Text>
         </View>
         <View style={styles.resourceInfo}>
-          <Text style={styles.resourceTitle}>{item.resource_title}</Text>
+          <Text style={styles.resourceTitle} numberOfLines={2}>{item.resource_title}</Text>
           <Text style={styles.resourceDescription} numberOfLines={2}>
             {item.description}
           </Text>
@@ -60,7 +86,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
       </View>
 
       <View style={styles.resourceMeta}>
-        <Text style={styles.resourceMetaText}>📁 {item.category}</Text>
+        <Text style={styles.resourceMetaText} numberOfLines={1}>📁 {item.category}</Text>
       </View>
 
       <View style={styles.resourceActions}>
@@ -68,16 +94,20 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
           style={styles.previewButton}
           onPress={() => previewResource(item, { setSelectedResource, setShowPreviewModal })}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Preview ${item.resource_title}`}
         >
-          <Text style={styles.previewButtonText}>👁️ Preview</Text>
+          <Text style={styles.previewButtonText} numberOfLines={1}>👁️ Preview</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.downloadButton}
           onPress={() => downloadResource(item)}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Download ${item.resource_title}`}
         >
-          <Text style={styles.downloadButtonText}>⬇️ Download</Text>
+          <Text style={styles.downloadButtonText} numberOfLines={1}>⬇️ Download</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -92,12 +122,14 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
           style={styles.backButton}
           activeOpacity={0.3}
           delayPressIn={0}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
-          <Text style={styles.backButtonText}>{backLabel}</Text>
+          <Text style={styles.backButtonText} numberOfLines={1}>{backLabel}</Text>
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Learning Support</Text>
-          <Text style={styles.headerSubtitle}>Academic Resources for {profile?.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Learning Support</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>Academic Resources{profile?.name ? ` for ${profile.name}` : ''}</Text>
         </View>
       </View>
 
@@ -105,9 +137,26 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
       <View style={styles.resourcesContainer}>
         {isLoading ? (
   <View style={styles.loadingContainer}>
+    <ActivityIndicator size="large" color="#7b1fa2" />
     <Text style={styles.loadingText}>📚 Loading resources...</Text>
   </View>
-) : resources?.length === 0 ? (
+) : isError ? (
+  <View style={styles.emptyContainer}>
+    <Text style={styles.emptyIcon}>⚠️</Text>
+    <Text style={styles.emptyTitle}>Could Not Load Resources</Text>
+    <Text style={styles.emptyText}>
+      Something went wrong while loading learning resources.
+    </Text>
+    <TouchableOpacity
+      style={styles.retryButton}
+      onPress={() => refetchResources()}
+      accessibilityRole="button"
+      accessibilityLabel="Retry loading resources"
+    >
+      <Text style={styles.retryButtonText} numberOfLines={1}>Retry</Text>
+    </TouchableOpacity>
+  </View>
+) : !resources || resources.length === 0 ? (
   <View style={styles.emptyContainer}>
     <Text style={styles.emptyIcon}>📭</Text>
     <Text style={styles.emptyTitle}>No Resources Found</Text>
@@ -125,6 +174,8 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
     windowSize={7}
     removeClippedSubviews
     contentContainerStyle={styles.resourcesList}
+    refreshing={isRefetching}
+    onRefresh={refetchResources}
   />
 )}
 
@@ -138,14 +189,16 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
         onRequestClose={() => setShowPreviewModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { width: modalWidth }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Resource Preview</Text>
+              <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>Resource Preview</Text>
               <TouchableOpacity
                 onPress={() => setShowPreviewModal(false)}
                 style={styles.modalCloseButton}
                 activeOpacity={0.3}
                 delayPressIn={0}
+                accessibilityRole="button"
+                accessibilityLabel="Close preview"
               >
                 <Text style={styles.modalCloseText}>✕</Text>
               </TouchableOpacity>
@@ -153,7 +206,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
 
             {selectedResource && (
               <ScrollView style={styles.modalBody}>
-                <Text style={styles.modalResourceTitle}>{selectedResource.resource_title}</Text>
+                <Text style={styles.modalResourceTitle} numberOfLines={2}>{selectedResource.resource_title}</Text>
                 <Text style={styles.modalResourceDescription}>
                   {selectedResource.description}
                 </Text>
@@ -161,11 +214,24 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
                 {/* Preview Content - Only for images */}
                 {selectedResource.file_type.startsWith('image/') && (
                   <View style={styles.previewContainer}>
-                    <Image
-                      source={{ uri: selectedResource.file_url }}
-                      style={styles.previewImage}
-                      resizeMode="contain"
-                    />
+                    {previewImageError ? (
+                      <Text style={styles.previewFallbackText}>🖼️ Preview image could not be loaded.</Text>
+                    ) : (
+                      <>
+                        <Image
+                          source={{ uri: selectedResource.file_url }}
+                          style={styles.previewImage}
+                          resizeMode="contain"
+                          onLoadStart={() => setPreviewImageLoading(true)}
+                          onLoadEnd={() => setPreviewImageLoading(false)}
+                          onError={() => { setPreviewImageLoading(false); setPreviewImageError(true); }}
+                          accessibilityLabel={`Preview of ${selectedResource.resource_title}`}
+                        />
+                        {previewImageLoading && (
+                          <ActivityIndicator size="small" color="#7b1fa2" style={styles.previewSpinner} />
+                        )}
+                      </>
+                    )}
                   </View>
                 )}
 
@@ -187,13 +253,12 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
                   ) : (
                     <TouchableOpacity
                       style={styles.modalDownloadButton}
-                      onPress={() => {
-                        setShowPreviewModal(false);
-                        // downloadResource(item)
-                      }}
+                      onPress={handleModalDownload}
                       activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Download ${selectedResource.resource_title}`}
                     >
-                      <Text style={styles.modalDownloadButtonText}>⬇️ Download to Device</Text>
+                      <Text style={styles.modalDownloadButtonText} numberOfLines={1}>⬇️ Download to Device</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -205,8 +270,8 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
 
       {/* Footer */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          {resources?.length} resources available • Pull to refresh
+        <Text style={styles.footerText} numberOfLines={1}>
+          {resources?.length ?? 0} resources available • Pull to refresh
         </Text>
       </View>
     </SafeAreaView>
@@ -220,7 +285,7 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#7b1fa2',
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
@@ -232,6 +297,8 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   backButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingVertical: 8,
     paddingHorizontal: 16,
@@ -244,8 +311,9 @@ const styles = StyleSheet.create({
   },
   headerCenter: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
-    marginLeft: -80,
+    paddingHorizontal: 8,
   },
   headerTitle: {
     color: '#ffffff',
@@ -299,6 +367,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
+    marginTop: 12,
     fontSize: 18,
     color: '#666',
   },
@@ -327,6 +396,10 @@ const styles = StyleSheet.create({
   },
   resourcesList: {
     padding: 20,
+    paddingBottom: 32,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
   resourceCard: {
     backgroundColor: '#ffffff',
@@ -357,6 +430,7 @@ const styles = StyleSheet.create({
   },
   resourceInfo: {
     flex: 1,
+    minWidth: 0,
   },
   resourceTitle: {
     fontSize: 18,
@@ -381,8 +455,11 @@ const styles = StyleSheet.create({
   resourceActions: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
   },
   previewButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: '#2196f3',
     paddingHorizontal: 20,
     paddingVertical: 10,
@@ -396,6 +473,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   downloadButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: '#4caf50',
     paddingHorizontal: 20,
     paddingVertical: 10,
@@ -417,8 +496,7 @@ const styles = StyleSheet.create({
   modalContent: {
     backgroundColor: '#ffffff',
     borderRadius: 12,
-    width: width * 0.9,
-    maxHeight: '80%',
+    maxHeight: '90%',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -429,14 +507,17 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e0e0e0',
   },
   modalTitle: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
     fontSize: 20,
     fontWeight: 'bold',
     color: '#333',
   },
   modalCloseButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#f0f0f0',
     justifyContent: 'center',
     alignItems: 'center',
@@ -472,6 +553,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalDownloadButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: '#7b1fa2',
     paddingHorizontal: 30,
     paddingVertical: 12,
@@ -496,6 +579,29 @@ const styles = StyleSheet.create({
   previewImage: {
     width: '100%',
     height: 300,
+    maxHeight: 360,
+  },
+  previewSpinner: {
+    position: 'absolute',
+  },
+  previewFallbackText: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    padding: 20,
+  },
+  retryButton: {
+    marginTop: 20,
+    backgroundColor: '#7b1fa2',
+    paddingHorizontal: 24,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: 22,
+  },
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   downloadingContainer: {
     flexDirection: 'row',

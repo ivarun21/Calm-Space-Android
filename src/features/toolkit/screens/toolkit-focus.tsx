@@ -3,8 +3,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, AppState, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
+const MODAL_TOP_MARGIN = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ToolkitFocus() {
   const router = useRouter();
@@ -28,6 +33,14 @@ export default function ToolkitFocus() {
     setIsScreenFocused(true);
     return () => setIsScreenFocused(false);
   }, []));
+
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
+  // Pause the scanner countdown while backgrounded.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => setIsAppActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+  const saveInFlight = useRef(false);
 
   // Cognitive Reframe State
   const [showReframe, setShowReframe] = useState(false);
@@ -86,7 +99,7 @@ export default function ToolkitFocus() {
   // Scanner timer effect
   useEffect(() => {
     let timer: any;
-    if (!isScreenFocused || !showScanner) return;
+    if (!isScreenFocused || !isAppActive || !showScanner) return;
     if (scannerActive && scannerTimer > 0) {
       timer = setTimeout(() => {
         setScannerTimer(prev => prev - 1);
@@ -96,10 +109,10 @@ export default function ToolkitFocus() {
       Alert.alert('Time\'s Up!', `Great job! You found ${scannerAnswers.length} items.`);
     }
     return () => clearTimeout(timer);
-  }, [scannerActive, scannerTimer, isScreenFocused, showScanner]);
+  }, [scannerActive, scannerTimer, isScreenFocused, isAppActive, showScanner]);
 
   // Keep the warning pulse running without restarting it on every timer tick.
-  const timerWarningActive = isScreenFocused && showScanner && scannerActive && scannerTimer <= 10;
+  const timerWarningActive = isScreenFocused && isAppActive && showScanner && scannerActive && scannerTimer <= 10;
   useEffect(() => {
     const timerAnimation = Animated.loop(
       Animated.sequence([
@@ -139,12 +152,16 @@ export default function ToolkitFocus() {
   // Focus answers are never read back, so they are not persisted in
   // plaintext storage; also sweep leftovers written by older builds.
   const saveSession = async (_type: string, _data: any) => {
+    if (saveInFlight.current) return;
+    saveInFlight.current = true;
     try {
       const keys = await AsyncStorage.getAllKeys();
       const stale = transientToolkitKeys(keys);
       if (stale.length > 0) await AsyncStorage.multiRemove(stale);
     } catch (error) {
       logger.error('Error cleaning transient session data:', error);
+    } finally {
+      saveInFlight.current = false;
     }
   };
 
@@ -167,22 +184,22 @@ export default function ToolkitFocus() {
   return (
     <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
       {/* Header */}
-      <View style={{ paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20, backgroundColor: '#6c5ce7' }}>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 15 }}>
-          <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }}>← Back</Text>
+      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20, backgroundColor: '#6c5ce7' }}>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityRole="button" accessibilityLabel="Go back">
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }} numberOfLines={1}>← Back</Text>
         </TouchableOpacity>
-  <Text style={{ color: '#fff', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }}>Focus Toolkit</Text>
+  <Text style={{ color: '#fff', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Focus Toolkit</Text>
         <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Strengthen your attention and clarity</Text>
       </View>
 
-      <ScrollView style={{ flex: 1, paddingHorizontal: 20 }}>
+      <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <View style={{ paddingVertical: 20 }}>
           {/* A-Z Word Builder */}
           <TouchableOpacity
             style={{ backgroundColor: '#00b894', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
             onPress={() => setShowWordBuilder(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>🔤 A-Z Word Builder</Text>
+            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>🔤 A-Z Word Builder</Text>
             <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Fill the alphabet with category words</Text>
           </TouchableOpacity>
 
@@ -191,7 +208,7 @@ export default function ToolkitFocus() {
             style={{ backgroundColor: '#e17055', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
             onPress={() => setShowScanner(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>👀 Name All Things</Text>
+            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>👀 Name All Things</Text>
             <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Visual challenges with 1-minute timer</Text>
           </TouchableOpacity>
 
@@ -200,28 +217,28 @@ export default function ToolkitFocus() {
             style={{ backgroundColor: '#0984e3', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
             onPress={() => setShowReframe(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>💭 Flip the script</Text>
+            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>💭 Flip the script</Text>
             <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Shift perspective with guided prompts</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
 
       {/* A-Z Word Builder Modal */}
-      <Modal visible={showWordBuilder} animationType="slide" transparent={true}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)' }}>
-          <View style={{ flex: 1, backgroundColor: '#fff', marginTop: 50, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
+      <Modal visible={showWordBuilder} animationType="slide" transparent={true} onRequestClose={() => { setShowWordBuilder(false); resetStates(); }}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={{ flex: 1, backgroundColor: '#fff', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <View style={{ backgroundColor: '#00b894', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
-              <TouchableOpacity onPress={() => { setShowWordBuilder(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10 }}>
+              <TouchableOpacity onPress={() => { setShowWordBuilder(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close A-Z Word Builder">
                 <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>✕ Close</Text>
               </TouchableOpacity>
-              <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }}>🔤 A-Z Word Builder</Text>
+              <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>🔤 A-Z Word Builder</Text>
               <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center', marginTop: 5 }}>
                 Progress: {getCompletionPercentage()}% ({Object.keys(wordAnswers).filter(key => wordAnswers[key].trim()).length}/26)
               </Text>
             </View>
 
             {/* Category Selection */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 100, marginVertical: 10 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 100, marginVertical: 10 }} contentContainerStyle={{ paddingHorizontal: 5 }}>
               {categories.map((category, index) => (
                 <TouchableOpacity
                   key={index}
@@ -237,6 +254,9 @@ export default function ToolkitFocus() {
                     setSelectedCategory(index);
                     setWordAnswers({});
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel={category.name}
+                  accessibilityState={{ selected: selectedCategory === index }}
                 >
                   <Text style={{ fontSize: 24, marginBottom: 5 }}>{category.icon}</Text>
                   <Text style={{
@@ -256,7 +276,7 @@ export default function ToolkitFocus() {
             </Text>
 
             {/* Alphabet Grid */}
-            <ScrollView style={{ flex: 1, paddingHorizontal: 15 }}>
+            <ScrollView style={{ flex: 1, paddingHorizontal: 15 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
                 {alphabet.map((letter) => (
                   <View key={letter} style={{ width: '48%', marginBottom: 10 }}>
@@ -286,6 +306,8 @@ export default function ToolkitFocus() {
                           fontWeight: 'bold'
                         }}
                         maxLength={INPUT_LIMITS.toolkitWord}
+                        accessibilityLabel={`Word for letter ${letter}`}
+                        returnKeyType="next"
                       />
                     </View>
                   </View>
@@ -298,6 +320,8 @@ export default function ToolkitFocus() {
                   borderRadius: 15,
                   padding: 15,
                   margin: 20,
+                  minHeight: 44,
+                  justifyContent: 'center',
                   alignItems: 'center'
                 }}
                 onPress={() => {
@@ -305,18 +329,18 @@ export default function ToolkitFocus() {
                   Alert.alert('completed', `Great job! You completed ${getCompletionPercentage()}% of the alphabet.`);
                 }}
               >
-                <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }}>💾 Save Progress</Text>
+                <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }} numberOfLines={1}>💾 Save Progress</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Name All Scanner Modal */}
-      <Modal visible={showScanner} animationType="slide" transparent={true}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxHeight: '80%' }}>
-            <TouchableOpacity onPress={() => { setShowScanner(false); resetStates(); }} style={{ alignSelf: 'flex-end', marginBottom: 10 }}>
+      <Modal visible={showScanner} animationType="slide" transparent={true} onRequestClose={() => { setShowScanner(false); resetStates(); }}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '100%' }}>
+            <TouchableOpacity onPress={() => { setShowScanner(false); resetStates(); }} style={{ alignSelf: 'flex-end', marginBottom: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Name All Things">
               <Text style={{ color: '#e17055', fontSize: 18, fontWeight: 'bold' }}>✕</Text>
             </TouchableOpacity>
 
@@ -337,6 +361,9 @@ export default function ToolkitFocus() {
                     minWidth: 100,
                     alignItems: 'center',
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel={type.challenge}
+                  accessibilityState={{ selected: selectedScanType === index }}
                   onPress={() => {
                     setSelectedScanType(index);
                     setScannerAnswers([]);
@@ -400,6 +427,8 @@ export default function ToolkitFocus() {
                 }}
                 onSubmitEditing={addScannerAnswer}
                 maxLength={INPUT_LIMITS.toolkitLongText}
+                accessibilityLabel="Item you can see"
+                returnKeyType="done"
               />
               <TouchableOpacity
                 onPress={addScannerAnswer}
@@ -407,10 +436,15 @@ export default function ToolkitFocus() {
                   backgroundColor: scannerTypes[selectedScanType].color,
                   borderRadius: 10,
                   paddingHorizontal: 15,
+                  minHeight: 44,
+                  minWidth: 44,
+                  alignItems: 'center',
                   justifyContent: 'center'
                 }}
+                accessibilityRole="button"
+                accessibilityLabel="Add item"
               >
-                <Text style={{ color: '#fff', fontWeight: 'bold' }}>Add</Text>
+                <Text style={{ color: '#fff', fontWeight: 'bold' }} numberOfLines={1}>Add</Text>
               </TouchableOpacity>
             </View>
 
@@ -428,6 +462,8 @@ export default function ToolkitFocus() {
                 backgroundColor: scannerActive ? '#e74c3c' : '#2ecc71',
                 borderRadius: 12,
                 padding: 15,
+                minHeight: 44,
+                justifyContent: 'center',
                 alignItems: 'center',
                 marginBottom: 15
               }}
@@ -442,7 +478,10 @@ export default function ToolkitFocus() {
               <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 10, color: '#2c3e50' }}>
                 Found Items ({scannerAnswers.length}):
               </Text>
-              <ScrollView style={{ flex: 1, maxHeight: 150 }}>
+              <ScrollView style={{ flex: 1, maxHeight: 150 }} keyboardShouldPersistTaps="handled">
+                {scannerAnswers.length === 0 && (
+                  <Text style={{ fontSize: 14, color: '#666' }}>No items yet. Start the challenge and add what you see.</Text>
+                )}
                 {scannerAnswers.map((answer, index) => (
                   <View key={index} style={{
                     backgroundColor: '#f8f9fa',
@@ -452,8 +491,8 @@ export default function ToolkitFocus() {
                     flexDirection: 'row',
                     justifyContent: 'space-between'
                   }}>
-                    <Text style={{ fontSize: 14, color: '#2c3e50' }}>{answer}</Text>
-                    <TouchableOpacity onPress={() => setScannerAnswers(prev => prev.filter((_, i) => i !== index))}>
+                    <Text style={{ fontSize: 14, color: '#2c3e50', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{answer}</Text>
+                    <TouchableOpacity onPress={() => setScannerAnswers(prev => prev.filter((_, i) => i !== index))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -8 }} accessibilityRole="button" accessibilityLabel={`Remove ${answer}`}>
                       <Text style={{ color: '#e74c3c', fontWeight: 'bold' }}>✕</Text>
                     </TouchableOpacity>
                   </View>
@@ -470,29 +509,31 @@ export default function ToolkitFocus() {
                 backgroundColor: scannerTypes[selectedScanType].color,
                 borderRadius: 12,
                 padding: 12,
+                minHeight: 44,
+                justifyContent: 'center',
                 alignItems: 'center',
                 marginTop: 10
               }}
             >
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>Show Results</Text>
+              <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }} numberOfLines={1}>Show Results</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Flip the Script Modal */}
-      <Modal visible={showReframe} animationType="slide" transparent={true}>
+      <Modal visible={showReframe} animationType="slide" transparent={true} onRequestClose={() => { setShowReframe(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)' }}>
-          <View style={{ flex: 1, backgroundColor: '#fff', marginTop: 50, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
+          <View style={{ flex: 1, backgroundColor: '#fff', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <View style={{ backgroundColor: '#0984e3', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
-              <TouchableOpacity onPress={() => { setShowReframe(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10 }}>
+              <TouchableOpacity onPress={() => { setShowReframe(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Flip the Script">
                 <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>✕ Close</Text>
               </TouchableOpacity>
               <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }}>💭 Flip the Script</Text>
             </View>
 
             {/* Q&A Examples */}
-            <ScrollView style={{ flex: 1, padding: 20 }}>
+            <ScrollView style={{ flex: 1, padding: 20 }} contentContainerStyle={{ paddingBottom: 24 }}>
 
               
               {reframingExamples.map((ex, i) => (

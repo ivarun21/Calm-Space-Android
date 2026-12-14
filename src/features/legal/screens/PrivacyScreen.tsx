@@ -1,8 +1,12 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function PrivacyPolicy() {
   const router = useRouter();
@@ -72,7 +76,7 @@ export default function PrivacyPolicy() {
         >
           <Text style={styles.backButtonText}>{'<'}</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Privacy Policy</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Privacy Policy</Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -118,7 +122,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 16,
     backgroundColor: Colors.white,
@@ -131,6 +135,10 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   backButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
     backgroundColor: Colors.white,
@@ -144,6 +152,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   headerTitle: {
+    minWidth: 0,
+    paddingHorizontal: 8,
     color: Colors.text,
     fontSize: 20,
     fontWeight: 'bold',
@@ -151,7 +161,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   headerSpacer: {
-    width: 60,
+    width: 44,
   },
   scrollView: {
     flex: 1,
@@ -159,6 +169,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     paddingBottom: 40,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
   effectiveDate: {
     fontSize: 14,

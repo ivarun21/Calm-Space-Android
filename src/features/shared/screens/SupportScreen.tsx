@@ -1,7 +1,30 @@
 import { useRouter } from 'expo-router';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useState } from 'react';
+import { Image, ImageSourcePropType, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
 import { Colors } from '@/constants/Colors';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+
+// Bundled icon with a text fallback so a missing/failed asset never
+// leaves an empty, unexplained tile.
+function SupportIcon({ source, label }: { source: ImageSourcePropType; label: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <Text style={styles.supportButtonFallback} accessibilityLabel={label}>🧭</Text>;
+  }
+  return (
+    <Image
+      source={source}
+      style={styles.supportButtonIcon}
+      resizeMode="contain"
+      onError={() => setFailed(true)}
+      accessibilityLabel={label}
+    />
+  );
+}
 
 export default function SupportPage({ backLabel }: { backLabel: string }) {
   const router = useRouter();
@@ -13,36 +36,38 @@ export default function SupportPage({ backLabel }: { backLabel: string }) {
         <TouchableOpacity
           onPress={() => router.back()}
           style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
-          <Text style={styles.backButtonText}>{backLabel}</Text>
+          <Text style={styles.backButtonText} numberOfLines={1}>{backLabel}</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Support Shelf</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Support Shelf</Text>
       </View>
       {/* Support Content */}
-      <View style={styles.content}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
 
         {/* Support Tools Grid - 2x2 Layout */}
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
-          <TouchableOpacity style={styles.supportButton} onPress={() => openExternalUrl('https://sgtuniversity.knimbus.com/user#/')}>
-            <Image source={require('@/assets/images/elibrary.png')} style={styles.supportButtonIcon} resizeMode="contain" />
-            <Text style={styles.supportButtonText}>E Library</Text>
+          <TouchableOpacity style={styles.supportButton} onPress={() => openExternalUrl('https://sgtuniversity.knimbus.com/user#/')} accessibilityRole="button" accessibilityLabel="E Library">
+            <SupportIcon source={require('@/assets/images/elibrary.png')} label="E Library" />
+            <Text style={styles.supportButtonText} numberOfLines={2}>E Library</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./emergency')}>
-            <Image source={require('@/assets/images/sos.png')} style={styles.supportButtonIcon} resizeMode="contain" />
-            <Text style={styles.supportButtonText}>SOS</Text>
+          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./emergency')} accessibilityRole="button" accessibilityLabel="SOS">
+            <SupportIcon source={require('@/assets/images/sos.png')} label="SOS" />
+            <Text style={styles.supportButtonText} numberOfLines={2}>SOS</Text>
           </TouchableOpacity>
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
-          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./learning')}>
-            <Image source={require('@/assets/images/learning support.png')} style={styles.supportButtonIcon} resizeMode="contain" />
-            <Text style={styles.supportButtonText}>Learning Support</Text>
+          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./learning')} accessibilityRole="button" accessibilityLabel="Learning Support">
+            <SupportIcon source={require('@/assets/images/learning support.png')} label="Learning Support" />
+            <Text style={styles.supportButtonText} numberOfLines={2}>Learning Support</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./mood-playlists')}>
-            <Image source={require('@/assets/images/mood playlist.png')} style={styles.supportButtonIcon} resizeMode="contain" />
-            <Text style={styles.supportButtonText}>Mood Playlist</Text>
+          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./mood-playlists')} accessibilityRole="button" accessibilityLabel="Mood Playlist">
+            <SupportIcon source={require('@/assets/images/mood playlist.png')} label="Mood Playlist" />
+            <Text style={styles.supportButtonText} numberOfLines={2}>Mood Playlist</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -56,7 +81,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     backgroundColor: Colors.white,
     borderBottomLeftRadius: 25,
@@ -72,6 +97,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   backButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: Colors.primary,
     paddingVertical: 8,
     paddingHorizontal: 16,
@@ -90,12 +117,16 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: Colors.text,
     flex: 1,
+    minWidth: 0,
     textAlign: 'center',
-    marginRight: 60,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     padding: 16,
+    paddingBottom: 32,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   subtitle: {
     color: Colors.textSecondary,
@@ -110,8 +141,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   supportButton: {
-    width: '35%',
-    height: 120,
+    flex: 1,
+    maxWidth: 220,
+    minHeight: 120,
     borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
@@ -133,6 +165,11 @@ const styles = StyleSheet.create({
     maxWidth: 100,
     maxHeight: 100,
     marginBottom: 8,
+  },
+  supportButtonFallback: {
+    fontSize: 40,
+    marginBottom: 8,
+    textAlign: 'center',
   },
   supportButtonText: {
     color: Colors.primary,

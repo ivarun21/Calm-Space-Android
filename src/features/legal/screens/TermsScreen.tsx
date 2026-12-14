@@ -1,27 +1,42 @@
 //varun kumar
 import { useFonts } from 'expo-font';
 import { useRouter } from 'expo-router';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+
 import { Colors } from '@/constants/Colors';
 import { globalStyles } from '@/constants/GlobalStyles';
 
+// Keep the back button clear of taller status bars/notches.
+const BACK_TOP = Math.max(12, (StatusBar.currentHeight ?? 0) + 12);
+
 export default function TermsPage() {
   const router = useRouter();
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Tinos: require('@/assets/fonts/Tinos-Regular.ttf'),
   });
 
-  if (!fontsLoaded) {
-    return null;
+  // Never leave a permanent blank screen: show progress while loading,
+  // and fall back to the default font if the bundled font fails.
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+        <Text style={{ marginTop: 12, color: Colors.text }}>Loading terms...</Text>
+      </View>
+    );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       {/* Back Button - Top Left */}
-      <View style={{ position: 'absolute', top: 12, left: 16, zIndex: 100 }}>
+      <View style={{ position: 'absolute', top: BACK_TOP, left: 16, zIndex: 100 }}>
         <TouchableOpacity
           style={{
             backgroundColor: Colors.buttonPrimary,
+            minWidth: 44,
+            minHeight: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
             paddingVertical: 10,
             paddingHorizontal: 16,
             borderRadius: 20,
@@ -39,8 +54,8 @@ export default function TermsPage() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 70 }}>
-        <Text style={[globalStyles.title, { fontSize: 32, textAlign: 'center', marginBottom: 16 }]}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: BACK_TOP + 58, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+        <Text style={[globalStyles.title, { fontSize: 32, textAlign: 'center', marginBottom: 16 }]} numberOfLines={2} adjustsFontSizeToFit>
           Terms and Conditions
         </Text>
         <View

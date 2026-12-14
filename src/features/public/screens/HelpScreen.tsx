@@ -1,22 +1,28 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+
+// Keep the existing back-button offset, but grow it past taller status bars/notches.
+const BACK_TOP = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function Help() {
   const router = useRouter();
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const sendInFlight = useRef(false);
 
   const handleSendMessage = async () => {
-    if (isLoading) return;
+    if (sendInFlight.current || isLoading) return;
     if (!message.trim()) {
       Alert.alert('Error', 'Please enter a message before sending.');
       return;
     }
 
+    sendInFlight.current = true;
     setIsLoading(true);
     try {
       // Insert help message into the help table
@@ -45,6 +51,7 @@ export default function Help() {
       logger.error('Unexpected error:', error);
       Alert.alert('Error', 'An unexpected error occurred. Please try again.');
     } finally {
+      sendInFlight.current = false;
       setIsLoading(false);
     }
   };
@@ -64,14 +71,16 @@ export default function Help() {
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => router.push('./')}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
             <Text style={styles.backButtonText}>{'<'}</Text>
           </TouchableOpacity>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContainer}>
+        <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
           <View style={styles.contentContainer}>
-            <Text style={styles.title}>Help & Support</Text>
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Help & Support</Text>
             <Text style={styles.subtitle}>
               Need assistance? Send us a message.
             </Text>
@@ -89,6 +98,7 @@ export default function Help() {
                 numberOfLines={6}
                 textAlignVertical="top"
                 maxLength={INPUT_LIMITS.helpMessage}
+                accessibilityLabel="Your message"
               />
             </View>
 
@@ -97,8 +107,10 @@ export default function Help() {
               style={[styles.sendButton, isLoading && styles.sendButtonDisabled]}
               onPress={handleSendMessage}
               disabled={isLoading}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isLoading, busy: isLoading }}
             >
-              <Text style={styles.sendButtonText}>
+              <Text style={styles.sendButtonText} numberOfLines={1}>
                 {isLoading ? 'Sending...' : 'Send Message'}
               </Text>
             </TouchableOpacity>
@@ -125,11 +137,15 @@ const styles = StyleSheet.create({
   },
   backButtonContainer: {
     position: 'absolute',
-    top: 50,
+    top: BACK_TOP,
     left: 20,
     zIndex: 10,
   },
   backButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#571f9fff',
     paddingVertical: 10,
     paddingHorizontal: 16,
@@ -147,6 +163,9 @@ const styles = StyleSheet.create({
   },
   scrollContainer: {
     flexGrow: 1,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 100,
@@ -197,6 +216,8 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   sendButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: '#571f9fff',
     paddingVertical: 16,
     paddingHorizontal: 40,

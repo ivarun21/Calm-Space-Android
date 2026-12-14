@@ -2,9 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, View } from 'react-native';
+
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ToolkitGrounding() {
   const router = useRouter();
@@ -138,15 +142,15 @@ export default function ToolkitGrounding() {
   return (
     <View style={{ flex: 1, backgroundColor: '#f0f8ff' }}>
       {/* Header */}
-      <View style={{ paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20, backgroundColor: '#e67e22' }}>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 15 }}>
-          <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }}>← Back</Text>
+      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20, backgroundColor: '#e67e22' }}>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityRole="button" accessibilityLabel="Go back">
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }} numberOfLines={1}>← Back</Text>
         </TouchableOpacity>
-  <Text style={{ color: '#fff', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }}>Grounding Techniques</Text>
+  <Text style={{ color: '#fff', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Grounding Techniques</Text>
         <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Stay present and centered</Text>
       </View>
 
-      <ScrollView style={{ flex: 1, paddingHorizontal: 20 }}>
+      <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         {/* Activity Grid */}
         <View style={{ paddingVertical: 20 }}>
           {/* 5-4-3-2-1 Technique */}
@@ -154,7 +158,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#3498db', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
             onPress={() => setShow54321(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>🔢 5-4-3-2-1 Technique</Text>
+            <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>🔢 5-4-3-2-1 Technique</Text>
             <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Use your 5 senses to ground yourself in the present moment</Text>
           </TouchableOpacity>
 
@@ -163,7 +167,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#2ecc71', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
             onPress={() => setShowDescribeWorld(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>Describe Your World</Text>
+            <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Describe Your World</Text>
             <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Mindfully observe and describe your environment</Text>
           </TouchableOpacity>
 
@@ -174,7 +178,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#e74c3c', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
             onPress={() => setShowMuscleRelax(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>Progressive Muscle Relaxation</Text>
+            <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Progressive Muscle Relaxation</Text>
             <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Tense and release muscle groups to reduce stress</Text>
           </TouchableOpacity>
 
@@ -183,7 +187,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#f39c12', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
             onPress={() => setShowMindfulWalk(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>Mindful Walking</Text>
+            <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Mindful Walking</Text>
             <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Connect with your body through conscious movement</Text>
           </TouchableOpacity>
         </View>
@@ -192,13 +196,13 @@ export default function ToolkitGrounding() {
       {/* 5-4-3-2-1 Modal */}
       <Modal visible={show54321} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShow54321(false); resetStates(); } }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxHeight: '80%' }}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
                 {steps54321[currentStep]?.title}
               </Text>
 
-              <ScrollView style={{ maxHeight: 300 }}>
+              <ScrollView style={{ maxHeight: 300, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
                 {steps54321[currentStep] && [...Array(steps54321[currentStep].count)].map((_, index) => (
                   <TextInput
                     key={index}
@@ -208,21 +212,24 @@ export default function ToolkitGrounding() {
                     onChangeText={(text) => updateResponse(steps54321[currentStep].key, index, text)}
                     multiline
                     maxLength={INPUT_LIMITS.toolkitShortText}
+                    accessibilityLabel={`${steps54321[currentStep].title}, item ${index + 1}`}
                   />
                 ))}
               </ScrollView>
 
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20, flexWrap: 'wrap', gap: 8 }}>
                 <TouchableOpacity
-                  style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => { setShow54321(false); resetStates(); }}
+                  disabled={isSaving}
+                  accessibilityState={{ disabled: isSaving }}
                 >
                   <Text style={{ color: '#fff', fontWeight: 'bold' }}>Cancel</Text>
                 </TouchableOpacity>
 
                 {currentStep > 0 && (
                   <TouchableOpacity
-                    style={{ backgroundColor: '#f39c12', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                    style={{ backgroundColor: '#f39c12', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                     onPress={() => setCurrentStep(currentStep - 1)}
                   >
                     <Text style={{ color: '#fff', fontWeight: 'bold' }}>Previous</Text>
@@ -231,14 +238,14 @@ export default function ToolkitGrounding() {
 
                 {currentStep < steps54321.length - 1 ? (
                   <TouchableOpacity
-                    style={{ backgroundColor: '#3498db', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                    style={{ backgroundColor: '#3498db', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                     onPress={() => setCurrentStep(currentStep + 1)}
                   >
                     <Text style={{ color: '#fff', fontWeight: 'bold' }}>Next</Text>
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
-                    style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                    style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                     onPress={save54321Response}
                     disabled={isSaving}
                     accessibilityState={{ disabled: isSaving, busy: isSaving }}
@@ -270,13 +277,13 @@ export default function ToolkitGrounding() {
       {/* Describe Your World Modal */}
       <Modal visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) setShowDescribeWorld(false); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxHeight: '80%' }}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
                 🌍 Describe Your World
               </Text>
 
-              <ScrollView style={{ maxHeight: 400 }}>
+              <ScrollView style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
                 <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>What sounds do you hear?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#2ecc71', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
@@ -338,15 +345,17 @@ export default function ToolkitGrounding() {
                 />
               </ScrollView>
 
-              <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 20 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 20, flexWrap: 'wrap', gap: 8 }}>
                 <TouchableOpacity
-                  style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setShowDescribeWorld(false)}
+                  disabled={isSaving}
+                  accessibilityState={{ disabled: isSaving }}
                 >
                   <Text style={{ color: '#fff', fontWeight: 'bold' }}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={saveWorldDescription}
                   disabled={isSaving}
                   accessibilityState={{ disabled: isSaving, busy: isSaving }}
@@ -364,7 +373,7 @@ export default function ToolkitGrounding() {
       {/* Progressive Muscle Relaxation Modal */}
       <Modal visible={showMuscleRelax} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMuscleRelax(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%' }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
               💪 Progressive Muscle Relaxation
             </Text>
@@ -377,9 +386,9 @@ export default function ToolkitGrounding() {
               {muscleGroups[muscleStep]?.instruction}
             </Text>
 
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <TouchableOpacity
-                style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => { setShowMuscleRelax(false); resetStates(); }}
               >
                 <Text style={{ color: '#fff', fontWeight: 'bold' }}>Close</Text>
@@ -387,7 +396,7 @@ export default function ToolkitGrounding() {
 
               {muscleStep > 0 && (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#f39c12', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#f39c12', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setMuscleStep(muscleStep - 1)}
                 >
                   <Text style={{ color: '#fff', fontWeight: 'bold' }}>Previous</Text>
@@ -396,14 +405,14 @@ export default function ToolkitGrounding() {
 
               {muscleStep < muscleGroups.length - 1 ? (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#e74c3c', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#e74c3c', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setMuscleStep(muscleStep + 1)}
                 >
                   <Text style={{ color: '#fff', fontWeight: 'bold' }}>Next</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => {
                     Alert.alert('Complete!', 'You have completed the progressive muscle relaxation session.');
                     setShowMuscleRelax(false);
@@ -436,7 +445,7 @@ export default function ToolkitGrounding() {
       {/* Mindful Walking Modal */}
       <Modal visible={showMindfulWalk} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMindfulWalk(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%' }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
               Mindful Walking
             </Text>
@@ -449,9 +458,9 @@ export default function ToolkitGrounding() {
               {walkingSteps[walkingStep]?.instruction}
             </Text>
 
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <TouchableOpacity
-                style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                style={{ backgroundColor: '#95a5a6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => { setShowMindfulWalk(false); resetStates(); }}
               >
                 <Text style={{ color: '#fff', fontWeight: 'bold' }}>Close</Text>
@@ -459,7 +468,7 @@ export default function ToolkitGrounding() {
 
               {walkingStep > 0 && (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#3498db', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#3498db', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setWalkingStep(walkingStep - 1)}
                 >
                   <Text style={{ color: '#fff', fontWeight: 'bold' }}>Previous</Text>
@@ -468,14 +477,14 @@ export default function ToolkitGrounding() {
 
               {walkingStep < walkingSteps.length - 1 ? (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#f39c12', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#f39c12', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setWalkingStep(walkingStep + 1)}
                 >
                   <Text style={{ color: '#fff', fontWeight: 'bold' }}>Next</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10 }}
+                  style={{ backgroundColor: '#2ecc71', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => {
                     Alert.alert('Complete!', 'You have completed the mindful walking session.');
                     setShowMindfulWalk(false);
