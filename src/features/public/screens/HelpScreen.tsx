@@ -20,7 +20,9 @@ export default function Help() {
     setIsLoading(true);
     try {
       // Insert help message into the help table
-      const { data, error } = await supabase
+      // No .select() returning: anonymous callers may insert help
+      // requests but must never read the help table back.
+      const { error } = await supabase
         .from('help')
         .insert([
           {
@@ -28,15 +30,14 @@ export default function Help() {
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           }
-        ])
-        .select();
+        ]);
 
       if (error) {
         logger.error('Error sending help message:', error);
         logger.error('Error details:', { code: error.code });
         Alert.alert('Error', `Failed to send your message: ${error.message}`);
       } else {
-        logger.debug('Help message sent successfully:', data);
+        logger.debug('Help message sent successfully');
         Alert.alert('✅ Success', 'Your help request has been sent successfully!\n\nOur support team will review it shortly.');
         setMessage('');
       }

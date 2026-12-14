@@ -54,9 +54,10 @@ describe('Security Layer Checks', () => {
       expect(await checkUsernameExists('username')).toBe(true);
     });
 
-    it('preserves a confirmed available username from a successful fallback', async () => {
+    it('never falls back to anonymous profile reads for usernames', async () => {
       fallback(0);
-      expect(await checkUsernameExists('username')).toBe(false);
+      expect(await checkUsernameExists('username')).toBe(true);
+      expect(supabase.from).not.toHaveBeenCalled();
     });
 
     it('rejects malformed or overflowing registration numbers before calling RPC', async () => {
@@ -70,9 +71,10 @@ describe('Security Layer Checks', () => {
       expect(await checkRegistrationNumberExists('12345')).toBe(true);
     });
 
-    it('allows a confirmed available registration number from a successful fallback', async () => {
+    it('never falls back to anonymous profile reads for registration numbers', async () => {
       fallback(0);
-      expect(await checkRegistrationNumberExists('12345')).toBe(false);
+      expect(await checkRegistrationNumberExists('12345')).toBe(true);
+      expect(supabase.from).not.toHaveBeenCalled();
     });
   });
 });

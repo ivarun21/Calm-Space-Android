@@ -368,14 +368,21 @@ export const uploadMediaToSupabase = async (
   try {
     // Dynamic imports
     const FileSystem = require('expo-file-system');
-    const { supabase } = require('./supabase');
+    const { supabase } = require('@/lib/supabase');
+
+    // Uploads must land in the caller's own folder so Storage policies
+    // and account deletion can scope them. No session, no upload.
+    const { data: identity, error: identityError } = await supabase.auth.getUser();
+    if (identityError || !identity?.user?.id) {
+      throw new Error('Sign in required to upload media');
+    }
 
     if (!uri || !uri.startsWith('file://')) {
       throw new Error('Invalid file URI provided');
     }
 
     const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${type === 'image' ? 'jpg' : 'mp4'}`;
-    const filePath = `${folder}/${fileName}`;
+    const filePath = `${folder}/${identity.user.id}/${fileName}`;
 
     const fileInfo = await FileSystem.getInfoAsync(uri);
     if (!fileInfo.exists) {

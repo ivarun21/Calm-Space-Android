@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { bearerToken, createRateLimiter, JSON_HEADERS, readJsonBody } from '../_shared/guard.ts'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -11,8 +12,11 @@ const REQUIRED_STRINGS = [
 
 const json = (body: Record<string, unknown>, status: number) => new Response(JSON.stringify(body), {
   status,
-  headers: { 'Content-Type': 'application/json' },
+  headers: JSON_HEADERS,
 })
+
+// Booking attempts are cheap to spam; brake per student account.
+const limiter = createRateLimiter(10, 60 * 1000)
 
 const validDate = (value: string) => {
   if (!DATE_PATTERN.test(value)) return false
@@ -27,7 +31,7 @@ serve(async (req) => {
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (!url || !serviceRoleKey) return json({ error: 'SERVICE_UNAVAILABLE' }, 503)
 
-  const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1]
+  const token = bearerToken(req)
   if (!token) return json({ error: 'UNAUTHORIZED' }, 401)
 
   try {
@@ -42,17 +46,11 @@ serve(async (req) => {
       .single()
 
     if (profileError || profile?.type !== 'STUDENT') return json({ error: 'PERMISSION_DENIED' }, 403)
+    if (!limiter.allow(authData.user.id)) return json({ error: 'RATE_LIMITED' }, 429)
 
-    let payload: unknown
-    try {
-      payload = await req.json()
-    } catch {
-      return json({ error: 'INVALID_REQUEST' }, 400)
-    }
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      return json({ error: 'INVALID_REQUEST' }, 400)
-    }
-    const body = payload as Record<string, unknown>
+    const parsed = await readJsonBody(req, 8192)
+    if (!parsed.ok) return json({ error: parsed.error }, parsed.status)
+    const body = parsed.body
 
     if (REQUIRED_STRINGS.some((field) =>
       typeof body[field] !== 'string' ||
@@ -66,6 +64,9 @@ serve(async (req) => {
         !UUID_PATTERN.test(body.idempotencyKey as string) ||
         !validDate(body.date as string) ||
         !TIME_PATTERN.test(body.time as string)) {
+      return json({ error: 'INVALID_REQUEST' }, 400)
+    }
+    if ((body.date as string) < new Date().toISOString().slice(0, 10)) {
       return json({ error: 'INVALID_REQUEST' }, 400)
     }
     if (body.type !== 'EXPERT' && body.type !== 'PEER') return json({ error: 'INVALID_REQUEST' }, 400)

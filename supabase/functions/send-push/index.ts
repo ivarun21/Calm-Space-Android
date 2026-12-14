@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { acceptedPushTickets } from './tickets.ts'
+import { bearerToken, createDedupe, createRateLimiter, JSON_HEADERS, readJsonBody } from '../_shared/guard.ts'
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -8,15 +9,16 @@ const EXPO_TOKEN_PATTERN = /^(?:ExpoPushToken|ExponentPushToken)\[[A-Za-z0-9_-]+
 const MAX_MESSAGE_AGE_MS = 15 * 60 * 1000
 
 const json = (status: number, result: Record<string, unknown>) =>
-  new Response(JSON.stringify(result), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  new Response(JSON.stringify(result), { status, headers: JSON_HEADERS })
+
+// One push per message, and a per-sender brake against notification spam.
+const limiter = createRateLimiter(30, 60 * 1000)
+const firstPushForMessage = createDedupe(MAX_MESSAGE_AGE_MS)
 
 serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'METHOD_NOT_ALLOWED' })
 
-  const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1]
+  const token = bearerToken(req)
   if (!token) return json(401, { error: 'UNAUTHORIZED' })
 
   const url = Deno.env.get('SUPABASE_URL')
@@ -28,17 +30,11 @@ serve(async (req) => {
     const { data: auth, error: authError } = await supabase.auth.getUser(token)
     if (authError || !auth.user) return json(401, { error: 'UNAUTHORIZED' })
 
-    let payload: unknown
-    try {
-      payload = await req.json()
-    } catch {
-      return json(400, { error: 'INVALID_REQUEST' })
-    }
+    if (!limiter.allow(auth.user.id)) return json(429, { error: 'RATE_LIMITED' })
 
-    if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
-      return json(400, { error: 'INVALID_REQUEST' })
-    }
-    const { userIds, data } = payload as Record<string, unknown>
+    const parsed = await readJsonBody(req, 4096)
+    if (!parsed.ok) return json(parsed.status, { error: parsed.error })
+    const { userIds, data } = parsed.body
     if (!Array.isArray(userIds) || userIds.length !== 1 ||
         typeof userIds[0] !== 'string' || !UUID_PATTERN.test(userIds[0])) {
       return json(400, { error: 'INVALID_RECIPIENT' })
@@ -73,6 +69,10 @@ serve(async (req) => {
     if (!Number.isFinite(messageAge) || messageAge < -60_000 ||
         messageAge > MAX_MESSAGE_AGE_MS) {
       return json(403, { error: 'PERMISSION_DENIED' })
+    }
+    // Replaying the same message id must not re-notify the recipient.
+    if (!firstPushForMessage(notification.messageId as string)) {
+      return json(200, { success: true, status: 'duplicate_suppressed' })
     }
 
     const { data: tokenRows, error: dbError } = await supabase

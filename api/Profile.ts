@@ -157,22 +157,16 @@ export const useDeleteAccount = () => {
         throw new Error('Account changed during deletion');
       }
 
-      // Existing database cascade/RLS behavior still needs live verification.
-      const { data: deletedProfile, error: profileError } = await supabase
-        .from("profiles")
-        .delete()
-        .eq("id", userId)
-        .select("id")
-        .maybeSingle();
-      if (profileError || deletedProfile?.id !== userId) {
-        logger.error('Failed to delete profile record');
-        throw new Error('Profile deletion failed');
-      }
-
+      // The server-side coordinator deletes user-content rows, the
+      // profile row and finally the auth user, in retry-safe order.
+      // Deleting the profile here first could strand a half-deleted
+      // account that can never retry, so the client must not do it.
       // Supabase Functions invoke returns { error } for HTTP errors. It does
       // not necessarily throw, so never report success without confirmation.
       const { data: authDeletion, error: authDeletionError } =
-        await supabase.functions.invoke('delete-user-auth');
+        await supabase.functions.invoke('delete-user-auth', {
+          body: { confirm: 'DELETE_MY_ACCOUNT' },
+        });
       if (authDeletionError || authDeletion?.success !== true) {
         throw new Error('Account deletion could not be confirmed by the server');
       }
@@ -212,17 +206,10 @@ export const checkUsernameExists = async (username: string): Promise<boolean> =>
     });
 
     if (error) {
+      // No direct-table fallback: anonymous profile reads are an
+      // enumeration hole. Fail closed until the RPC is reachable.
       logger.error('Error checking username', error);
-      // Fallback: search restricted by RLS
-      const { count, error: lookupError } = await supabase
-        .from("profiles")
-        .select("id", { count: 'exact', head: true })
-        .eq("username", username);
-      if (lookupError || typeof count !== 'number') {
-        logger.warn('Username availability could not be verified');
-        return true; // Fail closed: do not treat an unavailable lookup as unique.
-      }
-      return count > 0;
+      return true;
     }
 
     return !!data;
@@ -248,16 +235,7 @@ export const checkRegistrationNumberExists = async (regNo: string): Promise<bool
 
     if (error) {
       logger.error('Error checking registration number', error);
-      // Fallback
-      const { count, error: lookupError } = await supabase
-        .from("profiles")
-        .select("id", { count: 'exact', head: true })
-        .eq("registration_number", regNum);
-      if (lookupError || typeof count !== 'number') {
-        logger.warn('Registration availability could not be verified');
-        return true; // Fail closed when both checks are unavailable.
-      }
-      return count > 0;
+      return true; // Fail closed; no anonymous direct-table fallback.
     }
 
     return !!data;

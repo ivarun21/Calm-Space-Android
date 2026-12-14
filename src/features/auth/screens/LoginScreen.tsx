@@ -8,6 +8,7 @@ import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { resolveLoginEmail } from '@/lib/loginEmail';
 
 export default function FrontPage() {
   const router = useRouter();
@@ -85,11 +86,8 @@ export default function FrontPage() {
     let emailToUse = loginInput;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(loginInput)) {
-      const { data } = await supabase
-        .from('profiles')
-        .select('email')
-        .eq('registration_number', loginInput)
-        .maybeSingle();
+      const { email: resolvedEmail } = await resolveLoginEmail(loginInput);
+      const data = resolvedEmail ? { email: resolvedEmail } : null;
       if (!data) {
         logger.info('Reset password attempt with non-existent registration number');
         Toast.show({
@@ -211,11 +209,10 @@ useEffect(() => {
       // If input is not email, treat it as registration number
       if (!isEmail) {
         // Find user by registration number
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('email')
-          .eq('registration_number', loginInput)
-          .maybeSingle();
+        const { email: resolvedEmail, lookupFailed } =
+          await resolveLoginEmail(loginInput);
+        const profileData = resolvedEmail ? { email: resolvedEmail } : null;
+        const profileError = lookupFailed ? new Error('lookup failed') : null;
         
         if (profileError) {
           logger.error('Profile lookup error during login', profileError);
