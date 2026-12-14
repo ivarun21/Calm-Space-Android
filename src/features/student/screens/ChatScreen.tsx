@@ -11,6 +11,11 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { isConversationMessage } from '@/lib/chatConversationSafety';
+import {
+  chatClearStorageKey,
+  parseChatClearCutoff,
+  isMessageVisibleAfterClear,
+} from '@/lib/chatClearStorage';
 import { isConfirmedMessageInsert } from '@/lib/messageAccessSafety';
 
 
@@ -82,6 +87,8 @@ export default function Chat() {
   activeChatKeyRef.current = chatKey;
   const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
   const latestChatRequest = useRef(0);
+  const clearCutoffRef = useRef<{ key: string; cutoff: number | null } | null>(null);
+  const clearInFlightRef = useRef<string | null>(null);
   const [isResolvingId, setIsResolvingId] = useState(true);
 
   // Resolve participantId - if it's a registration number, look up the UUID
@@ -149,7 +156,10 @@ export default function Chat() {
   }, [participantId, params]);
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const visibleChatMessages = chatKey && displayedChatKey === chatKey ? chatMessages : [];
+  const visibleChatMessages = chatKey && displayedChatKey === chatKey &&
+    clearCutoffRef.current?.key === chatKey
+    ? chatMessages.filter(message =>
+        isMessageVisibleAfterClear(message, clearCutoffRef.current?.cutoff ?? null)) : [];
   const [newMessage, setNewMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
@@ -169,6 +179,7 @@ export default function Chat() {
 
   useEffect(() => {
     latestChatRequest.current += 1;
+    clearCutoffRef.current = null;
     setChatMessages([]);
     setDisplayedChatKey(null);
     setNewMessage('');
@@ -369,6 +380,10 @@ export default function Chat() {
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (authError || auth.user?.id !== owner || activeChatKeyRef.current !== key) return;
+      // Read the per-account local clear marker before exposing any history.
+      const clearRaw = await AsyncStorage.getItem(chatClearStorageKey(owner, contact));
+      const cutoff = parseChatClearCutoff(clearRaw);
+      if (activeChatKeyRef.current !== key || clearInFlightRef.current === key) return;
       const { data, error } = await supabase
         .from('messages')
         .select('*')
@@ -377,9 +392,11 @@ export default function Chat() {
       if (error) throw new Error('Chat unavailable');
       const { data: fresh, error: freshError } = await supabase.auth.getUser();
       if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key ||
-          request !== latestChatRequest.current) return;
+          request !== latestChatRequest.current || clearInFlightRef.current === key) return;
       const conversation = (data ?? []).filter((msg: ChatMessage) =>
-        isConversationMessage(msg, owner, contact));
+        isConversationMessage(msg, owner, contact) &&
+        isMessageVisibleAfterClear(msg, cutoff));
+      clearCutoffRef.current = { key, cutoff };
       setChatMessages(conversation);
       setDisplayedChatKey(key);
       setTimeout(() => {
@@ -414,8 +431,10 @@ export default function Chat() {
         (payload) => {
           const newMessage = payload.new as ChatMessage;
           if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner ||
-              activeContactRef.current !== contact ||
-              !isConversationMessage(newMessage, owner, contact)) return;
+              activeContactRef.current !== contact || clearInFlightRef.current === key ||
+              clearCutoffRef.current?.key !== key ||
+              !isConversationMessage(newMessage, owner, contact) ||
+              !isMessageVisibleAfterClear(newMessage, clearCutoffRef.current.cutoff)) return;
           setChatMessages(prev => {
             const exists = prev.some(msg => msg.id === newMessage.id);
             if (exists) return prev;
@@ -559,32 +578,50 @@ export default function Chat() {
     }, [profile?.id, resolvedParticipantId, participantId, chatKey])
   );
 
-  const clearChat = async () => {
+  const clearChat = () => {
+    const owner = signedInUserId;
+    const contact = resolvedParticipantId;
+    const key = chatKey;
+    if (!owner || !contact || !key || profile?.id !== owner ||
+        displayedChatKey !== key) return;
+
     Alert.alert(
       'Clear Chat',
-      `Are you sure you want to clear all messages with ${participantName}?`,
+      'Hide existing messages on this device? The other person keeps their messages. History may return on other devices or after reinstalling.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Clear',
+          text: 'Clear on this device',
           style: 'destructive',
           onPress: async () => {
+            if (clearInFlightRef.current || activeChatKeyRef.current !== key) return;
+            clearInFlightRef.current = key;
             try {
-              const { error } = await supabase
-                .from('messages')
-                .delete()
-                .or(`and(sender_id.eq.${profile?.id},receiver_id.eq.${participantId}),and(sender_id.eq.${participantId},receiver_id.eq.${profile?.id})`);
-
-              if (error) {
-                Alert.alert('Error', 'Failed to clear chat');
-              } else {
-                setChatMessages([]);
-                setShowOptionsModal(false);
-                Alert.alert('Success', 'Chat cleared successfully');
+              const { data: identity, error: authError } = await supabase.auth.getUser();
+              if (authError || identity.user?.id !== owner ||
+                  activeChatKeyRef.current !== key) {
+                throw new Error('Chat account changed');
               }
-            } catch (error) {
-              console.error('Clear chat error:', error);
-              Alert.alert('Error', 'Failed to clear chat');
+
+              // Persist first: never report success for an unconfirmed local write.
+              const previous = clearCutoffRef.current?.key === key
+                ? clearCutoffRef.current.cutoff ?? 0 : 0;
+              const cutoff = Math.max(Date.now(), previous);
+              await AsyncStorage.setItem(chatClearStorageKey(owner, contact), String(cutoff));
+
+              if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner) return;
+              latestChatRequest.current += 1;
+              clearCutoffRef.current = { key, cutoff };
+              setChatMessages([]);
+              setDisplayedChatKey(key);
+              setShowOptionsModal(false);
+              Alert.alert('Chat cleared', 'Previous messages are hidden on this device only.');
+            } catch {
+              if (activeChatKeyRef.current === key) {
+                Alert.alert('Unable to clear chat', 'Please try again.');
+              }
+            } finally {
+              if (clearInFlightRef.current === key) clearInFlightRef.current = null;
             }
           }
         }

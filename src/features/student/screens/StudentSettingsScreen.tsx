@@ -13,6 +13,7 @@ import { handleLogout } from '@/api/OtherMethods';
 import { logger } from '@/lib/logger';
 import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
+import { chatClearKeysForUser } from '@/lib/chatClearStorage';
 
 const profilePics = [
   require('@/assets/images/profile/pic1.png'),
@@ -144,6 +145,7 @@ export default function StudentSetting() {
                 ...journalStorageKeys(deletedUserId),
                 toolkitGratitudeKey(deletedUserId),
                 ...chatAliasKeysForUser(deletedUserId, savedKeys),
+                ...chatClearKeysForUser(deletedUserId, savedKeys),
                 ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
               ]);
               await AsyncStorage.removeItem(profilePhotoStorageKey(deletedUserId));
