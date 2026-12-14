@@ -14,6 +14,10 @@ import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 
 
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+
 export default function AdminSetting() {
   const router = useRouter();
   const { session } = useAuth();
@@ -171,16 +175,18 @@ export default function AdminSetting() {
           <TouchableOpacity
             onPress={() => router.push('/admin/admin-home')}
             style={styles.backButton}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
             <Ionicons name="arrow-back" size={24} color="white" />
           </TouchableOpacity>
           
           <View style={styles.headerTitleContainer}>
             <Ionicons name="settings-outline" size={28} color="white" />
-            <Text style={styles.headerTitle}>Settings</Text>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
           </View>
           
-          <View style={{ width: 40 }} />
+          <View style={{ width: 44 }} />
         </View>
       </LinearGradient>
 
@@ -193,7 +199,7 @@ export default function AdminSetting() {
       >
         {/* Quick Actions Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <Text style={styles.sectionTitle} numberOfLines={1}>Quick Actions</Text>
           
           <View style={styles.actionGrid}>
             <TouchableOpacity
@@ -204,20 +210,22 @@ export default function AdminSetting() {
               <View style={styles.actionIconContainer}>
                 <Ionicons name="location" size={32} color="white" />
               </View>
-              <Text style={styles.actionTitle}>Manage Location</Text>
-              <Text style={styles.actionSubtitle}>View & update locations</Text>
+              <Text style={styles.actionTitle} numberOfLines={2}>Manage Location</Text>
+              <Text style={styles.actionSubtitle} numberOfLines={2}>View & update locations</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#00B894' }]}
+              style={[styles.actionCard, { backgroundColor: '#00B894' }, refreshing && { opacity: 0.6 }]}
               onPress={onRefresh}
               activeOpacity={0.8}
+              disabled={refreshing}
+              accessibilityState={{ disabled: refreshing, busy: refreshing }}
             >
               <View style={styles.actionIconContainer}>
                 <Ionicons name="refresh" size={32} color="white" />
               </View>
-              <Text style={styles.actionTitle}>Refresh</Text>
-              <Text style={styles.actionSubtitle}>Update help messages</Text>
+              <Text style={styles.actionTitle} numberOfLines={2}>{refreshing ? 'Refreshing...' : 'Refresh'}</Text>
+              <Text style={styles.actionSubtitle} numberOfLines={2}>Update help messages</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -227,7 +235,7 @@ export default function AdminSetting() {
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="chatbubbles-outline" size={24} color={Colors.primary} />
-              <Text style={styles.sectionTitle}>Help Messages</Text>
+              <Text style={styles.sectionTitle} numberOfLines={1}>Help Messages</Text>
             </View>
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{helpMessages.length}</Text>
@@ -257,7 +265,7 @@ export default function AdminSetting() {
                           color={getSenderColor(messageObj.sender_type)} 
                         />
                       </View>
-                      <Text style={[styles.senderType, { color: getSenderColor(messageObj.sender_type) }]}>
+                      <Text style={[styles.senderType, { color: getSenderColor(messageObj.sender_type) }]} numberOfLines={1}>
                         {messageObj.sender_type || 'Student'}
                       </Text>
                     </View>
@@ -281,7 +289,7 @@ export default function AdminSetting() {
 
         {/* Account Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account</Text>
+          <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={()=> {router.push('/admin/change-password')}}
@@ -292,8 +300,8 @@ export default function AdminSetting() {
                 <Ionicons name="log-out-outline" size={24} color="#FF6B6B" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText}>Change Password</Text>
-                <Text style={styles.logoutSubtext}>Change your account password</Text>
+                <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>Change your account password</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#999" />
             </View>
@@ -309,8 +317,8 @@ export default function AdminSetting() {
                 <Ionicons name="log-out-outline" size={24} color="#FF6B6B" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText}>Logout</Text>
-                <Text style={styles.logoutSubtext}>Sign out of your account</Text>
+                <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>Sign out of your account</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#999" />
             </View>
@@ -329,7 +337,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8F9FA',
   },
   header: {
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     borderBottomLeftRadius: 30,
@@ -346,19 +354,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitleContainer: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    paddingHorizontal: 8,
   },
   headerTitle: {
+    flexShrink: 1,
     fontSize: 28,
     fontWeight: 'bold',
     color: 'white',
@@ -377,11 +390,14 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   sectionTitleRow: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   sectionTitle: {
+    flexShrink: 1,
     fontSize: 20,
     fontWeight: 'bold',
     color: '#2C3E50',
@@ -399,10 +415,13 @@ const styles = StyleSheet.create({
   },
   actionGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 16,
   },
   actionCard: {
     flex: 1,
+    minWidth: 140,
+    minHeight: 44,
     borderRadius: 20,
     padding: 20,
     shadowColor: '#000',
@@ -460,6 +479,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   senderInfo: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -472,12 +493,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   senderType: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
   },
   timestamp: {
     fontSize: 12,
     color: '#999',
+    marginLeft: 8,
   },
   messageText: {
     fontSize: 15,
@@ -506,6 +529,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   logoutButton: {
+    minHeight: 44,
     backgroundColor: 'white',
     borderRadius: 16,
     overflow: 'hidden',
@@ -532,6 +556,7 @@ const styles = StyleSheet.create({
   },
   logoutTextContainer: {
     flex: 1,
+    minWidth: 0,
   },
   logoutText: {
     fontSize: 16,

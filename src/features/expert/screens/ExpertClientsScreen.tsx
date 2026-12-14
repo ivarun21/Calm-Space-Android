@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {  ActivityIndicator,  Alert,  RefreshControl,  ScrollView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
+import {  ActivityIndicator,  Alert,  KeyboardAvoidingView,  Platform,  RefreshControl,  ScrollView,  StatusBar,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
@@ -28,6 +28,10 @@ notes: string | null;
   expert_id: string; // uuid
 }
 
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+
 export default function ExpertClientPage() {
   const router = useRouter();
   const { session } = useAuth();
@@ -38,6 +42,20 @@ export default function ExpertClientPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
+  const actionInFlight = useRef<Set<string>>(new Set());
+
+  // Synchronous lock so a double-tap cannot approve/reject/delete twice.
+  const beginAction = (id: string) => {
+    if (actionInFlight.current.has(id)) return false;
+    actionInFlight.current.add(id);
+    setActionInFlightId(id);
+    return true;
+  };
+  const endAction = (id: string) => {
+    actionInFlight.current.delete(id);
+    setActionInFlightId(current => (current === id ? null : current));
+  };
 
   const autoRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -173,6 +191,7 @@ export default function ExpertClientPage() {
         {
           text: 'Approve',
           onPress: async () => {
+            if (!beginAction(session.id)) return;
             try {
               // Update the booking request status
               const { error: bookingError } = await supabase
@@ -233,6 +252,8 @@ export default function ExpertClientPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred. Please try again.');
+            } finally {
+              endAction(session.id);
             }
           }
         }
@@ -250,6 +271,7 @@ export default function ExpertClientPage() {
           text: 'Reject',
           style: 'destructive',
           onPress: async () => {
+            if (!beginAction(session.id)) return;
             try {
               // Get current session status before updating
               const wasApproved = session.status === 'approved';
@@ -301,6 +323,8 @@ export default function ExpertClientPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred. Please try again.');
+            } finally {
+              endAction(session.id);
             }
           }
         }
@@ -318,6 +342,7 @@ export default function ExpertClientPage() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            if (!beginAction(session.id)) return;
             try {
               // Check if session was approved before deleting
               const wasApproved = session.status === 'approved';
@@ -366,6 +391,8 @@ export default function ExpertClientPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred. Please try again.');
+            } finally {
+              endAction(session.id);
             }
           }
         }
@@ -427,6 +454,8 @@ export default function ExpertClientPage() {
           style={styles.chatIconButton}
           onPress={() => handleChatWithStudent(session)}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Chat with ${session.student_name}`}
         >
           <Ionicons name="chatbubble-ellipses" size={24} color={Colors.primary} />
         </TouchableOpacity>
@@ -438,20 +467,20 @@ export default function ExpertClientPage() {
         <View style={styles.studentInfo}>
           <View style={styles.infoRow}>
             <Ionicons name="person" size={18} color={Colors.primary} />
-            <Text style={styles.studentName}>{session.student_name}</Text>
+            <Text style={styles.studentName} numberOfLines={1}>{session.student_name}</Text>
           </View>
           <View style={styles.infoRow}>
             <Ionicons name="card-outline" size={18} color="#666" />
-            <Text style={styles.infoText}>ID: {session.student_registration_number}</Text>
+            <Text style={styles.infoText} numberOfLines={1}>ID: {session.student_registration_number}</Text>
           </View>
           <View style={styles.infoRow}>
             <Ionicons name="book-outline" size={18} color="#666" />
-            <Text style={styles.infoText}>{session.student_course}</Text>
+            <Text style={styles.infoText} numberOfLines={1}>{session.student_course}</Text>
           </View>
           {session.student_email && (
             <View style={styles.infoRow}>
               <Ionicons name="mail-outline" size={18} color="#666" />
-              <Text style={styles.infoText}>{session.student_email}</Text>
+              <Text style={styles.infoText} numberOfLines={1}>{session.student_email}</Text>
             </View>
           )}
         </View>
@@ -510,18 +539,22 @@ export default function ExpertClientPage() {
         {session.status === 'pending' && (
           <>
             <TouchableOpacity
-              style={[styles.actionButton, styles.confirmButton]}
+              style={[styles.actionButton, styles.confirmButton, actionInFlightId === session.id && styles.disabledButton]}
               onPress={() => handleConfirm(session)}
               activeOpacity={0.7}
+              disabled={actionInFlightId === session.id}
+              accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
               <Ionicons name="checkmark-circle" size={20} color="#fff" />
               <Text style={styles.actionButtonText}>Approve</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionButton, styles.rejectButton]}
+              style={[styles.actionButton, styles.rejectButton, actionInFlightId === session.id && styles.disabledButton]}
               onPress={() => handleReject(session)}
               activeOpacity={0.7}
+              disabled={actionInFlightId === session.id}
+              accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
               <Ionicons name="close-circle" size={20} color="#fff" />
               <Text style={styles.actionButtonText}>Reject</Text>
@@ -530,9 +563,11 @@ export default function ExpertClientPage() {
         )}
 
         <TouchableOpacity
-          style={[styles.actionButton, styles.deleteButton]}
+          style={[styles.actionButton, styles.deleteButton, actionInFlightId === session.id && styles.disabledButton]}
           onPress={() => handleDelete(session)}
           activeOpacity={0.7}
+          disabled={actionInFlightId === session.id}
+          accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
         >
           <Ionicons name="trash" size={20} color="#fff" />
           <Text style={styles.actionButtonText}>Delete</Text>
@@ -542,17 +577,19 @@ export default function ExpertClientPage() {
   );
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
           style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Ionicons name="arrow-back" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerContent}>
-          <Text style={styles.headerTitle}>Session Requests</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Session Requests</Text>
           <Text style={styles.headerSubtitle}>
             {(searchQuery ? filteredSessions.length : sessionRequests.length)} request{(searchQuery ? filteredSessions.length : sessionRequests.length) !== 1 ? 's' : ''}
           </Text>
@@ -560,6 +597,8 @@ export default function ExpertClientPage() {
         <TouchableOpacity
           onPress={onRefresh}
           style={styles.refreshButton}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh session requests"
         >
           <Ionicons name="refresh-outline" size={24} color="#fff" />
         </TouchableOpacity>
@@ -573,6 +612,7 @@ export default function ExpertClientPage() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Search Bar */}
         <View style={styles.searchContainer}>
@@ -587,9 +627,11 @@ export default function ExpertClientPage() {
               autoCapitalize="none"
               autoCorrect={false}
               maxLength={INPUT_LIMITS.search}
+              returnKeyType="search"
+              accessibilityLabel="Search session requests"
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => handleSearch('')} style={styles.clearButton}>
+              <TouchableOpacity onPress={() => handleSearch('')} style={styles.clearButton} accessibilityRole="button" accessibilityLabel="Clear search">
                 <Ionicons name="close-circle" size={20} color="#666" />
               </TouchableOpacity>
             )}
@@ -599,7 +641,7 @@ export default function ExpertClientPage() {
         {/* Session Requests List */}
         <View style={styles.clientsSection}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{searchQuery ? 'Search Results' : 'All Session Requests'}</Text>
+            <Text style={styles.sectionTitle} numberOfLines={1}>{searchQuery ? 'Search Results' : 'All Session Requests'}</Text>
             <View style={styles.clientCount}>
               <Text style={styles.clientCountText}>{searchQuery ? filteredSessions.length : sessionRequests.length}</Text>
             </View>
@@ -633,7 +675,7 @@ export default function ExpertClientPage() {
           )}
         </View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -644,7 +686,7 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: Colors.primary,
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
@@ -657,12 +699,17 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   backButton: {
-    padding: 8,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   headerContent: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 8,
     alignItems: 'center',
   },
   headerTitle: {
@@ -676,8 +723,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   refreshButton: {
-    padding: 8,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   content: {
@@ -696,7 +746,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 15,
-    paddingVertical: 12,
+    paddingVertical: 4,
     elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -708,13 +758,18 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 44,
     fontSize: 16,
     color: '#333',
     paddingVertical: 0,
   },
   clearButton: {
-    padding: 5,
-    marginLeft: 10,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 4,
   },
   clientsSection: {
     marginBottom: 20,
@@ -726,6 +781,9 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   sectionTitle: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
     fontSize: 18,
     fontWeight: 'bold',
     color: Colors.primary,
@@ -822,6 +880,7 @@ const styles = StyleSheet.create({
   },
   actionButtons: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 10,
   },
@@ -911,8 +970,11 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   chatIconButton: {
-    padding: 8,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
     backgroundColor: Colors.accentLight || '#f0f0f0',
     elevation: 2,
     shadowColor: '#000',
@@ -1006,11 +1068,13 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: Colors.primary,
     flex: 1,
+    minWidth: 0,
   },
   infoText: {
     fontSize: 15,
     color: '#666',
     flex: 1,
+    minWidth: 0,
   },
   detailRow: {
     flexDirection: 'row',
@@ -1043,6 +1107,8 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
+    minWidth: 104,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1063,6 +1129,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   actionButtonText: {
+    flexShrink: 1,
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',

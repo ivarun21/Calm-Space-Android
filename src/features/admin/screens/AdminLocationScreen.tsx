@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
@@ -24,6 +24,10 @@ interface StudentLocation {
   status: 'active' | 'inactive';
 }
 
+
+// Keep the existing back-button offset, but grow it past taller status bars/notches.
+const BACK_TOP_MARGIN = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
+
 export default function AdminLocation() {
   const router = useRouter();
   const { session } = useAuth();
@@ -34,6 +38,7 @@ export default function AdminLocation() {
   const [studentLocations, setStudentLocations] = useState<StudentLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [inactiveInFlightIds, setInactiveInFlightIds] = useState<Set<number>>(new Set());
 
   // Client-side gating avoids cross-account cached data. Live RLS must
   // independently restrict location access to authorized ADMIN accounts.
@@ -139,6 +144,7 @@ export default function AdminLocation() {
     if (!adminId || activeAdminId.current !== adminId ||
         inactiveRequests.current.has(locationId)) return;
     inactiveRequests.current.add(locationId);
+    setInactiveInFlightIds(previous => new Set(previous).add(locationId));
     try {
       const { data: identity, error: authError } = await supabase.auth.getUser();
       if (activeAdminId.current !== adminId) return;
@@ -167,6 +173,11 @@ export default function AdminLocation() {
       }
     } finally {
       inactiveRequests.current.delete(locationId);
+      setInactiveInFlightIds(previous => {
+        const next = new Set(previous);
+        next.delete(locationId);
+        return next;
+      });
     }
   };
 
@@ -185,14 +196,16 @@ export default function AdminLocation() {
       {/* Back Button */}
       <TouchableOpacity
         onPress={() => router.push('/admin/admin-setting')}
-        style={{ marginBottom: 20, marginTop: 40 }}
+        style={{ marginBottom: 20, marginTop: BACK_TOP_MARGIN, minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
       >
-        <Text style={{ color: 'white', fontSize: 18, fontWeight: 'bold' }}>{'< Back'}</Text>
+        <Text style={{ color: 'white', fontSize: 18, fontWeight: 'bold' }} numberOfLines={1}>{'< Back'}</Text>
       </TouchableOpacity>
 
       {/* Header */}
-      <View style={{ backgroundColor: '#7965AF', padding: 16, borderRadius: 8, marginBottom: 20 }}>
-        <Text style={{ color: 'white', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }}>
+      <View style={{ backgroundColor: '#7965AF', padding: 16, borderRadius: 8, marginBottom: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+        <Text style={{ color: 'white', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           📍 Student Locations
         </Text>
         <Text style={{ color: 'white', fontSize: 14, textAlign: 'center', marginTop: 4 }}>
@@ -201,7 +214,7 @@ export default function AdminLocation() {
       </View>
 
       {/* Location Count */}
-      <View style={{ backgroundColor: 'white', padding: 12, borderRadius: 8, marginBottom: 16 }}>
+      <View style={{ backgroundColor: 'white', padding: 12, borderRadius: 8, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
         <Text style={{ color: '#7965AF', fontSize: 16, fontWeight: 'bold', textAlign: 'center' }}>
           Active Locations: {studentLocations.length}
         </Text>
@@ -209,7 +222,8 @@ export default function AdminLocation() {
 
       {/* Student Locations List */}
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -236,16 +250,16 @@ export default function AdminLocation() {
               {/* Header */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#7965AF', marginBottom: 4 }}>
+                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#7965AF', marginBottom: 4 }} numberOfLines={1}>
                     {location.student_name}
                   </Text>
-                  <Text style={{ fontSize: 14, color: '#666' }}>
+                  <Text style={{ fontSize: 14, color: '#666' }} numberOfLines={1}>
                     ID: {location.student_reg}
                   </Text>
                 </View>
                 {location.is_emergency && (
-                  <View style={{ backgroundColor: '#FF6F61', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-                    <Text style={{ color: 'white', fontSize: 12, fontWeight: 'bold' }}>EMERGENCY</Text>
+                  <View style={{ backgroundColor: '#FF6F61', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginLeft: 8 }}>
+                    <Text style={{ color: 'white', fontSize: 12, fontWeight: 'bold' }} numberOfLines={1}>EMERGENCY</Text>
                   </View>
                 )}
               </View>
@@ -253,7 +267,7 @@ export default function AdminLocation() {
               {/* Location Details */}
               <View style={{ backgroundColor: '#f8f9fa', padding: 12, borderRadius: 8, marginBottom: 12 }}>
                 <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>COORDINATES</Text>
-                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 8 }}>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
                   {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
                 </Text>
 
@@ -273,18 +287,23 @@ export default function AdminLocation() {
               </View>
 
               {/* Action Buttons */}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
                 <TouchableOpacity
                   style={{
                     backgroundColor: '#2ecc71',
                     paddingVertical: 10,
                     paddingHorizontal: 16,
                     borderRadius: 8,
-                    flex: 0.48
+                    flex: 1,
+                    minWidth: 140,
+                    minHeight: 44,
+                    justifyContent: 'center'
                   }}
                   onPress={() => openInMaps(location.latitude, location.longitude, location.student_name)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${location.student_name}'s location in maps`}
                 >
-                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }}>
+                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
                     🗺️ Open Maps
                   </Text>
                 </TouchableOpacity>
@@ -295,12 +314,20 @@ export default function AdminLocation() {
                     paddingVertical: 10,
                     paddingHorizontal: 16,
                     borderRadius: 8,
-                    flex: 0.48
+                    flex: 1,
+                    minWidth: 140,
+                    minHeight: 44,
+                    justifyContent: 'center',
+                    opacity: inactiveInFlightIds.has(location.id) ? 0.6 : 1
                   }}
                   onPress={() => markAsInactive(location.id)}
+                  disabled={inactiveInFlightIds.has(location.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Mark ${location.student_name}'s location inactive`}
+                  accessibilityState={{ disabled: inactiveInFlightIds.has(location.id), busy: inactiveInFlightIds.has(location.id) }}
                 >
-                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }}>
-                    ❌ Mark Inactive
+                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
+                    {inactiveInFlightIds.has(location.id) ? 'Marking...' : '❌ Mark Inactive'}
                   </Text>
                 </TouchableOpacity>
               </View>

@@ -1,13 +1,18 @@
 import { useRouter } from 'expo-router';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { Alert, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { usePermissions } from '@/lib/useAppPermissions';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
+
+
+// Keep the existing offsets, but grow them on devices with a taller status bar/notch.
+const BACK_TOP = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
+const CONTENT_TOP_PADDING = Math.max(100, (StatusBar.currentHeight ?? 0) + 76);
 
 export default function Emergency() {
   const router = useRouter();
@@ -21,6 +26,7 @@ export default function Emergency() {
   } = usePermissions();
 
   const sharingInFlight = useRef(false);
+  const [isSharing, setIsSharing] = useState(false);
   const permissionRequestInFlight = useRef(false);
 
   const executeLocationSharing = async () => {
@@ -56,6 +62,7 @@ export default function Emergency() {
       return;
     }
     permissionRequestInFlight.current = true;
+    setIsSharing(true);
     try {
       const { status } = await checkPermissionStatus('location');
       if (status !== 'granted') {
@@ -67,12 +74,14 @@ export default function Emergency() {
       Alert.alert('Location unavailable', 'Please try again. Emergency helplines remain available.');
     } finally {
       permissionRequestInFlight.current = false;
+      setIsSharing(false);
     }
   };
 
   const onRationaleConfirm = async () => {
     if (sharingInFlight.current || permissionRequestInFlight.current) return;
     permissionRequestInFlight.current = true;
+    setIsSharing(true);
     setIsRationaleVisible(false);
     try {
       const granted = await requestPermission('location');
@@ -83,6 +92,7 @@ export default function Emergency() {
       }
     } finally {
       permissionRequestInFlight.current = false;
+      setIsSharing(false);
     }
   };
 
@@ -92,20 +102,25 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => router.replace('./support')}
         style={styles.backButton}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
       >
         <Text style={styles.backButtonText}>{'<'}</Text>
       </TouchableOpacity>
 
       {/* Title */}
-      <Text style={styles.title}>Emergency Support</Text>
+      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Emergency Support</Text>
 
       {/* Share Location Button */}
       <TouchableOpacity
         onPress={handleShareLocation}
-        style={styles.shareLocationButton}
+        style={[styles.shareLocationButton, isSharing && { opacity: 0.6 }]}
+        disabled={isSharing}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isSharing, busy: isSharing }}
       >
         <Text style={styles.shareLocationButtonIcon}>📍</Text>
-        <Text style={styles.shareLocationButtonText}>Share My Location</Text>
+        <Text style={styles.shareLocationButtonText} numberOfLines={1}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
         <Text style={styles.buttonDescription}>Send location to admin dashboard</Text>
       </TouchableOpacity>
 
@@ -113,6 +128,8 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:102')}
         style={styles.hotlineButton}
+        accessibilityRole="button"
+        accessibilityLabel="Call emergency hotline 102"
       >
         <Text style={styles.hotlineButtonIcon}>📞</Text>
         <Text style={styles.hotlineButtonText}>Emergency Hotline: 102</Text>
@@ -125,6 +142,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:9999666555')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Vandrevala Foundation</Text>
         <Text style={styles.helplineNumber}>9999666555</Text>
@@ -135,6 +153,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:14416')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Tele MANAS</Text>
         <Text style={styles.helplineNumber}>14416</Text>
@@ -144,6 +163,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:1800120820050')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>MPower Minds</Text>
         <Text style={styles.helplineNumber}>1800-120-820050</Text>
@@ -153,6 +173,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:+918376804102')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Fortis</Text>
         <Text style={styles.helplineNumber}>+91-8376804102</Text>
@@ -162,6 +183,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:7893078930')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>1Life Suicide Prevention & Crisis Support</Text>
         <Text style={styles.helplineNumber}>7893078930</Text>
@@ -171,6 +193,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:8448844845')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Voice That Cares (VTC)</Text>
         <Text style={styles.helplineNumber}>8448-8448-45</Text>
@@ -180,6 +203,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:+919922001122')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Connecting Trust Distress Helpline</Text>
         <Text style={styles.helplineNumber}>+91-9922001122, +91-9922004305</Text>
@@ -189,6 +213,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:+918142020033')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Roshni Trust</Text>
         <Text style={styles.helplineNumber}>+91 8142020033/+91 8142020044</Text>
@@ -198,6 +223,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:+919163940404')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Lifeline</Text>
         <Text style={styles.helplineNumber}>+91-9163940404, +91-9088030303</Text>
@@ -207,6 +233,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:+918686139139')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Mann Talks</Text>
         <Text style={styles.helplineNumber}>+91-8686139139</Text>
@@ -216,6 +243,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:+918023655557')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Arpita Foundation</Text>
         <Text style={styles.helplineNumber}>+91 80 23655557, +91 80 23656667</Text>
@@ -225,6 +253,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:9375493754')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Speak2Us</Text>
         <Text style={styles.helplineNumber}>9375493754</Text>
@@ -234,6 +263,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:01141198666')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Sangath</Text>
         <Text style={styles.helplineNumber}>011-41198666</Text>
@@ -243,6 +273,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:8655486966')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Ankahee Helpline</Text>
         <Text style={styles.helplineNumber}>8655486966</Text>
@@ -252,6 +283,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:01123389090')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Sumaitri</Text>
         <Text style={styles.helplineNumber}>011-23389090, +91-9315767849</Text>
@@ -261,6 +293,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:02225521111')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>iCALL</Text>
         <Text style={styles.helplineNumber}>022-25521111</Text>
@@ -270,6 +303,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:7887889882')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Muktaa Helpline</Text>
         <Text style={styles.helplineNumber}>788-788-9882, 080-69267931</Text>
@@ -279,6 +313,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:+917676602602')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Parivarthan</Text>
         <Text style={styles.helplineNumber}>+91-7676602602</Text>
@@ -288,6 +323,7 @@ export default function Emergency() {
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:+916361612525')}
         style={styles.helplineButton}
+        accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>COOJ Mental Health Foundation (COOJ)</Text>
         <Text style={styles.helplineNumber}>+91-6361612525</Text>
@@ -314,13 +350,17 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: 20,
     alignItems: 'center',
-    paddingTop: 100,
+    paddingTop: CONTENT_TOP_PADDING,
     paddingBottom: 40,
   },
   backButton: {
     position: 'absolute',
-    top: 40,
+    top: BACK_TOP,
     left: 20,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 12,
     backgroundColor: Colors.white,
     borderRadius: 20,
@@ -360,6 +400,8 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     alignItems: 'center',
     width: '90%',
+    maxWidth: 560,
+    minHeight: 44,
     elevation: 4,
     shadowColor: Colors.shadow,
     shadowOffset: { width: 0, height: 3 },
@@ -385,6 +427,8 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     alignItems: 'center',
     width: '90%',
+    maxWidth: 560,
+    minHeight: 44,
     elevation: 4,
     shadowColor: Colors.shadow,
     shadowOffset: { width: 0, height: 3 },
@@ -425,6 +469,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     borderRadius: 20,
     width: '90%',
+    maxWidth: 560,
+    minHeight: 44,
     elevation: 3,
     shadowColor: Colors.shadow,
     shadowOffset: { width: 0, height: 2 },

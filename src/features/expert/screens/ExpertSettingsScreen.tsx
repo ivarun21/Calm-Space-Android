@@ -4,13 +4,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useUpdateProfilePicture } from '@/api/Profile';
 import { handleLogout } from '@/api/OtherMethods';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
+
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertSetting() {
   const router = useRouter();
@@ -42,7 +46,7 @@ export default function ExpertSetting() {
   const currentUserId = session?.user.id ?? null;
   const currentUserRef = useRef(currentUserId);
   currentUserRef.current = currentUserId;
-  const { data: profile } = useProfile(currentUserId);
+  const { data: profile, refetch: refetchProfile, isRefetching } = useProfile(currentUserId);
   const updateProfilePicture = useUpdateProfilePicture();
   const safeProfile = profile?.id === currentUserId ? profile : null;
   const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
@@ -139,13 +143,19 @@ export default function ExpertSetting() {
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Text style={styles.backButtonText}>Back</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
         <TouchableOpacity
-          style={styles.refreshButton}
-          disabled={loading}
+          style={[styles.refreshButton, (loading || isRefetching) && { opacity: 0.5 }]}
+          onPress={() => { void refetchProfile(); }}
+          disabled={loading || isRefetching}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh profile"
+          accessibilityState={{ disabled: loading || isRefetching, busy: isRefetching }}
         >
           <Ionicons name="refresh" size={20} color={Colors.primary} />
         </TouchableOpacity>
@@ -165,19 +175,19 @@ export default function ExpertSetting() {
               shadowOpacity: 0.3,
               shadowRadius: 10,
             }}>
-              <Image source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
+              <Image source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.profilePic} accessibilityLabel="Profile photo" />
             </View>
           </Animated.View>
 
-          <TouchableOpacity style={styles.editPhotoBtn} onPress={() => setChoosePicModal(true)}>
-            <Text style={styles.editPhotoText}>Edit your profile photo</Text>
+          <TouchableOpacity style={[styles.editPhotoBtn, loading && { opacity: 0.6 }]} onPress={() => setChoosePicModal(true)} disabled={loading} accessibilityState={{ disabled: loading, busy: loading }}>
+            <Text style={styles.editPhotoText} numberOfLines={1}>{loading ? 'Saving...' : 'Edit your profile photo'}</Text>
           </TouchableOpacity>
 
           {/* Expert Information */}
           <View style={styles.infoBox}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="person-circle" size={24} color={Colors.primary} />
-              <Text style={styles.sectionTitle}>Expert Information</Text>
+              <Text style={styles.sectionTitle} numberOfLines={1}>Expert Information</Text>
             </View>
 
             <View style={styles.infoRow}>
@@ -186,7 +196,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Full Name</Text>
-                <Text style={styles.infoValue}>{safeProfile?.name}</Text>
+                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.name}</Text>
               </View>
             </View>
 
@@ -196,7 +206,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Registration ID</Text>
-                <Text style={styles.infoValue}>{safeProfile?.registration_number}</Text>
+                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.registration_number}</Text>
               </View>
             </View>
 
@@ -206,7 +216,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Email</Text>
-                <Text style={styles.infoValue}>{safeProfile?.email}</Text>
+                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.email}</Text>
               </View>
             </View>
           </View>
@@ -214,33 +224,33 @@ export default function ExpertSetting() {
           {/* Privacy Policy Button */}
           <TouchableOpacity style={styles.logoutBtn} onPress={()=> {router.push('/settings/privacy')}}>
             <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} style={{marginRight: 8}} />
-            <Text style={[styles.logoutText, {color: Colors.primary}]}>Privacy Policy</Text>
+            <Text style={[styles.logoutText, {color: Colors.primary}]} numberOfLines={1}>Privacy Policy</Text>
           </TouchableOpacity>
 
           {/* Change password Button */}
           <TouchableOpacity style={styles.logoutBtn} onPress={()=> {router.push('/expert/change-password')}}>
             <Ionicons name="key-outline" size={20} color="#d84315" style={{marginRight: 8}} />
-            <Text style={styles.logoutText}>Change Password</Text>
+            <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
           </TouchableOpacity>
 
           {/* Logout Button */}
           <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
             <Ionicons name="log-out-outline" size={20} color="#d84315" style={{marginRight: 8}} />
-            <Text style={styles.logoutText}>Logout</Text>
+            <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
 
       {/* Profile Picture Selection Modal */}
-      <Modal visible={choosePicModal} transparent animationType="fade">
+      <Modal visible={choosePicModal} transparent animationType="fade" onRequestClose={() => setChoosePicModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.exChoosePicModalContent}>
-            <Text style={styles.exModalTitle}>Choose Profile Photo</Text>
+            <Text style={styles.exModalTitle} numberOfLines={1} adjustsFontSizeToFit>Choose Profile Photo</Text>
             <View style={styles.exPicGridContainer}>
               {Array.from({ length: Math.ceil(profilePics.length / 4) }).map((_, rowIdx) => (
                 <View key={rowIdx} style={styles.exPicGridRow}>
                   {profilePics.slice(rowIdx * 4, rowIdx * 4 + 4).map((pic, idx) => (
-                    <Pressable key={rowIdx * 4 + idx} onPress={() => handleSelectExpertProfilePic(rowIdx * 4 + idx)}>
+                    <Pressable key={rowIdx * 4 + idx} style={styles.exPicPressable} onPress={() => handleSelectExpertProfilePic(rowIdx * 4 + idx)} accessibilityRole="button" accessibilityLabel={`Profile photo ${rowIdx * 4 + idx + 1}`} accessibilityState={{ selected: visibleProfilePhoto === rowIdx * 4 + idx }}>
                       <Image source={pic} style={[
                         styles.exPicOption,
                         visibleProfilePhoto === rowIdx * 4 + idx && styles.exSelectedPicOption,
@@ -250,8 +260,8 @@ export default function ExpertSetting() {
                 </View>
               ))}
             </View>
-            <TouchableOpacity onPress={() => setChoosePicModal(false)} style={styles.exClosePicModalBtn}>
-              <Text style={styles.exClosePicModalText}>Cancel</Text>
+            <TouchableOpacity onPress={() => setChoosePicModal(false)} style={styles.exClosePicModalBtn} accessibilityRole="button" accessibilityLabel="Cancel">
+              <Text style={styles.exClosePicModalText} numberOfLines={1}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -269,12 +279,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
   },
   backButton: {
     padding: 8,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backButtonText: {
     color: Colors.primary,
@@ -285,9 +299,16 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontSize: 20,
     fontWeight: 'bold',
+    flex: 1,
+    textAlign: 'center',
+    paddingHorizontal: 8,
   },
   refreshButton: {
     padding: 8,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scrollView: {
     flex: 1,
@@ -302,7 +323,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 65,
     width: 130,
-    height: 130,
+    maxWidth: '70%',
+    aspectRatio: 1,
     marginBottom: 16,
     borderWidth: 4,
     borderColor: Colors.accent,
@@ -320,6 +342,8 @@ const styles = StyleSheet.create({
     resizeMode: 'cover',
   },
   editPhotoBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: Colors.primary,
     borderRadius: 20,
     paddingVertical: 10,
@@ -355,6 +379,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   sectionTitle: {
+    flex: 1,
+    minWidth: 0,
     color: Colors.primary,
     fontSize: 18,
     fontWeight: 'bold',
@@ -380,6 +406,7 @@ const styles = StyleSheet.create({
   },
   statContent: {
     flex: 1,
+    minWidth: 0,
   },
   infoLabel: {
     color: Colors.primary,
@@ -393,6 +420,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   logoutBtn: {
+    flexDirection: 'row',
+    minHeight: 52,
     backgroundColor: '#ffebee',
     borderRadius: 16,
     paddingVertical: 16,
@@ -405,8 +434,10 @@ const styles = StyleSheet.create({
     elevation: 4,
     width: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   logoutText: {
+    flexShrink: 1,
     color: '#d84315',
     fontSize: 16,
     fontWeight: '600',
@@ -543,8 +574,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
     alignItems: 'center',
-    width: 340,
-    maxHeight: '80%',
+    width: '100%',
+    maxWidth: 340,
+    maxHeight: '85%',
     borderWidth: 1,
     borderColor: Colors.border,
     shadowColor: Colors.shadow,
@@ -571,15 +603,23 @@ const styles = StyleSheet.create({
   exPicGridRow: {
     flexDirection: 'row',
     justifyContent: 'center',
+    width: '100%',
     marginBottom: 16,
   },
+  exPicPressable: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   exPicOption: {
-    width: 65,
-    height: 65,
+    width: '90%',
+    maxWidth: 65,
+    aspectRatio: 1,
     borderRadius: 32.5,
     borderWidth: 2,
     borderColor: Colors.border,
-    marginHorizontal: 8,
+    marginHorizontal: 4,
     resizeMode: 'cover',
     shadowColor: Colors.shadow,
     shadowOffset: { width: 0, height: 2 },
@@ -592,6 +632,8 @@ const styles = StyleSheet.create({
     borderWidth: 3,
   },
   exClosePicModalBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     marginTop: 24,
     backgroundColor: Colors.white,
     borderRadius: 16,
@@ -653,5 +695,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 24,
   },
 });

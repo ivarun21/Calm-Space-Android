@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Alert,
     FlatList,
+    KeyboardAvoidingView,
+    Platform,
+    StatusBar,
     StyleSheet,
     Text,
     TextInput,
@@ -18,6 +21,10 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { searchPublicStudents } from '@/lib/publicProfiles';
+
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 interface Student {
     id: string; // uuid
@@ -41,6 +48,8 @@ export default function ConsultationPage() {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [groupedConversations, setGroupedConversations] = useState<GroupedConversation[]>([]);
     const [activeTab, setActiveTab] = useState<'students' | 'messages'>('messages'); // Default to messages
+    const [isSearching, setIsSearching] = useState(false);
+    const searchInFlight = useRef(false);
     // const expertInfo = {
     //     name: profile?.name,
     //     registration: profile?.registration_number.toString()
@@ -193,6 +202,9 @@ export default function ConsultationPage() {
             return;
         }
 
+        if (searchInFlight.current) return;
+        searchInFlight.current = true;
+        setIsSearching(true);
         try {
             logger.debug('🔍 Searching for students/peers with term:', searchText.trim());
             
@@ -254,6 +266,9 @@ export default function ConsultationPage() {
             } else {
                 Alert.alert('Search Error', `An unexpected error occurred: ${error.message || 'Unknown error'}`);
             }
+        } finally {
+            searchInFlight.current = false;
+            setIsSearching(false);
         }
     };
 
@@ -277,7 +292,7 @@ export default function ConsultationPage() {
                     </Text>
                 </View>
                 <View style={styles.userCardInfo}>
-                    <Text style={styles.userName}>{item.name}</Text>
+                    <Text style={styles.userName} numberOfLines={1}>{item.name}</Text>
                     <View style={styles.userTypeBadgeContainer}>
                         <Text style={[
                             styles.userTypeBadgeNew, 
@@ -291,11 +306,11 @@ export default function ConsultationPage() {
             <View style={styles.userCardBody}>
                 <View style={styles.userDetailRow}>
                     <Text style={styles.userDetailLabel}>📋 Registration:</Text>
-                    <Text style={styles.userDetailValue}>{item.registration_number}</Text>
+                    <Text style={styles.userDetailValue} numberOfLines={1}>{item.registration_number}</Text>
                 </View>
                 <View style={styles.userDetailRow}>
                     <Text style={styles.userDetailLabel}>📚 Course:</Text>
-                    <Text style={styles.userDetailValue}>{item.course || 'Not specified'}</Text>
+                    <Text style={styles.userDetailValue} numberOfLines={1}>{item.course || 'Not specified'}</Text>
                 </View>
                 <View style={styles.userDetailRow}>
                     <Text style={styles.userDetailLabel}>📧 Email:</Text>
@@ -381,7 +396,7 @@ export default function ConsultationPage() {
             >
                 <View style={styles.messageListHeader}>
                     <View style={styles.messageInfo}>
-                        <Text style={styles.messageSender}>
+                        <Text style={styles.messageSender} numberOfLines={1}>
                             👨‍🎓 {item.sender_name}
                         </Text>
                         <Text style={styles.messageTime}>
@@ -403,6 +418,8 @@ export default function ConsultationPage() {
             </TouchableOpacity>
             <TouchableOpacity
                 style={styles.deleteButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete conversation with ${item.sender_name}`}
                 onPress={(e) => {
                     deleteConversation(item.sender_id, item.sender_name);
                 }}
@@ -414,16 +431,18 @@ export default function ConsultationPage() {
     );
 
     return (
-        <View style={styles.container}>
+        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity
                     onPress={() => router.back()}
                     style={styles.backButton}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
                 >
                     <Text style={styles.backButtonText}>{'<'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Consultation</Text>
+                <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultation</Text>
                 <Text style={styles.headerSubtitle}>
                     {activeTab === 'messages' ? 'Recent messages from students' : 'Enter user ID'}
                 </Text>
@@ -434,6 +453,8 @@ export default function ConsultationPage() {
                 <TouchableOpacity
                     style={[styles.tabButton, activeTab === 'messages' && styles.activeTab]}
                     onPress={() => setActiveTab('messages')}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: activeTab === 'messages' }}
                 >
                     <Text style={[styles.tabText, activeTab === 'messages' && styles.activeTabText]}>
                          Conversations ({groupedConversations.length})
@@ -442,6 +463,8 @@ export default function ConsultationPage() {
                 <TouchableOpacity
                     style={[styles.tabButton, activeTab === 'students' && styles.activeTab]}
                     onPress={() => setActiveTab('students')}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: activeTab === 'students' }}
                 >
                     <Text style={[styles.tabText, activeTab === 'students' && styles.activeTabText]}>
                         👨‍🎓 Students ({students.length})
@@ -461,12 +484,17 @@ export default function ConsultationPage() {
                             value={searchText}
                             onChangeText={setSearchText}
                             maxLength={INPUT_LIMITS.userIdSearch}
+                            returnKeyType="search"
+                            onSubmitEditing={handleSearch}
+                            accessibilityLabel="Search by user ID"
                           />
                         <TouchableOpacity
-                            style={styles.searchButton}
+                            style={[styles.searchButton, isSearching && { opacity: 0.6 }]}
                             onPress={handleSearch}
+                            disabled={isSearching}
+                            accessibilityState={{ disabled: isSearching, busy: isSearching }}
                         >
-                            <Text style={styles.searchButtonText}>Search</Text>
+                            <Text style={styles.searchButtonText} numberOfLines={1}>{isSearching ? 'Searching...' : 'Search'}</Text>
                         </TouchableOpacity>
                     </View>
                     {searchText.length > 0 && (
@@ -501,6 +529,7 @@ export default function ConsultationPage() {
                             data={groupedConversations}
                             renderItem={renderConversationItem}
                             keyExtractor={(item) => item.sender_id}
+                            keyboardShouldPersistTaps="handled"
                             showsVerticalScrollIndicator={false}
                             style={styles.messagesList}
                         />
@@ -541,6 +570,7 @@ export default function ConsultationPage() {
                                 data={filteredStudents}
                                 renderItem={renderStudentItem}
                                 keyExtractor={(item, index) => `${item.id}-${item.registration_number}-${index}`}
+                                keyboardShouldPersistTaps="handled"
                                 showsVerticalScrollIndicator={false}
                                 contentContainerStyle={styles.userListContainer}
                                 ItemSeparatorComponent={() => <View style={styles.userCardSeparator} />}
@@ -561,7 +591,7 @@ export default function ConsultationPage() {
                     }
                 </Text>
             </View>
-        </View>
+        </KeyboardAvoidingView>
     );
 }
 
@@ -572,7 +602,7 @@ const styles = StyleSheet.create({
     },
     header: {
         backgroundColor: '#7b1fa2',
-        paddingTop: 50,
+        paddingTop: HEADER_TOP_PADDING,
         paddingBottom: 20,
         paddingHorizontal: 20,
         elevation: 4,
@@ -582,6 +612,9 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
     },
     backButton: {
+        minWidth: 44,
+        minHeight: 44,
+        justifyContent: 'center',
         backgroundColor: 'rgba(255, 255, 255, 0.2)',
         paddingVertical: 8,
         paddingHorizontal: 20,
@@ -644,7 +677,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#f8f9fa',
         borderRadius: 25,
         paddingHorizontal: 15,
-        paddingVertical: 10,
+        paddingVertical: 4,
         borderWidth: 1,
         borderColor: '#e0e0e0',
     },
@@ -655,11 +688,15 @@ const styles = StyleSheet.create({
     },
     searchInput: {
         flex: 1,
+        minWidth: 0,
+        minHeight: 44,
         fontSize: 16,
         color: '#333',
     },
     searchButton: {
         backgroundColor: '#7b1fa2',
+        minHeight: 44,
+        justifyContent: 'center',
         paddingHorizontal: 20,
         paddingVertical: 8,
         borderRadius: 20,
@@ -672,8 +709,10 @@ const styles = StyleSheet.create({
     },
     clearSearchButton: {
         alignSelf: 'center',
-        marginTop: 10,
-        padding: 5,
+        marginTop: 2,
+        minHeight: 44,
+        justifyContent: 'center',
+        paddingHorizontal: 12,
     },
     clearSearchText: {
         color: '#7b1fa2',
@@ -938,7 +977,8 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '600',
         color: '#7b1fa2',
-        width: 110,
+        flexBasis: 110,
+        flexShrink: 1,
     },
     userDetailValue: {
         fontSize: 13,
@@ -993,6 +1033,8 @@ const styles = StyleSheet.create({
     },
     tabButton: {
         flex: 1,
+        minHeight: 44,
+        justifyContent: 'center',
         paddingVertical: 15,
         paddingHorizontal: 10,
         borderBottomWidth: 2,
@@ -1026,6 +1068,8 @@ const styles = StyleSheet.create({
     },
     messageInfo: {
         flex: 1,
+        minWidth: 0,
+        marginRight: 8,
     },
     messageSender: {
         fontSize: 16,
@@ -1067,6 +1111,7 @@ const styles = StyleSheet.create({
         borderBottomColor: '#f0f0f0',
     },
     deleteButton: {
+        minWidth: 44,
         backgroundColor: '#fee2e2',
         justifyContent: 'center',
         alignItems: 'center',

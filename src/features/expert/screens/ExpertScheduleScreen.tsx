@@ -5,8 +5,11 @@ import { useEffect, useState, useRef } from 'react';
 import {
     ActivityIndicator,
     Alert,
+    KeyboardAvoidingView,
     Modal,
+    Platform,
     ScrollView,
+    StatusBar,
     StyleSheet,
     Text,
     TextInput,
@@ -56,6 +59,10 @@ const formatDateToLocalString = (date: Date): string => {
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
+
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertSchedulePage() {
   const router = useRouter();
@@ -559,15 +566,19 @@ export default function ExpertSchedulePage() {
           <TouchableOpacity
             onPress={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}
             style={styles.monthButton}
+            accessibilityRole="button"
+            accessibilityLabel="Previous month"
           >
             <Ionicons name="chevron-back" size={24} color={Colors.primary} />
           </TouchableOpacity>
-          <Text style={styles.monthText}>
+          <Text style={styles.monthText} numberOfLines={1} adjustsFontSizeToFit>
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </Text>
           <TouchableOpacity
             onPress={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}
             style={styles.monthButton}
+            accessibilityRole="button"
+            accessibilityLabel="Next month"
           >
             <Ionicons name="chevron-forward" size={24} color={Colors.primary} />
           </TouchableOpacity>
@@ -595,6 +606,9 @@ export default function ExpertSchedulePage() {
               ]}
               onPress={() => day && handleDatePress(day)}
               disabled={!day}
+              accessibilityRole="button"
+              accessibilityLabel={day ? day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : undefined}
+              accessibilityState={{ disabled: !day, selected: !!day && !!selectedDate && day.toDateString() === selectedDate.toDateString() }}
             >
               {day && (
                 <>
@@ -634,7 +648,7 @@ export default function ExpertSchedulePage() {
                 day: 'numeric'
               })}
             </Text>
-            <TouchableOpacity onPress={() => setModalVisible(false)}>
+            <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={28} color="#333" />
             </TouchableOpacity>
           </View>
@@ -647,7 +661,7 @@ export default function ExpertSchedulePage() {
               disabled={loading}
             >
               <Ionicons name="add-circle" size={20} color="#fff" />
-              <Text style={styles.actionBtnText}>Add Default Slots</Text>
+              <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Add Default Slots</Text>
             </TouchableOpacity>
             {slots.length > 0 && (
               <TouchableOpacity
@@ -656,7 +670,7 @@ export default function ExpertSchedulePage() {
                 disabled={loading}
               >
                 <Ionicons name="trash" size={20} color="#fff" />
-                <Text style={styles.actionBtnText}>Delete All</Text>
+                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Delete All</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -679,7 +693,7 @@ export default function ExpertSchedulePage() {
                   <View style={styles.slotInfo}>
                     <View style={styles.slotTimeContainer}>
                       <Ionicons name="time-outline" size={20} color={Colors.primary} />
-                      <Text style={styles.slotTime}>
+                      <Text style={styles.slotTime} numberOfLines={1}>
                         {formatTime(slot.start_time)} - {formatTime(slot.end_time)}
                       </Text>
                     </View>
@@ -699,6 +713,9 @@ export default function ExpertSchedulePage() {
                     style={styles.deleteSlotBtn}
                     onPress={() => slot.id && handleDeleteSlot(slot.id)}
                     disabled={loading}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
+                    accessibilityState={{ disabled: loading }}
                   >
                     <Ionicons name="trash-outline" size={20} color="#F44336" />
                   </TouchableOpacity>
@@ -718,22 +735,23 @@ export default function ExpertSchedulePage() {
       transparent={true}
       onRequestClose={() => setCustomSlotModalVisible(false)}
     >
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.customSlotModal}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Add Custom Time Slot</Text>
-            <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)}>
+            <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>Add Custom Time Slot</Text>
+            <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={28} color="#333" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.customSlotForm}>
+          <ScrollView style={styles.customSlotForm} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
             {/* Start Time */}
             <Text style={styles.formLabel}>Start Time</Text>
             <View style={styles.timeInputRow}>
               <TextInput
                 style={styles.timeInput}
                 value={customSlot.startHour}
+                accessibilityLabel="Start hour"
                 onChangeText={(text) => {
                   const num = text.replace(/[^0-9]/g, '');
                   if (num === '') {
@@ -750,6 +768,7 @@ export default function ExpertSchedulePage() {
               <TextInput
                 style={styles.timeInput}
                 value={customSlot.startMinute}
+                accessibilityLabel="Start minute"
                 onChangeText={(text) => {
                   const num = text.replace(/[^0-9]/g, '');
                   if (num === '') {
@@ -770,6 +789,7 @@ export default function ExpertSchedulePage() {
               <TextInput
                 style={styles.timeInput}
                 value={customSlot.endHour}
+                accessibilityLabel="End hour"
                 onChangeText={(text) => {
                   const num = text.replace(/[^0-9]/g, '');
                   if (num === '') {
@@ -786,6 +806,7 @@ export default function ExpertSchedulePage() {
               <TextInput
                 style={styles.timeInput}
                 value={customSlot.endMinute}
+                accessibilityLabel="End minute"
                 onChangeText={(text) => {
                   const num = text.replace(/[^0-9]/g, '');
                   if (num === '') {
@@ -814,13 +835,13 @@ export default function ExpertSchedulePage() {
               ) : (
                 <>
                   <Ionicons name="checkmark-circle" size={20} color="#fff" />
-                  <Text style={styles.actionBtnText}>Add Slot</Text>
+                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Add Slot</Text>
                 </>
               )}
             </TouchableOpacity>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 
@@ -828,17 +849,17 @@ export default function ExpertSchedulePage() {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerContent}>
-          <Text style={styles.headerTitle}>My Schedule</Text>
-          <Text style={styles.headerSubtitle}>{profile?.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Schedule</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>{profile?.name}</Text>
         </View>
       </View>
 
       {/* Content */}
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         {/* Info Card */}
         <View style={styles.infoCard}>
           <Ionicons name="information-circle" size={24} color={Colors.primary} />
@@ -872,7 +893,7 @@ export default function ExpertSchedulePage() {
           <View style={styles.scheduleSection}>
             <View style={styles.scheduleSectionHeader}>
               <View>
-                <Text style={styles.scheduleSectionTitle}>
+                <Text style={styles.scheduleSectionTitle} numberOfLines={1} adjustsFontSizeToFit>
                   {selectedDate.toLocaleDateString('en-US', {
                     weekday: 'long',
                     month: 'long',
@@ -893,7 +914,7 @@ export default function ExpertSchedulePage() {
                 disabled={loading}
               >
                 <Ionicons name="calendar" size={18} color="#fff" />
-                <Text style={styles.actionBtnText}>Add Default</Text>
+                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Add Default</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -902,7 +923,7 @@ export default function ExpertSchedulePage() {
                 disabled={loading}
               >
                 <Ionicons name="add-circle" size={18} color="#fff" />
-                <Text style={styles.actionBtnText}>Custom Slot</Text>
+                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Custom Slot</Text>
               </TouchableOpacity>
 
               {slots.length > 0 && (
@@ -912,7 +933,7 @@ export default function ExpertSchedulePage() {
                   disabled={loading}
                 >
                   <Ionicons name="trash" size={18} color="#fff" />
-                  <Text style={styles.actionBtnText}>Delete All</Text>
+                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Delete All</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -936,7 +957,7 @@ export default function ExpertSchedulePage() {
                     <View style={styles.slotInfo}>
                       <View style={styles.slotTimeContainer}>
                         <Ionicons name="time-outline" size={20} color={Colors.primary} />
-                        <Text style={styles.slotTime}>
+                        <Text style={styles.slotTime} numberOfLines={1}>
                           {formatTime(slot.start_time)} - {formatTime(slot.end_time)}
                         </Text>
                       </View>
@@ -956,6 +977,9 @@ export default function ExpertSchedulePage() {
                       style={styles.deleteSlotBtn}
                       onPress={() => slot.id && handleDeleteSlot(slot.id)}
                       disabled={loading}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
+                      accessibilityState={{ disabled: loading }}
                     >
                       <Ionicons name="trash-outline" size={22} color="#F44336" />
                     </TouchableOpacity>
@@ -980,7 +1004,7 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: Colors.primary,
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
@@ -992,10 +1016,22 @@ const styles = StyleSheet.create({
     shadowRadius: 3.84,
   },
   backButton: {
-    marginRight: 15,
+    marginRight: 7,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
   },
   headerContent: {
     flex: 1,
+    minWidth: 0,
   },
   headerTitle: {
     fontSize: 24,
@@ -1058,9 +1094,15 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   monthButton: {
-    padding: 5,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   monthText: {
+    flex: 1,
+    minWidth: 0,
+    textAlign: 'center',
     fontSize: 18,
     fontWeight: 'bold',
     color: '#333',
@@ -1086,6 +1128,7 @@ const styles = StyleSheet.create({
   dayCell: {
     width: `${100 / 7}%`,
     aspectRatio: 1,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 5,
@@ -1136,6 +1179,7 @@ const styles = StyleSheet.create({
   },
   legendItems: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 20,
   },
   legendItem: {
@@ -1161,6 +1205,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     maxHeight: '80%',
     paddingBottom: 20,
   },
@@ -1180,11 +1227,14 @@ const styles = StyleSheet.create({
   },
   modalActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     padding: 15,
     gap: 10,
   },
   actionBtn: {
     flex: 1,
+    minWidth: 120,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1199,6 +1249,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F44336',
   },
   actionBtnText: {
+    flexShrink: 1,
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
@@ -1244,8 +1295,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    minWidth: 0,
   },
   slotTime: {
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '600',
     color: '#333',
@@ -1261,7 +1314,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   deleteSlotBtn: {
-    padding: 8,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 4,
   },
   // Schedule section styles (inline slot display)
   scheduleSection: {
@@ -1285,6 +1342,7 @@ const styles = StyleSheet.create({
   },
   actionButtonsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 15,
   },
@@ -1305,10 +1363,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: '70%',
+    maxHeight: '85%',
     width: '100%',
-    position: 'absolute',
-    bottom: 0,
+    maxWidth: 560,
+    alignSelf: 'center',
   },
   customSlotForm: {
     padding: 20,
@@ -1325,16 +1383,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
+    width: '100%',
+    maxWidth: 320,
+    alignSelf: 'center',
   },
   timeInput: {
+    flex: 1,
     backgroundColor: '#f5f5f5',
     borderRadius: 10,
     paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     fontSize: 20,
     fontWeight: '600',
     textAlign: 'center',
-    minWidth: 70,
+    minWidth: 64,
+    maxWidth: 110,
+    minHeight: 52,
     borderWidth: 1,
     borderColor: '#ddd',
   },
@@ -1352,6 +1416,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   addCustomSlotButton: {
+    minHeight: 44,
     backgroundColor: Colors.primary,
     borderRadius: 10,
     padding: 15,

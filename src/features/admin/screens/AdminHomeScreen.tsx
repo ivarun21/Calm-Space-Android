@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet, Alert } from 'react-native';
+import { KeyboardAvoidingView, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
@@ -17,6 +17,11 @@ import { CommentsModal } from '@/components/admin/modals/CommentsModal';
 import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+
+
+// SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
+const HOME_TOP_PADDING = Math.max(16, (StatusBar.currentHeight ?? 0) + 20);
+const COMMUNITY_TOP_PADDING = Math.max(20, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function AdminHome() {
   const router = useRouter();
@@ -120,8 +125,8 @@ export default function AdminHome() {
     });
 
   const renderHomeContent = () => (
-    <ScrollView style={styles.scrollContent}>
-      <Text style={styles.title}>Admin Home</Text>
+    <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Admin Home</Text>
 
       <View style={styles.searchContainer}>
         <TextInput
@@ -129,12 +134,14 @@ export default function AdminHome() {
           onChangeText={setSearchQuery}
           placeholder="Search users..."
           placeholderTextColor="#888"
-          style={styles.searchInput}
+          style={[styles.searchInput, searchQuery.length > 0 && { paddingRight: 88 }]}
           maxLength={INPUT_LIMITS.search}
+          returnKeyType="search"
+          accessibilityLabel="Search users"
         />
         {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearBtn}>
-            <Text style={styles.clearBtnText}>Clear</Text>
+          <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Text style={styles.clearBtnText} numberOfLines={1}>Clear</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -164,8 +171,8 @@ export default function AdminHome() {
   const renderCommunityContent = () => (
     <View style={{ flex: 1 }}>
       <View style={styles.communityHeader}>
-        <Text style={styles.communityTitle}>Community</Text>
-        <TouchableOpacity onPress={() => setPostModalVisible(true)}>
+        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Community</Text>
+        <TouchableOpacity onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#FFB347" />
         </TouchableOpacity>
       </View>
@@ -182,6 +189,11 @@ export default function AdminHome() {
         )}
         refreshing={loadingPosts}
         onRefresh={fetchPosts}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+        ListEmptyComponent={(
+          <Text style={styles.infoText}>{loadingPosts ? 'Loading posts...' : 'No posts yet'}</Text>
+        )}
       />
     </View>
   );
@@ -198,6 +210,7 @@ export default function AdminHome() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={styles.content}>
         {activeTab === 'home' && renderHomeContent()}
         {activeTab === 'BuddyConnect' && renderCommunityContent()}
@@ -208,6 +221,7 @@ export default function AdminHome() {
         <TabItem icon="⚙️" label="Settings" active={activeTab === 'settings'} onPress={() => setActiveTab('settings')} />
         <TabItem icon="👥" label="Community" active={activeTab === 'BuddyConnect'} onPress={() => setActiveTab('BuddyConnect')} />
       </View>
+      </KeyboardAvoidingView>
 
       <UserTypeModal
         visible={userTypeModalVisible}
@@ -260,9 +274,9 @@ interface TabItemProps {
 }
 
 const TabItem: React.FC<TabItemProps> = ({ icon, label, active, onPress }) => (
-  <TouchableOpacity style={styles.tabItem} onPress={onPress}>
+  <TouchableOpacity style={styles.tabItem} onPress={onPress} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }}>
     <Text style={[styles.tabIcon, active && styles.activeTabIcon]}>{icon}</Text>
-    <Text style={[styles.tabLabel, active && styles.activeTabLabel]}>{label}</Text>
+    <Text style={[styles.tabLabel, active && styles.activeTabLabel]} numberOfLines={1}>{label}</Text>
   </TouchableOpacity>
 );
 
@@ -272,14 +286,15 @@ const styles = StyleSheet.create({
   scrollContent: { flex: 1, padding: 16 },
   title: { color: '#FFB347', fontSize: 28, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
   searchContainer: { marginBottom: 16 },
-  searchInput: { backgroundColor: '#222', color: 'white', padding: 14, borderRadius: 12, fontSize: 16, borderWidth: 2, borderColor: '#444' },
-  clearBtn: { position: 'absolute', right: 12, top: 12, backgroundColor: '#e74c3c', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  searchInput: { backgroundColor: '#222', color: 'white', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 2, borderColor: '#444' },
+  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#e74c3c', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   clearBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
-  infoText: { color: '#888', textAlign: 'center', marginTop: 40 },
-  communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 15 },
-  communityTitle: { fontSize: 24, fontWeight: 'bold', color: '#FFB347' },
+  infoText: { color: '#888', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
+  addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+  communityTitle: { flex: 1, minWidth: 0, fontSize: 24, fontWeight: 'bold', color: '#FFB347' },
   tabBar: { flexDirection: 'row', backgroundColor: '#222', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingVertical: 15, paddingBottom: 25 },
-  tabItem: { flex: 1, alignItems: 'center', paddingVertical: 8 },
+  tabItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 4 },
   tabIcon: { fontSize: 24, marginBottom: 4, color: 'white' },
   activeTabIcon: { color: '#FFB347' },
   tabLabel: { fontSize: 12, color: 'white', fontWeight: '500' },

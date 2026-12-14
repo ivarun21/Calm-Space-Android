@@ -3,9 +3,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +24,10 @@ import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+
 export default function ExpertChangePassword() {
   const router = useRouter();
   const { session } = useAuth();
@@ -29,15 +37,21 @@ export default function ExpertChangePassword() {
   const [newPassword, setNewPassword] = useState('');
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitInFlight = useRef(false);
 
   const email = session?.user?.email;
 
   async function signInWithEmail() {
+    if (submitInFlight.current) return;
     if (!email) {
       Alert.alert("Error", "Email not found in session");
       return;
     }
 
+    submitInFlight.current = true;
+    setIsSubmitting(true);
+    try {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
@@ -75,6 +89,10 @@ export default function ExpertChangePassword() {
     setPassword('');
     setNewPassword('');
     handleLogout();
+    } finally {
+      submitInFlight.current = false;
+      setIsSubmitting(false);
+    }
   }
 
   if (isLoading) {
@@ -91,16 +109,17 @@ export default function ExpertChangePassword() {
     <LinearGradient colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]} style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
           <Text style={styles.backButtonText}>{'<'}</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Change Password</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
         <View style={styles.refreshButton} />
       </View>
 
-      <View style={styles.settingContainer}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={styles.settingContainer} keyboardShouldPersistTaps="handled">
         {/* Greeting */}
-        <Text style={styles.greetingText}>Hello, {profile?.name}!</Text>
+        <Text style={styles.greetingText} numberOfLines={1} adjustsFontSizeToFit>Hello, {profile?.name}!</Text>
 
         {/* Current Password */}
         <View style={styles.inputCard}>
@@ -115,7 +134,7 @@ export default function ExpertChangePassword() {
               placeholderTextColor="#999"
               maxLength={INPUT_LIMITS.existingPassword}
             />
-            <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowCurrent(!showCurrent)}>
+            <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowCurrent(!showCurrent)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showCurrent ? 'Hide current password' : 'Show current password'}>
               <Ionicons name={showCurrent ? "eye-off-outline" : "eye-outline"} size={24} color={Colors.primary} />
             </TouchableOpacity>
           </View>
@@ -134,18 +153,19 @@ export default function ExpertChangePassword() {
               placeholderTextColor="#999"
               maxLength={INPUT_LIMITS.newPassword}
             />
-            <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNew(!showNew)}>
+            <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNew(!showNew)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showNew ? 'Hide new password' : 'Show new password'}>
               <Ionicons name={showNew ? "eye-off-outline" : "eye-outline"} size={24} color={Colors.primary} />
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Change Password Button */}
-        <TouchableOpacity style={styles.changePasswordBtn} onPress={signInWithEmail}>
+        <TouchableOpacity style={[styles.changePasswordBtn, isSubmitting && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isSubmitting} accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}>
           <Ionicons name="key-outline" size={22} color="#d84315" style={{ marginRight: 10 }} />
-          <Text style={styles.changePasswordText}>Change Password</Text>
+          <Text style={styles.changePasswordText} numberOfLines={1}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </LinearGradient>
   );
 }
@@ -157,20 +177,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 50,
+    paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
     borderBottomWidth: 1,
     borderBottomColor: '#eee',
   },
-  backButton: { padding: 8 },
+  backButton: { padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   backButtonText: { color: Colors.primary, fontSize: 16, fontWeight: '600' },
-  headerTitle: { color: Colors.primary, fontSize: 20, fontWeight: 'bold' },
-  refreshButton: { width: 36, height: 36 }, // placeholder to balance layout
+  headerTitle: { color: Colors.primary, fontSize: 20, fontWeight: 'bold', flex: 1, textAlign: 'center', paddingHorizontal: 8 },
+  refreshButton: { width: 44, height: 44 }, // placeholder to balance layout
 
   settingContainer: {
     padding: 20,
-    flex: 1,
+    flexGrow: 1,
   },
   greetingText: {
     fontSize: 24,
@@ -216,6 +236,7 @@ const styles = StyleSheet.create({
   },
 
   changePasswordBtn: {
+    minHeight: 44,
     backgroundColor: '#ffebee',
     borderRadius: 16,
     paddingVertical: 18,

@@ -2,7 +2,7 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { logger } from '@/lib/logger';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {    Alert,    FlatList,    KeyboardAvoidingView,    Platform,    StyleSheet,    Text,    TextInput,    TouchableOpacity,    View} from 'react-native';
+import {    Alert,    FlatList,    KeyboardAvoidingView,    Platform,    StatusBar,    StyleSheet,    Text,    TextInput,    TouchableOpacity,    View} from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -11,6 +11,10 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { isExpertConversationReady, isConversationMessage } from '@/lib/chatConversationSafety';
 
+
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertChatPage() {
   useScreenCaptureProtection('expert-chat');
@@ -37,6 +41,7 @@ export default function ExpertChatPage() {
     const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
     const [newMessage, setNewMessage] = useState('');
     const [loading, setLoading] = useState(false);
+    const [isSending, setIsSending] = useState(false);
     const flatListRef = useRef<FlatList>(null);
     const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const sendInFlightRef = useRef(false);
@@ -161,6 +166,7 @@ export default function ExpertChatPage() {
         }
         if (sendInFlightRef.current) return;
         sendInFlightRef.current = true;
+        setIsSending(true);
 
         try {
             // Revalidate the signed-in owner immediately before creating a
@@ -210,6 +216,7 @@ export default function ExpertChatPage() {
             }
         } finally {
             sendInFlightRef.current = false;
+            setIsSending(false);
         }
     };
 
@@ -234,7 +241,7 @@ export default function ExpertChatPage() {
             item.sender_type === 'EXPERT' ? styles.expertMessage : styles.studentMessage
         ]}>
             <View style={styles.messageHeader}>
-                <Text style={styles.senderName}>
+                <Text style={styles.senderName} numberOfLines={1}>
                     {item.sender_type === 'EXPERT' ? '👨‍⚕️' : '👨‍🎓'} {item.sender_name}
                 </Text>
                 <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
@@ -254,11 +261,13 @@ export default function ExpertChatPage() {
                 <TouchableOpacity
                     onPress={() => router.back()}
                     style={styles.backButton}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
                 >
                     <Text style={styles.backButtonText}>{'<'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>💬 Chat</Text>
-                <Text style={styles.headerSubtitle}>
+                <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>💬 Chat</Text>
+                <Text style={styles.headerSubtitle} numberOfLines={1}>
                     {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
                 </Text>
             </View>
@@ -268,19 +277,19 @@ export default function ExpertChatPage() {
                 <Text style={styles.studentInfoTitle}>Student Information</Text>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Name:</Text>
-                    <Text style={styles.infoValue}>{visibleStudentProfile?.name}</Text>
+                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.name}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Registration:</Text>
-                    <Text style={styles.infoValue}>{visibleStudentProfile?.registration_number}</Text>
+                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.registration_number}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Course:</Text>
-                    <Text style={styles.infoValue}>{visibleStudentProfile?.course}</Text>
+                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.course}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Email:</Text>
-                    <Text style={styles.infoValue}>{visibleStudentProfile?.email}</Text>
+                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.email}</Text>
                 </View>
             </View>
 
@@ -305,6 +314,7 @@ export default function ExpertChatPage() {
                         data={visibleMessages}
                         renderItem={renderMessageItem}
                         keyExtractor={(item) => item.id}
+                        keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
                         initialNumToRender={15}
                         maxToRenderPerBatch={10}
@@ -326,12 +336,15 @@ export default function ExpertChatPage() {
                     onChangeText={setNewMessage}
                     multiline
                     maxLength={500}
+                    accessibilityLabel="Type your message"
                 />
                 <TouchableOpacity
-                    style={styles.sendButton}
+                    style={[styles.sendButton, isSending && { opacity: 0.6 }]}
                     onPress={sendMessage}
+                    disabled={isSending}
+                    accessibilityState={{ disabled: isSending, busy: isSending }}
                 >
-                    <Text style={styles.sendButtonText}>Send</Text>
+                    <Text style={styles.sendButtonText} numberOfLines={1}>{isSending ? 'Sending...' : 'Send'}</Text>
                 </TouchableOpacity>
             </View>
 
@@ -352,7 +365,7 @@ const styles = StyleSheet.create({
     },
     header: {
         backgroundColor: '#7b1fa2',
-        paddingTop: 50,
+        paddingTop: HEADER_TOP_PADDING,
         paddingBottom: 20,
         paddingHorizontal: 20,
         elevation: 4,
@@ -362,6 +375,9 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
     },
     backButton: {
+        minWidth: 44,
+        minHeight: 44,
+        justifyContent: 'center',
         backgroundColor: 'rgba(255, 255, 255, 0.2)',
         paddingVertical: 8,
         paddingHorizontal: 20,
@@ -414,12 +430,15 @@ const styles = StyleSheet.create({
         color: '#666',
         fontWeight: '500',
         flex: 1,
+        minWidth: 0,
+        marginRight: 8,
     },
     infoValue: {
         fontSize: 14,
         color: '#333',
         fontWeight: 'bold',
         flex: 2,
+        minWidth: 0,
         textAlign: 'right',
     },
     messagesArea: {
@@ -497,6 +516,9 @@ const styles = StyleSheet.create({
         marginBottom: 5,
     },
     senderName: {
+        flex: 1,
+        minWidth: 0,
+        marginRight: 8,
         fontSize: 14,
         fontWeight: 'bold',
         color: '#333',
@@ -521,6 +543,8 @@ const styles = StyleSheet.create({
     },
     messageInput: {
         flex: 1,
+        minWidth: 0,
+        minHeight: 44,
         borderWidth: 1,
         borderColor: '#e0e0e0',
         borderRadius: 20,
@@ -531,6 +555,8 @@ const styles = StyleSheet.create({
         backgroundColor: '#f8f9fa',
     },
     sendButton: {
+        minHeight: 44,
+        justifyContent: 'center',
         backgroundColor: '#7b1fa2',
         paddingHorizontal: 20,
         paddingVertical: 12,

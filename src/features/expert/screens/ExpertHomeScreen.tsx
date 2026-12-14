@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -18,6 +18,10 @@ import { ExpertMoodTab } from '@/components/expert/ExpertMoodTab';
 import { ExpertCommunityTab } from '@/components/expert/ExpertCommunityTab';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
+
+
+// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
+const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertHome() {
   const router = useRouter();
@@ -102,10 +106,10 @@ export default function ExpertHome() {
 
       <View style={{ flex: 1 }}>
         {activeTab === 'home' && (
-          <ScrollView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 60 }}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: HEADER_TOP_PADDING, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
             <View style={{ alignItems: 'center', marginBottom: 30 }}>
-              <Text style={{ fontSize: 24, fontWeight: 'bold', color: Colors.primary }}>Expert Dashboard</Text>
-              <Text style={{ fontSize: 16, color: Colors.textSecondary }}>Welcome, {profile?.name}</Text>
+              <Text style={{ fontSize: 24, fontWeight: 'bold', color: Colors.primary, maxWidth: '100%' }} numberOfLines={1} adjustsFontSizeToFit>Expert Dashboard</Text>
+              <Text style={{ fontSize: 16, color: Colors.textSecondary, maxWidth: '100%' }} numberOfLines={1}>Welcome, {profile?.name}</Text>
             </View>
 
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
@@ -161,11 +165,13 @@ export default function ExpertHome() {
 
 const ActionButton = ({ icon, label, onPress }: any) => (
   <TouchableOpacity
-    style={{ width: '45%', height: 120, backgroundColor: Colors.white, borderRadius: 25, justifyContent: 'center', alignItems: 'center', margin: '2.5%', borderWidth: 2, borderColor: Colors.primary, elevation: 4 }}
+    style={{ width: '45%', maxWidth: 260, minHeight: 120, backgroundColor: Colors.white, borderRadius: 25, justifyContent: 'center', alignItems: 'center', margin: '2.5%', paddingHorizontal: 8, paddingVertical: 12, borderWidth: 2, borderColor: Colors.primary, elevation: 4 }}
     onPress={onPress}
+    accessibilityRole="button"
+    accessibilityLabel={label}
   >
     <Text style={{ fontSize: 32, marginBottom: 8 }}>{icon}</Text>
-    <Text style={{ color: Colors.primary, fontSize: 14, fontWeight: 'bold' }}>{label}</Text>
+    <Text style={{ color: Colors.primary, fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
   </TouchableOpacity>
 );
 
@@ -173,16 +179,16 @@ const TabBar = ({ activeTab, setActiveTab }: any) => {
   const router = useRouter();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: Colors.white, paddingVertical: 15, borderTopLeftRadius: 25, borderTopRightRadius: 25, elevation: 6, borderTopWidth: 3, borderTopColor: Colors.primary }}>
-      <TabItem icon="home" active={activeTab === 'home'} onPress={() => setActiveTab('home')} />
-      <TabItem icon="calendar" active={activeTab === 'mood'} onPress={() => setActiveTab('mood')} />
-      <TabItem icon="people" active={activeTab === 'community'} onPress={() => setActiveTab('community')} />
-      <TabItem icon="settings" active={false} onPress={() => router.push('./expert-setting')} />
+      <TabItem icon="home" label="Home" active={activeTab === 'home'} onPress={() => setActiveTab('home')} />
+      <TabItem icon="calendar" label="Mood" active={activeTab === 'mood'} onPress={() => setActiveTab('mood')} />
+      <TabItem icon="people" label="Community" active={activeTab === 'community'} onPress={() => setActiveTab('community')} />
+      <TabItem icon="settings" label="Settings" active={false} onPress={() => router.push('./expert-setting')} />
     </View>
   );
 };
 
-const TabItem = ({ icon, active, onPress }: any) => (
-  <TouchableOpacity onPress={onPress} style={{ flex: 1, alignItems: 'center' }}>
+const TabItem = ({ icon, label, active, onPress }: any) => (
+  <TouchableOpacity onPress={onPress} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }}>
     <Ionicons name={icon as any} size={28} color={active ? Colors.primary : '#666'} />
   </TouchableOpacity>
 );
