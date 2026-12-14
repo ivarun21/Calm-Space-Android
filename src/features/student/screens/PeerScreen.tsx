@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Colors } from "@/constants/Colors";
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
 
@@ -70,6 +71,7 @@ const PeerScreen = () => {
                     As a peer listener, you can help fellow students by providing support and guidance.
                 </Text>
             </View>
+            <MedicalDisclaimer />
         </View>
     );
 };

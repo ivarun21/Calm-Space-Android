@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
@@ -560,6 +561,7 @@ export default function StudentRegister() {
                   {loading ? 'Creating account...' : 'Register'}
                 </Text>
               </TouchableOpacity>
+              <MedicalDisclaimer />
             </View>
           </View>
         </ScrollView>

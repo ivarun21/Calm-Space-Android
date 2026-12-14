@@ -8,6 +8,7 @@ import { PermissionRationaleModal } from '@/components/modals/PermissionRational
 import { useRef, useState } from 'react';
 import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
+import CrisisHelplines from '@/components/CrisisHelplines';
 
 
 // Keep the existing offsets, but grow them on devices with a taller status bar/notch.
@@ -110,6 +111,9 @@ export default function Emergency() {
 
       {/* Title */}
       <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Emergency Support</Text>
+
+      {/* Crisis numbers first: 112, Tele-MANAS, KIRAN */}
+      <CrisisHelplines />
 
       {/* Share Location Button */}
       <TouchableOpacity

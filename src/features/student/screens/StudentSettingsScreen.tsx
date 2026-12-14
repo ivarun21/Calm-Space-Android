@@ -298,6 +298,12 @@ export default function StudentSetting() {
           <Text style={[styles.logoutText, { color: Colors.primary }]}>Privacy Policy</Text>
         </TouchableOpacity>
 
+        {/* Terms of Service Button */}
+        <TouchableOpacity style={styles.logoutBtn} onPress={()=> router.push('/term')} accessibilityRole="button" accessibilityLabel="Terms of Service">
+          <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
+          <Text style={[styles.logoutText, { color: Colors.primary }]}>Terms of Service</Text>
+        </TouchableOpacity>
+
         {/* CHange password Button */}
         <TouchableOpacity style={styles.logoutBtn} onPress={()=> router.push('./change-password')}>
           <Ionicons name="key-outline" size={20} color={Colors.error} />

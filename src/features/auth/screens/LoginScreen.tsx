@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -366,6 +367,7 @@ useEffect(() => {
                 <Text style={styles.confirmButtonText}>{isLoading ? 'Logging in...' : 'Login'}</Text>
               </TouchableOpacity>
             </View>
+            <MedicalDisclaimer />
           </View>
           </ScrollView>
         </KeyboardAvoidingView>

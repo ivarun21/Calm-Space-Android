@@ -156,7 +156,7 @@ export default function StudentHome() {
         onConfirm={async () => { setIsRationaleVisible(false); await requestPermission('notifications'); }}
         onCancel={() => setIsRationaleVisible(false)}
         title="Notifications"
-        description="We use notifications for mood reminders and updates."
+        description="Calm Space sends notifications only for session reminders, new messages and mood check-ins. You can turn them off anytime in your phone settings."
         iconName="notifications"
         buttonText="Enable"
       />

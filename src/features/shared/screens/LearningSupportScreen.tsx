@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {  ActivityIndicator,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StatusBar,  StyleSheet,  Text,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
@@ -268,6 +269,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
         </View>
       </Modal>
 
+      <MedicalDisclaimer />
       {/* Footer */}
       <View style={styles.footer}>
         <Text style={styles.footerText} numberOfLines={1}>

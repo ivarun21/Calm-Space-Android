@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet, Alert } from 'react-native';
 import { Colors } from '@/constants/Colors';
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { Profile } from '@/types/Profile';
 
 interface BookingModalProps {
@@ -245,6 +246,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 {booking ? <ActivityIndicator color={Colors.white} accessibilityLabel="Booking session" /> : <Text style={styles.bookBtnText}>Book Now</Text>}
               </TouchableOpacity>
             )}
+            <MedicalDisclaimer />
           </ScrollView>
         </View>
       </View>

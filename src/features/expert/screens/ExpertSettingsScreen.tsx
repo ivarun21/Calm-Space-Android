@@ -8,7 +8,8 @@ import { Alert, Animated, Image, Modal, Pressable, ScrollView, StatusBar, StyleS
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
-import { useProfile, useUpdateProfilePicture } from '@/api/Profile';
+import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
+import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
 import { handleLogout } from '@/api/OtherMethods';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 
@@ -48,9 +49,44 @@ export default function ExpertSetting() {
   currentUserRef.current = currentUserId;
   const { data: profile, refetch: refetchProfile, isRefetching } = useProfile(currentUserId);
   const updateProfilePicture = useUpdateProfilePicture();
+  const deleteAccount = useDeleteAccount();
+  const deletionInFlight = useRef(false);
   const safeProfile = profile?.id === currentUserId ? profile : null;
   const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
     ? selectedProfilePic : 0;
+
+  // Account deletion (Play compliance): same flow as student settings.
+  const handleDeleteAccount = () => {
+    if (deletionInFlight.current || !session?.user.id) return;
+    Alert.alert(
+      '⚠️ Delete Account & Data?',
+      'This requests permanent deletion of your account and associated data. This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Everything',
+          style: 'destructive',
+          onPress: async () => {
+            if (deletionInFlight.current || !session?.user.id) return;
+            deletionInFlight.current = true;
+            try {
+              await deleteAccount.mutateAsync(session.user.id);
+              const deletedUserId = session.user.id;
+              const savedKeys = await AsyncStorage.getAllKeys();
+              await AsyncStorage.multiRemove([
+                ...accountDeletionExtraKeys(deletedUserId, savedKeys),
+                profilePhotoStorageKey(deletedUserId),
+              ]);
+            } catch {
+              logger.error('Account deletion/cleanup was not completed');
+            } finally {
+              deletionInFlight.current = false;
+            }
+          },
+        },
+      ]
+    );
+  };
 
   // Never display or import an avatar stored under a previous account.
   useEffect(() => {
@@ -227,6 +263,12 @@ export default function ExpertSetting() {
             <Text style={[styles.logoutText, {color: Colors.primary}]} numberOfLines={1}>Privacy Policy</Text>
           </TouchableOpacity>
 
+          {/* Terms of Service Button */}
+          <TouchableOpacity style={styles.logoutBtn} onPress={()=> {router.push('/term')}} accessibilityRole="button" accessibilityLabel="Terms of Service">
+            <Ionicons name="document-text-outline" size={20} color={Colors.primary} style={{marginRight: 8}} />
+            <Text style={[styles.logoutText, {color: Colors.primary}]} numberOfLines={1}>Terms of Service</Text>
+          </TouchableOpacity>
+
           {/* Change password Button */}
           <TouchableOpacity style={styles.logoutBtn} onPress={()=> {router.push('/expert/change-password')}}>
             <Ionicons name="key-outline" size={20} color="#d84315" style={{marginRight: 8}} />
@@ -237,6 +279,17 @@ export default function ExpertSetting() {
           <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
             <Ionicons name="log-out-outline" size={20} color="#d84315" style={{marginRight: 8}} />
             <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
+          </TouchableOpacity>
+
+          {/* Delete Account Button (Compliance Required) */}
+          <TouchableOpacity
+            style={[styles.logoutBtn, { marginTop: 40, borderColor: '#ff4d4d', backgroundColor: '#fff5f5' }]}
+            onPress={handleDeleteAccount}
+            accessibilityRole="button"
+            accessibilityLabel="Delete Account and Data"
+          >
+            <Ionicons name="trash-outline" size={20} color="#ff4d4d" style={{marginRight: 8}} />
+            <Text style={[styles.logoutText, { color: '#ff4d4d' }]} numberOfLines={1}>Delete Account & Data</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

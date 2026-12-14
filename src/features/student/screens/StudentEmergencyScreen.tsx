@@ -8,6 +8,7 @@ import { PermissionRationaleModal } from '@/components/modals/PermissionRational
 import { useRef } from 'react';
 import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
+import CrisisHelplines from '@/components/CrisisHelplines';
 
 export default function Emergency() {
   const router = useRouter();
@@ -101,6 +102,9 @@ export default function Emergency() {
         <Text style={styles.title}>Emergency Support</Text>
         <Text style={styles.subtitle}>Help is just a tap away.</Text>
 
+        {/* Crisis numbers first: 112, Tele-MANAS, KIRAN */}
+        <CrisisHelplines />
+
         {/* Share Location Button */}
         <TouchableOpacity
           onPress={handleShareLocation}
@@ -133,16 +137,6 @@ export default function Emergency() {
           <Text style={styles.helplineTime}>24x7 | 7 days a week</Text>
           <Text style={styles.helplineNote}>WhatsApp chat support available</Text>
         </TouchableOpacity>
-
-      <TouchableOpacity
-        onPress={() => openExternalUrl('tel:9999666555')}
-        style={styles.helplineButton}
-      >
-        <Text style={styles.helplineButtonText}>Vandrevala Foundation</Text>
-        <Text style={styles.helplineNumber}>9999666555</Text>
-        <Text style={styles.helplineTime}>24x7 | 7 days a week</Text>
-        <Text style={styles.helplineNote}>WhatsApp chat support available</Text>
-      </TouchableOpacity>
 
       <TouchableOpacity
         onPress={() => openExternalUrl('tel:14416')}
