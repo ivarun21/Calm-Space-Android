@@ -4,7 +4,9 @@ function fixture() {
   return {
     app: {
       expo: {
-        android: { package: 'com.calmspace.helpdeskapp' },
+        version: '1.0.1',
+        android: { package: 'com.calmspace.helpdeskapp', versionCode: 2, allowBackup: false, permissions: [] },
+        plugins: ['expo-router', ['expo-location', { locationWhenInUsePermission: 'SOS only' }]],
         updates: { enabled: false },
         extra: { expoPushProjectId: '346bfa06-6746-4ad2-8bd2-54bfed189daa' },
       },
@@ -36,6 +38,26 @@ describe('local Android Studio release preflight', () => {
     const config = fixture();
     delete config.pkg.dependencies['expo-router'];
     expect(verifyAndroidRelease(config).errors.join(' ')).toContain('Expo SDK and Expo Router');
+  });
+
+  it('blocks missing version/versionCode and re-enabled backup', () => {
+    const config = fixture();
+    delete config.app.expo.version;
+    config.app.expo.android.versionCode = 0;
+    config.app.expo.android.allowBackup = true;
+    const errors = verifyAndroidRelease(config).errors.join(' ');
+    expect(errors).toContain('expo.version');
+    expect(errors).toContain('versionCode');
+    expect(errors).toContain('allowBackup');
+  });
+
+  it('blocks shipping without the SOS location plugin or with unused dangerous permissions', () => {
+    const config = fixture();
+    config.app.expo.plugins = ['expo-router'];
+    config.app.expo.android.permissions = ['android.permission.RECORD_AUDIO'];
+    const errors = verifyAndroidRelease(config).errors.join(' ');
+    expect(errors).toContain('expo-location');
+    expect(errors).toContain('RECORD_AUDIO');
   });
 
   it('warns about an invalid push project ID without blocking a local build', () => {

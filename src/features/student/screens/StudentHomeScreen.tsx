@@ -180,7 +180,7 @@ const HomeButton: React.FC<HomeButtonProps> = ({ icon, label, onPress }) => (
 );
 
 interface TabBarProps {
-  tabs: Array<{ key: string; icon: string }>;
+  tabs: { key: string; icon: string }[];
   activeTab: string;
   setActiveTab: (key: string) => void;
   registration?: string;

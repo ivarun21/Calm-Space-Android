@@ -22,6 +22,27 @@ function verifyAndroidRelease({ app, pkg }) {
   if (!pkg?.dependencies?.expo || !pkg?.dependencies?.['expo-router']) {
     errors.push('Expo SDK and Expo Router are required to build the current app; do not remove them.');
   }
+
+  if (!/^\d+\.\d+\.\d+$/.test(expo?.version ?? '')) {
+    errors.push('expo.version must be a semver string (e.g. 1.0.1) for Play Store release.');
+  }
+  if (!Number.isInteger(expo?.android?.versionCode) || expo.android.versionCode < 1) {
+    errors.push('android.versionCode must be a positive integer and increase on every Play upload.');
+  }
+  if (expo?.android?.allowBackup !== false) {
+    errors.push('android.allowBackup must stay false so private journal/chat data cannot leave via backup.');
+  }
+  const pluginNames = (expo?.plugins ?? []).map((p) => (Array.isArray(p) ? p[0] : p));
+  if (!pluginNames.includes('expo-location')) {
+    errors.push('expo-location plugin is required: SOS location sharing needs the location permission in the manifest.');
+  }
+  const dangerous = ['android.permission.RECORD_AUDIO', 'android.permission.CAMERA',
+    'android.permission.READ_CONTACTS', 'android.permission.ACCESS_BACKGROUND_LOCATION'];
+  for (const permission of dangerous) {
+    if ((expo?.android?.permissions ?? []).includes(permission)) {
+      errors.push('Unused dangerous permission must not ship: ' + permission);
+    }
+  }
   if (typeof expo?.extra?.expoPushProjectId !== 'string' ||
       !UUID.test(expo.extra.expoPushProjectId)) {
     warnings.push('Expo Push Service project ID is missing/invalid; remote push notifications may not work.');

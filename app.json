@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Calm Space",
+    "version": "1.0.1",
     "icon": "./assets/images/logo2.png",
     "scheme": "calmspace",
     "userInterfaceStyle": "automatic",
@@ -19,6 +20,7 @@
     },
     "android": {
       "package": "com.calmspace.helpdeskapp",
+      "versionCode": 2,
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.POST_NOTIFICATIONS",
@@ -49,11 +51,6 @@
           ]
         }
       ],
-      "config": {
-        "googleMaps": {
-          "apiKey": ""
-        }
-      },
       "allowBackup": false
     },
     "web": {
@@ -98,7 +95,13 @@
       "expo-image",
       "expo-localization",
       "expo-sharing",
-      "./plugins/withNetworkSecurityConfig"
+      "./plugins/withNetworkSecurityConfig",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Calm Space uses your location only when you share it during an SOS emergency so help can reach you."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

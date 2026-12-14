@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
+import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { AdminUser, UserStatistics } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -26,9 +27,7 @@ export const useAdminDashboard = (activeTab: string) => {
     setLoadingUsers(true);
     try {
       logger.debug('Fetching users from profiles table');
-      const { data: profilesData, error: profileError } = await supabase
-        .from('profiles')
-        .select('id, name, username, type, registration_number, email, course, phone_number, date_of_birth');
+      const { data: profilesData, error: profileError } = await fetchAdminProfileList();
 
       if (profileError) throw profileError;
 

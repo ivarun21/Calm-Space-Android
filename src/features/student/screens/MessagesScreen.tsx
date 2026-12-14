@@ -10,6 +10,7 @@ import { RefreshConfig } from '@/constants/RefreshConfig';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { logger } from '@/lib/logger';
+import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 // Profile pictures for chat participants
@@ -189,10 +190,8 @@ export default function MessagesPage() {
         });
 
         // Fetch names for all participants from profiles table
-        const { data: profilesData, error: profilesError } = await supabase
-          .from('profiles')
-          .select('id, name, type')
-          .in('id', Array.from(participantIds));
+        const { data: profilesData, error: profilesError } =
+          await fetchPublicProfilesByIds(Array.from(participantIds));
 
         if (profilesError) {
           logger.error('Error fetching participant profiles:', profilesError);
@@ -409,10 +408,8 @@ export default function MessagesPage() {
         });
 
         // Fetch profiles for all participants
-        const { data: profilesData, error: profilesError } = await supabase
-          .from('profiles')
-          .select('id, name, type')
-          .in('id', Array.from(participantIds));
+        const { data: profilesData, error: profilesError } =
+          await fetchPublicProfilesByIds(Array.from(participantIds));
 
         if (profilesError) {
           logger.error('Error fetching participant profiles:', profilesError);

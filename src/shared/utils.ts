@@ -236,8 +236,8 @@ export const getSupabaseErrorMessage = (error: any, defaultMessage: string = 'An
  * Generate default time slots (9 AM - 4 PM, skip 1 PM)
  * @returns Array of time slot objects with start and end times
  */
-export const generateDefaultSlots = (): Array<{ start: string; end: string }> => {
-  const slots: Array<{ start: string; end: string }> = [];
+export const generateDefaultSlots = (): { start: string; end: string }[] => {
+  const slots: { start: string; end: string }[] = [];
   const hours = [9, 10, 11, 12, 14, 15]; // Skip 13 (1:00 PM)
 
   hours.forEach(hour => {

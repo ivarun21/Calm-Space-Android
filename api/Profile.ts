@@ -8,13 +8,24 @@ import { logger } from "@/lib/logger";
 import { storageService } from "@/lib/storageService";
 import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
 import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
+import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
 
 export const useGetProfileList = (user_type: string) => {
   return useQuery({
     queryKey: ["profiles", user_type],
     queryFn: async () => {
       logger.debug(`Fetching profiles with type: ${user_type}`);
-      const { data, error } = await supabase.from("profiles").select("*").eq("type", user_type);
+      // Directory listing: limited public columns only, never email/phone/DOB.
+      let { data, error } = await supabase
+        .from("public_profiles")
+        .select(PUBLIC_PROFILE_COLUMNS)
+        .eq("type", user_type);
+      if (error) {
+        ({ data, error } = await supabase
+          .from("profiles")
+          .select(PUBLIC_PROFILE_COLUMNS)
+          .eq("type", user_type));
+      }
       if (error) {
         logger.error("Error fetching profiles", error);
         throw new Error("Error fetching profiles");
@@ -30,6 +41,12 @@ export const useProfile = (userId: string | null | undefined) => {
     queryFn: async () => {
       if (!userId) return null;
 
+      // Own full profile via RPC once the migration is applied;
+      // fall back to the direct own-row read until then.
+      const rpc = await supabase.rpc("get_my_profile");
+      if (!rpc.error && Array.isArray(rpc.data) && rpc.data.length > 0) {
+        return rpc.data[0] as Profile;
+      }
       const { data, error } = await supabase
         .from("profiles")
         .select("*")

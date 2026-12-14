@@ -20,6 +20,7 @@ import {
 } from '@/lib/chatClearStorage';
 import { isConfirmedMessageInsert } from '@/lib/messageAccessSafety';
 import { logger } from '@/lib/logger';
+import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 
@@ -68,6 +69,7 @@ const MessageItem = React.memo(({
     )}
   </View>
 ));
+MessageItem.displayName = 'MessageItem';
 
 export default function Chat() {
   useScreenCaptureProtection('student-chat');
@@ -124,11 +126,9 @@ export default function Chat() {
         const { data: identity, error: identityError } = await supabase.auth.getUser();
         if (identityError || identity.user?.id !== signedInUserId || !active) return;
 
-        const { data: contact, error } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('registration_number', reference.registrationNumber)
-          .maybeSingle();
+        const { data: contact, error } = await fetchPublicProfileByRegistration(
+          reference.registrationNumber,
+        );
         if (!active) return;
 
         const { data: latest, error: latestError } = await supabase.auth.getUser();

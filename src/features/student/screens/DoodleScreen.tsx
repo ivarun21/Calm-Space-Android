@@ -24,36 +24,6 @@ const { width, height } = Dimensions.get('window');
 export default function EnhancedDoodle() {
   const router = useRouter();
 
-  // Show fallback UI if Skia is not available (e.g., in Expo Go)
-  if (!Canvas || !Path) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#F5F5F5', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-        <Text style={{ fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' }}>
-          🎨 Doodle Feature
-        </Text>
-        <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#666' }}>
-          The doodle feature requires a development build to work properly. It's not available in Expo Go.
-        </Text>
-        <Text style={{ fontSize: 14, marginBottom: 30, textAlign: 'center', color: '#888' }}>
-          To use this feature, please create a development build or use a physical device build.
-        </Text>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={{
-            backgroundColor: '#007AFF',
-            paddingHorizontal: 30,
-            paddingVertical: 15,
-            borderRadius: 25,
-          }}
-        >
-          <Text style={{ color: 'white', fontSize: 16, fontWeight: '600' }}>
-            Go Back
-          </Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
   const [paths, setPaths] = useState<{ d: string; color: string; strokeWidth: number }[]>([]);
   const [redoStack, setRedoStack] = useState<{ d: string; color: string; strokeWidth: number }[]>([]);
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -232,6 +202,36 @@ export default function EnhancedDoodle() {
       Alert.alert('Error', 'Failed to save your doodle. Please try again.');
     }
   };
+
+  // Show fallback UI if Skia is not available (e.g., in Expo Go)
+  if (!Canvas || !Path) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#F5F5F5', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+        <Text style={{ fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' }}>
+          🎨 Doodle Feature
+        </Text>
+        <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#666' }}>
+          The doodle feature requires a development build to work properly. It's not available in Expo Go.
+        </Text>
+        <Text style={{ fontSize: 14, marginBottom: 30, textAlign: 'center', color: '#888' }}>
+          To use this feature, please create a development build or use a physical device build.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{
+            backgroundColor: '#007AFF',
+            paddingHorizontal: 30,
+            paddingVertical: 15,
+            borderRadius: 25,
+          }}
+        >
+          <Text style={{ color: 'white', fontSize: 16, fontWeight: '600' }}>
+            Go Back
+          </Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={{

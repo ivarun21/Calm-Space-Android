@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { AdminUser, UserStatistics } from '@/types/Admin';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
@@ -44,9 +45,7 @@ export const useAdminUsers = (activeTab: string) => {
         return;
       }
 
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, name, username, type, registration_number, email, course, phone_number, date_of_birth');
+      const { data, error } = await fetchAdminProfileList();
       if (error) throw new Error('Admin user list unavailable');
       if (activeAccount.current !== viewer || !await verifyActiveAdminAccount(viewer)) {
         if (activeAccount.current === viewer) {

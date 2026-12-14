@@ -9,6 +9,7 @@ import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { logger } from '@/lib/logger';
+import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { openExternalUrl, safeMailtoUrl, safeTelUrl } from '@/lib/externalLinkSafety';
 
@@ -175,11 +176,9 @@ export default function PeerClientsPage() {
   const handleViewDetails = async (client: ClientSession) => {
     try {
       // Fetch additional user details from profiles table
-      const { data: profileData, error } = await supabase
-        .from('profiles')
-        .select('email, type')
-        .eq('registration_number', parseInt(client.studentReg))
-        .maybeSingle();
+      const { data: profileData, error } = await fetchPublicProfileByRegistration(
+        parseInt(client.studentReg),
+      );
 
       if (error) {
         logger.error('Error fetching client details:', error);
@@ -188,8 +187,8 @@ export default function PeerClientsPage() {
       // Combine client session data with profile data
       const clientDetails: ClientDetails = {
         ...client,
-        studentEmail: profileData?.email,
-        studentType: profileData?.type,
+        studentEmail: undefined, // client email is not exposed to peer listeners
+        studentType: profileData?.type ?? undefined,
       };
 
       setSelectedClient(clientDetails);

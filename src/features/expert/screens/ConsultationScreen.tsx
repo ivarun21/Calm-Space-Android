@@ -17,6 +17,7 @@ import { ChatMessage, GroupedConversation } from '@/types/Message';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { searchPublicStudents } from '@/lib/publicProfiles';
 
 interface Student {
     id: string; // uuid
@@ -197,46 +198,8 @@ export default function ConsultationPage() {
             
             const searchTerm = searchText.trim();
             
-            // Check if search term is a number (for registration number search)
-            const isNumericSearch = /^\d+$/.test(searchTerm);
-            
-            // First, check how many students and peers exist
-            const { data: allUsers, error: checkError } = await supabase
-                .from('profiles')
-                .select('*')
-                .in('type', ['STUDENT', 'PEER'])
-                .limit(5);
-
-            logger.debug('📊 Total students/peers check:', allUsers?.length || 0);
-            if (checkError) {
-                logger.error('❌ Error checking users:', checkError);
-            }
-
-            let searchResults;
-            let error;
-
-            // Build search query based on search term type
-            if (isNumericSearch) {
-                // Numeric search - search by registration_number (bigint)
-                const { data, error: numError } = await supabase
-                    .from('profiles')
-                    .select('*')
-                    .in('type', ['STUDENT', 'PEER'])
-                    .eq('registration_number', searchTerm);
-                
-                searchResults = data;
-                error = numError;
-            } else {
-                // Text search - search by name, email, username
-                const { data, error: textError } = await supabase
-                    .from('profiles')
-                    .select('*')
-                    .in('type', ['STUDENT', 'PEER'])
-                    .or(`name.ilike.%${searchTerm}%,email.ilike.%${searchTerm}%,username.ilike.%${searchTerm}%`);
-                
-                searchResults = data;
-                error = textError;
-            }
+            // Limited public columns only; search never matches email.
+            const { data: searchResults, error } = await searchPublicStudents(searchText);
 
             logger.debug('🔍 Search results:', searchResults?.length || 0);
 
@@ -251,10 +214,10 @@ export default function ConsultationPage() {
                 const foundStudents: Student[] = searchResults.map(result => ({
                     id: result.id,
                     name: result.name || 'Unknown',
-                    registration_number: result.registration_number || '',
-                    email: result.email || '',
+                    registration_number: result.registration_number?.toString() || '',
+                    email: '', // not exposed in public profile search
                     course: result.course || 'Not specified',
-                    type: result.type,
+                    type: result.type || undefined,
                     username: result.username || ''
                 }));
 
@@ -274,9 +237,7 @@ export default function ConsultationPage() {
                 Alert.alert(
                     'No Users Found',
                     `No students or peers found matching "${searchText}".\n\n` +
-                    (allUsers && allUsers.length > 0 
-                        ? `There are ${allUsers.length} users in the database. Try searching by:\n• Full name (e.g., "John")\n• Username (e.g., "john123")\n• Email (e.g., "john@")\n• Registration number (e.g., "12345")`
-                        : 'No students or peers are currently registered in the system.'),
+                    'Try searching by:\n• Full name (e.g., "John")\n• Username (e.g., "john123")\n• Registration number (e.g., "12345")',
                     [
                         { text: 'OK' },
                         {

@@ -1,0 +1,68 @@
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+
+import {
+  fetchPublicProfilesByIds,
+  searchPublicStudents,
+  PUBLIC_PROFILE_COLUMNS,
+} from '@/lib/publicProfiles';
+
+function fakeClient(results: Record<string, { data: any; error: any }>) {
+  const calls: { source: string; columns?: string; filter?: string }[] = [];
+  const client = {
+    from(source: string) {
+      const call: { source: string; columns?: string; filter?: string } = { source };
+      calls.push(call);
+      const builder: any = {
+        select(columns: string) { call.columns = columns; return builder; },
+        in() { return builder; },
+        eq() { return builder; },
+        or(filter: string) { call.filter = filter; return builder; },
+        maybeSingle() { return Promise.resolve(results[source]); },
+        then(resolve: any) { return Promise.resolve(results[source]).then(resolve); },
+      };
+      return builder;
+    },
+  };
+  return { client, calls };
+}
+
+describe('public profile queries', () => {
+  it('never selects email, phone or date of birth', () => {
+    expect(PUBLIC_PROFILE_COLUMNS).not.toContain('email');
+    expect(PUBLIC_PROFILE_COLUMNS).not.toContain('phone');
+    expect(PUBLIC_PROFILE_COLUMNS).not.toContain('date_of_birth');
+  });
+
+  it('prefers the public_profiles view', async () => {
+    const { client, calls } = fakeClient({
+      public_profiles: { data: [{ id: 'a' }], error: null },
+      profiles: { data: [], error: null },
+    });
+    const { data, error } = await fetchPublicProfilesByIds(['a'], client);
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    expect(calls.map((c) => c.source)).toEqual(['public_profiles']);
+  });
+
+  it('falls back to explicit safe columns until the migration is applied', async () => {
+    const { client, calls } = fakeClient({
+      public_profiles: { data: null, error: { message: 'relation does not exist' } },
+      profiles: { data: [{ id: 'a' }], error: null },
+    });
+    const { data } = await fetchPublicProfilesByIds(['a'], client);
+    expect(data).toHaveLength(1);
+    expect(calls.map((c) => c.source)).toEqual(['public_profiles', 'profiles']);
+    expect(calls[1].columns).toBe(PUBLIC_PROFILE_COLUMNS);
+  });
+
+  it('search does not match on email and strips filter syntax', async () => {
+    const { client, calls } = fakeClient({
+      public_profiles: { data: [], error: null },
+      profiles: { data: [], error: null },
+    });
+    await searchPublicStudents('john),email.ilike.%x%', client);
+    expect(calls[0].filter).toBeDefined();
+    expect(calls[0].filter).not.toContain('email.ilike.%x%');
+    expect(calls[0].filter).not.toContain(')');
+  });
+});
