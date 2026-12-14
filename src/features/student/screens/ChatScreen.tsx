@@ -11,6 +11,7 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { isConversationMessage } from '@/lib/chatConversationSafety';
+import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
 import {
   chatClearStorageKey,
   parseChatClearCutoff,
@@ -67,7 +68,8 @@ const MessageItem = React.memo(({
 
 export default function Chat() {
   const params = useLocalSearchParams();
-  const participantId = (params.expertId || params.peerId || params.participantId) as string;
+  const rawParticipantId = params.expertId || params.peerId || params.participantId;
+  const participantId = typeof rawParticipantId === 'string' ? rawParticipantId : '';
   const participantName = (params.expertName || params.peerName || params.participantName) as string;
   const participantType = (params.userType || params.participantType) as string;
 
@@ -78,7 +80,9 @@ export default function Chat() {
   const { data: profile } = useProfile(signedInUserId);
 
   // State to store the resolved participant UUID (in case participantId is a registration number)
-  const [resolvedParticipantId, setResolvedParticipantId] = useState<string | null>(null);
+  const [resolvedContact, setResolvedContact] = useState<{ request: string; id: string } | null>(null);
+  // Never reuse a prior route's resolved UUID before the new lookup finishes.
+  const resolvedParticipantId = resolvedContact?.request === participantId ? resolvedContact.id : null;
   const activeContactRef = useRef(resolvedParticipantId);
   activeContactRef.current = resolvedParticipantId;
   const chatKey = signedInUserId && profile?.id === signedInUserId && resolvedParticipantId &&
@@ -87,64 +91,63 @@ export default function Chat() {
   activeChatKeyRef.current = chatKey;
   const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
   const latestChatRequest = useRef(0);
+  const latestStatusRequest = useRef(0);
   const clearCutoffRef = useRef<{ key: string; cutoff: number | null } | null>(null);
   const clearInFlightRef = useRef<string | null>(null);
   const [isResolvingId, setIsResolvingId] = useState(true);
 
-  // Resolve participantId - if it's a registration number, look up the UUID
+  // Reject malformed IDs and ignore late results after account/contact switching.
   useEffect(() => {
-    const resolveParticipantId = async () => {
-      if (!participantId) {
-        setIsResolvingId(false);
-        return;
-      }
+    let active = true;
+    setResolvedContact(null);
+    setIsResolvingId(true);
 
-      // Check if participantId is already a UUID (UUIDs have hyphens)
-      if (participantId.includes('-')) {
-        setResolvedParticipantId(participantId);
-        setIsResolvingId(false);
-        return;
-      }
-
-      // It's likely a registration number, look up the UUID
-      const regNum = parseInt(participantId, 10);
-      if (isNaN(regNum)) {
-          console.error('Invalid participant registration number:', participantId);
-          setIsResolvingId(false);
-          return;
-      }
-
+    const resolveContact = async () => {
       try {
-        const { data, error } = await supabase
+        if (!signedInUserId) return;
+        const reference = parseChatParticipantReference(participantId);
+        if (!reference) {
+          if (active && participantId) {
+            Alert.alert('Invalid contact', 'This chat link is not valid.');
+            router.back();
+          }
+          return;
+        }
+        if (reference.kind === 'uuid') {
+          if (active) setResolvedContact({ request: participantId, id: reference.id });
+          return;
+        }
+        const { data: identity, error: identityError } = await supabase.auth.getUser();
+        if (identityError || identity.user?.id !== signedInUserId || !active) return;
+
+        const { data: contact, error } = await supabase
           .from('profiles')
           .select('id')
-          .eq('registration_number', regNum)
+          .eq('registration_number', reference.registrationNumber)
           .maybeSingle();
+        if (!active) return;
 
-        if (error) {
-          console.error('Error resolving participant ID:', error);
-          Alert.alert('Error', 'Could not find participant. Please try again.');
+        const { data: latest, error: latestError } = await supabase.auth.getUser();
+        if (latestError || latest.user?.id !== signedInUserId || !active) return;
+
+        if (error || parseChatParticipantReference(contact?.id)?.kind !== 'uuid') {
+          Alert.alert('Contact unavailable', 'Could not find this participant.');
           router.back();
           return;
         }
-
-        if (data) {
-          setResolvedParticipantId(data.id);
-        } else {
-          Alert.alert('Error', 'Participant not found.');
+        setResolvedContact({ request: participantId, id: contact.id });
+      } catch {
+        if (active) {
+          Alert.alert('Contact unavailable', 'Could not load this chat.');
           router.back();
         }
-      } catch (err) {
-        console.error('Error in resolveParticipantId:', err);
-        Alert.alert('Error', 'Failed to load participant information.');
-        router.back();
       } finally {
-        setIsResolvingId(false);
+        if (active) setIsResolvingId(false);
       }
     };
-
-    resolveParticipantId();
-  }, [participantId]);
+    void resolveContact();
+    return () => { active = false; };
+  }, [participantId, signedInUserId]);
 
   // Validation check
   useEffect(() => {
@@ -179,6 +182,7 @@ export default function Chat() {
 
   useEffect(() => {
     latestChatRequest.current += 1;
+    latestStatusRequest.current += 1;
     clearCutoffRef.current = null;
     setChatMessages([]);
     setDisplayedChatKey(null);
@@ -324,52 +328,63 @@ export default function Chat() {
     }
   };
 
-  // Determine participant online / last seen using latest message timestamp
+  // This is recent activity in THIS conversation, not global presence.
   const updateParticipantStatusFromMessages = async () => {
+    const owner = signedInUserId;
+    const contact = resolvedParticipantId;
+    const key = chatKey;
+    const request = ++latestStatusRequest.current;
+    if (!owner || !contact || !key || profile?.id !== owner) return;
     try {
-      if (!resolvedParticipantId) return;
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || auth.user?.id !== owner || activeChatKeyRef.current !== key) return;
+
       const { data, error } = await supabase
         .from('messages')
         .select('created_at')
-        .eq('sender_id', resolvedParticipantId)
+        .eq('sender_id', contact)
+        .eq('receiver_id', owner)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (activeChatKeyRef.current !== key || request !== latestStatusRequest.current) return;
 
-      if (error) {
-        // no messages or error
+      const { data: fresh, error: freshError } = await supabase.auth.getUser();
+      if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key ||
+          request !== latestStatusRequest.current) return;
+      if (error || !data?.created_at) {
         setParticipantOnline(false);
         setParticipantLastSeen(null);
         return;
       }
 
-      const latest = data as { created_at: string };
-      if (!latest?.created_at) {
+      const timestamp = Date.parse(data.created_at);
+      const seconds = (Date.now() - timestamp) / 1000;
+      if (!Number.isFinite(seconds) || seconds < 0) {
         setParticipantOnline(false);
         setParticipantLastSeen(null);
         return;
       }
-
-      const lastDate = new Date(latest.created_at);
-      const diffSeconds = (Date.now() - lastDate.getTime()) / 1000;
-      if (diffSeconds <= 60) {
+      if (seconds <= 60) {
         setParticipantOnline(true);
         setParticipantLastSeen(null);
-        // schedule fallback to last seen
         if (onlineTimeoutRef.current) clearTimeout(onlineTimeoutRef.current);
         onlineTimeoutRef.current = setTimeout(() => {
+          if (activeChatKeyRef.current !== key) return;
           setParticipantOnline(false);
-          setParticipantLastSeen(formatTime(latest.created_at));
+          setParticipantLastSeen(formatTime(data.created_at));
         }, 90 * 1000);
       } else {
         setParticipantOnline(false);
-        setParticipantLastSeen(formatTime(latest.created_at));
+        setParticipantLastSeen(formatTime(data.created_at));
       }
-    } catch (err) {
-      console.error('Error getting participant status:', err);
+    } catch {
+      if (activeChatKeyRef.current === key && request === latestStatusRequest.current) {
+        setParticipantOnline(false);
+        setParticipantLastSeen(null);
+      }
     }
   };
-
 
   const loadChatMessages = async () => {
     const owner = signedInUserId;
@@ -460,6 +475,7 @@ export default function Chat() {
 
             if (onlineTimeoutRef.current) clearTimeout(onlineTimeoutRef.current);
             onlineTimeoutRef.current = setTimeout(() => {
+              if (activeChatKeyRef.current !== key) return;
               setParticipantOnline(false);
               setParticipantLastSeen(formatTime(newMessage.created_at));
             }, 90 * 1000);
