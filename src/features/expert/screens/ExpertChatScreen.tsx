@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {    Alert,    FlatList,    KeyboardAvoidingView,    Platform,    StyleSheet,    Text,    TextInput,    TouchableOpacity,    View} from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -7,181 +7,206 @@ import { useProfile } from '@/api/Profile';
 import { ChatMessage } from '@/types/Message';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
+import { isExpertConversationReady, isConversationMessage } from '@/lib/chatConversationSafety';
 
 
 export default function ExpertChatPage() {
     const router = useRouter();
-    const params = useLocalSearchParams<{ studentId?: string;    }>();
+    const params = useLocalSearchParams<{ studentId?: string }>();
+    const requestedStudentId = typeof params.studentId === 'string' ? params.studentId : null;
 
     const { session } = useAuth();
-    const { data: profile } = useProfile(session?.user.id);
-    const {data: studentProfile } = useProfile(params.studentId);
+    const currentUserId = session?.user.id ?? null;
+    const { data: profile } = useProfile(currentUserId);
+    const { data: studentProfile } = useProfile(requestedStudentId);
+    const expertId = profile?.id ?? null;
+    const studentId = studentProfile?.id ?? null;
+
+    // A route parameter or a cached profile is not evidence of the active account.
+    const chatReady = isExpertConversationReady(
+        currentUserId, expertId, studentId, requestedStudentId
+    );
+    const chatKey = chatReady ? `${expertId}:${studentId}` : null;
+    const activeChatRef = useRef(chatKey);
+    activeChatRef.current = chatKey;
 
     const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
     const [newMessage, setNewMessage] = useState('');
     const [loading, setLoading] = useState(false);
     const flatListRef = useRef<FlatList>(null);
+    const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const sendInFlightRef = useRef(false);
 
+    // Immediately mask the old conversation during sign-out or account switches.
+    const visibleMessages = chatKey !== null && displayedChatKey === chatKey ? messages : [];
+    const visibleStudentProfile = chatKey ? studentProfile : null;
 
-    useEffect(() => {
-        loadMessages();
-        const refreshInterval = setInterval(() => {
-            loadMessages();
-        }, 30000); // Refresh every 30 seconds
-        return () => clearInterval(refreshInterval);
+    const scrollToLatest = useCallback((animated: boolean) => {
+        if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+        scrollTimeoutRef.current = setTimeout(() => {
+            scrollTimeoutRef.current = null;
+            flatListRef.current?.scrollToEnd({ animated });
+        }, 100);
     }, []);
 
-    // Set up real-time subscription for chat messages
     useEffect(() => {
-        if (!profile || !studentProfile) return;
+        setMessages([]);
+        setDisplayedChatKey(null);
+        setNewMessage('');
+        setLoading(Boolean(chatKey));
+    }, [chatKey]);
+
+    // Load as soon as BOTH profiles resolve. Only poll and subscribe while
+    // this chat is focused, and discard responses from the previous account.
+    useFocusEffect(useCallback(() => {
+        if (!chatKey || !expertId || !studentId) return;
+
+        let active = true;
+        let requestNumber = 0;
+        let initialLoad = true;
+        const stillActive = () => active && activeChatRef.current === chatKey;
+
+        const loadMessages = async () => {
+            const request = ++requestNumber;
+            try {
+                const { data, error } = await supabase
+                    .from('messages')
+                    .select('*')
+                    .or(`and(sender_id.eq.${expertId},receiver_id.eq.${studentId}),and(sender_id.eq.${studentId},receiver_id.eq.${expertId})`)
+                    .order('created_at', { ascending: true });
+
+                if (!stillActive() || request !== requestNumber) return;
+                if (error) {
+                    console.warn('Expert chat history could not be loaded');
+                    return;
+                }
+
+                const conversation = (data ?? []).filter((message: ChatMessage) =>
+                    isConversationMessage(message, expertId, studentId));
+                setMessages(conversation);
+                setDisplayedChatKey(chatKey);
+                scrollToLatest(false);
+            } catch {
+                if (stillActive()) console.warn('Expert chat history unavailable');
+            } finally {
+                if (stillActive() && request === requestNumber && initialLoad) {
+                    initialLoad = false;
+                    setLoading(false);
+                }
+            }
+        };
+
+        const onMessageInserted = (payload: { new: Record<string, unknown> }) => {
+            if (!stillActive()) return;
+            const incoming = payload.new as unknown as ChatMessage;
+            // Realtime filters match one column; verify BOTH participants
+            // before putting any payload in this conversation.
+            if (!isConversationMessage(incoming, expertId, studentId)) return;
+
+            setMessages(previous => previous.some(item => item.id === incoming.id)
+                ? previous : [...previous, incoming]);
+            setDisplayedChatKey(chatKey);
+
+            if (incoming.sender_id === studentId) {
+                void sendLocalNotification(
+                    'New message', 'You have a new message',
+                    { type: 'expert_chat', senderId: studentId }
+                ).catch(() => console.warn('Local notification unavailable'));
+            }
+            scrollToLatest(true);
+        };
 
         const channel = supabase
-            .channel(`expert_chat_${profile.id}_${studentProfile.id}`)
-            .on(
-                'postgres_changes',
-                {
-                    event: 'INSERT',
-                    schema: 'public',
-                    table: 'messages',
-                    filter: `or(and(sender_id.eq.${profile.id},receiver_id.eq.${studentProfile?.id}),and(sender_id.eq.${studentProfile?.id},receiver_id.eq.${profile.id}))`,
-                },
-                (payload) => {
-                    console.log('New message received');
-                    const newMessage = payload.new as ChatMessage;
-
-                    // Prevent duplicate messages
-                    setMessages(prev => {
-                        const exists = prev.some(msg => msg.id === newMessage.id);
-                        if (exists) return prev;
-                        return [...prev, newMessage];
-                    });
-
-                    // Send notification if message is from student
-                    if (newMessage.sender_id === studentProfile?.id) {
-                        sendLocalNotification(
-                            'New message',
-                            'You have a new message',
-                            { type: 'expert_chat', senderId: newMessage.sender_id }
-                        ).catch(err => console.error('Notification error:', err));
-                    }
-
-                    // Auto-scroll to bottom when new message arrives
-                    setTimeout(() => {
-                        flatListRef.current?.scrollToEnd({ animated: true });
-                    }, 100);
-                }
-            )
+            .channel(`expert_chat_${expertId}_${studentId}`)
+            .on('postgres_changes', {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'messages',
+                filter: `receiver_id=eq.${expertId}`,
+            }, onMessageInserted)
+            .on('postgres_changes', {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'messages',
+                filter: `sender_id=eq.${expertId}`,
+            }, onMessageInserted)
             .subscribe();
 
+        void loadMessages();
+        const refreshInterval = setInterval(() => { void loadMessages(); }, 30000);
         return () => {
-            supabase.removeChannel(channel);
+            active = false;
+            clearInterval(refreshInterval);
+            if (scrollTimeoutRef.current) {
+                clearTimeout(scrollTimeoutRef.current);
+                scrollTimeoutRef.current = null;
+            }
+            void supabase.removeChannel(channel);
         };
-    }, [profile, studentProfile]);
-
-
-    const loadMessages = async () => {
-        setLoading(true);
-        try {
-            const expertId = profile?.id;
-            const studentId = studentProfile?.id;
-
-            if (!profile || !studentProfile) {
-                setMessages([]);
-                return;
-            }
-
-            // Fetch messages between expert and student from Supabase
-            const { data: messages, error } = await supabase
-                .from('messages')
-                .select('*')
-                .or(`and(sender_id.eq.${expertId},receiver_id.eq.${studentId}),and(sender_id.eq.${studentId},receiver_id.eq.${expertId})`)
-                .order('created_at', { ascending: true });
-
-            if (error) {
-                console.error('Error loading messages:', error);
-                setMessages([]);
-                return;
-            }
-
-            if (messages) {
-                setMessages(prev => {
-                    // Only update if messages have changed
-                    if (JSON.stringify(prev) !== JSON.stringify(messages)) {
-                        // Auto-scroll to bottom after loading new messages
-                        setTimeout(() => {
-                            flatListRef.current?.scrollToEnd({ animated: false });
-                        }, 100);
-                        return messages;
-                    }
-                    return prev;
-                });
-            } else {
-                setMessages([]);
-            }
-        } catch (error) {
-            console.error('Error loading messages:', error);
-            setMessages([]);
-        } finally {
-            setLoading(false);
-        }
-    };
+    }, [chatKey, expertId, studentId, scrollToLatest]));
 
     const sendMessage = async () => {
-        if (newMessage.trim() === '') {
+        const text = newMessage.trim();
+        if (!text) {
             Alert.alert('Error', 'Please enter a message');
             return;
         }
-
-        if (!profile || !studentProfile) {
+        if (!chatKey || !expertId || !studentId || !profile || !chatReady) {
             Alert.alert('Error', 'Missing expert or student information');
-            console.error('Missing params:', params);
             return;
         }
-
-
-        const messageData = {
-            sender_id: profile.id,
-            receiver_id: studentProfile?.id,
-            sender_name: profile.name || 'Expert',
-            sender_type: 'EXPERT' as const,
-            message: newMessage.trim(),
-            created_at: new Date(),
-        };
+        if (sendInFlightRef.current) return;
+        sendInFlightRef.current = true;
 
         try {
+            // Revalidate the signed-in owner immediately before creating a
+            // private message. Database RLS still provides final authorization.
+            const { data: authenticated, error: identityError } = await supabase.auth.getUser();
+            if (identityError || authenticated.user?.id !== expertId ||
+                activeChatRef.current !== chatKey) {
+                Alert.alert('Sign in required', 'Please sign in again before sending.');
+                return;
+            }
+
+            const messageData = {
+                sender_id: expertId,
+                receiver_id: studentId,
+                sender_name: profile.name || 'Expert',
+                sender_type: 'EXPERT' as const,
+                message: text,
+                created_at: new Date().toISOString(),
+            };
+
             const { data, error } = await supabase
                 .from('messages')
                 .insert([messageData])
                 .select()
                 .maybeSingle();
 
-            if (error) {
-                console.error('Error sending message:', error);
-                Alert.alert('Error', 'Failed to send message. Please try again.');
+            if (error || !data) {
+                if (activeChatRef.current === chatKey) {
+                    Alert.alert('Error', 'Failed to send message. Please try again.');
+                }
                 return;
             }
+            if (activeChatRef.current !== chatKey) return;
 
-            // Add to local state for immediate UI update
-            if (data) {
-                setMessages(prev => [...prev, data]);
-                // Auto-scroll to bottom when expert sends message
-                setTimeout(() => {
-                    flatListRef.current?.scrollToEnd({ animated: true });
-                }, 100);
+            setMessages(previous => previous.some(item => item.id === data.id)
+                ? previous : [...previous, data]);
+            setDisplayedChatKey(chatKey);
+            scrollToLatest(true);
 
-                // Send background push notification
-                notifyNewMessage(
-                    studentProfile.id,
-                    profile.id,
-                    data.id
-                ).catch(err => console.error('Background notification failed:', err));
+            // Push is best-effort; the message was already persisted.
+            void notifyNewMessage(studentId, expertId, data.id)
+                .catch(() => console.warn('Message push notification unavailable'));
+            setNewMessage(current => current === text ? '' : current);
+        } catch {
+            if (activeChatRef.current === chatKey) {
+                Alert.alert('Error', 'Failed to send message. Please try again.');
             }
-
-            setNewMessage('');
-        } catch (error: any) {
-            console.error('Error sending message:', error);
-            const errorMessage = error?.message || error?.details || error?.error_description || 'Unknown error occurred';
-            Alert.alert('Error', `Failed to send message: ${errorMessage}`);
+        } finally {
+            sendInFlightRef.current = false;
         }
     };
 
@@ -231,7 +256,7 @@ export default function ExpertChatPage() {
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>💬 Chat</Text>
                 <Text style={styles.headerSubtitle}>
-                    {studentProfile?.name} ({studentProfile?.registration_number})
+                    {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
                 </Text>
             </View>
 
@@ -240,41 +265,41 @@ export default function ExpertChatPage() {
                 <Text style={styles.studentInfoTitle}>Student Information</Text>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Name:</Text>
-                    <Text style={styles.infoValue}>{studentProfile?.name}</Text>
+                    <Text style={styles.infoValue}>{visibleStudentProfile?.name}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Registration:</Text>
-                    <Text style={styles.infoValue}>{studentProfile?.registration_number}</Text>
+                    <Text style={styles.infoValue}>{visibleStudentProfile?.registration_number}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Course:</Text>
-                    <Text style={styles.infoValue}>{studentProfile?.course}</Text>
+                    <Text style={styles.infoValue}>{visibleStudentProfile?.course}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Email:</Text>
-                    <Text style={styles.infoValue}>{studentProfile?.email}</Text>
+                    <Text style={styles.infoValue}>{visibleStudentProfile?.email}</Text>
                 </View>
             </View>
 
             {/* Messages Area */}
             <View style={styles.messagesArea}>
-                {loading ? (
+                {(loading || (chatKey !== null && displayedChatKey !== chatKey)) ? (
                     <View style={styles.loadingContainer}>
                         <Text style={styles.loadingText}>Loading messages...</Text>
                     </View>
-                ) : messages.length === 0 ? (
+                ) : visibleMessages.length === 0 ? (
                     <View style={styles.emptyContainer}>
                         <Text style={styles.emptyIcon}>💬</Text>
                         <Text style={styles.emptyTitle}>Start Conversation</Text>
                         <Text style={styles.emptyText}>
-                            No messages yet with {studentProfile?.name}.
+                            No messages yet with {visibleStudentProfile?.name}.
                             Send the first message to start the conversation!
                         </Text>
                     </View>
                 ) : (
                     <FlatList
                         ref={flatListRef}
-                        data={messages}
+                        data={visibleMessages}
                         renderItem={renderMessageItem}
                         keyExtractor={(item) => item.id}
                         showsVerticalScrollIndicator={false}
@@ -306,7 +331,7 @@ export default function ExpertChatPage() {
             {/* Message Count */}
             <View style={styles.footer}>
                 <Text style={styles.footerText}>
-                    {messages.length} message{messages.length !== 1 ? 's' : ''} • Chat with {studentProfile?.name}
+                    {visibleMessages.length} message{visibleMessages.length !== 1 ? 's' : ''} • Chat with {visibleStudentProfile?.name}
                 </Text>
             </View>
         </KeyboardAvoidingView>
