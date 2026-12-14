@@ -1,16 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, TouchableOpacity, Text, Modal, TextInput, Alert, FlatList, Image, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import * as FileSystem from 'expo-file-system';
 import { pickMediaFromGallery } from '@/lib/utils';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CommunityPost, PostComment } from '@/types/Community';
+import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath } from '@/lib/communitySafety';
 
 const profilePics = [
   require('@/assets/images/profile/pic1.png'),
@@ -31,14 +31,32 @@ const profilePics = [
 export default function BuddyConnect() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const params = useLocalSearchParams();
   const { session } = useAuth();
   const { data: profile } = useProfile(session?.user.id);
+  const viewerId = session?.user?.id ?? null;
+  const accountRef = useRef(viewerId);
+  accountRef.current = viewerId;
+  const selectedPostRef = useRef<string | null>(null);
+  const commentsRequest = useRef(0);
+  const postingLock = useRef(false);
+  const commentingLock = useRef(false);
+  const deletingPosts = useRef(new Set<string>());
+  const studentRegNo = profile?.id === viewerId && Number.isSafeInteger(profile.registration_number) &&
+    profile.registration_number > 0 ? String(profile.registration_number) : '';
+
+  const verifiedViewer = async (id: string): Promise<boolean> => {
+    if (accountRef.current !== id) return false;
+    try {
+      const { data, error } = await supabase.auth.getUser();
+      return !error && accountRef.current === id && isMatchingCommunityAccount(id, data.user?.id);
+    } catch {
+      return false;
+    }
+  };
   const [modalVisible, setModalVisible] = useState(false);
   const [postText, setPostText] = useState('');
   const [selectedMedia, setSelectedMedia] = useState<{ uri: string; type: 'image' | 'video' } | null>(null);
   const [isPosting, setIsPosting] = useState(false);
-  const [studentRegNo, setStudentRegNo] = useState('');
   const [commentsModalVisible, setCommentsModalVisible] = useState(false);
 
 // ... inside BuddyConnect component
@@ -46,416 +64,279 @@ export default function BuddyConnect() {
   const [comments, setComments] = useState<PostComment[]>([]);
   const [newComment, setNewComment] = useState('');
 
-  // 1. React Query for fetching posts - Optimized with single enrichment query
-  const { data: posts = [], isLoading: loadingPosts } = useQuery({
-    queryKey: ['community_posts'],
+  const { data: posts = [], isLoading: loadingPosts } = useQuery<CommunityPost[]>({
+    queryKey: ['community_posts', viewerId],
+    enabled: Boolean(viewerId),
     queryFn: async () => {
-      // Use the SECURE VIEW to avoid N+1 and PII leakage
-      const { data, error } = await supabase
-        .from('community_feed')
-        .select('*')
-        .order('created_at', { ascending: false });
-
+      const id = viewerId;
+      if (!id || !await verifiedViewer(id)) throw new Error('Community login required');
+      const { data, error } = await supabase.from('community_feed')
+        .select('*').order('created_at', { ascending: false });
+      let rows: CommunityPost[];
       if (error) {
-        // Fallback to table if view doesn't exist yet (migration not applied)
-        const { data: postsData, error: postsError } = await supabase
-          .from('community_post')
-          .select('*, profiles(name, username, profile_picture_index)')
+        const { data: legacy, error: fallbackError } = await supabase.from('community_post')
+          .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(name, username, profile_picture_index, type)')
           .order('created_at', { ascending: false });
-
-        if (postsError) throw postsError;
-
-        return (postsData || []).map(post => ({
-          ...post,
-          author_name: post.profiles?.name || post.profiles?.username || 'User',
-          author_profile_pic: post.profiles?.profile_picture_index || 0,
-          author_id: post.profile_id || post.user_id // fallback
+        if (fallbackError) throw new Error('Feed unavailable');
+        rows = (legacy ?? []).map(p => ({
+          id: p.id, author_id: p.profile_id || p.user_id,
+          author_name: p.profiles?.name || p.profiles?.username || 'User',
+          author_username: p.profiles?.username || p.profiles?.name || 'User',
+          author_profile_pic: p.profiles?.profile_picture_index || 0,
+          author_type: p.profiles?.type || 'STUDENT',
+          content: p.content, media_url: p.media_url, media_type: p.media_type, created_at: p.created_at,
         }));
+      } else {
+        rows = (data ?? []) as CommunityPost[];
       }
-
-      return data || [];
+      if (!await verifiedViewer(id)) throw new Error('Community account changed');
+      return rows;
     },
-    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
+    staleTime: 1000 * 60 * 5,
   });
 
   useEffect(() => {
-    const loadStudentRegNo = async () => {
-      try {
-        // First try to get from profile
-        if (profile?.registration_number) {
-          setStudentRegNo(String(profile.registration_number));
-          await AsyncStorage.setItem('currentStudentReg', String(profile.registration_number));
-          return;
-        }
-
-        // If not in profile, try params
-        let regNo = params.registration as string;
-        
-        // If not in params, try AsyncStorage
-        if (!regNo) {
-          regNo = await AsyncStorage.getItem('currentStudentReg') || '';
-        }
-        
-        // If we have a registration number, save it for future use
-        if (regNo) {
-          setStudentRegNo(regNo);
-          await AsyncStorage.setItem('currentStudentReg', regNo);
-        }
-      } catch (error) {
-        console.error('Error loading student registration:', error);
-      }
-    };
-
-    loadStudentRegNo();
-  }, [params.registration, profile]);
+    // Avoid keeping another signed-in user's drafts and comments.
+    commentsRequest.current++;
+    selectedPostRef.current = null;
+    setModalVisible(false);
+    setCommentsModalVisible(false);
+    setSelectedPostForComments(null);
+    setComments([]);
+    setNewComment('');
+    setPostText('');
+    setSelectedMedia(null);
+  }, [viewerId]);
 
   useEffect(() => {
-    // Set up real-time subscription for community posts
-    const channel = supabase
-      .channel('community_posts_all')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'community_post',
-        },
+    if (!viewerId) return;
+    const id = viewerId;
+    const channel = supabase.channel('community_posts_' + id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
         () => {
-          // Invalidate cache on change
-          queryClient.invalidateQueries({ queryKey: ['community_posts'] });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [queryClient]);
+          if (accountRef.current === id) {
+            void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
+          }
+        }).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [viewerId, queryClient]);
 
   const pickMedia = async () => {
+    const id = viewerId;
+    if (!id) return;
     try {
-      const result = await pickMediaFromGallery();
-      if (result) {
-        setSelectedMedia(result);
-      }
-    } catch (error) {
-      console.error('Error picking media:', error);
-      Alert.alert('Error', 'Failed to select media. Please try again.');
+      const media = await pickMediaFromGallery();
+      if (media && await verifiedViewer(id)) setSelectedMedia(media);
+    } catch {
+      if (accountRef.current === id) Alert.alert('Error', 'Could not select media.');
     }
   };
 
-
-
-  const uploadMediaToSupabase = async (uri: string, type: 'image' | 'video') => {
-    try {
-      console.log('Starting media upload');
-
-      // Validate URI
-      if (!uri || !uri.startsWith('file://')) {
-        throw new Error('Invalid file URI provided');
-      }
-
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${type === 'image' ? 'jpg' : 'mp4'}`;
-      // Use user-specific path for security
-      const filePath = `community/${session?.user?.id}/${fileName}`;
-
-      console.log('Generated file path:', filePath);
-
-      // Check if file exists
-      const fileInfo = await FileSystem.getInfoAsync(uri);
-      if (!fileInfo.exists) {
-        throw new Error('File does not exist at the provided URI');
-      }
-
-      console.log('File check passed');
-
-      // Efficiently get blob from local URI without Base64 overhead
-      const response = await fetch(uri);
-      const blob = await response.blob();
-
-      // Upload to Supabase storage
-      const { data, error } = await supabase.storage
-        .from('media')
-        .upload(filePath, blob, {
-          contentType: type === 'image' ? 'image/jpeg' : 'video/mp4',
-          upsert: false,
-        });
-
-      if (error) {
-        console.error('Supabase upload error:', error);
-        throw new Error(`Supabase upload failed: ${error.message}`);
-      }
-
-      console.log('Upload successful');
-
-      // Get public URL
-      const { data: urlData } = supabase.storage
-        .from('media')
-        .getPublicUrl(filePath);
-
-      if (!urlData?.publicUrl) {
-        throw new Error('Failed to get public URL for uploaded media');
-      }
-
-      console.log('Public URL generated');
-      return urlData.publicUrl;
-    } catch (error) {
-      console.error('Error uploading media:', error);
-      throw new Error(`Failed to upload media: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
+  const uploadMediaToSupabase = async (
+    uri: string, type: 'image' | 'video', owner: string,
+  ): Promise<string> => {
+    if (!uri.startsWith('file://') || !await verifiedViewer(owner)) throw new Error('Invalid media');
+    const info = await FileSystem.getInfoAsync(uri);
+    if (!info.exists) throw new Error('Media not found');
+    const name = String(Date.now()) + '_' + Math.random().toString(36).substring(7) +
+      (type === 'image' ? '.jpg' : '.mp4');
+    const path = 'community/' + owner + '/' + name;
+    const response = await fetch(uri);
+    const data = await response.blob();
+    if (!await verifiedViewer(owner)) throw new Error('Account changed');
+    const { error } = await supabase.storage.from('media').upload(path, data, {
+      contentType: type === 'image' ? 'image/jpeg' : 'video/mp4', upsert: false,
+    });
+    if (error) throw new Error('Media upload failed');
+    const { data: url } = supabase.storage.from('media').getPublicUrl(path);
+    if (!url?.publicUrl) throw new Error('Media URL unavailable');
+    return url.publicUrl;
   };
 
   const createPost = async () => {
-    if (!postText.trim() && !selectedMedia) {
-      Alert.alert('Error', 'Please add some text or media to your post.');
+    if (postingLock.current) return;
+    const owner = viewerId;
+    const draft = postText.trim();
+    const media = selectedMedia;
+    if (!owner || profile?.id !== owner || !studentRegNo) {
+      Alert.alert('Account required', 'Please sign in again before creating a post.');
       return;
     }
-
+    if (!isValidCommunityPostText(draft, Boolean(media))) {
+      Alert.alert('Invalid post', 'Add text or media, up to 5000 characters.');
+      return;
+    }
+    postingLock.current = true;
     setIsPosting(true);
     try {
-      console.log('Starting post creation...');
-
-      // Check authentication first
-      if (!session?.user?.id) {
-        Alert.alert('Error', 'User not authenticated. Please log in again.');
-        return;
+      if (!await verifiedViewer(owner)) throw new Error('Account changed');
+      const mediaUrl = media ? await uploadMediaToSupabase(media.uri, media.type, owner) : null;
+      if (!await verifiedViewer(owner)) throw new Error('Account changed');
+      const { data, error } = await supabase.from('community_post').insert([{
+        profile_id: owner, user_id: studentRegNo,
+        content: draft, media_url: mediaUrl, media_type: media?.type || null,
+        created_at: new Date().toISOString(),
+      }]).select('id, profile_id').maybeSingle();
+      if (error || !isConfirmedCommunityPostInsert(data, owner)) {
+        throw new Error('Post save not confirmed');
       }
-
-      // Get current user ID (student registration number)
-      let userId = studentRegNo;
-      
-      // If studentRegNo is not set, try to get from profile
-      if (!userId && profile?.registration_number) {
-        userId = String(profile.registration_number);
-        setStudentRegNo(String(profile.registration_number));
-      }
-
-      console.log('User ID resolved');
-
-      if (!userId) {
-        Alert.alert('Error', 'Unable to identify user. Please log in again.');
-        return;
-      }
-
-      let mediaUrl = null;
-
-      // Upload media if selected
-      if (selectedMedia) {
-        console.log('Uploading media...');
-        try {
-          mediaUrl = await uploadMediaToSupabase(selectedMedia.uri, selectedMedia.type);
-          console.log('Media uploaded successfully');
-        } catch (mediaError) {
-          console.error('Media upload failed:', mediaError);
-          Alert.alert('Error', `Failed to upload media: ${mediaError instanceof Error ? mediaError.message : 'Unknown error'}`);
-          return;
-        }
-      }
-
-      // Insert post into community_post table
-      console.log('Inserting post into database...');
-      const { data, error } = await supabase
-        .from('community_post')
-        .insert([
-          {
-            profile_id: session.user.id,
-            user_id: userId, // Keep for backward compatibility until dropped
-            content: postText.trim(),
-            media_url: mediaUrl,
-            media_type: selectedMedia?.type || null,
-            created_at: new Date().toISOString(),
-          },
-        ])
-        .select();
-
-      if (error) {
-        console.error('Database insert error:', error);
-        throw error;
-      }
-
-      console.log('Post created successfully');
-
-      // Success
+      if (accountRef.current !== owner) return;
       Alert.alert('Success', 'Post created successfully!');
       setModalVisible(false);
       setPostText('');
       setSelectedMedia(null);
-
-      // Refresh posts via invalidation
-      queryClient.invalidateQueries({ queryKey: ['community_posts'] });
-
-    } catch (error) {
-      console.error('Error creating post:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      Alert.alert('Error', `Failed to create post: ${errorMessage}`);
+      void queryClient.invalidateQueries({ queryKey: ['community_posts', owner] });
+    } catch {
+      if (accountRef.current === owner) {
+        Alert.alert('Post not confirmed', 'Could not confirm the post was saved. Your draft is still available.');
+      }
     } finally {
-      setIsPosting(false);
+      postingLock.current = false;
+      if (accountRef.current === owner) setIsPosting(false);
     }
   };
 
-  const fetchPosts = async () => {
-    // Replaced by useQuery
-  };
+
 
   const fetchComments = async (postId: string) => {
+    const owner = viewerId;
+    const request = ++commentsRequest.current;
+    setComments([]);
+    if (!owner || selectedPostRef.current !== postId) return;
     try {
-      // Use the SECURE VIEW for comments
-      const { data: commentsData, error } = await supabase
-        .from('community_comments')
-        .select('*')
-        .eq('post_id', postId)
-        .order('created_at', { ascending: true });
-
+      if (!await verifiedViewer(owner)) return;
+      const { data, error } = await supabase.from('community_comments')
+        .select('*').eq('post_id', postId).order('created_at', { ascending: true });
+      let next: PostComment[];
       if (error) {
-        // Fallback
-        const { data: fbData, error: fbError } = await supabase
-          .from('post_comment')
-          .select('*, profiles(name, username, profile_picture_index, type)')
-          .eq('post_id', postId)
-          .order('created_at', { ascending: true });
-
-        if (fbError) throw fbError;
-
-        setComments((fbData || []).map(c => ({
-          ...c,
+        const { data: fallback, error: fbError } = await supabase.from('post_comment')
+          .select('id, post_id, profile_id, content, created_at, profiles(name, username, profile_picture_index, type)')
+          .eq('post_id', postId).order('created_at', { ascending: true });
+        if (fbError) throw new Error('Comments unavailable');
+        next = (fallback ?? []).map(c => ({
+          id: c.id, post_id: c.post_id, author_id: c.profile_id,
           author_name: c.profiles?.name || c.profiles?.username || 'User',
+          author_username: c.profiles?.username || c.profiles?.name || 'User',
           author_profile_pic: c.profiles?.profile_picture_index || 0,
           author_type: c.profiles?.type || 'STUDENT',
+          content: c.content, created_at: c.created_at,
           isExpert: c.profiles?.type === 'EXPERT',
-          author_id: c.profile_id || c.user_id
-        })));
-        return;
+        }));
+      } else {
+        next = (data ?? []).map(c => ({ ...c, isExpert: c.author_type === 'EXPERT' }));
       }
-
-      setComments((commentsData || []).map(c => ({
-        ...c,
-        isExpert: c.author_type === 'EXPERT'
-      })));
-    } catch (error) {
-      console.error('Error fetching comments:', error);
+      if (accountRef.current !== owner || commentsRequest.current !== request ||
+          selectedPostRef.current !== postId || !await verifiedViewer(owner)) return;
+      setComments(next);
+    } catch {
+      if (accountRef.current === owner && commentsRequest.current === request) {
+        Alert.alert('Comments unavailable', 'Please try again.');
+      }
     }
   };
 
   const addComment = async () => {
-    if (!newComment.trim() || !selectedPostForComments) return;
-
-    try {
-      if (!session?.user?.id) {
-        Alert.alert('Error', 'User not authenticated');
-        return;
-      }
-
-      const { error } = await supabase
-        .from('post_comment')
-        .insert([
-          {
-            post_id: selectedPostForComments.id,
-            profile_id: session.user.id,
-            user_id: studentRegNo, // Keep for fallback
-            content: newComment.trim(),
-            created_at: new Date().toISOString(),
-          },
-        ]);
-
-      if (error) throw error;
-
-      await fetchComments(selectedPostForComments.id);
-      setNewComment('');
-      queryClient.invalidateQueries({ queryKey: ['community_posts'] });
-    } catch (error) {
-      console.error('Error adding comment:', error);
-      Alert.alert('Error', 'Failed to add comment');
-    }
-  };
-
-
-
-  const deletePost = async (post: CommunityPost) => {
-    // Check if the current user is the author of the post (using UUID)
-    if (post.author_id !== session?.user?.id) {
-      Alert.alert('Error', 'You can only delete your own posts');
+    if (commentingLock.current) return;
+    const owner = viewerId;
+    const postId = selectedPostRef.current;
+    const draft = newComment;
+    if (!owner || !postId || !studentRegNo || profile?.id !== owner) {
+      Alert.alert('Account required', 'Please sign in again before commenting.');
       return;
     }
-
-    console.log('Delete authorized: User is the post author, proceeding with deletion');
-
-    // Show confirmation alert
-    Alert.alert(
-      'Delete Post',
-      'Are you sure you want to delete this post? This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              // First, delete all comments associated with this post
-              const { error: commentsError } = await supabase
-                .from('post_comment')
-                .delete()
-                .eq('post_id', post.id);
-
-              if (commentsError) {
-                console.error('Error deleting comments:', commentsError);
-                // Continue with post deletion even if comments deletion fails
-              }
-
-              // Delete media file from storage if it exists
-              if (post.media_url) {
-                try {
-                  // Extract file path from the public URL
-                  const urlParts = post.media_url.split('/storage/v1/object/public/media/');
-                  if (urlParts.length > 1) {
-                    const filePath = urlParts[1];
-                    const { error: storageError } = await supabase.storage
-                      .from('media')
-                      .remove([filePath]);
-
-                    if (storageError) {
-                      console.error('Error deleting media file:', storageError);
-                      // Continue with post deletion even if media deletion fails
-                    }
-                  }
-                } catch (storageError) {
-                  console.error('Error deleting media file:', storageError);
-                  // Continue with post deletion even if media deletion fails
-                }
-              }
-
-              // Delete the post from Supabase community_post table
-              console.log('Deleting post , post ID:', post.id);
-              const { error } = await supabase
-                .from('community_post')
-                .delete()
-                .eq('id', post.id);
-
-              if (error) {
-                console.error('Error deleting post:', error);
-                Alert.alert('Error', 'Failed to delete post from database');
-                return;
-              }
-
-              console.log('Successfully deleted post');
-
-              // Refresh posts list via invalidation
-              queryClient.invalidateQueries({ queryKey: ['community_posts'] });
-              console.log('Posts invalidated, UI will update');
-              Alert.alert('Success', 'Post deleted associated data removed');
-            } catch (error) {
-              console.error('Error deleting post:', error);
-              Alert.alert('Error', 'Failed to delete post');
-            }
-          }
-        },
-      ]
-    );
+    if (!isValidCommunityText(draft, 2000)) return;
+    commentingLock.current = true;
+    try {
+      if (!await verifiedViewer(owner)) throw new Error('Account changed');
+      const { data, error } = await supabase.from('post_comment').insert([{
+        post_id: postId, profile_id: owner, user_id: studentRegNo,
+        content: draft.trim(), created_at: new Date().toISOString(),
+      }]).select('id, profile_id, post_id').maybeSingle();
+      if (error || !isConfirmedCommunityCommentInsert(data, owner, postId)) {
+        throw new Error('Comment save not confirmed');
+      }
+      if (accountRef.current !== owner || selectedPostRef.current !== postId) return;
+      setNewComment(current => current === draft ? '' : current);
+      void fetchComments(postId);
+      void queryClient.invalidateQueries({ queryKey: ['community_posts', owner] });
+    } catch {
+      if (accountRef.current === owner) {
+        Alert.alert('Comment not confirmed', 'Your draft is still available. Please try again.');
+      }
+    } finally {
+      commentingLock.current = false;
+    }
   };
 
-  const openComments = async (post: CommunityPost) => {
+  const deletePost = async (post: CommunityPost) => {
+    const owner = viewerId;
+    if (!isOwnedCommunityPost(post, owner)) {
+      Alert.alert('Not permitted', 'You can only delete your own posts.');
+      return;
+    }
+    Alert.alert('Delete Post', 'Are you sure you want to delete this post?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        if (!owner || deletingPosts.current.has(post.id)) return;
+        deletingPosts.current.add(post.id);
+        try {
+          if (!await verifiedViewer(owner)) throw new Error('Account changed');
+          // Delete an authenticated, owner-scoped post before media cleanup.
+          // Server-side FK cascade and RLS must handle its associated comments.
+          const { data, error } = await supabase.from('community_post')
+            .delete().eq('id', post.id).eq('profile_id', owner)
+            .select('id').maybeSingle();
+          if (error || !isConfirmedCommunityPostDelete(data, post.id)) {
+            throw new Error('Delete not confirmed');
+          }
+          let mediaCleaned = true;
+          if (post.media_url) {
+            const mediaPath = getOwnedCommunityMediaPath(post.media_url, owner);
+            if (!mediaPath) {
+              mediaCleaned = false;
+            } else {
+              try {
+                const { error: cleanupError } = await supabase.storage.from('media').remove([mediaPath]);
+                if (cleanupError) mediaCleaned = false;
+              } catch {
+                mediaCleaned = false;
+              }
+            }
+          }
+          if (accountRef.current === owner) {
+            void queryClient.invalidateQueries({ queryKey: ['community_posts', owner] });
+            Alert.alert('Post deleted', mediaCleaned
+              ? 'Your post was deleted.'
+              : 'Post deleted, but media cleanup could not be confirmed.');
+          }
+        } catch {
+          if (accountRef.current === owner) {
+            Alert.alert('Delete failed', 'Could not confirm that the post was deleted.');
+          }
+        } finally {
+          deletingPosts.current.delete(post.id);
+        }
+      }},
+    ]);
+  };
+
+  const openComments = (post: CommunityPost) => {
+    selectedPostRef.current = post.id;
+    commentsRequest.current++;
+    setComments([]);
+    setNewComment('');
     setSelectedPostForComments(post);
     setCommentsModalVisible(true);
-    await fetchComments(post.id);
+    void fetchComments(post.id);
+  };
+
+  const closeComments = () => {
+    commentsRequest.current++;
+    selectedPostRef.current = null;
+    setCommentsModalVisible(false);
+    setSelectedPostForComments(null);
+    setComments([]);
+    setNewComment('');
   };
 
   const formatRelativeTime = (dateString: string) => {
@@ -719,6 +600,8 @@ export default function BuddyConnect() {
               multiline
               value={postText}
               onChangeText={setPostText}
+              maxLength={5000}
+              editable={!isPosting}
             />
             
             {selectedMedia && (
@@ -837,7 +720,7 @@ export default function BuddyConnect() {
         animationType="slide"
         transparent={true}
         visible={commentsModalVisible}
-        onRequestClose={() => setCommentsModalVisible(false)}
+        onRequestClose={closeComments}
       >
         <View style={{
           flex: 1,
@@ -866,7 +749,7 @@ export default function BuddyConnect() {
                 Comments
               </Text>
               <TouchableOpacity
-                onPress={() => setCommentsModalVisible(false)}
+                onPress={closeComments}
                 style={{ padding: 5 }}
               >
                 <Ionicons name="close" size={24} color={Colors.text} />
@@ -1025,6 +908,7 @@ export default function BuddyConnect() {
                 placeholderTextColor={Colors.textSecondary}
                 value={newComment}
                 onChangeText={setNewComment}
+                maxLength={2000}
                 multiline
               />
               <TouchableOpacity

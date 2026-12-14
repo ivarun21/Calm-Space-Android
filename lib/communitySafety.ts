@@ -59,9 +59,8 @@ export function getOwnedCommunityMediaPath(
     const parsed = new URL(publicUrl);
     if (parsed.protocol !== 'https:') return null;
     const marker = '/storage/v1/object/public/media/community/' + userId + '/';
-    const index = parsed.pathname.indexOf(marker);
-    if (index < 0) return null;
-    const basename = parsed.pathname.slice(index + marker.length);
+    if (!parsed.pathname.startsWith(marker)) return null;
+    const basename = parsed.pathname.slice(marker.length);
     if (!/^[A-Za-z0-9_.-]+$/.test(basename) || basename === '.' || basename === '..') return null;
     return 'community/' + userId + '/' + basename;
   } catch {
