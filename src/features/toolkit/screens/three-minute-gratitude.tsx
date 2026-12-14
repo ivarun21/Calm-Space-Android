@@ -3,7 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
-import { toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
+import { toolkitGratitudeKey, unifiedGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
+import { mergeGratitudeEntries, parseGratitudeEntries } from '@/lib/journalEntries';
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -108,9 +109,15 @@ export default function ThreeMinuteGratitude() {
 
     const load = async () => {
       try {
-        const stored = await AsyncStorage.getItem(toolkitGratitudeKey(userId));
+        const [unifiedRaw, toolkitRaw] = await AsyncStorage.multiGet([
+          unifiedGratitudeKey(userId), toolkitGratitudeKey(userId),
+        ]).then((rows) => rows.map(([, v]) => v));
         if (!mounted || activeUserRef.current !== userId) return;
-        const entries = stored !== null ? parseEntries(stored) : [];
+        // One gratitude store: merge journal + old toolkit entries, lose none.
+        const entries = mergeGratitudeEntries(
+          parseGratitudeEntries(unifiedRaw), parseGratitudeEntries(toolkitRaw),
+        );
+        await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(entries));
         setGratitudeEntries(entries);
         prefillTodaysEntry(entries);
         setLoadedUserId(userId);
@@ -142,11 +149,11 @@ export default function ThreeMinuteGratitude() {
     }
     legacyImportOfferedForRef.current = userId;
 
-    const scopedKey = toolkitGratitudeKey(userId);
+    const scopedKey = unifiedGratitudeKey(userId);
     const legacyKey = legacyToolkitGratitudeKey(String(profile.registration_number));
     const offer = async () => {
       try {
-        if (await AsyncStorage.getItem(scopedKey) !== null) return;
+        if (parseGratitudeEntries(await AsyncStorage.getItem(scopedKey)).length > 0) return;
         const legacyValue = await AsyncStorage.getItem(legacyKey);
         if (!legacyValue || !mounted || activeUserRef.current !== userId) return;
         const legacyEntries = parseEntries(legacyValue);
@@ -161,7 +168,7 @@ export default function ThreeMinuteGratitude() {
               void (async () => {
                 try {
                   if (!mounted || activeUserRef.current !== userId) return;
-                  if (await AsyncStorage.getItem(scopedKey) !== null) return;
+                  if (parseGratitudeEntries(await AsyncStorage.getItem(scopedKey)).length > 0) return;
                   const existing = await AsyncStorage.getItem(legacyKey);
                   if (!existing) return;
                   const validated = parseEntries(existing);
@@ -247,7 +254,7 @@ export default function ThreeMinuteGratitude() {
     const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
 
     try {
-      await AsyncStorage.setItem(toolkitGratitudeKey(userId), JSON.stringify(updated));
+      await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));
       if (activeUserRef.current !== userId) return;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);

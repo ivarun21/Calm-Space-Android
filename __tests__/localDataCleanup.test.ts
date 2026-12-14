@@ -24,6 +24,8 @@ describe('localDataCleanup', () => {
     const keys = ['focus_scanner_1', 'journal.v2.user-1.journal_text'];
     expect(accountDeletionExtraKeys('user-1', keys)).toEqual([
       'blocked_users:user-1',
+      'journal.v3.user-1.entries',
+      'gratitude.v2.user-1.entries',
       'adminUser',
       'journal_text',
       'gratitude_entries',

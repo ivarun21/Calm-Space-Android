@@ -1,10 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '@/providers/AuthProvider';
-import { journalStorageKey, journalStorageKeys, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
+import { journalEntriesKey, journalStorageKey, journalStorageKeys, toolkitGratitudeKey, unifiedGratitudeKey, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
+import {
+  journalExportText, mergeGratitudeEntries, migrateLegacyJournalText,
+  parseGratitudeEntries, parseJournalEntries, searchJournalEntries, upsertJournalEntry,
+  type JournalEntry,
+} from '@/lib/journalEntries';
 import { scheduleClipboardClear } from '@/lib/clipboardSafety';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
@@ -13,7 +18,7 @@ import { getLocalDateKey } from '@/lib/moodSafety';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(45, (StatusBar.currentHeight ?? 0) + 20);
 
-type GratitudeEntry = { date: string; items: string[] };
+type GratitudeEntry = { id: string; date: string; items: string[]; timestamp: string };
 
 export default function Journal() {
   useScreenCaptureProtection('journal');
@@ -28,6 +33,9 @@ export default function Journal() {
   const journalWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const gratitudeSaveInFlight = useRef(false);
   const [journalText, setJournalText] = useState('');
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
+  const [selectedDate, setSelectedDate] = useState(getLocalDateKey());
+  const [searchQuery, setSearchQuery] = useState('');
   const [gratitudeModal, setGratitudeModal] = useState(false);
   const [gratitudeInputs, setGratitudeInputs] = useState(['', '', '']);
   const [gratitudeEntries, setGratitudeEntries] = useState<GratitudeEntry[]>([]);
@@ -46,6 +54,9 @@ export default function Journal() {
     setLoadedUserId(null);
     setLoadFailed(false);
     setJournalText('');
+    setJournalEntries([]);
+    setSelectedDate(getLocalDateKey());
+    setSearchQuery('');
     setGratitudeEntries([]);
     setGratitudeInputs(['', '', '']);
     setGratitudeModal(false);
@@ -57,21 +68,7 @@ export default function Journal() {
     const applySaved = (rows: readonly (readonly [string, string | null])[]) => {
       const saved = new Map(rows);
       setJournalText(saved.get(journalStorageKey(userId, 'journal_text')) ?? '');
-      const gratitude = saved.get(journalStorageKey(userId, 'gratitude_entries'));
-      if (gratitude) {
-        try {
-          const parsed: unknown = JSON.parse(gratitude);
-          setGratitudeEntries(Array.isArray(parsed)
-            ? parsed.filter((entry): entry is GratitudeEntry =>
-                !!entry && typeof entry.date === 'string' &&
-                Array.isArray(entry.items) && entry.items.every((item: unknown) => typeof item === 'string'))
-            : []);
-        } catch {
-          setGratitudeEntries([]);
-        }
-      } else {
-        setGratitudeEntries([]);
-      }
+      setGratitudeEntries(parseGratitudeEntries(saved.get(journalStorageKey(userId, 'gratitude_entries'))));
       setIsDarkMode(saved.get(journalStorageKey(userId, 'journal_dark_mode')) === 'true');
       setBackgroundImage(saved.get(journalStorageKey(userId, 'journal_background')) || null);
     };
@@ -82,6 +79,25 @@ export default function Journal() {
         const scoped = await AsyncStorage.multiGet(keys);
         if (!active || activeUserRef.current !== userId) return;
         applySaved(scoped);
+        // Dated entries + one gratitude store: merge old shapes, lose nothing.
+        const [entriesRaw, toolkitGratitudeRaw] = await AsyncStorage.multiGet([
+          journalEntriesKey(userId), toolkitGratitudeKey(userId),
+        ]).then((rows) => rows.map(([, v]) => v));
+        if (!active || activeUserRef.current !== userId) return;
+        const legacyText = new Map(scoped).get(journalStorageKey(userId, 'journal_text'));
+        const entries = migrateLegacyJournalText(parseJournalEntries(entriesRaw), legacyText, getLocalDateKey());
+        setJournalEntries(entries);
+        const todayEntry = entries.find((e) => e.date === getLocalDateKey());
+        if (todayEntry) setJournalText(todayEntry.text);
+        const mergedGratitude = mergeGratitudeEntries(
+          parseGratitudeEntries(new Map(scoped).get(unifiedGratitudeKey(userId))),
+          parseGratitudeEntries(toolkitGratitudeRaw),
+        );
+        setGratitudeEntries(mergedGratitude);
+        await AsyncStorage.multiSet([
+          [journalEntriesKey(userId), JSON.stringify(entries)],
+          [unifiedGratitudeKey(userId), JSON.stringify(mergedGratitude)],
+        ]);
         setLoadedUserId(userId);
 
         if (scoped.some(([, value]) => value !== null)) return;
@@ -140,11 +156,23 @@ export default function Journal() {
   const saveJournalText = (text: string) => {
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
     setJournalText(text);
-    const key = journalStorageKey(userId, 'journal_text');
+    const next = upsertJournalEntry(journalEntries, selectedDate, text);
+    setJournalEntries(next);
+    const entriesKey = journalEntriesKey(userId);
+    const mirrorKey = journalStorageKey(userId, 'journal_text');
+    const isToday = selectedDate === getLocalDateKey();
     journalWriteQueue.current = journalWriteQueue.current
       .catch(() => {})
-      .then(() => AsyncStorage.setItem(key, text))
+      .then(async () => {
+        await AsyncStorage.setItem(entriesKey, JSON.stringify(next));
+        if (isToday) await AsyncStorage.setItem(mirrorKey, text);
+      })
       .catch(() => Alert.alert('Save failed', 'Your journal change could not be saved on this device.'));
+  };
+
+  const openEntry = (entry: JournalEntry) => {
+    setSelectedDate(entry.date);
+    setJournalText(entry.text);
   };
 
   const openGratitudeModal = () => {
@@ -190,9 +218,9 @@ export default function Journal() {
         gratitudeSaveInFlight.current) return;
     gratitudeSaveInFlight.current = true;
     try {
-      const newEntry: GratitudeEntry = { date: today, items: gratitudeInputs.map(item => item.trim()) };
+      const newEntry: GratitudeEntry = { id: `gratitude-${today}`, date: today, items: gratitudeInputs.map(item => item.trim()).filter(Boolean), timestamp: new Date().toISOString() };
       const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
-      await AsyncStorage.setItem(journalStorageKey(userId, 'gratitude_entries'), JSON.stringify(updated));
+      await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));
       if (activeUserRef.current !== userId) return;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);
@@ -209,19 +237,14 @@ export default function Journal() {
   // Export journal as text file
   const exportJournal = async () => {
     try {
-      const currentDate = getLocalDateKey();
-      const gratitudeText = gratitudeEntries.length > 0
-        ? '\n\n--- Gratitude Entries ---\n' +
-          gratitudeEntries.map(entry =>
-            `${entry.date}:\n${entry.items.map(item => `• ${item}`).join('\n')}`
-          ).join('\n\n')
-        : '';
-
-      const content = `My Journal - ${currentDate}\n\n${journalText}${gratitudeText}`;
-
+      const content = journalExportText(journalEntries, gratitudeEntries);
       Alert.alert('Journal Export', 'Choose an option:', [
-        { 
-          text: 'Copy to Clipboard', 
+        {
+          text: 'Share',
+          onPress: async () => { await Share.share({ title: 'My Journal', message: content }); },
+        },
+        {
+          text: 'Copy to Clipboard',
           onPress: async () => {
             await Clipboard.setStringAsync(content);
             scheduleClipboardClear(Clipboard, content);
@@ -451,6 +474,39 @@ export default function Journal() {
       {/* Main Notebook Text Area */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView style={{ flex: 1, padding: 20 }} keyboardShouldPersistTaps="handled">
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search past entries…"
+          placeholderTextColor={isDarkMode || backgroundImage === 'space' ? '#b0bec5' : '#95a5a6'}
+          accessibilityLabel="Search journal entries"
+          maxLength={100}
+          style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, minHeight: 44, color: colors.text, backgroundColor: colors.input, marginBottom: 10 }}
+        />
+        {searchJournalEntries(journalEntries, searchQuery).slice(0, 30).map((entry) => (
+          <TouchableOpacity
+            key={entry.date}
+            onPress={() => openEntry(entry)}
+            accessibilityRole="button"
+            accessibilityLabel={`Open journal entry ${entry.date}`}
+            accessibilityState={{ selected: selectedDate === entry.date }}
+            style={{ borderWidth: 1, borderColor: selectedDate === entry.date ? '#7cb342' : colors.border, borderRadius: 14, padding: 12, marginBottom: 8, backgroundColor: colors.input, minHeight: 44 }}
+          >
+            <Text style={{ color: colors.text, fontWeight: '700' }}>{entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
+            <Text style={{ color: colors.text }} numberOfLines={2}>{entry.text}</Text>
+          </TouchableOpacity>
+        ))}
+        {selectedDate !== getLocalDateKey() && (
+          <TouchableOpacity
+            onPress={() => { setSelectedDate(getLocalDateKey()); setJournalText(journalEntries.find((e) => e.date === getLocalDateKey())?.text ?? ''); }}
+            accessibilityRole="button"
+            accessibilityLabel="Write today's entry"
+            style={{ minHeight: 44, justifyContent: 'center', marginBottom: 4 }}
+          >
+            <Text style={{ color: '#2e7d32', fontWeight: '700' }}>✏️ Write today&apos;s entry ({getLocalDateKey()})</Text>
+          </TouchableOpacity>
+        )}
+        <Text style={{ color: colors.text, fontWeight: '700', marginLeft: 20, marginTop: 6 }}>{selectedDate}</Text>
         <TextInput
           style={{
             flex: 1,

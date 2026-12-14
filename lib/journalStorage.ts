@@ -23,3 +23,11 @@ export const toolkitGratitudeKey = (userId: string): string =>
 /** Previous app versions keyed entries by a registration number. */
 export const legacyToolkitGratitudeKey = (registrationNumber: string): string =>
   'gratitude_entries_' + registrationNumber;
+
+/** Dated journal entries (v3); the v2 blob stays as a read-only backup. */
+export const journalEntriesKey = (userId: string): string =>
+  `journal.v3.${userId}.entries`;
+
+/** One gratitude store for journal + toolkit (the journal-scoped key). */
+export const unifiedGratitudeKey = (userId: string): string =>
+  journalStorageKey(userId, 'gratitude_entries');

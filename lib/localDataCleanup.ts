@@ -27,6 +27,8 @@ export function accountDeletionExtraKeys(
   ];
   return [
     `blocked_users:${userId}`,
+    `journal.v3.${userId}.entries`,
+    `gratitude.v2.${userId}.entries`,
     'adminUser',
     ...legacyJournalKeys,
     ...transientToolkitKeys(allKeys),
