@@ -1,109 +1,107 @@
 import { supabase } from './supabase';
 import { logger } from './logger';
+import { isAccountOwnedStoragePath, isAccountStorageOwner } from './accountStorageSafety';
 
-// Only remove files hosted in this app's own Supabase Storage bucket.
-// Never derive a deletion path from an arbitrary external URL.
-function ownedStoragePath(url: string, bucket: string): string | null {
-  let parsed: URL;
+function ownedStoragePath(url: string, bucket: string, accountId: string): string | null {
+  if (!/^[a-z0-9_-]{1,64}$/i.test(bucket)) return null;
   try {
-    parsed = new URL(url);
+    const parsed = new URL(url);
+    const project = new URL(supabase.supabaseUrl);
+    if (parsed.protocol !== 'https:' || parsed.origin !== project.origin) return null;
+    for (const access of ['public', 'sign']) {
+      const prefix = '/storage/v1/object/' + access + '/' + bucket + '/';
+      if (!parsed.pathname.startsWith(prefix)) continue;
+      const encodedPath = parsed.pathname.slice(prefix.length);
+      // Encoded separators and traversal segments must never become Storage keys.
+      if (/%2f|%5c/i.test(encodedPath)) return null;
+      const path = decodeURIComponent(encodedPath);
+      return isAccountOwnedStoragePath(path, accountId) ? path : null;
+    }
   } catch {
     return null;
-  }
-
-  const projectUrl = new URL(supabase.supabaseUrl);
-  if (parsed.origin !== projectUrl.origin) return null;
-
-  for (const access of ['public', 'sign']) {
-    const prefix = `/storage/v1/object/${access}/${bucket}/`;
-    if (parsed.pathname.startsWith(prefix)) {
-      try {
-        const path = decodeURIComponent(parsed.pathname.slice(prefix.length));
-        if (!path || path.split('/').some(part => !part || part === '.' || part === '..')) return null;
-        return path;
-      } catch {
-        return null;
-      }
-    }
   }
   return null;
 }
 
-/**
- * Service to handle Supabase Storage operations
+async function assertCurrentStorageOwner(userId: string): Promise<void> {
+  if (!userId) throw new Error('Account identity is required for storage cleanup');
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !isAccountStorageOwner(userId, data.user?.id)) {
+    throw new Error('Account changed during storage cleanup');
+  }
+}
+
+/** Client-side account media cleanup. The server must independently apply
+ * Storage RLS; this method cannot make the overall account deletion atomic.
  */
 export const storageService = {
   /**
-   * Deletes user-owned files from storage
-   * @param urls Array of public URLs to delete
-   * @param bucket Bucket name
+   * Validate ALL URLs before removing any files. Never delete an arbitrary
+   * media URL merely because an account's post record referenced it.
    */
-  async deleteFilesByUrls(urls: (string | null)[], bucket: string = 'media') {
-    const validUrls = urls.filter((url): url is string =>
-      typeof url === 'string' && url.includes('/storage/v1/object/')
-    );
-    for (const url of validUrls) {
-      const path = ownedStoragePath(url, bucket);
-      if (!path) {
-        // Do not claim account-data cleanup succeeded if an owned media URL
-        // cannot be safely resolved. Leave the account for a retry.
-        throw new Error('Unable to verify an owned storage object');
-      }
-      const { error } = await supabase.storage.from(bucket).remove([path]);
+  async deleteFilesByUrls(
+    urls: (string | null)[], bucket: string = 'media', accountId: string,
+  ): Promise<void> {
+    const paths = new Set<string>();
+    for (const url of urls) {
+      if (!url || !url.trim()) continue;
+      // External non-Storage links are not objects this app owns.
+      if (!url.includes('/storage/v1/object/')) continue;
+      const path = ownedStoragePath(url, bucket, accountId);
+      if (!path) throw new Error('Unable to verify an owned storage object');
+      paths.add(path);
+    }
+    if (!paths.size) return;
+
+    const items = [...paths];
+    // A valid path list must be constructed before the first destructive call.
+    for (let i = 0; i < items.length; i += 100) {
+      await assertCurrentStorageOwner(accountId);
+      const { error } = await supabase.storage.from(bucket).remove(items.slice(i, i + 100));
       if (error) {
-        logger.warn('Failed to remove owned storage object');
+        logger.warn('Failed to remove account-owned storage objects');
         throw new Error('Account media cleanup failed');
       }
     }
   },
 
-  /**
-   * Comprehensive cleanup for a user before account deletion
+  /** Read both current and legacy post ownership before ANY Storage deletion.
+   * Legacy URLs outside community/<accountId>/ are intentionally rejected.
    */
-  async cleanupUserStorage(userId: string) {
+  async cleanupUserStorage(userId: string): Promise<void> {
     try {
-      logger.info('Checking account-owned storage before deletion');
-
-      // 1. Find community post media (Using profile_id/UUID)
-      const { data: posts, error: postsError } = await supabase
+      await assertCurrentStorageOwner(userId);
+      const { data: ownedPosts, error: ownedError } = await supabase
         .from('community_post')
         .select('media_url')
         .eq('profile_id', userId);
+      if (ownedError) throw new Error('Unable to verify community media for account deletion');
 
-      if (postsError) {
-        throw new Error('Unable to verify community media for account deletion');
-      } else if (posts && posts.length > 0) {
-        const urls = posts.map(p => p.media_url);
-        await this.deleteFilesByUrls(urls, 'media');
-      }
-
-      // 2. Fallback for legacy data (registration number)
-      // This can be removed after data migration is fully confirmed
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('registration_number')
         .eq('id', userId)
         .maybeSingle();
+      if (profileError) throw new Error('Unable to verify account media ownership');
 
-      if (profileError) {
-          throw new Error('Unable to verify account media ownership');
-      } else if (profile?.registration_number) {
-        const { data: legacyPosts, error: legacyPostsError } = await supabase
+      let legacyUrls: (string | null)[] = [];
+      if (profile?.registration_number != null) {
+        const { data: legacy, error: legacyError } = await supabase
           .from('community_post')
           .select('media_url')
-          .eq('user_id', profile.registration_number.toString());
-
-        if (legacyPostsError) {
-            throw new Error('Unable to verify legacy community media');
-        } else if (legacyPosts && legacyPosts.length > 0) {
-          const urls = legacyPosts.map(p => p.media_url);
-          await this.deleteFilesByUrls(urls, 'media');
-        }
+          .eq('user_id', String(profile.registration_number))
+          .is('profile_id', null);
+        if (legacyError) throw new Error('Unable to verify legacy community media');
+        legacyUrls = (legacy ?? []).map(row => row.media_url);
       }
 
-    } catch (error) {
+      // Validate all owned and legacy rows before deleting even one object.
+      const urls = [...(ownedPosts ?? []).map(row => row.media_url), ...legacyUrls];
+      await assertCurrentStorageOwner(userId);
+      await this.deleteFilesByUrls(urls, 'media', userId);
+    } catch {
       logger.warn('Account storage cleanup did not finish');
-      throw error;
+      throw new Error('Account storage cleanup could not be verified');
     }
-  }
+  },
 };

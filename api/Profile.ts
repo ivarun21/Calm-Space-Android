@@ -130,8 +130,11 @@ export const useUpdateProfilePicture = () => {
 };
 
 /**
- * useDeleteAccount - Atomic Deletion
- * Relies on PostgreSQL ON DELETE CASCADE constraints for data integrity.
+ * Account deletion is a staged workflow, NOT a transaction.
+ * Storage cleanup precedes profile/auth deletion. If any step fails the
+ * process stops, but earlier Storage operations cannot be rolled back.
+ * A future server-side deletion coordinator and deployed RLS/FK checks
+ * are required to verify complete deletion end-to-end.
  */
 export const useDeleteAccount = () => {
   const queryClient = useQueryClient();
@@ -146,6 +149,13 @@ export const useDeleteAccount = () => {
 
       // Remove owned uploads before deleting their owning profile.
       await storageService.cleanupUserStorage(userId);
+
+      // An account switch during Storage cleanup must never delete the old
+      // account's profile using another active session.
+      const { data: freshIdentity, error: freshIdentityError } = await supabase.auth.getUser();
+      if (freshIdentityError || freshIdentity.user?.id !== userId) {
+        throw new Error('Account changed during deletion');
+      }
 
       // Existing database cascade/RLS behavior still needs live verification.
       const { data: deletedProfile, error: profileError } = await supabase
