@@ -35,14 +35,15 @@ Welcome to **Calm Space**, a modern mental wellness platform designed to provide
 
 - [Node.js](https://nodejs.org/) (LTS)
 - [npm](https://www.npmjs.com/)
-- [Expo Go](https://expo.dev/go) app (for mobile testing)
+- [Android Studio](https://developer.android.com/studio) with Android SDK (for local APK/AAB builds)
+- JDK 17 (or the version required by the installed Android Gradle Plugin)
 
 ### Installation
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/shawshank725/calm-space-app-final.git
-   cd calm-space-app-final
+   git clone https://github.com/ivarun21/Calm-Space-Android.git
+   cd Calm-Space-Android
    ```
 
 2. **Install dependencies**:
@@ -78,19 +79,27 @@ supabase functions deploy delete-user-auth
 
 ---
 
-## 🏃 Running the App
+## 🏃 Running and Building the Android App (Local Only)
 
-### Mobile App (Expo)
-To start the Expo development server:
+This repository uses **Expo SDK 55 + React Native** for app development. **Android Studio / Gradle** is used for Android APK and AAB builds. No EAS Build account or `eas build` command is required.
+
+### Run on an Android emulator or USB-connected device
+
 ```bash
-npm run dev
+npm install
+npm run android
 ```
 
-### Production Build
-To generate a production-ready Android App Bundle (.aab):
-```bash
-npx eas build --platform android --profile production
-```
+`npm run android` runs `expo run:android`; it also generates the local `android/` project if it does not exist. To start only the Expo development server, use `npm run start:expo`.
+
+### Build in Android Studio
+
+1. Run `npm run android` once if `android/` does not exist.
+2. Open the generated `android/` folder in Android Studio and let Gradle sync.
+3. For a debug APK, use **Build > Build Bundle(s) / APK(s) > Build APK(s)**. The output is normally `android/app/build/outputs/apk/debug/app-debug.apk`.
+4. For a distributable release, use **Build > Generate Signed Bundle / APK**, configure your own release keystore, and choose APK or Android App Bundle (AAB).
+
+The generated `android/` directory, signing credentials, and local environment variables are excluded from Git. Keep your release keystore backed up securely. Expo OTA updates are disabled in `app.json`; changes are shipped through a new Android build. Expo push notifications still depend on a valid Expo project ID and push credentials, but **not** on EAS Build.
 
 ---
 

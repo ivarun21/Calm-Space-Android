@@ -60,8 +60,7 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
 
     // Get push token from Expo config
     const projectId =
-      Constants.expoConfig?.extra?.eas?.projectId ??
-      Constants.easConfig?.projectId;
+      Constants.expoConfig?.extra?.expoProjectId;
 
     if (!projectId) {
       logger.error('No Expo Project ID found in configuration. Push notifications will not work.');

@@ -5,12 +5,8 @@
     "scheme": "calmspace",
     "userInterfaceStyle": "automatic",
     "updates": {
-      "enabled": true,
-      "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0,
-      "url": "https://u.expo.dev/766744c8-deca-4ae4-b33e-04085a5d31b2"
+      "enabled": false
     },
-    "runtimeVersion": "1.0.1",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.calmspace.helpdeskapp",
@@ -113,10 +109,7 @@
     },
     "extra": {
       "router": {},
-      "eas": {
-        "projectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa"
-      }
-    },
-    "owner": "helpdeskcalms-organization"
+      "expoProjectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa"
+    }
   }
 }

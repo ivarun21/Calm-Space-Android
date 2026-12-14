@@ -17,8 +17,6 @@
     "web": "expo start --web",
     "dev": "npm run start:with-enhanced-ai",
     "production": "npm run start:production",
-    "build": "expo build",
-    "publish": "expo publish",
     "lint": "expo lint",
     "test": "jest",
     "git:quick": "node scripts/git-quick-update.js"
