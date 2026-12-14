@@ -420,7 +420,7 @@ export const uploadMediaToSupabase = async (
     const response = await fetch(uri);
     const blob = await response.blob();
 
-    const { data, error } = await supabase.storage
+    const { error } = await supabase.storage
       .from(bucket)
       .upload(filePath, blob, {
         contentType: type === 'image' ? 'image/jpeg' : 'video/mp4',

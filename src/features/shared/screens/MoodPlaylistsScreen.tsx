@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { Alert, Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
@@ -10,8 +10,6 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ registration: string }>();
-  const studentRegNo = params.registration;
 
   const playlists = [
     {
@@ -100,7 +98,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
                 try {
                   const opened = await openExternalUrl(playlist.url);
                   if (!opened) throw new Error('Playlist URL blocked');
-                } catch (secondError) {
+                } catch {
                   // If still fails, try to install Spotify
                   Alert.alert(
                     'Install Spotify',

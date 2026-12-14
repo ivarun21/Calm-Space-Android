@@ -1,3 +1,4 @@
+import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -61,11 +62,8 @@ export default function MessagesPage() {
   const { data: profile } = useProfile(signedInUserId);
 
   const [searchText, setSearchText] = useState('');
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [filteredConversations, setFilteredConversations] = useState<Conversation[]>([]);
   const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
   const [filteredMessages, setFilteredMessages] = useState<ReceivedMessage[]>([]);
-  const [viewMode, setViewMode] = useState<'messages'>('messages');
   const [isSelectMode, setIsSelectMode] = useState(false);
   // Selection holds partner ids, not latest-message ids: a poll that
   // brings a newer message must not silently drop the selection.
@@ -79,17 +77,10 @@ export default function MessagesPage() {
   // A screen may stay mounted through account switching.
   useEffect(() => {
     setAliases({});
-    setConversations([]);
-    setFilteredConversations([]);
     setSentMessages([]);
     setFilteredMessages([]);
     setSelectedMessages([]);
   }, [signedInUserId]);
-  const [studentInfo, setStudentInfo] = useState({
-    name: '',
-    registration: '',
-    profilePic: 0
-  });
 
   // Load once on focus, then poll only while the message inbox is visible.
   // Avoid three simultaneous initial fetches on a fresh inbox mount.
@@ -159,7 +150,9 @@ export default function MessagesPage() {
         event: 'UPDATE', schema: 'public', table: 'messages',
         filter: `sender_id=eq.${profile.id}`,
       }, onUpdate)
-      .subscribe();
+      .subscribe((status) => {
+        if (shouldCatchUp(status) || shouldRetry(status)) onInsert();
+      });
 
     return () => {
       void supabase.removeChannel(channel);
@@ -528,8 +521,6 @@ export default function MessagesPage() {
         allConversations.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
         if (profile.id !== activeAccountRef.current) return;
-        setConversations(allConversations);
-        setFilteredConversations(allConversations);
 
         // Load aliases for all participants
         const participantIdsList = allConversations.map(conv => conv.participantId);
@@ -541,18 +532,6 @@ export default function MessagesPage() {
     }
   };
 
-
-  const handleConversationPress = (conversation: Conversation) => {
-    // Navigate directly to dedicated chat page for this conversation
-    router.push({
-      pathname: './chat',
-      params: {
-        participantId: conversation.participantId,
-        participantName: aliases[conversation.participantId] || conversation.participantName,
-        participantType: conversation.participantType
-      }
-    });
-  };
 
   const formatTimestamp = (timestamp: string) => {
     const messageDate = new Date(timestamp);
@@ -575,17 +554,6 @@ export default function MessagesPage() {
       case 'peer': return '👥';
       default: return '💬';
     }
-  };
-
-  const handleOpenDedicatedChat = (conversation: Conversation) => {
-    router.push({
-      pathname: './chat',
-      params: {
-        participantId: conversation.participantId,
-        participantName: aliases[conversation.participantId] || conversation.participantName,
-        participantType: conversation.participantType
-      }
-    });
   };
 
   const handleChatWithSender = (message: ReceivedMessage) => {
@@ -635,16 +603,6 @@ export default function MessagesPage() {
       setRefreshing(false);
     }
   };
-
-  const refreshData = async () => {
-    if (studentInfo.registration) {
-      await Promise.all([
-        loadConversations(),
-        loadSentMessages()
-      ]);
-    }
-  };
-
 
   const renderReceivedMessage = ({ item }: { item: ReceivedMessage }) => {
     const isSelected = selectedMessages.includes(item.sender_id);

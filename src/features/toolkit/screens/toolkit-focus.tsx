@@ -19,7 +19,6 @@ export default function ToolkitFocus() {
   const [showWordBuilder, setShowWordBuilder] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(0);
   const [wordAnswers, setWordAnswers] = useState<{ [key: string]: string }>({});
-  const [currentLetter, setCurrentLetter] = useState('A');
 
   // Name All Scanner State
   const [showScanner, setShowScanner] = useState(false);
@@ -74,18 +73,6 @@ export default function ToolkitFocus() {
     { challenge: "Name all the SOFT things around you", color: "#e67e22", icon: "🧸" },
     { challenge: "Name all the SHINY things around you", color: "#f1c40f", icon: "✨" },
     { challenge: "Name all the WOODEN things around you", color: "#8b4513", icon: "🪵" }
-  ];
-
-  // Flip the Script prompts
-  const reframePrompts = [
-  "What's one thing I can control right now?",
-    "What's going well in my life today?",
-    "What's one small step I can take to feel better?",
-    "What would I tell a friend in this situation?",
-    "What am I grateful for in this moment?",
-    "What's one positive thing about this challenge?",
-    "How might this situation help me grow?",
-    "What strengths do I have to handle this?"
   ];
 
   // Concrete flip the script examples (Q = negative thought, A = constructive reframe)
@@ -167,7 +154,6 @@ export default function ToolkitFocus() {
 
   const resetStates = () => {
     setWordAnswers({});
-    setCurrentLetter('A');
     setScannerAnswers([]);
     setScannerInput('');
     setScannerTimer(60);

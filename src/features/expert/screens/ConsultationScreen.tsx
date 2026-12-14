@@ -210,8 +210,6 @@ export default function ConsultationPage() {
         try {
             logger.debug('🔍 Searching for students/peers with term:', searchText.trim());
             
-            const searchTerm = searchText.trim();
-            
             // Limited public columns only; search never matches email.
             const { data: searchResults, error } = await searchPublicStudents(searchText);
 

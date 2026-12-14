@@ -93,7 +93,7 @@ export default function ToolkitGrounding() {
       Alert.alert('Completed', 'Your 5-4-3-2-1 grounding session has been completed.');
       setShow54321(false);
       resetStates();
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Something went wrong. Your answers are still here.');
     } finally {
       saveInFlight.current = false;
@@ -116,7 +116,7 @@ export default function ToolkitGrounding() {
       Alert.alert('Completed', 'Your world description exercise is complete.');
       setShowDescribeWorld(false);
       clearWorldDescription();
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Something went wrong. Your answers are still here.');
     } finally {
       saveInFlight.current = false;

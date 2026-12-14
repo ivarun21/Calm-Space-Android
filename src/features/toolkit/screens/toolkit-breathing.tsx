@@ -113,14 +113,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
 }
 
 // Breath Pacers with Audio (imported from home page)
-const pacerInstructions = [
-  { label: 'Inhale', duration: 4000 },
-  { label: 'Hold', duration: 4000 },
-  { label: 'Exhale', duration: 4000 },
-  { label: 'Hold', duration: 4000 },
-];
 function BreathPacerWithAudio() {
-  const [phase, setPhase] = useState('Inhale');
   const [audioFiles, setAudioFiles] = useState<{ uri: string, name: string }[]>([]);
   const [currentTrack, setCurrentTrack] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -237,67 +230,6 @@ function BreathPacerWithAudio() {
     </View>
   );
 }// Customizable Breath Timer (imported from home page)
-function CustomBreathTimer() {
-  const [inhale, setInhale] = useState(4);
-  const [hold, setHold] = useState(4);
-  const [exhale, setExhale] = useState(4);
-  const [phase, setPhase] = useState('Inhale');
-  const [running, setRunning] = useState(true); // Always running
-  const [timer, setTimer] = useState(0);
-
-  React.useEffect(() => {
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-
-    if (running) {
-      let phases = [
-        { label: 'Inhale', duration: inhale },
-        { label: 'Hold', duration: hold },
-        { label: 'Exhale', duration: exhale },
-        { label: 'Hold', duration: hold },
-      ];
-      let currentPhaseIndex = 0;
-
-      const cyclePhases = () => {
-        const currentPhase = phases[currentPhaseIndex];
-        setPhase(currentPhase.label);
-        setTimer(currentPhase.duration);
-
-        timeout = setTimeout(() => {
-          currentPhaseIndex = (currentPhaseIndex + 1) % phases.length;
-          cyclePhases();
-        }, currentPhase.duration * 1000);
-      };
-
-      cyclePhases();
-    }
-
-    return () => {
-      if (timeout) clearTimeout(timeout);
-    };
-  }, [running, inhale, hold, exhale]);
-
-  return (
-    <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Text style={{ color: '#2c3e50', fontSize: 22, fontWeight: 'bold' }}>{phase}</Text>
-      <Text style={{ color: '#2c3e50', fontSize: 18, marginVertical: 8 }}>Time: {timer}s</Text>
-      <View style={{ flexDirection: 'row', marginBottom: 10 }}>
-        <Text style={{ color: '#2c3e50', marginRight: 8 }}>Inhale</Text>
-        <TouchableOpacity onPress={() => setInhale(Math.max(1, inhale - 1))}><Text style={{ color: '#3498db', fontSize: 20 }}>-</Text></TouchableOpacity>
-        <Text style={{ color: '#2c3e50', marginHorizontal: 6 }}>{inhale}</Text>
-        <TouchableOpacity onPress={() => setInhale(inhale + 1)}><Text style={{ color: '#3498db', fontSize: 20 }}>+</Text></TouchableOpacity>
-        <Text style={{ color: '#2c3e50', marginLeft: 16, marginRight: 8 }}>Hold</Text>
-        <TouchableOpacity onPress={() => setHold(Math.max(1, hold - 1))}><Text style={{ color: '#3498db', fontSize: 20 }}>-</Text></TouchableOpacity>
-        <Text style={{ color: '#2c3e50', marginHorizontal: 6 }}>{hold}</Text>
-        <TouchableOpacity onPress={() => setHold(hold + 1)}><Text style={{ color: '#3498db', fontSize: 20 }}>+</Text></TouchableOpacity>
-        <Text style={{ color: '#2c3e50', marginLeft: 16, marginRight: 8 }}>Exhale</Text>
-        <TouchableOpacity onPress={() => setExhale(Math.max(1, exhale - 1))}><Text style={{ color: '#3498db', fontSize: 20 }}>-</Text></TouchableOpacity>
-        <Text style={{ color: '#2c3e50', marginHorizontal: 6 }}>{exhale}</Text>
-        <TouchableOpacity onPress={() => setExhale(exhale + 1)}><Text style={{ color: '#3498db', fontSize: 20 }}>+</Text></TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
 export default function ToolkitBreathing() {
   const router = useRouter();
   const [activeExercise, setActiveExercise] = useState<string | null>(null);

@@ -103,7 +103,7 @@ export const useAdminDashboard = (activeTab: string) => {
               username,
               profilePicIndex: Math.floor(Math.random() * profilePics.length)
             };
-          } catch (error) {
+          } catch {
             return {
               ...post,
               username: `User ${post.user_id}`,

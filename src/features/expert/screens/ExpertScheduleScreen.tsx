@@ -68,7 +68,6 @@ export default function ExpertSchedulePage() {
 
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [modalVisible, setModalVisible] = useState(false);
   const [customSlotModalVisible, setCustomSlotModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   // A ref locks writes synchronously, before React can commit loading state.
@@ -579,105 +578,6 @@ export default function ExpertSchedulePage() {
       </View>
     );
   };
-
-  const renderSlotModal = () => (
-    <Modal
-      visible={modalVisible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={() => setModalVisible(false)}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          {/* Modal Header */}
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
-              {selectedDate?.toLocaleDateString('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-              })}
-            </Text>
-            <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={28} color="#333" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Action Buttons */}
-          <View style={styles.modalActions}>
-            <TouchableOpacity
-              style={[styles.actionBtn, styles.addBtn]}
-              onPress={handleAddDefaultSlots}
-              disabled={loading}
-            >
-              <Ionicons name="add-circle" size={20} color="#fff" />
-              <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Add Default Slots</Text>
-            </TouchableOpacity>
-            {slots.length > 0 && (
-              <TouchableOpacity
-                style={[styles.actionBtn, styles.deleteAllBtn]}
-                onPress={handleDeleteAllSlots}
-                disabled={loading}
-              >
-                <Ionicons name="trash" size={20} color="#fff" />
-                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Delete All</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Slots List */}
-          <ScrollView style={styles.slotsList} showsVerticalScrollIndicator={false}>
-            {loading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={Colors.primary} />
-              </View>
-            ) : slots.length === 0 ? (
-              <View style={styles.emptySlots}>
-                <Ionicons name="calendar-outline" size={60} color="#ccc" />
-                <Text style={styles.emptySlotsText}>No time slots scheduled</Text>
-                <Text style={styles.emptySlotsHint}>Tap "Add Default Slots" to add schedule</Text>
-              </View>
-            ) : (
-              slots.map((slot, index) => (
-                <View key={slot.id || index} style={styles.slotCard}>
-                  <View style={styles.slotInfo}>
-                    <View style={styles.slotTimeContainer}>
-                      <Ionicons name="time-outline" size={20} color={Colors.primary} />
-                      <Text style={styles.slotTime} numberOfLines={1}>
-                        {formatTime(slot.start_time)} - {formatTime(slot.end_time)}
-                      </Text>
-                    </View>
-                    <View style={[
-                      styles.slotStatus,
-                      { backgroundColor: slot.is_available ? '#E8F5E9' : '#FFEBEE' }
-                    ]}>
-                      <Text style={[
-                        styles.slotStatusText,
-                        { color: slot.is_available ? '#4CAF50' : '#F44336' }
-                      ]}>
-                        {slot.is_available ? 'Available' : 'Booked'}
-                      </Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity
-                    style={styles.deleteSlotBtn}
-                    onPress={() => handleDeleteSlot(slot)}
-                    disabled={loading}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
-                    accessibilityState={{ disabled: loading }}
-                  >
-                    <Ionicons name="trash-outline" size={20} color="#F44336" />
-                  </TouchableOpacity>
-                </View>
-              ))
-            )}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
-  );
 
   const renderCustomSlotModal = () => (
     <Modal

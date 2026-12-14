@@ -148,7 +148,7 @@ export default function RootLayout() {
         const isRooted = JailMonkey.isJailBroken();
         const isEmulator = !Device.isDevice;
         const isHooked = JailMonkey.hookDetected();
-        const isDebugged = await JailMonkey.isDevelopmentSettingsMode();
+        await JailMonkey.isDevelopmentSettingsMode();
 
         // Critical violations: Rooting or Hooking
         if (isRooted || isHooked) {
