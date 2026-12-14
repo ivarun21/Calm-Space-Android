@@ -2,6 +2,8 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import type * as NotificationsTypes from 'expo-notifications';
 import { logger } from './logger';
+import { classifyMessagePushResponse, isSupportedMessagePushRequest } from './pushRequestSafety';
+import type { PushRequestStatus } from './pushRequestSafety';
 
 // Check if running in Expo Go
 const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient';
@@ -257,64 +259,58 @@ export async function sendLocalNotification(
 }
 
 /**
- * Send push notification to specific users via secure Edge Function
+ * Request a one-to-one new-message push. Only 'accepted' means Expo took
+ * responsibility for a ticket, not that the device received the notification.
+ * The server independently checks authenticated sender and stored message.
  */
 export async function sendPushNotificationToUsers(
   userIds: string[],
-  title: string,
-  body: string,
-  data?: any
-) {
+  _title: string,
+  _body: string,
+  data?: unknown,
+): Promise<PushRequestStatus> {
+  if (!isSupportedMessagePushRequest(userIds, data)) {
+    logger.warn('Unsupported push request; one-to-one saved messages only');
+    return 'rejected';
+  }
   try {
     const { supabase } = require('./supabase');
-
-    // Secure approach: Call Edge Function instead of client-side fetch
-    const { data: resData, error: funcError } = await supabase.functions.invoke('send-push', {
-      body: {
-        userIds,
-        title,
-        body,
-        data: data || {},
-      }
+    // Do not transmit caller-supplied message text/title to an API that
+    // intentionally ignores them. It uses a fixed private-safe preview.
+    const { data: result, error } = await supabase.functions.invoke('send-push', {
+      body: { userIds, data },
     });
-
-    if (funcError) {
-      logger.error('Edge Function push failed', funcError);
-      // Fallback or handle error
-    } else {
-      logger.info('Push notification request sent through Edge Function');
+    if (error) {
+      logger.warn('Message push request was not accepted by the server');
+      return 'rejected';
     }
-
-  } catch (error) {
-    logger.error('Error sending push notification via function', error);
+    const status = classifyMessagePushResponse(result);
+    if (status === 'accepted') {
+      logger.info('Message push accepted by Expo; delivery not confirmed');
+    } else if (status === 'no_registered_tokens') {
+      logger.info('Recipient has no registered push devices');
+    } else {
+      logger.warn('Message push response was not confirmed');
+    }
+    return status;
+  } catch {
+    logger.warn('Message push request unavailable');
+    return 'rejected';
   }
 }
 
 /**
- * Send notification to all users of a specific type
+ * Audience broadcasts are not supported by the current secure send-push
+ * Edge Function. Do not enumerate profiles or send unauthorized requests.
  */
 export async function sendNotificationToUserType(
-  userType: 'STUDENT' | 'EXPERT' | 'PEER' | 'ADMIN' | 'ALL',
-  title: string,
-  body: string,
-  data?: any
-) {
-  try {
-    const { supabase } = require('./supabase');
-
-    let query = supabase.from('profiles').select('id');
-    if (userType !== 'ALL') {
-      query = query.eq('type', userType);
-    }
-
-    const { data: users, error: userError } = await query;
-    if (userError || !users) return;
-
-    const userIds = users.map((u: any) => u.id);
-    await sendPushNotificationToUsers(userIds, title, body, data);
-  } catch (error) {
-    logger.error('Error sending notification to user type', error);
-  }
+  _userType: 'STUDENT' | 'EXPERT' | 'PEER' | 'ADMIN' | 'ALL',
+  _title: string,
+  _body: string,
+  _data?: unknown,
+): Promise<PushRequestStatus> {
+  logger.warn('Broadcast push is unavailable until an authorized server-side flow exists');
+  return 'rejected';
 }
 
 /**
