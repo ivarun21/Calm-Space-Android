@@ -7,6 +7,7 @@ import Toast from "react-native-toast-message";
 import { logger } from "@/lib/logger";
 import { storageService } from "@/lib/storageService";
 import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
+import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
 
 export const useGetProfileList = (user_type: string) => {
   return useQuery({
@@ -50,6 +51,11 @@ export const useSaveProfileChanges = () => {
 
   return useMutation({
     mutationFn: async (data: { id: string; username: string; name: string }) => {
+      const { data: identity, error: identityError } = await supabase.auth.getUser();
+      if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
+        throw new Error('Cannot update another account');
+      }
+
       const { error, data: updatedProfile } = await supabase
         .from("profiles")
         .update({
@@ -60,7 +66,10 @@ export const useSaveProfileChanges = () => {
         .select()
         .maybeSingle();
 
-      if (error) throw new Error(error.message);
+      if (error) throw new Error('Profile changes could not be saved');
+      if (!isConfirmedProfileDetailsUpdate(updatedProfile, data)) {
+        throw new Error('Profile changes were not confirmed');
+      }
       return updatedProfile;
     },
 
@@ -83,6 +92,14 @@ export const useUpdateProfilePicture = () => {
 
   return useMutation({
     mutationFn: async (data: { id: string; profilePictureIndex: number }) => {
+      const { data: identity, error: identityError } = await supabase.auth.getUser();
+      if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
+        throw new Error('Cannot update another account');
+      }
+      if (!Number.isInteger(data.profilePictureIndex) || data.profilePictureIndex < 0) {
+        throw new Error('Invalid profile photo selection');
+      }
+
       const { error, data: updatedProfile } = await supabase
         .from("profiles")
         .update({
@@ -187,11 +204,15 @@ export const checkUsernameExists = async (username: string): Promise<boolean> =>
     if (error) {
       logger.error('Error checking username', error);
       // Fallback: search restricted by RLS
-      const { count } = await supabase
+      const { count, error: lookupError } = await supabase
         .from("profiles")
         .select("id", { count: 'exact', head: true })
         .eq("username", username);
-      return (count || 0) > 0;
+      if (lookupError || typeof count !== 'number') {
+        logger.warn('Username availability could not be verified');
+        return true; // Fail closed: do not treat an unavailable lookup as unique.
+      }
+      return count > 0;
     }
 
     return !!data;
@@ -206,8 +227,10 @@ export const checkUsernameExists = async (username: string): Promise<boolean> =>
  */
 export const checkRegistrationNumberExists = async (regNo: string): Promise<boolean> => {
   try {
-    const regNum = parseInt(regNo, 10);
-    if (isNaN(regNum)) return false;
+    // Reject malformed/overflowing registration numbers before any lookup.
+    if (!/^\d+$/.test(regNo)) return true;
+    const regNum = Number(regNo);
+    if (!Number.isSafeInteger(regNum)) return true;
 
     const { data, error } = await supabase.rpc('check_registration_exists', {
       reg_to_check: regNum
@@ -216,11 +239,15 @@ export const checkRegistrationNumberExists = async (regNo: string): Promise<bool
     if (error) {
       logger.error('Error checking registration number', error);
       // Fallback
-      const { count } = await supabase
+      const { count, error: lookupError } = await supabase
         .from("profiles")
         .select("id", { count: 'exact', head: true })
         .eq("registration_number", regNum);
-      return (count || 0) > 0;
+      if (lookupError || typeof count !== 'number') {
+        logger.warn('Registration availability could not be verified');
+        return true; // Fail closed when both checks are unavailable.
+      }
+      return count > 0;
     }
 
     return !!data;
