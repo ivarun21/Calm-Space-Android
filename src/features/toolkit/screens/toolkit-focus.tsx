@@ -1,14 +1,13 @@
 import { logger } from '@/lib/logger';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { transientToolkitKeys } from '@/lib/localDataCleanup';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 export default function ToolkitFocus() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ registration: string }>();
-  const studentRegNo = params.registration;
 
   // A-Z Word Builder State
   const [showWordBuilder, setShowWordBuilder] = useState(false);
@@ -137,17 +136,15 @@ export default function ToolkitFocus() {
     setScannerActive(false);
   };
 
-  const saveSession = async (type: string, data: any) => {
+  // Focus answers are never read back, so they are not persisted in
+  // plaintext storage; also sweep leftovers written by older builds.
+  const saveSession = async (_type: string, _data: any) => {
     try {
-      const sessionData = {
-        date: new Date().toISOString(),
-        type: type,
-        data: data,
-        userReg: studentRegNo
-      };
-      await AsyncStorage.setItem(`focus_${type}_${Date.now()}`, JSON.stringify(sessionData));
+      const keys = await AsyncStorage.getAllKeys();
+      const stale = transientToolkitKeys(keys);
+      if (stale.length > 0) await AsyncStorage.multiRemove(stale);
     } catch (error) {
-      logger.error('Error saving session:', error);
+      logger.error('Error cleaning transient session data:', error);
     }
   };
 

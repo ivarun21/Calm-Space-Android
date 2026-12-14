@@ -1,14 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { transientToolkitKeys } from '@/lib/localDataCleanup';
 
 export default function ToolkitGrounding() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ registration: string }>();
-  const studentRegNo = params.registration;
   const reducedMotion = useReducedMotion();
   const saveInFlight = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -77,18 +76,16 @@ export default function ToolkitGrounding() {
     saveInFlight.current = true;
     setIsSaving(true);
     try {
-      const data = {
-        date: new Date().toISOString(),
-        technique: '5-4-3-2-1',
-        responses: responses54321,
-        userReg: studentRegNo
-      };
-      await AsyncStorage.setItem(`grounding_54321_${Date.now()}`, JSON.stringify(data));
+      // Responses are never read back; do not persist free text in
+      // plaintext storage. Sweep leftovers from older builds instead.
+      const keys = await AsyncStorage.getAllKeys();
+      const stale = transientToolkitKeys(keys);
+      if (stale.length > 0) await AsyncStorage.multiRemove(stale);
       Alert.alert('Completed', 'Your 5-4-3-2-1 grounding session has been completed.');
       setShow54321(false);
       resetStates();
     } catch (error) {
-      Alert.alert('Error', 'Failed to save your session. Your answers are still here.');
+      Alert.alert('Error', 'Something went wrong. Your answers are still here.');
     } finally {
       saveInFlight.current = false;
       setIsSaving(false);
@@ -100,20 +97,16 @@ export default function ToolkitGrounding() {
     saveInFlight.current = true;
     setIsSaving(true);
     try {
-      const data = {
-        date: new Date().toISOString(),
-        technique: 'describe-your-world',
-        description: worldDescription,
-        userReg: studentRegNo
-      };
-      await AsyncStorage.setItem(`grounding_world_${Date.now()}`, JSON.stringify(data));
-      Alert.alert('Completed', 'Your world description has been saved.');
+      const keys = await AsyncStorage.getAllKeys();
+      const stale = transientToolkitKeys(keys);
+      if (stale.length > 0) await AsyncStorage.multiRemove(stale);
+      Alert.alert('Completed', 'Your world description exercise is complete.');
       setShowDescribeWorld(false);
       setWorldDescription({
         sounds: '', smells: '', textures: '', temperature: '', colors: '', emotions: ''
       });
     } catch (error) {
-      Alert.alert('Error', 'Failed to save your description. Your answers are still here.');
+      Alert.alert('Error', 'Something went wrong. Your answers are still here.');
     } finally {
       saveInFlight.current = false;
       setIsSaving(false);

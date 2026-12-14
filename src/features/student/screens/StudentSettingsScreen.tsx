@@ -12,6 +12,7 @@ import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Pro
 import { handleLogout } from '@/api/OtherMethods';
 import { logger } from '@/lib/logger';
 import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
+import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
 import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
 import { chatClearKeysForUser } from '@/lib/chatClearStorage';
 
@@ -147,6 +148,7 @@ export default function StudentSetting() {
                 ...chatAliasKeysForUser(deletedUserId, savedKeys),
                 ...chatClearKeysForUser(deletedUserId, savedKeys),
                 ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
+                ...accountDeletionExtraKeys(deletedUserId, savedKeys),
               ]);
               await AsyncStorage.removeItem(profilePhotoStorageKey(deletedUserId));
             } catch (error) {

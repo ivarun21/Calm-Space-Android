@@ -76,3 +76,11 @@ supabase/.temp/
 # Generated artifacts and build logs
 .artifacts/
 eas-build-log.txt
+
+# Signing / Play artifacts and service credentials (never commit)
+mapping.txt
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*service_account*.json
+eas-build-log*
