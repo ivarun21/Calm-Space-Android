@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { logger } from '@/lib/logger';
+import { isSafeExternalUrl, openExternalUrl } from '@/lib/externalLinkSafety';
 
 export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
   const router = useRouter();
@@ -63,10 +64,10 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       logger.debug('Opening playlist:', { title: playlist.title });
 
       // Check if the URL can be opened
-      const canOpen = await Linking.canOpenURL(playlist.url);
+      const canOpen = isSafeExternalUrl(playlist.url) && await Linking.canOpenURL(playlist.url);
 
       if (canOpen) {
-        await Linking.openURL(playlist.url);
+        await openExternalUrl(playlist.url);
       } else {
         // If direct opening fails, show options
         Alert.alert(
@@ -78,7 +79,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
               text: 'Open in Spotify',
               onPress: async () => {
                 try {
-                  await Linking.openURL(playlist.url);
+                  const opened = await openExternalUrl(playlist.url);
+                  if (!opened) throw new Error('Playlist URL blocked');
                 } catch (secondError) {
                   // If still fails, try to install Spotify
                   Alert.alert(
@@ -88,7 +90,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
                       { text: 'Cancel', style: 'cancel' },
                       {
                         text: 'Install Spotify',
-                        onPress: () => Linking.openURL('https://play.google.com/store/apps/details?id=com.spotify.music')
+                        onPress: () => { void openExternalUrl('https://play.google.com/store/apps/details?id=com.spotify.music'); }
                       }
                     ]
                   );
@@ -100,7 +102,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
               onPress: () => {
                 // Convert Spotify app link to web link
                 const webUrl = playlist.url.replace('spotify:', 'https://open.spotify.com/');
-                Linking.openURL(webUrl);
+                void openExternalUrl(webUrl);
               }
             }
           ]

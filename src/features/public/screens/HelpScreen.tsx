@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 export default function Help() {
   const router = useRouter();
@@ -10,6 +11,7 @@ export default function Help() {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSendMessage = async () => {
+    if (isLoading) return;
     if (!message.trim()) {
       Alert.alert('Error', 'Please enter a message before sending.');
       return;
@@ -85,6 +87,7 @@ export default function Help() {
                 multiline
                 numberOfLines={6}
                 textAlignVertical="top"
+                maxLength={INPUT_LIMITS.helpMessage}
               />
             </View>
 

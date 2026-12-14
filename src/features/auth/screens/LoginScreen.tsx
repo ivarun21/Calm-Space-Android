@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
 import { logger } from '@/lib/logger';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 export default function FrontPage() {
   const router = useRouter();
@@ -331,11 +332,15 @@ useEffect(() => {
             <Text style={styles.modalTitle}>Login</Text>
 
             <Text style={styles.inputLabel}>Registration No / Email</Text>
-            <TextInput style={styles.input} placeholder="Enter registration number or email" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" />
+            <TextInput style={styles.input} placeholder="Enter registration number or email" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none"
+            maxLength={INPUT_LIMITS.loginId}
+          />
 
             <Text style={styles.inputLabel}>Password</Text>
             <View style={styles.passwordContainer}>
-              <TextInput style={styles.passwordInput} placeholder="Enter password" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} />
+              <TextInput style={styles.passwordInput} placeholder="Enter password" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible}
+              maxLength={INPUT_LIMITS.existingPassword}
+            />
               <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon}>
                 <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />
               </TouchableOpacity>

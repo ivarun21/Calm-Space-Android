@@ -10,6 +10,7 @@ import { checkUsernameExists, checkRegistrationNumberExists } from "@/api/Profil
 import Toast from 'react-native-toast-message';
 import { Picker } from '@react-native-picker/picker';
 import { logger } from '@/lib/logger';
+import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 
 export default function StudentRegister() {
   const router = useRouter();
@@ -112,7 +113,6 @@ export default function StudentRegister() {
     email: string;
     password: string;
   }) => {
-    const passwordRegex = /^[a-zA-Z0-9!@#$%^&*()_+{}\[\]:;<>,.?~\\/-]{8,}$/;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!name || !username || !registrationNumber || !course || !phone || !dob || !email || !password) {
@@ -144,13 +144,9 @@ export default function StudentRegister() {
       return false;
     }
 
-    if (password.length < 8) {
-      Alert.alert("Password too short", "Password must be at least 8 characters.");
-      return false;
-    }
-
-    if (!passwordRegex.test(password)) {
-      Alert.alert("Invalid Password", "Password must include letters, numbers, and special characters.");
+    const passwordCheck = validateNewPassword(password);
+    if (!passwordCheck.ok) {
+      Alert.alert("Invalid Password", passwordCheck.error);
       return false;
     }
 
@@ -391,6 +387,7 @@ export default function StudentRegister() {
                   placeholder="Enter your full name"
                   placeholderTextColor="#a8a8a8"
                   autoCapitalize="words"
+                  maxLength={INPUT_LIMITS.name}
                 />
 
               </View>
@@ -406,6 +403,7 @@ export default function StudentRegister() {
                   placeholderTextColor="#a8a8a8"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  maxLength={INPUT_LIMITS.email}
                 />
 
               </View>
@@ -435,6 +433,7 @@ export default function StudentRegister() {
                   placeholder="Choose a username"
                   placeholderTextColor="#a8a8a8"
                   autoCapitalize="none"
+                  maxLength={INPUT_LIMITS.username}
                 />
 
               </View>
@@ -449,6 +448,7 @@ export default function StudentRegister() {
                   placeholder="Enter your registration number"
                   placeholderTextColor="#a8a8a8"
                   keyboardType="numeric"
+                  maxLength={INPUT_LIMITS.registrationNumber}
                 />
 
               </View>
@@ -536,6 +536,7 @@ export default function StudentRegister() {
                     placeholder="Create a password (min 8 characters)"
                     placeholderTextColor="#a8a8a8"
                     secureTextEntry={!passwordVisible}
+                    maxLength={INPUT_LIMITS.newPassword}
                   />
                   <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.passwordToggle}>
                     <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#666" />

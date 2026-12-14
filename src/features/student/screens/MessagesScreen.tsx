@@ -10,6 +10,7 @@ import { RefreshConfig } from '@/constants/RefreshConfig';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { logger } from '@/lib/logger';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 // Profile pictures for chat participants
 const profilePics = [
@@ -713,6 +714,7 @@ export default function MessagesPage() {
             placeholderTextColor="#999"
             value={searchText}
             onChangeText={setSearchText}
+            maxLength={INPUT_LIMITS.search}
           />
           {searchText.length > 0 && (
             <TouchableOpacity

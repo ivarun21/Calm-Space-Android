@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 export default function ToolkitFocus() {
   const router = useRouter();
@@ -287,6 +288,7 @@ export default function ToolkitFocus() {
                           fontSize: 16,
                           fontWeight: 'bold'
                         }}
+                        maxLength={INPUT_LIMITS.toolkitWord}
                       />
                     </View>
                   </View>
@@ -400,6 +402,7 @@ export default function ToolkitFocus() {
                   fontSize: 16
                 }}
                 onSubmitEditing={addScannerAnswer}
+                maxLength={INPUT_LIMITS.toolkitLongText}
               />
               <TouchableOpacity
                 onPress={addScannerAnswer}

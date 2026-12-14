@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
+import { openExternalUrl } from '@/lib/externalLinkSafety';
 
 export default function SupportPage({ backLabel }: { backLabel: string }) {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function SupportPage({ backLabel }: { backLabel: string }) {
 
         {/* Support Tools Grid - 2x2 Layout */}
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
-          <TouchableOpacity style={styles.supportButton} onPress={() => Linking.openURL('https://sgtuniversity.knimbus.com/user#/')}>
+          <TouchableOpacity style={styles.supportButton} onPress={() => openExternalUrl('https://sgtuniversity.knimbus.com/user#/')}>
             <Image source={require('@/assets/images/elibrary.png')} style={styles.supportButtonIcon} resizeMode="contain" />
             <Text style={styles.supportButtonText}>E Library</Text>
           </TouchableOpacity>

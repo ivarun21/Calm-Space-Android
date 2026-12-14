@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -7,6 +7,7 @@ import { usePermissions } from '@/lib/useAppPermissions';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { useRef } from 'react';
 import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
+import { openExternalUrl } from '@/lib/externalLinkSafety';
 
 export default function Emergency() {
   const router = useRouter();
@@ -112,7 +113,7 @@ export default function Emergency() {
 
         {/* Emergency Hotline */}
         <TouchableOpacity
-          onPress={() => Linking.openURL('tel:102')}
+          onPress={() => openExternalUrl('tel:102')}
           style={styles.hotlineButton}
         >
           <Text style={styles.hotlineButtonIcon}>📞</Text>
@@ -124,7 +125,7 @@ export default function Emergency() {
         <Text style={styles.sectionTitle}>Mental Health Helplines</Text>
 
         <TouchableOpacity
-          onPress={() => Linking.openURL('tel:9999666555')}
+          onPress={() => openExternalUrl('tel:9999666555')}
           style={styles.helplineButton}
         >
           <Text style={styles.helplineButtonText}>Vandrevala Foundation</Text>
@@ -134,7 +135,7 @@ export default function Emergency() {
         </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:9999666555')}
+        onPress={() => openExternalUrl('tel:9999666555')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Vandrevala Foundation</Text>
@@ -144,7 +145,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:14416')}
+        onPress={() => openExternalUrl('tel:14416')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Tele MANAS</Text>
@@ -153,7 +154,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:1800120820050')}
+        onPress={() => openExternalUrl('tel:1800120820050')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>MPower Minds</Text>
@@ -162,7 +163,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:+918376804102')}
+        onPress={() => openExternalUrl('tel:+918376804102')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Fortis</Text>
@@ -171,7 +172,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:7893078930')}
+        onPress={() => openExternalUrl('tel:7893078930')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>1Life Suicide Prevention & Crisis Support</Text>
@@ -180,7 +181,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:8448844845')}
+        onPress={() => openExternalUrl('tel:8448844845')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Voice That Cares (VTC)</Text>
@@ -189,7 +190,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:+919922001122')}
+        onPress={() => openExternalUrl('tel:+919922001122')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Connecting Trust Distress Helpline</Text>
@@ -198,7 +199,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:+918142020033')}
+        onPress={() => openExternalUrl('tel:+918142020033')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Roshni Trust</Text>
@@ -207,7 +208,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:+919163940404')}
+        onPress={() => openExternalUrl('tel:+919163940404')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Lifeline</Text>
@@ -216,7 +217,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:+918686139139')}
+        onPress={() => openExternalUrl('tel:+918686139139')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Mann Talks</Text>
@@ -225,7 +226,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:+918023655557')}
+        onPress={() => openExternalUrl('tel:+918023655557')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Arpita Foundation</Text>
@@ -234,7 +235,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:9375493754')}
+        onPress={() => openExternalUrl('tel:9375493754')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Speak2Us</Text>
@@ -243,7 +244,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:01141198666')}
+        onPress={() => openExternalUrl('tel:01141198666')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Sangath</Text>
@@ -252,7 +253,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:8655486966')}
+        onPress={() => openExternalUrl('tel:8655486966')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Ankahee Helpline</Text>
@@ -261,7 +262,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:01123389090')}
+        onPress={() => openExternalUrl('tel:01123389090')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Sumaitri</Text>
@@ -270,7 +271,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:02225521111')}
+        onPress={() => openExternalUrl('tel:02225521111')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>iCALL</Text>
@@ -279,7 +280,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:7887889882')}
+        onPress={() => openExternalUrl('tel:7887889882')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Muktaa Helpline</Text>
@@ -288,7 +289,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:+917676602602')}
+        onPress={() => openExternalUrl('tel:+917676602602')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>Parivarthan</Text>
@@ -297,7 +298,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => Linking.openURL('tel:+916361612525')}
+        onPress={() => openExternalUrl('tel:+916361612525')}
         style={styles.helplineButton}
       >
         <Text style={styles.helplineButtonText}>COOJ Mental Health Foundation (COOJ)</Text>

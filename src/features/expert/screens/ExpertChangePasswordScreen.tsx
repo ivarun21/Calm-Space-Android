@@ -18,6 +18,7 @@ import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
+import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 
 export default function ExpertChangePassword() {
   const router = useRouter();
@@ -44,9 +45,9 @@ export default function ExpertChangePassword() {
       return;
     }
 
-    const passwordRegex = /^[a-zA-Z0-9!@#$%^&*()_+{}\[\]:;<>,.?~\\/-]{8,}$/;
-    if (!passwordRegex.test(newPassword)) {
-      Alert.alert("Invalid Password", "Password must be at least 8 characters and can include letters, numbers, and symbols.");
+    const passwordCheck = validateNewPassword(newPassword);
+    if (!passwordCheck.ok) {
+      Alert.alert("Invalid Password", passwordCheck.error);
       return;
     }
 
@@ -112,6 +113,7 @@ export default function ExpertChangePassword() {
               onChangeText={setPassword}
               placeholder="Enter current password"
               placeholderTextColor="#999"
+              maxLength={INPUT_LIMITS.existingPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowCurrent(!showCurrent)}>
               <Ionicons name={showCurrent ? "eye-off-outline" : "eye-outline"} size={24} color={Colors.primary} />
@@ -130,6 +132,7 @@ export default function ExpertChangePassword() {
               onChangeText={setNewPassword}
               placeholder="Enter new password"
               placeholderTextColor="#999"
+              maxLength={INPUT_LIMITS.newPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNew(!showNew)}>
               <Ionicons name={showNew ? "eye-off-outline" : "eye-outline"} size={24} color={Colors.primary} />

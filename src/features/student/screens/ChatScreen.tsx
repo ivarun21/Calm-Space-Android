@@ -20,6 +20,7 @@ import {
 } from '@/lib/chatClearStorage';
 import { isConfirmedMessageInsert } from '@/lib/messageAccessSafety';
 import { logger } from '@/lib/logger';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 
 
@@ -878,6 +879,7 @@ export default function Chat() {
               autoFocus={true}
               returnKeyType="done"
               onSubmitEditing={handleSaveAlias}
+              maxLength={INPUT_LIMITS.chatAlias}
             />
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
               <TouchableOpacity

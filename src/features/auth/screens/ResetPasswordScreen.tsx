@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
+import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 
 export default function ResetPassword() {
   const router = useRouter();
@@ -29,8 +30,9 @@ export default function ResetPassword() {
   }, []);
 
   const handleResetPassword = async () => {
-    if (newPassword.length < 6) {
-      Toast.show({ type: 'error', text1: 'Password must be at least 6 characters' });
+    const passwordCheck = validateNewPassword(newPassword);
+    if (!passwordCheck.ok) {
+      Toast.show({ type: 'error', text1: passwordCheck.error });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -72,6 +74,7 @@ export default function ResetPassword() {
             onChangeText={setNewPassword}
             secureTextEntry={!passwordVisible}
             autoCapitalize="none"
+            maxLength={INPUT_LIMITS.newPassword}
           />
           <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon}>
             <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />
@@ -87,6 +90,7 @@ export default function ResetPassword() {
             onChangeText={setConfirmPassword}
             secureTextEntry={!confirmVisible}
             autoCapitalize="none"
+            maxLength={INPUT_LIMITS.newPassword}
           />
           <TouchableOpacity onPress={() => setConfirmVisible(!confirmVisible)} style={styles.eyeIcon}>
             <Ionicons name={confirmVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />

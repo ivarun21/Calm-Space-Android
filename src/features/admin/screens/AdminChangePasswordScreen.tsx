@@ -19,6 +19,7 @@ import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
+import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 
 export default function AdminChangePassword() {
   const router = useRouter();
@@ -50,8 +51,9 @@ export default function AdminChangePassword() {
     }
 
     // Step 2: Validate new password
-    if (newPassword.length < 8) {
-      Alert.alert('Weak Password', 'New password must be at least 8 characters long.');
+    const passwordCheck = validateNewPassword(newPassword);
+    if (!passwordCheck.ok) {
+      Alert.alert('Weak Password', passwordCheck.error);
       return;
     }
 
@@ -131,6 +133,7 @@ export default function AdminChangePassword() {
               onChangeText={setPassword}
               placeholder="Enter your current password"
               placeholderTextColor="#AAA"
+              maxLength={INPUT_LIMITS.existingPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowCurrent(!showCurrent)}>
               <Ionicons
@@ -153,6 +156,7 @@ export default function AdminChangePassword() {
               onChangeText={setNewPassword}
               placeholder="Enter your new password"
               placeholderTextColor="#AAA"
+              maxLength={INPUT_LIMITS.newPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNew(!showNew)}>
               <Ionicons

@@ -16,6 +16,7 @@ import { useProfile } from '@/api/Profile';
 import { ChatMessage, GroupedConversation } from '@/types/Message';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 interface Student {
     id: string; // uuid
@@ -498,7 +499,8 @@ export default function ConsultationPage() {
                             placeholderTextColor="#999"
                             value={searchText}
                             onChangeText={setSearchText}
-                        />
+                            maxLength={INPUT_LIMITS.userIdSearch}
+                          />
                         <TouchableOpacity
                             style={styles.searchButton}
                             onPress={handleSearch}

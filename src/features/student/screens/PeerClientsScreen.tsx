@@ -9,6 +9,8 @@ import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { logger } from '@/lib/logger';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { openExternalUrl, safeMailtoUrl, safeTelUrl } from '@/lib/externalLinkSafety';
 
 interface ClientSession {
   id: string;
@@ -212,10 +214,10 @@ export default function PeerClientsPage() {
         {
           text: 'Call',
           onPress: async () => {
-            const phoneUrl = `tel:${phoneNumber}`;
-            const canOpen = await Linking.canOpenURL(phoneUrl);
-            if (canOpen) {
-              await Linking.openURL(phoneUrl);
+            const phoneUrl = safeTelUrl(phoneNumber);
+            const canOpen = phoneUrl !== null && await Linking.canOpenURL(phoneUrl);
+            if (canOpen && phoneUrl) {
+              await openExternalUrl(phoneUrl);
             } else {
               Alert.alert('Error', 'Unable to make phone calls on this device');
             }
@@ -239,10 +241,10 @@ export default function PeerClientsPage() {
         {
           text: 'Email',
           onPress: async () => {
-            const emailUrl = `mailto:${email}`;
-            const canOpen = await Linking.canOpenURL(emailUrl);
-            if (canOpen) {
-              await Linking.openURL(emailUrl);
+            const emailUrl = safeMailtoUrl(email);
+            const canOpen = emailUrl !== null && await Linking.canOpenURL(emailUrl);
+            if (canOpen && emailUrl) {
+              await openExternalUrl(emailUrl);
             } else {
               Alert.alert('Error', 'Unable to open email client');
             }
@@ -583,6 +585,7 @@ export default function PeerClientsPage() {
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholderTextColor={Colors.textSecondary}
+          maxLength={INPUT_LIMITS.search}
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery('')}>

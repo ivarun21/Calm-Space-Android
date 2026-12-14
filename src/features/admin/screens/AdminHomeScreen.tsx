@@ -16,6 +16,7 @@ import { PostModal } from '@/components/admin/modals/PostModal';
 import { CommentsModal } from '@/components/admin/modals/CommentsModal';
 import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 export default function AdminHome() {
   const router = useRouter();
@@ -129,6 +130,7 @@ export default function AdminHome() {
           placeholder="Search users..."
           placeholderTextColor="#888"
           style={styles.searchInput}
+          maxLength={INPUT_LIMITS.search}
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearBtn}>

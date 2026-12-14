@@ -7,6 +7,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { journalStorageKey, journalStorageKeys, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
 import { scheduleClipboardClear } from '@/lib/clipboardSafety';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 type GratitudeEntry = { date: string; items: string[] };
 
@@ -145,7 +146,7 @@ export default function Journal() {
     gratitudeSaveInFlight.current = true;
     try {
       const today = new Date().toISOString().slice(0, 10);
-      const newEntry: GratitudeEntry = { date: today, items: gratitudeInputs };
+      const newEntry: GratitudeEntry = { date: today, items: gratitudeInputs.map(item => item.trim()) };
       const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
       await AsyncStorage.setItem(journalStorageKey(userId, 'gratitude_entries'), JSON.stringify(updated));
       if (activeUserRef.current !== userId) return;
@@ -392,6 +393,7 @@ Goals for tomorrow..."
           value={journalText}
           onChangeText={saveJournalText}
           textBreakStrategy="balanced"
+          maxLength={INPUT_LIMITS.journalEntry}
         />
       </ScrollView>
 
@@ -594,6 +596,7 @@ Goals for tomorrow..."
                   minHeight: 85,
                   textAlignVertical: 'top',
                 }}
+                maxLength={INPUT_LIMITS.gratitudeItem}
               />
             ))}
 

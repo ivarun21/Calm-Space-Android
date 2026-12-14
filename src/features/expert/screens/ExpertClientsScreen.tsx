@@ -8,6 +8,7 @@ import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { logger } from '@/lib/logger';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -585,6 +586,7 @@ export default function ExpertClientPage() {
               onChangeText={handleSearch}
               autoCapitalize="none"
               autoCorrect={false}
+              maxLength={INPUT_LIMITS.search}
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => handleSearch('')} style={styles.clearButton}>

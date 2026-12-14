@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
+import { openExternalUrl } from '@/lib/externalLinkSafety';
 import {
   isAuthorizedAdminLocationViewer,
   isValidLocationCoordinates,
@@ -125,8 +126,10 @@ export default function AdminLocation() {
         text: 'Open Maps',
         onPress: () => {
           const query = encodeURIComponent(`${latitude},${longitude}`);
-          void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`)
-            .catch(() => Alert.alert('Maps unavailable', 'Could not open the maps app. Please try again.'));
+          void openExternalUrl(`https://www.google.com/maps/search/?api=1&query=${query}`)
+            .then((opened) => {
+              if (!opened) Alert.alert('Maps unavailable', 'Could not open the maps app. Please try again.');
+            });
         },
       },
     ]);

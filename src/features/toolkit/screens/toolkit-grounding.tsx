@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 export default function ToolkitGrounding() {
   const router = useRouter();
@@ -213,6 +214,7 @@ export default function ToolkitGrounding() {
                     value={responses54321[steps54321[currentStep].key as keyof typeof responses54321][index]}
                     onChangeText={(text) => updateResponse(steps54321[currentStep].key, index, text)}
                     multiline
+                    maxLength={INPUT_LIMITS.toolkitShortText}
                   />
                 ))}
               </ScrollView>
@@ -289,6 +291,7 @@ export default function ToolkitGrounding() {
                   value={worldDescription.sounds}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, sounds: text }))}
                   multiline
+                  maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
                 <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>What scents do you smell?</Text>
@@ -298,6 +301,7 @@ export default function ToolkitGrounding() {
                   value={worldDescription.smells}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, smells: text }))}
                   multiline
+                  maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
                 <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>What textures can you feel?</Text>
@@ -307,6 +311,7 @@ export default function ToolkitGrounding() {
                   value={worldDescription.textures}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, textures: text }))}
                   multiline
+                  maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
                 <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>How does the temperature feel?</Text>
@@ -316,6 +321,7 @@ export default function ToolkitGrounding() {
                   value={worldDescription.temperature}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, temperature: text }))}
                   multiline
+                  maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
                 <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>What colors do you see?</Text>
@@ -325,6 +331,7 @@ export default function ToolkitGrounding() {
                   value={worldDescription.colors}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, colors: text }))}
                   multiline
+                  maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
                 <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>How are you feeling right now?</Text>
@@ -334,6 +341,7 @@ export default function ToolkitGrounding() {
                   value={worldDescription.emotions}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, emotions: text }))}
                   multiline
+                  maxLength={INPUT_LIMITS.toolkitLongText}
                 />
               </ScrollView>
 

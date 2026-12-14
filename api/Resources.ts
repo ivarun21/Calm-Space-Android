@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { LearningResource } from "@/types/LearningResource";
 import { Alert, Linking } from "react-native";
 import { logger } from "@/lib/logger";
+import { isSafeExternalUrl, openExternalUrl } from "@/lib/externalLinkSafety";
 
 
 interface PreviewHandlers {
@@ -66,9 +67,9 @@ export const downloadResource = async (
                 fileUrl = data.publicUrl;
               }
 
-              const supported = await Linking.canOpenURL(fileUrl);
+              const supported = isSafeExternalUrl(fileUrl) && await Linking.canOpenURL(fileUrl);
               if (supported) {
-                await Linking.openURL(fileUrl);
+                await openExternalUrl(fileUrl);
               } else {
                 Alert.alert("Error", "Unable to open this file type.");
               }
@@ -104,17 +105,17 @@ export const previewResource = async (
     }
 
     if (resource.file_type === "application/pdf") {
-      await Linking.openURL(fileUrl);
+      await openExternalUrl(fileUrl);
     }
     else if (resource.file_type.startsWith("image/")) {
       setSelectedResource({ ...resource, file_url: fileUrl });
       setShowPreviewModal(true);
     }
     else if (resource.file_type.startsWith("video/")) {
-      await Linking.openURL(fileUrl);
+      await openExternalUrl(fileUrl);
     }
     else {
-      await Linking.openURL(fileUrl);
+      await openExternalUrl(fileUrl);
     }
   } catch (error) {
     logger.error("Resource preview failed", error);
