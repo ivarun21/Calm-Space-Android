@@ -36,6 +36,27 @@ function verifyAndroidRelease({ app, pkg }) {
   if (!pluginNames.includes('expo-location')) {
     errors.push('expo-location plugin is required: SOS location sharing needs the location permission in the manifest.');
   }
+  // Release obfuscation gate: R8 minify + shrink resources must stay on,
+  // Hermes bytecode must stay the JS engine, and the repo keep rules must
+  // reach the generated android/ project via the local plugin.
+  const buildProps = (expo?.plugins ?? []).find(
+    (p) => Array.isArray(p) && p[0] === 'expo-build-properties'
+  )?.[1]?.android;
+  if (buildProps?.enableMinifyInReleaseBuilds !== true) {
+    errors.push('expo-build-properties android.enableMinifyInReleaseBuilds must be true so R8 obfuscates the release build.');
+  }
+  if (buildProps?.enableShrinkResourcesInReleaseBuilds !== true) {
+    errors.push('expo-build-properties android.enableShrinkResourcesInReleaseBuilds must be true for the release build.');
+  }
+  if ('proguardRules' in (buildProps ?? {})) {
+    errors.push('expo-build-properties has no "proguardRules" option; it is silently ignored. Keep rules ship via plugins/withProguardRules.');
+  }
+  if (!pluginNames.includes('./plugins/withProguardRules')) {
+    errors.push('plugins/withProguardRules must stay registered so proguard-rules.pro reaches the generated android/ project.');
+  }
+  if (expo?.jsEngine !== 'hermes' || expo?.android?.jsEngine !== 'hermes') {
+    errors.push('jsEngine must stay "hermes" so the release JS ships as Hermes bytecode, not readable source.');
+  }
   const dangerous = ['android.permission.RECORD_AUDIO', 'android.permission.CAMERA',
     'android.permission.READ_CONTACTS', 'android.permission.ACCESS_BACKGROUND_LOCATION'];
   for (const permission of dangerous) {

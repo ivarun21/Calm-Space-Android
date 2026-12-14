@@ -51,7 +51,8 @@
           ]
         }
       ],
-      "allowBackup": false
+      "allowBackup": false,
+      "jsEngine": "hermes"
     },
     "web": {
       "bundler": "metro",
@@ -64,7 +65,8 @@
         "expo-build-properties",
         {
           "android": {
-            "proguardRules": "-include ./proguard-rules.pro"
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ],
@@ -96,6 +98,7 @@
       "expo-localization",
       "expo-sharing",
       "./plugins/withNetworkSecurityConfig",
+      "./plugins/withProguardRules",
       [
         "expo-location",
         {
@@ -115,6 +118,7 @@
       "router": {},
       "expoPushProjectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa"
     },
-    "owner": "helpdeskcalms-organization"
+    "owner": "helpdeskcalms-organization",
+    "jsEngine": "hermes"
   }
 }

@@ -5,8 +5,14 @@ function fixture() {
     app: {
       expo: {
         version: '1.0.1',
-        android: { package: 'com.calmspace.helpdeskapp', versionCode: 2, allowBackup: false, permissions: [] },
-        plugins: ['expo-router', ['expo-location', { locationWhenInUsePermission: 'SOS only' }]],
+        jsEngine: 'hermes',
+        android: { package: 'com.calmspace.helpdeskapp', versionCode: 2, allowBackup: false, permissions: [], jsEngine: 'hermes' },
+        plugins: [
+          'expo-router',
+          ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true } }],
+          './plugins/withProguardRules',
+          ['expo-location', { locationWhenInUsePermission: 'SOS only' }],
+        ],
         updates: { enabled: false },
         extra: { expoPushProjectId: '346bfa06-6746-4ad2-8bd2-54bfed189daa' },
       },
@@ -58,6 +64,25 @@ describe('local Android Studio release preflight', () => {
     const errors = verifyAndroidRelease(config).errors.join(' ');
     expect(errors).toContain('expo-location');
     expect(errors).toContain('RECORD_AUDIO');
+  });
+
+  it('blocks release without R8 obfuscation, Hermes, or the proguard plugin', () => {
+    const config = fixture();
+    config.app.expo.plugins = config.app.expo.plugins.filter(
+      (p) => !(Array.isArray(p) && p[0] === 'expo-build-properties') && p !== './plugins/withProguardRules'
+    );
+    config.app.expo.jsEngine = 'jsc';
+    const errors = verifyAndroidRelease(config).errors.join(' ');
+    expect(errors).toContain('enableMinifyInReleaseBuilds');
+    expect(errors).toContain('enableShrinkResourcesInReleaseBuilds');
+    expect(errors).toContain('withProguardRules');
+    expect(errors).toContain('hermes');
+  });
+
+  it('blocks the silently-ignored proguardRules build property', () => {
+    const config = fixture();
+    config.app.expo.plugins[1][1].android.proguardRules = '-include ./proguard-rules.pro';
+    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('silently ignored');
   });
 
   it('warns about an invalid push project ID without blocking a local build', () => {
