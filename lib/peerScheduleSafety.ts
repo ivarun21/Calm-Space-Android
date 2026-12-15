@@ -1,5 +1,5 @@
 /**
- * Peer schedule / booking slot rules (Varun Kumar). Pure helpers so the
+ * Peer schedule / booking slot rules. Pure helpers so the
  * overlap, past-slot, auto-generate and time-format rules are testable.
  */
 

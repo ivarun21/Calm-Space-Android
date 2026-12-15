@@ -342,11 +342,6 @@ export default function StudentSetting() {
           <Ionicons name="trash-outline" size={20} color="#ff4d4d" />
           <Text style={[styles.logoutText, { color: '#ff4d4d' }]}>Delete Account & Data</Text>
         </TouchableOpacity>
-
-        {/* Developer credit */}
-        <Text style={{ marginTop: 24, textAlign: 'center', fontSize: 12, color: Colors.textLight }}>
-          Developed by Varun Kumar
-        </Text>
       </View>
       </ScrollView>
 

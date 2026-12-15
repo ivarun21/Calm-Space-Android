@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, Alert, BackHandler, Text, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, View, Alert, AppState, BackHandler, Text, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -17,6 +17,7 @@ import Toast from 'react-native-toast-message';
 import * as Device from 'expo-device';
 import JailMonkey from 'jail-monkey';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { hideNavigationBar } from '@/lib/immersiveNavigation';
 
 /**
  * Navigation guard: protected areas (student/expert/admin) render only for
@@ -149,6 +150,17 @@ export default function RootLayout() {
 
   const isReady = fontLoaded || fontError;
 
+  // Immersive mode: hide the Android navigation bar (edge swipe reveals
+  // it briefly). Re-hide whenever the app returns to the foreground,
+  // since dialogs/keyboard can make Android show it again.
+  useEffect(() => {
+    void hideNavigationBar();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void hideNavigationBar();
+    });
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     const checkSecurity = async () => {
       // In development mode, we skip strict security checks to allow testing
@@ -213,7 +225,7 @@ export default function RootLayout() {
         <AuthProvider>
           <QueryProvider>
             <GuardedStack reducedMotion={!!reducedMotion} />
-            <StatusBar style="auto" />
+            <StatusBar style="dark" />
             <Toast config={toastConfig}/>
           </QueryProvider>
         </AuthProvider>

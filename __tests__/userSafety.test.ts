@@ -1,5 +1,5 @@
 /**
- * Report/block safety tests (Varun Kumar).
+ * Report/block safety tests.
  * Supabase and AsyncStorage are mocked: no live data is touched.
  */
 const mockStore = new Map<string, string>();

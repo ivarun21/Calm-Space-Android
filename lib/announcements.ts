@@ -1,4 +1,4 @@
-// Announcement audience helpers (Varun Kumar).
+// Announcement audience helpers.
 import type { Notification } from '@/types/Notification';
 
 export type AnnouncementAudience = Notification['receiver_type'];

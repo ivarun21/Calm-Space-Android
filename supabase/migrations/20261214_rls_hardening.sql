@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Calm Space — RLS hardening migration (REVIEW BEFORE APPLYING)
 -- =====================================================================
--- DO NOT apply blindly to production. Varun must review this file and
+-- DO NOT apply blindly to production. Review this file and
 -- apply it to the EXISTING Supabase project (SQL editor or supabase db
 -- push) only after:
 --   1. deploying the updated Edge Functions (book-session, send-push,

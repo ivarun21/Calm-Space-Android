@@ -1,5 +1,5 @@
 /**
- * Blocked-user state for the signed-in account (Varun Kumar).
+ * Blocked-user state for the signed-in account.
  * Reloads on account switch so one account's blocks never leak into
  * another account's feed on a shared device.
  */

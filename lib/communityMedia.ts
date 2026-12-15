@@ -1,5 +1,5 @@
 /**
- * Community media upload (Varun Kumar), shared by student and expert
+ * Community media upload, shared by student and expert
  * community. Uploads land in the caller's own storage folder so storage
  * policies and account deletion can scope them.
  */

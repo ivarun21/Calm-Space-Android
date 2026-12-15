@@ -1,4 +1,4 @@
-// Account settings validation + export helpers (Varun Kumar).
+// Account settings validation + export helpers.
 export const notificationsPrefKey = (userId: string) => `settings.v1.${userId}.notifications`;
 export const reminderHourKey = (userId: string) => `settings.v1.${userId}.reminder_hour`;
 export const reminderNotificationIdKey = (userId: string) => `settings.v1.${userId}.reminder_id`;

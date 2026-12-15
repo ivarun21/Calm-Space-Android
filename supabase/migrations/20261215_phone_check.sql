@@ -1,4 +1,4 @@
--- Phone duplicate check for registration (Varun Kumar).
+-- Phone duplicate check for registration.
 -- Same pattern as check_username_exists: boolean only, no profile data.
 create or replace function public.check_phone_exists(phone_to_check numeric)
 returns boolean as $$

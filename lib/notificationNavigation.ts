@@ -1,5 +1,5 @@
 /**
- * Notification tap routing + foreground suppression (Varun Kumar).
+ * Notification tap routing + foreground suppression.
  * Pure helpers so the rules are unit-testable without the native module.
  */
 

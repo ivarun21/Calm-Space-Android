@@ -1,5 +1,5 @@
 /**
- * Home-screen notification wiring (Varun Kumar), shared by student and
+ * Home-screen notification wiring, shared by student and
  * expert homes: rationale modal while permission is undetermined,
  * immediate push registration on grant, and message-push taps (including
  * the cold-start response) routed to the chat.

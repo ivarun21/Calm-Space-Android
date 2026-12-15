@@ -1,4 +1,4 @@
--- Realtime for chat (Varun Kumar): without the publication entry,
+-- Realtime for chat: without the publication entry,
 -- postgres_changes subscriptions silently receive nothing and chat
 -- only updates on poll/reopen. Idempotent.
 do $$

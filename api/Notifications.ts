@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import type { Notification } from "@/types/Notification";
 import { audiencesForProfile, visibleAnnouncements } from "@/lib/announcements";
+import { logger } from "@/lib/logger";
 import {
   isAuthenticatedNotificationOwner,
   isAuthorizedNotificationAuthor,
@@ -128,14 +129,20 @@ export const useAnnouncements = (profileType: string | null | undefined) => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("notifications")
-        .select("*")
+        .select("id, sender_id, sender_name, sender_type, receiver_type, title, message, priority, is_read, created_at")
         .in("receiver_type", audiences)
         .order("created_at", { ascending: false })
         .limit(20);
-      if (error) throw new Error('Unable to load announcements');
+      if (error) {
+        // Keep the real cause in logs (missing table/policy shows up
+        // here as a PostgREST code) instead of hiding it entirely.
+        logger.warn('Announcements query failed', error.code ?? error.message);
+        throw new Error('Unable to load announcements');
+      }
       return visibleAnnouncements((data ?? []) as Notification[], profileType, 20);
     },
     enabled: !!profileType,
+    retry: 2,
     staleTime: 1000 * 60 * 5,
   });
 };

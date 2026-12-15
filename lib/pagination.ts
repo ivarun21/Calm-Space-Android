@@ -1,4 +1,4 @@
-// Shared list pagination (Varun Kumar).
+// Shared list pagination.
 export const PAGE_SIZE = 20;
 export function pageRange(page: number, size = PAGE_SIZE): [number, number] {
   const start = Math.max(0, page) * size;

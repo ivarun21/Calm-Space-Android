@@ -4,7 +4,7 @@ import { CRISIS_HELPLINES, crisisHelplineTelUrl } from '@/lib/crisisHelplines';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 
 /**
- * Pinned crisis numbers for the SOS screens (Varun Kumar): 112,
+ * Pinned crisis numbers for the SOS screens: 112,
  * Tele-MANAS 14416 and KIRAN, each one tap to call. Rendered above
  * the longer helpline list so help is visible without scrolling.
  */

@@ -1,5 +1,5 @@
 /**
- * Shared report flow (Varun Kumar). The reason picker is a custom modal
+ * Shared report flow. The reason picker is a custom modal
  * (ReportReasonHost) because Android Alert only renders a few buttons —
  * six reasons plus Cancel overflowed and some reasons were unreachable.
  * promptReport just publishes the pending request; a mounted

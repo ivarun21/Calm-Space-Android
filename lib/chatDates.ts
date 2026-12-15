@@ -1,4 +1,4 @@
-// Chat date separators + honest presence label (Varun Kumar).
+// Chat date separators + honest presence label.
 export type ChatListItem<T> =
   | { kind: 'separator'; id: string; label: string }
   | { kind: 'message'; id: string; message: T };
