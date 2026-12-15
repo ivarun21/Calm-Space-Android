@@ -1,7 +1,7 @@
 import { logger } from '@/lib/logger';
 import { supabase } from "@/lib/supabase";
 import { Session } from "@supabase/supabase-js";
-import { createContext, PropsWithChildren, useContext, useEffect, useState } from "react";
+import { createContext, PropsWithChildren, useContext, useEffect, useRef, useState } from "react";
 import { registerForPushNotificationsAsync } from "@/lib/notificationService";
 
 type AuthData = {
@@ -16,6 +16,20 @@ const AuthContext = createContext<AuthData>({
 export default function AuthProvider({ children }: PropsWithChildren) {
     const [session, setSession] = useState<Session | null>(null);
     const [loading, setLoading] = useState(true);
+    const sessionKeyRef = useRef<string | null>(null);
+
+    // Supabase fires INITIAL_SESSION, getSession() and TOKEN_REFRESHED with
+    // equivalent sessions. Replacing state for each one re-renders the whole
+    // tree and makes the login screen blink, so keep the existing object
+    // unless the user or access token actually changed.
+    const applySession = (nextSession: Session | null) => {
+        const key = nextSession ? `${nextSession.user.id}:${nextSession.access_token}` : null;
+        if (key !== sessionKeyRef.current) {
+            sessionKeyRef.current = key;
+            setSession(nextSession);
+        }
+        setLoading(false);
+    };
 
     useEffect(() => {
         let mounted = true;
@@ -26,15 +40,14 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
             if (!mounted) return;
             authEventReceived = true;
-            setSession(nextSession);
-            setLoading(false);
+            applySession(nextSession);
         });
 
         void supabase.auth.getSession()
             .then(({ data, error }) => {
                 if (!mounted || authEventReceived) return;
                 if (error) logger.warn('Unable to restore auth session');
-                setSession(data.session);
+                applySession(data.session);
             })
             .catch(() => {
                 if (mounted) logger.warn('Unable to restore auth session');

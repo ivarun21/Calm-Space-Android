@@ -38,6 +38,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   const [roleFetchFailed, setRoleFetchFailed] = useState(false);
   const [roleRetryNonce, setRoleRetryNonce] = useState(0);
   const roleForUserRef = useRef<string | null>(null);
+  const roleCacheRef = useRef<{ userId: string; type: string | null } | null>(null);
+  const loginRedirectRef = useRef<string | null>(null);
 
   const fetchRole = useCallback(async (forUserId: string) => {
     const { data, error } = await supabase
@@ -52,13 +54,21 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       return;
     }
     setRoleFetchFailed(false);
-    setProfileType(typeof data?.type === 'string' ? data.type : null);
+    const type = typeof data?.type === 'string' ? data.type : null;
+    roleCacheRef.current = { userId: forUserId, type };
+    setProfileType(type);
   }, []);
 
   useEffect(() => {
     roleForUserRef.current = userId;
-    setProfileType(undefined);
     setRoleFetchFailed(false);
+    // Keep the known role for this user instead of flashing the loader
+    // again on every session refresh.
+    if (userId && roleCacheRef.current?.userId === userId) {
+      setProfileType(roleCacheRef.current.type);
+      return;
+    }
+    setProfileType(undefined);
     if (userId) void fetchRole(userId);
   }, [userId, roleRetryNonce, fetchRole]);
 
@@ -71,10 +81,14 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   });
 
   useEffect(() => {
-    if (decision.action === 'redirect-login' && navigationState?.key) {
-      router.replace('/');
-    }
-  }, [decision.action, navigationState?.key, router]);
+    if (decision.action !== 'redirect-login' || !navigationState?.key) return;
+    // Redirect once per route+user. Repeating replace('/') while the login
+    // screen auto-redirects back is what made the login page blink.
+    const redirectKey = `${segments.join('/')}:${userId ?? 'signed-out'}`;
+    if (loginRedirectRef.current === redirectKey) return;
+    loginRedirectRef.current = redirectKey;
+    router.replace('/');
+  }, [decision.action, navigationState?.key, router, segments, userId]);
 
   // The Stack stays mounted under an opaque overlay while the guard
   // decides: unmounting it would lose the navigation state the redirect

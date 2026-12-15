@@ -323,7 +323,7 @@ export default function StudentSetting() {
         </TouchableOpacity>
 
         {/* CHange password Button */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={()=> router.push('./change-password')}>
+        <TouchableOpacity style={styles.logoutBtn} onPress={()=> router.push('/student/change-password')}>
           <Ionicons name="key-outline" size={20} color={Colors.error} />
           <Text style={styles.logoutText}>Change Password</Text>
         </TouchableOpacity>

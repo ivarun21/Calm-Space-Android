@@ -274,7 +274,7 @@ export default function ConsultationPage() {
 
     const selectStudent = (student: Student) => {
         router.push({
-            pathname: './expert-chat',
+            pathname: '/expert/expert-chat',
             params: { studentId: student.id }
         });
     };
@@ -383,7 +383,7 @@ export default function ConsultationPage() {
                 onPress={() => {
                     // Navigate to chat with the student
                     router.push({
-                        pathname: './expert-chat',
+                        pathname: '/expert/expert-chat',
                         params: {
                             studentId: item.sender_id,
                             studentName: item.sender_name,

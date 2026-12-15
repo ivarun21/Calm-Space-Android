@@ -1,8 +1,8 @@
-import { useRouter } from 'expo-router';
+import { useRouter, useSegments, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Image, ImageSourcePropType, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { Colors } from '@/constants/Colors';
+import { Colors, Radius } from '@/constants/Colors';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -28,6 +28,12 @@ function SupportIcon({ source, label }: { source: ImageSourcePropType; label: st
 
 export default function SupportPage({ backLabel }: { backLabel: string }) {
   const router = useRouter();
+  const segments = useSegments();
+  // Shared by student and expert areas. Absolute paths only: a relative
+  // './emergency' resolves inside the current route group (e.g.
+  // /student/(support)/emergency), which matches no route.
+  const area = segments.includes('expert') ? 'expert' : 'student';
+  const openAreaRoute = (route: string) => router.push(`/${area}/${route}` as Href);
 
   return (
     <View style={styles.container}>
@@ -52,17 +58,17 @@ export default function SupportPage({ backLabel }: { backLabel: string }) {
             <SupportIcon source={require('@/assets/images/elibrary.png')} label="E Library" />
             <Text style={styles.supportButtonText} numberOfLines={2}>E Library</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./emergency')} accessibilityRole="button" accessibilityLabel="SOS">
+          <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('emergency')} accessibilityRole="button" accessibilityLabel="SOS">
             <SupportIcon source={require('@/assets/images/sos.png')} label="SOS" />
             <Text style={styles.supportButtonText} numberOfLines={2}>SOS</Text>
           </TouchableOpacity>
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
-          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./learning')} accessibilityRole="button" accessibilityLabel="Learning Support">
+          <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('learning')} accessibilityRole="button" accessibilityLabel="Learning Support">
             <SupportIcon source={require('@/assets/images/learning support.png')} label="Learning Support" />
             <Text style={styles.supportButtonText} numberOfLines={2}>Learning Support</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('./mood-playlists')} accessibilityRole="button" accessibilityLabel="Mood Playlist">
+          <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('mood-playlists')} accessibilityRole="button" accessibilityLabel="Mood Playlist">
             <SupportIcon source={require('@/assets/images/mood playlist.png')} label="Mood Playlist" />
             <Text style={styles.supportButtonText} numberOfLines={2}>Mood Playlist</Text>
           </TouchableOpacity>
@@ -84,8 +90,8 @@ const styles = StyleSheet.create({
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     backgroundColor: Colors.white,
-    borderBottomLeftRadius: 25,
-    borderBottomRightRadius: 25,
+    borderBottomLeftRadius: Radius.pill,
+    borderBottomRightRadius: Radius.pill,
     margin: 10,
     marginTop: 30,
     elevation: 5,
@@ -102,7 +108,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 15,
+    borderRadius: Radius.lg,
     marginRight: 15,
     borderWidth: 2,
     borderColor: Colors.white,
@@ -144,7 +150,7 @@ const styles = StyleSheet.create({
     flex: 1,
     maxWidth: 220,
     minHeight: 120,
-    borderRadius: 25,
+    borderRadius: Radius.pill,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 4,
@@ -157,7 +163,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     borderWidth: 2,
     borderColor: Colors.primary,
-    padding: 10,
+    padding: 12,
   },
   supportButtonIcon: {
     width: '60%',
@@ -173,14 +179,14 @@ const styles = StyleSheet.create({
   },
   supportButtonText: {
     color: Colors.primary,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: 'bold',
     textAlign: 'center',
     marginTop: 4,
   },
   infoSection: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    borderRadius: Radius.lg,
     padding: 20,
     marginTop: 20,
     elevation: 3,
@@ -192,13 +198,13 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2c3e50',
+    color: Colors.text,
     marginBottom: 10,
     textAlign: 'center',
   },
   infoText: {
     fontSize: 14,
-    color: '#34495e',
+    color: Colors.textSecondary,
     lineHeight: 22,
   },
 });

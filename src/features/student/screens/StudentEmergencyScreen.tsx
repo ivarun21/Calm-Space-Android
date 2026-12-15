@@ -94,7 +94,7 @@ export default function Emergency() {
     <View style={styles.container}>
       {/* Back Button */}
       <TouchableOpacity
-        onPress={() => router.replace('./student-home')}
+        onPress={() => router.replace('/student/student-home')}
         style={styles.backButton}
       >
         <Text style={styles.backButtonText}>{'<'}</Text>

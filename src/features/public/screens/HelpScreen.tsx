@@ -70,7 +70,7 @@ export default function Help() {
         <View style={styles.backButtonContainer}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.push('./')}
+            onPress={() => router.push('/')}
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >

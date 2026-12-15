@@ -11,11 +11,11 @@ const PeerScreen = () => {
     const {data: profile} = useProfile(session?.user.id);
     
     const handleSchedule = () => {
-        router.push(profile?.registration_number ? `./peer-schedule?registration=${profile.registration_number}` : './peer-schedule');
+        router.push(profile?.registration_number ? `/student/peer-schedule?registration=${profile.registration_number}` : '/student/peer-schedule');
     };
 
     const handleMyClients = () => {
-        router.push(`./peer-clients`);
+        router.push(`/student/peer-clients`);
     };
 
     return (

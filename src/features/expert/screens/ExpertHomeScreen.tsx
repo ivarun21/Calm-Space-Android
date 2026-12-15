@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
+import { Colors, Radius, Spacing } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import Toast from 'react-native-toast-message';
@@ -231,8 +231,8 @@ export default function ExpertHome() {
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <ActionButton icon="👥" label="My Clients" onPress={() => router.push('./expert-client')} />
-              <ActionButton icon="💬" label="Consultations" onPress={() => router.push(`./consultation`)} />
+              <ActionButton icon="👥" label="My Clients" onPress={() => router.push('/expert/expert-client')} />
+              <ActionButton icon="💬" label="Consultations" onPress={() => router.push(`/expert/consultation`)} />
               <ActionButton icon="📅" label="Schedule" onPress={() => router.push("/expert/schedule")} />
               <ActionButton icon="📚" label="Support" onPress={() => router.push(`/expert/support`)} />
             </View>
@@ -317,7 +317,7 @@ export default function ExpertHome() {
 
 const ActionButton = ({ icon, label, onPress }: any) => (
   <TouchableOpacity
-    style={{ width: '45%', maxWidth: 260, minHeight: 120, backgroundColor: Colors.white, borderRadius: 25, justifyContent: 'center', alignItems: 'center', margin: '2.5%', paddingHorizontal: 8, paddingVertical: 12, borderWidth: 2, borderColor: Colors.primary, elevation: 4 }}
+    style={{ width: '45%', maxWidth: 260, minHeight: 120, backgroundColor: Colors.white, borderRadius: Radius.pill, justifyContent: 'center', alignItems: 'center', margin: '2.5%', paddingHorizontal: 8, paddingVertical: 12, borderWidth: 2, borderColor: Colors.primary, elevation: 4 }}
     onPress={onPress}
     accessibilityRole="button"
     accessibilityLabel={label}
@@ -330,11 +330,11 @@ const ActionButton = ({ icon, label, onPress }: any) => (
 const TabBar = ({ activeTab, setActiveTab }: any) => {
   const router = useRouter();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: Colors.white, paddingVertical: 15, borderTopLeftRadius: 25, borderTopRightRadius: 25, elevation: 6, borderTopWidth: 3, borderTopColor: Colors.primary }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: Colors.white, paddingVertical: Spacing.md, borderTopLeftRadius: Radius.pill, borderTopRightRadius: Radius.pill, elevation: 6, borderTopWidth: 3, borderTopColor: Colors.primary }}>
       <TabItem icon="home" label="Home" active={activeTab === 'home'} onPress={() => setActiveTab('home')} />
       <TabItem icon="calendar" label="Mood" active={activeTab === 'mood'} onPress={() => setActiveTab('mood')} />
       <TabItem icon="people" label="Community" active={activeTab === 'community'} onPress={() => setActiveTab('community')} />
-      <TabItem icon="settings" label="Settings" active={false} onPress={() => router.push('./expert-setting')} />
+      <TabItem icon="settings" label="Settings" active={false} onPress={() => router.push('/expert/expert-setting')} />
     </View>
   );
 };

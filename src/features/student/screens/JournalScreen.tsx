@@ -308,7 +308,7 @@ export default function Journal() {
       return {
         primary: '#ffffff',
         secondary: '#f8f9fa',
-        text: '#2c3e50',
+        text: '#2E1B3D',
         border: '#e9ecef',
         input: '#ffffff',
       };
@@ -399,7 +399,7 @@ export default function Journal() {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          onPress={() => router.replace('./student-home')}
+          onPress={() => router.replace('/student/student-home')}
           style={{
             backgroundColor: colors.input,
             paddingVertical: 8,
@@ -555,7 +555,7 @@ Goals for tomorrow..."
       }}>
         {/* Digital Doodle Button */}
         <TouchableOpacity
-          onPress={() => router.push('./doodle')}
+          onPress={() => router.push('/student/doodle')}
           style={{
             backgroundColor: '#fce4ec',
             padding: 15,
@@ -569,7 +569,7 @@ Goals for tomorrow..."
             shadowRadius: 4,
           }}
         >
-          <Text style={{ fontSize: 15, color: '#2c3e50' }}>Doodle</Text>
+          <Text style={{ fontSize: 15, color: '#2E1B3D' }}>Doodle</Text>
         </TouchableOpacity>
 
         {/* 3 Minute Gratitude Button */}
@@ -588,7 +588,7 @@ Goals for tomorrow..."
             shadowRadius: 4,
           }}
         >
-          <Text style={{ fontSize: 15, color: '#2c3e50' }}>Gratitude</Text>
+          <Text style={{ fontSize: 15, color: '#2E1B3D' }}>Gratitude</Text>
         </TouchableOpacity>
       </View>
       </KeyboardAvoidingView>

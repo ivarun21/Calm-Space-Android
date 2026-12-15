@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
-import { Colors } from '@/constants/Colors';
+import { Colors, Radius, Spacing } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import PeerScreen from './PeerScreen';
@@ -109,11 +109,11 @@ export default function StudentHome() {
             <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: 110, paddingHorizontal: 8 }} showsVerticalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
-                <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="Calm Space" onPress={() => router.push('./student-calm')} />
-                <HomeButton icon={require('@/assets/images/community.png')} label="Community" onPress={() => router.push('./buddy-connect')} />
-                <HomeButton icon={require('@/assets/images/journal.png')} label="Journal" onPress={() => router.push('./journal')} />
-                <HomeButton icon={require('@/assets/images/supportself.png')} label="Support" onPress={() => router.push('./support')} />
-                <HomeButton icon={require('@/assets/images/message.png')} label="Messages" onPress={() => router.push(params.registration ? `./message?registration=${params.registration}` : './message')} />
+                <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="Calm Space" onPress={() => router.push('/student/student-calm')} />
+                <HomeButton icon={require('@/assets/images/community.png')} label="Community" onPress={() => router.push('/student/buddy-connect')} />
+                <HomeButton icon={require('@/assets/images/journal.png')} label="Journal" onPress={() => router.push('/student/journal')} />
+                <HomeButton icon={require('@/assets/images/supportself.png')} label="Support" onPress={() => router.push('/student/support')} />
+                <HomeButton icon={require('@/assets/images/message.png')} label="Messages" onPress={() => router.push(params.registration ? `/student/message?registration=${params.registration}` : '/student/message')} />
               </View>
               <AnnouncementsCard profileType={profile?.type} />
             </ScrollView>
@@ -140,7 +140,7 @@ export default function StudentHome() {
         missedPromptsQueue={missedPromptsQueue}
         onUndoMood={deleteMoodEntry}
         onOpenToolkit={() => setShowToolkitPage(true)}
-        onOpenSupport={() => router.push('./support')}
+        onOpenSupport={() => router.push('/student/support')}
       />
 
       <ToolkitModal
@@ -172,11 +172,11 @@ const HomeButton: React.FC<HomeButtonProps> = ({ icon, label, onPress }) => (
   <TouchableOpacity
     accessibilityRole="button"
     accessibilityLabel={label}
-    style={{ width: 140, maxWidth: '42%', minHeight: 120, paddingVertical: 10, borderRadius: 25, justifyContent: 'center', alignItems: 'center', margin: 10, backgroundColor: Colors.white, borderWidth: 2, borderColor: Colors.primary, elevation: 4 }}
+    style={{ width: 140, maxWidth: '42%', minHeight: 120, paddingVertical: 12, borderRadius: Radius.pill, justifyContent: 'center', alignItems: 'center', margin: 10, backgroundColor: Colors.white, borderWidth: 2, borderColor: Colors.primary, elevation: 4 }}
     onPress={onPress}
   >
     <Image source={icon} style={{ width: 60, height: 60, marginBottom: 8 }} />
-    <Text style={{ color: Colors.primary, fontSize: 12, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
+    <Text style={{ color: Colors.primary, fontSize: 13, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
   </TouchableOpacity>
 );
 
@@ -190,7 +190,7 @@ interface TabBarProps {
 const TabBar: React.FC<TabBarProps> = ({ tabs, activeTab, setActiveTab, registration }) => {
   const router = useRouter();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: Colors.white, paddingVertical: 20, borderTopLeftRadius: 25, borderTopRightRadius: 25, elevation: 6, borderTopWidth: 3, borderTopColor: Colors.primary }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: Colors.white, paddingVertical: Spacing.md, borderTopLeftRadius: Radius.pill, borderTopRightRadius: Radius.pill, elevation: 6, borderTopWidth: 3, borderTopColor: Colors.primary }}>
       {tabs.map((tab) => (
         <TouchableOpacity
           key={tab.key}
@@ -199,8 +199,8 @@ const TabBar: React.FC<TabBarProps> = ({ tabs, activeTab, setActiveTab, registra
           accessibilityState={{ selected: activeTab === tab.key }}
           style={{ flex: 1, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
           onPress={() => {
-            if (tab.key === 'setting') router.push(registration ? `./student-setting?registration=${registration}` : './student-setting');
-            else if (tab.key === 'sos') router.push('./emergency');
+            if (tab.key === 'setting') router.push(registration ? `/student/student-setting?registration=${registration}` : '/student/student-setting');
+            else if (tab.key === 'sos') router.push('/student/emergency');
             else setActiveTab(tab.key);
           }}
         >

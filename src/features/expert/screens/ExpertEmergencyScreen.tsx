@@ -101,7 +101,7 @@ export default function Emergency() {
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
       {/* Back Button */}
       <TouchableOpacity
-        onPress={() => router.replace('./support')}
+        onPress={() => router.replace('/expert/support')}
         style={styles.backButton}
         accessibilityRole="button"
         accessibilityLabel="Go back"

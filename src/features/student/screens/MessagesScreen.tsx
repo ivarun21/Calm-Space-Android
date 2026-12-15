@@ -561,7 +561,7 @@ export default function MessagesPage() {
     void markConversationAsRead(message.sender_id);
 
     router.push({
-      pathname: './chat',
+      pathname: '/student/chat',
       params: {
         participantId: message.sender_id, // This is now the conversation partner
         participantName: aliases[message.sender_id] || message.sender_name,

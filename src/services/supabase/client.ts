@@ -2,6 +2,7 @@ import 'react-native-url-polyfill/auto';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
 import { resolveSupabaseConfig } from './config';
+import { createChunkedSecureStorage } from '@/lib/secureSessionStorage';
 
 // These fallback values are Supabase's client-safe project URL and anon key.
 // Both are public in compiled Expo builds. Database protection must use RLS policies.
@@ -21,14 +22,9 @@ const config = resolveSupabaseConfig(
 export const SUPABASE_URL = config.url;
 const SUPABASE_ANON_KEY = config.anonKey;
 
-const ExpoSecureStoreAdapter = {
-  getItem: (key: string) => {
-    return SecureStore.getItemAsync(key);
-  },
-  // Supabase must be able to await writes and removals before continuing auth flows.
-  setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value),
-  removeItem: (key: string) => SecureStore.deleteItemAsync(key),
-};
+// Chunked: a Supabase session exceeds SecureStore's ~2048-byte value
+// limit, so a plain write could fail and the session would not persist.
+const ExpoSecureStoreAdapter = createChunkedSecureStorage(SecureStore);
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {

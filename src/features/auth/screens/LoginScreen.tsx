@@ -28,6 +28,7 @@ export default function FrontPage() {
   const [profileRetryNonce, setProfileRetryNonce] = useState(0);
   // Synchronous guards prevent duplicate auth requests before React rerenders.
   const loginRequestInFlight = useRef(false);
+  const redirectedForUserRef = useRef<string | null>(null);
   const passwordResetInFlight = useRef(false);
   const { session, loading } = useAuth();
 
@@ -143,10 +144,17 @@ useEffect(() => {
     if (loading) return;
 
     if (!session?.user?.id) {
+      redirectedForUserRef.current = null;
       setIsRedirecting(false);
       setProfileFetchFailed(false);
       return;
     }
+
+    // One redirect attempt per signed-in user (Retry bumps the nonce).
+    // Re-running on every session refresh bounced login <-> home and
+    // made the login page blink.
+    if (redirectedForUserRef.current === session.user.id && profileRetryNonce === 0) return;
+    redirectedForUserRef.current = session.user.id;
 
     if (isRedirecting || isProfileLoading) return;
 
@@ -295,7 +303,7 @@ useEffect(() => {
   if (profileFetchFailed && session?.user?.id) {
     return (
       <View style={[styles.loaderContainer, { padding: 24 }]}>
-        <Text style={{ color: '#4F21A2', fontSize: 17, textAlign: 'center', marginBottom: 16, fontFamily: 'Tinos' }}>
+        <Text style={{ color: '#4A148C', fontSize: 16, textAlign: 'center', marginBottom: 16, fontFamily: 'Tinos' }}>
           We could not load your profile. Please check your connection and try again.
         </Text>
         <TouchableOpacity
@@ -312,7 +320,7 @@ useEffect(() => {
           accessibilityRole="button"
           accessibilityLabel="Sign out"
         >
-          <Text style={{ color: '#4F21A2', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Sign Out</Text>
+          <Text style={{ color: '#4A148C', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Sign Out</Text>
         </TouchableOpacity>
       </View>
     );
@@ -322,7 +330,7 @@ useEffect(() => {
   if (loading || isRedirecting || isProfileLoading) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#4F21A2" />
+        <ActivityIndicator size="large" color="#4A148C" />
       </View>
     );
   }
@@ -333,17 +341,17 @@ useEffect(() => {
       <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, right: 16, zIndex: 100 }}>
         <TouchableOpacity
           style={{
-            backgroundColor: '#4F21A2',
+            backgroundColor: '#4A148C',
             paddingVertical: 10,
             paddingHorizontal: 16,
-            borderRadius: 20,
+            borderRadius: 25,
             elevation: 4,
             shadowColor: '#000',
             shadowOffset: { width: 0, height: 2 },
             shadowOpacity: 0.3,
             shadowRadius: 4,
           }}
-          onPress={() => router.push('./help')}
+          onPress={() => router.push('/help')}
         >
           <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Help</Text>
         </TouchableOpacity>
@@ -378,7 +386,7 @@ useEffect(() => {
               maxLength={INPUT_LIMITS.existingPassword}
             />
               <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
-                <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />
+                <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#4A148C" />
               </TouchableOpacity>
             </View>
 
@@ -387,7 +395,7 @@ useEffect(() => {
               style={{ alignSelf: 'flex-end', marginBottom: 8, marginTop: -10, minHeight: 44, justifyContent: 'center', opacity: isForgotPasswordLoading || isLoading ? 0.5 : 1 }}
               disabled={isForgotPasswordLoading || isLoading}
             >
-              <Text style={{ color: '#4F21A2', fontSize: 15, fontWeight: '600', fontFamily: 'Tinos', textDecorationLine: 'underline' }}>
+              <Text style={{ color: '#4A148C', fontSize: 15, fontWeight: '600', fontFamily: 'Tinos', textDecorationLine: 'underline' }}>
                 {isForgotPasswordLoading ? 'Sending...' : 'Forgot Password?'}
               </Text>
             </TouchableOpacity>
@@ -414,24 +422,24 @@ const styles = StyleSheet.create({
   loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'white' },
   logo: { width: '100%', maxWidth: 400, aspectRatio: 400 / 250, maxHeight: 250, marginLeft: 5 },
-  mainTitle: { textAlign: 'center', fontSize: 80, maxWidth: '100%', paddingHorizontal: 16, fontWeight: '600', color: '#4F21A2', fontFamily: 'Agbalumo', letterSpacing: -1 },
+  mainTitle: { textAlign: 'center', fontSize: 80, maxWidth: '100%', paddingHorizontal: 16, fontWeight: '600', color: '#4A148C', fontFamily: 'Agbalumo', letterSpacing: -1 },
   buttonContainer: { marginTop: 40, width: '80%', alignItems: 'center' },
-  loginButton: { backgroundColor: '#4F21A2', paddingVertical: 15, paddingHorizontal: 40, borderRadius: 25, marginBottom: 15, width: '100%', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5 },
+  loginButton: { backgroundColor: '#4A148C', paddingVertical: 16, paddingHorizontal: 40, borderRadius: 25, marginBottom: 16, width: '100%', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5 },
   loginButtonText: { color: 'white', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
-  signupButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4F21A2', paddingVertical: 15, paddingHorizontal: 40, borderRadius: 25, width: '100%', alignItems: 'center' },
-  signupButtonText: { color: '#4F21A2', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
+  signupButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4A148C', paddingVertical: 16, paddingHorizontal: 40, borderRadius: 25, width: '100%', alignItems: 'center' },
+  signupButtonText: { color: '#4A148C', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
   modalBackground: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   modalScrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
   modalContainer: { backgroundColor: 'white', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
-  modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#4F21A2', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
+  modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#4A148C', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
   inputLabel: { fontSize: 16, color: '#666', marginBottom: 8, fontFamily: 'Tinos' },
-  input: { borderWidth: 2, borderColor: '#4F21A2', borderRadius: 10, padding: 12, fontSize: 16, marginBottom: 15, fontFamily: 'Tinos', color: '#000' },
+  input: { borderWidth: 2, borderColor: '#4A148C', borderRadius: 12, padding: 12, fontSize: 16, marginBottom: 16, fontFamily: 'Tinos', color: '#000' },
   passwordContainer: { position: 'relative', marginBottom: 20 },
-  passwordInput: { borderWidth: 2, borderColor: '#4F21A2', borderRadius: 10, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#000' },
+  passwordInput: { borderWidth: 2, borderColor: '#4A148C', borderRadius: 12, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#000' },
   eyeIcon: { position: 'absolute', right: 12, top: 12, padding: 4 },
   modalButtonsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4F21A2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, flex: 0.45 },
-  cancelButtonText: { color: '#4F21A2', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
-  confirmButton: { backgroundColor: '#4F21A2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, flex: 0.45 },
+  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4A148C', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },
+  cancelButtonText: { color: '#4A148C', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
+  confirmButton: { backgroundColor: '#4A148C', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },
   confirmButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
 });
