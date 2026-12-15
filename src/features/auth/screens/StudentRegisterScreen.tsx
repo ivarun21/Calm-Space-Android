@@ -501,10 +501,12 @@ export default function StudentRegister() {
                       selectedValue={selectedMonth}
                       onValueChange={(itemValue: string) => setSelectedMonth(itemValue)}
                       style={styles.dobPicker}
+                      dropdownIconColor="#4A2C3A"
                     >
-                      <Picker.Item label="Month" value="" />
+                      <Picker.Item label="Month" value="" color="#4A2C3A" />
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
                         <Picker.Item
+                          color="#4A2C3A"
                           key={month}
                           label={`${String(month).padStart(2, '0')} - ${new Date(2000, month - 1, 1).toLocaleString('default', { month: 'long' })}`}
                           value={String(month)}   // <-- must be string because selectedValue is string
@@ -710,6 +712,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   dobPicker: {
+    color: '#4A2C3A',
     backgroundColor: '#FFF9F4',
     borderRadius: 10,
     borderWidth: 1,
@@ -717,6 +720,7 @@ const styles = StyleSheet.create({
     height: 50,
   },
   dobInput: {
+    color: '#4A2C3A',
     backgroundColor: '#FFF9F4',
     borderRadius: 10,
     padding: 14,

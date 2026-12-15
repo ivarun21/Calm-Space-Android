@@ -20,6 +20,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { hideNavigationBar } from '@/lib/immersiveNavigation';
 import { getMfaState, verifyMfaCode } from '@/lib/mfa';
 
+// Bright theme only: the app is designed for light pastel surfaces, so
+// text must stay deep plum even when the phone is in dark mode.
+// Without this, inputs without an explicit colour render white text on
+// white cards (password and date-of-birth fields were invisible).
+const TextDefaults = Text as unknown as { defaultProps?: Record<string, unknown> };
+TextDefaults.defaultProps = {
+  ...(TextDefaults.defaultProps ?? {}),
+  style: { color: Colors.text },
+};
+const TextInputDefaults = TextInput as unknown as { defaultProps?: Record<string, unknown> };
+TextInputDefaults.defaultProps = {
+  ...(TextInputDefaults.defaultProps ?? {}),
+  style: { color: Colors.text },
+  placeholderTextColor: Colors.textLight,
+  keyboardAppearance: 'light',
+  selectionColor: Colors.primary,
+};
+
 /**
  * Navigation guard: protected areas (student/expert/admin) render only for
  * a signed-in user whose profile type matches the area. Logged-out or
