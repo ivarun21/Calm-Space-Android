@@ -9,7 +9,7 @@ const row = (id: string, receiver_type: any, created_at: string) => ({
 describe('announcements audience', () => {
   it('maps profile types to receiver audiences', () => {
     expect(audiencesForProfile('STUDENT')).toEqual(['ALL', 'STUDENTS']);
-    expect(audiencesForProfile('PEER')).toEqual(['ALL', 'PEERS']);
+    expect(audiencesForProfile('PEER')).toEqual(['ALL', 'STUDENTS', 'PEERS']);
     expect(audiencesForProfile(null)).toEqual(['ALL']);
   });
   it('filters and sorts newest first with a cap', () => {

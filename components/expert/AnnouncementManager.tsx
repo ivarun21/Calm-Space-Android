@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   title: { fontWeight: 'bold', color: Colors.text },
   message: { color: Colors.textSecondary, marginTop: 2 },
   meta: { color: Colors.textLight, fontSize: 12, marginTop: 4 },
-  input: { backgroundColor: '#fff', borderRadius: 10, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: Colors.border, minHeight: 48, fontSize: 16 },
+  input: { color: Colors.text, backgroundColor: '#fff', borderRadius: 10, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: Colors.border, minHeight: 48, fontSize: 16 },
   messageInput: { minHeight: 80, maxHeight: 180, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 10, marginTop: 10 },
   button: { minHeight: 44, minWidth: 88, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eee' },

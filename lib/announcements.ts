@@ -7,7 +7,7 @@ export type AnnouncementAudience = Notification['receiver_type'];
 export function audiencesForProfile(profileType: string | null | undefined): AnnouncementAudience[] {
   switch ((profileType ?? '').toUpperCase()) {
     case 'STUDENT': return ['ALL', 'STUDENTS'];
-    case 'PEER': return ['ALL', 'PEERS'];
+    case 'PEER': return ['ALL', 'STUDENTS', 'PEERS']; // peers are students too
     case 'EXPERT': return ['ALL', 'EXPERTS'];
     case 'ADMIN': return ['ALL', 'ADMIN'];
     default: return ['ALL'];
