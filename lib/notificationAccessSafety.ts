@@ -1,4 +1,5 @@
 import type { Notification } from '@/types/Notification';
+import { can } from './rbac';
 
 type SenderProfile = { id?: unknown; name?: unknown; type?: unknown };
 type Draft = Pick<Notification, 'sender_id' | 'sender_type' | 'receiver_type' | 'title' | 'message' | 'priority'>;
@@ -18,7 +19,7 @@ export function isAuthorizedNotificationAuthor(
   claimedSenderType: Notification['sender_type'],
 ): boolean {
   return Boolean(authenticatedId && profile?.id === authenticatedId &&
-    (profile?.type === 'EXPERT' || profile?.type === 'ADMIN') &&
+    can(typeof profile?.type === 'string' ? profile.type : null, 'announcement:publish') &&
     profile?.type === claimedSenderType &&
     typeof profile?.name === 'string' && profile.name.trim().length > 0);
 }

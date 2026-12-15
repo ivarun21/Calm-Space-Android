@@ -56,7 +56,9 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     if (mfaCheckedForRef.current === userId) return;
     mfaCheckedForRef.current = userId;
     void (async () => {
-      const state = await getMfaState();
+      let state = await getMfaState();
+      if (state.error) state = await getMfaState(); // one retry: a transient failure must not skip the OTP gate
+      if (state.error) logger.warn('MFA status check failed after retry');
       if (mfaCheckedForRef.current !== userId) return;
       const verified = state.factors.find((f) => f.status === 'verified');
       setMfaFactorId(state.needsChallenge && verified ? verified.id : null);

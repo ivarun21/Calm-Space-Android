@@ -3,13 +3,15 @@
 // state and the signed-in user's profile type; this decides whether the
 // route may render, must wait for the role check, or must bounce to login.
 
+import { normalizeRole } from './rbac';
+
 export type ProtectedArea = 'student' | 'expert' | 'admin';
 
 const PROTECTED_AREAS: readonly string[] = ['student', 'expert', 'admin'];
 
 /** Profile type -> the only route area that role may open. */
 export function areaForProfileType(type: string | null | undefined): ProtectedArea | null {
-  switch ((type ?? '').toUpperCase()) {
+  switch (normalizeRole(type)) {
     case 'STUDENT':
     case 'PEER':
       return 'student';
