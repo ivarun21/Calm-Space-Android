@@ -30,7 +30,7 @@ export interface Conversation {
   lastMessage: string;
   timestamp: string;
   unreadCount: number;
-  profilePic: number;
+  profilePic: number | null;
   isOnline: boolean;
 }
 
@@ -43,7 +43,7 @@ export interface ReceivedMessage {
   message: string;
   created_at: string;
   is_read: boolean;
-  profilePic?: number;
+  profilePic?: number | null;
   /** Actual sender when sender_id holds the conversation partner. */
   originalSenderId?: string;
 }

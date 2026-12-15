@@ -2,7 +2,7 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, InteractionManager, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { FlatList, InteractionManager, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { validateChatMessage } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
@@ -23,7 +23,7 @@ import {
 import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
+import { fetchPublicProfileByRegistration, fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
@@ -31,6 +31,7 @@ import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ChatAvatar } from '@/components/chat/ChatAvatar';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -43,23 +44,20 @@ const MessageItem = React.memo(({
   item,
   isSentByMe,
   displayName,
-  profileImage,
+  pictureIndex,
   formatTime
 }: {
   item: ChatMessage;
   isSentByMe: boolean;
   displayName: string;
-  profileImage: any;
+  pictureIndex: number | null;
   formatTime: (timestamp: string) => string;
 }) => {
   const { width: windowWidth } = useWindowDimensions();
   return (
   <View style={[styles.messageContainer, isSentByMe ? styles.myMessageContainer : styles.theirMessageContainer]}>
     {!isSentByMe && (
-      <Image
-        source={profileImage}
-        style={styles.profileImage}
-      />
+      <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={30} style={styles.profileImage} />
     )}
 
     <View style={[styles.messageBubble, { maxWidth: windowWidth * 0.7 }, isSentByMe ? styles.myMessageBubble : styles.theirMessageBubble]}>
@@ -75,10 +73,7 @@ const MessageItem = React.memo(({
     </View>
 
     {isSentByMe && (
-      <Image
-        source={profileImage}
-        style={styles.profileImage}
-      />
+      <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={30} style={styles.profileImage} />
     )}
   </View>
   );
@@ -91,7 +86,9 @@ export default function Chat() {
   const rawParticipantId = params.expertId || params.peerId || params.participantId;
   const participantId = typeof rawParticipantId === 'string' ? rawParticipantId : '';
   const participantName = (params.expertName || params.peerName || params.participantName) as string;
-  const participantType = (params.userType || params.participantType) as string;
+  const routePictureIndex = typeof params.participantPictureIndex === 'string' &&
+    params.participantPictureIndex.trim() !== ''
+    ? Number(params.participantPictureIndex) : null;
 
   const { session } = useAuth();
   const signedInUserId = session?.user.id ?? null;
@@ -119,6 +116,8 @@ export default function Chat() {
   const clearCutoffRef = useRef<{ key: string; cutoff: number | null } | null>(null);
   const clearInFlightRef = useRef<string | null>(null);
   const [isResolvingId, setIsResolvingId] = useState(true);
+  const [participantPicture, setParticipantPicture] =
+    useState<{ key: string; index: number | null } | null>(null);
 
   // Reject malformed IDs and ignore late results after account/contact switching.
   useEffect(() => {
@@ -170,6 +169,23 @@ export default function Chat() {
     void resolveContact();
     return () => { active = false; };
   }, [participantId, signedInUserId]);
+
+  // Saamne wale ki asli DP unki profile se aati hai.
+  useEffect(() => {
+    if (!chatKey || !resolvedParticipantId || !signedInUserId) return;
+    let active = true;
+    void fetchPublicProfilesByIds([resolvedParticipantId]).then(({ data, error }) => {
+      if (!active || error) return;
+      const found = data.find((row) => row.id === resolvedParticipantId);
+      if (!found) return;
+      setParticipantPicture({
+        key: chatKey,
+        index: typeof found.profile_picture_index === 'number'
+          ? found.profile_picture_index : null,
+      });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [chatKey, resolvedParticipantId, signedInUserId]);
 
   // Validation check
   useEffect(() => {
@@ -304,27 +320,12 @@ export default function Chat() {
     });
   }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey]);
 
-  // Memoized profile image getter
-  const getProfileImageMemo = useMemo(() => {
-    return (senderType: string, isMe: boolean) => {
-      if (isMe) {
-        return require('../../../../assets/images/profile/pic1.png');
-      }
-
-      switch (normalizeSenderType(senderType)) {
-        case 'expert':
-          return require('../../../../assets/images/profile/pic2.png');
-        case 'peer':
-          return require('../../../../assets/images/profile/pic3.png');
-        case 'admin':
-          return require('../../../../assets/images/profile/pic4.png');
-        default:
-          return require('../../../../assets/images/profile/pic5.png');
-      }
-    };
-  }, []);
-
-
+  // Header/message DP: participant ki saved photo, apni saved photo.
+  const participantPictureIndex = participantPicture?.key === chatKey
+    ? participantPicture.index
+    : routePictureIndex;
+  const ownPictureIndex = typeof profile?.profile_picture_index === 'number'
+    ? profile.profile_picture_index : null;
 
   const loadAlias = async () => {
     const owner = profile?.id;
@@ -738,19 +739,21 @@ export default function Chat() {
     }
     const item = listItem.message;
     const isSentByMe = item.sender_id === profile?.id;
-    const displayName = item.sender_id === resolvedParticipantId && visibleAlias ? visibleAlias : item.sender_name;
-    const profileImage = getProfileImageMemo(item.sender_type, isSentByMe);
+    const displayName = isSentByMe
+      ? (profile?.name || item.sender_name)
+      : (item.sender_id === resolvedParticipantId && visibleAlias ? visibleAlias : item.sender_name);
+    const pictureIndex = isSentByMe ? ownPictureIndex : participantPictureIndex;
 
     return (
       <MessageItem
         item={item}
         isSentByMe={isSentByMe}
         displayName={displayName}
-        profileImage={profileImage}
+        pictureIndex={pictureIndex}
         formatTime={formatTime}
       />
     );
-  }, [profile, resolvedParticipantId, visibleAlias, getProfileImageMemo]);
+  }, [profile, resolvedParticipantId, visibleAlias, ownPictureIndex, participantPictureIndex]);
 
   // Memoized message key extractor for better FlatList performance
   const keyExtractor = useCallback((item: ChatListItem<ChatMessage>) => item.id, []);
@@ -779,8 +782,10 @@ export default function Chat() {
         <BackButton onPress={handleBackPress} style={styles.backButton} accessibilityLabel="Go back" />
 
         <View style={styles.headerCenter}>
-          <Image
-            source={getProfileImageMemo(participantType, false)}
+          <ChatAvatar
+            name={visibleAlias || participantName || 'Chat'}
+            pictureIndex={participantPictureIndex}
+            size={36}
             style={styles.headerProfileImage}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -1051,9 +1056,6 @@ const styles = StyleSheet.create({
     marginLeft: 16,
   },
   headerProfileImage: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
     marginRight: 8,
   },
   headerTitle: {
@@ -1093,9 +1095,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   profileImage: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
     marginHorizontal: 8,
   },
   messageBubble: {

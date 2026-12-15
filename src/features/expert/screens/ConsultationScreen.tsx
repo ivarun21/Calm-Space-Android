@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -10,14 +10,19 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
-import { searchPublicProfiles } from '@/lib/publicProfiles';
+import { fetchPublicProfilesByIds, searchPublicProfiles } from '@/lib/publicProfiles';
 import { peopleRoleLabel } from '@/components/chat/PeopleSearchSection';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { chatClearStorageKey } from '@/lib/chatClearStorage';
+import {
+    chatClearPrefix,
+    chatClearStorageKey,
+    isMessageVisibleAfterClear,
+    parseChatClearCutoffs,
+} from '@/lib/chatClearStorage';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -49,13 +54,26 @@ export default function ConsultationPage() {
     const { blockedIds } = useBlockedUsers(session?.user.id ?? null);
     const blockedIdsRef = useRef(blockedIds);
     blockedIdsRef.current = blockedIds;
+    const [loadError, setLoadError] = useState(false);
+    // Hide cutoffs / partner profiles from the last load, so realtime
+    // regrouping applies the same filters and names as loadMessages.
+    const clearCutoffsRef = useRef(new Map<string, number>());
+    const partnerProfilesRef = useRef(new Map<string, { name: string | null; type: string | null }>());
 
-    // Load messages when expert info is available
+    // Reload on focus so returning from a chat refreshes previews.
+    useFocusEffect(
+        useCallback(() => {
+            if (profile?.id) void loadMessages();
+            // loadMessages reads the current profile; reload when it arrives.
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [profile?.id])
+    );
+
+    // Blocked users' conversations stay hidden, even if the block list
+    // arrives after the messages did.
     useEffect(() => {
-        if (profile) {
-            loadMessages();
-        }
-    }, [profile]);
+        setGroupedConversations(prev => prev.filter(c => !blockedIds.has(c.sender_id)));
+    }, [blockedIds]);
 
 
     // Search people as the expert types (name or registration number).
@@ -134,70 +152,113 @@ export default function ConsultationPage() {
     }, [profile]);
 
 
-    const groupMessagesBySender = (messages: ChatMessage[]): GroupedConversation[] => {
-        const grouped = messages.reduce((acc, message) => {
-            const senderId = message.sender_id === profile?.id ? message.receiver_id : message.sender_id;
+    const groupMessagesBySender = (allMessages: ChatMessage[]): GroupedConversation[] => {
+        // Partner identity from any incoming message, as a fallback when
+        // the profile lookup has no row: the latest message may be our
+        // own, and messages has no receiver_name column.
+        const incomingIdentity = new Map<string, { name: string; type: string }>();
+        for (const message of allMessages) {
+            if (message.sender_id !== profile?.id && !incomingIdentity.has(message.sender_id)) {
+                incomingIdentity.set(message.sender_id, {
+                    name: message.sender_name,
+                    type: message.sender_type,
+                });
+            }
+        }
 
-            if (!acc[senderId]) {
-                acc[senderId] = {
-                    sender_id: senderId,
-                    sender_name: message.sender_id === profile?.id ? ((message as any).receiver_name ?? 'Student') : message.sender_name,
-                    sender_type: message.sender_id === profile?.id ? 'STUDENT' : message.sender_type,
+        const visible = allMessages.filter(message => {
+            const partnerId = message.sender_id === profile?.id ? message.receiver_id : message.sender_id;
+            return !blockedIdsRef.current.has(partnerId) &&
+                isMessageVisibleAfterClear(message, clearCutoffsRef.current.get(partnerId) ?? null);
+        });
+
+        const grouped = visible.reduce((acc, message) => {
+            const partnerId = message.sender_id === profile?.id ? message.receiver_id : message.sender_id;
+
+            if (!acc[partnerId]) {
+                const partnerProfile = partnerProfilesRef.current.get(partnerId);
+                const fallback = incomingIdentity.get(partnerId);
+                acc[partnerId] = {
+                    sender_id: partnerId,
+                    sender_name: partnerProfile?.name || fallback?.name || 'Calm Space member',
+                    sender_type: (partnerProfile?.type || fallback?.type || 'STUDENT').toUpperCase(),
                     latest_message: message.message,
                     latest_timestamp: message.created_at,
                     message_count: 1,
                     is_read: message.is_read
                 };
             } else {
-                // Check if this message is more recent
                 const currentTimestamp = new Date(message.created_at);
-                const latestTimestamp = new Date(acc[senderId].latest_timestamp);
+                const latestTimestamp = new Date(acc[partnerId].latest_timestamp);
 
                 if (currentTimestamp > latestTimestamp) {
-                    acc[senderId].latest_message = message.message;
-                    acc[senderId].latest_timestamp = message.created_at;
+                    acc[partnerId].latest_message = message.message;
+                    acc[partnerId].latest_timestamp = message.created_at;
+                    acc[partnerId].is_read = message.is_read;
                 }
-                acc[senderId].message_count += 1;
+                acc[partnerId].message_count += 1;
             }
 
             return acc;
         }, {} as Record<string, GroupedConversation>);
 
-        // Convert to array and sort by latest timestamp
         return Object.values(grouped).sort((a, b) =>
             new Date(b.latest_timestamp).getTime() - new Date(a.latest_timestamp).getTime()
         );
+    };
+
+    // Local-hide cutoffs for this account (same pattern as student inbox).
+    const loadClearCutoffs = async (ownerId: string): Promise<Map<string, number>> => {
+        try {
+            const keys = (await AsyncStorage.getAllKeys())
+                .filter(key => key.startsWith(chatClearPrefix(ownerId)));
+            if (keys.length === 0) return new Map();
+            return parseChatClearCutoffs(ownerId, await AsyncStorage.multiGet(keys));
+        } catch {
+            return new Map();
+        }
     };
 
     const loadMessages = async () => {
         try {
             if (!profile) return;
 
-            // Load messages where expert is the receiver (messages sent to expert)
             const { data: messagesData, error } = await supabase
                 .from('messages')
                 .select('*')
                 .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
-                .order('created_at', { ascending: false }) // Most recent first
-                .limit(1000); // Limit to last 1000 messages
+                .order('created_at', { ascending: false })
+                .limit(1000);
 
-            if (error) {
+            if (error || !messagesData) {
                 logger.error('Error loading messages:', error);
-                if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
-                    Alert.alert('Network Error', 'Unable to load messages. Please check your internet connection.');
-                }
-                setMessages([]);
-                setGroupedConversations([]);
-            } else if (messagesData) {
-                setMessages(messagesData);
-                // Group messages by sender
-                const grouped = groupMessagesBySender(messagesData);
-                setGroupedConversations(grouped);
+                // Keep whatever is on screen; flag it so the empty state
+                // shows a retry instead of a silent "No Messages".
+                setLoadError(true);
+                return;
             }
+
+            clearCutoffsRef.current = await loadClearCutoffs(profile.id);
+
+            // Resolve partner names/types from profiles: when the expert
+            // sent last, the message row only carries the expert's name.
+            const partnerIds = Array.from(new Set(messagesData.map(msg =>
+                msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id)));
+            const { data: profilesData, error: profilesError } =
+                await fetchPublicProfilesByIds(partnerIds);
+            if (profilesError) {
+                logger.error('Error fetching partner profiles:', profilesError);
+            } else {
+                partnerProfilesRef.current = new Map(
+                    profilesData.map(p => [p.id, { name: p.name, type: p.type }]));
+            }
+
+            setLoadError(false);
+            setMessages(messagesData);
+            setGroupedConversations(groupMessagesBySender(messagesData));
         } catch (error) {
             logger.error('Error loading messages:', error);
-            setMessages([]);
-            setGroupedConversations([]);
+            setLoadError(true);
         }
     };
 
@@ -317,7 +378,9 @@ export default function ConsultationPage() {
              { text: 'Hide', style: 'destructive', onPress: async () => {
                 try {
                     if (!profile?.id) return;
-                    await AsyncStorage.setItem(chatClearStorageKey(profile.id, senderId), String(Date.now()));
+                    const cutoff = Date.now();
+                    await AsyncStorage.setItem(chatClearStorageKey(profile.id, senderId), String(cutoff));
+                    clearCutoffsRef.current.set(senderId, cutoff);
                     setGroupedConversations(prev => prev.filter(c => c.sender_id !== senderId));
                     Alert.alert('Hidden', 'Conversation hidden on this device.');
                 } catch { Alert.alert('Error', 'Could not hide the conversation.'); }
@@ -459,11 +522,31 @@ export default function ConsultationPage() {
                     // Messages Tab
                     groupedConversations.length === 0 ? (
                         <View style={styles.emptyContainer}>
-                            <Text style={styles.emptyIcon}>📧</Text>
-                            <Text style={styles.emptyTitle}>No Messages</Text>
-                            <Text style={styles.emptyText}>
-                                No messages yet. Search people to start a conversation.
-                            </Text>
+                            {loadError ? (
+                                <>
+                                    <Text style={styles.emptyIcon}>📡</Text>
+                                    <Text style={styles.emptyTitle}>Could Not Load Conversations</Text>
+                                    <Text style={styles.emptyText}>
+                                        Check your connection and try again.
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={[styles.searchButton, { marginTop: 16, marginLeft: 0 }]}
+                                        onPress={() => void loadMessages()}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Retry loading conversations"
+                                    >
+                                        <Text style={styles.searchButtonText}>Retry</Text>
+                                    </TouchableOpacity>
+                                </>
+                            ) : (
+                                <>
+                                    <Text style={styles.emptyIcon}>📧</Text>
+                                    <Text style={styles.emptyTitle}>No Messages</Text>
+                                    <Text style={styles.emptyText}>
+                                        No messages yet. Search people to start a conversation.
+                                    </Text>
+                                </>
+                            )}
                         </View>
                     ) : (
                         <FlatList

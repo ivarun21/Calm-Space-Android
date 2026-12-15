@@ -92,7 +92,7 @@ returns trigger language plpgsql security definer
 set search_path = public, pg_temp as $$
 begin
   select coalesce(new.student_email, p.email),
-         coalesce(new.student_course, p.course),
+         coalesce(new.student_course::text, p.course::text),
          coalesce(new.user_name, new.student_name, p.name),
          coalesce(new.student_name, p.name)
     into new.student_email, new.student_course, new.user_name, new.student_name
@@ -109,7 +109,7 @@ create trigger fill_book_request_student
 -- Backfill existing bookings.
 update public.book_request b set
   student_email = coalesce(b.student_email, p.email),
-  student_course = coalesce(b.student_course, p.course),
+  student_course = coalesce(b.student_course::text, p.course::text),
   user_name = coalesce(b.user_name, b.student_name, p.name)
 from public.profiles p
 where p.id = b.student_id
@@ -120,7 +120,7 @@ returns trigger language plpgsql security definer
 set search_path = public, pg_temp as $$
 begin
   if new.user_id is null and new.profile_id is not null then
-    select p.registration_number::text into new.user_id
+    select p.registration_number::bigint into new.user_id
       from public.profiles p where p.id = new.profile_id;
   end if;
   return new;
@@ -136,9 +136,9 @@ create trigger fill_community_user_id
   before insert on public.post_comment
   for each row execute function public.fill_community_user_id();
 
-update public.community_post c set user_id = p.registration_number::text
+update public.community_post c set user_id = p.registration_number::bigint
 from public.profiles p where p.id = c.profile_id and c.user_id is null;
-update public.post_comment c set user_id = p.registration_number::text
+update public.post_comment c set user_id = p.registration_number::bigint
 from public.profiles p where p.id = c.profile_id and c.user_id is null;
 
 commit;

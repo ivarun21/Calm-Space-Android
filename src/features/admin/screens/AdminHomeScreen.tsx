@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +21,10 @@ import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
+import { NotificationSender } from '@/components/expert/NotificationSender';
+import type { AnnouncementForm } from '@/components/expert/NotificationSender';
+import { useInsertNotification } from '@/api/Notifications';
+import Toast from 'react-native-toast-message';
 import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
@@ -47,6 +51,39 @@ export default function AdminHome() {
     });
   const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>('home');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sendingNotification, setSendingNotification] = useState(false);
+  const notificationInFlight = useRef(false);
+  const { mutateAsync: insertNotification } = useInsertNotification();
+  const handleSendNotification = async (formData: AnnouncementForm): Promise<boolean> => {
+    if (notificationInFlight.current) return false;
+    if (!session?.user.id || !hasAdminAccess || adminProfile?.id !== session.user.id) {
+      Toast.show({ type: 'error', text1: 'Sign in as an admin to save an announcement' });
+      return false;
+    }
+    notificationInFlight.current = true;
+    setSendingNotification(true);
+    try {
+      await insertNotification({
+        sender_id: session.user.id,
+        sender_name: adminProfile.name,
+        sender_type: 'ADMIN',
+        receiver_type: formData.receiver_type,
+        title: formData.title,
+        message: formData.message,
+        priority: formData.priority,
+        is_read: false,
+        created_at: new Date().toISOString(),
+      });
+      Toast.show({ type: 'success', text1: 'Announcement saved' });
+      return true;
+    } catch {
+      Toast.show({ type: 'error', text1: 'Could not save announcement', text2: 'Your draft has been kept.' });
+      return false;
+    } finally {
+      notificationInFlight.current = false;
+      setSendingNotification(false);
+    }
+  };
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
 
   // Hooks
@@ -269,6 +306,7 @@ export default function AdminHome() {
         {activeTab === 'logs' && (
           <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
             <ActivityLogs />
+            <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
             <AnnouncementManager expertId={session?.user.id} />
           </ScrollView>
         )}

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { searchPublicProfiles, type PeopleSearchProfile } from '@/lib/publicProfiles';
 import { normalizeSenderType } from '@/lib/chatConversationSafety';
 import { Colors } from '@/src/theme/colors';
 
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ChatAvatar } from '@/components/chat/ChatAvatar';
 
 export function peopleRoleLabel(type: string | null | undefined): string {
   switch (normalizeSenderType(type || '')) {
@@ -14,14 +14,6 @@ export function peopleRoleLabel(type: string | null | undefined): string {
     case 'admin': return 'Administrator';
     default: return 'Student';
   }
-}
-
-function pictureFor(person: PeopleSearchProfile): number {
-  const index = person.profile_picture_index;
-  if (typeof index === 'number' && index >= 0 && index < profilePics.length) return index;
-  let hash = 0;
-  for (let i = 0; i < person.id.length; i++) hash = (hash * 31 + person.id.charCodeAt(i)) >>> 0;
-  return hash % profilePics.length;
 }
 
 interface Props {
@@ -89,7 +81,7 @@ export function PeopleSearchSection({ query, currentUserId, blockedIds, onSelect
           accessibilityRole="button"
           accessibilityLabel={`Message ${person.name || 'this person'}`}
         >
-          <Image source={profilePics[pictureFor(person)]} style={styles.photo} />
+          <ChatAvatar name={person.name} pictureIndex={person.profile_picture_index} size={46} />
           <View style={styles.info}>
             <Text style={styles.name} numberOfLines={1}>{person.name || 'Calm Space member'}</Text>
             <Text style={styles.role} numberOfLines={1}>{peopleRoleLabel(person.type)}</Text>
@@ -130,7 +122,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.accentLight,
   },
-  photo: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: Colors.secondaryLight },
   info: { flex: 1, minWidth: 0, marginHorizontal: 12 },
   name: { color: Colors.text, fontSize: 16, fontWeight: '700' },
   role: { color: Colors.primary, fontSize: 13, fontWeight: '600', marginTop: 2 },

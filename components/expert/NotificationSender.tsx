@@ -78,6 +78,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
             { text: 'All', onPress: () => setForm({...form, receiver_type: 'ALL'}) },
             { text: 'Students', onPress: () => setForm({...form, receiver_type: 'STUDENTS'}) },
             { text: 'Experts', onPress: () => setForm({...form, receiver_type: 'EXPERTS'}) },
+            { text: 'Peer Listeners', onPress: () => setForm({...form, receiver_type: 'PEERS'}) },
           ]);
         }}>
           <Text numberOfLines={1}>{form.receiver_type}</Text>

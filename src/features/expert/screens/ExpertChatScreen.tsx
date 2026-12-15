@@ -17,6 +17,7 @@ import { Alert } from '@/lib/appAlert';
 import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { BackButton } from '@/components/BackButton';
+import { ChatAvatar } from '@/components/chat/ChatAvatar';
 
 
 
@@ -295,14 +296,23 @@ export default function ExpertChatPage() {
             );
         }
         const item = listItem.message;
+        const fromExpert = item.sender_id === expertId;
         return (
         <View style={[
             styles.messageItem,
-            item.sender_type === 'EXPERT' ? styles.expertMessage : styles.studentMessage
+            fromExpert ? styles.expertMessage : styles.studentMessage
         ]}>
             <View style={styles.messageHeader}>
+                <ChatAvatar
+                    name={fromExpert ? (profile?.name || item.sender_name)
+                        : (visibleStudentProfile?.name || item.sender_name)}
+                    pictureIndex={fromExpert ? profile?.profile_picture_index
+                        : visibleStudentProfile?.profile_picture_index}
+                    size={28}
+                    style={styles.messageAvatar}
+                />
                 <Text style={styles.senderName} numberOfLines={1}>
-                    {item.sender_type === 'EXPERT' ? '👨‍⚕️' : '👨‍🎓'} {item.sender_name}
+                    {item.sender_name}
                 </Text>
                 <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
             </View>
@@ -320,10 +330,20 @@ export default function ExpertChatPage() {
             {/* Header */}
             <View style={styles.header}>
                 <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-                <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>💬 Chat</Text>
-                <Text style={styles.headerSubtitle} numberOfLines={1}>
-                    {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
-                </Text>
+                <View style={styles.headerRow}>
+                    <ChatAvatar
+                        name={visibleStudentProfile?.name}
+                        pictureIndex={visibleStudentProfile?.profile_picture_index}
+                        size={40}
+                        style={styles.headerAvatar}
+                    />
+                    <View style={styles.headerText}>
+                        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Chat</Text>
+                        <Text style={styles.headerSubtitle} numberOfLines={1}>
+                            {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
+                        </Text>
+                    </View>
+                </View>
             </View>
 
             {/* Student Info Card */}
@@ -448,6 +468,21 @@ const styles = StyleSheet.create({
         color: '#FBF8FE',
         fontSize: 16,
         fontWeight: 'bold',
+    },
+    headerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 8,
+    },
+    headerAvatar: {
+        marginRight: 10,
+    },
+    headerText: {
+        flex: 1,
+        minWidth: 0,
+    },
+    messageAvatar: {
+        marginRight: 8,
     },
     headerTitle: {
         color: '#FBF8FE',

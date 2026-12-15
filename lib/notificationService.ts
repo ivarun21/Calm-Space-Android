@@ -95,12 +95,28 @@ export function registerForPushNotificationsAsync(userId: string): Promise<strin
   return job;
 }
 
+/** The in-app notifications toggle. Default (unset) is on; only an
+ * explicit 'false' opts out. A storage read failure must not block
+ * registration for users who never opted out. */
+async function notificationsTurnedOff(userId: string): Promise<boolean> {
+  try {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { notificationsPrefKey } = require('./accountSettings');
+    return (await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false';
+  } catch {
+    return false;
+  }
+}
+
 /** Register for push notifications and persist only to the verified account. */
 async function registerPushToken(userId: string): Promise<string | null> {
   let token: string | null = null;
   const Notifications = getNotificationsModule();
 
   try {
+    // Respect the settings toggle no matter who asks (AuthProvider on
+    // sign-in, home screen, or the toggle itself turning back on).
+    if (await notificationsTurnedOff(userId)) return null;
     // Skip push notifications in Expo Go since they're not supported in SDK 53+
     if (!Notifications) {
       logger.info('Push notifications are not available in Expo Go. Use a development build for full functionality.');
@@ -160,6 +176,9 @@ async function registerPushToken(userId: string): Promise<string | null> {
     if (authError || authData.user?.id !== userId || loggingOutAccounts.has(userId)) {
       return null;
     }
+    // The toggle may have been turned off while this registration was in
+    // flight; persisting now would undo its token revocation.
+    if (await notificationsTurnedOff(userId)) return null;
 
     // Save token to Supabase only for the authenticated account.
     const { error: dbError } = await supabase
@@ -368,12 +387,40 @@ export async function ensureDailyMoodReminder(userId: string): Promise<void> {
     const { notificationsPrefKey, reminderHourKey, reminderNotificationIdKey } =
       require('./accountSettings');
     if ((await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') return;
-    if (await AsyncStorage.getItem(reminderNotificationIdKey(userId))) return;
+    const existingId = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
+    if (existingId) {
+      // A stored ID whose notification is no longer scheduled (cancelled
+      // elsewhere, permission revoked, OS cleanup) must not block
+      // rescheduling forever. If the schedule cannot be read, trust the
+      // stored ID rather than risk a duplicate reminder.
+      let scheduled;
+      try {
+        scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      } catch {
+        return;
+      }
+      if (scheduled.some((n) => n.identifier === existingId)) return;
+      await AsyncStorage.removeItem(reminderNotificationIdKey(userId));
+    }
     const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
     if (!permission.granted) return;
-    const storedHour = Number(await AsyncStorage.getItem(reminderHourKey(userId)));
+    // Number(null) and Number('') are both 0, which would silently mean
+    // a midnight reminder instead of the 18:00 default.
+    const rawHour = await AsyncStorage.getItem(reminderHourKey(userId));
+    const storedHour = rawHour == null || rawHour.trim() === '' ? NaN : Number(rawHour);
     const hour = Number.isInteger(storedHour) && storedHour >= 0 && storedHour <= 23
       ? storedHour : 18;
+    // The reminders channel is normally created during push registration,
+    // which runs concurrently with this; create it here too so the
+    // channelId below always resolves on Android.
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('reminders', {
+        name: 'Reminders',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#7452C2',
+      });
+    }
     const id = await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Mood check-in',
@@ -391,6 +438,27 @@ export async function ensureDailyMoodReminder(userId: string): Promise<void> {
     await AsyncStorage.setItem(reminderNotificationIdKey(userId), id);
   } catch {
     logger.warn('Daily mood reminder could not be scheduled');
+  }
+}
+
+/** Cancel the daily mood reminder and clear its stored ID, so turning
+ * notifications back on (or ensureDailyMoodReminder) can reschedule it.
+ * The ID is only cleared once the cancel succeeds; keeping it on failure
+ * lets a retry still reach the scheduled notification. */
+export async function cancelDailyMoodReminder(userId: string): Promise<boolean> {
+  if (!userId) return false;
+  try {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { reminderNotificationIdKey } = require('./accountSettings');
+    const id = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
+    if (!id) return true;
+    const Notifications = getNotificationsModule();
+    if (Notifications) await Notifications.cancelScheduledNotificationAsync(id);
+    await AsyncStorage.removeItem(reminderNotificationIdKey(userId));
+    return true;
+  } catch {
+    logger.warn('Daily mood reminder could not be cancelled');
+    return false;
   }
 }
 

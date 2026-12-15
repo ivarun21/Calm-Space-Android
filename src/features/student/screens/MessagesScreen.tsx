@@ -2,7 +2,7 @@ import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { Conversation, ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
@@ -25,37 +25,12 @@ import { Alert } from '@/lib/appAlert';
 import { PeopleSearchSection } from '@/components/chat/PeopleSearchSection';
 import type { PeopleSearchProfile } from '@/lib/publicProfiles';
 import { BackButton } from '@/components/BackButton';
+import { ChatAvatar } from '@/components/chat/ChatAvatar';
+import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
+import { profilePics } from '@/constants/ProfilePhotos';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
-
-// Profile pictures for chat participants
-const profilePics = [
-  require('../../../../assets/images/profile/pic1.png'),
-  require('../../../../assets/images/profile/pic2.png'),
-  require('../../../../assets/images/profile/pic3.png'),
-  require('../../../../assets/images/profile/pic4.png'),
-  require('../../../../assets/images/profile/pic5.png'),
-  require('../../../../assets/images/profile/pic6.png'),
-  require('../../../../assets/images/profile/pic7.png'),
-  require('../../../../assets/images/profile/pic8.png'),
-  require('../../../../assets/images/profile/pic9.png'),
-  require('../../../../assets/images/profile/pic10.png'),
-  require('../../../../assets/images/profile/pic11.png'),
-  require('../../../../assets/images/profile/pic12.png'),
-  require('../../../../assets/images/profile/pic13.png'),
-];
-
-
-
-// Stable avatar per partner; a random pick changed on every poll.
-const profilePicForPartner = (partnerId: string): number => {
-  let hash = 0;
-  for (let i = 0; i < partnerId.length; i++) {
-    hash = (hash * 31 + partnerId.charCodeAt(i)) >>> 0;
-  }
-  return hash % profilePics.length;
-};
 
 export default function MessagesPage({ chatPathname = '/student/chat' }: { chatPathname?: string } = {}) {
   const router = useRouter();
@@ -274,7 +249,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                 `You: ${msg.message}` : msg.message, // Prefix with "You:" if student sent it
               created_at: msg.created_at,
               is_read: msg.is_read,
-              profilePic: profilePicForPartner(partnerId),
+              profilePic: resolveProfilePictureIndex(partnerProfile?.profile_picture_index, profilePics.length),
               originalSenderId: msg.sender_id // Keep track of who actually sent the message
             });
           }
@@ -496,7 +471,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               lastMessage: msg.message,
               timestamp: msg.created_at,
               unreadCount: 0, // Will be calculated below
-              profilePic: profilePicForPartner(participantId),
+              profilePic: resolveProfilePictureIndex(participantProfile?.profile_picture_index, profilePics.length),
               isOnline: Math.random() > 0.5
             });
           } else {
@@ -569,7 +544,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       params: {
         participantId: message.sender_id, // This is now the conversation partner
         participantName: aliases[message.sender_id] || message.sender_name,
-        participantType: message.sender_type
+        participantType: message.sender_type,
+        participantPictureIndex: message.profilePic ?? ''
       }
     });
   };
@@ -581,6 +557,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         participantId: person.id,
         participantName: person.name || 'Calm Space member',
         participantType: person.type || 'STUDENT',
+        participantPictureIndex: person.profile_picture_index ?? '',
       },
     } as never);
   };
@@ -656,7 +633,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
         <View style={styles.messageHeader}>
           <View style={styles.profileContainer}>
-            <Image source={profilePics[item.profilePic || 0] ?? profilePics[0]} style={styles.profilePic} />
+            <ChatAvatar name={item.sender_name} pictureIndex={item.profilePic} size={50} />
             <View style={styles.senderTypeIndicator}>
               <Text style={styles.senderTypeIcon}>{getSenderTypeIcon(item.sender_type)}</Text>
             </View>
@@ -1009,13 +986,6 @@ const styles = StyleSheet.create({
   profileContainer: {
     position: 'relative',
     marginRight: 15,
-  },
-  profilePic: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 2,
-    borderColor: '#E6DEF2',
   },
   onlineIndicator: {
     position: 'absolute',
