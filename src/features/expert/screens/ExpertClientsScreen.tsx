@@ -674,7 +674,7 @@ export default function ExpertClientPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#F8F5F9',
   },
   header: {
     backgroundColor: Colors.primary,

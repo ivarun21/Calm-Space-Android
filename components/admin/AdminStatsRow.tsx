@@ -29,7 +29,7 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`Experts, ${stats.expertCount}`}
         accessibilityState={{ selected: userTypeFilter === 'EXPERT' }}
       >
-        <Text style={[styles.statValue, { color: '#7965AF' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.expertCount}</Text>
+        <Text style={[styles.statValue, { color: '#7B1FA2' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.expertCount}</Text>
         <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Experts</Text>
       </TouchableOpacity>
 
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   activeStatBox: {
     backgroundColor: 'rgba(255, 179, 71, 0.1)',
     borderWidth: 2,
-    borderColor: '#FFB347',
+    borderColor: '#EC407A',
   },
   statValue: {
     fontSize: 24,

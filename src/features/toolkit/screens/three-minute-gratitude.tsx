@@ -296,7 +296,7 @@ export default function ThreeMinuteGratitude() {
           onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
           accessibilityRole="button"
           accessibilityLabel="Retry loading gratitude entries"
-          style={{ backgroundColor: '#6dd5ed', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+          style={{ backgroundColor: '#BA68C8', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
         >
           <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
         </TouchableOpacity>
@@ -353,7 +353,7 @@ export default function ThreeMinuteGratitude() {
                   setGratitudeInputs(newInputs);
                 }}
                 placeholder={`Something you're grateful for...`}
-                placeholderTextColor="#BDC3C7"
+                placeholderTextColor="#D1C4E9"
                 style={styles.textInput}
                 multiline
                 maxLength={200}
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#6dd5ed',
+    backgroundColor: '#BA68C8',
   },
   header: {
     flexDirection: 'row',
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
   timerText: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#6dd5ed',
+    color: '#BA68C8',
     marginBottom: 10,
   },
   timerLabel: {
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
   startTimerButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#6dd5ed',
+    backgroundColor: '#BA68C8',
     paddingHorizontal: 25,
     paddingVertical: 10,
     borderRadius: 20,
@@ -535,26 +535,26 @@ const styles = StyleSheet.create({
     minWidth: 24,
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#6dd5ed',
+    color: '#BA68C8',
     marginRight: 10,
     marginTop: 10,
   },
   textInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#E1E8ED',
+    borderColor: '#F3E5F5',
     borderRadius: 10,
     padding: 12,
     fontSize: 16,
     color: '#2E1B3D',
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8F5F9',
     minHeight: 50,
     textAlignVertical: 'top',
   },
   saveButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#6dd5ed',
+    backgroundColor: '#BA68C8',
     paddingVertical: 15,
     paddingHorizontal: 25,
     borderRadius: 25,
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   disabledButton: {
-    backgroundColor: '#BDC3C7',
+    backgroundColor: '#D1C4E9',
   },
   saveButtonText: {
     color: 'white',
@@ -591,17 +591,17 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   historyEntry: {
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8F5F9',
     borderRadius: 10,
     padding: 15,
     marginBottom: 15,
     borderLeftWidth: 4,
-    borderLeftColor: '#6dd5ed',
+    borderLeftColor: '#BA68C8',
   },
   historyDate: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#6dd5ed',
+    color: '#BA68C8',
     marginBottom: 8,
   },
   historyItem: {

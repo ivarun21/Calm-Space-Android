@@ -140,7 +140,7 @@ export default function AdminSetting() {
   const getSenderColor = (senderType?: string) => {
     switch (senderType?.toUpperCase()) {
       case 'STUDENT':
-        return '#4A90E2';
+        return '#7B1FA2';
       case 'EXPERT':
         return '#E24A4A';
       case 'PEER':
@@ -203,7 +203,7 @@ export default function AdminSetting() {
           
           <View style={styles.actionGrid}>
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#6C5CE7' }]}
+              style={[styles.actionCard, { backgroundColor: '#6A1B9A' }]}
               onPress={() => router.push('/admin/location')}
               activeOpacity={0.8}
             >
@@ -215,7 +215,7 @@ export default function AdminSetting() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#00B894' }, refreshing && { opacity: 0.6 }]}
+              style={[styles.actionCard, { backgroundColor: '#D81B9A' }, refreshing && { opacity: 0.6 }]}
               onPress={onRefresh}
               activeOpacity={0.8}
               disabled={refreshing}
@@ -334,7 +334,7 @@ export default function AdminSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8F5F9',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,

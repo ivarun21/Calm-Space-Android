@@ -7,9 +7,15 @@ export const Colors = {
   tertiary: '#BA68C8',     // Lighter purple
   accent: '#CE93D8',       // Very light purple
   accentLight: '#E1BEE7',  // Soft purple
+  // Logo colours: vivid violet brain + pink roses.
+  brandViolet: '#5E17EB',
+  brandPink: '#D81B9A',
+  brandPinkLight: '#F48FB1',
+  gradient: ['#4A148C', '#7B1FA2', '#D81B9A'] as const,
+  gradientSoft: ['#F3E5F5', '#FCE4F3'] as const,
 
   // Background Colors - Sequential purple tones
-  background: '#F3E5F5',   // Very light purple background
+  background: '#F6EFFA',   // Very light purple background
   backgroundLight: '#F8F5F9', // Almost white with purple tint
   surface: '#FFFFFF',      // Pure white for cards/surfaces
 
@@ -28,9 +34,9 @@ export const Colors = {
   backgroundOverlay: 'rgba(243, 229, 245, 0.9)', // Background with transparency
 
   // Status Colors
-  success: '#7B1FA2',      // Purple success (instead of green)
+  success: '#2E7D32',
   error: '#C2185B',        // Dark pink error
-  warning: '#E91E63',      // Pink warning
+  warning: '#F9A825',
 
   // Utility Colors
   white: '#FFFFFF',
@@ -38,7 +44,7 @@ export const Colors = {
   transparent: 'transparent',
 
   // Border and Shadow Colors
-  border: '#D1C4E9',       // Light purple border
+  border: '#E1BEE7',       // Light purple-pink border
   shadow: '#B39DDB',       // Purple shadow
 };
 

@@ -116,7 +116,7 @@ export default function AdminChangePassword() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F8F9FA', justifyContent: 'center', alignItems: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: '#F8F5F9', justifyContent: 'center', alignItems: 'center' }}>
         <StatusBar barStyle="light-content" />
         <Text style={{ fontSize: 18, color: '#666' }}>Loading...</Text>
       </View>
@@ -236,7 +236,7 @@ export default function AdminChangePassword() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8F5F9',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   passwordInput: {
-    backgroundColor: '#F7F9FC',
+    backgroundColor: '#F8F5F9',
     borderRadius: 12,
     paddingVertical: 16,
     paddingHorizontal: 16,
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     paddingRight: 56,
     borderWidth: 1,
-    borderColor: '#E1E8ED',
+    borderColor: '#F3E5F5',
   },
   eyeIcon: {
     position: 'absolute',

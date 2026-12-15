@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   textInput: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F5F9',
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   helpInfoContainer: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#F8F5F9',
     borderRadius: 12,
     padding: 16,
     borderLeftWidth: 4,

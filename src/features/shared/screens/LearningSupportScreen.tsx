@@ -298,7 +298,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#F8F5F9',
   },
   header: {
     backgroundColor: '#7b1fa2',
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   categoryButton: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F5F9',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   },
   previewContainer: {
     marginVertical: 15,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F5F9',
     borderRadius: 12,
     overflow: 'hidden',
     minHeight: 200,
@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footer: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#F8F5F9',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderTopWidth: 1,

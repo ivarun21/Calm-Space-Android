@@ -104,7 +104,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
 
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 20, borderWidth: 4, borderColor: '#3498db', backgroundColor: '#e8f4fd', justifyContent: 'center', alignItems: 'center' }}>
+      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 20, borderWidth: 4, borderColor: '#6A1B9A', backgroundColor: '#F3E5F5', justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: '#2E1B3D', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
       </Animated.View>
       <Text style={{ color: '#2E1B3D', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
@@ -198,15 +198,15 @@ function BreathPacerWithAudio() {
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
       <Text style={{ color: '#7f8c8d', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
       <View style={{ flexDirection: 'row', marginTop: 16 }}>
-        <TouchableOpacity onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#3498db', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
+        <TouchableOpacity onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#6A1B9A', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
           <Text style={{ color: '#ffffff', fontSize: 18 }}>+</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#e8f4fd', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
+        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#F3E5F5', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
           <Text style={{ color: '#2E1B3D', fontSize: 18 }}>▼</Text>
         </TouchableOpacity>
       </View>
       {showList && (
-        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#ffffff', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#3498db' }}>
+        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#ffffff', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#6A1B9A' }}>
           {audioFiles.length === 0 ? (
             <Text style={{ color: '#7f8c8d', textAlign: 'center' }}>No sounds added</Text>
           ) : (
@@ -626,7 +626,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#3498db',
+    backgroundColor: '#6A1B9A',
   },
   header: {
     flexDirection: 'row',
@@ -694,7 +694,7 @@ const styles = StyleSheet.create({
   phaseText: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#3498db',
+    color: '#6A1B9A',
   },
   stopButton: {
     minHeight: 44,
@@ -735,7 +735,7 @@ const styles = StyleSheet.create({
   startButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#3498db',
+    backgroundColor: '#6A1B9A',
     paddingVertical: 12,
     paddingHorizontal: 25,
     borderRadius: 25,
@@ -781,11 +781,11 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#FFD700',
+    backgroundColor: '#F48FB1',
     borderWidth: 2,
-    borderColor: '#FFA500',
+    borderColor: '#D81B9A',
     elevation: 8,
-    shadowColor: '#FFD700',
+    shadowColor: '#F48FB1',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.6,
     shadowRadius: 6,
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
   staticStar: {
     fontSize: 160,
     textAlign: 'center',
-    color: '#FFD700',
+    color: '#F48FB1',
     textShadowColor: 'rgba(255, 215, 0, 0.5)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 15,
@@ -995,11 +995,11 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#FF6347',
+    backgroundColor: '#EC407A',
     borderWidth: 2,
     borderColor: '#FFF',
     elevation: 8,
-    shadowColor: '#FF6347',
+    shadowColor: '#EC407A',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.8,
     shadowRadius: 6,

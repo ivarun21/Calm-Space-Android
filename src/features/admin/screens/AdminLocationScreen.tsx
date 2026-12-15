@@ -199,7 +199,7 @@ export default function AdminLocation() {
       </TouchableOpacity>
 
       {/* Header */}
-      <View style={{ backgroundColor: '#7965AF', padding: 16, borderRadius: 8, marginBottom: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+      <View style={{ backgroundColor: '#7B1FA2', padding: 16, borderRadius: 8, marginBottom: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
         <Text style={{ color: 'white', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           📍 Student Locations
         </Text>
@@ -210,7 +210,7 @@ export default function AdminLocation() {
 
       {/* Location Count */}
       <View style={{ backgroundColor: 'white', padding: 12, borderRadius: 8, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={{ color: '#7965AF', fontSize: 16, fontWeight: 'bold', textAlign: 'center' }}>
+        <Text style={{ color: '#7B1FA2', fontSize: 16, fontWeight: 'bold', textAlign: 'center' }}>
           Active Locations: {studentLocations.length}
         </Text>
       </View>
@@ -235,7 +235,7 @@ export default function AdminLocation() {
               borderRadius: 12,
               marginBottom: 12,
               borderLeftWidth: 4,
-              borderLeftColor: location.is_emergency ? '#FF6F61' : '#7965AF',
+              borderLeftColor: location.is_emergency ? '#EC407A' : '#7B1FA2',
               elevation: 2,
               shadowColor: '#000',
               shadowOffset: { width: 0, height: 2 },
@@ -245,7 +245,7 @@ export default function AdminLocation() {
               {/* Header */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#7965AF', marginBottom: 4 }} numberOfLines={1}>
+                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#7B1FA2', marginBottom: 4 }} numberOfLines={1}>
                     {location.student_name}
                   </Text>
                   <Text style={{ fontSize: 14, color: '#666' }} numberOfLines={1}>
@@ -253,14 +253,14 @@ export default function AdminLocation() {
                   </Text>
                 </View>
                 {location.is_emergency && (
-                  <View style={{ backgroundColor: '#FF6F61', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginLeft: 8 }}>
+                  <View style={{ backgroundColor: '#EC407A', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginLeft: 8 }}>
                     <Text style={{ color: 'white', fontSize: 12, fontWeight: 'bold' }} numberOfLines={1}>EMERGENCY</Text>
                   </View>
                 )}
               </View>
 
               {/* Location Details */}
-              <View style={{ backgroundColor: '#f8f9fa', padding: 12, borderRadius: 8, marginBottom: 12 }}>
+              <View style={{ backgroundColor: '#F8F5F9', padding: 12, borderRadius: 8, marginBottom: 12 }}>
                 <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>COORDINATES</Text>
                 <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
                   {isValidLocationCoordinates(location.latitude, location.longitude)
@@ -332,7 +332,7 @@ export default function AdminLocation() {
           ))
         ) : (
           <View style={{ backgroundColor: 'white', padding: 20, borderRadius: 8, alignItems: 'center' }}>
-            <Text style={{ fontSize: 18, color: '#7965AF', fontWeight: 'bold', marginBottom: 8 }}>
+            <Text style={{ fontSize: 18, color: '#7B1FA2', fontWeight: 'bold', marginBottom: 8 }}>
               📍 No Active Locations
             </Text>
             <Text style={{ fontSize: 14, color: 'gray', textAlign: 'center' }}>

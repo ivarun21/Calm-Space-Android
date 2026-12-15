@@ -16,7 +16,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       id: 'happy',
       title: 'Happy Music',
       description: 'Upbeat songs to boost your mood and energy',
-      color: '#FFD700',
+      color: '#F48FB1',
       textColor: '#3a2e00',
       icon: '😊',
       url: 'https://open.spotify.com/playlist/6JBDXA9ZwgtUkDqUxYXqLG?si=pKA8acIHSgmEqXMiCGkK_Q'
@@ -193,7 +193,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f0f8ff',
+    backgroundColor: '#F3E5F5',
   },
   header: {
     flexDirection: 'row',

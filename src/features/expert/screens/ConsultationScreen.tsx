@@ -598,7 +598,7 @@ export default function ConsultationPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f8f9fa',
+        backgroundColor: '#F8F5F9',
     },
     header: {
         backgroundColor: '#7b1fa2',
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     searchTypeContainer: {
         flexDirection: 'row',
         marginBottom: 10,
-        backgroundColor: '#f8f9fa',
+        backgroundColor: '#F8F5F9',
         borderRadius: 20,
         padding: 4,
     },
@@ -674,7 +674,7 @@ const styles = StyleSheet.create({
     searchBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#f8f9fa',
+        backgroundColor: '#F8F5F9',
         borderRadius: 25,
         paddingHorizontal: 15,
         paddingVertical: 4,
@@ -804,7 +804,7 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         fontSize: 16,
         maxHeight: 100,
-        backgroundColor: '#f8f9fa',
+        backgroundColor: '#F8F5F9',
     },
     sendButton: {
         backgroundColor: '#7b1fa2',
@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
     },
     footer: {
-        backgroundColor: '#f8f9fa',
+        backgroundColor: '#F8F5F9',
         paddingVertical: 10,
         paddingHorizontal: 20,
         borderTopWidth: 1,

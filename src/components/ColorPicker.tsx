@@ -75,7 +75,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             }}
                             minimumTrackTintColor="#FF0000"
                             maximumTrackTintColor="#CCCCCC"
-                            thumbTintColor="#4A90E2"
+                            thumbTintColor="#7B1FA2"
                             step={1}
                             accessibilityLabel="Hue"
                         />
@@ -95,8 +95,8 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                                 setCustomColor(hslToHex(hue, newSaturation, lightness));
                             }}
                             minimumTrackTintColor="#CCCCCC"
-                            maximumTrackTintColor="#4A90E2"
-                            thumbTintColor="#4A90E2"
+                            maximumTrackTintColor="#7B1FA2"
+                            thumbTintColor="#7B1FA2"
                             step={1}
                             accessibilityLabel="Saturation"
                         />
@@ -104,7 +104,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
 
                     {/* Lightness Slider */}
                     <View style={styles.sliderContainer}>
-                        <Text style={[styles.sliderLabel, { color: "#6B46C1" }]}>Lightness: {lightness}%</Text>
+                        <Text style={[styles.sliderLabel, { color: "#6A1B9A" }]}>Lightness: {lightness}%</Text>
                         <Slider
                             style={styles.slider}
                             minimumValue={0}
@@ -117,7 +117,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             }}
                             minimumTrackTintColor="#000"
                             maximumTrackTintColor="#fff"
-                            thumbTintColor="#4A90E2"
+                            thumbTintColor="#7B1FA2"
                             step={1}
                             accessibilityLabel="Lightness"
                         />

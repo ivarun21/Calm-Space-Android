@@ -398,7 +398,7 @@ export default function StudentRegister() {
           <View style={styles.scrollContainer}>
             {/* Rate Limit Notice */}
             <View style={styles.noticeBox}>
-              <Ionicons name="information-circle" size={20} color="#6B46C1" style={styles.noticeIcon} />
+              <Ionicons name="information-circle" size={20} color="#6A1B9A" style={styles.noticeIcon} />
               <Text style={styles.noticeText}>
                 Please fill the form carefully. Multiple registration attempts may trigger a security cooldown.
               </Text>
@@ -671,9 +671,9 @@ const styles = StyleSheet.create({
   formContainer: { backgroundColor: 'white', borderRadius: 20, padding: 25, marginTop: 20, elevation: 8, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
   inputWrapper: { marginBottom: 20 },
   label: { fontSize: 14, fontWeight: '600', color: Colors.primary, marginBottom: 8 },
-  input: { backgroundColor: '#f5f5f5', borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: '#e0e0e0', color: '#000000' },
+  input: { backgroundColor: '#F8F5F9', borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: '#e0e0e0', color: '#000000' },
   hint: { fontSize: 11, color: '#666', marginTop: 4, fontStyle: 'italic' },
-  selectCourseButton: { backgroundColor: '#f5f5f5', borderRadius: 10, padding: 14, borderWidth: 1, borderColor: '#e0e0e0', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  selectCourseButton: { backgroundColor: '#F8F5F9', borderRadius: 10, padding: 14, borderWidth: 1, borderColor: '#e0e0e0', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   inputText: { fontSize: 16, flex: 1 },
   passwordWrapper: { position: 'relative' },
   passwordToggle: { position: 'absolute', right: 12, top: 14, padding: 4 },
@@ -686,7 +686,7 @@ const styles = StyleSheet.create({
   courseItem: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#f0f0f0', backgroundColor: 'white' },
   courseText: { fontSize: 16, color: '#333' },
   registerButtonDisabled: {
-    backgroundColor: '#a680c8',   // a muted version of your primary color (or use Colors.primary + opacity)
+    backgroundColor: '#AB47BC',   // a muted version of your primary color (or use Colors.primary + opacity)
     opacity: 0.7,
   },
   noticeBox: {
@@ -705,19 +705,19 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     fontSize: 13,
-    color: '#6B46C1',
+    color: '#6A1B9A',
     flex: 1,
     lineHeight: 18,
   },
   dobPicker: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F5F9',
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#e0e0e0',
     height: 50,
   },
   dobInput: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F5F9',
     borderRadius: 10,
     padding: 14,
     fontSize: 16,

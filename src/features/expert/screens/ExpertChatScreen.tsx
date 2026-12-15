@@ -420,7 +420,7 @@ export default function ExpertChatPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f8f9fa',
+        backgroundColor: '#F8F5F9',
     },
     header: {
         backgroundColor: '#7b1fa2',
@@ -611,7 +611,7 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         fontSize: 16,
         maxHeight: 100,
-        backgroundColor: '#f8f9fa',
+        backgroundColor: '#F8F5F9',
     },
     sendButton: {
         minHeight: 44,
@@ -628,7 +628,7 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
     },
     footer: {
-        backgroundColor: '#f8f9fa',
+        backgroundColor: '#F8F5F9',
         paddingVertical: 10,
         paddingHorizontal: 20,
         borderTopWidth: 1,

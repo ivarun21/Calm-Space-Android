@@ -84,7 +84,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/logo2.png",
-          "color": "#FFB347",
+          "color": "#6A1B9A",
           "mode": "production",
           "androidMode": "default",
           "androidCollapsedTitle": "Calm Spaces"

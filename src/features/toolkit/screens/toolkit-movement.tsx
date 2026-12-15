@@ -117,7 +117,7 @@ export default function ToolkitMovement() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#e8f5e8' }}>
+    <View style={{ flex: 1, backgroundColor: '#F3E5F5' }}>
       {/* Header */}
       <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20, backgroundColor: '#27ae60' }}>
         <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityRole="button" accessibilityLabel="Go back">
@@ -132,7 +132,7 @@ export default function ToolkitMovement() {
         <View style={{ paddingVertical: 20 }}>
           {/* Dance and Movement Art */}
           <TouchableOpacity
-            style={{ backgroundColor: '#9b59b6', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
+            style={{ backgroundColor: '#8E24AA', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
             onPress={() => setShowDanceArt(true)}
           >
             <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Dance and Movement Art</Text>
@@ -204,17 +204,17 @@ export default function ToolkitMovement() {
 
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
               <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#9b59b6' }}>Movement Exercise 1</Text>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#8E24AA' }}>Movement Exercise 1</Text>
                 <Text style={{ color: '#333' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in "Shake It Out" for structure.</Text>
               </View>
 
               <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#9b59b6' }}>Movement Exercise 2</Text>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#8E24AA' }}>Movement Exercise 2</Text>
                 <Text style={{ color: '#333' }}>Creative movement prompt: Put on your favorite song and move freely for 2–3 minutes. Focus on how your body feels as you explore different shapes and levels.</Text>
               </View>
 
               <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#9b59b6' }}>Movement Exercise 3</Text>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#8E24AA' }}>Movement Exercise 3</Text>
                 <Text style={{ color: '#333' }}>Cool down: Slow your movements, take three deep breaths, and notice any changes in your energy or mood.</Text>
               </View>
             </ScrollView>

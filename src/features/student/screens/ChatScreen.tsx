@@ -1153,7 +1153,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 16,
     color: '#000',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F5F9',
     maxHeight: 100,
     marginRight: 12,
   },

@@ -936,7 +936,7 @@ export default function PeerSchedule() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F5F9',
   },
   header: {
     backgroundColor: Colors.primary,
@@ -1273,7 +1273,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   timeInput: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F5F9',
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 20,

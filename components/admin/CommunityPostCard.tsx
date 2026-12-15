@@ -75,7 +75,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
         accessibilityRole="button"
         accessibilityLabel={`View comments on post by ${post.author_username}`}
       >
-        <Ionicons name="chatbubble-outline" size={16} color="#FFB347" />
+        <Ionicons name="chatbubble-outline" size={16} color="#EC407A" />
         <Text style={styles.commentsText}>Comments</Text>
       </TouchableOpacity>
     </View>
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     marginRight: 10,
     borderWidth: 2,
-    borderColor: '#FFB347',
+    borderColor: '#EC407A',
   },
   username: {
     fontSize: 14,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   },
   commentsText: {
     marginLeft: 5,
-    color: '#FFB347',
+    color: '#EC407A',
     fontSize: 14,
     fontWeight: '600',
   },

@@ -307,7 +307,7 @@ export default function Journal() {
     } else {
       return {
         primary: '#ffffff',
-        secondary: '#f8f9fa',
+        secondary: '#F8F5F9',
         text: '#2E1B3D',
         border: '#e9ecef',
         input: '#ffffff',

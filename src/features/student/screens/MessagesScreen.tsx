@@ -873,7 +873,7 @@ export default function MessagesPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#F8F5F9',
   },
   header: {
     backgroundColor: '#7b1fa2',
@@ -943,7 +943,7 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#F8F5F9',
     borderRadius: 25,
     paddingHorizontal: 15,
     paddingVertical: 10,
@@ -1076,7 +1076,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   footer: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#F8F5F9',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderTopWidth: 1,
@@ -1157,7 +1157,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 15,
     borderRadius: 20,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#F8F5F9',
     marginHorizontal: 5,
     alignItems: 'center',
     borderWidth: 1,
