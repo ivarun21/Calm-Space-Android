@@ -57,9 +57,8 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
           </View>
         </View>
 
-        {user.type === 'STUDENT' && (
-          <View style={{ marginTop: 12 }}>
-            <Text style={[styles.sectionTitle, { color: '#854DD0' }]}>🎓 Student Information</Text>
+        <View style={{ marginTop: 12 }}>
+            <Text style={[styles.sectionTitle, { color: '#854DD0' }]}>📧 Contact Information</Text>
             <View style={styles.row}>
               <View style={styles.col}>
                 <Text style={styles.label}>EMAIL ADDRESS</Text>
@@ -70,8 +69,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
                 <Text style={styles.value} numberOfLines={2}>{user.course || 'N/A'}</Text>
               </View>
             </View>
-          </View>
-        )}
+        </View>
 
         <TouchableOpacity
           style={styles.changeTypeButton}
@@ -91,7 +89,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#222',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
@@ -109,13 +107,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   userName: {
-    color: '#A589E8',
+    color: '#35215E',
     fontWeight: 'bold',
     fontSize: 20,
     marginBottom: 2,
   },
   userId: {
-    color: '#888',
+    color: '#6B5B8E',
     fontSize: 13,
   },
   badge: {
@@ -140,12 +138,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   detailsSection: {
-    backgroundColor: '#111',
+    backgroundColor: '#F7F2FC',
     borderRadius: 10,
     padding: 14,
   },
   sectionTitle: {
-    color: '#A589E8',
+    color: '#5C389E',
     fontSize: 14,
     fontWeight: 'bold',
     marginBottom: 8,
@@ -160,17 +158,17 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   label: {
-    color: '#aaa',
+    color: '#6B5B8E',
     fontSize: 11,
     marginBottom: 2,
   },
   value: {
-    color: 'white',
+    color: '#35215E',
     fontSize: 14,
     fontWeight: 'bold',
   },
   changeTypeButton: {
-    backgroundColor: '#A589E8',
+    backgroundColor: '#7452C2',
     minHeight: 48,
     flexWrap: 'wrap',
     rowGap: 6,

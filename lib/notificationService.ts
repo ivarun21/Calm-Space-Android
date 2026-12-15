@@ -302,6 +302,63 @@ export async function sendLocalNotification(
   });
 }
 
+/** Keep the phone's app-icon badge in step with the unread count. */
+export async function syncAppBadgeCount(count: number): Promise<void> {
+  const Notifications = getNotificationsModule();
+  if (!Notifications) return;
+  try {
+    await Notifications.setBadgeCountAsync(
+      Number.isFinite(count) && count > 0 ? Math.floor(count) : 0,
+    );
+  } catch {
+    // Badge is decoration; never break the message flow for it.
+  }
+}
+
+/**
+ * Local notification for a message that arrived while the app is
+ * running (open or background). Lands in the phone's notification
+ * centre on the Messages channel; tapping it carries the sender id
+ * so the home screens route straight into that chat. The body stays
+ * private-safe: no message text on the lock screen.
+ */
+export async function showIncomingMessageNotification(input: {
+  senderId: string;
+  senderName: string;
+  badge: number;
+}): Promise<void> {
+  const Notifications = getNotificationsModule();
+  if (!Notifications) return;
+  try {
+    const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
+    if (!permission.granted) return;
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('messages', {
+        name: 'Messages',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#7452C2',
+      });
+    }
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: input.senderName,
+        body: 'Sent you a message',
+        data: { type: 'message', senderId: input.senderId },
+        sound: true,
+        badge: Number.isFinite(input.badge) && input.badge > 0
+          ? Math.floor(input.badge)
+          : undefined,
+      },
+      trigger: Platform.OS === 'android'
+        ? { channelId: 'messages' }
+        : null,
+    });
+  } catch {
+    logger.warn('Incoming message notification could not be shown');
+  }
+}
+
 /**
  * Request a one-to-one new-message push. Only 'accepted' means Expo took
  * responsibility for a ticket, not that the device received the notification.

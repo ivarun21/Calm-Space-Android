@@ -21,6 +21,10 @@ import {
 import { logger } from '@/lib/logger';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationsPrefKey } from '@/lib/accountSettings';
+import {
+  startUnreadMessageWatcher,
+  stopUnreadMessageWatcher,
+} from '@/lib/unreadMessages';
 
 interface HomeNotificationOptions {
   userId: string | null | undefined;
@@ -40,6 +44,14 @@ export function useHomeNotifications({
   const rationaleShownFor = useRef<string | null>(null);
   const callbacksRef = useRef({ onMessageTap, onMoodTap, onEventTap, userId });
   callbacksRef.current = { onMessageTap, onMoodTap, onEventTap, userId };
+
+  // Unread badge + incoming-message phone notification for the whole
+  // session. Started here (every role's home) and left running while
+  // the user is on other screens; stopped only on sign-out.
+  useEffect(() => {
+    if (userId) startUnreadMessageWatcher(userId);
+    else stopUnreadMessageWatcher();
+  }, [userId]);
 
   useEffect(() => {
     let active = true;

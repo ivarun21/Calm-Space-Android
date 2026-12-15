@@ -97,6 +97,39 @@ export default function AdminSetting() {
     void fetchHelpMessages(true);
   };
 
+  const [deletingHelpId, setDeletingHelpId] = useState<string | null>(null);
+  const handleDeleteHelpMessage = (messageId: string) => {
+    if (!adminId || deletingHelpId) return;
+    Alert.alert('Delete help message?', 'This message will be removed for everyone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive',
+        onPress: async () => {
+          setDeletingHelpId(messageId);
+          try {
+            if (!await verifyActiveAdminAccount(adminId)) return;
+            const { data, error } = await supabase
+              .from('help')
+              .delete()
+              .eq('id', messageId)
+              .select('id')
+              .maybeSingle();
+            if (error || String(data?.id) !== String(messageId)) {
+              Alert.alert('Delete failed', 'The message could not be deleted. Please try again.');
+              return;
+            }
+            setHelpMessages(previous =>
+              previous.filter(message => String(message.id) !== String(messageId)));
+          } catch {
+            Alert.alert('Delete failed', 'The message could not be deleted. Please try again.');
+          } finally {
+            setDeletingHelpId(null);
+          }
+        },
+      },
+    ]);
+  };
+
   const handleLogout = async () => {
     Alert.alert(
       'Logout',
@@ -273,7 +306,18 @@ export default function AdminSetting() {
                   </View>
                   
                   <Text style={styles.messageText}>{messageObj.message}</Text>
-                  
+
+                  <TouchableOpacity
+                    onPress={() => handleDeleteHelpMessage(messageObj.id)}
+                    disabled={deletingHelpId === messageObj.id}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete this help message"
+                    style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}
+                  >
+                    <Text style={{ color: '#C94F6D', fontWeight: 'bold' }}>
+                      {deletingHelpId === messageObj.id ? 'Deleting...' : 'Delete'}
+                    </Text>
+                  </TouchableOpacity>
                   <View style={styles.messageDivider} />
                 </View>
               ))}
