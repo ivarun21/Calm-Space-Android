@@ -33,9 +33,8 @@ export function ActivityLogs() {
     setLoading(true);
     setFailed(false);
     try {
-      // One-month retention, enforced on open as well as by the
-      // database trigger/cron. Failure never blocks reading the log.
-      await supabase.rpc('purge_old_activity_logs');
+      // One-month retention is enforced by the database trigger/cron;
+      // the client does not call the purge RPC.
       const { data, error } = await supabase
         .from('audit_log')
         .select('id, actor_name, actor_role, action, target_type, details, created_at')
