@@ -374,8 +374,11 @@ export default function ExpertSchedulePage() {
                 Alert.alert('Slot not deleted', 'This slot may have just been booked. Refresh and try again.');
                 if (selectedDate) await loadSlotsForDate(selectedDate);
               } else {
-                if (profile?.id && selectedDate && slots.length <= 1) {
-                  await markAutoSlotDateCleared(profile.id, formatDateToLocalString(selectedDate));
+                // Tombstone the whole date on ANY single delete (same
+                // as the peer schedule): otherwise ensureAutoSlots
+                // re-creates the deleted default on its next pass.
+                if (profile?.id) {
+                  await markAutoSlotDateCleared(profile.id, slot.date);
                 }
                 Alert.alert('Success', 'Slot deleted successfully!');
                 if (selectedDate) {

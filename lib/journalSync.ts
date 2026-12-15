@@ -76,31 +76,33 @@ export function mergeJournalEntries(
 
 type Client = typeof supabase;
 
-/** Fetch own journal + gratitude rows; empty on any failure. */
+/**
+ * Fetch own journal + gratitude rows. Throws on any failure: an
+ * error must never look like "no remote entries", or callers would
+ * push stale local copies over newer server ones.
+ */
 export async function fetchRemoteJournal(
   userId: string,
   client: Client = supabase,
 ): Promise<{ journal: JournalEntry[]; gratitude: GratitudeEntry[] }> {
-  try {
-    const [journal, gratitude] = await Promise.all([
-      client.from('journal_entries')
-        .select('user_id, entry_date, text, updated_at')
-        .eq('user_id', userId).order('entry_date', { ascending: false }).limit(1000),
-      client.from('gratitude_entries')
-        .select('user_id, entry_date, items, updated_at')
-        .eq('user_id', userId).order('entry_date', { ascending: false }).limit(1000),
-    ]);
-    return {
-      journal: (journal.data ?? [])
-        .map((r: Partial<JournalRow>) => fromJournalRow(r))
-        .filter((e): e is JournalEntry => !!e),
-      gratitude: (gratitude.data ?? [])
-        .map((r: Partial<GratitudeRow>) => fromGratitudeRow(r))
-        .filter((e): e is GratitudeEntry => !!e),
-    };
-  } catch {
-    return { journal: [], gratitude: [] };
-  }
+  const [journal, gratitude] = await Promise.all([
+    client.from('journal_entries')
+      .select('user_id, entry_date, text, updated_at')
+      .eq('user_id', userId).order('entry_date', { ascending: false }).limit(1000),
+    client.from('gratitude_entries')
+      .select('user_id, entry_date, items, updated_at')
+      .eq('user_id', userId).order('entry_date', { ascending: false }).limit(1000),
+  ]);
+  if (journal.error) throw journal.error;
+  if (gratitude.error) throw gratitude.error;
+  return {
+    journal: (journal.data ?? [])
+      .map((r: Partial<JournalRow>) => fromJournalRow(r))
+      .filter((e): e is JournalEntry => !!e),
+    gratitude: (gratitude.data ?? [])
+      .map((r: Partial<GratitudeRow>) => fromGratitudeRow(r))
+      .filter((e): e is GratitudeEntry => !!e),
+  };
 }
 
 /** Push every local entry up (first sync uploads the device copy). */
@@ -118,9 +120,11 @@ export async function pushJournalEntries(
       );
       if (error) logger.warn('Journal sync failed', error.code ?? 'unknown');
     }
-    if (gratitude.length) {
+    // Never push a blank entry: it would wipe that day on the server.
+    const nonEmptyGratitude = gratitude.filter((e) => e.items.some((i) => i.trim()));
+    if (nonEmptyGratitude.length) {
       const { error } = await client.from('gratitude_entries').upsert(
-        gratitude.map((e) => toGratitudeRow(userId, e)),
+        nonEmptyGratitude.map((e) => toGratitudeRow(userId, e)),
         { onConflict: 'user_id,entry_date' },
       );
       if (error) logger.warn('Gratitude sync failed', error.code ?? 'unknown');
@@ -158,6 +162,8 @@ export async function syncGratitudeDay(
   entry: GratitudeEntry,
   client: Client = supabase,
 ): Promise<void> {
+  // A blank save must never wipe today's existing server entry.
+  if (!entry.items.some((i) => i.trim())) return;
   try {
     const { error } = await client.from('gratitude_entries').upsert(
       [toGratitudeRow(userId, entry)],

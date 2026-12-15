@@ -1,7 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { CRISIS_HELPLINES, crisisHelplineTelUrl } from '@/lib/crisisHelplines';
-import { openExternalUrl } from '@/lib/externalLinkSafety';
+import { callHelpline } from '@/lib/callHelpline';
 
 /**
  * Pinned crisis numbers for the SOS screens: 112,
@@ -15,7 +15,7 @@ export default function CrisisHelplines() {
       {CRISIS_HELPLINES.map((helpline) => (
         <TouchableOpacity
           key={helpline.id}
-          onPress={() => openExternalUrl(crisisHelplineTelUrl(helpline))}
+          onPress={() => void callHelpline(crisisHelplineTelUrl(helpline), helpline.displayNumber, helpline.name)}
           style={styles.button}
           accessibilityRole="button"
           accessibilityLabel={`Call ${helpline.name} on ${helpline.displayNumber}`}

@@ -38,7 +38,6 @@ begin
     select unnest(array[
       'delete from public.push_tokens where user_id = $1',
       'delete from public.mood_entries where user_id = $1',
-      'delete from public.mood_analytics where user_id = $1',
       'delete from public.journal_entries where user_id = $1',
       'delete from public.post_comment where profile_id = $1',
       'delete from public.community_post where profile_id = $1',
@@ -74,9 +73,9 @@ begin
     for stmt in
       select unnest(array[
         'delete from public.student_locations where student_reg = $1',
-        'delete from public.community_post where user_id = $1::text',
-        'delete from public.post_comment where user_id = $1::text',
-        'delete from public.book_request where expert_registration_number = $1::text',
+        'delete from public.community_post where user_id::text = $1::text',
+        'delete from public.post_comment where user_id::text = $1::text',
+        'delete from public.book_request where expert_registration_number::text = $1::text',
         'delete from public.book_request where student_registration_number = $1',
         'delete from public.login_email_attempts where registration_number = $1'
       ])
@@ -123,6 +122,7 @@ begin
        where con.contype = 'f'
          and n.nspname = 'public'
          and c.relname <> 'profiles'
+         and c.relkind in ('r','p')
          and con.confrelid in ('public.profiles'::regclass,
                                'auth.users'::regclass)
        group by n.nspname, c.relname, con.oid

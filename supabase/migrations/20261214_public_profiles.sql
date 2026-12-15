@@ -9,6 +9,11 @@
 -- What this does:
 --   1. public_profiles view: only non-sensitive columns (no email,
 --      phone_number, date_of_birth), readable by authenticated users.
+--      Includes bio: the client selects it (lib/publicProfiles.ts), so
+--      a view without it errors and forces the profiles-table fallback.
+--      LIVE APPLY NEEDED if an earlier version of this file was already
+--      applied: re-run it — bio is appended last so CREATE OR REPLACE
+--      VIEW can add it to the existing live view.
 --   2. get_my_profile(): full own row for the signed-in user.
 --   3. admin_list_profiles(): full rows, admins only.
 --   4. get_login_email(): per-IP + per-registration rate limit so the
@@ -29,9 +34,13 @@ begin;
 -- while callers only ever see the listed columns. Access is limited to
 -- authenticated users; anon gets nothing.
 -- ---------------------------------------------------------------------
+-- bio is added by 20261216_registration_fields_bio.sql; ensure it
+-- exists so this view can include it whichever order they are applied.
+alter table public.profiles add column if not exists bio text;
+
 create or replace view public.public_profiles as
   select id, name, username, type, registration_number, course,
-         profile_picture_index
+         profile_picture_index, bio
   from public.profiles;
 
 revoke all on public.public_profiles from public, anon;

@@ -5,7 +5,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { toolkitGratitudeKey, unifiedGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { mergeGratitudeEntries, parseGratitudeEntries } from '@/lib/journalEntries';
-import { syncGratitudeDay } from '@/lib/journalSync';
+import { fetchRemoteJournal, syncGratitudeDay } from '@/lib/journalSync';
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -53,6 +53,9 @@ export default function ThreeMinuteGratitude() {
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const saveInFlight = useRef(false);
+  // True when the server copy could not be fetched: saving then
+  // could overwrite an unseen server entry, so re-check first.
+  const remoteUnknownRef = useRef(false);
   const navigationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [timeRemaining, setTimeRemaining] = useState(180); // 3 minutes in seconds
   const [isTimerRunning, setIsTimerRunning] = useState(false);
@@ -104,6 +107,7 @@ export default function ThreeMinuteGratitude() {
     setIsTimerRunning(false);
     setTimeRemaining(180);
     legacyImportOfferedForRef.current = null;
+    remoteUnknownRef.current = false;
     if (navigationTimeoutRef.current) {
       clearTimeout(navigationTimeoutRef.current);
       navigationTimeoutRef.current = null;
@@ -117,9 +121,21 @@ export default function ThreeMinuteGratitude() {
         ]).then((rows) => rows.map(([, v]) => v));
         if (!mounted || activeUserRef.current !== userId) return;
         // One gratitude store: merge journal + old toolkit entries, lose none.
-        const entries = mergeGratitudeEntries(
+        const localEntries = mergeGratitudeEntries(
           parseGratitudeEntries(unifiedRaw), parseGratitudeEntries(toolkitRaw),
         );
+        // The server copy must join before any save, or a save here
+        // would overwrite a newer entry from another device unseen.
+        let entries = localEntries;
+        try {
+          const remote = await fetchRemoteJournal(userId);
+          if (!mounted || activeUserRef.current !== userId) return;
+          entries = mergeGratitudeEntries(localEntries, remote.gratitude);
+          remoteUnknownRef.current = false;
+        } catch {
+          if (!mounted || activeUserRef.current !== userId) return;
+          remoteUnknownRef.current = true;
+        }
         await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(entries));
         await AsyncStorage.removeItem(toolkitGratitudeKey(userId));
         setGratitudeEntries(entries);
@@ -222,9 +238,31 @@ export default function ThreeMinuteGratitude() {
       return;
     }
 
+    if (!gratitudeInputs.some(item => item.trim())) return; // blank save never wipes today's entry
+
+    // If the server copy was never fetched, check it now; saving
+    // blind could overwrite a newer entry from another device.
+    let baseEntries = gratitudeEntries;
+    if (remoteUnknownRef.current) {
+      try {
+        const remote = await fetchRemoteJournal(userId);
+        if (activeUserRef.current !== userId) return;
+        baseEntries = mergeGratitudeEntries(gratitudeEntries, remote.gratitude);
+        setGratitudeEntries(baseEntries);
+        remoteUnknownRef.current = false;
+      } catch {
+        Alert.alert('Unable to save', 'We could not check your saved entries, so nothing was overwritten. Please try again when you are back online.');
+        return;
+      }
+    }
+
     const today = getLocalDateKey();
-    const nextItems = gratitudeInputs.map(item => item.trim()).filter(item => item !== '');
-    const existing = gratitudeEntries.find((entry) => entry.date === today);
+    const existing = baseEntries.find((entry) => entry.date === today);
+    // The screen edits only the first 3 items; keep any beyond that.
+    const nextItems = [
+      ...gratitudeInputs.map(item => item.trim()).filter(item => item !== ''),
+      ...(existing?.items.slice(3) ?? []),
+    ];
     const isUnchanged = !!existing &&
       existing.items.length === nextItems.length &&
       existing.items.every((item, index) => item === nextItems[index]);
@@ -234,28 +272,33 @@ export default function ThreeMinuteGratitude() {
         'You already saved a gratitude entry today. Saving will replace it.',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Replace', onPress: () => { void writeGratitudeEntry(today); } },
+          { text: 'Replace', onPress: () => { void writeGratitudeEntry(today, baseEntries); } },
         ],
       );
       return;
     }
-    await writeGratitudeEntry(today);
+    await writeGratitudeEntry(today, baseEntries);
   };
 
-  const writeGratitudeEntry = async (today: string) => {
+  const writeGratitudeEntry = async (today: string, baseEntries: GratitudeEntry[] = gratitudeEntries) => {
     if (saveInFlight.current || gratitudeSaved) return;
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
+    if (!gratitudeInputs.some(item => item.trim())) return; // blank save never wipes today's entry
     saveInFlight.current = true;
     setIsSaving(true);
 
+    const existing = baseEntries.find((entry) => entry.date === today);
     const newEntry: GratitudeEntry = {
       id: Date.now().toString(),
       date: today,
-      items: gratitudeInputs.map(item => item.trim()).filter(item => item !== ''),
+      items: [
+        ...gratitudeInputs.map(item => item.trim()).filter(item => item !== ''),
+        ...(existing?.items.slice(3) ?? []),
+      ],
       timestamp: new Date().toISOString()
     };
 
-    const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
+    const updated = [newEntry, ...baseEntries.filter(e => e.date !== today)];
 
     try {
       await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));

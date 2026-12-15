@@ -66,3 +66,51 @@ describe('auto slots fill missing times on a partly-filled date', () => {
     expect(planned).toEqual([]);
   });
 });
+
+describe('auto slots respect time overlap, not only exact start', () => {
+  const now = new Date(2026, 11, 15, 7, 0, 0);
+  it('a custom slot blocks every default it overlaps', () => {
+    const planned = planAutoSlots({
+      now,
+      days: 1,
+      existingDates: new Set(['2026-12-15']),
+      existingSlots: [{ date: '2026-12-15', start_time: '09:30:00', end_time: '10:20:00' }],
+    });
+    // 09:00-09:50 and 10:00-10:50 both overlap 09:30-10:20.
+    expect(planned.map((s) => s.start_time)).toEqual([
+      '08:00:00', '11:00:00', '12:00:00', '14:00:00', '15:00:00',
+    ]);
+  });
+  it('a slot that only touches a default boundary does not block it', () => {
+    const planned = planAutoSlots({
+      now,
+      days: 1,
+      existingDates: new Set(['2026-12-15']),
+      existingSlots: [{ date: '2026-12-15', start_time: '08:50:00', end_time: '09:00:00' }],
+    });
+    expect(planned.map((s) => s.start_time)).toContain('08:00:00');
+    expect(planned.map((s) => s.start_time)).toContain('09:00:00');
+  });
+  it('legacy row without end_time still blocks its exact start', () => {
+    const planned = planAutoSlots({
+      now,
+      days: 1,
+      existingDates: new Set(['2026-12-15']),
+      existingSlots: [{ date: '2026-12-15', start_time: '09:00:00' }],
+    });
+    expect(planned.map((s) => s.start_time)).not.toContain('09:00:00');
+  });
+});
+
+describe('expert single-slot delete tombstones the date', () => {
+  it('ExpertScheduleScreen does not only tombstone the last slot', () => {
+    const { readFileSync } = require('fs');
+    const { join } = require('path');
+    const screen = readFileSync(
+      join(__dirname, '..', 'src', 'features', 'expert', 'screens', 'ExpertScheduleScreen.tsx'),
+      'utf8',
+    );
+    expect(screen).toContain('markAutoSlotDateCleared(profile.id, slot.date)');
+    expect(screen).not.toContain('slots.length <= 1');
+  });
+});

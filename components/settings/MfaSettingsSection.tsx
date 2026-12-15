@@ -1,6 +1,6 @@
 // Settings section: opt-in authenticator-app MFA (TOTP).
 // Enroll -> scan QR (or type the secret) -> enter 6-digit code to turn
-// on. Turning off needs the account password again.
+// on. Turning off needs the account password and a fresh 6-digit code.
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -35,10 +35,20 @@ export function MfaSettingsSection() {
   const [code, setCode] = useState('');
   const [showDisable, setShowDisable] = useState(false);
   const [password, setPassword] = useState('');
+  const [disableCode, setDisableCode] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const state = await getMfaState();
-    setFactors(state.factors);
+    if (state.error) {
+      // Keep any factors already known and surface the failure: an
+      // unknown status must not render as "no authenticator, set one
+      // up" when a verified factor may already exist.
+      setLoadError(state.error);
+    } else {
+      setLoadError(null);
+      setFactors(state.factors);
+    }
     setLoading(false);
   }, []);
 
@@ -77,11 +87,12 @@ export function MfaSettingsSection() {
       const { data } = await supabase.auth.getUser();
       const email = data.user?.email;
       if (!email) { Alert.alert('Authenticator', 'Please sign in again.'); return; }
-      const result = await disableMfa({ email, password, factorId: verified.id });
-      if (!result.ok) { Alert.alert('Check password', result.error); return; }
+      const result = await disableMfa({ email, password, factorId: verified.id, code: disableCode });
+      if (!result.ok) { Alert.alert('Authenticator', result.error); return; }
       void recordAudit('mfa.unenroll', 'auth_factor', verified.id);
       setShowDisable(false);
       setPassword('');
+      setDisableCode('');
       await refresh();
       Alert.alert('Authenticator off', 'Signing in will only ask for your password.');
     } finally { setBusy(false); }
@@ -99,11 +110,25 @@ export function MfaSettingsSection() {
 
       {loading ? (
         <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading authenticator status" />
+      ) : loadError && !verified && !enrollment ? (
+        <>
+          <Text style={{ color: Colors.error, marginBottom: 12, lineHeight: 20 }}>
+            {loadError} Your authenticator may already be on — please try again before setting up a new one.
+          </Text>
+          <TouchableOpacity style={buttonStyle} disabled={busy}
+            onPress={() => { setLoading(true); void refresh(); }}
+            accessibilityRole="button" accessibilityLabel="Retry loading authenticator status">
+            <Text style={{ color: Colors.white, fontWeight: '700' }}>Retry</Text>
+          </TouchableOpacity>
+        </>
       ) : verified && !enrollment ? (
         <>
           <Text style={{ color: Colors.success, fontWeight: '600', marginBottom: 12 }}>
             Authenticator is ON for this account.
           </Text>
+          {loadError ? (
+            <Text style={{ color: Colors.error, marginBottom: 12, lineHeight: 20 }}>{loadError}</Text>
+          ) : null}
           {showDisable ? (
             <>
               <TextInput
@@ -117,12 +142,23 @@ export function MfaSettingsSection() {
                 maxLength={128}
                 accessibilityLabel="Password to turn off authenticator"
               />
-              <TouchableOpacity style={buttonStyle} disabled={busy} onPress={() => void confirmDisable()}
+              <TextInput
+                style={inputStyle}
+                placeholder="6-digit code"
+                placeholderTextColor={Colors.textLight}
+                value={disableCode}
+                onChangeText={(t) => setDisableCode(t.replace(/\D/g, '').slice(0, 6))}
+                keyboardType="number-pad"
+                maxLength={6}
+                accessibilityLabel="Authenticator code to turn off authenticator"
+              />
+              <TouchableOpacity style={buttonStyle} disabled={busy || !password || disableCode.length !== 6}
+                onPress={() => void confirmDisable()}
                 accessibilityRole="button" accessibilityLabel="Confirm turning off authenticator">
                 <Text style={{ color: Colors.white, fontWeight: '700' }}>{busy ? 'Please wait...' : 'Turn off authenticator'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={ghostButtonStyle} disabled={busy}
-                onPress={() => { setShowDisable(false); setPassword(''); }}
+                onPress={() => { setShowDisable(false); setPassword(''); setDisableCode(''); }}
                 accessibilityRole="button" accessibilityLabel="Cancel">
                 <Text style={{ color: Colors.primary, fontWeight: '700' }}>Cancel</Text>
               </TouchableOpacity>

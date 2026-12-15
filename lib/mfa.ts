@@ -39,6 +39,29 @@ export function needsMfaChallenge(aal: {
   return aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2';
 }
 
+export type MfaGateDecision =
+  | { status: 'clear' }
+  | { status: 'challenge'; factorId: string }
+  | { status: 'error' };
+
+/**
+ * Pure gate decision for the root layout. A failed status check is an
+ * error state (retry / sign out), never a silent pass: if we cannot
+ * tell whether a verified factor exists, protected screens stay shut.
+ * "Needs challenge but no verified factor found" is likewise treated
+ * as an error rather than waved through.
+ */
+export function decideMfaGate(state: {
+  factors: MfaFactor[];
+  needsChallenge: boolean;
+  error: string | null;
+}): MfaGateDecision {
+  if (state.error) return { status: 'error' };
+  if (!state.needsChallenge) return { status: 'clear' };
+  const verified = state.factors.find((f) => f.status === 'verified');
+  return verified ? { status: 'challenge', factorId: verified.id } : { status: 'error' };
+}
+
 export async function getMfaState(): Promise<{
   factors: MfaFactor[];
   needsChallenge: boolean;
@@ -70,7 +93,10 @@ export async function startMfaEnrollment(): Promise<
 > {
   // Clear stale unverified factors first: Supabase keeps them forever
   // and a half-finished setup would otherwise pile up duplicates.
-  const { factors } = await getMfaState();
+  const { factors, error: stateError } = await getMfaState();
+  // Unknown factor status must not start a duplicate enrollment on top
+  // of a factor we failed to see.
+  if (stateError) return { ok: false, error: stateError };
   for (const factor of factors.filter((f) => f.status === 'unverified')) {
     await supabase.auth.mfa.unenroll({ factorId: factor.id }).catch(() => undefined);
   }
@@ -114,23 +140,45 @@ export async function verifyMfaCode(
 
 /**
  * Turn MFA off. Supabase requires an aal2 session to unenroll a verified
- * factor; we additionally re-check the account password first so an
+ * factor, and we additionally re-check the account password so an
  * unlocked phone alone cannot strip the second factor.
+ *
+ * Order matters: signInWithPassword replaces the session with a fresh
+ * aal1 one (the same downgrade lib/changePassword.ts avoids), so
+ * unenrolling straight after it always failed — and left the session
+ * at aal1 with the gate already marked checked. Instead: password
+ * first, then a fresh OTP challenge to raise the new session back to
+ * aal2, then unenroll. If the code is wrong the session stays aal1
+ * and the root-layout gate (which re-checks on session change)
+ * challenges again before protected screens render.
  */
 export async function disableMfa(input: {
   email: string;
   password: string;
   factorId: string;
+  code: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!input.password) return { ok: false, error: 'Enter your password to turn this off.' };
+  // Validate the code format before the password sign-in so a typo
+  // never downgrades the session in the first place.
+  const checked = validateTotpCode(input.code);
+  if (!checked.ok) return { ok: false, error: 'Enter the 6-digit code from your authenticator app.' };
+  if (!input.factorId) return { ok: false, error: 'Authenticator not found. Please sign in again.' };
   const { error: reauthError } = await supabase.auth.signInWithPassword({
     email: input.email.trim().toLowerCase(),
     password: input.password,
   });
   if (reauthError) return { ok: false, error: 'Password did not match.' };
+  const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
+    factorId: input.factorId,
+    code: checked.value,
+  });
+  if (verifyError) {
+    return { ok: false, error: 'That code did not match. Check your authenticator app and try again.' };
+  }
   const { error } = await supabase.auth.mfa.unenroll({ factorId: input.factorId });
   if (error) {
-    return { ok: false, error: 'Could not turn off the authenticator. Enter a fresh code first, then try again.' };
+    return { ok: false, error: 'Could not turn off the authenticator. Please try again.' };
   }
   return { ok: true };
 }

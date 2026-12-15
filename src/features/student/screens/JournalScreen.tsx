@@ -100,20 +100,32 @@ export default function Journal() {
         // Server copy joins the device copy: newer day wins for the
         // journal, gratitude items union. Then push the merged set
         // up so device-only entries reach the database too.
-        const remote = await fetchRemoteJournal(userId);
+        // If the fetch fails we do NOT know the server state: show
+        // the local copy only, and skip the merge/push entirely so
+        // stale local entries cannot overwrite newer server ones.
+        let remote: Awaited<ReturnType<typeof fetchRemoteJournal>> | null = null;
+        try {
+          remote = await fetchRemoteJournal(userId);
+        } catch {
+          remote = null;
+        }
         if (!active || activeUserRef.current !== userId) return;
-        const entries = mergeJournalEntries(localEntries, remote.journal);
-        const mergedGratitude = mergeGratitudeEntries(localGratitude, remote.gratitude);
+        const entries = remote
+          ? mergeJournalEntries(localEntries, remote.journal) : localEntries;
+        const mergedGratitude = remote
+          ? mergeGratitudeEntries(localGratitude, remote.gratitude) : localGratitude;
         setJournalEntries(entries);
         const todayEntry = entries.find((e) => e.date === getLocalDateKey());
         if (todayEntry) setJournalText(todayEntry.text);
         setGratitudeEntries(mergedGratitude);
-        void pushJournalEntries(userId, entries, mergedGratitude);
-        await AsyncStorage.multiSet([
-          [journalEntriesKey(userId), JSON.stringify(entries)],
-          [unifiedGratitudeKey(userId), JSON.stringify(mergedGratitude)],
-        ]);
-        await AsyncStorage.removeItem(toolkitGratitudeKey(userId));
+        if (remote) {
+          void pushJournalEntries(userId, entries, mergedGratitude);
+          await AsyncStorage.multiSet([
+            [journalEntriesKey(userId), JSON.stringify(entries)],
+            [unifiedGratitudeKey(userId), JSON.stringify(mergedGratitude)],
+          ]);
+          await AsyncStorage.removeItem(toolkitGratitudeKey(userId));
+        }
         setLoadedUserId(userId);
 
         if (scoped.some(([, value]) => value !== null)) return;
@@ -222,7 +234,12 @@ export default function Journal() {
 
     const today = getLocalDateKey();
     const existing = gratitudeEntries.find((entry) => entry.date === today);
-    const nextItems = gratitudeInputs.map(item => item.trim());
+    // The modal edits only the first 3 items; keep any beyond that.
+    const nextItems = [
+      ...gratitudeInputs.map(item => item.trim()).filter(Boolean),
+      ...(existing?.items.slice(3) ?? []),
+    ];
+    if (!gratitudeInputs.some(item => item.trim())) return; // blank save never wipes today's entry
     const isUnchanged = !!existing &&
       existing.items.length === nextItems.length &&
       existing.items.every((item, index) => item === nextItems[index]);
@@ -243,9 +260,15 @@ export default function Journal() {
   const writeGratitudeEntry = async (today: string) => {
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId ||
         gratitudeSaveInFlight.current) return;
+    const existing = gratitudeEntries.find((entry) => entry.date === today);
+    const items = [
+      ...gratitudeInputs.map(item => item.trim()).filter(Boolean),
+      ...(existing?.items.slice(3) ?? []),
+    ];
+    if (!gratitudeInputs.some(item => item.trim())) return; // blank save never wipes today's entry
     gratitudeSaveInFlight.current = true;
     try {
-      const newEntry: GratitudeEntry = { id: `gratitude-${today}`, date: today, items: gratitudeInputs.map(item => item.trim()).filter(Boolean), timestamp: new Date().toISOString() };
+      const newEntry: GratitudeEntry = { id: `gratitude-${today}`, date: today, items, timestamp: new Date().toISOString() };
       const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
       await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));
       await syncGratitudeDay(userId, newEntry);

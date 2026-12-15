@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
-import { localDateString } from '@/lib/bookingSlots';
+import { localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 
 /** Default session times (50-minute slots, lunch hour skipped). */
 export const DEFAULT_SLOT_TIMES = [
@@ -19,16 +19,18 @@ export const AUTO_SLOT_DAYS = 30;
 export interface PlannedSlot { date: string; start_time: string; end_time: string }
 
 /**
- * Plan default slots for the next `days` days. A date is filled only when
- * it has no slots at all and was not cleared by the owner (tombstone), so
- * a deleted slot never resurrects. Past times today are skipped.
+ * Plan default slots for the next `days` days. Cleared dates (owner
+ * deleted a slot that day; tombstone) are never refilled, so a deleted
+ * slot never resurrects. On other dates only missing defaults are
+ * added, and a default that overlaps any existing slot (not just an
+ * exact start-time match) is skipped. Past times today are skipped.
  */
 export function planAutoSlots(input: {
   now?: Date;
   days?: number;
   existingDates: ReadonlySet<string>;
   clearedDates?: ReadonlySet<string>;
-  existingSlots?: readonly { date?: unknown; start_time?: unknown }[];
+  existingSlots?: readonly { date?: unknown; start_time?: unknown; end_time?: unknown }[];
 }): PlannedSlot[] {
   const now = input.now ?? new Date();
   const days = input.days ?? AUTO_SLOT_DAYS;
@@ -44,11 +46,15 @@ export function planAutoSlots(input: {
     // times; only cleared dates stay empty. Without slot detail, keep
     // the old whole-date skip so deleted slots never resurrect.
     if (!input.existingSlots && input.existingDates.has(dateString)) continue;
-    const present = new Set((input.existingSlots ?? [])
-      .filter((row) => row.date === dateString)
+    const daySlots = (input.existingSlots ?? [])
+      .filter((row) => row.date === dateString);
+    const present = new Set(daySlots
       .map((row) => String(row.start_time ?? '').slice(0, 5)));
     for (const slot of DEFAULT_SLOT_TIMES) {
+      // Exact start (covers legacy rows with no end_time) or any time
+      // overlap with an existing/custom slot blocks the default.
       if (present.has(slot.start_time.slice(0, 5))) continue;
+      if (overlapsExistingSlot(slot.start_time, slot.end_time, daySlots)) continue;
       if (offset === 0 && slot.start_time <= nowTime) continue;
       planned.push({ date: dateString, ...slot });
     }
@@ -125,7 +131,7 @@ export async function ensureAutoSlots(profile: {
     const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + AUTO_SLOT_DAYS - 1);
     const { data: existing, error } = await supabase
       .from(table)
-      .select('date, start_time')
+      .select('date, start_time, end_time')
       .eq(ownerField, profile.id)
       .gte('date', localDateString(today))
       .lte('date', localDateString(end));

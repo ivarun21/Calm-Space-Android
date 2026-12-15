@@ -73,20 +73,58 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
   if (!userId || !profile) return null;
 
   const saveDetails = async () => {
-    if (!isValidPhone(phone)) { Alert.alert('Check phone', 'Enter a valid 10-digit mobile number.'); return; }
+    if (busy) return;
+    // Registration accepted any 10 digits, so an unchanged registered
+    // number must not be re-validated (or re-saved) here — that used to
+    // block saving the bio. Only a changed phone is validated strictly,
+    // and an invalid changed phone blocks only the phone, not the bio.
+    const phoneChanged = normalizePhone(phone) !== normalizePhone(String(profile.phone_number ?? ''));
+    const bioChanged = bio.trim() !== (profile.bio ?? '').trim();
+    const phoneInvalid = phoneChanged && !isValidPhone(phone);
+    if (!phoneChanged && !bioChanged) {
+      Alert.alert('No changes', 'Your profile details are already up to date.');
+      return;
+    }
+    if (phoneInvalid && !bioChanged) {
+      Alert.alert('Check phone', 'Phone was not saved. Enter a valid 10-digit mobile number starting with 6-9.');
+      return;
+    }
     setBusy(true);
+    let phoneSaved = false;
+    let phoneFailed = false;
+    let bioSaved = false;
+    let bioFailed = false;
     try {
-      await updateDetails.mutateAsync({ id: userId, phoneNumber: normalizePhone(phone) });
-      try {
-        await updateBio.mutateAsync({ id: userId, bio });
-      } catch {
-        Alert.alert('Saved', 'Phone saved. Bio could not be saved yet, please try again.');
-        return;
+      if (phoneChanged && !phoneInvalid) {
+        try {
+          await updateDetails.mutateAsync({ id: userId, phoneNumber: normalizePhone(phone) });
+          phoneSaved = true;
+        } catch { phoneFailed = true; }
       }
-      Alert.alert('Saved', 'Your profile details were updated.');
-    } catch {
-      Alert.alert('Save failed', 'Your details could not be saved. Please try again.');
+      if (bioChanged) {
+        try {
+          await updateBio.mutateAsync({ id: userId, bio });
+          bioSaved = true;
+        } catch { bioFailed = true; }
+      }
     } finally { setBusy(false); }
+
+    const saved = [
+      ...(phoneSaved ? ['Phone saved.'] : []),
+      ...(bioSaved ? ['Bio saved.'] : []),
+    ];
+    const notSaved = [
+      ...(phoneInvalid ? ['Phone was not saved. Enter a valid 10-digit mobile number starting with 6-9.'] : []),
+      ...(phoneFailed ? ['Phone could not be saved. Please try again.'] : []),
+      ...(bioFailed ? ['Bio could not be saved yet. Please try again.'] : []),
+    ];
+    if (!notSaved.length) {
+      Alert.alert('Saved', saved.join(' ') || 'Your profile details were updated.');
+    } else if (saved.length) {
+      Alert.alert('Partly saved', [...saved, ...notSaved].join(' '));
+    } else {
+      Alert.alert('Save failed', notSaved.join(' '));
+    }
   };
 
   const toggleNotifications = async (value: boolean) => {

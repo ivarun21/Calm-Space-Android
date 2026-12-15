@@ -38,6 +38,25 @@ export function protectedAreaForSegments(
     : null;
 }
 
+/**
+ * How long a login redirect for the same route+user is deduplicated.
+ * Long enough to stop the login screen and guard bouncing each other
+ * in a blink loop, short enough that returning to the same protected
+ * route later redirects again instead of sitting on the loader
+ * forever (the old never-cleared redirect ref did exactly that).
+ */
+export const LOGIN_REDIRECT_DEDUPE_MS = 2000;
+
+/** Milliseconds to wait before re-issuing a login redirect, 0 = now. */
+export function loginRedirectWaitMs(
+  last: { key: string; at: number } | null,
+  key: string,
+  now: number,
+): number {
+  if (!last || last.key !== key) return 0;
+  return Math.max(0, LOGIN_REDIRECT_DEDUPE_MS - (now - last.at));
+}
+
 export type GuardDecision =
   | { action: 'allow' }
   | { action: 'wait' } // session/role still resolving: render a loader

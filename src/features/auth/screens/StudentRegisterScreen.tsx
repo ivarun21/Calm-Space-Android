@@ -354,26 +354,50 @@ export default function StudentRegister() {
 
       // Safety net: make sure the profile row exists even if the
       // automatic profile creation hit a clash with older details.
-      // Ignore the result; a clash here must not block the new account.
-      try {
-        await supabase.from('profiles').upsert(
-          {
-            id: authData.user.id,
-            email,
-            name,
-            username,
-            type: 'STUDENT',
-            registration_number: Number(registrationNumber),
-            phone_number: Number(phone),
-            course: 'FACULTY_OF_' + course.replace(/\s+/g, '_').toUpperCase(),
-            date_of_birth: dobToIso(dob) ?? dob,
-          },
-          // Update on conflict: repairs a minimal profile row the
-          // signup trigger may have saved when a field clashed.
-          { onConflict: 'id' },
+      // Supabase reports failures in the returned error (it does not
+      // throw), so check it, retry once, and be honest if the profile
+      // details still did not save — the account itself exists either
+      // way, so this must not block entering the app.
+      const profilePayload = {
+        id: authData.user.id,
+        email,
+        name,
+        username,
+        type: 'STUDENT',
+        registration_number: Number(registrationNumber),
+        phone_number: Number(phone),
+        course: 'FACULTY_OF_' + course.replace(/\s+/g, '_').toUpperCase(),
+        date_of_birth: dobToIso(dob) ?? dob,
+      };
+      let profileSaved = false;
+      for (let attempt = 0; attempt < 2 && !profileSaved; attempt++) {
+        try {
+          const { error: profileError } = await supabase.from('profiles').upsert(
+            profilePayload,
+            // Update on conflict: repairs a minimal profile row the
+            // signup trigger may have saved when a field clashed.
+            { onConflict: 'id' },
+          );
+          if (!profileError) {
+            profileSaved = true;
+          } else {
+            logger.warn('Profile safety-net save failed', { code: profileError.code, attempt });
+          }
+        } catch {
+          logger.warn('Profile safety-net save was skipped', { attempt });
+        }
+        if (!profileSaved && attempt === 0) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
+
+      if (!profileSaved) {
+        Alert.alert(
+          'Account created',
+          'Your account was created, but your profile details could not be saved yet. Please check them in Settings after signing in, and contact support if any details are missing.',
+          [{ text: 'Continue', onPress: () => router.replace('/student/student-home') }],
         );
-      } catch {
-        logger.warn('Profile safety-net save was skipped');
+        return;
       }
 
       Toast.show({

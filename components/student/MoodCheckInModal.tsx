@@ -34,10 +34,60 @@ export const MoodCheckInModal = ({
   const [selected, setSelected] = useState<{ emoji: string; label: string } | null>(null);
   const [note, setNote] = useState('');
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState('');
+  const [noteSaveFailed, setNoteSaveFailed] = useState(false);
   const submissionInFlight = useRef(false);
   const noteSavedRef = useRef('');
+  const noteFlushRef = useRef<Promise<boolean> | null>(null);
+  const closingRef = useRef(false);
+  // Latest values for the debounce/flush, which must not go stale.
+  const latestRef = useRef({ note, savedId, selected, onUpdateMoodNote });
+  latestRef.current = { note, savedId, selected, onUpdateMoodNote };
 
-  const resetAndClose = () => { setSelected(null); setNote(''); setSavedId(null); noteSavedRef.current = ''; onClose(); };
+  const resetAndClose = () => {
+    setSelected(null); setNote(''); setSavedId(null);
+    setSavedNote(''); setNoteSaveFailed(false); noteSavedRef.current = '';
+    onClose();
+  };
+
+  // Save a pending note now instead of waiting for the debounce.
+  // Resolves false only when a save was attempted and failed, so
+  // the caller can keep the modal (and the note) open.
+  const flushNote = (): Promise<boolean> => {
+    if (noteFlushRef.current) return noteFlushRef.current;
+    const run = (async (): Promise<boolean> => {
+      for (;;) {
+        const { note: currentNote, savedId: id, selected: mood, onUpdateMoodNote: update } = latestRef.current;
+        if (!id || id === 'saved' || !mood || !update) return true;
+        if (currentNote === noteSavedRef.current) return true;
+        let ok = false;
+        try { ok = await update(id, mood.emoji, currentNote); } catch { ok = false; }
+        if (!ok) { setNoteSaveFailed(true); return false; }
+        noteSavedRef.current = currentNote;
+        setSavedNote(currentNote);
+        setNoteSaveFailed(false);
+        // Note may have changed while saving; loop to save the latest.
+      }
+    })();
+    noteFlushRef.current = run;
+    void run.finally(() => { if (noteFlushRef.current === run) noteFlushRef.current = null; });
+    return run;
+  };
+
+  // Every close path flushes a pending note first; a failed flush
+  // keeps the modal open rather than silently losing the note.
+  const closeWithFlush = (after?: () => void) => {
+    if (isSubmitting || closingRef.current) return;
+    closingRef.current = true;
+    void (async () => {
+      try {
+        if (await flushNote()) { resetAndClose(); after?.(); }
+        else Alert.alert('Note not saved', 'Your mood is saved, but your note could not be saved. Please try Done again.');
+      } finally {
+        closingRef.current = false;
+      }
+    })();
+  };
 
   // Tapping a mood saves it straight away; there is no Save button.
   // The note typed before tapping goes with it, and a note typed
@@ -51,6 +101,8 @@ export const MoodCheckInModal = ({
       const result = await onSelectMood(mood.emoji, note);
       if (result === false) { setSelected(null); return; }
       noteSavedRef.current = note;
+      setSavedNote(note);
+      setNoteSaveFailed(false);
       setSavedId(typeof result === 'string' ? result : 'saved');
     } catch {
       setSelected(null);
@@ -66,19 +118,18 @@ export const MoodCheckInModal = ({
   useEffect(() => {
     if (!savedId || savedId === 'saved' || !selected || !onUpdateMoodNote) return;
     if (note === noteSavedRef.current) return;
-    const timer = setTimeout(() => {
-      noteSavedRef.current = note;
-      void onUpdateMoodNote(savedId, selected.emoji, note);
-    }, 800);
+    const timer = setTimeout(() => { void flushNote(); }, 800);
     return () => clearTimeout(timer);
+    // flushNote reads latest values from refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note, savedId, selected, onUpdateMoodNote]);
 
   return (
-    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) resetAndClose(); }}>
+    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => closeWithFlush()}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay }}>
         <Pressable
           style={StyleSheet.absoluteFillObject}
-          onPress={() => { if (!isSubmitting) resetAndClose(); }}
+          onPress={() => closeWithFlush()}
           accessibilityRole="button"
           accessibilityLabel="Close mood check-in"
         />
@@ -164,7 +215,7 @@ export const MoodCheckInModal = ({
               <View style={{ width: '100%' }}>
                 <TextInput
                   value={note}
-                  onChangeText={setNote}
+                  onChangeText={(text) => { setNote(text); setNoteSaveFailed(false); }}
                   placeholder="Add a note (optional)"
                   placeholderTextColor={Colors.textLight}
                   maxLength={280}
@@ -175,10 +226,16 @@ export const MoodCheckInModal = ({
                 {savedId ? (
                   <>
                     <Text style={{ color: Colors.primary, textAlign: 'center', fontWeight: 'bold', marginBottom: 8 }}>
-                      Saved ✓{note.trim() ? ' Your note is saved too.' : ''}
+                      {note === savedNote
+                        ? `Saved ✓${note.trim() ? ' Your note is saved too.' : ''}`
+                        : noteSaveFailed
+                          ? 'Mood saved ✓ Your note could not be saved yet — tap Done to try again.'
+                          : savedId === 'saved' || !onUpdateMoodNote
+                            ? 'Mood saved ✓ This note cannot be added to that entry.'
+                            : 'Mood saved ✓ Saving your note…'}
                     </Text>
                     <TouchableOpacity
-                      onPress={resetAndClose}
+                      onPress={() => closeWithFlush()}
                       accessibilityRole="button"
                       accessibilityLabel="Done"
                       style={{ backgroundColor: Colors.buttonPrimary, borderRadius: 14, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}
@@ -199,21 +256,21 @@ export const MoodCheckInModal = ({
                   Sorry you are feeling {selected.label.toLowerCase()}. A small step can help — try a calming activity, or talk to someone you trust.
                 </Text>
                 {onOpenToolkit && (
-                  <TouchableOpacity onPress={() => { resetAndClose(); onOpenToolkit(); }} accessibilityRole="button" accessibilityLabel="Open calming toolkit" style={{ backgroundColor: Colors.buttonPrimary, borderRadius: 14, minHeight: 48, width: '100%', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                  <TouchableOpacity onPress={() => closeWithFlush(onOpenToolkit)} accessibilityRole="button" accessibilityLabel="Open calming toolkit" style={{ backgroundColor: Colors.buttonPrimary, borderRadius: 14, minHeight: 48, width: '100%', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                     <Text style={{ color: Colors.white, fontWeight: 'bold' }}>Try the toolkit</Text>
                   </TouchableOpacity>
                 )}
                 {onOpenSupport && (
-                  <TouchableOpacity onPress={() => { resetAndClose(); onOpenSupport(); }} accessibilityRole="button" accessibilityLabel="Talk to support" style={{ borderWidth: 2, borderColor: Colors.primary, borderRadius: 14, minHeight: 48, width: '100%', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                  <TouchableOpacity onPress={() => closeWithFlush(onOpenSupport)} accessibilityRole="button" accessibilityLabel="Talk to support" style={{ borderWidth: 2, borderColor: Colors.primary, borderRadius: 14, minHeight: 48, width: '100%', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                     <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Talk to support</Text>
                   </TouchableOpacity>
                 )}
                 {onUndoMood && savedId !== 'saved' && (
-                  <TouchableOpacity onPress={() => { void (async () => { if (await onUndoMood(savedId)) { setSavedId(null); setSelected(null); setNote(''); } })(); }} accessibilityRole="button" accessibilityLabel="Undo mood entry" style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <TouchableOpacity onPress={() => { void (async () => { if (await onUndoMood(savedId)) { setSavedId(null); setSelected(null); setNote(''); setSavedNote(''); setNoteSaveFailed(false); noteSavedRef.current = ''; } })(); }} accessibilityRole="button" accessibilityLabel="Undo mood entry" style={{ minHeight: 44, justifyContent: 'center' }}>
                     <Text style={{ color: Colors.textSecondary, fontWeight: 'bold' }}>Undo this entry</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity onPress={resetAndClose} accessibilityRole="button" accessibilityLabel="Close" style={{ minHeight: 44, justifyContent: 'center' }}>
+                <TouchableOpacity onPress={() => closeWithFlush()} accessibilityRole="button" accessibilityLabel="Close" style={{ minHeight: 44, justifyContent: 'center' }}>
                   <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Done</Text>
                 </TouchableOpacity>
               </View>

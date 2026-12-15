@@ -11,7 +11,7 @@ import '@/constants/GlobalStyles'; // Import global styles to make Tinos font av
 import QueryProvider from '@/providers/QueryProvider';
 import AuthProvider, { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
-import { decideNavigationGuard } from '@/lib/navigationGuard';
+import { decideNavigationGuard, loginRedirectWaitMs } from '@/lib/navigationGuard';
 import toastConfig from '@/components/CustomToast';
 import AppAlertHost from '@/components/AppAlertHost';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
@@ -20,7 +20,7 @@ import * as Device from 'expo-device';
 import JailMonkey from 'jail-monkey';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hideNavigationBar } from '@/lib/immersiveNavigation';
-import { getMfaState, verifyMfaCode } from '@/lib/mfa';
+import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
@@ -56,35 +56,84 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   const router = useRouter();
   const navigationState = useRootNavigationState();
   const userId = session?.user.id ?? null;
+  // A new access token means a new session assurance level may apply
+  // (sign-in, token refresh, MFA verify, or the aal2->aal1 downgrade a
+  // password re-sign-in causes), so both the MFA gate and the role are
+  // re-checked whenever it changes — not once per user forever.
+  const accessToken = session?.access_token ?? null;
   // undefined = not fetched for this user yet; null = fetched, unknown type.
   const [profileType, setProfileType] = useState<string | null | undefined>(undefined);
   const [roleFetchFailed, setRoleFetchFailed] = useState(false);
   const [roleRetryNonce, setRoleRetryNonce] = useState(0);
   const roleForUserRef = useRef<string | null>(null);
+  const roleFetchSeqRef = useRef(0);
   const roleCacheRef = useRef<{ userId: string; type: string | null } | null>(null);
-  const loginRedirectRef = useRef<string | null>(null);
+  const loginRedirectRef = useRef<{ key: string; at: number } | null>(null);
+  const [redirectRetryNonce, setRedirectRetryNonce] = useState(0);
+  // Bumped when the app returns to the foreground so a role change or
+  // a factor enrolled/removed elsewhere is picked up without restart.
+  const [foregroundNonce, setForegroundNonce] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setForegroundNonce((nonce) => nonce + 1);
+    });
+    return () => sub.remove();
+  }, []);
   // MFA gate: a verified authenticator factor means password alone is
-  // not enough. Checked once per signed-in user; the OTP overlay below
-  // blocks protected screens until the code verifies (aal2).
+  // not enough. The overlay below blocks protected screens while the
+  // first check runs, on check failure (fail closed, with retry), and
+  // until the code verifies (aal2).
+  const [mfaStatus, setMfaStatus] = useState<'checking' | 'clear' | 'challenge' | 'error'>('checking');
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
-  const mfaCheckedForRef = useRef<string | null>(null);
+  const [mfaRetryNonce, setMfaRetryNonce] = useState(0);
+  // Only a successful check marks a session as checked; a failed one
+  // leaves this unset so the next session/foreground change retries.
+  const mfaCheckedKeyRef = useRef<string | null>(null);
+  const mfaClearForUserRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!userId) { mfaCheckedForRef.current = null; setMfaFactorId(null); return; }
-    if (mfaCheckedForRef.current === userId) return;
-    mfaCheckedForRef.current = userId;
+    if (!userId) {
+      mfaCheckedKeyRef.current = null;
+      mfaClearForUserRef.current = null;
+      setMfaFactorId(null);
+      setMfaStatus('clear');
+      return;
+    }
+    const checkKey = `${userId}:${accessToken ?? ''}`;
+    let cancelled = false;
+    // Background re-checks for a user already cleared keep the app
+    // visible (no loader flash on token refresh); the first check for
+    // a user blocks until it resolves.
+    if (mfaClearForUserRef.current !== userId) setMfaStatus('checking');
     void (async () => {
       let state = await getMfaState();
       if (state.error) state = await getMfaState(); // one retry: a transient failure must not skip the OTP gate
-      if (state.error) logger.warn('MFA status check failed after retry');
-      if (mfaCheckedForRef.current !== userId) return;
-      const verified = state.factors.find((f) => f.status === 'verified');
-      setMfaFactorId(state.needsChallenge && verified ? verified.id : null);
+      if (cancelled) return;
+      const gate = decideMfaGate(state);
+      if (gate.status === 'error') {
+        // Fail closed: do not mark checked, show retry/sign-out.
+        logger.warn('MFA status check failed after retry');
+        mfaClearForUserRef.current = null;
+        setMfaFactorId(null);
+        setMfaStatus('error');
+        return;
+      }
+      mfaCheckedKeyRef.current = checkKey;
+      if (gate.status === 'challenge') {
+        mfaClearForUserRef.current = null;
+        setMfaFactorId(gate.factorId);
+        setMfaStatus('challenge');
+      } else {
+        mfaClearForUserRef.current = userId;
+        setMfaFactorId(null);
+        setMfaStatus('clear');
+      }
     })();
-  }, [userId]);
+    return () => { cancelled = true; };
+  }, [userId, accessToken, mfaRetryNonce, foregroundNonce]);
 
   const submitMfaCode = async () => {
     if (!mfaFactorId || mfaBusy) return;
@@ -95,19 +144,25 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       if (!result.ok) { setMfaError(result.error); return; }
       setMfaCode('');
       setMfaFactorId(null);
+      mfaClearForUserRef.current = userId;
+      setMfaStatus('clear');
     } finally { setMfaBusy(false); }
   };
 
-  const fetchRole = useCallback(async (forUserId: string) => {
+  const fetchRole = useCallback(async (forUserId: string, background: boolean) => {
+    const seq = ++roleFetchSeqRef.current;
     const { data, error } = await supabase
       .from('profiles')
       .select('type')
       .eq('id', forUserId)
       .maybeSingle();
-    if (roleForUserRef.current !== forUserId) return; // account changed mid-fetch
+    // Account changed mid-fetch, or a newer fetch superseded this one.
+    if (roleForUserRef.current !== forUserId || roleFetchSeqRef.current !== seq) return;
     if (error) {
       logger.warn('Navigation guard role fetch failed');
-      setRoleFetchFailed(true);
+      // A background refresh keeps the last known role; only a first
+      // fetch with nothing to fall back on surfaces the retry screen.
+      if (!background) setRoleFetchFailed(true);
       return;
     }
     setRoleFetchFailed(false);
@@ -119,15 +174,22 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   useEffect(() => {
     roleForUserRef.current = userId;
     setRoleFetchFailed(false);
-    // Keep the known role for this user instead of flashing the loader
-    // again on every session refresh.
-    if (userId && roleCacheRef.current?.userId === userId) {
+    // Never carry a role across accounts (or across sign-out/sign-in).
+    if (roleCacheRef.current && roleCacheRef.current.userId !== userId) {
+      roleCacheRef.current = null;
+    }
+    if (!userId) { setProfileType(undefined); return; }
+    if (roleCacheRef.current?.userId === userId) {
+      // Show the known role immediately (no loader flash), but still
+      // refetch in the background on every session/foreground change
+      // so an admin role change is not stuck behind the cache forever.
       setProfileType(roleCacheRef.current.type);
+      void fetchRole(userId, true);
       return;
     }
     setProfileType(undefined);
-    if (userId) void fetchRole(userId);
-  }, [userId, roleRetryNonce, fetchRole]);
+    void fetchRole(userId, false);
+  }, [userId, accessToken, roleRetryNonce, foregroundNonce, fetchRole]);
 
   const decision = decideNavigationGuard({
     segments,
@@ -139,13 +201,24 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
 
   useEffect(() => {
     if (decision.action !== 'redirect-login' || !navigationState?.key) return;
-    // Redirect once per route+user. Repeating replace('/') while the login
-    // screen auto-redirects back is what made the login page blink.
+    // Dedupe only briefly per route+user: repeating replace('/') while
+    // the login screen auto-redirects back is what made the login page
+    // blink, but the old never-expiring block left the loader stuck
+    // when the same route was visited again. The record therefore
+    // expires by time (loginRedirectWaitMs), and the timer below
+    // re-runs this effect once it has, so a still-blocked route
+    // redirects instead of waiting forever. It is deliberately not
+    // cleared on leaving the redirect state: the login bounce passes
+    // through 'allow', and clearing there would restart the blink loop.
     const redirectKey = `${segments.join('/')}:${userId ?? 'signed-out'}`;
-    if (loginRedirectRef.current === redirectKey) return;
-    loginRedirectRef.current = redirectKey;
+    const waitMs = loginRedirectWaitMs(loginRedirectRef.current, redirectKey, Date.now());
+    if (waitMs > 0) {
+      const timer = setTimeout(() => setRedirectRetryNonce((nonce) => nonce + 1), waitMs);
+      return () => clearTimeout(timer);
+    }
+    loginRedirectRef.current = { key: redirectKey, at: Date.now() };
     router.replace('/');
-  }, [decision.action, navigationState?.key, router, segments, userId]);
+  }, [decision.action, navigationState?.key, router, segments, userId, redirectRetryNonce]);
 
   // The Stack stays mounted under an opaque overlay while the guard
   // decides: unmounting it would lose the navigation state the redirect
@@ -182,8 +255,44 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           )}
         </View>
       )}
-      {mfaFactorId && decision.action === 'allow' && (
+      {userId && mfaStatus !== 'clear' && decision.action === 'allow' && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24 }}>
+          {mfaStatus === 'checking' ? (
+            <>
+              <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Checking authenticator status" />
+              <TouchableOpacity
+                onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
+                accessibilityRole="button"
+                accessibilityLabel="Sign out instead"
+                style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 16 }}
+              >
+                <Text style={{ color: Colors.primary, fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
+              </TouchableOpacity>
+            </>
+          ) : mfaStatus === 'error' ? (
+            <>
+              <Text style={{ color: Colors.text, fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
+                We could not verify your authenticator status. Please check your connection and try again.
+              </Text>
+              <TouchableOpacity
+                onPress={() => setMfaRetryNonce((nonce) => nonce + 1)}
+                accessibilityRole="button"
+                accessibilityLabel="Retry authenticator check"
+                style={{ backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+              >
+                <Text style={{ color: '#FBF8FE', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
+                accessibilityRole="button"
+                accessibilityLabel="Sign out instead"
+                style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
+              >
+                <Text style={{ color: Colors.primary, fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+          <>
           <Text style={{ color: Colors.text, fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
             Authenticator code
           </Text>
@@ -220,6 +329,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           >
             <Text style={{ color: Colors.primary, fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
           </TouchableOpacity>
+          </>
+          )}
         </View>
       )}
     </View>
