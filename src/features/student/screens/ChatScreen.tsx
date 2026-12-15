@@ -449,12 +449,12 @@ export default function Chat() {
         .from('messages')
         .select('*')
         .or(`and(sender_id.eq.${owner},receiver_id.eq.${contact}),and(sender_id.eq.${contact},receiver_id.eq.${owner})`)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false }).limit(200);
       if (error) throw new Error('Chat unavailable');
       const { data: fresh, error: freshError } = await supabase.auth.getUser();
       if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key ||
           request !== latestChatRequest.current || clearInFlightRef.current === key) return;
-      const conversation = (data ?? []).filter((msg: ChatMessage) =>
+      const conversation = (data ?? []).slice().reverse().filter((msg: ChatMessage) =>
         isConversationMessage(msg, owner, contact) &&
         isMessageVisibleAfterClear(msg, cutoff));
       clearCutoffRef.current = { key, cutoff };

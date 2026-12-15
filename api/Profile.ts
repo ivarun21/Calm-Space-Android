@@ -43,7 +43,8 @@ export const useProfile = (userId: string | null | undefined) => {
       // Own full profile via RPC once the migration is applied;
       // fall back to the direct own-row read until then.
       const rpc = await supabase.rpc("get_my_profile");
-      if (!rpc.error && Array.isArray(rpc.data) && rpc.data.length > 0) {
+      if (!rpc.error && Array.isArray(rpc.data) && rpc.data.length > 0
+          && rpc.data[0]?.id === userId) {
         return rpc.data[0] as Profile;
       }
       const { data, error } = await supabase

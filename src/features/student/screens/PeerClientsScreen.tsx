@@ -286,15 +286,16 @@ export default function PeerClientsPage() {
   const freeBookedSlot = async (sessionData: any): Promise<boolean> => {
     const startTime = normalizeSessionTimeToDb(sessionData.session_time);
     if (!startTime) return false;
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('student_schedule')
-      .update({ is_available: true, booked_by: null })
+      .update({ is_available: true, is_booked: false, booked_by: null })
       .eq('peer_registration_number', profile?.registration_number)
       .eq('date', sessionData.session_date)
       .eq('start_time', startTime)
-      .eq('booked_by', sessionData.student_id);
+      .eq('booked_by', sessionData.student_id)
+      .select('id');
     if (error) logger.error('Error freeing slot:', error);
-    return !error;
+    return !error && !!data?.length;
   };
 
   const handleApprove = async (clientId: string) => {
@@ -345,7 +346,9 @@ export default function PeerClientsPage() {
                 return;
               }
 
-              if (!matchingSlot || !matchingSlot.is_available) {
+              const reservedForStudent = !!matchingSlot
+                && String(matchingSlot.booked_by ?? '') === String(sessionData.student_id);
+              if (!matchingSlot || (!matchingSlot.is_available && !reservedForStudent)) {
                 Alert.alert(
                   'Slot Unavailable',
                   'This time slot is no longer available. It may have been booked by another student.',
@@ -362,13 +365,15 @@ export default function PeerClientsPage() {
 
               // Claim the slot first with a conditional update: if another
               // approval won the race, this matches no row and we stop.
-              const { data: claimedSlot, error: claimError } = await supabase
+              const claimQuery = supabase
                 .from('student_schedule')
-                .update({ is_available: false, booked_by: sessionData.student_id })
-                .eq('id', matchingSlot.id)
-                .eq('is_available', true)
-                .select('id')
-                .maybeSingle();
+                .update({ is_available: false, is_booked: true, booked_by: sessionData.student_id })
+                .eq('id', matchingSlot.id);
+              const { data: claimedSlot, error: claimError } = await (
+                reservedForStudent
+                  ? claimQuery.eq('booked_by', sessionData.student_id)
+                  : claimQuery.eq('is_available', true)
+              ).select('id').maybeSingle();
 
               if (claimError || !claimedSlot) {
                 Alert.alert(
@@ -392,7 +397,7 @@ export default function PeerClientsPage() {
               if (approveError || !approved) {
                 await supabase
                   .from('student_schedule')
-                  .update({ is_available: true, booked_by: null })
+                  .update({ is_available: true, is_booked: false, booked_by: null })
                   .eq('id', matchingSlot.id)
                   .eq('booked_by', sessionData.student_id);
                 Alert.alert('Error', 'Failed to approve session. Please try again.');
@@ -456,9 +461,8 @@ export default function PeerClientsPage() {
                 return;
               }
 
-              // Only a previously approved session held a slot; free
-              // exactly that slot (start_time scoped).
-              if (sessionData.status === 'approved') {
+              // Pending booking already reserves the slot; free it too.
+              if (sessionData.status === 'approved' || sessionData.status === 'pending') {
                 const freed = await freeBookedSlot(sessionData);
                 if (!freed) {
                   Alert.alert(

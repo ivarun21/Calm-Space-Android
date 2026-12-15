@@ -52,11 +52,11 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         .select('*')
         .eq('user_id', userId)
         .gte('entry_date', getLocalDateKey(since))
-        .order('entry_date', { ascending: true })
-        .order('entry_time', { ascending: true })
+        .order('entry_date', { ascending: false })
+        .order('entry_time', { ascending: false })
         .limit(1000);
       if (error) throw error;
-      return data || [];
+      return (data || []).slice().reverse();
     },
     enabled: !!userId,
     staleTime: 1000 * 60 * 10, // Cache for 10 minutes
@@ -158,7 +158,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       }
 
       if (!sentNotificationsToday.has(slot.scheduleKey)) {
-        await sendLocalNotification('😊 Time for Mood Check-in', `${slot.label} - How are you feeling right now?`);
+        await sendLocalNotification('😊 Time for Mood Check-in', `${slot.label} - How are you feeling right now?`, { type: 'mood_reminder' });
         setSentNotificationsToday(prev => new Set(prev).add(slot.scheduleKey));
       }
       setCurrentPromptInfo({ timeLabel: slot.label, scheduleKey: slot.scheduleKey });

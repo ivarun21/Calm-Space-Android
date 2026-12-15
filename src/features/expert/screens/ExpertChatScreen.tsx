@@ -108,7 +108,7 @@ export default function ExpertChatPage() {
                     .from('messages')
                     .select('*')
                     .or(`and(sender_id.eq.${expertId},receiver_id.eq.${studentId}),and(sender_id.eq.${studentId},receiver_id.eq.${expertId})`)
-                    .order('created_at', { ascending: true });
+                    .order('created_at', { ascending: false }).limit(200);
 
                 if (!stillActive() || request !== requestNumber) return;
                 if (error) {
@@ -116,7 +116,7 @@ export default function ExpertChatPage() {
                     return;
                 }
 
-                const conversation = (data ?? []).filter((message: ChatMessage) =>
+                const conversation = (data ?? []).slice().reverse().filter((message: ChatMessage) =>
                     isConversationMessage(message, expertId, studentId));
                 const firstLoad = initialLoad;
                 // Poll merge keeps realtime/just-sent messages; a failed

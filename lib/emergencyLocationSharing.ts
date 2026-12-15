@@ -166,7 +166,7 @@ export async function shareEmergencyLocation(
   // Reverse geocoding is best-effort; it is never necessary to send coordinates.
   let address: string | null = null;
   try {
-    const addressRows = await Location.reverseGeocodeAsync(coords);
+    const addressRows = await withEmergencyTimeout(Location.reverseGeocodeAsync(coords), 3000);
     if (addressRows.length) {
       const place = addressRows[0];
       address = [place.street, place.city, place.region, place.country]

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
+import { normalizeSessionTime } from '@/lib/bookingSlots';
 
 export const useSessionHistory = (profileId: string | undefined) => {
   const [sessionHistory, setSessionHistory] = useState<any[]>([]);
@@ -29,30 +30,26 @@ export const useSessionHistory = (profileId: string | undefined) => {
   const deleteSession = async (sessionId: string) => {
     try {
       const { data: sessionData, error: fetchError } = await supabase
-        .from('book_request')
-        .select('*')
-        .eq('id', sessionId)
-        .maybeSingle();
-
+        .from('book_request').select('*').eq('id', sessionId).maybeSingle();
       if (fetchError || !sessionData) throw fetchError || new Error('Session not found');
-
-      // (Time validation logic from StudentCalm.tsx line 560-600 approx would go here)
-      // For brevity, I'll assume the basic delete for now, but in real refactor
-      // I should include the 30-min buffer logic.
-
-      const { error } = await supabase
-        .from('book_request')
-        .delete()
-        .eq('id', sessionId);
-
-      if (error) throw error;
-
-      // Handle freeing slot if approved...
-
+      if (!['pending','approved'].includes(String(sessionData.status))) return false;
+      const { data: cancelled, error } = await supabase
+        .from('book_request').update({ status: 'cancelled' })
+        .eq('id', sessionId).eq('status', sessionData.status).select('id').maybeSingle();
+      if (error || !cancelled) throw error || new Error('Cancel not confirmed');
+      const isPeer = String(sessionData.session_type) === 'peer_listener';
+      const table = isPeer ? 'student_schedule' : 'expert_schedule';
+      const ownerCol = isPeer ? 'peer_id' : 'expert_id';
+      await supabase.from(table)
+        .update({ is_available: true, is_booked: false, booked_by: null })
+        .eq(ownerCol, sessionData.expert_id)
+        .eq('date', sessionData.session_date)
+        .eq('start_time', normalizeSessionTime(sessionData.session_time) ?? sessionData.session_time)
+        .eq('booked_by', sessionData.student_id);
       await loadSessionHistory();
       return true;
     } catch (error) {
-      logger.error('Error deleting session', error);
+      logger.error('Error cancelling session', error);
       return false;
     }
   };

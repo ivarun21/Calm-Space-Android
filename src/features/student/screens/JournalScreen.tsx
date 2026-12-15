@@ -100,6 +100,7 @@ export default function Journal() {
           [journalEntriesKey(userId), JSON.stringify(entries)],
           [unifiedGratitudeKey(userId), JSON.stringify(mergedGratitude)],
         ]);
+        await AsyncStorage.removeItem(toolkitGratitudeKey(userId));
         setLoadedUserId(userId);
 
         if (scoped.some(([, value]) => value !== null)) return;

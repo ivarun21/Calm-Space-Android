@@ -63,8 +63,12 @@ export function useHomeNotifications({
     };
 
     const init = async () => {
-      // Respect the in-app notifications toggle from Settings.
-      if (userId && (await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') return;
+      const prefOff = userId && (await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false';
+      if (prefOff) {
+        const lastResponse = await getLastNotificationResponse();
+        if (active && lastResponse) { handleResponse(lastResponse); clearLastNotificationResponse(); }
+        return;
+      }
       const { status } = await checkPermissionStatus('notifications');
       if (!active) return;
       if (status === 'undetermined') {

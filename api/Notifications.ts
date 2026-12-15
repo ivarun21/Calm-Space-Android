@@ -98,8 +98,9 @@ export const useInsertNotification = () => {
       }
       return data as Notification;
     },
-    onSuccess: (data) => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications", data.sender_id] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["announcements"] });
     },
   });
 };

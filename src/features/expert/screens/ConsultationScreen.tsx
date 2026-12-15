@@ -16,6 +16,8 @@ import { profilePics } from '@/constants/ProfilePhotos';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { chatClearStorageKey } from '@/lib/chatClearStorage';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -134,13 +136,13 @@ export default function ConsultationPage() {
 
     const groupMessagesBySender = (messages: ChatMessage[]): GroupedConversation[] => {
         const grouped = messages.reduce((acc, message) => {
-            const senderId = message.sender_id;
+            const senderId = message.sender_id === profile?.id ? message.receiver_id : message.sender_id;
 
             if (!acc[senderId]) {
                 acc[senderId] = {
                     sender_id: senderId,
-                    sender_name: message.sender_name,
-                    sender_type: message.sender_type,
+                    sender_name: message.sender_id === profile?.id ? ((message as any).receiver_name ?? 'Student') : message.sender_name,
+                    sender_type: message.sender_id === profile?.id ? 'STUDENT' : message.sender_type,
                     latest_message: message.message,
                     latest_timestamp: message.created_at,
                     message_count: 1,
@@ -175,7 +177,7 @@ export default function ConsultationPage() {
             const { data: messagesData, error } = await supabase
                 .from('messages')
                 .select('*')
-                .eq('receiver_id', profile.id)
+                .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
                 .order('created_at', { ascending: false }) // Most recent first
                 .limit(1000); // Limit to last 1000 messages
 
@@ -309,38 +311,17 @@ export default function ConsultationPage() {
     };
 
     const deleteConversation = async (senderId: string, senderName: string) => {
-        Alert.alert(
-            'Delete Conversation',
-            `Are you sure you want to delete all messages with ${senderName}? This action cannot be undone.`,
-            [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            // Delete all messages between expert and this student
-                            const { error } = await supabase
-                                .from('messages')
-                                .delete()
-                                .or(`and(sender_id.eq.${senderId},receiver_id.eq.${profile?.id}),and(sender_id.eq.${profile?.id},receiver_id.eq.${senderId})`);
-
-                            if (error) {
-                                logger.error('Error deleting conversation:', error);
-                                Alert.alert('Error', 'Failed to delete conversation. Please try again.');
-                            } else {
-                                // Reload messages to update the UI
-                                await loadMessages();
-                                Alert.alert('Success', 'Conversation deleted successfully.');
-                            }
-                        } catch (error) {
-                            logger.error('Error deleting conversation:', error);
-                            Alert.alert('Error', 'An unexpected error occurred.');
-                        }
-                    }
-                }
-            ]
-        );
+        Alert.alert('Hide Conversation',
+            `Hide conversation with ${senderName} on this device? The other person keeps their messages.`,
+            [{ text: 'Cancel', style: 'cancel' },
+             { text: 'Hide', style: 'destructive', onPress: async () => {
+                try {
+                    if (!profile?.id) return;
+                    await AsyncStorage.setItem(chatClearStorageKey(profile.id, senderId), String(Date.now()));
+                    setGroupedConversations(prev => prev.filter(c => c.sender_id !== senderId));
+                    Alert.alert('Hidden', 'Conversation hidden on this device.');
+                } catch { Alert.alert('Error', 'Could not hide the conversation.'); }
+             }}]);
     };
 
     const renderConversationItem = ({ item }: { item: GroupedConversation }) => (

@@ -66,7 +66,7 @@ export async function markAutoSlotDateCleared(ownerId: string, date: string): Pr
     // Server tombstone too, so a cleared date stays cleared on any
     // device. Fail-soft until the migration is applied.
     void supabase.from('auto_slot_cleared_dates')
-      .upsert({ owner_id: ownerId, date }, { onConflict: 'owner_id,date' })
+      .upsert({ owner_id: ownerId, date }, { onConflict: 'owner_id,date', ignoreDuplicates: true })
       .then(() => undefined, () => undefined);
     if (!dates.includes(date)) {
       // Keep only recent tombstones; old dates are in the past anyway.
@@ -87,7 +87,7 @@ async function readClearedDates(ownerId: string): Promise<Set<string>> {
   try {
     const { data } = await supabase
       .from('auto_slot_cleared_dates')
-      .select('date, start_time')
+      .select('date')
       .eq('owner_id', ownerId);
     (data ?? []).forEach((row: { date: string }) => cleared.add(row.date));
   } catch { /* table arrives with its migration; local set still applies */ }

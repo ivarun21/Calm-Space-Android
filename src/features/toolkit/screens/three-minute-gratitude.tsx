@@ -120,6 +120,7 @@ export default function ThreeMinuteGratitude() {
           parseGratitudeEntries(unifiedRaw), parseGratitudeEntries(toolkitRaw),
         );
         await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(entries));
+        await AsyncStorage.removeItem(toolkitGratitudeKey(userId));
         setGratitudeEntries(entries);
         prefillTodaysEntry(entries);
         setLoadedUserId(userId);
