@@ -238,12 +238,12 @@ useEffect(() => {
         
         if (profileError) {
           logger.error('Profile lookup error during login', profileError);
-          Toast.show({ 
-            type: 'error', 
-            text1: 'Authentication failed',
-            text2: 'Unable to sign in. Please check your credentials.',
-            position: 'top', 
-            visibilityTime: 2000 
+          Toast.show({
+            type: 'error',
+            text1: 'Registration-number login unavailable',
+            text2: 'Please sign in with your email address instead.',
+            position: 'top',
+            visibilityTime: 3000
           });
           setIsLoading(false);
           return;

@@ -1,7 +1,11 @@
 import { supabase } from '@/lib/supabase';
 
 // Registration number -> login email via get_login_email RPC (no anonymous
-// profile reads). Direct-select fallback fails closed after RLS migration.
+// profile reads). Direct-select fallback only works while anon can still
+// read profiles; once RLS blocks it the fallback returns an empty result
+// with no error, which must be reported as lookupFailed (service not set
+// up yet) rather than "wrong credentials" — device test showed the right
+// password being rejected with a generic message for exactly this reason.
 export async function resolveLoginEmail(
   registrationNumber: string,
 ): Promise<{ email: string | null; lookupFailed: boolean }> {
@@ -23,6 +27,8 @@ export async function resolveLoginEmail(
     .select('email')
     .eq('registration_number', reg)
     .maybeSingle();
-  if (profileError) return { email: null, lookupFailed: true };
-  return { email: profile?.email ?? null, lookupFailed: false };
+  if (profileError || !profile?.email) {
+    return { email: null, lookupFailed: true };
+  }
+  return { email: profile.email, lookupFailed: false };
 }
