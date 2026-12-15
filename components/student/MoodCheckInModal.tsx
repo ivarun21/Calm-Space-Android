@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, ActivityIndicator, Modal, Text, TextInput, View, TouchableOpacity, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Colors } from '@/constants/Colors';
@@ -9,6 +9,7 @@ interface MoodCheckInModalProps {
   visible: boolean;
   onClose: () => void;
   onSelectMood: (mood: string, note?: string) => void | Promise<string | boolean | void>;
+  onUpdateMoodNote?: (id: string, mood: string, note: string) => Promise<boolean>;
   onUndoMood?: (id: string) => Promise<boolean>;
   onOpenSupport?: () => void;
   onOpenToolkit?: () => void;
@@ -25,7 +26,7 @@ export const MoodCheckInModal = ({
   studentName,
   currentPromptInfo,
   todayMoodProgress,
-  missedPromptsQueue, onUndoMood, onOpenSupport, onOpenToolkit
+  missedPromptsQueue, onUndoMood, onUpdateMoodNote, onOpenSupport, onOpenToolkit
 }: MoodCheckInModalProps) => {
   const reducedMotion = useReducedMotion();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,25 +34,43 @@ export const MoodCheckInModal = ({
   const [note, setNote] = useState('');
   const [savedId, setSavedId] = useState<string | null>(null);
   const submissionInFlight = useRef(false);
+  const noteSavedRef = useRef('');
 
-  const resetAndClose = () => { setSelected(null); setNote(''); setSavedId(null); onClose(); };
-  const submitMood = async () => {
-    if (!selected || submissionInFlight.current) return;
+  const resetAndClose = () => { setSelected(null); setNote(''); setSavedId(null); noteSavedRef.current = ''; onClose(); };
+
+  // Tapping a mood saves it straight away; there is no Save button.
+  // The note typed before tapping goes with it, and a note typed
+  // after saving is added to the same entry automatically below.
+  const submitMood = async (mood: { emoji: string; label: string }) => {
+    if (submissionInFlight.current || savedId) return;
+    setSelected(mood);
     submissionInFlight.current = true;
     setIsSubmitting(true);
     try {
-      const result = await onSelectMood(selected.emoji, note);
-      if (result === false) return;
-      if (typeof result === 'string' && moodNeedsSupport(selected.label)) setSavedId(result);
-      else if (!moodNeedsSupport(selected.label)) resetAndClose();
-      else setSavedId('saved');
+      const result = await onSelectMood(mood.emoji, note);
+      if (result === false) { setSelected(null); return; }
+      noteSavedRef.current = note;
+      setSavedId(typeof result === 'string' ? result : 'saved');
     } catch {
+      setSelected(null);
       Alert.alert('Save failed', 'Unable to save your mood. Please try again.');
     } finally {
       submissionInFlight.current = false;
       setIsSubmitting(false);
     }
   };
+
+  // Note auto-save: after the mood is saved, typing a note updates
+  // the same entry after a short pause. No button press needed.
+  useEffect(() => {
+    if (!savedId || savedId === 'saved' || !selected || !onUpdateMoodNote) return;
+    if (note === noteSavedRef.current) return;
+    const timer = setTimeout(() => {
+      noteSavedRef.current = note;
+      void onUpdateMoodNote(savedId, selected.emoji, note);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [note, savedId, selected, onUpdateMoodNote]);
 
   return (
     <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) resetAndClose(); }}>
@@ -154,8 +173,8 @@ export const MoodCheckInModal = ({
                     shadowRadius: 3,
                     elevation: 2
                   }}
-                  onPress={() => setSelected(mood)}
-                  disabled={isSubmitting}
+                  onPress={() => { void submitMood(mood); }}
+                  disabled={isSubmitting || !!savedId}
                   accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
                   accessibilityRole="button"
                   accessibilityLabel={`Select ${mood.label} mood`}
@@ -167,7 +186,7 @@ export const MoodCheckInModal = ({
                 </TouchableOpacity>
               ))}
             </View>
-            {!savedId && (
+            {!(savedId && selected && moodNeedsSupport(selected.label)) && (
               <View style={{ width: '100%' }}>
                 <TextInput
                   value={note}
@@ -179,16 +198,25 @@ export const MoodCheckInModal = ({
                   accessibilityLabel="Mood note"
                   style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 12, padding: 12, minHeight: 48, color: Colors.text, marginBottom: 12 }}
                 />
-                <TouchableOpacity
-                  onPress={() => { void submitMood(); }}
-                  disabled={!selected || isSubmitting}
-                  accessibilityRole="button"
-                  accessibilityLabel="Save mood"
-                  accessibilityState={{ disabled: !selected || isSubmitting, busy: isSubmitting }}
-                  style={{ backgroundColor: !selected ? Colors.buttonDisabled : Colors.buttonPrimary, borderRadius: 14, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}
-                >
-                  <Text style={{ color: Colors.white, fontWeight: 'bold' }}>Save mood</Text>
-                </TouchableOpacity>
+                {savedId ? (
+                  <>
+                    <Text style={{ color: Colors.primary, textAlign: 'center', fontWeight: 'bold', marginBottom: 8 }}>
+                      Saved ✓{note.trim() ? ' Your note is saved too.' : ''}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={resetAndClose}
+                      accessibilityRole="button"
+                      accessibilityLabel="Done"
+                      style={{ backgroundColor: Colors.buttonPrimary, borderRadius: 14, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}
+                    >
+                      <Text style={{ color: Colors.white, fontWeight: 'bold' }}>Done</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <Text style={{ color: Colors.textSecondary, textAlign: 'center', marginBottom: 8 }}>
+                    Tap a mood and it saves by itself.
+                  </Text>
+                )}
               </View>
             )}
             {savedId && selected && moodNeedsSupport(selected.label) && (

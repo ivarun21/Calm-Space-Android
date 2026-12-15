@@ -140,6 +140,7 @@ export default function StudentHome() {
         todayMoodProgress={todayMoodProgress}
         missedPromptsQueue={missedPromptsQueue}
         onUndoMood={deleteMoodEntry}
+        onUpdateMoodNote={updateMoodEntry}
         onOpenToolkit={() => setShowToolkitPage(true)}
         onOpenSupport={() => router.push('/student/support')}
       />

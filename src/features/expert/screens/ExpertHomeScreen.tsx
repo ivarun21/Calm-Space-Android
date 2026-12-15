@@ -48,7 +48,7 @@ export default function ExpertHome() {
 
   const { 
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
-    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry
+    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry
   } = useMoodTracking(session?.user.id, 'EXPERT');
 
   const {
@@ -260,6 +260,7 @@ export default function ExpertHome() {
         todayMoodProgress={todayMoodProgress}
         missedPromptsQueue={missedPromptsQueue}
         onUndoMood={deleteMoodEntry}
+        onUpdateMoodNote={updateMoodEntry}
       />
 
       <PostModal
