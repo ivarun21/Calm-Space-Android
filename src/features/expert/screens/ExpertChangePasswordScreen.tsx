@@ -13,6 +13,7 @@ import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
+import { changePasswordWithCurrent } from '@/lib/changePassword';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 
@@ -65,15 +66,7 @@ export default function ExpertChangePassword() {
     submitInFlight.current = true;
     setIsSubmitting(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        Alert.alert("Incorrect Password", friendlyErrorMessage(error, "The current password is incorrect."));
-        return;
-      }
-
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: newPassword,
-      });
+      const { error: updateError } = await changePasswordWithCurrent(supabase.auth, password, newPassword);
       if (updateError) {
         Alert.alert("Error", friendlyErrorMessage(updateError, "Your password could not be updated. Please try again."));
         return;

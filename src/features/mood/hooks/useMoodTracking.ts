@@ -12,6 +12,7 @@ import {
   isCurrentMoodAccount,
   isValidLocalDateKey,
   MOOD_TIME_SLOTS,
+  moodEntryDateKey,
   promptableMoodSlot,
 } from '@/lib/moodSafety';
 import { Alert } from '@/lib/appAlert';
@@ -59,14 +60,19 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       return (data || []).slice().reverse();
     },
     enabled: !!userId,
-    staleTime: 1000 * 60 * 10, // Cache for 10 minutes
+    // Always re-read on mount/focus: yesterday's entry must show in
+    // the calendar even if the app stayed open overnight.
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 
   // Derived state from cached moodData
   const moodHistory = React.useMemo(() => {
     const history: { [key: string]: string } = {};
     moodData.forEach((entry: any) => {
-      history[entry.entry_date] = entry.mood_emoji;
+      const key = moodEntryDateKey(entry.entry_date);
+      if (key) history[key] = entry.mood_emoji;
     });
     return history;
   }, [moodData]);
@@ -74,7 +80,8 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
   const dailyMoodEntries = React.useMemo(() => {
     const daily: { [key: string]: any[] } = {};
     moodData.forEach((entry: any) => {
-      const date = entry.entry_date;
+      const date = moodEntryDateKey(entry.entry_date);
+      if (!date) return;
       if (!daily[date]) daily[date] = [];
       daily[date].push({
         id: entry.id,
@@ -103,7 +110,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
 
   const detailedMoodEntries = React.useMemo(() => {
     return moodData.map((entry: any) => ({
-      date: entry.entry_date,
+      date: moodEntryDateKey(entry.entry_date),
       emoji: entry.mood_emoji,
       label: entry.mood_label,
       time: entry.entry_time,

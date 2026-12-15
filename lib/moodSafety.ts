@@ -78,6 +78,18 @@ export function countCompletedMoodSlots(
   return done.size;
 }
 
+/**
+ * Normalise a stored entry_date to a YYYY-MM-DD key. Depending on the
+ * column type the value can come back as a plain date or as a full
+ * timestamp ("2026-12-15T00:00:00+00:00"); without this the calendar
+ * lookup by date key silently misses those entries.
+ */
+export function moodEntryDateKey(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const key = value.slice(0, 10);
+  return isValidLocalDateKey(key) ? key : '';
+}
+
 /** A YYYY-MM-DD key that is a real calendar date (rejects 2026-02-31). */
 export function isValidLocalDateKey(key: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);

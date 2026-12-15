@@ -55,6 +55,21 @@ export function friendlyErrorMessage(
   ) {
     return 'Please check your details and try again.';
   }
+  if (
+    code === 'current_password_required' ||
+    code === 'current_password_invalid' ||
+    (message.includes('current password') &&
+      (message.includes('incorrect') || message.includes('invalid') ||
+        message.includes('wrong') || message.includes('required')))
+  ) {
+    return 'The current password is incorrect.';
+  }
+  if (code === 'insufficient_aal' || message.includes('aal2')) {
+    return 'Please verify your authenticator code first, then try again.';
+  }
+  if (code === 'reauthentication_needed' || message.includes('reauthentication')) {
+    return 'For security, please sign in again and then change your password.';
+  }
   if (message.includes('email not confirmed')) {
     return 'Please verify your email first, then sign in.';
   }
