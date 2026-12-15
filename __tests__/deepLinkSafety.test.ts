@@ -17,6 +17,9 @@ describe('sanitizeDeepLinkPath', () => {
     expect(sanitizeDeepLinkPath('/wp-admin')).toBe('/');
     expect(sanitizeDeepLinkPath('calmspace://evil/phish')).toBe('/');
     expect(sanitizeDeepLinkPath('')).toBe('/');
+    // Empty/root links from the OS must land on login/home, never unmatched.
+    expect(sanitizeDeepLinkPath('calmspace://')).toBe('/');
+    expect(sanitizeDeepLinkPath('calmspace:///')).toBe('/');
   });
 
   it('rejects traversal and encoded segments', () => {
