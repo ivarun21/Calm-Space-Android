@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, Alert, AppState, BackHandler, Text, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, View, Alert, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -18,6 +18,7 @@ import * as Device from 'expo-device';
 import JailMonkey from 'jail-monkey';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hideNavigationBar } from '@/lib/immersiveNavigation';
+import { getMfaState, verifyMfaCode } from '@/lib/mfa';
 
 /**
  * Navigation guard: protected areas (student/expert/admin) render only for
@@ -41,6 +42,38 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   const roleForUserRef = useRef<string | null>(null);
   const roleCacheRef = useRef<{ userId: string; type: string | null } | null>(null);
   const loginRedirectRef = useRef<string | null>(null);
+  // MFA gate: a verified authenticator factor means password alone is
+  // not enough. Checked once per signed-in user; the OTP overlay below
+  // blocks protected screens until the code verifies (aal2).
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaError, setMfaError] = useState<string | null>(null);
+  const mfaCheckedForRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!userId) { mfaCheckedForRef.current = null; setMfaFactorId(null); return; }
+    if (mfaCheckedForRef.current === userId) return;
+    mfaCheckedForRef.current = userId;
+    void (async () => {
+      const state = await getMfaState();
+      if (mfaCheckedForRef.current !== userId) return;
+      const verified = state.factors.find((f) => f.status === 'verified');
+      setMfaFactorId(state.needsChallenge && verified ? verified.id : null);
+    })();
+  }, [userId]);
+
+  const submitMfaCode = async () => {
+    if (!mfaFactorId || mfaBusy) return;
+    setMfaBusy(true);
+    setMfaError(null);
+    try {
+      const result = await verifyMfaCode(mfaFactorId, mfaCode);
+      if (!result.ok) { setMfaError(result.error); return; }
+      setMfaCode('');
+      setMfaFactorId(null);
+    } finally { setMfaBusy(false); }
+  };
 
   const fetchRole = useCallback(async (forUserId: string) => {
     const { data, error } = await supabase
@@ -124,6 +157,46 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           ) : (
             <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Checking your session" />
           )}
+        </View>
+      )}
+      {mfaFactorId && decision.action === 'allow' && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF9F4', padding: 24 }}>
+          <Text style={{ color: Colors.text, fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
+            Authenticator code
+          </Text>
+          <Text style={{ color: Colors.textSecondary, fontSize: 15, textAlign: 'center', marginBottom: 20 }}>
+            Enter the 6-digit code from your authenticator app to continue.
+          </Text>
+          <TextInput
+            value={mfaCode}
+            onChangeText={(t) => setMfaCode(t.replace(/\D/g, '').slice(0, 6))}
+            keyboardType="number-pad"
+            maxLength={6}
+            placeholder="6-digit code"
+            placeholderTextColor={Colors.textLight}
+            accessibilityLabel="Authenticator code"
+            style={{ borderWidth: 2, borderColor: Colors.primary, borderRadius: 16, padding: 14, fontSize: 20, letterSpacing: 6, textAlign: 'center', color: Colors.text, backgroundColor: Colors.white, width: '100%', maxWidth: 320, marginBottom: 12 }}
+          />
+          {mfaError ? (
+            <Text style={{ color: Colors.error, textAlign: 'center', marginBottom: 12 }}>{mfaError}</Text>
+          ) : null}
+          <TouchableOpacity
+            onPress={() => void submitMfaCode()}
+            disabled={mfaBusy || mfaCode.length !== 6}
+            accessibilityRole="button"
+            accessibilityLabel="Verify authenticator code"
+            style={{ backgroundColor: Colors.primary, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, minHeight: 48, justifyContent: 'center', opacity: mfaBusy || mfaCode.length !== 6 ? 0.6 : 1 }}
+          >
+            <Text style={{ color: '#FFF9F4', fontSize: 16, fontWeight: 'bold' }}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
+            accessibilityRole="button"
+            accessibilityLabel="Sign out instead"
+            style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
+          >
+            <Text style={{ color: Colors.primary, fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
+          </TouchableOpacity>
         </View>
       )}
     </View>

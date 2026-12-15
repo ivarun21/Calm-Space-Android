@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/Colors';
+import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -290,6 +291,7 @@ export default function AdminSetting() {
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
+          <MfaSettingsSection />
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={()=> {router.push('/admin/change-password')}}

@@ -11,6 +11,7 @@ import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profileP
 import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
 import { handleLogout } from '@/api/OtherMethods';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { logger } from '@/lib/logger';
@@ -308,6 +309,7 @@ export default function StudentSetting() {
         </View>
 
         <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
+        <MfaSettingsSection />
 
         {/* Legal */}
         <Text style={styles.menuGroupTitle}>Legal</Text>
