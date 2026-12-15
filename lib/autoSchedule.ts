@@ -28,6 +28,7 @@ export function planAutoSlots(input: {
   days?: number;
   existingDates: ReadonlySet<string>;
   clearedDates?: ReadonlySet<string>;
+  existingSlots?: readonly { date?: unknown; start_time?: unknown }[];
 }): PlannedSlot[] {
   const now = input.now ?? new Date();
   const days = input.days ?? AUTO_SLOT_DAYS;
@@ -38,8 +39,16 @@ export function planAutoSlots(input: {
   for (let offset = 0; offset < days; offset += 1) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     const dateString = localDateString(date);
-    if (input.existingDates.has(dateString) || cleared.has(dateString)) continue;
+    if (cleared.has(dateString)) continue;
+    // A date with one legacy slot must still get its missing default
+    // times; only cleared dates stay empty. Without slot detail, keep
+    // the old whole-date skip so deleted slots never resurrect.
+    if (!input.existingSlots && input.existingDates.has(dateString)) continue;
+    const present = new Set((input.existingSlots ?? [])
+      .filter((row) => row.date === dateString)
+      .map((row) => String(row.start_time ?? '').slice(0, 5)));
     for (const slot of DEFAULT_SLOT_TIMES) {
+      if (present.has(slot.start_time.slice(0, 5))) continue;
       if (offset === 0 && slot.start_time <= nowTime) continue;
       planned.push({ date: dateString, ...slot });
     }
@@ -78,7 +87,7 @@ async function readClearedDates(ownerId: string): Promise<Set<string>> {
   try {
     const { data } = await supabase
       .from('auto_slot_cleared_dates')
-      .select('date')
+      .select('date, start_time')
       .eq('owner_id', ownerId);
     (data ?? []).forEach((row: { date: string }) => cleared.add(row.date));
   } catch { /* table arrives with its migration; local set still applies */ }
@@ -112,7 +121,7 @@ export async function ensureAutoSlots(profile: {
     const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + AUTO_SLOT_DAYS - 1);
     const { data: existing, error } = await supabase
       .from(table)
-      .select('date')
+      .select('date, start_time')
       .eq(ownerField, profile.id)
       .gte('date', localDateString(today))
       .lte('date', localDateString(end));
@@ -122,6 +131,7 @@ export async function ensureAutoSlots(profile: {
     }
     const planned = planAutoSlots({
       existingDates: new Set((existing ?? []).map((row: { date: string }) => row.date)),
+      existingSlots: existing ?? [],
       clearedDates: await readClearedDates(profile.id),
     });
     if (planned.length === 0) return 0;
@@ -132,6 +142,7 @@ export async function ensureAutoSlots(profile: {
           expert_registration_number: profile.registration_number,
           ...slot,
           is_available: true,
+          is_booked: false,
         }
       : {
           peer_id: profile.id,
@@ -139,6 +150,7 @@ export async function ensureAutoSlots(profile: {
           peer_registration_number: profile.registration_number,
           ...slot,
           is_available: true,
+          is_booked: false,
         });
     // Chunked: one bad row must not lose a whole month of slots.
     let inserted = 0;

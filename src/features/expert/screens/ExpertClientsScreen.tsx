@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
-import { canDecideBooking, recordAudit } from '@/lib/integrity';
+import { canDecideBooking } from '@/lib/integrity';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
@@ -271,7 +271,6 @@ export default function ExpertClientPage() {
                 }
               }
 
-              void recordAudit('booking.decide', 'book_request', session.id, { to: 'approved' });
               Alert.alert(
                 slotConfirmed ? '✅ Success' : 'Approved with a warning',
                 slotConfirmed

@@ -39,6 +39,12 @@ describe('booking slot helpers', () => {
     expect(filterBookableSlots(slots, '2026-12-13', now)).toEqual([]);
     expect(filterBookableSlots(slots, '2026-12-15', now).map(s => s.start_time))
       .toEqual(['09:00:00', '10:30:00', '11:00:00']);
+    // Legacy rows with NULL flags are still bookable.
+    const legacy = [
+      { start_time: '9:00:00', is_available: null, is_booked: null },
+      { start_time: '10:00:00', is_available: null, is_booked: null, booked_by: null },
+    ];
+    expect(filterBookableSlots(legacy, '2026-12-15', now)).toHaveLength(2);
   });
 
   it('detects booked slots and overlaps (not only exact duplicates)', () => {

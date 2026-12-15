@@ -158,8 +158,15 @@ export const useDeleteAccount = () => {
         throw new Error('Authenticated account does not match deletion request');
       }
 
-      // Remove owned uploads before deleting their owning profile.
-      await storageService.cleanupUserStorage(userId);
+      // Remove owned uploads first, but never let a media-cleanup
+      // failure block deleting the account itself: the server RPC
+      // also removes storage objects owned by the account. (This
+      // hard stop was one reason deletion kept failing.)
+      try {
+        await storageService.cleanupUserStorage(userId);
+      } catch {
+        logger.warn('Storage cleanup incomplete; continuing account deletion');
+      }
 
       // An account switch during Storage cleanup must never delete the old
       // account's profile using another active session.
@@ -168,22 +175,32 @@ export const useDeleteAccount = () => {
         throw new Error('Account changed during deletion');
       }
 
-      // Server deletes rows + auth user in retry-safe order; the client
-      // must not delete the profile first. Invoke returns { error } for
-      // HTTP errors, so check it instead of assuming success.
-      const { data: authDeletion, error: authDeletionError } =
-        await supabase.functions.invoke('delete-user-auth', {
-          body: { confirm: 'DELETE_MY_ACCOUNT' },
-        });
-      if (authDeletionError || authDeletion?.success !== true) {
-        // The Edge Function is not deployed on the live project yet:
-        // fall back to the delete_my_account RPC (own account only).
-        const status = (authDeletionError as { context?: { status?: number } } | null)
-          ?.context?.status;
-        logger.warn('delete-user-auth unavailable, trying RPC fallback', status ?? 'no-status');
-        const { data: rpcDeleted, error: rpcError } =
-          await supabase.rpc('delete_my_account');
-        if (rpcError || rpcDeleted !== true) {
+      // Server deletes rows + auth user in retry-safe order; the
+      // client must not delete the profile first. The RPC is live
+      // and own-account-only, so it goes first; the Edge Function
+      // (not deployed yet) is only a timed fallback, never a hang.
+      const { data: rpcDeleted, error: rpcError } =
+        await supabase.rpc('delete_my_account');
+      if (rpcError || rpcDeleted !== true) {
+        logger.warn('delete_my_account RPC failed, trying Edge Function',
+          rpcError?.code ?? 'not-confirmed');
+        let status: number | null | undefined;
+        let edgeOk = false;
+        try {
+          const invoke = supabase.functions.invoke('delete-user-auth', {
+            body: { confirm: 'DELETE_MY_ACCOUNT' },
+          });
+          const timeout = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('timeout')), 15000));
+          const { data: authDeletion, error: authDeletionError } =
+            await Promise.race([invoke, timeout]);
+          status = (authDeletionError as { context?: { status?: number } } | null)
+            ?.context?.status;
+          edgeOk = !authDeletionError && authDeletion?.success === true;
+        } catch {
+          edgeOk = false;
+        }
+        if (!edgeOk) {
           throw new Error(deletionFailureMessage(
             isDeletionServiceMissing(status, rpcError?.code)
               ? 'service-unavailable' : 'unknown',

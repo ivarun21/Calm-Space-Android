@@ -298,19 +298,21 @@ export default function Journal() {
   // Get dynamic background colors based on settings
   const getBackgroundColors = () => {
     if (isDarkMode) {
+      // Bright-only app: the deeper option is still pastel lavender
+      // with deep violet text, never a dark theme.
       return {
-        primary: '#5C389E',
-        secondary: '#5C389E',
-        text: '#E6DEF2',
-        border: '#7A68A8',
-        input: '#5C389E',
+        primary: '#EFE6FA',
+        secondary: '#E2D5F0',
+        text: '#35215E',
+        border: '#C3A6E8',
+        input: '#FFFFFF',
       };
     } else {
       return {
         primary: '#FBF8FE',
         secondary: '#FBF8FE',
         text: '#35215E',
-        border: '#DED9E4',
+        border: '#E2D5F0',
         input: '#FBF8FE',
       };
     }
@@ -318,9 +320,7 @@ export default function Journal() {
 
   const baseColors = getBackgroundColors();
   // The space background is dark in both modes; keep text readable on it.
-  const colors = backgroundImage === 'space' && !isDarkMode
-    ? { ...baseColors, text: '#E6DEF2' }
-    : baseColors;
+  const colors = baseColors;
 
   // Get background style based on selected image
   const getBackgroundStyle = () => {
@@ -331,13 +331,13 @@ export default function Journal() {
     if (backgroundImage) {
       switch (backgroundImage) {
         case 'nature':
-          return { ...baseStyle, backgroundColor: isDarkMode ? '#37BE41' : '#D4ECD4' };
+          return { ...baseStyle, backgroundColor: isDarkMode ? '#C3A6E8' : '#E2D5F0' };
         case 'ocean':
-          return { ...baseStyle, backgroundColor: isDarkMode ? '#8038CA' : '#F3ECFB' };
+          return { ...baseStyle, backgroundColor: isDarkMode ? '#C3A6E8' : '#F3ECFB' };
         case 'sunset':
-          return { ...baseStyle, backgroundColor: isDarkMode ? '#B65F30' : '#FBEFC4' };
+          return { ...baseStyle, backgroundColor: isDarkMode ? '#E2D5F0' : '#FBEFC4' };
         case 'space':
-          return { ...baseStyle, backgroundColor: '#35215E' };
+          return { ...baseStyle, backgroundColor: '#C3A6E8' };
         default:
           return baseStyle;
       }
@@ -356,9 +356,9 @@ export default function Journal() {
           onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
           accessibilityRole="button"
           accessibilityLabel="Retry loading journal"
-          style={{ backgroundColor: '#D4ECD4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 20, borderWidth: 1, borderColor: '#C4E4C5', minHeight: 44, justifyContent: 'center' }}
+          style={{ backgroundColor: '#E2D5F0', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 20, borderWidth: 1, borderColor: '#C3A6E8', minHeight: 44, justifyContent: 'center' }}
         >
-          <Text style={{ color: '#5E9C76', fontWeight: '600', fontSize: 16 }}>Retry</Text>
+          <Text style={{ color: '#7452C2', fontWeight: '600', fontSize: 16 }}>Retry</Text>
         </TouchableOpacity>
       </View>
     );
@@ -373,7 +373,7 @@ export default function Journal() {
   }
 
   return (
-    <View ref={viewRef} style={{ flex: 1, backgroundColor: '#F1E1CF' }}>
+    <View ref={viewRef} style={{ flex: 1, backgroundColor: '#F7F2FC' }}>
       {/* Dynamic background */}
       <View style={{
         position: 'absolute',
@@ -434,7 +434,7 @@ export default function Journal() {
           accessibilityLabel="Customize journal background"
           onPress={() => setBackgroundModal(true)}
           style={{
-            backgroundColor: '#D4ECD4',
+            backgroundColor: '#E2D5F0',
             paddingVertical: 8,
             minHeight: 44,
             minWidth: 44,
@@ -443,7 +443,7 @@ export default function Journal() {
             paddingHorizontal: 12,
             borderRadius: 20,
             borderWidth: 1,
-            borderColor: '#C4E4C5',
+            borderColor: '#C3A6E8',
             marginRight: 8,
           }}
         >
@@ -456,7 +456,7 @@ export default function Journal() {
           accessibilityLabel="Export journal"
           onPress={exportJournal}
           style={{
-            backgroundColor: '#D4ECD4',
+            backgroundColor: '#E2D5F0',
             paddingVertical: 8,
             minHeight: 44,
             minWidth: 44,
@@ -465,7 +465,7 @@ export default function Journal() {
             paddingHorizontal: 12,
             borderRadius: 20,
             borderWidth: 1,
-            borderColor: '#C4E4C5',
+            borderColor: '#C3A6E8',
           }}
         >
           <Text style={{ fontSize: 18 }}>📤</Text>
@@ -479,7 +479,7 @@ export default function Journal() {
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholder="Search past entries…"
-          placeholderTextColor={isDarkMode || backgroundImage === 'space' ? '#C3A6E8' : '#9A8AC0'}
+          placeholderTextColor="#8B7BB5"
           accessibilityLabel="Search journal entries"
           maxLength={100}
           style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, minHeight: 44, color: colors.text, backgroundColor: colors.input, marginBottom: 10 }}
@@ -491,7 +491,7 @@ export default function Journal() {
             accessibilityRole="button"
             accessibilityLabel={`Open journal entry ${entry.date}`}
             accessibilityState={{ selected: selectedDate === entry.date }}
-            style={{ borderWidth: 1, borderColor: selectedDate === entry.date ? '#7CB342' : colors.border, borderRadius: 14, padding: 12, marginBottom: 8, backgroundColor: colors.input, minHeight: 44 }}
+            style={{ borderWidth: 1, borderColor: selectedDate === entry.date ? '#7452C2' : colors.border, borderRadius: 14, padding: 12, marginBottom: 8, backgroundColor: colors.input, minHeight: 44 }}
           >
             <Text style={{ color: colors.text, fontWeight: '700' }}>{entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
             <Text style={{ color: colors.text }} numberOfLines={2}>{entry.text}</Text>
@@ -504,7 +504,7 @@ export default function Journal() {
             accessibilityLabel="Write today's entry"
             style={{ minHeight: 44, justifyContent: 'center', marginBottom: 4 }}
           >
-            <Text style={{ color: '#5E9C76', fontWeight: '700' }}>✏️ Write today&apos;s entry ({getLocalDateKey()})</Text>
+            <Text style={{ color: '#7452C2', fontWeight: '700' }}>✏️ Write today&apos;s entry ({getLocalDateKey()})</Text>
           </TouchableOpacity>
         )}
         <Text style={{ color: colors.text, fontWeight: '700', marginLeft: 20, marginTop: 6 }}>{selectedDate}</Text>
@@ -530,7 +530,7 @@ What happened today...
 My thoughts and reflections...
 
 Goals for tomorrow..."
-          placeholderTextColor={isDarkMode || backgroundImage === 'space' ? '#C3A6E8' : '#9A8AC0'}
+          placeholderTextColor="#8B7BB5"
           value={journalText}
           onChangeText={saveJournalText}
           textBreakStrategy="balanced"
@@ -558,7 +558,7 @@ Goals for tomorrow..."
         <TouchableOpacity
           onPress={() => router.push('/student/doodle')}
           style={{
-            backgroundColor: '#FAEFF3',
+            backgroundColor: '#F7F2FC',
             padding: 15,
             borderRadius: 25,
             borderWidth: 2,
@@ -583,7 +583,7 @@ Goals for tomorrow..."
             borderWidth: 2,
             borderColor: '#FBEFC4',
             elevation: 3,
-            shadowColor: '#E4C79B',
+            shadowColor: '#E2D5F0',
             shadowOffset: { width: 0, height: 2 },
             shadowOpacity: 0.3,
             shadowRadius: 4,
@@ -596,7 +596,7 @@ Goals for tomorrow..."
 
       {/* Background Customization Modal */}
       <Modal visible={backgroundModal} transparent animationType="slide" onRequestClose={() => setBackgroundModal(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{
             backgroundColor: colors.primary,
             borderRadius: 25,
@@ -610,7 +610,7 @@ Goals for tomorrow..."
               Customize Background
             </Text>
 
-            {/* Dark/Light Mode Toggle */}
+            {/* Pastel depth toggle (bright only) */}
             <View style={{ marginBottom: 20 }}>
               <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 10 }}>
                 Theme Mode
@@ -619,7 +619,7 @@ Goals for tomorrow..."
                 <TouchableOpacity
                   onPress={() => { void setDarkMode(false); }}
                   accessibilityRole="button"
-                  accessibilityLabel="Light theme"
+                  accessibilityLabel="Soft lavender theme"
                   accessibilityState={{ selected: !isDarkMode }}
                   style={{
                     backgroundColor: !isDarkMode ? '#FBEFC4' : colors.secondary,
@@ -630,24 +630,24 @@ Goals for tomorrow..."
                     borderColor: !isDarkMode ? '#FBEFC4' : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600' }}>☀️ Light</Text>
+                  <Text style={{ color: colors.text, fontWeight: '600' }}>☀️ Soft Lavender</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={() => { void setDarkMode(true); }}
                   accessibilityRole="button"
-                  accessibilityLabel="Dark theme"
+                  accessibilityLabel="Deep lavender theme"
                   accessibilityState={{ selected: isDarkMode }}
                   style={{
-                    backgroundColor: isDarkMode ? '#5C389E' : colors.secondary,
+                    backgroundColor: isDarkMode ? '#C3A6E8' : colors.secondary,
                     paddingVertical: 12,
                     paddingHorizontal: 20,
                     borderRadius: 15,
                     borderWidth: 2,
-                    borderColor: isDarkMode ? '#7A68A8' : colors.border,
+                    borderColor: isDarkMode ? '#7452C2' : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600' }}>🌙 Dark</Text>
+                  <Text style={{ color: colors.text, fontWeight: '600' }}>💜 Deep Lavender</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -679,16 +679,16 @@ Goals for tomorrow..."
             <TouchableOpacity
               onPress={() => setBackgroundModal(false)}
               style={{
-                backgroundColor: '#D4ECD4',
+                backgroundColor: '#E2D5F0',
                 paddingVertical: 15,
                 paddingHorizontal: 30,
                 borderRadius: 15,
                 alignItems: 'center',
                 borderWidth: 2,
-                borderColor: '#C4E4C5',
+                borderColor: '#C3A6E8',
               }}
             >
-              <Text style={{ color: '#5E9C76', fontWeight: '600', fontSize: 16 }}>Done</Text>
+              <Text style={{ color: '#7452C2', fontWeight: '600', fontSize: 16 }}>Done</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -724,7 +724,7 @@ Goals for tomorrow..."
                 value={val}
                 onChangeText={t => setGratitudeInputs(inputs => inputs.map((v, i) => i === idx ? t : v))}
                 placeholder={`I'm grateful for #${idx + 1}...`}
-                placeholderTextColor={isDarkMode ? '#9A8AC0' : '#C8A2BC'}
+                placeholderTextColor={isDarkMode ? '#8B7BB5' : '#8B7BB5'}
                 multiline
                 numberOfLines={3}
                 style={{
@@ -747,20 +747,20 @@ Goals for tomorrow..."
             <TouchableOpacity
               onPress={saveGratitudeEntry}
               style={{
-                backgroundColor: '#D4ECD4',
+                backgroundColor: '#E2D5F0',
                 borderRadius: 20,
                 paddingVertical: 16,
                 paddingHorizontal: 42,
                 marginTop: 18,
                 elevation: 4,
                 borderWidth: 2,
-                borderColor: '#C4E4C5',
+                borderColor: '#C3A6E8',
                 opacity: gratitudeInputs.some(i => !i.trim()) && !gratitudeSaved ? 0.5 : 1,
               }}
               disabled={gratitudeInputs.some(i => !i.trim()) || gratitudeSaved}
               accessibilityState={{ disabled: gratitudeInputs.some(i => !i.trim()) || gratitudeSaved }}
             >
-              <Text style={{ color: '#5E9C76', fontWeight: '600', fontSize: 18 }}>
+              <Text style={{ color: '#7452C2', fontWeight: '600', fontSize: 18 }}>
                 {gratitudeSaved ? '✅ Saved!' : '💾 Save Entry'}
               </Text>
             </TouchableOpacity>
@@ -792,11 +792,11 @@ Goals for tomorrow..."
                 {gratitudeEntries.slice(0, 7).map((entry, idx) => (
                   <View key={idx} style={{
                     marginBottom: 14,
-                    backgroundColor: isDarkMode ? '#5C389E' : '#FAF8EF',
+                    backgroundColor: isDarkMode ? '#EFE6FA' : '#FBF8FE',
                     borderRadius: 15,
                     padding: 15,
                     borderLeftWidth: 5,
-                    borderLeftColor: '#CA8537',
+                    borderLeftColor: '#7452C2',
                     elevation: 2,
                   }}>
                     <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15, marginBottom: 6 }}>

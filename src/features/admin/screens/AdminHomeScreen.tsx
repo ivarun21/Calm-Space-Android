@@ -19,6 +19,8 @@ import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { GlassTabBar } from '@/components/GlassTabBar';
+import { ActivityLogs } from '@/components/admin/ActivityLogs';
+import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { Alert } from '@/lib/appAlert';
 
 
@@ -31,7 +33,7 @@ export default function AdminHome() {
   const { session } = useAuth();
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
   const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile);
-  const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
 
@@ -252,12 +254,19 @@ export default function AdminHome() {
       <View style={styles.content}>
         {activeTab === 'home' && renderHomeContent()}
         {activeTab === 'BuddyConnect' && renderCommunityContent()}
+        {activeTab === 'logs' && (
+          <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+            <ActivityLogs />
+            <AnnouncementManager expertId={session?.user.id} />
+          </ScrollView>
+        )}
       </View>
 
       <GlassTabBar
         items={[
           { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
           { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
+          { key: 'logs', label: 'Logs', icon: 'list', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
         ]}

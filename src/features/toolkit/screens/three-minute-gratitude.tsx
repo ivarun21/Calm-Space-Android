@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
   },
   timerLabel: {
     fontSize: 16,
-    color: '#7A68A8',
+    color: '#7452C2',
     marginBottom: 15,
   },
   startTimerButton: {
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
   },
   inputSubtitle: {
     fontSize: 16,
-    color: '#7A68A8',
+    color: '#7452C2',
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   disabledButtonText: {
-    color: '#7A68A8',
+    color: '#7452C2',
   },
   historyCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
   },
   tipText: {
     fontSize: 14,
-    color: '#7A68A8',
+    color: '#7452C2',
     marginBottom: 8,
     lineHeight: 20,
   },

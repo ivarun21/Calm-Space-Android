@@ -10,7 +10,8 @@ import {
 import type { Notification } from '@/types/Notification';
 import { Alert } from '@/lib/appAlert';
 
-/** Expert's own announcements: edit or delete, with confirmation. */
+/** All announcements: any expert/admin may edit or delete any of them.
+ * Every change is recorded in the admin activity log. */
 export function AnnouncementManager({ expertId }: { expertId?: string | null }) {
   const { data = [], isLoading, isError } = useNotificationsByExpertId(expertId);
   const { mutateAsync: updateNotification, isPending: updating } = useUpdateNotification();
@@ -43,6 +44,8 @@ export function AnnouncementManager({ expertId }: { expertId?: string | null }) 
         message,
         receiver_type: editing.receiver_type,
         priority: editing.priority,
+        sender_id: editing.sender_id,
+        sender_type: editing.sender_type,
       });
       setEditing(null);
       Toast.show({ type: 'success', text1: 'Announcement updated' });
@@ -74,9 +77,9 @@ export function AnnouncementManager({ expertId }: { expertId?: string | null }) 
 
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>My Announcements</Text>
+      <Text style={styles.heading}>Announcements</Text>
       {isLoading ? (
-        <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading your announcements" />
+        <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading announcements" />
       ) : isError || data.length === 0 ? (
         <Text style={styles.empty}>No recent announcements.</Text>
       ) : shown.map((item) => (
@@ -133,7 +136,7 @@ export function AnnouncementManager({ expertId }: { expertId?: string | null }) 
               <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
               <Text style={styles.message}>{item.message}</Text>
               <Text style={styles.meta}>
-                {item.receiver_type} • {new Date(item.created_at).toLocaleDateString()}
+                {item.sender_name ? `${item.sender_name} • ` : ''}{item.receiver_type} • {new Date(item.created_at).toLocaleDateString()}
               </Text>
               <View style={styles.row}>
                 <TouchableOpacity

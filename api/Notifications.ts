@@ -17,30 +17,39 @@ async function getAuthenticatedId(): Promise<string | null> {
   return error ? null : data.user?.id ?? null;
 }
 
-export const useNotificationsByExpertId = (expertId: string | null | undefined) => {
+/** Every announcement, for expert/admin management (edit/delete any). */
+export const useAllAnnouncements = (managerId: string | null | undefined) => {
   return useQuery<Notification[]>({
-    queryKey: ["notifications", expertId],
+    queryKey: ["notifications", "manage-all", managerId],
     queryFn: async () => {
-      if (!expertId) return [];
-      if (!isAuthenticatedNotificationOwner(expertId, await getAuthenticatedId())) {
-        throw new Error('Cannot load another account\'s notifications');
+      if (!managerId) return [];
+      if (!isAuthenticatedNotificationOwner(managerId, await getAuthenticatedId())) {
+        throw new Error('Cannot load announcements for another account');
       }
-
+      await assertAnnouncementManager(managerId);
       const { data, error } = await supabase
         .from("notifications")
         .select("*")
-        .eq("sender_id", expertId)
-        .order("created_at", { ascending: false });
-
-      if (error) throw new Error('Unable to load notifications');
-      if (!isAuthenticatedNotificationOwner(expertId, await getAuthenticatedId())) {
-        throw new Error('Account changed while loading notifications');
-      }
-      return (data ?? []).filter((row) => row.sender_id === expertId) as Notification[];
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw new Error('Unable to load announcements');
+      return (data ?? []) as Notification[];
     },
-    enabled: !!expertId,
+    enabled: !!managerId,
   });
 };
+
+/** Back-compat name: the manager list is no longer own-only. */
+export const useNotificationsByExpertId = useAllAnnouncements;
+
+/** Fresh profile check: only EXPERT/ADMIN may manage announcements. */
+async function assertAnnouncementManager(userId: string): Promise<void> {
+  const { data: profile, error } = await supabase
+    .from('profiles').select('id, type').eq('id', userId).maybeSingle();
+  if (error || !profile || !['EXPERT', 'ADMIN'].includes(String(profile.type))) {
+    throw new Error('Announcement permission could not be verified');
+  }
+}
 
 export const useInsertNotification = () => {
   const queryClient = useQueryClient();
@@ -102,12 +111,12 @@ export const useDeleteNotification = () => {
     mutationFn: async (id: string) => {
       const senderId = await getAuthenticatedId();
       if (!id || !senderId) throw new Error('Sign in before deleting an announcement');
+      await assertAnnouncementManager(senderId);
 
       const { data, error } = await supabase
         .from("notifications")
         .delete()
         .eq("id", id)
-        .eq("sender_id", senderId)
         .select('id')
         .maybeSingle();
 
@@ -117,13 +126,13 @@ export const useDeleteNotification = () => {
       return { id, senderId };
     },
     onSuccess: ({ senderId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications", senderId] });
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
       void queryClient.invalidateQueries({ queryKey: ["announcements"] });
     },
   });
 };
 
-/** Edit one of your own announcements (author-only, confirmed write). */
+/** Edit any announcement (expert/admin, confirmed write, logged). */
 export const useUpdateNotification = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -133,12 +142,15 @@ export const useUpdateNotification = () => {
       message: string;
       receiver_type: Notification['receiver_type'];
       priority: Notification['priority'];
+      sender_id: string;
+      sender_type: Notification['sender_type'];
     }) => {
-      const senderId = await getAuthenticatedId();
-      if (!input.id || !senderId) throw new Error('Sign in before editing an announcement');
+      const actorId = await getAuthenticatedId();
+      if (!input.id || !actorId) throw new Error('Sign in before editing an announcement');
+      await assertAnnouncementManager(actorId);
       const draft = {
-        sender_id: senderId,
-        sender_type: 'EXPERT' as const,
+        sender_id: input.sender_id,
+        sender_type: input.sender_type,
         receiver_type: input.receiver_type,
         title: input.title.trim(),
         message: input.message.trim(),
@@ -154,7 +166,6 @@ export const useUpdateNotification = () => {
           priority: draft.priority,
         })
         .eq('id', input.id)
-        .eq('sender_id', senderId)
         .select()
         .maybeSingle();
       if (error || !isConfirmedNotificationUpdate(data, { ...draft, id: input.id })) {
@@ -163,7 +174,7 @@ export const useUpdateNotification = () => {
       return data as Notification;
     },
     onSuccess: (data) => {
-      void queryClient.invalidateQueries({ queryKey: ['notifications', data.sender_id] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['announcements'] });
     },
   });

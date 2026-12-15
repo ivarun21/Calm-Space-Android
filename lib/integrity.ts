@@ -6,8 +6,8 @@
 //    rejected booking cannot be resurrected.
 // 2. Separation of duties — the person who creates a request is never
 //    the person who approves it; an admin cannot change their own role
-//    or delete their own account through the admin tools; an expert
-//    edits only their own announcements.
+//    or delete their own account through the admin tools. Experts and
+//    admins may edit/delete any announcement, always audit-logged.
 // 3. Every sensitive change is auditable — recordAudit() writes an
 //    append-only row (DB triggers also log role and booking-status
 //    changes server-side, see 20261215_rbac_mfa_integrity.sql).
@@ -100,12 +100,37 @@ export function canChangeUserRole(input: {
 export type AuditAction =
   | 'role.change'
   | 'booking.decide'
+  | 'announcement.create'
   | 'announcement.delete'
   | 'announcement.edit'
   | 'community.moderate'
   | 'account.delete'
+  | 'auth.login'
+  | 'report.create'
+  | 'user.block'
+  | 'user.unblock'
   | 'mfa.enroll'
   | 'mfa.unenroll';
+
+/** Plain label for the admin activity-log page. */
+export function activityLabel(action: string): string {
+  const labels: Record<string, string> = {
+    'role.change': 'Role changed',
+    'booking.decide': 'Booking decided',
+    'announcement.create': 'Announcement posted',
+    'announcement.edit': 'Announcement edited',
+    'announcement.delete': 'Announcement deleted',
+    'community.moderate': 'Community moderated',
+    'account.delete': 'Account deleted',
+    'auth.login': 'Signed in',
+    'report.create': 'Report submitted',
+    'user.block': 'User blocked',
+    'user.unblock': 'User unblocked',
+    'mfa.enroll': 'Authenticator switched on',
+    'mfa.unenroll': 'Authenticator switched off',
+  };
+  return labels[action] ?? action;
+}
 
 /**
  * Append-only audit trail. Best-effort from the client (a failed audit
@@ -123,14 +148,27 @@ export async function recordAudit(
     const { data } = await supabase.auth.getUser();
     const actorId = data.user?.id;
     if (!actorId) return;
+    // Stamp name/role so the admin log stays readable even after the
+    // actor's account is gone. Pre-migration tables lack the columns,
+    // so fall back to the plain row instead of losing the log.
+    const { data: profile } = await supabase
+      .from('profiles').select('name, type').eq('id', actorId).maybeSingle();
     const { error } = await supabase.from('audit_log').insert([{
       actor_id: actorId,
+      actor_name: profile?.name ?? null,
+      actor_role: profile?.type ?? null,
       action,
       target_type: targetType,
       target_id: targetId,
       details,
     }]);
-    if (error) logger.warn('Audit log write failed');
+    if (error) {
+      const { error: retryError } = await supabase.from('audit_log').insert([{
+        actor_id: actorId, action, target_type: targetType,
+        target_id: targetId, details,
+      }]);
+      if (retryError) logger.warn('Audit log write failed');
+    }
   } catch {
     logger.warn('Audit log write failed');
   }

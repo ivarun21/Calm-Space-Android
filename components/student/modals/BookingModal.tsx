@@ -7,6 +7,7 @@ import { Profile } from '@/types/Profile';
 import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
+import AppErrorBoundary from '@/components/AppErrorBoundary';
 
 interface BookingModalProps {
   visible: boolean;
@@ -15,7 +16,7 @@ interface BookingModalProps {
   loadingExperts: boolean;
   onClose: () => void;
   onBook: (params: any) => Promise<boolean>;
-  loadSlots: (reg: string, date: string, type: 'EXPERT' | 'PEER') => Promise<void>;
+  loadSlots: (expertId: string, reg: string, date: string, type: 'EXPERT' | 'PEER') => Promise<void>;
   availableSlots: any[];
   loadingSlots: boolean;
 }
@@ -89,7 +90,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (selectedExpert) {
       // Inline error, never Alert: an Alert over an open Modal can leave
       // a black overlay on Android.
-      void loadSlots(selectedExpert.registration_number.toString(), date, type).catch(() => {
+      void loadSlots(selectedExpert.id, String(selectedExpert.registration_number ?? ''), date, type).catch(() => {
         setSlotsError('Available times could not be loaded. Please try again.');
       });
     }
@@ -104,8 +105,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     try {
       const success = await onBook({
         expertId: selectedExpert.id,
-        expertName: selectedExpert.name,
-        expertReg: selectedExpert.registration_number.toString(),
+        expertName: selectedExpert.name ?? '',
+        expertReg: String(selectedExpert.registration_number ?? ''),
         date: selectedDate,
         time: selectedTime,
         mode: bookingMode,
@@ -138,6 +139,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       else onClose();
     }}>
       <View style={styles.overlay}>
+        <AppErrorBoundary onRecover={onClose} recoverLabel="Close">
         <View style={styles.content}>
           <View style={styles.header}>
             {selectedExpert && (
@@ -153,7 +155,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </TouchableOpacity>
             )}
             <Text style={styles.title} numberOfLines={2}>
-              {selectedExpert ? selectedExpert.name : `Book ${type === 'EXPERT' ? 'Psychologist' : 'Peer'}`}
+              {selectedExpert ? (selectedExpert.name || 'Select date and time') : `Book ${type === 'EXPERT' ? 'Psychologist' : 'Peer'}`}
             </Text>
             <TouchableOpacity
               onPress={onClose}
@@ -186,9 +188,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 onPress={() => handleExpertSelect(e)}
                 style={styles.expertCard}
                 accessibilityRole="button"
-                accessibilityLabel={e.name}
+                accessibilityLabel={e.name || 'Expert'}
               >
-                <Text style={styles.expertName} numberOfLines={2}>{e.name}</Text>
+                <Text style={styles.expertName} numberOfLines={2}>{e.name || 'Expert'}</Text>
               </TouchableOpacity>
             ))}
             </>)}
@@ -287,6 +289,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <MedicalDisclaimer />
           </ScrollView>
         </View>
+        </AppErrorBoundary>
       </View>
     </Modal>
   );

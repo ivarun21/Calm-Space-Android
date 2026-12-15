@@ -196,7 +196,7 @@ function BreathPacerWithAudio() {
 
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Text style={{ color: '#7A68A8', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
+      <Text style={{ color: '#7452C2', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
       <View style={{ flexDirection: 'row', marginTop: 16 }}>
         <TouchableOpacity onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#7452C2', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
           <Text style={{ color: '#FBF8FE', fontSize: 18 }}>+</Text>
@@ -208,7 +208,7 @@ function BreathPacerWithAudio() {
       {showList && (
         <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#FBF8FE', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#7452C2' }}>
           {audioFiles.length === 0 ? (
-            <Text style={{ color: '#7A68A8', textAlign: 'center' }}>No sounds added</Text>
+            <Text style={{ color: '#7452C2', textAlign: 'center' }}>No sounds added</Text>
           ) : (
             audioFiles.map((file, idx) => (
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
@@ -218,7 +218,7 @@ function BreathPacerWithAudio() {
                     <Text style={{ color: '#fff' }}>Stop</Text>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity onPress={() => startAudio(idx)} style={{ backgroundColor: '#7FB894', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Play ${file.name}`}>
+                  <TouchableOpacity onPress={() => startAudio(idx)} style={{ backgroundColor: '#8A72D6', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Play ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Play</Text>
                   </TouchableOpacity>
                 )}
@@ -728,7 +728,7 @@ const styles = StyleSheet.create({
   },
   exerciseDescription: {
     fontSize: 16,
-    color: '#7A68A8',
+    color: '#7452C2',
     marginBottom: 15,
     lineHeight: 22,
   },
@@ -742,7 +742,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   activeButton: {
-    backgroundColor: '#8FC7A3',
+    backgroundColor: '#C3A6E8',
   },
   startButtonText: {
     color: 'white',
@@ -767,7 +767,7 @@ const styles = StyleSheet.create({
   },
   tipText: {
     fontSize: 14,
-    color: '#7A68A8',
+    color: '#7452C2',
     marginBottom: 8,
     lineHeight: 20,
   },
@@ -810,7 +810,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: 'bold',
     color: 'rgba(255, 255, 255, 0.9)',
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: 'rgba(53,33,94,0.25)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -930,7 +930,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: 'white',
     textAlign: 'center',
-    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -942,7 +942,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: 'white',
     textAlign: 'center',
-    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -954,7 +954,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: 'white',
     textAlign: 'center',
-    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -1019,7 +1019,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
     color: 'white',
-    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 4,
   },

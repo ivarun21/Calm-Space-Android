@@ -41,3 +41,28 @@ describe('auto slot planning (next 30 days)', () => {
     expect(planned.some((s) => s.date === '2026-12-20')).toBe(false);
   });
 });
+
+describe('auto slots fill missing times on a partly-filled date', () => {
+  const now = new Date(2026, 11, 15, 7, 0, 0);
+  it('adds only the default times that are not already there', () => {
+    const planned = planAutoSlots({
+      now,
+      days: 1,
+      existingDates: new Set(['2026-12-15']),
+      existingSlots: [{ date: '2026-12-15', start_time: '09:00:00' }],
+    });
+    expect(planned.map((s) => s.start_time)).toEqual([
+      '08:00:00', '10:00:00', '11:00:00', '12:00:00', '14:00:00', '15:00:00',
+    ]);
+  });
+  it('still never fills a cleared date', () => {
+    const planned = planAutoSlots({
+      now,
+      days: 1,
+      existingDates: new Set(),
+      clearedDates: new Set(['2026-12-15']),
+      existingSlots: [],
+    });
+    expect(planned).toEqual([]);
+  });
+});

@@ -330,7 +330,7 @@ export default function ExpertHome() {
 
 const ActionButton = ({ icon, label, onPress }: any) => (
   <TouchableOpacity
-    style={{ width: '45%', maxWidth: 260, minHeight: 120, backgroundColor: Colors.white, borderRadius: Radius.pill, justifyContent: 'center', alignItems: 'center', margin: '2.5%', paddingHorizontal: 8, paddingVertical: 12, borderWidth: 2, borderColor: Colors.primary, elevation: 4 }}
+    style={{ width: '45%', maxWidth: 260, minHeight: 120, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 30, justifyContent: 'center', alignItems: 'center', margin: '2.5%', paddingHorizontal: 8, paddingVertical: 14, borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 12, elevation: 4 }}
     onPress={onPress}
     accessibilityRole="button"
     accessibilityLabel={label}

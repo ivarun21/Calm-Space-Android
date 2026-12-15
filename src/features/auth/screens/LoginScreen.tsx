@@ -12,6 +12,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { resolveLoginEmail } from '@/lib/loginEmail';
+import { recordAudit } from '@/lib/integrity';
 import { isPasskeyAvailable, signInWithPasskey } from '@/lib/passkey';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -267,7 +268,7 @@ useEffect(() => {
       }
       
       // Login with email and password
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         const authError = getAuthErrorDetails(error, 'Login failed');
         Toast.show({
@@ -281,6 +282,7 @@ useEffect(() => {
         return;
       }
       
+      void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);
       // Success - close modal and let useEffect handle redirect
       Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 1000 });
       setLoginModalVisible(false);

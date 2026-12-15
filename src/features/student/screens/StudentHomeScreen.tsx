@@ -100,14 +100,18 @@ export default function StudentHome() {
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10 }}>
         {activeTab === 'home' && (
           <>
-            <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 16, maxWidth: '92%', zIndex: 10, backgroundColor: Colors.backgroundLight, borderRadius: 20, padding: 6, borderWidth: 2, borderColor: Colors.primary }}>
+            <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 16, right: 16, zIndex: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 26, paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 14, elevation: 5 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 32, height: 32, borderRadius: 16 }} />
-                <Text style={{ color: Colors.text, fontSize: 13, marginLeft: 10, fontWeight: 'bold', flexShrink: 1 }} numberOfLines={1}>{getGreeting(profile?.name)}</Text>
+                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: Colors.secondaryLight }} />
+                <View style={{ flex: 1, minWidth: 0, marginLeft: 12 }}>
+                  <Text style={{ color: Colors.text, fontSize: 17, fontWeight: '700' }} numberOfLines={1}>{getGreeting(profile?.name)}</Text>
+                  <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }} numberOfLines={1}>Take a slow breath. You are in a calm space.</Text>
+                </View>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.sunGlow }} />
               </View>
             </View>
 
-            <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: 110, paddingHorizontal: 8 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: 128, paddingHorizontal: 8 }} showsVerticalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
                 <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="Calm Space" onPress={() => router.push('/student/student-calm')} />
@@ -174,11 +178,13 @@ const HomeButton: React.FC<HomeButtonProps> = ({ icon, label, onPress }) => (
   <TouchableOpacity
     accessibilityRole="button"
     accessibilityLabel={label}
-    style={{ width: 140, maxWidth: '42%', minHeight: 120, paddingVertical: 12, borderRadius: Radius.pill, justifyContent: 'center', alignItems: 'center', margin: 10, backgroundColor: Colors.white, borderWidth: 2, borderColor: Colors.primary, elevation: 4 }}
+    style={{ width: 148, maxWidth: '43%', minHeight: 128, paddingVertical: 14, borderRadius: 30, justifyContent: 'center', alignItems: 'center', margin: 8, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 12, elevation: 4 }}
     onPress={onPress}
   >
-    <Image source={icon} style={{ width: 60, height: 60, marginBottom: 8 }} />
-    <Text style={{ color: Colors.primary, fontSize: 13, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
+    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+      <Image source={icon} style={{ width: 54, height: 54 }} />
+    </View>
+    <Text style={{ color: Colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
   </TouchableOpacity>
 );
 

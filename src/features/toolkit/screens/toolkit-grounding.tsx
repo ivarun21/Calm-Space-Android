@@ -209,7 +209,7 @@ export default function ToolkitGrounding() {
 
       {/* 5-4-3-2-1 Modal */}
       <Modal visible={show54321} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShow54321(false); resetStates(); } }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
@@ -233,7 +233,7 @@ export default function ToolkitGrounding() {
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20, flexWrap: 'wrap', gap: 8 }}>
                 <TouchableOpacity
-                  style={{ backgroundColor: '#9A8AC0', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                  style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => { setShow54321(false); resetStates(); }}
                   disabled={isSaving}
                   accessibilityState={{ disabled: isSaving }}
@@ -290,7 +290,7 @@ export default function ToolkitGrounding() {
 
       {/* Describe Your World Modal */}
       <Modal visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShowDescribeWorld(false); clearWorldDescription(); } }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
@@ -361,7 +361,7 @@ export default function ToolkitGrounding() {
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 20, flexWrap: 'wrap', gap: 8 }}>
                 <TouchableOpacity
-                  style={{ backgroundColor: '#9A8AC0', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                  style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => { setShowDescribeWorld(false); clearWorldDescription(); }}
                   disabled={isSaving}
                   accessibilityState={{ disabled: isSaving }}
@@ -386,7 +386,7 @@ export default function ToolkitGrounding() {
 
       {/* Progressive Muscle Relaxation Modal */}
       <Modal visible={showMuscleRelax} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMuscleRelax(false); resetStates(); }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
               💪 Progressive Muscle Relaxation
@@ -402,7 +402,7 @@ export default function ToolkitGrounding() {
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <TouchableOpacity
-                style={{ backgroundColor: '#9A8AC0', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => { setShowMuscleRelax(false); resetStates(); }}
               >
                 <Text style={{ color: '#fff', fontWeight: 'bold' }}>Close</Text>
@@ -458,7 +458,7 @@ export default function ToolkitGrounding() {
 
       {/* Mindful Walking Modal */}
       <Modal visible={showMindfulWalk} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMindfulWalk(false); resetStates(); }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
               Mindful Walking
@@ -474,7 +474,7 @@ export default function ToolkitGrounding() {
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <TouchableOpacity
-                style={{ backgroundColor: '#9A8AC0', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => { setShowMindfulWalk(false); resetStates(); }}
               >
                 <Text style={{ color: '#fff', fontWeight: 'bold' }}>Close</Text>

@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 import { Profile } from '@/types/Profile';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { mapApiError } from '@/lib/errorHandler';
-import { filterBookableSlots } from '@/lib/bookingSlots';
+import { filterBookableSlots, normalizeSessionTime } from '@/lib/bookingSlots';
 
 export const useStudentBooking = (profile: Profile | null | undefined) => {
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -16,31 +16,49 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
   // a previously selected expert/date must not overwrite the current one.
   const loadRequestSeq = useRef(0);
 
-  const loadSlots = useCallback(async (registrationNumber: string, date: string, type: 'EXPERT' | 'PEER') => {
+  const loadSlots = useCallback(async (
+    expertId: string,
+    registrationNumber: string,
+    date: string,
+    type: 'EXPERT' | 'PEER',
+  ) => {
     const requestSeq = ++loadRequestSeq.current;
     setLoadingSlots(true);
     const table = type === 'EXPERT' ? 'expert_schedule' : 'student_schedule';
+    const idField = type === 'EXPERT' ? 'expert_id' : 'peer_id';
     const regField = type === 'EXPERT' ? 'expert_registration_number' : 'peer_registration_number';
 
     try {
-      const { data, error } = await supabase
-        .from(table)
-        .select('*')
-        .eq(regField, registrationNumber)
-        .eq('date', date)
-        .eq('is_available', true)
-        .eq('is_booked', false)
-        .order('start_time', { ascending: true });
-
-      if (error) throw error;
+      // Match by owner id first, then by registration number: legacy
+      // rows may carry only one of the two, and some expert profiles
+      // have no registration number at all. No is_available/is_booked
+      // equality filter here — legacy NULLs must not hide every slot;
+      // filterBookableSlots decides what is bookable.
+      const queries = [
+        supabase.from(table).select('*').eq(idField, expertId).eq('date', date),
+      ];
+      if (registrationNumber) {
+        queries.push(
+          supabase.from(table).select('*').eq(regField, registrationNumber).eq('date', date),
+        );
+      }
+      const results = await Promise.all(queries);
+      const failed = results.find((r) => r.error);
+      if (failed?.error && results.every((r) => r.error)) throw failed.error;
       if (loadRequestSeq.current !== requestSeq) return;
-      // Hide slots that have already started today (local time).
-      setAvailableSlots(filterBookableSlots(data || [], date));
+      const byId = new Map<string, any>();
+      for (const result of results) {
+        for (const row of result.data ?? []) {
+          byId.set(String(row.id ?? `${row.start_time}-${row.end_time}`), row);
+        }
+      }
+      const merged = [...byId.values()].sort((a, b) =>
+        String(a.start_time).localeCompare(String(b.start_time)));
+      setAvailableSlots(filterBookableSlots(merged, date));
     } catch (error) {
       if (loadRequestSeq.current !== requestSeq) return;
       logger.error(`Error loading slots from ${table}`, error);
       setAvailableSlots([]);
-      // Rethrow so the caller can show exactly one error alert.
       throw error;
     } finally {
       if (loadRequestSeq.current === requestSeq) setLoadingSlots(false);
@@ -58,7 +76,10 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
   }) => {
     if (!profile) throw new Error('Please sign in again before booking.');
 
-    const selectedSlot = availableSlots.find((slot) => slot.start_time === params.time);
+    const wantedTime = normalizeSessionTime(params.time);
+    const selectedSlot = availableSlots.find(
+      (slot) => normalizeSessionTime(slot.start_time) === wantedTime,
+    );
     if (!selectedSlot?.id) {
       throw new Error('This time is no longer available. Please choose another slot.');
     }

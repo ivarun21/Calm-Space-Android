@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { decideNavigationGuard } from '@/lib/navigationGuard';
 import toastConfig from '@/components/CustomToast';
 import AppAlertHost from '@/components/AppAlertHost';
+import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
 import * as Device from 'expo-device';
 import JailMonkey from 'jail-monkey';
@@ -319,7 +320,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <AuthProvider>
           <QueryProvider>
-            <GuardedStack reducedMotion={!!reducedMotion} />
+            <AppErrorBoundary recoverLabel="Try again">
+              <GuardedStack reducedMotion={!!reducedMotion} />
+            </AppErrorBoundary>
             <StatusBar style="dark" />
             <Toast config={toastConfig}/>
             <AppAlertHost />

@@ -67,7 +67,9 @@ export function filterBookableSlots<T extends BookableSlotLike>(
   const nowTime = [now.getHours(), now.getMinutes(), now.getSeconds()]
     .map((part) => String(part).padStart(2, '0')).join(':');
   return slots.filter((slot) => {
-    if (slot.is_available !== true || isBookedSlot(slot)) return false;
+    // Legacy rows may have NULL is_available/is_booked; only an explicit
+    // false hides a slot, otherwise old experts show no times at all.
+    if (slot.is_available === false || isBookedSlot(slot)) return false;
     const start = normalizeSessionTime(slot.start_time);
     if (!start) return false;
     return date > today || start > nowTime;

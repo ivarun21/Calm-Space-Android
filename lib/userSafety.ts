@@ -3,6 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
+import { recordAudit } from '@/lib/integrity';
 
 export type ReportTargetType = 'post' | 'comment' | 'message' | 'user';
 
@@ -149,7 +150,10 @@ export async function blockUser(viewerId: string, blockedId: string): Promise<bo
     const { error } = await supabase
       .from('user_blocks')
       .insert([{ blocker_id: viewerId, blocked_id: blockedId }]);
-    if (!error || isDuplicateBlockError(error)) return true;
+    if (!error || isDuplicateBlockError(error)) {
+      void recordAudit('user.block', 'profiles', blockedId);
+      return true;
+    }
     if (isMissingUserBlocksTable(error)) {
       logger.debug('Block saved on device only (server table not migrated yet)');
       return localSaved;
@@ -177,7 +181,10 @@ export async function unblockUser(viewerId: string, blockedId: string): Promise<
       .delete()
       .eq('blocker_id', viewerId)
       .eq('blocked_id', blockedId);
-    if (!error) return true;
+    if (!error) {
+      void recordAudit('user.unblock', 'profiles', blockedId);
+      return true;
+    }
     if (isMissingUserBlocksTable(error)) {
       logger.debug('Unblock saved on device only (server table not migrated yet)');
       return localSaved;
@@ -207,7 +214,11 @@ export async function submitReport(input: ReportInput): Promise<boolean> {
         reason: input.reason,
       },
     ]);
-    if (!error) return true;
+    if (!error) {
+      void recordAudit('report.create', input.targetType, input.targetId,
+        { reason: input.reason });
+      return true;
+    }
   } catch {
     // Fall through to the help-table fallback.
   }
