@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/Colors';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
+import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -154,7 +155,7 @@ export default function AdminSetting() {
   if (!adminId) {
     return (
       <View style={[styles.container, { justifyContent: 'center', padding: 24 }]}>
-        <Text style={{ textAlign: 'center', color: '#333' }}>
+        <Text style={{ textAlign: 'center', color: '#4A2C3A' }}>
           {session?.user.id && checkingAdmin ? 'Checking admin access...' : 'Admin access required.'}
         </Text>
       </View>
@@ -292,6 +293,7 @@ export default function AdminSetting() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
           <MfaSettingsSection />
+          <PasskeySettingsSection />
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={()=> {router.push('/admin/change-password')}}
@@ -344,7 +346,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -426,7 +428,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 20,
     padding: 20,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -468,7 +470,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDFB',
     borderRadius: 16,
     padding: 16,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -535,7 +537,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDFB',
     borderRadius: 16,
     overflow: 'hidden',
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,

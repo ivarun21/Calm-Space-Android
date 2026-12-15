@@ -16,6 +16,7 @@ import { chatClearKeysForUser } from '@/lib/chatClearStorage';
 import { handleLogout } from '@/api/OtherMethods';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
+import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
@@ -292,6 +293,7 @@ export default function ExpertSetting() {
 
           <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
         <MfaSettingsSection />
+        <PasskeySettingsSection />
 
         {/* Legal */}
         <Text style={styles.menuGroupTitle}>Legal</Text>

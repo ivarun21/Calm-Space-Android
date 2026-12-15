@@ -12,6 +12,7 @@ import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Pro
 import { handleLogout } from '@/api/OtherMethods';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
+import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { logger } from '@/lib/logger';
@@ -310,6 +311,7 @@ export default function StudentSetting() {
 
         <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
         <MfaSettingsSection />
+        <PasskeySettingsSection />
 
         {/* Legal */}
         <Text style={styles.menuGroupTitle}>Legal</Text>

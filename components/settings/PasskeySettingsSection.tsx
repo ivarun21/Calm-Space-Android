@@ -1,0 +1,53 @@
+// Settings section: passkey status. Same section for student, expert
+// and admin. While the platform pieces are missing (see lib/passkey.ts)
+// this explains the status plainly instead of showing a broken button.
+import React, { useState } from 'react';
+import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Colors } from '@/constants/Colors';
+import { isPasskeyAvailable, registerPasskey } from '@/lib/passkey';
+
+const buttonStyle = {
+  backgroundColor: Colors.buttonPrimary, borderRadius: 16, minHeight: 56,
+  alignItems: 'center' as const, justifyContent: 'center' as const,
+  marginBottom: 12, paddingHorizontal: 12,
+};
+
+export function PasskeySettingsSection() {
+  const [busy, setBusy] = useState(false);
+  const available = isPasskeyAvailable();
+
+  const beginRegister = async () => {
+    setBusy(true);
+    try {
+      const result = await registerPasskey();
+      Alert.alert(
+        result.ok ? 'Passkey added' : 'Passkey',
+        result.ok
+          ? 'You can now sign in with your fingerprint, face or device PIN.'
+          : result.error,
+      );
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <View style={{ marginBottom: 8 }}>
+      <Text style={{ color: Colors.text, fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
+        Passkey (fingerprint / face sign-in)
+      </Text>
+      <Text style={{ color: Colors.textSecondary, marginBottom: 12, lineHeight: 20 }}>
+        {available
+          ? 'Add a passkey to sign in with your fingerprint, face or device PIN instead of typing your password.'
+          : 'Passkey sign-in is switched on for the app account, but it is not available in the mobile app yet. Your password and authenticator app keep working as before.'}
+      </Text>
+      {available ? (
+        <TouchableOpacity style={buttonStyle} disabled={busy}
+          onPress={() => void beginRegister()}
+          accessibilityRole="button" accessibilityLabel="Add a passkey">
+          <Text style={{ color: Colors.white, fontWeight: '700' }}>
+            {busy ? 'Please wait...' : 'Add a passkey'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
