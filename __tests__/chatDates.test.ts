@@ -16,9 +16,9 @@ describe('chat dates', () => {
     expect(items.filter((i) => i.kind === 'separator')).toHaveLength(2);
     expect(items).toHaveLength(5);
   });
-  it('never claims Online', () => {
+  it('shows Online when recently active', () => {
     const now = Date.now();
-    expect(presenceLabel(new Date(now - 60000).toISOString(), now)).toBe('Active recently');
+    expect(presenceLabel(new Date(now - 60000).toISOString(), now)).toBe('Online');
     expect(presenceLabel(new Date(now - 3600000).toISOString(), now)).toMatch(/^Last message/);
     expect(presenceLabel(null)).toBe('');
   });

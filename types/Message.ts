@@ -9,6 +9,8 @@ export interface ChatMessage {
     message: string;
     created_at: string;
     is_read?: boolean;
+    /** Quote-reply: asal message ki id, saada message par null. */
+    reply_to?: string | null;
 }
 
 export interface GroupedConversation {

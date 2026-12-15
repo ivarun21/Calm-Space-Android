@@ -2,7 +2,9 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { logger } from '@/lib/logger';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { presenceLabel, withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
+import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
 import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
@@ -48,6 +50,7 @@ export default function ExpertChatPage() {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
     const [newMessage, setNewMessage] = useState('');
+    const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
     const [loading, setLoading] = useState(false);
     const [isSending, setIsSending] = useState(false);
     const flatListRef = useRef<FlatList>(null);
@@ -71,6 +74,7 @@ export default function ExpertChatPage() {
         setMessages([]);
         setDisplayedChatKey(null);
         setNewMessage('');
+        setReplyTarget(null);
         setLoading(Boolean(chatKey));
     }, [chatKey]);
 
@@ -203,11 +207,14 @@ export default function ExpertChatPage() {
         if (sendInFlightRef.current) return;
         sendInFlightRef.current = true;
         setIsSending(true);
+        const replySnapshot = replyTarget;
+        setReplyTarget(null);
         const tempId = generateIdempotencyKey();
         setMessages(previous => [...previous, {
             id: tempId, sender_id: expertId, receiver_id: studentId,
             sender_name: profile.name || 'Expert', sender_type: 'EXPERT',
             message: text, created_at: new Date().toISOString(), is_read: false,
+            reply_to: replySnapshot?.id ?? null,
         } as ChatMessage]);
         scrollToLatest(true);
 
@@ -237,11 +244,15 @@ export default function ExpertChatPage() {
                     senderType: 'EXPERT',
                     message: text,
                     id: tempId,
+                    replyTo: replySnapshot?.id ?? null,
                 },
             );
             if (outcome === 'failed') {
                 logger.warn('Message insert failed', { code: errorCode });
                 setMessages(previous => previous.filter(item => item.id !== tempId));
+                if (replySnapshot) {
+                    setReplyTarget(current => current ?? replySnapshot);
+                }
                 if (activeChatRef.current === chatKey) {
                     Alert.alert('Message not sent', 'Your message could not be sent. Please try again.');
                 }
@@ -263,6 +274,9 @@ export default function ExpertChatPage() {
             setNewMessage(current => current === text ? '' : current);
         } catch {
             setMessages(previous => previous.filter(item => item.id !== tempId));
+            if (replySnapshot) {
+                setReplyTarget(current => current ?? replySnapshot);
+            }
             if (activeChatRef.current === chatKey) {
                 Alert.alert('Error', 'Failed to send message. Please try again.');
             }
@@ -297,7 +311,14 @@ export default function ExpertChatPage() {
         }
         const item = listItem.message;
         const fromExpert = item.sender_id === expertId;
+        const quote = quoteFor(item, messagesById(visibleMessages), expertId,
+            profile?.name, visibleStudentProfile?.name);
         return (
+        <SwipeToReply onReply={() => {
+            const target = toReplyTarget(item, expertId, profile?.name,
+                visibleStudentProfile?.name);
+            if (target) setReplyTarget(target);
+        }}>
         <View style={[
             styles.messageItem,
             fromExpert ? styles.expertMessage : styles.studentMessage
@@ -316,10 +337,17 @@ export default function ExpertChatPage() {
                 </Text>
                 <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
             </View>
+            {quote ? <QuotedBlock target={quote} onMine={false} /> : null}
             <Text style={styles.messageText}>{item.message}</Text>
         </View>
+        </SwipeToReply>
         );
     };
+
+    // Student ka aakhri message 5 minute ke andar aaya ho to Online.
+    const lastStudentMessageAt = [...visibleMessages].reverse()
+        .find(message => message.sender_id === studentId)?.created_at ?? null;
+    const studentPresence = presenceLabel(lastStudentMessageAt);
 
     return (
         <KeyboardAvoidingView
@@ -342,6 +370,16 @@ export default function ExpertChatPage() {
                         <Text style={styles.headerSubtitle} numberOfLines={1}>
                             {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
                         </Text>
+                        {studentPresence ? (
+                            <View style={styles.presenceRow}>
+                                {studentPresence === 'Online' ? (
+                                    <View style={styles.onlineDot} />
+                                ) : null}
+                                <Text style={styles.presenceText} numberOfLines={1}>
+                                    {studentPresence}
+                                </Text>
+                            </View>
+                        ) : null}
                     </View>
                 </View>
             </View>
@@ -404,6 +442,10 @@ export default function ExpertChatPage() {
                     />
                 )}
             </View>
+
+            {replyTarget ? (
+                <ReplyBar target={replyTarget} onCancel={() => setReplyTarget(null)} />
+            ) : null}
 
             {/* Message Input */}
             <View style={styles.inputContainer}>
@@ -495,6 +537,23 @@ const styles = StyleSheet.create({
         color: '#E2D5F0',
         fontSize: 16,
         textAlign: 'center',
+    },
+    presenceRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 2,
+    },
+    onlineDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#32BD70',
+        marginRight: 6,
+    },
+    presenceText: {
+        color: '#E2D5F0',
+        fontSize: 13,
     },
     studentInfoCard: {
         backgroundColor: '#FBF8FE',

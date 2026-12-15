@@ -473,7 +473,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               timestamp: msg.created_at,
               unreadCount: 0, // Will be calculated below
               profilePic: resolveProfilePictureIndex(participantProfile?.profile_picture_index, profilePics.length),
-              isOnline: Math.random() > 0.5
+              // Online = saamne wale ka message pichhle 5 minute mein aaya.
+              isOnline: msg.sender_id === participantId &&
+                Date.now() - Date.parse(msg.created_at) <= 5 * 60 * 1000
             });
           } else {
             // Update with more recent message if this is newer
@@ -481,6 +483,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
             if (new Date(msg.created_at) > new Date(existing.timestamp)) {
               existing.lastMessage = msg.message;
               existing.timestamp = msg.created_at;
+            }
+            if (msg.sender_id === participantId &&
+                Date.now() - Date.parse(msg.created_at) <= 5 * 60 * 1000) {
+              existing.isOnline = true;
             }
           }
         });

@@ -30,13 +30,13 @@ export function withDateSeparators<T extends { id: string; created_at: string }>
 }
 
 /**
- * Presence is inferred from the last message, so say that honestly:
- * "Active recently" / "Last message …", never a fake "Online".
+ * Presence aakhri message se pata chalti hai: pichhle 5 minute mein
+ * message aaya ho to "Online", warna "Last message …".
  */
 export function presenceLabel(lastMessageAt: string | null, now = Date.now()): string {
   if (!lastMessageAt) return '';
   const ts = Date.parse(lastMessageAt);
   if (!Number.isFinite(ts)) return '';
-  if (now - ts <= 5 * 60 * 1000) return 'Active recently';
+  if (now - ts <= 5 * 60 * 1000) return 'Online';
   return `Last message ${new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 }

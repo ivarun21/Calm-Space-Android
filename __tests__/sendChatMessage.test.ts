@@ -102,6 +102,56 @@ describe('sendChatMessage', () => {
     expect(insert).toHaveBeenCalledTimes(2);
   });
 
+  it('sends reply_to with the quote when replying', async () => {
+    const replyTo = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const insert: ChatInsertFn = jest.fn(async (payload) => ({
+      data: { ...savedRow(payload), reply_to: replyTo },
+      error: null,
+    }));
+    const result = await sendChatMessage(insert, { ...input, replyTo });
+    expect(result.outcome).toBe('confirmed');
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ reply_to: replyTo }),
+    );
+  });
+
+  it('drops the quote but still sends when reply_to is rejected', async () => {
+    // Migration live na ho to reply_to column reject hota hai;
+    // message quote ke bina phir bhi jana chahiye.
+    const insert: ChatInsertFn = jest
+      .fn()
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'PGRST204', message: 'reply_to column not found' },
+      })
+      .mockImplementationOnce(async (payload: Record<string, unknown>) => ({
+        data: savedRow(payload),
+        error: null,
+      }));
+    const result = await sendChatMessage(insert, {
+      ...input,
+      replyTo: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    });
+    expect(result.outcome).toBe('confirmed');
+    expect(insert).toHaveBeenCalledTimes(2);
+    const secondPayload = (insert as jest.Mock).mock.calls[1][0];
+    expect(secondPayload.reply_to).toBeUndefined();
+    expect(secondPayload.id).toBe('msg-1');
+  });
+
+  it('ignores a junk reply id instead of failing the send', async () => {
+    const insert: ChatInsertFn = jest.fn(async (payload) => ({
+      data: savedRow(payload),
+      error: null,
+    }));
+    const result = await sendChatMessage(insert, { ...input, replyTo: 'temp_9' });
+    expect(result.outcome).toBe('confirmed');
+    expect(insert).toHaveBeenCalledTimes(1);
+    const payload = (insert as jest.Mock).mock.calls[0][0];
+    expect(payload.reply_to).toBeUndefined();
+  });
+
   it('does not retry when a different row came back', async () => {
     const insert: ChatInsertFn = jest.fn(async (payload) => ({
       data: { ...savedRow(payload), message: 'other' },

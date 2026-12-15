@@ -32,6 +32,8 @@ import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
+import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
+import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -45,16 +47,21 @@ const MessageItem = React.memo(({
   isSentByMe,
   displayName,
   pictureIndex,
-  formatTime
+  formatTime,
+  quote,
+  onReply
 }: {
   item: ChatMessage;
   isSentByMe: boolean;
   displayName: string;
   pictureIndex: number | null;
   formatTime: (timestamp: string) => string;
+  quote: ReplyTarget | null;
+  onReply: (message: ChatMessage) => void;
 }) => {
   const { width: windowWidth } = useWindowDimensions();
   return (
+  <SwipeToReply onReply={() => onReply(item)}>
   <View style={[styles.messageContainer, isSentByMe ? styles.myMessageContainer : styles.theirMessageContainer]}>
     {!isSentByMe && (
       <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={30} style={styles.profileImage} />
@@ -64,6 +71,7 @@ const MessageItem = React.memo(({
       {!isSentByMe && (
         <Text style={styles.senderName}>{displayName}</Text>
       )}
+      {quote ? <QuotedBlock target={quote} onMine={isSentByMe} /> : null}
       <Text style={[styles.messageText, isSentByMe ? styles.myMessageText : styles.theirMessageText]}>
         {item.message}
       </Text>
@@ -76,6 +84,7 @@ const MessageItem = React.memo(({
       <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={30} style={styles.profileImage} />
     )}
   </View>
+  </SwipeToReply>
   );
 });
 MessageItem.displayName = 'MessageItem';
@@ -204,6 +213,7 @@ export default function Chat() {
         // Blocked contact's messages stay hidden; own messages remain.
         !(isContactBlocked && message.sender_id === resolvedParticipantId)) : [];
   const [newMessage, setNewMessage] = useState('');
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
   const sendRequestInFlight = useRef(false);
@@ -227,6 +237,7 @@ export default function Chat() {
     setChatMessages([]);
     setDisplayedChatKey(null);
     setNewMessage('');
+    setReplyTarget(null);
     setParticipantOnline(false);
     setParticipantLastSeen(null);
   }, [chatKey]);
@@ -302,6 +313,8 @@ export default function Chat() {
 
     sendRequestInFlight.current = true;
     setIsSending(true);
+    const replySnapshot = replyTarget;
+    const replyTo = replySnapshot?.id ?? null;
 
     // Immediate UI update for instant feedback
     const tempMessage = {
@@ -314,11 +327,13 @@ export default function Chat() {
       created_at: new Date().toISOString(),
       sender_name: profile.name,
       sender_type: (profile.type || 'STUDENT') as never,
+      reply_to: replyTo,
     };
 
     setChatMessages(prev => [...prev, tempMessage]);
     const messageToSend = checked.value;
     setNewMessage('');
+    setReplyTarget(null);
 
     // Scroll immediately
     setTimeout(() => {
@@ -328,13 +343,23 @@ export default function Chat() {
     // Send to server in background
     InteractionManager.runAfterInteractions(async () => {
       try {
-        await sendMessage(messageToSend, tempMessage.id);
+        await sendMessage(messageToSend, tempMessage.id, replySnapshot);
       } finally {
         sendRequestInFlight.current = false;
         setIsSending(false);
       }
     });
-  }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey]);
+  }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey, replyTarget]);
+
+  // Swipe/long-press: usi message ka quote laga kar jawab taiyaar.
+  const startReply = useCallback((message: ChatMessage) => {
+    if (isContactBlocked) return;
+    const target = toReplyTarget(
+      message, signedInUserId, profile?.name,
+      visibleAlias || participantName,
+    );
+    if (target) setReplyTarget(target);
+  }, [isContactBlocked, signedInUserId, profile?.name, visibleAlias, participantName]);
 
   // Header/message DP: participant ki saved photo, apni saved photo.
   const participantPictureIndex = participantPicture?.key === chatKey
@@ -568,7 +593,7 @@ export default function Chat() {
     };
   };
 
-  const sendMessage = async (messageText?: string, tempId?: string) => {
+  const sendMessage = async (messageText?: string, tempId?: string, replySnapshot?: ReplyTarget | null) => {
     const text = messageText || newMessage.trim();
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
@@ -597,6 +622,7 @@ export default function Chat() {
           senderType: profile.type,
           message: text,
           id: tempId,
+          replyTo: replySnapshot?.id ?? null,
         },
       );
       if (outcome === 'failed') {
@@ -635,6 +661,9 @@ export default function Chat() {
         if (tempId) setChatMessages(prev => prev.filter(item => item.id !== tempId));
         // If the user has not begun another draft, restore the failed message.
         setNewMessage(current => current || text);
+        if (replySnapshot) {
+          setReplyTarget(current => current ?? replySnapshot);
+        }
         Alert.alert('Message not sent', 'Your message could not be sent. Please try again.');
       }
     }
@@ -745,6 +774,7 @@ export default function Chat() {
 
   // Optimized memoized message renderer
   const chatListItems = useMemo(() => withDateSeparators(visibleChatMessages), [visibleChatMessages]);
+  const visibleById = useMemo(() => messagesById(visibleChatMessages), [visibleChatMessages]);
   const renderMessage = useCallback(({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
     if (listItem.kind === 'separator') {
       return (
@@ -767,9 +797,13 @@ export default function Chat() {
         displayName={displayName}
         pictureIndex={pictureIndex}
         formatTime={formatTime}
+        quote={quoteFor(item, visibleById, signedInUserId, profile?.name,
+          visibleAlias || participantName)}
+        onReply={startReply}
       />
     );
-  }, [profile, resolvedParticipantId, visibleAlias, ownPictureIndex, participantPictureIndex]);
+  }, [profile, resolvedParticipantId, visibleAlias, ownPictureIndex, participantPictureIndex,
+    visibleById, signedInUserId, participantName, startReply]);
 
   // Memoized message key extractor for better FlatList performance
   const keyExtractor = useCallback((item: ChatListItem<ChatMessage>) => item.id, []);
@@ -810,7 +844,7 @@ export default function Chat() {
               {participantOnline ? (
                 <View style={styles.onlineDot} />
               ) : null}
-              <Text style={styles.headerStatus} numberOfLines={1}>{participantOnline ? 'Active recently' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
+              <Text style={styles.headerStatus} numberOfLines={1}>{participantOnline ? 'Online' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
             </View>
           </View>
         </View>
@@ -878,6 +912,10 @@ export default function Chat() {
           </Text>
         </View>
       )}
+
+      {replyTarget && !isContactBlocked ? (
+        <ReplyBar target={replyTarget} onCancel={() => setReplyTarget(null)} />
+      ) : null}
 
       {/* Input */}
       <View style={styles.inputContainer}>

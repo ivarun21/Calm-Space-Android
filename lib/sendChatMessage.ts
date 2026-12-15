@@ -1,5 +1,6 @@
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { classifyMessageInsert } from '@/lib/messageAccessSafety';
+import { validReplyTo } from '@/lib/chatReply';
 import type { ChatMessage } from '@/types/Message';
 
 // Message bhejna ek hi koshish par nirbhar tha: sender_name /
@@ -38,6 +39,8 @@ export interface SendChatMessageInput {
   senderName?: string | null;
   senderType?: unknown;
   message: string;
+  /** Quote-reply: asal message ki id (ho to). */
+  replyTo?: string | null;
   /** Test ke liye; asal mein har message ki nayi id banti hai. */
   id?: string;
 }
@@ -65,18 +68,29 @@ export async function sendChatMessage(
     message: input.message,
   };
 
-  const attempts: Record<string, unknown>[] = [
-    {
-      id,
-      ...requested,
-      sender_name: input.senderName?.trim() || 'User',
-      sender_type: normalizeChatSenderType(input.senderType),
-      created_at: new Date().toISOString(),
-    },
-    // Minimal: extra column ki dikkat yahan nahi aati; database
-    // apne default (samay, sender_type) khud bhar deta hai.
-    { id, ...requested },
-  ];
+  const full = {
+    id,
+    ...requested,
+    sender_name: input.senderName?.trim() || 'User',
+    sender_type: normalizeChatSenderType(input.senderType),
+    created_at: new Date().toISOString(),
+  };
+  const replyTo = validReplyTo(input.replyTo);
+  const attempts: Record<string, unknown>[] = replyTo
+    ? [
+        { ...full, reply_to: replyTo },
+        // reply_to column abhi live na ho (migration baaki) ya asal
+        // message hat gaya ho to quote chhod kar message phir bhi
+        // jata hai — reply ki wajah se message kabhi nahi rukta.
+        full,
+        { id, ...requested },
+      ]
+    : [
+        full,
+        // Minimal: extra column ki dikkat yahan nahi aati; database
+        // apne default (samay, sender_type) khud bhar deta hai.
+        { id, ...requested },
+      ];
 
   let errorCode: string | null = null;
   for (const payload of attempts) {
