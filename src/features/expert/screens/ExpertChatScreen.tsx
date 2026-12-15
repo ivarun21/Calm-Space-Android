@@ -6,6 +6,7 @@ import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import {    Alert,    FlatList,    KeyboardAvoidingView,    Platform,    StatusBar,    StyleSheet,    Text,    TextInput,    TouchableOpacity,    View} from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { validateChatMessage } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { ChatMessage } from '@/types/Message';
@@ -185,8 +186,9 @@ export default function ExpertChatPage() {
 
     const sendMessage = async () => {
         const text = newMessage.trim();
-        if (!text) {
-            Alert.alert('Error', 'Please enter a message');
+        const checked = validateChatMessage(text);
+        if (!checked.ok) {
+            Alert.alert('Error', checked.error);
             return;
         }
         if (!chatKey || !expertId || !studentId || !profile || !chatReady) {

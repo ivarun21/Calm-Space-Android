@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {  Alert,  FlatList,  Image,  InteractionManager,  KeyboardAvoidingView,  Modal,  Platform,  RefreshControl,  SafeAreaView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { validateChatMessage } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -550,8 +551,9 @@ export default function Chat() {
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
     const key = chatKey;
-    if (!text.trim() || !owner || !contact || !key || profile?.id !== owner ||
+    if (!owner || !contact || !key || profile?.id !== owner ||
         displayedChatKey !== key) return;
+    if (!validateChatMessage(text).ok) return;
 
     try {
       const { data: identity, error: identityError } = await supabase.auth.getUser();

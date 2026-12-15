@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { canChangeUserRole, recordAudit } from '@/lib/integrity';
 import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { AdminUser, UserStatistics } from '@/types/Admin';
 import Toast from 'react-native-toast-message';
@@ -92,6 +93,10 @@ export const useAdminUsers = (activeTab: string) => {
     if (!isAllowedAdminRoleChange(viewer, userId, newType) || changingTypeNow.current) {
       return false;
     }
+    // Clark-Wilson separation of duties: never your own role.
+    if (!canChangeUserRole({ actorId: viewer, actorRole: 'ADMIN', targetId: userId, newRole: newType }).ok) {
+      return false;
+    }
     const currentUser = visibleUsers.find(user => user.id === userId);
     if (!currentUser || currentUser.type === newType) return false;
 
@@ -118,6 +123,7 @@ export const useAdminUsers = (activeTab: string) => {
       setUsers(previous => previous.map(user =>
         user.id === userId ? { ...user, type: newType, category: newType.toLowerCase() } : user
       ));
+      void recordAudit('role.change', 'profiles', userId, { from: currentUser.type, to: newType });
       Toast.show({ type: 'success', text1: 'User type updated', text2: `${userName} is now ${newType}` });
       return true;
     } catch {

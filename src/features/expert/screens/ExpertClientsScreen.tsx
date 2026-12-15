@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {  ActivityIndicator,  Alert,  KeyboardAvoidingView,  Platform,  RefreshControl,  ScrollView,  StatusBar,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
+import { canDecideBooking, recordAudit } from '@/lib/integrity';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
@@ -210,6 +211,13 @@ export default function ExpertClientPage() {
   };
 
   const handleConfirm = async (session: SessionRequest) => {
+    // Clark-Wilson: well-formed transition + separation of duties.
+    const decision = canDecideBooking({
+      actorId: profile?.id, actorRole: 'EXPERT',
+      requesterId: session.student_id, providerId: session.expert_id,
+      currentStatus: session.status, nextStatus: 'approved',
+    });
+    if (!decision.ok) { Alert.alert('Cannot approve', decision.error); return; }
     Alert.alert(
       'Approve Session',
       `Approve and book session with ${session.student_name} on ${formatDate(session.session_date)} at ${session.session_time}?`,
@@ -262,6 +270,7 @@ export default function ExpertClientPage() {
                 }
               }
 
+              void recordAudit('booking.decide', 'book_request', session.id, { to: 'approved' });
               Alert.alert(
                 slotConfirmed ? '✅ Success' : 'Approved with a warning',
                 slotConfirmed
@@ -282,6 +291,12 @@ export default function ExpertClientPage() {
   };
 
   const handleReject = async (session: SessionRequest) => {
+    const decision = canDecideBooking({
+      actorId: profile?.id, actorRole: 'EXPERT',
+      requesterId: session.student_id, providerId: session.expert_id,
+      currentStatus: session.status, nextStatus: 'rejected',
+    });
+    if (!decision.ok) { Alert.alert('Cannot reject', decision.error); return; }
     Alert.alert(
       'Reject Session',
       `Are you sure you want to reject the session with ${session.student_name}?`,
