@@ -7,6 +7,7 @@ import { storageService } from "@/lib/storageService";
 import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
 import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
 import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
+import { deletionFailureMessage, isDeletionServiceMissing } from "@/lib/accountDeletion";
 
 export const useGetProfileList = (user_type: string) => {
   return useQuery({
@@ -175,7 +176,19 @@ export const useDeleteAccount = () => {
           body: { confirm: 'DELETE_MY_ACCOUNT' },
         });
       if (authDeletionError || authDeletion?.success !== true) {
-        throw new Error('Account deletion could not be confirmed by the server');
+        // The Edge Function is not deployed on the live project yet:
+        // fall back to the delete_my_account RPC (own account only).
+        const status = (authDeletionError as { context?: { status?: number } } | null)
+          ?.context?.status;
+        logger.warn('delete-user-auth unavailable, trying RPC fallback', status ?? 'no-status');
+        const { data: rpcDeleted, error: rpcError } =
+          await supabase.rpc('delete_my_account');
+        if (rpcError || rpcDeleted !== true) {
+          throw new Error(deletionFailureMessage(
+            isDeletionServiceMissing(status, rpcError?.code)
+              ? 'service-unavailable' : 'unknown',
+          ));
+        }
       }
 
       // Clear device credentials without depending on a now-deleted

@@ -4,6 +4,7 @@ import { Alert, Modal, Text, TextInput, TouchableOpacity, View } from 'react-nat
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { deletionGateReady } from '@/lib/accountSettings';
+import { reauthFailureMessage } from '@/lib/accountDeletion';
 
 interface Props {
   visible: boolean;
@@ -24,7 +25,7 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
     setBusy(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) { Alert.alert('Wrong password', 'Enter your account password to delete your account.'); return; }
+      if (error) { Alert.alert('Password not verified', reauthFailureMessage(error.code)); return; }
       setTyped(''); setPassword('');
       onClose();
       onConfirmed();
