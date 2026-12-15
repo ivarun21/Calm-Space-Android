@@ -277,7 +277,7 @@ export default function Chat() {
       message: newMessage.trim(),
       created_at: new Date().toISOString(),
       sender_name: profile.name,
-      sender_type: 'STUDENT' as const,
+      sender_type: (profile.type || 'STUDENT') as never,
     };
 
     setChatMessages(prev => [...prev, tempMessage]);
@@ -565,7 +565,7 @@ export default function Chat() {
         sender_id: owner,
         receiver_id: contact,
         sender_name: profile.name,
-        sender_type: 'STUDENT' as const,
+        sender_type: (profile.type || 'STUDENT') as never,
         message: text,
         created_at: new Date().toISOString(),
       };

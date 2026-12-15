@@ -22,6 +22,8 @@ import {
   parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { Alert } from '@/lib/appAlert';
+import { PeopleSearchSection } from '@/components/chat/PeopleSearchSection';
+import type { PeopleSearchProfile } from '@/lib/publicProfiles';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -54,7 +56,7 @@ const profilePicForPartner = (partnerId: string): number => {
   return hash % profilePics.length;
 };
 
-export default function MessagesPage() {
+export default function MessagesPage({ chatPathname = '/student/chat' }: { chatPathname?: string } = {}) {
   const router = useRouter();
   const { session } = useAuth();
   const signedInUserId = session?.user.id ?? null;
@@ -562,13 +564,24 @@ export default function MessagesPage() {
     void markConversationAsRead(message.sender_id);
 
     router.push({
-      pathname: '/student/chat',
+      pathname: chatPathname as never,
       params: {
         participantId: message.sender_id, // This is now the conversation partner
         participantName: aliases[message.sender_id] || message.sender_name,
         participantType: message.sender_type
       }
     });
+  };
+
+  const handleChatWithPerson = (person: PeopleSearchProfile) => {
+    router.push({
+      pathname: chatPathname as never,
+      params: {
+        participantId: person.id,
+        participantName: person.name || 'Calm Space member',
+        participantType: person.type || 'STUDENT',
+      },
+    } as never);
   };
 
   const markConversationAsRead = async (partnerId: string) => {
@@ -718,7 +731,7 @@ export default function MessagesPage() {
           <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search conversations..."
+            placeholder="Search people or conversations..."
             placeholderTextColor="#999"
             value={searchText}
             onChangeText={setSearchText}
@@ -739,6 +752,13 @@ export default function MessagesPage() {
           )}
         </View>
       </View>
+
+      <PeopleSearchSection
+        query={searchText}
+        currentUserId={signedInUserId}
+        blockedIds={blockedIds}
+        onSelect={handleChatWithPerson}
+      />
 
       {/* Select Mode Controls */}
       <View style={styles.selectModeControls}>
@@ -819,7 +839,7 @@ export default function MessagesPage() {
                   <Text style={styles.emptyIcon}>🔍</Text>
                   <Text style={styles.emptyTitle}>No Conversations Found</Text>
                   <Text style={styles.emptyText}>
-                    No conversations found for "{searchText}"
+                    No older conversations for "{searchText}". People matching your search appear above.
                   </Text>
                 </>
               ) : (

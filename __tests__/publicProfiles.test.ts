@@ -3,6 +3,8 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 import {
   fetchPublicProfilesByIds,
   searchPublicStudents,
+  searchPublicProfiles,
+  PEOPLE_SEARCH_COLUMNS,
   PUBLIC_PROFILE_COLUMNS,
 } from '@/lib/publicProfiles';
 
@@ -17,6 +19,7 @@ function fakeClient(results: Record<string, { data: any; error: any }>) {
         in() { return builder; },
         eq() { return builder; },
         or(filter: string) { call.filter = filter; return builder; },
+        ilike(column: string, pattern: string) { call.filter = `${column}.ilike.${pattern}`; return builder; },
         limit(n: number) { call.limit = n; return builder; },
         maybeSingle() { return Promise.resolve(results[source]); },
         then(resolve: any) { return Promise.resolve(results[source]).then(resolve); },
@@ -66,6 +69,30 @@ describe('public profile queries', () => {
     expect(calls[0].filter).not.toContain('email.ilike.%x%');
     expect(calls[0].filter).not.toContain(')');
     expect(calls[0].limit).toBe(50);
+  });
+
+  it('people search returns only name, role and photo columns', async () => {
+    const { client, calls } = fakeClient({
+      public_profiles: { data: [{ id: 'a', name: 'Asha', type: 'EXPERT', profile_picture_index: 2 }], error: null },
+      profiles: { data: [], error: null },
+    });
+    const { data } = await searchPublicProfiles('Asha', client);
+    expect(data).toHaveLength(1);
+    expect(calls[0].columns).toBe(PEOPLE_SEARCH_COLUMNS);
+    expect(PEOPLE_SEARCH_COLUMNS).not.toContain('registration');
+    expect(PEOPLE_SEARCH_COLUMNS).not.toContain('email');
+    expect(calls[0].filter).toBe('name.ilike.%Asha%');
+    expect(calls[0].limit).toBe(30);
+  });
+
+  it('people search by registration does not return the number', async () => {
+    const { client, calls } = fakeClient({
+      public_profiles: { data: [{ id: 'a' }], error: null },
+      profiles: { data: [], error: null },
+    });
+    await searchPublicProfiles('241302259', client);
+    expect(calls[0].columns).toBe(PEOPLE_SEARCH_COLUMNS);
+    expect(await searchPublicProfiles('a', client)).toEqual({ data: [], error: null });
   });
 
   it('empty search returns nobody instead of every student', async () => {

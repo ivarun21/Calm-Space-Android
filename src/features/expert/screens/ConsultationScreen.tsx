@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, Image, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -10,7 +10,9 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
-import { searchPublicStudents } from '@/lib/publicProfiles';
+import { searchPublicProfiles } from '@/lib/publicProfiles';
+import { peopleRoleLabel } from '@/components/chat/PeopleSearchSection';
+import { profilePics } from '@/constants/ProfilePhotos';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { Alert } from '@/lib/appAlert';
 
@@ -21,12 +23,10 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 interface Student {
     id: string; // uuid
     name: string;
-    registration_number: string;
-    email: string;
-    course: string;
     type?: string;
-    username?: string;
+    profile_picture_index?: number | null;
 }
+
 
 export default function ConsultationPage() {
     const router = useRouter();
@@ -54,6 +54,15 @@ export default function ConsultationPage() {
         }
     }, [profile]);
 
+
+    // Search people as the expert types (name or registration number).
+    useEffect(() => {
+        if (activeTab !== 'students' || searchText.trim().length < 2) return;
+        const timer = setTimeout(() => { void handleSearch(searchText); }, 300);
+        return () => clearTimeout(timer);
+        // handleSearch reads the latest term passed to it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchText, activeTab]);
 
     // Set up real-time subscription for new messages
     useEffect(() => {
@@ -189,20 +198,18 @@ export default function ConsultationPage() {
         }
     };
 
-    const handleSearch = async () => {
-        if (searchText.trim() === '') {
-            Alert.alert('Search', 'Please enter a search term');
-            return;
-        }
+    const handleSearch = async (termOverride?: string) => {
+        const term = (termOverride ?? searchText).trim();
+        if (term.length < 2) return;
 
         if (searchInFlight.current) return;
         searchInFlight.current = true;
         setIsSearching(true);
         try {
-            logger.debug('🔍 Searching for students/peers with term:', searchText.trim());
+            logger.debug('Searching people');
             
             // Limited public columns only; search never matches email.
-            const { data: searchResults, error } = await searchPublicStudents(searchText);
+            const { data: searchResults, error } = await searchPublicProfiles(term);
 
             logger.debug('🔍 Search results:', searchResults?.length || 0);
 
@@ -214,41 +221,24 @@ export default function ConsultationPage() {
 
             if (searchResults && searchResults.length > 0) {
                 // Convert search results to Student format
-                const foundStudents: Student[] = searchResults.map(result => ({
-                    id: result.id,
-                    name: result.name || 'Unknown',
-                    registration_number: result.registration_number?.toString() || '',
-                    email: '', // not exposed in public profile search
-                    course: result.course || 'Not specified',
-                    type: result.type || undefined,
-                    username: result.username || ''
-                }));
+                const foundStudents: Student[] = searchResults
+                    .filter(result => result.id !== profile?.id && !blockedIds.has(result.id))
+                    .map(result => ({
+                        id: result.id,
+                        name: result.name || 'Calm Space member',
+                        type: result.type || undefined,
+                        profile_picture_index: result.profile_picture_index,
+                    }));
 
                 logger.debug('✅ Found users:', foundStudents);
                 setStudents(foundStudents);
                 setFilteredStudents(foundStudents);
 
-                const userCount = foundStudents.length;
-                const resultMessage = `Found ${userCount} user${userCount !== 1 ? 's' : ''} matching "${searchText}"`;
-
-                Alert.alert('Search Results', resultMessage);
             } else {
                 // No results found
                 setStudents([]);
                 setFilteredStudents([]);
 
-                Alert.alert(
-                    'No Users Found',
-                    `No students or peers found matching "${searchText}".\n\n` +
-                    'Try searching by:\n• Full name (e.g., "John")\n• Username (e.g., "john123")\n• Registration number (e.g., "12345")',
-                    [
-                        { text: 'OK' },
-                        {
-                            text: 'Clear Search',
-                            onPress: () => setSearchText('')
-                        }
-                    ]
-                );
             }
         } catch (error: any) {
             logger.error('❌ Error during search:', error);
@@ -277,11 +267,10 @@ export default function ConsultationPage() {
             activeOpacity={0.7}
         >
             <View style={styles.userCardHeader}>
-                <View style={styles.userIconContainer}>
-                    <Text style={styles.userIcon}>
-                        {item.type === 'PEER_LISTENER' ? '🎧' : '🎓'}
-                    </Text>
-                </View>
+                <Image
+                    source={profilePics[typeof item.profile_picture_index === 'number' && item.profile_picture_index >= 0 && item.profile_picture_index < profilePics.length ? item.profile_picture_index : index % profilePics.length]}
+                    style={styles.userPhoto}
+                />
                 <View style={styles.userCardInfo}>
                     <Text style={styles.userName} numberOfLines={1}>{item.name}</Text>
                     <View style={styles.userTypeBadgeContainer}>
@@ -289,19 +278,9 @@ export default function ConsultationPage() {
                             styles.userTypeBadgeNew, 
                             item.type === 'PEER_LISTENER' ? styles.peerBadge : styles.studentBadge
                         ]}>
-                            {item.type === 'PEER_LISTENER' ? 'PEER LISTENER' : 'STUDENT'}
+                            {peopleRoleLabel(item.type)}
                         </Text>
                     </View>
-                </View>
-            </View>
-            <View style={styles.userCardBody}>
-                <View style={styles.userDetailRow}>
-                    <Text style={styles.userDetailLabel}>📋 Registration:</Text>
-                    <Text style={styles.userDetailValue} numberOfLines={1}>{item.registration_number}</Text>
-                </View>
-                <View style={styles.userDetailRow}>
-                    <Text style={styles.userDetailLabel}>📧 Email:</Text>
-                    <Text style={styles.userDetailValue} numberOfLines={1}>{item.email || 'Not provided'}</Text>
                 </View>
             </View>
             <View style={styles.userCardFooter}>
@@ -431,7 +410,7 @@ export default function ConsultationPage() {
                 </TouchableOpacity>
                 <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultation</Text>
                 <Text style={styles.headerSubtitle}>
-                    {activeTab === 'messages' ? 'Recent messages from students' : 'Enter user ID'}
+                    {activeTab === 'messages' ? 'Recent messages' : 'Search anyone by name or registration number'}
                 </Text>
             </View>
 
@@ -454,7 +433,7 @@ export default function ConsultationPage() {
                     accessibilityState={{ selected: activeTab === 'students' }}
                 >
                     <Text style={[styles.tabText, activeTab === 'students' && styles.activeTabText]}>
-                        👨‍🎓 Students ({students.length})
+                        🔍 People ({students.length})
                     </Text>
                 </TouchableOpacity>
             </View>
@@ -466,18 +445,18 @@ export default function ConsultationPage() {
                         <Text style={styles.searchIcon}>🔍</Text>
                         <TextInput
                             style={styles.searchInput}
-                            placeholder="Enter user ID"
+                            placeholder="Search name or registration number"
                             placeholderTextColor="#999"
                             value={searchText}
                             onChangeText={setSearchText}
                             maxLength={INPUT_LIMITS.userIdSearch}
                             returnKeyType="search"
-                            onSubmitEditing={handleSearch}
-                            accessibilityLabel="Search by user ID"
+                            onSubmitEditing={() => { void handleSearch(); }}
+                            accessibilityLabel="Search people by name or registration number"
                           />
                         <TouchableOpacity
                             style={[styles.searchButton, isSearching && { opacity: 0.6 }]}
-                            onPress={handleSearch}
+                            onPress={() => { void handleSearch(); }}
                             disabled={isSearching}
                             accessibilityState={{ disabled: isSearching, busy: isSearching }}
                         >
@@ -508,7 +487,7 @@ export default function ConsultationPage() {
                             <Text style={styles.emptyIcon}>📧</Text>
                             <Text style={styles.emptyTitle}>No Messages</Text>
                             <Text style={styles.emptyText}>
-                                No messages received from students yet. Students can send you messages from the student-calm page.
+                                No messages yet. Search people to start a conversation.
                             </Text>
                         </View>
                     ) : (
@@ -540,7 +519,7 @@ export default function ConsultationPage() {
                                 <>
                                     <Text style={styles.emptyIcon}>👨‍🎓</Text>
                                     <Text style={styles.emptyText}>
-                                        Enter a user id.
+                                        Search by name or registration number to message anyone.
                                     </Text>
                                 </>
                             )}
@@ -556,7 +535,7 @@ export default function ConsultationPage() {
                             <FlatList
                                 data={filteredStudents}
                                 renderItem={renderStudentItem}
-                                keyExtractor={(item, index) => `${item.id}-${item.registration_number}-${index}`}
+                                keyExtractor={(item) => item.id}
                                 keyboardShouldPersistTaps="handled"
                                 showsVerticalScrollIndicator={false}
                                 contentContainerStyle={styles.userListContainer}
@@ -571,10 +550,10 @@ export default function ConsultationPage() {
             <View style={styles.footer}>
                 <Text style={styles.footerText}>
                     {activeTab === 'messages'
-                        ? `${messages.length} message${messages.length !== 1 ? 's' : ''} received`
+                        ? `${messages.length} message${messages.length !== 1 ? 's' : ''}`
                         : searchText
                             ? `${filteredStudents.length} user${filteredStudents.length !== 1 ? 's' : ''} found`
-                            : `Search for students to start chatting`
+                            : `Search people to start chatting`
                     }
                 </Text>
             </View>
@@ -921,6 +900,7 @@ const styles = StyleSheet.create({
     userIcon: {
         fontSize: 28,
     },
+    userPhoto: { width: 50, height: 50, borderRadius: 25, marginRight: 12, borderWidth: 2, borderColor: '#C3A6E8' },
     userCardInfo: {
         flex: 1,
     },

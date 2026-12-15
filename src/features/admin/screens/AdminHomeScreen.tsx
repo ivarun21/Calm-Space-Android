@@ -258,6 +258,7 @@ export default function AdminHome() {
         items={[
           { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
           { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
+          { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
         ]}
       />
