@@ -7,7 +7,7 @@ import { storageService } from "@/lib/storageService";
 import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
 import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
 import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
-import { deletionFailureMessage, isDeletionServiceMissing } from "@/lib/accountDeletion";
+import { deletionFailureMessage, isAccountGoneAfterDelete, isDeletionServiceMissing } from "@/lib/accountDeletion";
 
 export const useGetProfileList = (user_type: string) => {
   return useQuery({
@@ -183,6 +183,16 @@ export const useDeleteAccount = () => {
       const { data: rpcDeleted, error: rpcError } =
         await supabase.rpc('delete_my_account');
       if (rpcError || rpcDeleted !== true) {
+        // The delete may have committed while its response was lost:
+        // if the server now says this session's user is gone, the
+        // account really is deleted — never report failure (the user
+        // would retry against a gone account and login would fail).
+        const { data: after, error: afterError } = await supabase.auth.getUser();
+        if (isAccountGoneAfterDelete(afterError?.status, !!after?.user)) {
+          const { error: signOutError } =
+            await supabase.auth.signOut({ scope: 'local' });
+          return { success: true, signOutFailed: !!signOutError };
+        }
         logger.warn('delete_my_account RPC failed, trying Edge Function',
           rpcError?.code ?? 'not-confirmed');
         let status: number | null | undefined;

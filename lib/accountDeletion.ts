@@ -22,6 +22,19 @@ export function deletionFailureMessage(failure: DeletionFailure): string {
   }
 }
 
+/**
+ * True when, after a delete call that reported an error, the server
+ * says the session's user no longer exists — the deletion actually
+ * committed and only the response was lost. Network failures and
+ * other statuses never count: the account may still be there.
+ */
+export function isAccountGoneAfterDelete(
+  status: number | null | undefined,
+  hasUser: boolean,
+): boolean {
+  return !hasUser && (status === 401 || status === 403 || status === 404);
+}
+
 /** Re-auth failure wording: wrong password vs everything else. */
 export function reauthFailureMessage(code: string | null | undefined): string {
   if (code === 'invalid_credentials') {

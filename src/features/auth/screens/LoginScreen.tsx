@@ -14,6 +14,7 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { resolveLoginEmail } from '@/lib/loginEmail';
 import { recordAudit } from '@/lib/integrity';
 import { isPasskeyAvailable, signInWithPasskey } from '@/lib/passkey';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
@@ -305,6 +306,34 @@ useEffect(() => {
     }
   }
 
+  // Half-deleted account (profile gone, login bacha): let the user
+  // finish deleting from here instead of being stuck at login.
+  const finishDeletingAccount = () => {
+    Alert.alert(
+      'Delete this account?',
+      'Your profile could not be found. If you had asked to delete your account, this finishes deleting it permanently.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              const { data, error } = await supabase.rpc('delete_my_account');
+              if (error || data !== true) {
+                Alert.alert('Deletion failed', 'Your account could not be deleted. Please try again or contact the university help desk.');
+                return;
+              }
+              await supabase.auth.signOut({ scope: 'local' });
+              setProfileFetchFailed(false);
+              Alert.alert('Account deleted', 'Your account and associated data have been deleted.');
+            })();
+          },
+        },
+      ],
+    );
+  };
+
   if (profileFetchFailed && session?.user?.id) {
     return (
       <View style={[styles.loaderContainer, { padding: 24 }]}>
@@ -326,6 +355,14 @@ useEffect(() => {
           accessibilityLabel="Sign out"
         >
           <Text style={{ color: '#7452C2', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Sign Out</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center' }}
+          onPress={finishDeletingAccount}
+          accessibilityRole="button"
+          accessibilityLabel="Delete this account"
+        >
+          <Text style={{ color: '#B3261E', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Delete This Account</Text>
         </TouchableOpacity>
       </View>
     );
