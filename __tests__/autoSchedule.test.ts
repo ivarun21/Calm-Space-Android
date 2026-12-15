@@ -6,14 +6,14 @@ jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 
 import { planAutoSlots, DEFAULT_SLOT_TIMES } from '@/lib/autoSchedule';
 
-describe('auto slot planning (next 14 days)', () => {
-  const now = new Date(2026, 11, 15, 8, 0, 0); // 15 Dec 2026, 8 AM local
+describe('auto slot planning (next 30 days)', () => {
+  const now = new Date(2026, 11, 15, 7, 0, 0); // 15 Dec 2026, 7 AM local
 
-  it('fills 14 empty days with every default time', () => {
+  it('fills 30 empty days with every default time, from 8 AM', () => {
     const planned = planAutoSlots({ now, existingDates: new Set() });
-    expect(planned).toHaveLength(14 * DEFAULT_SLOT_TIMES.length);
-    expect(planned[0]).toEqual({ date: '2026-12-15', start_time: '09:00:00', end_time: '09:50:00' });
-    expect(planned[planned.length - 1].date).toBe('2026-12-28');
+    expect(planned).toHaveLength(30 * DEFAULT_SLOT_TIMES.length);
+    expect(planned[0]).toEqual({ date: '2026-12-15', start_time: '08:00:00', end_time: '08:50:00' });
+    expect(planned[planned.length - 1].date).toBe('2027-01-13');
   });
 
   it('skips past times today', () => {
@@ -29,7 +29,7 @@ describe('auto slot planning (next 14 days)', () => {
     });
     expect(planned.some((s) => s.date === '2026-12-15')).toBe(false);
     expect(planned.some((s) => s.date === '2026-12-16')).toBe(false);
-    expect(planned).toHaveLength(12 * DEFAULT_SLOT_TIMES.length);
+    expect(planned).toHaveLength(28 * DEFAULT_SLOT_TIMES.length);
   });
 
   it('never refills a date the owner cleared', () => {

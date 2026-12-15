@@ -5,6 +5,7 @@ import { localDateString } from '@/lib/bookingSlots';
 
 /** Default session times (50-minute slots, lunch hour skipped). */
 export const DEFAULT_SLOT_TIMES = [
+  { start_time: '08:00:00', end_time: '08:50:00' },
   { start_time: '09:00:00', end_time: '09:50:00' },
   { start_time: '10:00:00', end_time: '10:50:00' },
   { start_time: '11:00:00', end_time: '11:50:00' },
@@ -13,7 +14,7 @@ export const DEFAULT_SLOT_TIMES = [
   { start_time: '15:00:00', end_time: '15:50:00' },
 ] as const;
 
-export const AUTO_SLOT_DAYS = 14;
+export const AUTO_SLOT_DAYS = 30;
 
 export interface PlannedSlot { date: string; start_time: string; end_time: string }
 
@@ -53,27 +54,41 @@ export async function markAutoSlotDateCleared(ownerId: string, date: string): Pr
   try {
     const raw = await AsyncStorage.getItem(clearedKey(ownerId));
     const dates: string[] = raw ? JSON.parse(raw) : [];
+    // Server tombstone too, so a cleared date stays cleared on any
+    // device. Fail-soft until the migration is applied.
+    void supabase.from('auto_slot_cleared_dates')
+      .upsert({ owner_id: ownerId, date }, { onConflict: 'owner_id,date' })
+      .then(() => undefined, () => undefined);
     if (!dates.includes(date)) {
       // Keep only recent tombstones; old dates are in the past anyway.
-      await AsyncStorage.setItem(clearedKey(ownerId), JSON.stringify([...dates, date].slice(-60)));
+      await AsyncStorage.setItem(clearedKey(ownerId), JSON.stringify([...dates, date].slice(-120)));
     }
   } catch { /* best effort */ }
 }
 
 async function readClearedDates(ownerId: string): Promise<Set<string>> {
+  const cleared = new Set<string>();
   try {
     const raw = await AsyncStorage.getItem(clearedKey(ownerId));
     const dates: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(dates) ? dates.filter((d): d is string => typeof d === 'string') : []);
-  } catch {
-    return new Set();
-  }
+    if (Array.isArray(dates)) {
+      dates.forEach((d) => { if (typeof d === 'string') cleared.add(d); });
+    }
+  } catch { /* local tombstones are best effort */ }
+  try {
+    const { data } = await supabase
+      .from('auto_slot_cleared_dates')
+      .select('date')
+      .eq('owner_id', ownerId);
+    (data ?? []).forEach((row: { date: string }) => cleared.add(row.date));
+  } catch { /* table arrives with its migration; local set still applies */ }
+  return cleared;
 }
 
 const inFlight = new Set<string>();
 
 /**
- * Make sure a peer/expert has default slots for the next 14 days.
+ * Make sure a peer/expert has default slots for the next 30 days.
  * Runs when the provider opens their home/schedule; safe to call often.
  * Only the owner can write their own rows (RLS), so this never creates
  * slots for someone else.
@@ -125,13 +140,20 @@ export async function ensureAutoSlots(profile: {
           ...slot,
           is_available: true,
         });
-    const { error: insertError } = await supabase.from(table).insert(rows);
-    if (insertError) {
-      logger.warn('Auto slots: insert failed', insertError.code ?? insertError.message);
-      return 0;
+    // Chunked: one bad row must not lose a whole month of slots.
+    let inserted = 0;
+    for (let i = 0; i < rows.length; i += 100) {
+      const chunk = rows.slice(i, i + 100);
+      const { error: insertError } = await supabase.from(table).insert(chunk);
+      if (insertError) {
+        logger.warn('Auto slots: insert failed', insertError.code ?? insertError.message);
+      } else {
+        inserted += chunk.length;
+      }
     }
-    logger.debug(`Auto slots: created ${rows.length} ${profile.type} slots`);
-    return rows.length;
+    if (inserted === 0) return 0;
+    logger.debug(`Auto slots: created ${inserted} ${profile.type} slots`);
+    return inserted;
   } catch (error) {
     logger.warn('Auto slots failed', error instanceof Error ? error.message : 'unknown');
     return 0;
