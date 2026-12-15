@@ -8,7 +8,7 @@ import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { FACULTY } from '@/constants/courses';
 import { checkPhoneExists, checkUsernameExists, checkRegistrationNumberExists } from "@/api/Profile";
-import { ageFromDob, MINIMUM_REGISTRATION_AGE } from "@/lib/accountSettings";
+import { ageFromDob, dobToIso, MINIMUM_REGISTRATION_AGE } from "@/lib/accountSettings";
 import Toast from 'react-native-toast-message';
 import { Picker } from '@react-native-picker/picker';
 import { logger } from '@/lib/logger';
@@ -298,7 +298,7 @@ export default function StudentRegister() {
             registration_number: registrationNumber,
             phone_number: phone,
             course: 'FACULTY_OF_' + course.replace(/\s+/g, '_').toUpperCase(),
-            date_of_birth: dob,
+            date_of_birth: dobToIso(dob) ?? dob,
             type: "STUDENT",
           },
         }
@@ -366,9 +366,11 @@ export default function StudentRegister() {
             registration_number: Number(registrationNumber),
             phone_number: Number(phone),
             course: 'FACULTY_OF_' + course.replace(/\s+/g, '_').toUpperCase(),
-            date_of_birth: dob,
+            date_of_birth: dobToIso(dob) ?? dob,
           },
-          { onConflict: 'id', ignoreDuplicates: true },
+          // Update on conflict: repairs a minimal profile row the
+          // signup trigger may have saved when a field clashed.
+          { onConflict: 'id' },
         );
       } catch {
         logger.warn('Profile safety-net save was skipped');

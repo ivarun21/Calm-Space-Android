@@ -328,3 +328,30 @@ export const checkPhoneExists = async (phone: string): Promise<boolean> => {
     return false;
   }
 };
+
+/** Edit own bio (max 300 chars) with owner check and confirmed write. */
+export const useUpdateBio = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { id: string; bio: string }) => {
+      const { data: identity, error: identityError } = await supabase.auth.getUser();
+      if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
+        throw new Error('Cannot update another account');
+      }
+      const bio = data.bio.trim().slice(0, 300);
+      const { data: updated, error } = await supabase
+        .from("profiles")
+        .update({ bio: bio || null })
+        .eq("id", data.id)
+        .select()
+        .maybeSingle();
+      if (error || !updated || (updated.bio ?? '') !== bio) {
+        throw new Error('Bio could not be saved');
+      }
+      return updated;
+    },
+    onSuccess: async (_, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ['profile', variables.id] });
+    },
+  });
+};

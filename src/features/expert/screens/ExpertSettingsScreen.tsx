@@ -23,6 +23,7 @@ import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { facultyLabel } from '@/constants/courses';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -285,6 +286,30 @@ export default function ExpertSetting() {
                 <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.email}</Text>
               </View>
             </View>
+
+            {facultyLabel(safeProfile?.course) && (
+              <View style={styles.infoRow}>
+                <View style={styles.statIcon}>
+                  <Ionicons name="school-outline" size={22} color={Colors.primary} />
+                </View>
+                <View style={styles.statContent}>
+                  <Text style={styles.infoLabel}>Faculty</Text>
+                  <Text style={styles.infoValue}>{facultyLabel(safeProfile?.course)}</Text>
+                </View>
+              </View>
+            )}
+
+            {!!safeProfile?.bio && (
+              <View style={styles.infoRow}>
+                <View style={styles.statIcon}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={22} color={Colors.primary} />
+                </View>
+                <View style={styles.statContent}>
+                  <Text style={styles.infoLabel}>Bio</Text>
+                  <Text style={styles.infoValue}>{safeProfile.bio}</Text>
+                </View>
+              </View>
+            )}
           </View>
 
           <AccountSettingsSection profile={safeProfile} userId={currentUserId} />

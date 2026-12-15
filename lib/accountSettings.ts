@@ -41,3 +41,14 @@ export function ageFromDob(dob: string, today = new Date()): number | null {
   return age;
 }
 export const MINIMUM_REGISTRATION_AGE = 16;
+
+/** DD/MM/YYYY (form) -> YYYY-MM-DD (database). Null when invalid. */
+export function dobToIso(dob: string): string | null {
+  const parts = dob.split('/').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n))) return null;
+  const [day, month, year] = parts;
+  const birth = new Date(year, month - 1, day);
+  if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${year}-${pad(month)}-${pad(day)}`;
+}

@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import React, { useEffect, useState } from 'react';
 import { Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
-import { useUpdateProfileDetails } from '@/api/Profile';
+import { useUpdateBio, useUpdateProfileDetails } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { exportMyData } from '@/lib/dataExport';
@@ -27,8 +27,10 @@ const buttonStyle = {
 
 export function AccountSettingsSection({ profile, userId }: { profile: Profile | null; userId: string | null }) {
   const updateDetails = useUpdateProfileDetails();
+  const updateBio = useUpdateBio();
   const { blockedIds, unblock } = useBlockedUsers(userId);
   const [phone, setPhone] = useState('');
+  const [bio, setBio] = useState('');
   const [notificationsOn, setNotificationsOn] = useState(true);
   const [reminderHour, setReminderHour] = useState<number>(18);
   const [blockedNames, setBlockedNames] = useState<Record<string, string>>({});
@@ -37,6 +39,10 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
   useEffect(() => {
     if (profile) { setPhone(String(profile.phone_number ?? '')); }
   }, [profile?.id, profile?.phone_number]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (profile) { setBio(profile.bio ?? ''); }
+  }, [profile?.id, profile?.bio]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!userId) return;
@@ -67,6 +73,12 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
     setBusy(true);
     try {
       await updateDetails.mutateAsync({ id: userId, phoneNumber: normalizePhone(phone) });
+      try {
+        await updateBio.mutateAsync({ id: userId, bio });
+      } catch {
+        Alert.alert('Saved', 'Phone saved. Bio could not be saved yet, please try again.');
+        return;
+      }
       Alert.alert('Saved', 'Your profile details were updated.');
     } catch {
       Alert.alert('Save failed', 'Your details could not be saved. Please try again.');
@@ -110,6 +122,10 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
   return (
     <View style={{ width: '100%', marginTop: 8 }}>
       <Text style={{ fontSize: 17, fontWeight: 'bold', color: Colors.primary, marginBottom: 10 }}>Profile & Preferences</Text>
+      <Text style={labelStyle}>Bio</Text>
+      <TextInput value={bio} onChangeText={setBio} multiline maxLength={300}
+        placeholder="Write a short bio about yourself"
+        accessibilityLabel="Bio" style={[inputStyle, { minHeight: 84, paddingTop: 14, textAlignVertical: 'top' }]} />
       <Text style={labelStyle}>Phone number</Text>
       <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={15}
         accessibilityLabel="Phone number" style={inputStyle} />

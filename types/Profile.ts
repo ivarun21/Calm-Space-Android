@@ -9,4 +9,5 @@ export type Profile = {
   date_of_birth: string;
   email: string;
   profile_picture_index?: number;
+  bio?: string | null;
 };

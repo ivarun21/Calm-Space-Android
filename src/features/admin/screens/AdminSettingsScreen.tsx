@@ -15,6 +15,7 @@ import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 
 
 
@@ -286,6 +287,9 @@ export default function AdminSetting() {
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
+          <AccountSettingsSection
+            profile={adminProfile?.id === adminId ? adminProfile : null}
+            userId={adminId} />
           <MfaSettingsSection />
           <PasskeySettingsSection />
           <TouchableOpacity

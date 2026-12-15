@@ -20,3 +20,16 @@ export const FACULTY = {
   ENGINEERING_TECHNOLOGY: 'Faculty of Engineering Technology',
   HUMANITIES_LIBERAL_ARTS: 'Faculty of Humanities Social Sciences, and Liberal Arts',
 };
+
+/** Stored course values vary (key, FACULTY_OF_key, or full name). */
+export function facultyLabel(course?: string | null): string | null {
+  if (!course) return null;
+  const key = course.replace(/^FACULTY_OF_/, '').toUpperCase();
+  if (key in FACULTY) return FACULTY[key as keyof typeof FACULTY];
+  const byName = Object.values(FACULTY).find(
+    (name) => name.toLowerCase() === course.toLowerCase(),
+  );
+  if (byName) return byName;
+  const words = course.replace(/_/g, ' ').trim().toLowerCase();
+  return words ? words.replace(/\b\w/g, (c) => c.toUpperCase()) : null;
+}

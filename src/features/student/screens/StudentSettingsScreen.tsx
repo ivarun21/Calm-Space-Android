@@ -23,6 +23,7 @@ import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
 import { chatClearKeysForUser } from '@/lib/chatClearStorage';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { facultyLabel } from '@/constants/courses';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -303,6 +304,30 @@ export default function StudentSetting() {
               <Text style={styles.infoValue}>{profile?.phone_number}</Text>
             </View>
           </View>
+
+          {facultyLabel(profile?.course) && (
+            <View style={styles.infoRow}>
+              <View style={styles.statIcon}>
+                <Ionicons name="school-outline" size={22} color={Colors.primary} />
+              </View>
+              <View style={styles.statContent}>
+                <Text style={styles.infoLabel}>Faculty</Text>
+                <Text style={styles.infoValue}>{facultyLabel(profile?.course)}</Text>
+              </View>
+            </View>
+          )}
+
+          {!!profile?.bio && (
+            <View style={styles.infoRow}>
+              <View style={styles.statIcon}>
+                <Ionicons name="chatbubble-ellipses-outline" size={22} color={Colors.primary} />
+              </View>
+              <View style={styles.statContent}>
+                <Text style={styles.infoLabel}>Bio</Text>
+                <Text style={styles.infoValue}>{profile.bio}</Text>
+              </View>
+            </View>
+          )}
         </View>
 
         <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
