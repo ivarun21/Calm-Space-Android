@@ -203,6 +203,14 @@ export default function StudentSetting() {
     );
   }
 
+
+  const confirmLogout = () => {
+    Alert.alert('Logout', 'Are you sure you want to log out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Logout', style: 'destructive', onPress: () => { void handleLogout(); } },
+    ]);
+  };
+
   return (
     <LinearGradient
       colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]}
@@ -310,37 +318,38 @@ export default function StudentSetting() {
 
         <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
 
-        {/* Privacy Policy Button */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={()=> router.push('/settings/privacy')}>
+        {/* Legal */}
+        <Text style={styles.menuGroupTitle}>Legal</Text>
+        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/settings/privacy')} accessibilityRole="button" accessibilityLabel="Privacy Policy">
           <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} />
-          <Text style={[styles.logoutText, { color: Colors.primary }]}>Privacy Policy</Text>
+          <Text style={styles.menuText} numberOfLines={1}>Privacy Policy</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
         </TouchableOpacity>
-
-        {/* Terms of Service Button */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={()=> router.push('/term')} accessibilityRole="button" accessibilityLabel="Terms of Service">
+        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/term')} accessibilityRole="button" accessibilityLabel="Terms of Service">
           <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
-          <Text style={[styles.logoutText, { color: Colors.primary }]}>Terms of Service</Text>
+          <Text style={styles.menuText} numberOfLines={1}>Terms of Service</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
         </TouchableOpacity>
 
-        {/* CHange password Button */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={()=> router.push('/student/change-password')}>
-          <Ionicons name="key-outline" size={20} color={Colors.error} />
-          <Text style={styles.logoutText}>Change Password</Text>
+        {/* Account */}
+        <Text style={styles.menuGroupTitle}>Account</Text>
+        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/student/change-password')} accessibilityRole="button" accessibilityLabel="Change Password">
+          <Ionicons name="key-outline" size={20} color={Colors.primary} />
+          <Text style={styles.menuText} numberOfLines={1}>Change Password</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
         </TouchableOpacity>
 
-        {/* Logout Button */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+        {/* Logout sits apart from the menu and asks first, so a stray
+            tap never signs the user out. */}
+        <TouchableOpacity style={styles.logoutBtn} onPress={confirmLogout} accessibilityRole="button" accessibilityLabel="Logout">
           <Ionicons name="log-out-outline" size={20} color={Colors.error} />
-          <Text style={styles.logoutText}>Logout</Text>
+          <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
         </TouchableOpacity>
 
         {/* Delete Account Button (Compliance Required) */}
-        <TouchableOpacity 
-          style={[styles.logoutBtn, { marginTop: 40, borderColor: '#ff4d4d', backgroundColor: '#fff5f5' }]} 
-          onPress={handleDeleteAccount}
-        >
-          <Ionicons name="trash-outline" size={20} color="#ff4d4d" />
-          <Text style={[styles.logoutText, { color: '#ff4d4d' }]}>Delete Account & Data</Text>
+        <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount} accessibilityRole="button" accessibilityLabel="Delete Account and Data">
+          <Ionicons name="trash-outline" size={20} color={Colors.error} />
+          <Text style={styles.logoutText} numberOfLines={1}>Delete Account & Data</Text>
         </TouchableOpacity>
       </View>
       </ScrollView>
@@ -558,32 +567,68 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
-  logoutBtn: {
+  menuGroupTitle: {
+    alignSelf: 'flex-start',
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginTop: 24,
+    marginBottom: 10,
+  },
+  menuBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    width: '100%',
+    minHeight: 56,
     backgroundColor: Colors.white,
-    borderRadius: 25,
-    paddingVertical: 12,
-    paddingHorizontal: 40,
-    marginTop: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 16,
+    marginBottom: 10,
+  },
+  menuText: {
+    flex: 1,
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderWidth: 2,
+    width: '100%',
+    minHeight: 56,
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    borderWidth: 1,
     borderColor: Colors.error,
-    shadowColor: Colors.shadow,
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.23,
-    shadowRadius: 2.62,
-    elevation: 4,
+    paddingHorizontal: 16,
+    marginTop: 28,
+    marginBottom: 10,
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    width: '100%',
+    minHeight: 56,
+    backgroundColor: '#fff5f5',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.error,
+    paddingHorizontal: 16,
+    marginBottom: 10,
   },
   logoutText: {
     color: Colors.error,
-    fontWeight: 'bold',
     fontSize: 16,
-    letterSpacing: 1,
+    fontWeight: '700',
   },
   modalOverlay: {
     flex: 1,

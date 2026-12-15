@@ -193,6 +193,14 @@ export default function ExpertSetting() {
     }
   };
 
+
+  const confirmLogout = () => {
+    Alert.alert('Logout', 'Are you sure you want to log out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Logout', style: 'destructive', onPress: () => { void handleLogout(); } },
+    ]);
+  };
+
   return (
     <LinearGradient
       colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]}
@@ -283,40 +291,39 @@ export default function ExpertSetting() {
 
           <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
 
-        {/* Privacy Policy Button */}
-          <TouchableOpacity style={styles.logoutBtn} onPress={()=> {router.push('/settings/privacy')}}>
-            <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} style={{marginRight: 8}} />
-            <Text style={[styles.logoutText, {color: Colors.primary}]} numberOfLines={1}>Privacy Policy</Text>
-          </TouchableOpacity>
+        {/* Legal */}
+        <Text style={styles.menuGroupTitle}>Legal</Text>
+        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/settings/privacy')} accessibilityRole="button" accessibilityLabel="Privacy Policy">
+          <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} />
+          <Text style={styles.menuText} numberOfLines={1}>Privacy Policy</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/term')} accessibilityRole="button" accessibilityLabel="Terms of Service">
+          <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
+          <Text style={styles.menuText} numberOfLines={1}>Terms of Service</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+        </TouchableOpacity>
 
-          {/* Terms of Service Button */}
-          <TouchableOpacity style={styles.logoutBtn} onPress={()=> {router.push('/term')}} accessibilityRole="button" accessibilityLabel="Terms of Service">
-            <Ionicons name="document-text-outline" size={20} color={Colors.primary} style={{marginRight: 8}} />
-            <Text style={[styles.logoutText, {color: Colors.primary}]} numberOfLines={1}>Terms of Service</Text>
-          </TouchableOpacity>
+        {/* Account */}
+        <Text style={styles.menuGroupTitle}>Account</Text>
+        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/expert/change-password')} accessibilityRole="button" accessibilityLabel="Change Password">
+          <Ionicons name="key-outline" size={20} color={Colors.primary} />
+          <Text style={styles.menuText} numberOfLines={1}>Change Password</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+        </TouchableOpacity>
 
-          {/* Change password Button */}
-          <TouchableOpacity style={styles.logoutBtn} onPress={()=> {router.push('/expert/change-password')}}>
-            <Ionicons name="key-outline" size={20} color="#d84315" style={{marginRight: 8}} />
-            <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
-          </TouchableOpacity>
+        {/* Logout sits apart from the menu and asks first, so a stray
+            tap never signs the user out. */}
+        <TouchableOpacity style={styles.logoutBtn} onPress={confirmLogout} accessibilityRole="button" accessibilityLabel="Logout">
+          <Ionicons name="log-out-outline" size={20} color={Colors.error} />
+          <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
+        </TouchableOpacity>
 
-          {/* Logout Button */}
-          <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={20} color="#d84315" style={{marginRight: 8}} />
-            <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
-          </TouchableOpacity>
-
-          {/* Delete Account Button (Compliance Required) */}
-          <TouchableOpacity
-            style={[styles.logoutBtn, { marginTop: 40, borderColor: '#ff4d4d', backgroundColor: '#fff5f5' }]}
-            onPress={handleDeleteAccount}
-            accessibilityRole="button"
-            accessibilityLabel="Delete Account and Data"
-          >
-            <Ionicons name="trash-outline" size={20} color="#ff4d4d" style={{marginRight: 8}} />
-            <Text style={[styles.logoutText, { color: '#ff4d4d' }]} numberOfLines={1}>Delete Account & Data</Text>
-          </TouchableOpacity>
+        {/* Delete Account Button (Compliance Required) */}
+        <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount} accessibilityRole="button" accessibilityLabel="Delete Account and Data">
+          <Ionicons name="trash-outline" size={20} color={Colors.error} />
+          <Text style={styles.logoutText} numberOfLines={1}>Delete Account & Data</Text>
+        </TouchableOpacity>
         </View>
       </ScrollView>
 
@@ -505,28 +512,68 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
   },
-  logoutBtn: {
-    flexDirection: 'row',
-    minHeight: 52,
-    backgroundColor: '#ffebee',
-    borderRadius: 16,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    marginTop: 20,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
+  menuGroupTitle: {
+    alignSelf: 'flex-start',
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginTop: 24,
+    marginBottom: 10,
   },
-  logoutText: {
-    flexShrink: 1,
-    color: '#d84315',
+  menuBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    width: '100%',
+    minHeight: 56,
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 16,
+    marginBottom: 10,
+  },
+  menuText: {
+    flex: 1,
+    color: Colors.text,
     fontSize: 16,
     fontWeight: '600',
+  },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    width: '100%',
+    minHeight: 56,
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.error,
+    paddingHorizontal: 16,
+    marginTop: 28,
+    marginBottom: 10,
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    width: '100%',
+    minHeight: 56,
+    backgroundColor: '#fff5f5',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.error,
+    paddingHorizontal: 16,
+    marginBottom: 10,
+  },
+  logoutText: {
+    color: Colors.error,
+    fontSize: 16,
+    fontWeight: '700',
   },
   exSettingContainer: {
     flex: 1,
