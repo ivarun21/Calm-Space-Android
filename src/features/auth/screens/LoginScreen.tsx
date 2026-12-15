@@ -12,6 +12,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { resolveLoginEmail } from '@/lib/loginEmail';
+import { ensureOwnProfile } from '@/lib/ensureProfile';
 import { recordAudit } from '@/lib/integrity';
 import { isPasskeyAvailable, signInWithPasskey } from '@/lib/passkey';
 import { Alert } from '@/lib/appAlert';
@@ -168,22 +169,20 @@ useEffect(() => {
     setProfileFetchFailed(false);
 
     try {
-      const { data: profile, error } = await supabase
-        .from('profiles')
-        .select('type')
-        .eq('id', session.user.id)
-        .maybeSingle();
+      // Self-heal a missing profile row from signup metadata and
+      // normalize the role case (legacy/web rows may be lowercase):
+      // both used to leave a correct login stuck on this screen.
+      const profileType = await ensureOwnProfile(session.user);
 
-      // Never guess a destination: a failed/missing profile shows a
-      // retryable error instead of defaulting into student-home.
-      if (error || !profile) {
-        logger.error('Profile fetch error during redirect', error);
+      // Never guess a destination: only a verified type routes home.
+      if (!profileType) {
+        logger.error('Profile fetch error during redirect');
         setProfileFetchFailed(true);
         setIsRedirecting(false);
         return;
       }
 
-      switch (profile.type) {
+      switch (profileType) {
         case 'STUDENT':
         case 'PEER':
           router.replace('/student/student-home');
