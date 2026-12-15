@@ -15,7 +15,7 @@ export default function PrivacyPolicy() {
     {
       title: '1. Information We Collect',
       items: [
-        'Profile Information: When you register, we collect your name, email address, registration number, course, and phone number.',
+        'Profile Information: When you register, we collect your name, email address, registration number, course, phone number, and date of birth (used only to confirm you meet the minimum age).',
         'Mood Logs: Mood entries you save are stored in our Supabase database so your trends can be shown to you.',
         'Journal and Gratitude Entries: These stay on your device only. They are not uploaded to our servers.',
         'Messages and Community Content: Chat messages, community posts, comments, and media you upload are stored in Supabase. Community posts and comments are visible to other signed-in users; chat messages are visible only to the conversation participants.',
@@ -54,7 +54,15 @@ export default function PrivacyPolicy() {
       ]
     },
     {
-      title: '5. Security',
+      title: '5. Data Retention',
+      items: [
+        'We keep your account and associated data only while your account exists. When you delete your account, your profile and associated server data are deleted as described above; we do not keep a copy for marketing or analytics.',
+        'Location shared during an SOS request is kept only so responders and admins can act on that request, and is deleted with your account.',
+        'Journal and gratitude entries stay on your device and are removed when you delete your account or uninstall the app.'
+      ]
+    },
+    {
+      title: '6. Security',
       items: [
         'We use industry-standard security measures, including Supabase\'s secure authentication, encrypted connections, and access rules that restrict private data to its owner, to protect your data.'
       ]
@@ -103,7 +111,7 @@ export default function PrivacyPolicy() {
         ))}
 
         <View style={styles.footer}>
-          <Text style={styles.footerTitle}>6. Contact Us</Text>
+          <Text style={styles.footerTitle}>7. Contact Us</Text>
           <Text style={styles.footerText}>
             If you have questions about this policy, please contact us at support@calmspace.com.
           </Text>

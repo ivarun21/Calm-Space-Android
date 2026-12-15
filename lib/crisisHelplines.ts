@@ -45,6 +45,8 @@ export function crisisHelplineTelUrl(helpline: CrisisHelpline): string {
  * Calm Space supports wellbeing; it does not diagnose or treat.
  */
 export const MEDICAL_DISCLAIMER_TEXT =
-  'Calm Space supports your wellbeing and is not a substitute for ' +
-  'professional medical advice, diagnosis or treatment. If you are ' +
-  'in crisis, call 112 or Tele-MANAS on 14416.';
+  'Calm Space is not a medical device and does not diagnose, treat, ' +
+  'cure, or prevent any medical condition. It supports your wellbeing ' +
+  'and is not a substitute for professional medical advice. Please ' +
+  'consult a healthcare professional for medical advice, diagnosis, ' +
+  'or treatment. If you are in crisis, call 112 or Tele-MANAS on 14416.';

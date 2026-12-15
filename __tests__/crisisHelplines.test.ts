@@ -30,6 +30,9 @@ describe('CRISIS_HELPLINES', () => {
 
 describe('MEDICAL_DISCLAIMER_TEXT', () => {
   it('says the app is not a substitute for treatment and gives crisis numbers', () => {
+    expect(MEDICAL_DISCLAIMER_TEXT).toContain(
+      'not a medical device and does not diagnose, treat, cure, or prevent any medical condition'
+    );
     expect(MEDICAL_DISCLAIMER_TEXT).toContain('not a substitute');
     expect(MEDICAL_DISCLAIMER_TEXT).toContain('112');
     expect(MEDICAL_DISCLAIMER_TEXT).toContain('14416');
