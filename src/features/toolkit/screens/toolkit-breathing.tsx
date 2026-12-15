@@ -214,7 +214,7 @@ function BreathPacerWithAudio() {
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                 <Text style={{ color: '#4A2C3A', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{file.name}</Text>
                 {isPlaying && currentTrack === idx ? (
-                  <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#D15E52', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
+                  <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#C94F6D', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Stop</Text>
                   </TouchableOpacity>
                 ) : (
@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
   stopButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#D15E52',
+    backgroundColor: '#C94F6D',
     paddingHorizontal: 25,
     paddingVertical: 10,
     borderRadius: 20,
@@ -715,7 +715,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 15,
     elevation: 5,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -863,7 +863,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 16,
     elevation: 5,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -915,7 +915,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.9)',
     borderStyle: 'solid',
     top: 10,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 2, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,

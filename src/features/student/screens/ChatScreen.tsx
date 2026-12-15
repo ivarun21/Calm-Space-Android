@@ -972,7 +972,7 @@ export default function Chat() {
               placeholderTextColor="#999"
               style={{
                 backgroundColor: '#fff',
-                color: '#000',
+                color: '#4A2C3A',
                 paddingHorizontal: 12,
                 paddingVertical: 8,
                 borderRadius: 8,
@@ -1035,7 +1035,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 24,
-    color: '#000',
+    color: '#4A2C3A',
   },
   headerCenter: {
     flexDirection: 'row',
@@ -1052,7 +1052,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#000',
+    color: '#4A2C3A',
   },
   menuButton: {
     padding: 8,
@@ -1063,7 +1063,7 @@ const styles = StyleSheet.create({
   },
   menuButtonText: {
     fontSize: 24,
-    color: '#000',
+    color: '#4A2C3A',
     fontWeight: 'bold',
   },
   messagesList: {
@@ -1154,7 +1154,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 16,
-    color: '#000',
+    color: '#4A2C3A',
     backgroundColor: '#FFF9F4',
     maxHeight: 100,
     marginRight: 12,
@@ -1168,7 +1168,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
     shadowRadius: 2,

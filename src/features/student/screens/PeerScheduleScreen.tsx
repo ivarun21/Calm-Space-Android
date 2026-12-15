@@ -788,7 +788,7 @@ export default function PeerSchedule() {
                       ]}>
                         <Text style={[
                           styles.slotStatusText,
-                          { color: slot.is_available ? '#7FB894' : '#D26058' }
+                          { color: slot.is_available ? '#7FB894' : '#CE7A97' }
                         ]}>
                           {slot.is_available ? '✓ Available' : '✗ Booked'}
                         </Text>
@@ -804,7 +804,7 @@ export default function PeerSchedule() {
                         : `Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
                       accessibilityState={{ disabled: loading || !slot.id }}
                     >
-                      <Ionicons name="trash-outline" size={22} color="#D26058" />
+                      <Ionicons name="trash-outline" size={22} color="#CE7A97" />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -833,7 +833,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -871,7 +871,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -883,7 +883,7 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 4,
   },
   infoText: {
@@ -897,7 +897,7 @@ const styles = StyleSheet.create({
     padding: 15,
     marginBottom: 20,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -918,7 +918,7 @@ const styles = StyleSheet.create({
   monthText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
   },
   weekDays: {
     flexDirection: 'row',
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
   },
   dayText: {
     fontSize: 16,
-    color: '#333',
+    color: '#4A2C3A',
   },
   todayText: {
     color: Colors.primary,
@@ -1017,7 +1017,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     flex: 1,
   },
   actionBtn: {
@@ -1032,7 +1032,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   deleteAllBtn: {
-    backgroundColor: '#D26058',
+    backgroundColor: '#CE7A97',
   },
   actionBtnText: {
     color: '#fff',
@@ -1080,7 +1080,7 @@ const styles = StyleSheet.create({
   slotTime: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: '#4A2C3A',
   },
   slotStatus: {
     alignSelf: 'flex-start',
@@ -1111,7 +1111,7 @@ const styles = StyleSheet.create({
   scheduleSectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 4,
   },
   scheduleSectionSubtitle: {
@@ -1149,7 +1149,7 @@ const styles = StyleSheet.create({
   formLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 10,
     marginTop: 15,
   },
@@ -1174,7 +1174,7 @@ const styles = StyleSheet.create({
   timeSeparator: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
   },
   timePreview: {
     textAlign: 'center',

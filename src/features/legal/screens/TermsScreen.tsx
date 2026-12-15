@@ -1,4 +1,4 @@
-//varun kumar
+// Terms of service screen.
 import { useFonts } from 'expo-font';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';

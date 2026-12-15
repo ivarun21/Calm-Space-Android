@@ -65,7 +65,7 @@ export default function ToolkitFocus() {
 
   // Scanner challenges
   const scannerTypes = [
-    { challenge: "Name all the RED things around you", color: "#D15E52", icon: "🔴" },
+    { challenge: "Name all the RED things around you", color: "#C94F6D", icon: "🔴" },
     { challenge: "Name all the BLUE things around you", color: "#C05C7E", icon: "🔵" },
     { challenge: "Name all the GREEN things around you", color: "#7FB894", icon: "🟢" },
     { challenge: "Name all the ROUND things around you", color: "#E87FA5", icon: "⭕" },
@@ -469,7 +469,7 @@ export default function ToolkitFocus() {
               <Text style={{
                 fontSize: 36,
                 fontWeight: 'bold',
-                color: scannerTimer <= 10 ? '#D15E52' : '#4A2C3A'
+                color: scannerTimer <= 10 ? '#C94F6D' : '#4A2C3A'
               }}>
                 {scannerTimer}
               </Text>
@@ -524,7 +524,7 @@ export default function ToolkitFocus() {
               accessibilityRole="button"
               accessibilityLabel={scannerActive ? 'Pause challenge' : scannerStarted ? 'Resume challenge' : 'Start challenge'}
               style={{
-                backgroundColor: scannerActive ? '#D15E52' : '#7FB894',
+                backgroundColor: scannerActive ? '#C94F6D' : '#7FB894',
                 borderRadius: 12,
                 padding: 15,
                 minHeight: 44,
@@ -558,7 +558,7 @@ export default function ToolkitFocus() {
                   }}>
                     <Text style={{ fontSize: 14, color: '#4A2C3A', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{answer}</Text>
                     <TouchableOpacity onPress={() => setScannerAnswers(prev => prev.filter((_, i) => i !== index))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -8 }} accessibilityRole="button" accessibilityLabel={`Remove ${answer}`}>
-                      <Text style={{ color: '#D15E52', fontWeight: 'bold' }}>✕</Text>
+                      <Text style={{ color: '#C94F6D', fontWeight: 'bold' }}>✕</Text>
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 20,
     marginBottom: 16,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 6,
@@ -656,7 +656,7 @@ const styles = StyleSheet.create({
   questionLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#D15E52',
+    color: '#C94F6D',
     marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.8,

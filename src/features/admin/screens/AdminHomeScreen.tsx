@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   title: { color: '#B8567A', fontSize: 28, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
   searchContainer: { marginBottom: 16 },
   searchInput: { backgroundColor: '#FFF9F4', color: '#4A2C3A', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#F3D3DC' },
-  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#D15E52', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#C94F6D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   clearBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
   infoText: { color: '#888', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },

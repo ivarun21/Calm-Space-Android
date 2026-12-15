@@ -564,7 +564,7 @@ export default function PeerClientsPage() {
     switch (status) {
       case 'pending': return '#C98E36';
       case 'approved': return '#7FB894';
-      case 'rejected': return '#D26058';
+      case 'rejected': return '#CE7A97';
       case 'complete': return '#A78BCA';
       default: return Colors.textSecondary;
     }
@@ -1261,7 +1261,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 10,
     gap: 8,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 3,
@@ -1271,7 +1271,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#D26058',
+    backgroundColor: '#CE7A97',
   },
   completeButton: {
     backgroundColor: '#A78BCA',
@@ -1383,7 +1383,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
     gap: 8,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 3,

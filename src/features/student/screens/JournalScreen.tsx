@@ -357,7 +357,7 @@ export default function Journal() {
           accessibilityLabel="Retry loading journal"
           style={{ backgroundColor: '#D4ECD4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 20, borderWidth: 1, borderColor: '#C4E4C5', minHeight: 44, justifyContent: 'center' }}
         >
-          <Text style={{ color: '#46BB4C', fontWeight: '600', fontSize: 16 }}>Retry</Text>
+          <Text style={{ color: '#5E9C76', fontWeight: '600', fontSize: 16 }}>Retry</Text>
         </TouchableOpacity>
       </View>
     );
@@ -503,7 +503,7 @@ export default function Journal() {
             accessibilityLabel="Write today's entry"
             style={{ minHeight: 44, justifyContent: 'center', marginBottom: 4 }}
           >
-            <Text style={{ color: '#46BB4C', fontWeight: '700' }}>✏️ Write today&apos;s entry ({getLocalDateKey()})</Text>
+            <Text style={{ color: '#5E9C76', fontWeight: '700' }}>✏️ Write today&apos;s entry ({getLocalDateKey()})</Text>
           </TouchableOpacity>
         )}
         <Text style={{ color: colors.text, fontWeight: '700', marginLeft: 20, marginTop: 6 }}>{selectedDate}</Text>
@@ -548,7 +548,7 @@ Goals for tomorrow..."
         borderTopWidth: 2,
         borderTopColor: colors.border,
         elevation: 5,
-        shadowColor: '#000',
+        shadowColor: '#E8B4C4',
         shadowOffset: { width: 0, height: -2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
@@ -687,7 +687,7 @@ Goals for tomorrow..."
                 borderColor: '#C4E4C5',
               }}
             >
-              <Text style={{ color: '#46BB4C', fontWeight: '600', fontSize: 16 }}>Done</Text>
+              <Text style={{ color: '#5E9C76', fontWeight: '600', fontSize: 16 }}>Done</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -759,7 +759,7 @@ Goals for tomorrow..."
               disabled={gratitudeInputs.some(i => !i.trim()) || gratitudeSaved}
               accessibilityState={{ disabled: gratitudeInputs.some(i => !i.trim()) || gratitudeSaved }}
             >
-              <Text style={{ color: '#46BB4C', fontWeight: '600', fontSize: 18 }}>
+              <Text style={{ color: '#5E9C76', fontWeight: '600', fontSize: 18 }}>
                 {gratitudeSaved ? '✅ Saved!' : '💾 Save Entry'}
               </Text>
             </TouchableOpacity>

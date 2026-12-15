@@ -173,11 +173,11 @@ export default function ResetPassword() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   scrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
-  modalContainer: { backgroundColor: '#FFFDFB', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
+  modalContainer: { backgroundColor: '#FFFDFB', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#E8B4C4', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
   modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#B8567A', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
   inputLabel: { fontSize: 16, color: '#666', marginBottom: 8, fontFamily: 'Tinos' },
   passwordContainer: { position: 'relative', marginBottom: 20 },
-  passwordInput: { borderWidth: 2, borderColor: '#B8567A', borderRadius: 12, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#000' },
+  passwordInput: { borderWidth: 2, borderColor: '#B8567A', borderRadius: 12, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#4A2C3A' },
   eyeIcon: { position: 'absolute', right: 12, top: 12, padding: 4 },
   modalButtonsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
   cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#B8567A', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },

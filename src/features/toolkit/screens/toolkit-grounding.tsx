@@ -168,7 +168,7 @@ export default function ToolkitGrounding() {
         <View style={{ paddingVertical: 20 }}>
           {/* 5-4-3-2-1 Technique */}
           <TouchableOpacity
-            style={{ backgroundColor: '#C05C7E', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
+            style={{ backgroundColor: '#C05C7E', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#E8B4C4', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
             onPress={() => setShow54321(true)}
           >
             <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>🔢 5-4-3-2-1 Technique</Text>
@@ -177,7 +177,7 @@ export default function ToolkitGrounding() {
 
           {/* Describe Your World */}
           <TouchableOpacity
-            style={{ backgroundColor: '#CE7A97', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
+            style={{ backgroundColor: '#CE7A97', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#E8B4C4', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
             onPress={() => setShowDescribeWorld(true)}
           >
             <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Describe Your World</Text>
@@ -188,7 +188,7 @@ export default function ToolkitGrounding() {
 
           {/* Progressive Muscle Relaxation */}
           <TouchableOpacity
-            style={{ backgroundColor: '#D15E52', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
+            style={{ backgroundColor: '#C94F6D', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#E8B4C4', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
             onPress={() => setShowMuscleRelax(true)}
           >
             <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Progressive Muscle Relaxation</Text>
@@ -197,7 +197,7 @@ export default function ToolkitGrounding() {
 
           {/* Mindful Walking */}
           <TouchableOpacity
-            style={{ backgroundColor: '#E87FA5', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
+            style={{ backgroundColor: '#E87FA5', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5, shadowColor: '#E8B4C4', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 5 }}
             onPress={() => setShowMindfulWalk(true)}
           >
             <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Mindful Walking</Text>
@@ -391,7 +391,7 @@ export default function ToolkitGrounding() {
               💪 Progressive Muscle Relaxation
             </Text>
 
-            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#D15E52' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C94F6D' }}>
               {muscleGroups[muscleStep]?.name}
             </Text>
 
@@ -418,7 +418,7 @@ export default function ToolkitGrounding() {
 
               {muscleStep < muscleGroups.length - 1 ? (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#D15E52', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                  style={{ backgroundColor: '#C94F6D', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setMuscleStep(muscleStep + 1)}
                 >
                   <Text style={{ color: '#fff', fontWeight: 'bold' }}>Next</Text>
@@ -445,7 +445,7 @@ export default function ToolkitGrounding() {
                     width: 10,
                     height: 10,
                     borderRadius: 5,
-                    backgroundColor: index === muscleStep ? '#D15E52' : '#CBB9C1',
+                    backgroundColor: index === muscleStep ? '#C94F6D' : '#CBB9C1',
                     marginHorizontal: 3
                   }}
                 />

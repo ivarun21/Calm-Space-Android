@@ -881,7 +881,7 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     paddingHorizontal: 20,
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -958,7 +958,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#333',
+    color: '#4A2C3A',
   },
   clearButton: {
     padding: 5,
@@ -1025,7 +1025,7 @@ const styles = StyleSheet.create({
   senderName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     flex: 1,
     marginRight: 8,
   },
@@ -1065,7 +1065,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 10,
     textAlign: 'center',
   },
@@ -1225,7 +1225,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#D26058',
+    backgroundColor: '#CE7A97',
   },
   deleteButtonText: {
     fontSize: 14,
@@ -1269,15 +1269,15 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#D26058',
+    borderColor: '#CE7A97',
   },
   chatDeleteButtonActive: {
-    backgroundColor: '#D26058',
+    backgroundColor: '#CE7A97',
   },
   chatDeleteButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#D26058',
+    color: '#CE7A97',
   },
   chatDeleteButtonTextActive: {
     color: '#FFF9F4',
@@ -1287,7 +1287,7 @@ const styles = StyleSheet.create({
     top: 12,
     right: 12,
     zIndex: 1,
-    backgroundColor: '#D26058',
+    backgroundColor: '#CE7A97',
     borderRadius: 12,
     padding: 4,
   },
@@ -1297,6 +1297,6 @@ const styles = StyleSheet.create({
   chatDeleteModeItem: {
     backgroundColor: '#FAEFF1',
     borderLeftWidth: 4,
-    borderLeftColor: '#D26058',
+    borderLeftColor: '#CE7A97',
   },
 });

@@ -72,7 +72,7 @@ export const PostModal: React.FC<PostModalProps> = ({
                 accessibilityLabel="Remove selected media"
                 accessibilityState={{ disabled: isPosting }}
               >
-                <Ionicons name="close" size={20} color="#D15E52" />
+                <Ionicons name="close" size={20} color="#C94F6D" />
               </TouchableOpacity>
             </View>
           )}

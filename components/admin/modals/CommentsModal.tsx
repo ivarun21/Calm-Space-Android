@@ -92,7 +92,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                       accessibilityRole="button"
                       accessibilityLabel={`Delete comment by ${comment.author_username}`}
                     >
-                      <Ionicons name="trash" size={16} color="#D15E52" />
+                      <Ionicons name="trash" size={16} color="#C94F6D" />
                     </TouchableOpacity>
                     )}
                   </View>

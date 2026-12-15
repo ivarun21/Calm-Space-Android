@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   svg: { position: 'absolute', top: '20%' },
   header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 15, backgroundColor: 'transparent' },
   backButton: { backgroundColor: Colors.white, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, marginRight: 15, elevation: 4, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, borderWidth: 2, borderColor: Colors.primary },
-  backButtonText: { color: Colors.primary, fontSize: 10, fontWeight: 'bold' },
+  backButtonText: { color: Colors.primary, fontSize: 12, fontWeight: 'bold' },
   headerText: { color: Colors.primary, fontSize: 30, flexShrink: 1, fontWeight: 'bold', flex: 1, textShadowColor: 'transparent', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0 },
   scrollContainer: { paddingHorizontal: 20, paddingBottom: 30 },
   formContainer: { backgroundColor: '#FFFDFB', borderRadius: 20, padding: 25, marginTop: 20, elevation: 8, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
@@ -684,7 +684,7 @@ const styles = StyleSheet.create({
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#E4DCDF' },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.primary },
   courseItem: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#FFF9F4', backgroundColor: '#FFFDFB' },
-  courseText: { fontSize: 16, color: '#333' },
+  courseText: { fontSize: 16, color: '#4A2C3A' },
   registerButtonDisabled: {
     backgroundColor: '#A78BCA',   // a muted version of your primary color (or use Colors.primary + opacity)
     opacity: 0.7,

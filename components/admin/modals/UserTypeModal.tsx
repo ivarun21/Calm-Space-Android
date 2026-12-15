@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   cancelBtn: {
-    backgroundColor: '#D15E52',
+    backgroundColor: '#C94F6D',
     minHeight: 48,
     justifyContent: 'center',
     paddingVertical: 12,

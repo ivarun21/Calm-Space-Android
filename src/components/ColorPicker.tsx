@@ -54,7 +54,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                     {/* Color Preview */}
                     <View style={styles.previewContainer}>
                         <View
-                            style={[styles.colorPreview, { backgroundColor: isValidHex ? customColor : "#CCCCCC" }]}
+                            style={[styles.colorPreview, { backgroundColor: isValidHex ? customColor : "#E4DCDF" }]}
                             accessibilityLabel={`Selected color ${customColor.toUpperCase()}`}
                         />
                         <Text style={styles.colorText}>{customColor.toUpperCase()}</Text>
@@ -74,8 +74,8 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                                 setCustomColor(hslToHex(newHue, saturation, lightness));
                             }}
                             minimumTrackTintColor="#FF0000"
-                            maximumTrackTintColor="#CCCCCC"
-                            thumbTintColor="#7B1FA2"
+                            maximumTrackTintColor="#E4DCDF"
+                            thumbTintColor="#A78BCA"
                             step={1}
                             accessibilityLabel="Hue"
                         />
@@ -94,9 +94,9 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                                 setSaturation(newSaturation);
                                 setCustomColor(hslToHex(hue, newSaturation, lightness));
                             }}
-                            minimumTrackTintColor="#CCCCCC"
-                            maximumTrackTintColor="#7B1FA2"
-                            thumbTintColor="#7B1FA2"
+                            minimumTrackTintColor="#E4DCDF"
+                            maximumTrackTintColor="#A78BCA"
+                            thumbTintColor="#A78BCA"
                             step={1}
                             accessibilityLabel="Saturation"
                         />
@@ -117,7 +117,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             }}
                             minimumTrackTintColor="#000"
                             maximumTrackTintColor="#fff"
-                            thumbTintColor="#7B1FA2"
+                            thumbTintColor="#A78BCA"
                             step={1}
                             accessibilityLabel="Lightness"
                         />
@@ -161,7 +161,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             accessibilityRole="button"
                             accessibilityLabel="Cancel"
                         >
-                            <Text style={{ color: "#DC2626", fontSize: 16, fontWeight: "bold" }}>Cancel</Text>
+                            <Text style={{ color: "#C94F6D", fontSize: 16, fontWeight: "bold" }}>Cancel</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                             onPress={applyCustomColor}
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
         maxWidth: 350,
         maxHeight: "90%",
         elevation: 10,
-        shadowColor: "#000",
+        shadowColor: "#E8B4C4",
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 20,
         fontWeight: "bold",
-        color: "#333",
+        color: "#4A2C3A",
         textAlign: "center",
         marginBottom: 20,
     },
@@ -220,9 +220,9 @@ const styles = StyleSheet.create({
         height: 80,
         borderRadius: 40,
         borderWidth: 3,
-        borderColor: "#CCCCCC",
+        borderColor: "#E4DCDF",
         elevation: 4,
-        shadowColor: "#AAAAAA",
+        shadowColor: "#AB909B",
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.3,
         shadowRadius: 4,
@@ -247,18 +247,18 @@ const styles = StyleSheet.create({
         height: 40,
     },
     hexError: {
-        color: "#DC2626",
+        color: "#C94F6D",
         fontSize: 13,
         marginTop: 6,
     },
     hexInput: {
         borderWidth: 2,
         minHeight: 50,
-        borderColor: "#CCCCCC",
+        borderColor: "#E4DCDF",
         borderRadius: 8,
         padding: 12,
         fontSize: 16,
-        color: "#333",
+        color: "#4A2C3A",
         backgroundColor: "#FFFFFF",
     },
     buttonContainer: {

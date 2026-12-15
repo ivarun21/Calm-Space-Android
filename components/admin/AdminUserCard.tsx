@@ -21,7 +21,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
     switch (status) {
       case 'approved': return '#7FB894';
       case 'pending': return '#CB933A';
-      default: return '#D15E52';
+      default: return '#C94F6D';
     }
   };
 
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderLeftWidth: 4,
     elevation: 3,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,

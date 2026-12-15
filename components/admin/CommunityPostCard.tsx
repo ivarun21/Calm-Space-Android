@@ -37,7 +37,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
           accessibilityRole="button"
           accessibilityLabel={`Delete post by ${post.author_username}`}
         >
-          <Ionicons name="trash-outline" size={20} color="#D15E52" />
+          <Ionicons name="trash-outline" size={20} color="#C94F6D" />
         </TouchableOpacity>
       </View>
 

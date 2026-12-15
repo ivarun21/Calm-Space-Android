@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 20,
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
     elevation: 8,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 8,
   },
   textInput: {
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
-    color: '#333',
+    color: '#4A2C3A',
     minHeight: 120,
     borderWidth: 2,
     borderColor: '#E4DCDF',
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 24,
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   helpInfoTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 8,
   },
   helpInfoText: {

@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
         paddingBottom: 20,
         paddingHorizontal: 20,
         elevation: 4,
-        shadowColor: '#000',
+        shadowColor: '#E8B4C4',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.2,
         shadowRadius: 4,
@@ -687,7 +687,7 @@ const styles = StyleSheet.create({
         minWidth: 0,
         minHeight: 44,
         fontSize: 16,
-        color: '#333',
+        color: '#4A2C3A',
     },
     searchButton: {
         backgroundColor: '#CE7A97',
@@ -748,7 +748,7 @@ const styles = StyleSheet.create({
     senderName: {
         fontSize: 14,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#4A2C3A',
     },
     timestamp: {
         fontSize: 12,
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
     },
     messageText: {
         fontSize: 16,
-        color: '#333',
+        color: '#4A2C3A',
         lineHeight: 22,
     },
     emptyContainer: {
@@ -772,7 +772,7 @@ const styles = StyleSheet.create({
     emptyTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#4A2C3A',
         marginBottom: 10,
         textAlign: 'center',
     },
@@ -842,7 +842,7 @@ const styles = StyleSheet.create({
     studentName: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#4A2C3A',
         marginBottom: 4,
     },
     userTypeBadge: {
@@ -922,7 +922,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         marginRight: 12,
         elevation: 2,
-        shadowColor: '#000',
+        shadowColor: '#E8B4C4',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.2,
         shadowRadius: 2,
@@ -936,14 +936,14 @@ const styles = StyleSheet.create({
     userName: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#4A2C3A',
         marginBottom: 6,
     },
     userTypeBadgeContainer: {
         alignSelf: 'flex-start',
     },
     userTypeBadgeNew: {
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: 'bold',
         paddingHorizontal: 10,
         paddingVertical: 4,
@@ -1070,7 +1070,7 @@ const styles = StyleSheet.create({
     messageSender: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#4A2C3A',
         marginBottom: 2,
     },
     messageTime: {

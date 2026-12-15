@@ -426,7 +426,7 @@ const styles = StyleSheet.create({
         paddingBottom: 20,
         paddingHorizontal: 20,
         elevation: 4,
-        shadowColor: '#000',
+        shadowColor: '#E8B4C4',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.2,
         shadowRadius: 4,
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
         padding: 15,
         borderRadius: 15,
         elevation: 2,
-        shadowColor: '#000',
+        shadowColor: '#E8B4C4',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
@@ -492,7 +492,7 @@ const styles = StyleSheet.create({
     },
     infoValue: {
         fontSize: 14,
-        color: '#333',
+        color: '#4A2C3A',
         fontWeight: 'bold',
         flex: 2,
         minWidth: 0,
@@ -505,7 +505,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
         borderRadius: 15,
         elevation: 1,
-        shadowColor: '#000',
+        shadowColor: '#E8B4C4',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
     emptyTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#4A2C3A',
         marginBottom: 10,
         textAlign: 'center',
     },
@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
         marginRight: 8,
         fontSize: 14,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#4A2C3A',
     },
     timestamp: {
         fontSize: 12,
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
     },
     messageText: {
         fontSize: 16,
-        color: '#333',
+        color: '#4A2C3A',
         lineHeight: 22,
     },
     inputContainer: {

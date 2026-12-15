@@ -136,7 +136,7 @@ export const MoodCalendar = ({
               {day && (
                 <>
                   <Text style={{ fontSize: 18 }}>{getMoodForDate(day)}</Text>
-                  <Text style={{ fontSize: 10 }}>{day}</Text>
+                  <Text style={{ fontSize: 11 }}>{day}</Text>
                 </>
               )}
             </TouchableOpacity>

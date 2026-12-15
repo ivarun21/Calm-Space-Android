@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 10,
     textAlign: 'center',
   },
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   resourceTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 4,
   },
   resourceDescription: {
@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
   },
   modalCloseButton: {
     width: 44,
@@ -549,7 +549,7 @@ const styles = StyleSheet.create({
   modalResourceTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#4A2C3A',
     marginBottom: 10,
   },
   modalResourceDescription: {

@@ -179,7 +179,7 @@ export default function AdminLocation() {
   if (!adminId) {
     return (
       <View style={{ flex: 1, backgroundColor: '#EADCF2', padding: 24, justifyContent: 'center' }}>
-        <Text style={{ color: '#333', textAlign: 'center', fontSize: 16 }}>
+        <Text style={{ color: '#4A2C3A', textAlign: 'center', fontSize: 16 }}>
           {session?.user.id && profileLoading ? 'Checking admin access...' : 'Admin access required.'}
         </Text>
       </View>
@@ -237,7 +237,7 @@ export default function AdminLocation() {
               borderLeftWidth: 4,
               borderLeftColor: location.is_emergency ? '#EE93B2' : '#CE7A97',
               elevation: 2,
-              shadowColor: '#000',
+              shadowColor: '#E8B4C4',
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.1,
               shadowRadius: 4,
@@ -262,7 +262,7 @@ export default function AdminLocation() {
               {/* Location Details */}
               <View style={{ backgroundColor: '#FFF9F4', padding: 12, borderRadius: 8, marginBottom: 12 }}>
                 <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>COORDINATES</Text>
-                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#4A2C3A', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
                   {isValidLocationCoordinates(location.latitude, location.longitude)
                     ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
                     : 'Unavailable'}
@@ -271,14 +271,14 @@ export default function AdminLocation() {
                 {location.address && (
                   <>
                     <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>ADDRESS</Text>
-                    <Text style={{ fontSize: 14, color: '#333', marginBottom: 8 }}>
+                    <Text style={{ fontSize: 14, color: '#4A2C3A', marginBottom: 8 }}>
                       {location.address}
                     </Text>
                   </>
                 )}
 
                 <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>SHARED AT</Text>
-                <Text style={{ fontSize: 14, color: '#333' }}>
+                <Text style={{ fontSize: 14, color: '#4A2C3A' }}>
                   {formatDateTime(location.shared_at)}
                 </Text>
               </View>
@@ -307,7 +307,7 @@ export default function AdminLocation() {
 
                 <TouchableOpacity
                   style={{
-                    backgroundColor: '#D15E52',
+                    backgroundColor: '#C94F6D',
                     paddingVertical: 10,
                     paddingHorizontal: 16,
                     borderRadius: 8,

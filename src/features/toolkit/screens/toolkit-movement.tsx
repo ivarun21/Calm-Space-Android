@@ -141,7 +141,7 @@ export default function ToolkitMovement() {
 
           {/* Shake It Out */}
           <TouchableOpacity
-            style={{ backgroundColor: '#D15E52', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
+            style={{ backgroundColor: '#C94F6D', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
             onPress={() => setShowShakeOut(true)}
           >
             <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Shake It Out!</Text>
@@ -156,7 +156,7 @@ export default function ToolkitMovement() {
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '100%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#4A2C3A' }}>Shake It Out!</Text>
 
-            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#D15E52' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C94F6D' }}>
               {shakeSteps[shakeStep]?.name}
             </Text>
 
@@ -166,7 +166,7 @@ export default function ToolkitMovement() {
 
             {(isShaking || shakeStarted) && (
               <View style={{ alignItems: 'center', marginBottom: 20 }}>
-                <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#D15E52' }}>{shakeTimer}</Text>
+                <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#C94F6D' }}>{shakeTimer}</Text>
                 <Text style={{ fontSize: 16, color: '#4A2C3A' }}>seconds remaining</Text>
               </View>
             )}
@@ -184,7 +184,7 @@ export default function ToolkitMovement() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={{ backgroundColor: isShaking ? '#D15E52' : '#7FB894', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                style={{ backgroundColor: isShaking ? '#C94F6D' : '#7FB894', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                 onPress={toggleShake}
                 accessibilityRole="button"
                 accessibilityLabel={isShaking ? 'Pause shaking' : shakeStarted ? 'Resume shaking' : 'Start shaking'}
@@ -205,17 +205,17 @@ export default function ToolkitMovement() {
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
               <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#D98CA6' }}>Movement Exercise 1</Text>
-                <Text style={{ color: '#333' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in "Shake It Out" for structure.</Text>
+                <Text style={{ color: '#4A2C3A' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in "Shake It Out" for structure.</Text>
               </View>
 
               <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#D98CA6' }}>Movement Exercise 2</Text>
-                <Text style={{ color: '#333' }}>Creative movement prompt: Put on your favorite song and move freely for 2–3 minutes. Focus on how your body feels as you explore different shapes and levels.</Text>
+                <Text style={{ color: '#4A2C3A' }}>Creative movement prompt: Put on your favorite song and move freely for 2–3 minutes. Focus on how your body feels as you explore different shapes and levels.</Text>
               </View>
 
               <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#D98CA6' }}>Movement Exercise 3</Text>
-                <Text style={{ color: '#333' }}>Cool down: Slow your movements, take three deep breaths, and notice any changes in your energy or mood.</Text>
+                <Text style={{ color: '#4A2C3A' }}>Cool down: Slow your movements, take three deep breaths, and notice any changes in your energy or mood.</Text>
               </View>
             </ScrollView>
 

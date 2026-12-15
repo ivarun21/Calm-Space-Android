@@ -406,7 +406,7 @@ export default function ExpertClientPage() {
     switch (status) {
       case 'pending': return '#C99536';
       case 'approved': return '#7FB894';
-      case 'rejected': return '#D26058';
+      case 'rejected': return '#CE7A97';
       default: return '#999';
     }
   };
@@ -696,7 +696,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -751,7 +751,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     paddingVertical: 4,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -764,7 +764,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 44,
     fontSize: 16,
-    color: '#333',
+    color: '#4A2C3A',
     paddingVertical: 0,
   },
   clearButton: {
@@ -842,7 +842,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 15,
     elevation: 3,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 3.84,
@@ -917,7 +917,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     borderRadius: 12,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -953,7 +953,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 15,
     elevation: 3,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 3.84,
@@ -980,7 +980,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: Colors.accentLight || '#FFF9F4',
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: '#E8B4C4',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -1097,7 +1097,7 @@ const styles = StyleSheet.create({
   },
   detailValue: {
     fontSize: 15,
-    color: '#333',
+    color: '#4A2C3A',
     fontWeight: '500',
   },
   requestInfo: {
@@ -1123,7 +1123,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#D26058',
+    backgroundColor: '#CE7A97',
   },
   deleteButton: {
     backgroundColor: '#AC909C',
