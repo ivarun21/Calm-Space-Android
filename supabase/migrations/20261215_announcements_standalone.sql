@@ -7,7 +7,11 @@
 -- This file is idempotent, safe before or after the other announcement
 -- migrations, and replaces every existing policy with the final set:
 --   read   — by audience; peers are students too, so a PEER reads
---            ALL + STUDENTS + PEERS; authors/admins read their own/all.
+--            ALL + STUDENTS + PEERS; authors read their own, admins all.
+-- Live receiver_type is enum notification_receiver_type with NO 'ADMIN'
+-- value (apply failed: invalid input value for enum ... "ADMIN"), so
+-- there is no admin audience and every comparison casts to text first
+-- so policy creation never coerces a literal into the enum.
 --   insert — EXPERT/ADMIN only, as themselves.
 --   update — author only, authorship cannot be transferred.
 --   delete — author or admin.
@@ -62,16 +66,15 @@ create policy "notifications_select_audience" on public.notifications
   for select to authenticated
   using (
     sender_id = auth.uid()
-    or receiver_type = 'ALL'
+    or receiver_type::text = 'ALL'
     or exists (
       select 1 from public.profiles
       where id = auth.uid()
         and (
           type::text = 'ADMIN'
-          or (type::text = 'STUDENT' and receiver_type = 'STUDENTS')
-          or (type::text = 'PEER' and receiver_type in ('STUDENTS', 'PEERS'))
-          or (type::text = 'EXPERT' and receiver_type = 'EXPERTS')
-          or (type::text = 'ADMIN' and receiver_type = 'ADMIN')
+          or (type::text = 'STUDENT' and receiver_type::text = 'STUDENTS')
+          or (type::text = 'PEER' and receiver_type::text in ('STUDENTS', 'PEERS'))
+          or (type::text = 'EXPERT' and receiver_type::text = 'EXPERTS')
         )
     )
   );
@@ -80,13 +83,13 @@ create policy "notifications_insert_author" on public.notifications
   for insert to authenticated
   with check (
     sender_id = auth.uid()
-    and receiver_type in ('ALL', 'STUDENTS', 'PEERS', 'EXPERTS', 'ADMIN')
+    and receiver_type::text in ('ALL', 'STUDENTS', 'PEERS', 'EXPERTS')
     and char_length(title) between 1 and 120
     and char_length(message) between 1 and 2000
     and exists (
       select 1 from public.profiles
       where id = auth.uid()
-        and type::text = sender_type
+        and type::text = sender_type::text
         and type::text in ('EXPERT', 'ADMIN')
     )
   );
@@ -102,13 +105,13 @@ create policy "notifications_update_author" on public.notifications
   )
   with check (
     sender_id = auth.uid()
-    and receiver_type in ('ALL', 'STUDENTS', 'PEERS', 'EXPERTS', 'ADMIN')
+    and receiver_type::text in ('ALL', 'STUDENTS', 'PEERS', 'EXPERTS')
     and char_length(title) between 1 and 120
     and char_length(message) between 1 and 2000
     and exists (
       select 1 from public.profiles
       where id = auth.uid()
-        and type::text = sender_type
+        and type::text = sender_type::text
         and type::text in ('EXPERT', 'ADMIN')
     )
   );

@@ -9,7 +9,7 @@ export function audiencesForProfile(profileType: string | null | undefined): Ann
     case 'STUDENT': return ['ALL', 'STUDENTS'];
     case 'PEER': return ['ALL', 'STUDENTS', 'PEERS']; // peers are students too
     case 'EXPERT': return ['ALL', 'EXPERTS'];
-    case 'ADMIN': return ['ALL', 'ADMIN'];
+    case 'ADMIN': return ['ALL', 'STUDENTS', 'PEERS', 'EXPERTS']; // no ADMIN audience in DB enum; admins read all
     default: return ['ALL'];
   }
 }

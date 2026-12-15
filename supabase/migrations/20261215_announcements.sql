@@ -3,8 +3,9 @@
 -- the table or a read policy for it, so the student home card failed
 -- with "Announcements could not be loaded" wherever the table/policy
 -- was missing. Idempotent and safe to apply before or after the RLS
--- hardening migration; policies here replace the hardening ones with
--- a corrected audience mapping (ADMIN, not ADMINS).
+-- hardening migration; policies here replace the hardening ones.
+-- Live receiver_type is an enum with no 'ADMIN' value, so comparisons
+-- cast to text and there is no admin audience (admins read all).
 
 begin;
 
@@ -37,21 +38,20 @@ revoke all on table public.notifications from anon;
 grant select, insert, update, delete on table public.notifications to authenticated;
 
 -- Recipients read by audience; authors and admins read everything.
--- Audience names are plural in the data (STUDENTS/PEERS/EXPERTS) but
--- ADMIN stays singular, so map explicitly instead of appending 'S'.
+-- Audience names are plural in the data (STUDENTS/PEERS/EXPERTS);
+-- map explicitly instead of appending 'S' (ADMIN would become ADMINS).
 drop policy if exists "notifications_select_audience" on public.notifications;
 create policy "notifications_select_audience" on public.notifications
   for select to authenticated
   using (
     sender_id = auth.uid()
-    or receiver_type = 'ALL'
-    or receiver_type = case (
+    or receiver_type::text = 'ALL'
+    or receiver_type::text = case (
       select type::text from public.profiles where id = auth.uid()
     )
       when 'STUDENT' then 'STUDENTS'
       when 'PEER' then 'PEERS'
       when 'EXPERT' then 'EXPERTS'
-      when 'ADMIN' then 'ADMIN'
       else 'ALL'
     end
     or exists (
@@ -69,7 +69,7 @@ create policy "notifications_insert_author" on public.notifications
     and exists (
       select 1 from public.profiles
       where id = auth.uid()
-        and type::text = sender_type
+        and type::text = sender_type::text
         and type::text in ('EXPERT', 'ADMIN')
     )
   );

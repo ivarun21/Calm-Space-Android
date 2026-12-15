@@ -10,6 +10,7 @@ describe('announcements audience', () => {
   it('maps profile types to receiver audiences', () => {
     expect(audiencesForProfile('STUDENT')).toEqual(['ALL', 'STUDENTS']);
     expect(audiencesForProfile('PEER')).toEqual(['ALL', 'STUDENTS', 'PEERS']);
+    expect(audiencesForProfile('ADMIN')).toEqual(['ALL', 'STUDENTS', 'PEERS', 'EXPERTS']);
     expect(audiencesForProfile(null)).toEqual(['ALL']);
   });
   it('filters and sorts newest first with a cap', () => {

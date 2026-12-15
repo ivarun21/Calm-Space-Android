@@ -389,8 +389,8 @@ create policy "notifications_select_audience" on public.notifications
   using (
     sender_id = auth.uid()
     or public.is_admin()
-    or receiver_type = 'ALL'
-    or receiver_type = public.my_profile_type() || 'S'
+    or receiver_type::text = 'ALL'
+    or receiver_type::text = public.my_profile_type() || 'S'
   );
 
 drop policy if exists "notifications_insert_author" on public.notifications;
@@ -398,7 +398,7 @@ create policy "notifications_insert_author" on public.notifications
   for insert to authenticated
   with check (
     sender_id = auth.uid()
-    and sender_type = public.my_profile_type()
+    and sender_type::text = public.my_profile_type()
     and public.my_profile_type() in ('EXPERT', 'ADMIN')
   );
 

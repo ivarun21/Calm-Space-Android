@@ -59,7 +59,7 @@ create policy "notifications_update_author" on public.notifications
     and exists (
       select 1 from public.profiles
       where id = auth.uid()
-        and type::text = sender_type
+        and type::text = sender_type::text
         and type::text in ('EXPERT', 'ADMIN')
     )
   );

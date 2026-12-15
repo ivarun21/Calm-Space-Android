@@ -29,7 +29,7 @@ export function isValidNotificationDraft(draft: Draft): boolean {
   const message = typeof draft.message === 'string' ? draft.message.trim() : '';
   return Boolean(draft.sender_id &&
     (draft.sender_type === 'EXPERT' || draft.sender_type === 'ADMIN') &&
-    ['ALL', 'STUDENTS', 'EXPERTS', 'PEERS', 'ADMIN'].includes(draft.receiver_type) &&
+    ['ALL', 'STUDENTS', 'EXPERTS', 'PEERS'].includes(draft.receiver_type) &&
     ['LOW', 'MEDIUM', 'HIGH'].includes(draft.priority) &&
     title.length > 0 && title.length <= 120 &&
     message.length > 0 && message.length <= 1000);
