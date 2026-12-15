@@ -23,6 +23,7 @@ import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
+import { friendlyErrorMessage } from '@/lib/userError';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -75,7 +76,7 @@ export default function ExpertChangePassword() {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        Alert.alert("Incorrect Password", error.message);
+        Alert.alert("Incorrect Password", friendlyErrorMessage(error, "The current password is incorrect."));
         return;
       }
 
@@ -83,7 +84,7 @@ export default function ExpertChangePassword() {
         password: newPassword,
       });
       if (updateError) {
-        Alert.alert("Error", updateError.message);
+        Alert.alert("Error", friendlyErrorMessage(updateError, "Your password could not be updated. Please try again."));
         return;
       }
 

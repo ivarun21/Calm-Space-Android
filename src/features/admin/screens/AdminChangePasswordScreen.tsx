@@ -23,6 +23,7 @@ import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
+import { friendlyErrorMessage } from '@/lib/userError';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -89,7 +90,7 @@ export default function AdminChangePassword() {
         password: newPassword,
       });
       if (updateError) {
-        Alert.alert('Update Failed', updateError.message);
+        Alert.alert('Update Failed', friendlyErrorMessage(updateError, 'Your password could not be updated. Please try again.'));
         return;
       }
 

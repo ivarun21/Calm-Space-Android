@@ -20,6 +20,7 @@ import { ChatMessage, GroupedConversation } from '@/types/Message';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { friendlyErrorMessage } from '@/lib/userError';
 import { searchPublicStudents } from '@/lib/publicProfiles';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 
@@ -217,7 +218,7 @@ export default function ConsultationPage() {
 
             if (error) {
                 logger.error('❌ Error searching users:', error);
-                Alert.alert('Search Error', `Failed to search: ${error.message}`);
+                Alert.alert('Search Error', friendlyErrorMessage(error, 'Search could not be completed. Please try again.'));
                 return;
             }
 
@@ -264,7 +265,7 @@ export default function ConsultationPage() {
             if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
                 Alert.alert('Network Error', 'Unable to search. Please check your internet connection and try again.');
             } else {
-                Alert.alert('Search Error', `An unexpected error occurred: ${error.message || 'Unknown error'}`);
+                Alert.alert('Search Error', friendlyErrorMessage(error, 'Search could not be completed. Please try again.'));
             }
         } finally {
             searchInFlight.current = false;

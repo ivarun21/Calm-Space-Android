@@ -5,6 +5,7 @@ import { Colors } from '@/constants/Colors';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { Profile } from '@/types/Profile';
 import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
+import { isInternalErrorText } from '@/lib/userError';
 
 interface BookingModalProps {
   visible: boolean;
@@ -119,7 +120,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     } catch (error) {
       Alert.alert(
         'Unable to book',
-        error instanceof Error && error.message
+        error instanceof Error && error.message && !isInternalErrorText(error.message)
           ? error.message
           : 'The session could not be booked. Please try again.',
       );

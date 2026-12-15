@@ -13,6 +13,7 @@ import Toast from 'react-native-toast-message';
 import { Picker } from '@react-native-picker/picker';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
+import { friendlyErrorMessage } from '@/lib/userError';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -49,15 +50,17 @@ export default function StudentRegister() {
   const getAuthErrorDetails = (message?: string, fallback = 'Registration failed') => {
     if (isCaptchaAuthError(message)) {
       return {
-        title: 'Captcha protection enabled',
-        message:
-          'Supabase Auth is requiring a captcha token for registration. Disable captcha protection in Supabase Auth settings or add a captcha flow to the app before trying again.',
+        title: 'Security check required',
+        message: 'A security check is required right now. Please try again in a little while.',
       };
     }
 
     return {
       title: fallback,
-      message: message || fallback,
+      message: friendlyErrorMessage(
+        { message },
+        'We could not create your account. Please check your details and try again.',
+      ),
     };
   };
 
@@ -313,13 +316,13 @@ export default function StudentRegister() {
         const msg = authError.message.toLowerCase();
         if (msg.includes('rate limit') || authError.status === 429) {
           setRateLimitedUntil(Date.now() + 60000);
-          Alert.alert("⏱️ Rate Limit", "Too many attempts. Please wait a few minutes.");
+          Alert.alert("Please wait", "Too many attempts. Please wait a few minutes and try again.");
         } else if (msg.includes('already registered') || msg.includes('exists')) {
           Alert.alert("Account exists", "This email is already registered. Please login instead.", [
             { text: "Go to Login", onPress: () => router.replace('/') }
           ]);
         } else {
-          Alert.alert("Registration Failed", authError.message);
+          Alert.alert("Registration Failed", friendlyErrorMessage(authError, "We could not create your account. Please check your details and try again."));
         }
         setLoading(false);
         return;
@@ -346,6 +349,28 @@ export default function StudentRegister() {
 
       // If we reach here, we have a session. Wait for trigger to complete just in case.
       await new Promise(resolve => setTimeout(resolve, 500));
+
+      // Safety net: make sure the profile row exists even if the
+      // automatic profile creation hit a clash with older details.
+      // Ignore the result; a clash here must not block the new account.
+      try {
+        await supabase.from('profiles').upsert(
+          {
+            id: authData.user.id,
+            email,
+            name,
+            username,
+            type: 'STUDENT',
+            registration_number: Number(registrationNumber),
+            phone_number: Number(phone),
+            course: 'FACULTY_OF_' + course.replace(/\s+/g, '_').toUpperCase(),
+            date_of_birth: dob,
+          },
+          { onConflict: 'id', ignoreDuplicates: true },
+        );
+      } catch {
+        logger.warn('Profile safety-net save was skipped');
+      }
 
       Toast.show({
         type: 'success',

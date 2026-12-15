@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { friendlyErrorMessage } from '@/lib/userError';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -77,9 +78,7 @@ export default function ExpertSetting() {
               signOutFailed = result.signOutFailed;
             } catch (deletionError) {
               logger.error('Account deletion was not completed');
-              Alert.alert('Deletion failed', deletionError instanceof Error && deletionError.message
-                ? deletionError.message
-                : 'Your account could not be deleted. Please check your connection and try again.');
+              Alert.alert('Deletion failed', friendlyErrorMessage(deletionError, 'Your account could not be deleted. Please check your connection and try again.'));
               deletionInFlight.current = false;
               return;
             }

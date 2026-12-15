@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useId } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
+import { friendlyErrorMessage } from '@/lib/userError';
 import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { AdminUser, UserStatistics } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
@@ -150,7 +151,7 @@ export const useAdminDashboard = (activeTab: string) => {
       Toast.show({
         type: 'error',
         text1: 'Update failed',
-        text2: (typeof error?.message === 'string' && error.message) || 'An unexpected error occurred',
+        text2: friendlyErrorMessage(error, 'The change could not be saved. Please try again.'),
       });
       return false;
     } finally {

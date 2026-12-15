@@ -16,6 +16,7 @@ import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSec
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { logger } from '@/lib/logger';
+import { friendlyErrorMessage } from '@/lib/userError';
 import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
 import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
@@ -145,9 +146,7 @@ export default function StudentSetting() {
               signOutFailed = result.signOutFailed;
             } catch (deletionError) {
               logger.error('Account deletion was not completed');
-              Alert.alert('Deletion failed', deletionError instanceof Error && deletionError.message
-                ? deletionError.message
-                : 'Your account could not be deleted. Please check your connection and try again.');
+              Alert.alert('Deletion failed', friendlyErrorMessage(deletionError, 'Your account could not be deleted. Please check your connection and try again.'));
               deletionInFlight.current = false;
               return;
             }

@@ -49,7 +49,7 @@ export default function FrontPage() {
       return {
         title: 'Security check required',
         message:
-          'Supabase Auth is requiring a captcha token. Please contact support or try again later.',
+          'A security check is required right now. Please try again in a little while.',
       };
     }
 

@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableO
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
+import { friendlyErrorMessage } from '@/lib/userError';
 
 export default function ResetPassword() {
   const router = useRouter();
@@ -95,7 +96,7 @@ export default function ResetPassword() {
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {
-        Toast.show({ type: 'error', text1: error.message });
+        Toast.show({ type: 'error', text1: friendlyErrorMessage(error, 'Unable to update password. Please try again.') });
         return;
       }
       Toast.show({ type: 'success', text1: 'Password updated successfully!' });

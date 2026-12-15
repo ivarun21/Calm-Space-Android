@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { friendlyErrorMessage } from '@/lib/userError';
 /**
  * Common utility functions used across the application
  * Centralized to avoid code duplication
@@ -218,12 +219,12 @@ export const getSupabaseErrorMessage = (error: any, defaultMessage: string = 'An
 
   // Table doesn't exist
   if (error.code === '42P01') {
-    return 'Database table not found. Please contact support.';
+    return 'This is not available right now. Please try again later.';
   }
   
   // Permission denied
   if (error.code === '42501' || error.message?.includes('row-level security')) {
-    return 'Permission denied. Please check your access rights.';
+    return 'You do not have permission to do this.';
   }
   
   // Unique constraint violation
@@ -236,7 +237,7 @@ export const getSupabaseErrorMessage = (error: any, defaultMessage: string = 'An
     return 'Related record not found.';
   }
 
-  return error.message || defaultMessage;
+  return friendlyErrorMessage(error, defaultMessage);
 };
 
 /**
@@ -427,7 +428,7 @@ export const uploadMediaToSupabase = async (
         upsert: false,
       });
 
-    if (error) throw new Error(`Supabase upload failed: ${error.message}`);
+    if (error) throw new Error('Upload failed. Please try again.');
 
     const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(filePath);
     if (!urlData?.publicUrl) throw new Error('Failed to get public URL for uploaded media');
