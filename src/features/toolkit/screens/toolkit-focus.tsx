@@ -415,7 +415,7 @@ export default function ToolkitFocus() {
               <Text style={{ color: '#e17055', fontSize: 18, fontWeight: 'bold' }}>✕</Text>
             </TouchableOpacity>
 
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2E1B3D' }}>
               👀 Name All Things
             </Text>
 
@@ -469,7 +469,7 @@ export default function ToolkitFocus() {
               <Text style={{
                 fontSize: 36,
                 fontWeight: 'bold',
-                color: scannerTimer <= 10 ? '#e74c3c' : '#2c3e50'
+                color: scannerTimer <= 10 ? '#e74c3c' : '#2E1B3D'
               }}>
                 {scannerTimer}
               </Text>
@@ -540,7 +540,7 @@ export default function ToolkitFocus() {
 
             {/* Results */}
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 10, color: '#2c3e50' }}>
+              <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 10, color: '#2E1B3D' }}>
                 Found Items ({scannerAnswers.length}):
               </Text>
               <ScrollView style={{ flex: 1, maxHeight: 150 }} keyboardShouldPersistTaps="handled">
@@ -556,7 +556,7 @@ export default function ToolkitFocus() {
                     flexDirection: 'row',
                     justifyContent: 'space-between'
                   }}>
-                    <Text style={{ fontSize: 14, color: '#2c3e50', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{answer}</Text>
+                    <Text style={{ fontSize: 14, color: '#2E1B3D', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{answer}</Text>
                     <TouchableOpacity onPress={() => setScannerAnswers(prev => prev.filter((_, i) => i !== index))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -8 }} accessibilityRole="button" accessibilityLabel={`Remove ${answer}`}>
                       <Text style={{ color: '#e74c3c', fontWeight: 'bold' }}>✕</Text>
                     </TouchableOpacity>
@@ -681,7 +681,7 @@ const styles = StyleSheet.create({
   },
   answerText: {
     fontSize: 16,
-    color: '#2c3e50',
+    color: '#2E1B3D',
     lineHeight: 24,
     fontWeight: '500',
     fontStyle: 'italic',

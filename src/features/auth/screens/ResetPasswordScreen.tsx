@@ -111,7 +111,7 @@ export default function ResetPassword() {
   if (isChecking) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color="#4F21A2" />
+        <ActivityIndicator size="large" color="#4A148C" />
       </View>
     );
   }
@@ -134,7 +134,7 @@ export default function ResetPassword() {
             maxLength={INPUT_LIMITS.newPassword}
           />
           <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide new password' : 'Show new password'}>
-            <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />
+            <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#4A148C" />
           </TouchableOpacity>
         </View>
 
@@ -150,7 +150,7 @@ export default function ResetPassword() {
             maxLength={INPUT_LIMITS.newPassword}
           />
           <TouchableOpacity onPress={() => setConfirmVisible(!confirmVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={confirmVisible ? 'Hide confirm password' : 'Show confirm password'}>
-            <Ionicons name={confirmVisible ? 'eye-off' : 'eye'} size={24} color="#4F21A2" />
+            <Ionicons name={confirmVisible ? 'eye-off' : 'eye'} size={24} color="#4A148C" />
           </TouchableOpacity>
         </View>
 
@@ -174,14 +174,14 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   scrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
   modalContainer: { backgroundColor: 'white', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
-  modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#4F21A2', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
+  modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#4A148C', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
   inputLabel: { fontSize: 16, color: '#666', marginBottom: 8, fontFamily: 'Tinos' },
   passwordContainer: { position: 'relative', marginBottom: 20 },
-  passwordInput: { borderWidth: 2, borderColor: '#4F21A2', borderRadius: 10, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#000' },
+  passwordInput: { borderWidth: 2, borderColor: '#4A148C', borderRadius: 12, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#000' },
   eyeIcon: { position: 'absolute', right: 12, top: 12, padding: 4 },
   modalButtonsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4F21A2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, flex: 0.45 },
-  cancelButtonText: { color: '#4F21A2', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
-  confirmButton: { backgroundColor: '#4F21A2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, flex: 0.45 },
+  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4A148C', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },
+  cancelButtonText: { color: '#4A148C', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
+  confirmButton: { backgroundColor: '#4A148C', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },
   confirmButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
 });

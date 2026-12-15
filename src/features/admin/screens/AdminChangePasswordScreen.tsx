@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   greeting: {
     fontSize: 26,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: Colors.text,
     textAlign: 'center',
     marginBottom: 32,
   },
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2C3E50',
+    color: Colors.text,
     marginBottom: 12,
   },
   passwordWrapper: {
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 16,
     fontSize: 16,
-    color: '#2C3E50',
+    color: Colors.text,
     paddingRight: 56,
     borderWidth: 1,
     borderColor: '#E1E8ED',

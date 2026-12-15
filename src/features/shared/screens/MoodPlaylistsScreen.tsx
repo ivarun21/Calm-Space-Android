@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2c3e50',
+    color: '#2E1B3D',
     marginBottom: 15,
     textAlign: 'center',
   },
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   moodGuideTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2c3e50',
+    color: '#2E1B3D',
     marginBottom: 15,
     textAlign: 'center',
   },

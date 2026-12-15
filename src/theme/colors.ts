@@ -41,3 +41,20 @@ export const Colors = {
   border: '#D1C4E9',       // Light purple border
   shadow: '#B39DDB',       // Purple shadow
 };
+
+// Shared spacing scale (4pt grid) for screens adopting theme tokens.
+export const Spacing = {
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+};
+
+// Shared corner radii: inputs/buttons sm, cards md/lg, pill buttons/tab bars.
+export const Radius = {
+  sm: 12,
+  md: 16,
+  lg: 20,
+  pill: 25,
+};

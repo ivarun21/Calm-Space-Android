@@ -211,7 +211,7 @@ export default function ToolkitGrounding() {
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
-              <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
+              <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2E1B3D' }}>
                 {steps54321[currentStep]?.title}
               </Text>
 
@@ -292,12 +292,12 @@ export default function ToolkitGrounding() {
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
-              <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
+              <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2E1B3D' }}>
                 🌍 Describe Your World
               </Text>
 
               <ScrollView style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>What sounds do you hear?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2E1B3D' }}>What sounds do you hear?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#2ecc71', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the sounds around you..."
@@ -307,7 +307,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>What scents do you smell?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2E1B3D' }}>What scents do you smell?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#2ecc71', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe any scents or smells..."
@@ -317,7 +317,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>What textures can you feel?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2E1B3D' }}>What textures can you feel?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#2ecc71', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe textures and physical sensations..."
@@ -327,7 +327,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>How does the temperature feel?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2E1B3D' }}>How does the temperature feel?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#2ecc71', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the temperature and air..."
@@ -337,7 +337,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>What colors do you see?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2E1B3D' }}>What colors do you see?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#2ecc71', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the colors and visual details..."
@@ -347,7 +347,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2c3e50' }}>How are you feeling right now?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#2E1B3D' }}>How are you feeling right now?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#2ecc71', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe your current emotions and state..."
@@ -387,7 +387,7 @@ export default function ToolkitGrounding() {
       <Modal visible={showMuscleRelax} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMuscleRelax(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2E1B3D' }}>
               💪 Progressive Muscle Relaxation
             </Text>
 
@@ -395,7 +395,7 @@ export default function ToolkitGrounding() {
               {muscleGroups[muscleStep]?.name}
             </Text>
 
-            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 30, color: '#2c3e50', lineHeight: 24 }}>
+            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 30, color: '#2E1B3D', lineHeight: 24 }}>
               {muscleGroups[muscleStep]?.instruction}
             </Text>
 
@@ -459,7 +459,7 @@ export default function ToolkitGrounding() {
       <Modal visible={showMindfulWalk} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMindfulWalk(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2E1B3D' }}>
               Mindful Walking
             </Text>
 
@@ -467,7 +467,7 @@ export default function ToolkitGrounding() {
               {walkingSteps[walkingStep]?.title}
             </Text>
 
-            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 30, color: '#2c3e50', lineHeight: 24 }}>
+            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 30, color: '#2E1B3D', lineHeight: 24 }}>
               {walkingSteps[walkingStep]?.instruction}
             </Text>
 

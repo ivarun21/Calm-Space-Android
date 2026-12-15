@@ -154,20 +154,20 @@ export default function ToolkitMovement() {
       <Modal visible={showShakeOut} animationType="slide" transparent={true} onRequestClose={() => { setShowShakeOut(false); setIsShaking(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '100%' }}>
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>Shake It Out!</Text>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2E1B3D' }}>Shake It Out!</Text>
 
             <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#e74c3c' }}>
               {shakeSteps[shakeStep]?.name}
             </Text>
 
-            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 20, color: '#2c3e50', lineHeight: 24 }}>
+            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 20, color: '#2E1B3D', lineHeight: 24 }}>
               {shakeSteps[shakeStep]?.instruction}
             </Text>
 
             {(isShaking || shakeStarted) && (
               <View style={{ alignItems: 'center', marginBottom: 20 }}>
                 <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#e74c3c' }}>{shakeTimer}</Text>
-                <Text style={{ fontSize: 16, color: '#2c3e50' }}>seconds remaining</Text>
+                <Text style={{ fontSize: 16, color: '#2E1B3D' }}>seconds remaining</Text>
               </View>
             )}
 
@@ -200,7 +200,7 @@ export default function ToolkitMovement() {
       <Modal visible={showDanceArt} animationType="slide" transparent={true} onRequestClose={() => setShowDanceArt(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '100%' }}>
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2c3e50' }}>Dance and Movement Art</Text>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2E1B3D' }}>Dance and Movement Art</Text>
 
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
               <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>

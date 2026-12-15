@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: Colors.text,
   },
   badge: {
     backgroundColor: Colors.primary,
@@ -503,8 +503,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   messageText: {
-    fontSize: 15,
-    color: '#2C3E50',
+    fontSize: 14,
+    color: Colors.text,
     lineHeight: 22,
   },
   messageDivider: {
@@ -561,7 +561,7 @@ const styles = StyleSheet.create({
   logoutText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2C3E50',
+    color: Colors.text,
     marginBottom: 2,
   },
   logoutSubtext: {

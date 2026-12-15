@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
   inputTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: '#2E1B3D',
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 12,
     fontSize: 16,
-    color: '#2C3E50',
+    color: '#2E1B3D',
     backgroundColor: '#F8F9FA',
     minHeight: 50,
     textAlignVertical: 'top',
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   historyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: '#2E1B3D',
     textAlign: 'center',
     marginBottom: 20,
   },
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
   },
   historyItem: {
     fontSize: 14,
-    color: '#2C3E50',
+    color: '#2E1B3D',
     marginBottom: 4,
     lineHeight: 20,
   },
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
   tipsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: '#2E1B3D',
     textAlign: 'center',
     marginBottom: 15,
   },

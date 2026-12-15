@@ -105,9 +105,9 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
       <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 20, borderWidth: 4, borderColor: '#3498db', backgroundColor: '#e8f4fd', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ color: '#2c3e50', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
+        <Text style={{ color: '#2E1B3D', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
       </Animated.View>
-      <Text style={{ color: '#2c3e50', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
+      <Text style={{ color: '#2E1B3D', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
     </View>
   );
 }
@@ -202,7 +202,7 @@ function BreathPacerWithAudio() {
           <Text style={{ color: '#ffffff', fontSize: 18 }}>+</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#e8f4fd', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
-          <Text style={{ color: '#2c3e50', fontSize: 18 }}>▼</Text>
+          <Text style={{ color: '#2E1B3D', fontSize: 18 }}>▼</Text>
         </TouchableOpacity>
       </View>
       {showList && (
@@ -212,7 +212,7 @@ function BreathPacerWithAudio() {
           ) : (
             audioFiles.map((file, idx) => (
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ color: '#2c3e50', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{file.name}</Text>
+                <Text style={{ color: '#2E1B3D', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{file.name}</Text>
                 {isPlaying && currentTrack === idx ? (
                   <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#e74c3c', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Stop</Text>
@@ -723,7 +723,7 @@ const styles = StyleSheet.create({
   exerciseTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: '#2E1B3D',
     marginBottom: 8,
   },
   exerciseDescription: {
@@ -761,7 +761,7 @@ const styles = StyleSheet.create({
   tipsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: '#2E1B3D',
     marginBottom: 15,
     textAlign: 'center',
   },
@@ -871,7 +871,7 @@ const styles = StyleSheet.create({
   componentTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2c3e50',
+    color: '#2E1B3D',
     textAlign: 'center',
     marginBottom: 10,
   },
