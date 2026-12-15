@@ -385,7 +385,7 @@ export default function StudentRegister() {
         <Path d="M0,20 C30,40 70,0 100,20 L100,100 L0,100 Z" fill="#D8BFD8" />
       </Svg>
 
-      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">

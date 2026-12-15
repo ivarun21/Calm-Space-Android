@@ -52,7 +52,8 @@
         }
       ],
       "allowBackup": false,
-      "jsEngine": "hermes"
+      "jsEngine": "hermes",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "bundler": "metro",

@@ -369,9 +369,12 @@ useEffect(() => {
         </TouchableOpacity>
       </View>
 
-      <Modal visible={loginModalVisible} animationType="slide" transparent={true} onRequestClose={() => { if (!isLoading && !isForgotPasswordLoading) setLoginModalVisible(false); }}>
-        <KeyboardAvoidingView style={styles.modalBackground} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ScrollView contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled">
+      <Modal visible={loginModalVisible} animationType="fade" transparent={true} statusBarTranslucent={true} onRequestClose={() => { if (!isLoading && !isForgotPasswordLoading) setLoginModalVisible(false); }}>
+        {/* Android window already resizes for the keyboard (adjustResize);
+            behavior="height" on top of that double-compensates and the
+            centred modal oscillates up/down. iOS needs padding. */}
+        <KeyboardAvoidingView style={styles.modalBackground} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
           <View style={styles.modalContainer}>
             <Text style={styles.modalTitle}>Login</Text>
 
@@ -405,7 +408,7 @@ useEffect(() => {
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.confirmButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading || isForgotPasswordLoading} accessibilityState={{ disabled: isLoading || isForgotPasswordLoading, busy: isLoading }}>
-                {isLoading && <ActivityIndicator size="small" color="#ffffff" style={{ marginBottom: 4 }} />}
+                {isLoading && <ActivityIndicator size="small" color="#ffffff" />}
                 <Text style={styles.confirmButtonText}>{isLoading ? 'Logging in...' : 'Login'}</Text>
               </TouchableOpacity>
             </View>
@@ -438,8 +441,8 @@ const styles = StyleSheet.create({
   passwordInput: { borderWidth: 2, borderColor: '#4A148C', borderRadius: 12, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#000' },
   eyeIcon: { position: 'absolute', right: 12, top: 12, padding: 4 },
   modalButtonsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4A148C', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },
+  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#4A148C', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45, justifyContent: 'center', minHeight: 48 },
   cancelButtonText: { color: '#4A148C', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
-  confirmButton: { backgroundColor: '#4A148C', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },
+  confirmButton: { backgroundColor: '#4A148C', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48 },
   confirmButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
 });
