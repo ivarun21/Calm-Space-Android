@@ -15,6 +15,7 @@ import { peopleRoleLabel } from '@/components/chat/PeopleSearchSection';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -400,14 +401,7 @@ export default function ConsultationPage() {
         <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity
-                    onPress={() => router.back()}
-                    style={styles.backButton}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                >
-                    <Text style={styles.backButtonText}>{'<'}</Text>
-                </TouchableOpacity>
+                <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
                 <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultation</Text>
                 <Text style={styles.headerSubtitle}>
                     {activeTab === 'messages' ? 'Recent messages' : 'Search anyone by name or registration number'}

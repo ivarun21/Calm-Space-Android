@@ -10,6 +10,7 @@ import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocatio
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 export default function Emergency() {
   const router = useRouter();
@@ -305,14 +306,7 @@ export default function Emergency() {
       {/* Back Button: rendered after the ScrollView so it stays on top
           and tappable; a sibling before it gets covered by the scroll
           view on Android and stops receiving touches. */}
-      <TouchableOpacity
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/student/student-home'))}
-        style={styles.backButton}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-      >
-        <Text style={styles.backButtonText}>{'<'}</Text>
-      </TouchableOpacity>
+      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/student/student-home'))} style={styles.backButton} accessibilityLabel="Go back" />
 
       <PermissionRationaleModal
         isVisible={isRationaleVisible}

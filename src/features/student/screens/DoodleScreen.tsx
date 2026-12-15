@@ -8,6 +8,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, Tou
 import { captureRef } from 'react-native-view-shot';
 import { doodlePathForCommit } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -261,19 +262,7 @@ export default function EnhancedDoodle() {
         <Text style={{ fontSize: 14, marginBottom: 30, textAlign: 'center', color: '#888' }}>
           To use this feature, please create a development build or use a physical device build.
         </Text>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={{
-            backgroundColor: '#007AFF',
-            paddingHorizontal: 30,
-            paddingVertical: 15,
-            borderRadius: 25,
-          }}
-        >
-          <Text style={{ color: 'white', fontSize: 16, fontWeight: '600' }}>
-            Go Back
-          </Text>
-        </TouchableOpacity>
+        <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
       </View>
     );
   }
@@ -285,28 +274,7 @@ export default function EnhancedDoodle() {
     }}>
       {/* Back Button - Top Left */}
       <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 20, zIndex: 10 }}>
-        <TouchableOpacity
-          style={{
-            backgroundColor: '#7452C2',
-            paddingVertical: 10,
-            paddingHorizontal: 16,
-            minWidth: 44,
-            minHeight: 44,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: 20,
-            elevation: 4,
-            shadowColor: '#AAAAAA',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.3,
-            shadowRadius: 4,
-          }}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: 'bold' }}>{'<'}</Text>
-        </TouchableOpacity>
+        <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
       </View>
 
       {/* Header */}

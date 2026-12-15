@@ -19,6 +19,7 @@ import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlaye
 import { uploadCommunityMedia } from '@/lib/communityMedia';
 import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -392,19 +393,11 @@ export default function BuddyConnect() {
         borderBottomWidth: 1,
         borderBottomColor: Colors.border,
       }}>
-        <TouchableOpacity
-          style={{
+        <BackButton onPress={() => router.back()} style={{
             flexDirection: 'row',
             alignItems: 'center',
             padding: 8,
-          }}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Text style={{ marginLeft: 8, color: Colors.white, fontSize: 16 }}>{'<'}</Text>
-        </TouchableOpacity>
+          }} accessibilityLabel="Go back" />
         
         <Text style={{
           fontSize: 20,

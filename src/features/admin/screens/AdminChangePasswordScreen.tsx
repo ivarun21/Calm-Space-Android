@@ -14,6 +14,7 @@ import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -126,9 +127,7 @@ export default function AdminChangePassword() {
         style={styles.header}
       >
         <View style={styles.headerContent}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
-            <Ionicons name="arrow-back" size={24} color="white" />
-          </TouchableOpacity>
+          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
 
           <View style={styles.headerTitleContainer}>
             <Ionicons name="key-outline" size={28} color="white" />

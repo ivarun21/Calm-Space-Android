@@ -14,6 +14,7 @@ import {
   type NormalizedStudentLocation,
 } from '@/lib/adminLocationSafety';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 type StudentLocation = NormalizedStudentLocation;
 
@@ -190,14 +191,7 @@ export default function AdminLocation() {
   return (
     <View style={{ flex: 1, backgroundColor: '#EFE6FA', padding: 24 }}>
       {/* Back Button */}
-      <TouchableOpacity
-        onPress={() => router.back()}
-        style={{ marginBottom: 20, marginTop: BACK_TOP_MARGIN, minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-      >
-        <Text style={{ color: 'white', fontSize: 18, fontWeight: 'bold' }} numberOfLines={1}>{'< Back'}</Text>
-      </TouchableOpacity>
+      <BackButton onPress={() => router.back()} style={{ marginBottom: 20, marginTop: BACK_TOP_MARGIN, minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
 
       {/* Header */}
       <View style={{ backgroundColor: '#8A72D6', padding: 16, borderRadius: 8, marginBottom: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>

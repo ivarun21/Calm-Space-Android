@@ -24,7 +24,7 @@ export function PasskeySettingsSection() {
       Alert.alert(
         result.ok ? 'Passkey added' : 'Passkey',
         result.ok
-          ? 'You can now sign in with your fingerprint, face or device PIN.'
+          ? 'Now sign in with fingerprint or face.'
           : result.error,
       );
     } finally { setBusy(false); }
@@ -33,12 +33,12 @@ export function PasskeySettingsSection() {
   return (
     <View style={{ marginBottom: 8 }}>
       <Text style={{ color: Colors.text, fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
-        Passkey (fingerprint / face sign-in)
+        Passkey
       </Text>
       <Text style={{ color: Colors.textSecondary, marginBottom: 12, lineHeight: 20 }}>
         {available
-          ? 'Add a passkey to sign in with your fingerprint, face or device PIN instead of typing your password.'
-          : 'Passkey sign-in is switched on for the app account, but it is not available in the mobile app yet. Your password and authenticator app keep working as before.'}
+          ? 'Sign in with fingerprint or face. No password needed.'
+          : 'Coming soon. Sign in with your password as usual.'}
       </Text>
       {available ? (
         <TouchableOpacity style={buttonStyle} disabled={busy}

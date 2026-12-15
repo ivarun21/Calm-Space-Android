@@ -14,6 +14,7 @@ import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -109,9 +110,7 @@ export default function ExpertChangePassword() {
     <LinearGradient colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]} style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
-          <Text style={styles.backButtonText}>{'<'}</Text>
-        </TouchableOpacity>
+        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
         <View style={styles.refreshButton} />
       </View>

@@ -15,6 +15,7 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(45, (StatusBar.currentHeight ?? 0) + 20);
@@ -397,11 +398,7 @@ export default function Journal() {
         borderBottomColor: colors.border,
       }}>
         {/* Back Button */}
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.replace('/student/student-home')}
-          style={{
+        <BackButton onPress={() => router.replace('/student/student-home')} style={{
             backgroundColor: colors.input,
             paddingVertical: 8,
             minHeight: 44,
@@ -412,10 +409,7 @@ export default function Journal() {
             borderRadius: 20,
             borderWidth: 1,
             borderColor: colors.border,
-          }}
-        >
-          <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>{'<'}</Text>
-        </TouchableOpacity>
+          }} accessibilityLabel="Go back" />
 
         {/* Title */}
         <Text style={{

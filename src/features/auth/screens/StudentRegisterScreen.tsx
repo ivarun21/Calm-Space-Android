@@ -15,6 +15,7 @@ import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -414,9 +415,7 @@ export default function StudentRegister() {
       <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
-            <Text style={styles.backButtonText}>{'<'}</Text>
-          </TouchableOpacity>
+          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
           <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit>Registration Page</Text>
         </View>
 

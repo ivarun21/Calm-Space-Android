@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { buildHelpMessageRow, helpSendErrorMessage } from '@/lib/helpMessage';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
 const BACK_TOP = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -63,14 +64,7 @@ export default function Help() {
       >
         {/* Back Button - Top Left */}
         <View style={styles.backButtonContainer}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.push('/')}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Text style={styles.backButtonText}>{'<'}</Text>
-          </TouchableOpacity>
+          <BackButton onPress={() => router.push('/')} style={styles.backButton} accessibilityLabel="Go back" />
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">

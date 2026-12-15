@@ -22,6 +22,7 @@ import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -212,14 +213,7 @@ export default function ExpertSetting() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Text style={styles.backButtonText}>Back</Text>
-        </TouchableOpacity>
+        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
         <TouchableOpacity
           style={[styles.refreshButton, (loading || isRefetching) && { opacity: 0.5 }]}

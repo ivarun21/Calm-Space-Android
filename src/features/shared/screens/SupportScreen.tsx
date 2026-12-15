@@ -4,6 +4,7 @@ import { Image, ImageSourcePropType, ScrollView, StatusBar, StyleSheet, Text, To
 
 import { Colors, Radius } from '@/constants/Colors';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -26,7 +27,7 @@ function SupportIcon({ source, label }: { source: ImageSourcePropType; label: st
   );
 }
 
-export default function SupportPage({ backLabel }: { backLabel: string }) {
+export default function SupportPage() {
   const router = useRouter();
   const segments = useSegments();
   // Shared by student and expert areas. Absolute paths only: a relative
@@ -39,14 +40,7 @@ export default function SupportPage({ backLabel }: { backLabel: string }) {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Text style={styles.backButtonText} numberOfLines={1}>{backLabel}</Text>
-        </TouchableOpacity>
+        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Support Shelf</Text>
       </View>
       {/* Support Content */}

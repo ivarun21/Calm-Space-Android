@@ -9,6 +9,7 @@ import { useStudentBooking } from '@/hooks/student/useStudentBooking';
 import { SessionHistoryItem } from '@/components/student/SessionHistoryItem';
 import { BookingModal } from '@/components/student/modals/BookingModal';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -36,9 +37,7 @@ export default function StudentCalm() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
-          <Text style={styles.backButtonText}> ← </Text>
-        </TouchableOpacity>
+        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Student Calm Space</Text>
       </View>
 

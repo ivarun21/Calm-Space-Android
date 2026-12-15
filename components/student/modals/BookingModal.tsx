@@ -8,6 +8,7 @@ import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
+import { BackButton } from '@/components/BackButton';
 
 interface BookingModalProps {
   visible: boolean;
@@ -143,16 +144,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         <View style={styles.content}>
           <View style={styles.header}>
             {selectedExpert && (
-              <TouchableOpacity
+              <BackButton
                 onPress={() => { setSelectedExpert(null); setSelectedDate(null); setSelectedTime(null); setSlotsError(null); }}
                 disabled={booking}
-                style={styles.closeBtn}
-                accessibilityRole="button"
                 accessibilityLabel="Back to list"
-                accessibilityState={{ disabled: booking }}
-              >
-                <Text style={styles.closeX}>‹</Text>
-              </TouchableOpacity>
+              />
             )}
             <Text style={styles.title} numberOfLines={2}>
               {selectedExpert ? (selectedExpert.name || 'Select date and time') : `Book ${type === 'EXPERT' ? 'Psychologist' : 'Peer'}`}

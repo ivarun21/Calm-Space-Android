@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Text, TextInput, View, TouchableOpacity, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Colors } from '@/constants/Colors';
-import { MOOD_EMOJIS } from '@/hooks/useMoodTracking';
+import { MoodGrid } from '@/components/student/MoodGrid';
 import { moodNeedsSupport } from '@/lib/moodSafety';
 import { Alert } from '@/lib/appAlert';
 
@@ -107,12 +107,12 @@ export const MoodCheckInModal = ({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <Text style={{ fontSize: 28, marginBottom: 10, color: Colors.text, fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }} numberOfLines={2}>
+            <Text style={{ fontSize: 24, marginBottom: 6, color: Colors.text, fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }} numberOfLines={2}>
               🌟 Mood Check-In
             </Text>
 
             {currentPromptInfo && (
-              <View style={{ width: '100%', marginBottom: 15 }}>
+              <View style={{ width: '100%', marginBottom: 10 }}>
                 <Text style={{ fontSize: 14, color: Colors.primary, textAlign: 'center', fontWeight: 'bold', marginBottom: 8 }}>
                   {currentPromptInfo.timeLabel}
                 </Text>
@@ -149,43 +149,16 @@ export const MoodCheckInModal = ({
               </View>
             )}
 
-            <Text style={{ fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 15 }} numberOfLines={3}>
+            <Text style={{ fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 10 }} numberOfLines={3}>
               Hi {studentName}! How are you feeling right now?
             </Text>
 
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginBottom: 20 }}>
-              {MOOD_EMOJIS.map((mood) => (
-                <TouchableOpacity
-                  key={mood.emoji}
-                  style={{
-                    padding: 15,
-                    margin: 8,
-                    minWidth: 84,
-                    minHeight: 84,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 15,
-                    borderWidth: 2,
-                    borderColor: selected?.emoji === mood.emoji ? Colors.secondary : Colors.primary,
-                    backgroundColor: selected?.emoji === mood.emoji ? Colors.accentLight : Colors.white,
-                    shadowColor: Colors.shadow,
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.15,
-                    shadowRadius: 3,
-                    elevation: 2
-                  }}
-                  onPress={() => { void submitMood(mood); }}
-                  disabled={isSubmitting || !!savedId}
-                  accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Select ${mood.label} mood`}
-                >
-                  <Text style={{ fontSize: 40 }}>{mood.emoji}</Text>
-                  <Text style={{ fontSize: 12, textAlign: 'center', marginTop: 5, color: Colors.primary }} numberOfLines={2}>
-                    {mood.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+            <View style={{ width: '100%', marginBottom: 14 }}>
+              <MoodGrid
+                selectedEmoji={selected?.emoji}
+                disabled={isSubmitting || !!savedId}
+                onSelect={(mood) => { void submitMood(mood); }}
+              />
             </View>
             {!(savedId && selected && moodNeedsSupport(selected.label)) && (
               <View style={{ width: '100%' }}>

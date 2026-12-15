@@ -10,6 +10,7 @@ import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocatio
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 
 // Keep the existing offsets, but grow them on devices with a taller status bar/notch.
@@ -330,14 +331,7 @@ export default function Emergency() {
 
       {/* Back Button: overlay after the ScrollView so it stays on top
           and tappable instead of scrolling away inside the content. */}
-      <TouchableOpacity
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/expert/support'))}
-        style={styles.backButton}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-      >
-        <Text style={styles.backButtonText}>{'<'}</Text>
-      </TouchableOpacity>
+      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/expert/support'))} style={styles.backButton} accessibilityLabel="Go back" />
 
       <PermissionRationaleModal
         isVisible={isRationaleVisible}

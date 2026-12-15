@@ -29,6 +29,7 @@ import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -768,16 +769,7 @@ export default function Chat() {
       <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={handleBackPress}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={styles.backButton}
-          activeOpacity={0.3}
-          delayPressIn={0}
-        >
-          <Text style={styles.backButtonText}>{'<'}</Text>
-        </TouchableOpacity>
+        <BackButton onPress={handleBackPress} style={styles.backButton} accessibilityLabel="Go back" />
 
         <View style={styles.headerCenter}>
           <Image

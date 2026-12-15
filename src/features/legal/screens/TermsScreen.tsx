@@ -1,10 +1,11 @@
 // Terms of service screen.
 import { useFonts } from 'expo-font';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/Colors';
 import { globalStyles } from '@/constants/GlobalStyles';
+import { BackButton } from '@/components/BackButton';
 
 // Keep the back button clear of taller status bars/notches.
 const BACK_TOP = Math.max(12, (StatusBar.currentHeight ?? 0) + 12);
@@ -30,28 +31,7 @@ export default function TermsPage() {
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       {/* Back Button - Top Left */}
       <View style={{ position: 'absolute', top: BACK_TOP, left: 16, zIndex: 100 }}>
-        <TouchableOpacity
-          style={{
-            backgroundColor: Colors.buttonPrimary,
-            minWidth: 44,
-            minHeight: 44,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingVertical: 10,
-            paddingHorizontal: 16,
-            borderRadius: 20,
-            elevation: 4,
-            shadowColor: Colors.shadow,
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.3,
-            shadowRadius: 4,
-          }}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Text style={[globalStyles.button, { color: Colors.white, fontSize: 16, fontWeight: 'bold' }]}>{'<'}</Text>
-        </TouchableOpacity>
+        <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: BACK_TOP + 58, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}>

@@ -14,6 +14,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
 
 
 
@@ -174,14 +175,7 @@ export default function AdminSetting() {
         style={styles.header}
       >
         <View style={styles.headerContent}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.backButton}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Ionicons name="arrow-back" size={24} color="white" />
-          </TouchableOpacity>
+          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
           
           <View style={styles.headerTitleContainer}>
             <Ionicons name="settings-outline" size={28} color="white" />

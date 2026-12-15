@@ -15,6 +15,7 @@ import { isExpertConversationReady, isConversationMessage, isNearChatBottom, mer
 import { setActiveChatSenderId } from '@/lib/notificationNavigation';
 import { Alert } from '@/lib/appAlert';
 import { classifyMessageInsert } from '@/lib/messageAccessSafety';
+import { BackButton } from '@/components/BackButton';
 
 
 
@@ -314,14 +315,7 @@ export default function ExpertChatPage() {
         >
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity
-                    onPress={() => router.back()}
-                    style={styles.backButton}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                >
-                    <Text style={styles.backButtonText}>{'<'}</Text>
-                </TouchableOpacity>
+                <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
                 <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>💬 Chat</Text>
                 <Text style={styles.headerSubtitle} numberOfLines={1}>
                     {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
