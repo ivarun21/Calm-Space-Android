@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Alert, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { Alert, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -98,16 +98,8 @@ export default function Emergency() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-      {/* Back Button */}
-      <TouchableOpacity
-        onPress={() => router.replace('/expert/support')}
-        style={styles.backButton}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-      >
-        <Text style={styles.backButtonText}>{'<'}</Text>
-      </TouchableOpacity>
+    <View style={styles.container}>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.contentContainer}>
 
       {/* Title */}
       <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Emergency Support</Text>
@@ -333,6 +325,19 @@ export default function Emergency() {
         <Text style={styles.helplineNumber}>+91-6361612525</Text>
         <Text style={styles.helplineTime}>01:00 PM - 07:00 PM | Monday to Friday</Text>
       </TouchableOpacity>
+    </ScrollView>
+
+      {/* Back Button: overlay after the ScrollView so it stays on top
+          and tappable instead of scrolling away inside the content. */}
+      <TouchableOpacity
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/expert/support'))}
+        style={styles.backButton}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
+      >
+        <Text style={styles.backButtonText}>{'<'}</Text>
+      </TouchableOpacity>
+
       <PermissionRationaleModal
         isVisible={isRationaleVisible}
         onConfirm={onRationaleConfirm}
@@ -342,7 +347,7 @@ export default function Emergency() {
         iconName="pin"
         buttonText="Allow Location Access"
       />
-    </ScrollView>
+    </View>
   );
 }
 
@@ -350,6 +355,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  scroll: {
+    flex: 1,
   },
   contentContainer: {
     padding: 20,
@@ -361,6 +369,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: BACK_TOP,
     left: 20,
+    zIndex: 10,
     minWidth: 44,
     minHeight: 44,
     alignItems: 'center',

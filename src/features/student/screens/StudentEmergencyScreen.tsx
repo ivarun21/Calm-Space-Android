@@ -92,14 +92,6 @@ export default function Emergency() {
 
   return (
     <View style={styles.container}>
-      {/* Back Button */}
-      <TouchableOpacity
-        onPress={() => router.replace('/student/student-home')}
-        style={styles.backButton}
-      >
-        <Text style={styles.backButtonText}>{'<'}</Text>
-      </TouchableOpacity>
-
       <ScrollView contentContainerStyle={styles.contentContainer}>
         {/* Title */}
         <Text style={styles.title}>Emergency Support</Text>
@@ -309,6 +301,18 @@ export default function Emergency() {
         {/* ... (rest of helplines) ... */}
       </ScrollView>
 
+      {/* Back Button: rendered after the ScrollView so it stays on top
+          and tappable; a sibling before it gets covered by the scroll
+          view on Android and stops receiving touches. */}
+      <TouchableOpacity
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/student/student-home'))}
+        style={styles.backButton}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
+      >
+        <Text style={styles.backButtonText}>{'<'}</Text>
+      </TouchableOpacity>
+
       <PermissionRationaleModal
         isVisible={isRationaleVisible}
         onConfirm={onRationaleConfirm}
@@ -337,6 +341,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 40,
     left: 20,
+    zIndex: 10,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 12,
     backgroundColor: Colors.white,
     borderRadius: 20,
