@@ -14,6 +14,7 @@ import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { filterBlockedContent } from '@/lib/userSafety';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
+import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
 import { uploadCommunityMedia } from '@/lib/communityMedia';
 import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
@@ -350,30 +351,18 @@ export default function BuddyConnect() {
   const visiblePosts = filterBlockedContent(posts, blockedIds, viewerId);
   const visibleComments = filterBlockedContent(comments, blockedIds, viewerId);
 
+  const [menuTarget, setMenuTarget] = useState<
+    | { kind: 'post'; post: CommunityPost }
+    | { kind: 'comment'; comment: PostComment }
+    | null
+  >(null);
   const openPostMenu = (post: CommunityPost) => {
     if (!viewerId) return;
-    Alert.alert('Post options', undefined, [
-      { text: 'Report post', onPress: () => promptReport({
-          reporterId: viewerId, targetType: 'post', targetId: post.id,
-          reportedUserId: post.author_id,
-        }) },
-      { text: 'Block author', style: 'destructive', onPress: () =>
-          promptBlock(post.author_name, () => { void block(post.author_id); }) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setMenuTarget({ kind: 'post', post });
   };
-
   const openCommentMenu = (comment: PostComment) => {
     if (!viewerId) return;
-    Alert.alert('Comment options', undefined, [
-      { text: 'Report comment', onPress: () => promptReport({
-          reporterId: viewerId, targetType: 'comment', targetId: comment.id,
-          reportedUserId: comment.author_id,
-        }) },
-      { text: 'Block author', style: 'destructive', onPress: () =>
-          promptBlock(comment.author_name, () => { void block(comment.author_id); }) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setMenuTarget({ kind: 'comment', comment });
   };
 
   const formatRelativeTime = (dateString: string) => {
@@ -1027,6 +1016,28 @@ export default function BuddyConnect() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      <PostMenuSheet
+        visible={menuTarget !== null}
+        title={menuTarget?.kind === 'comment' ? 'Comment options' : 'Post options'}
+        onClose={() => setMenuTarget(null)}
+        actions={menuTarget && viewerId ? [
+          {
+            key: 'report',
+            label: menuTarget.kind === 'comment' ? 'Report comment' : 'Report post',
+            icon: 'flag-outline',
+            onPress: () => promptReport(menuTarget.kind === 'comment'
+              ? { reporterId: viewerId, targetType: 'comment', targetId: menuTarget.comment.id, reportedUserId: menuTarget.comment.author_id }
+              : { reporterId: viewerId, targetType: 'post', targetId: menuTarget.post.id, reportedUserId: menuTarget.post.author_id }),
+          },
+          {
+            key: 'block', label: 'Block author', icon: 'ban-outline', destructive: true,
+            onPress: () => promptBlock(
+              menuTarget.kind === 'comment' ? menuTarget.comment.author_name : menuTarget.post.author_name,
+              () => { void block(menuTarget.kind === 'comment' ? menuTarget.comment.author_id : menuTarget.post.author_id); },
+            ),
+          },
+        ] : []}
+      />
       <ReportReasonHost />
     </View>
   );

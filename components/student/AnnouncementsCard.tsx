@@ -14,15 +14,17 @@ export function AnnouncementsCard({ profileType }: { profileType?: string | null
       <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.primary, marginBottom: 8 }}>📣 Announcements</Text>
       {isLoading ? (
         <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading announcements" />
-      ) : isError ? (
+      ) : isError || data.length === 0 ? (
+        // Missing table/policy or simply nothing posted: same calm
+        // message either way, never a scary error for the student.
         <View>
-          <Text style={{ color: Colors.textSecondary, marginBottom: 8 }}>Announcements could not be loaded.</Text>
-          <TouchableOpacity onPress={() => { void refetch(); }} accessibilityRole="button" accessibilityLabel="Retry loading announcements" style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Retry</Text>
-          </TouchableOpacity>
+          <Text style={{ color: Colors.textSecondary }}>No recent announcements.</Text>
+          {isError && (
+            <TouchableOpacity onPress={() => { void refetch(); }} accessibilityRole="button" accessibilityLabel="Retry loading announcements" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Retry</Text>
+            </TouchableOpacity>
+          )}
         </View>
-      ) : data.length === 0 ? (
-        <Text style={{ color: Colors.textSecondary }}>No announcements yet.</Text>
       ) : (
         <>
           {shown.map((item) => (

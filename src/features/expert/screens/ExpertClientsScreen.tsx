@@ -465,10 +465,6 @@ export default function ExpertClientPage() {
             <Ionicons name="card-outline" size={18} color="#666" />
             <Text style={styles.infoText} numberOfLines={1}>ID: {session.student_registration_number}</Text>
           </View>
-          <View style={styles.infoRow}>
-            <Ionicons name="book-outline" size={18} color="#666" />
-            <Text style={styles.infoText} numberOfLines={1}>{session.student_course}</Text>
-          </View>
           {session.student_email && (
             <View style={styles.infoRow}>
               <Ionicons name="mail-outline" size={18} color="#666" />

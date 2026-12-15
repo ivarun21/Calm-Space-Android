@@ -18,6 +18,7 @@ import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
+import { GlassTabBar } from '@/components/GlassTabBar';
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
@@ -207,7 +208,7 @@ export default function AdminHome() {
       <View style={styles.communityHeader}>
         <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Community</Text>
         <TouchableOpacity onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
-          <Ionicons name="add" size={28} color="#EC407A" />
+          <Ionicons name="add" size={28} color="#4A148C" />
         </TouchableOpacity>
       </View>
 
@@ -252,11 +253,13 @@ export default function AdminHome() {
         {activeTab === 'BuddyConnect' && renderCommunityContent()}
       </View>
 
-      <View style={styles.tabBar}>
-        <TabItem icon="🏠" label="Home" active={activeTab === 'home'} onPress={() => setActiveTab('home')} />
-        <TabItem icon="⚙️" label="Settings" active={false} onPress={() => router.push('/admin/admin-setting')} />
-        <TabItem icon="👥" label="Community" active={activeTab === 'BuddyConnect'} onPress={() => setActiveTab('BuddyConnect')} />
-      </View>
+      <GlassTabBar
+        items={[
+          { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
+          { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
+          { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
+        ]}
+      />
       </KeyboardAvoidingView>
 
       <UserTypeModal
@@ -298,25 +301,11 @@ export default function AdminHome() {
   );
 }
 
-interface TabItemProps {
-  icon: string;
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}
-
-const TabItem: React.FC<TabItemProps> = ({ icon, label, active, onPress }) => (
-  <TouchableOpacity style={styles.tabItem} onPress={onPress} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }}>
-    <Text style={[styles.tabIcon, active && styles.activeTabIcon]}>{icon}</Text>
-    <Text style={[styles.tabLabel, active && styles.activeTabLabel]} numberOfLines={1}>{label}</Text>
-  </TouchableOpacity>
-);
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'black' },
+  container: { flex: 1, backgroundColor: '#F6EFFA' },
   content: { flex: 1 },
   scrollContent: { flex: 1, padding: 16 },
-  title: { color: '#EC407A', fontSize: 28, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
+  title: { color: '#4A148C', fontSize: 28, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
   searchContainer: { marginBottom: 16 },
   searchInput: { backgroundColor: '#FFFFFF', color: '#2E1B3D', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E1BEE7' },
   clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#e74c3c', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
@@ -324,11 +313,5 @@ const styles = StyleSheet.create({
   infoText: { color: '#888', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  communityTitle: { flex: 1, minWidth: 0, fontSize: 24, fontWeight: 'bold', color: '#EC407A' },
-  tabBar: { flexDirection: 'row', backgroundColor: '#4A148C', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingVertical: 15, paddingBottom: 25 },
-  tabItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 4 },
-  tabIcon: { fontSize: 24, marginBottom: 4, color: 'white' },
-  activeTabIcon: { color: '#EC407A' },
-  tabLabel: { fontSize: 12, color: 'white', fontWeight: '500' },
-  activeTabLabel: { color: '#EC407A', fontWeight: 'bold' },
+  communityTitle: { flex: 1, minWidth: 0, fontSize: 24, fontWeight: 'bold', color: '#4A148C' },
 });

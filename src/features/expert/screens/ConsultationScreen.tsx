@@ -309,10 +309,6 @@ export default function ConsultationPage() {
                     <Text style={styles.userDetailValue} numberOfLines={1}>{item.registration_number}</Text>
                 </View>
                 <View style={styles.userDetailRow}>
-                    <Text style={styles.userDetailLabel}>📚 Course:</Text>
-                    <Text style={styles.userDetailValue} numberOfLines={1}>{item.course || 'Not specified'}</Text>
-                </View>
-                <View style={styles.userDetailRow}>
                     <Text style={styles.userDetailLabel}>📧 Email:</Text>
                     <Text style={styles.userDetailValue} numberOfLines={1}>{item.email || 'Not provided'}</Text>
                 </View>

@@ -53,3 +53,11 @@ export function isConfirmedNotificationDelete(
 ): boolean {
   return Boolean(notificationId && saved?.id === notificationId);
 }
+
+export function isConfirmedNotificationUpdate(
+  saved: Partial<Notification> | null | undefined,
+  expected: Draft & { id: string },
+): boolean {
+  return Boolean(saved?.id === expected.id &&
+    isConfirmedNotificationInsert(saved, expected));
+}

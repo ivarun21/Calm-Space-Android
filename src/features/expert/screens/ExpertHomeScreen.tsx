@@ -1,12 +1,15 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
-import { Colors, Radius, Spacing } from '@/constants/Colors';
+import { Colors, Radius } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import Toast from 'react-native-toast-message';
 import { useInsertNotification } from '@/api/Notifications';
+import { ensureAutoSlots } from '@/lib/autoSchedule';
+import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
+import { GlassTabBar } from '@/components/GlassTabBar';
+import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { AnimatedBackground } from '@/components/AnimatedBackground';
@@ -38,6 +41,9 @@ export default function ExpertHome() {
 
   const { session } = useAuth();
   const { data: profile } = useProfile(session?.user.id);
+
+  // Expert slots for the next 14 days appear automatically.
+  useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
   const { mutateAsync: insertNotification } = useInsertNotification();
 
   const { 
@@ -136,25 +142,10 @@ export default function ExpertHome() {
     ]);
   };
 
+  const [menuPost, setMenuPost] = useState<CommunityPost | null>(null);
   const handleOpenPostMenu = (post: CommunityPost) => {
-    const viewerId = session?.user.id;
-    if (!viewerId) return;
-    Alert.alert('Post options', undefined, [
-      {
-        text: 'Report post',
-        onPress: () => promptReport({
-          reporterId: viewerId, targetType: 'post', targetId: post.id,
-          reportedUserId: post.author_id,
-        }),
-      },
-      {
-        text: 'Block author', style: 'destructive',
-        onPress: () => promptBlock(post.author_name || 'this user', () => {
-          void block(post.author_id);
-        }),
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    if (!session?.user.id) return;
+    setMenuPost(post);
   };
 
   const { isRationaleVisible, confirmRationale, cancelRationale } =
@@ -229,6 +220,7 @@ export default function ExpertHome() {
             </View>
 
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
+            <AnnouncementManager expertId={session?.user.id} />
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
               <ActionButton icon="👥" label="My Clients" onPress={() => router.push('/expert/expert-client')} />
@@ -300,6 +292,25 @@ export default function ExpertHome() {
         onDeleteComment={handleDeleteComment}
       />
 
+      <PostMenuSheet
+        visible={menuPost !== null}
+        onClose={() => setMenuPost(null)}
+        actions={menuPost && session?.user.id ? [
+          {
+            key: 'report', label: 'Report post', icon: 'flag-outline',
+            onPress: () => promptReport({
+              reporterId: session.user.id, targetType: 'post', targetId: menuPost.id,
+              reportedUserId: menuPost.author_id,
+            }),
+          },
+          {
+            key: 'block', label: 'Block author', icon: 'ban-outline', destructive: true,
+            onPress: () => promptBlock(menuPost.author_name || 'this user', () => {
+              void block(menuPost.author_id);
+            }),
+          },
+        ] : []}
+      />
       <ReportReasonHost />
 
       <PermissionRationaleModal
@@ -330,17 +341,13 @@ const ActionButton = ({ icon, label, onPress }: any) => (
 const TabBar = ({ activeTab, setActiveTab }: any) => {
   const router = useRouter();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: Colors.white, paddingVertical: Spacing.md, borderTopLeftRadius: Radius.pill, borderTopRightRadius: Radius.pill, elevation: 6, borderTopWidth: 3, borderTopColor: Colors.primary }}>
-      <TabItem icon="home" label="Home" active={activeTab === 'home'} onPress={() => setActiveTab('home')} />
-      <TabItem icon="calendar" label="Mood" active={activeTab === 'mood'} onPress={() => setActiveTab('mood')} />
-      <TabItem icon="people" label="Community" active={activeTab === 'community'} onPress={() => setActiveTab('community')} />
-      <TabItem icon="settings" label="Settings" active={false} onPress={() => router.push('/expert/expert-setting')} />
-    </View>
+    <GlassTabBar
+      items={[
+        { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
+        { key: 'mood', label: 'Mood', icon: 'happy', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
+        { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'community', onPress: () => setActiveTab('community') },
+        { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/expert/expert-setting') },
+      ]}
+    />
   );
 };
-
-const TabItem = ({ icon, label, active, onPress }: any) => (
-  <TouchableOpacity onPress={onPress} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }}>
-    <Ionicons name={icon as any} size={28} color={active ? Colors.primary : '#666'} />
-  </TouchableOpacity>
-);

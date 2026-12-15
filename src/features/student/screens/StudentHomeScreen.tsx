@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
-import { Colors, Radius, Spacing } from '@/constants/Colors';
+import { Colors, Radius } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import PeerScreen from './PeerScreen';
@@ -14,19 +14,20 @@ import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
 import { profilePics } from '@/constants/ProfilePhotos';
+import { GlassTabBar } from '@/components/GlassTabBar';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
 
 // Base tabs for all users
-const BASE_TABS = [
-  { key: 'home', icon: '🏠' },
-  { key: 'mood', icon: '😊' },
-  { key: 'sos', icon: '0️⃣' },
-  { key: 'setting', icon: '⚙️' },
+const BASE_TABS: { key: string; label: string; icon: string }[] = [
+  { key: 'home', label: 'Home', icon: 'home' },
+  { key: 'mood', label: 'Mood', icon: 'happy' },
+  { key: 'sos', label: 'SOS', icon: 'alert-circle' },
+  { key: 'setting', label: 'Settings', icon: 'settings' },
 ];
 
-const PEER_TAB = { key: 'peer', icon: '👥' };
+const PEER_TAB = { key: 'peer', label: 'Peer', icon: 'people' };
 
 function getGreeting(userName?: string) {
   const now = new Date();
@@ -181,7 +182,7 @@ const HomeButton: React.FC<HomeButtonProps> = ({ icon, label, onPress }) => (
 );
 
 interface TabBarProps {
-  tabs: { key: string; icon: string }[];
+  tabs: readonly { key: string; label: string; icon: string }[];
   activeTab: string;
   setActiveTab: (key: string) => void;
   registration?: string;
@@ -190,23 +191,18 @@ interface TabBarProps {
 const TabBar: React.FC<TabBarProps> = ({ tabs, activeTab, setActiveTab, registration }) => {
   const router = useRouter();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: Colors.white, paddingVertical: Spacing.md, borderTopLeftRadius: Radius.pill, borderTopRightRadius: Radius.pill, elevation: 6, borderTopWidth: 3, borderTopColor: Colors.primary }}>
-      {tabs.map((tab) => (
-        <TouchableOpacity
-          key={tab.key}
-          accessibilityRole="tab"
-          accessibilityLabel={tab.key === 'sos' ? 'Emergency' : tab.key === 'setting' ? 'Settings' : tab.key === 'mood' ? 'Mood' : tab.key === 'peer' ? 'Peer dashboard' : 'Home'}
-          accessibilityState={{ selected: activeTab === tab.key }}
-          style={{ flex: 1, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
-          onPress={() => {
-            if (tab.key === 'setting') router.push(registration ? `/student/student-setting?registration=${registration}` : '/student/student-setting');
-            else if (tab.key === 'sos') router.push('/student/emergency');
-            else setActiveTab(tab.key);
-          }}
-        >
-          <Text style={{ fontSize: 24, color: activeTab === tab.key ? Colors.primary : '#666' }} maxFontSizeMultiplier={1.4}>{tab.icon}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
+    <GlassTabBar
+      items={tabs.map((tab) => ({
+        key: tab.key,
+        label: tab.label,
+        icon: tab.icon as never,
+        active: activeTab === tab.key,
+        onPress: () => {
+          if (tab.key === 'setting') router.push(registration ? `/student/student-setting?registration=${registration}` : '/student/student-setting');
+          else if (tab.key === 'sos') router.push('/student/emergency');
+          else setActiveTab(tab.key);
+        },
+      }))}
+    />
   );
 };

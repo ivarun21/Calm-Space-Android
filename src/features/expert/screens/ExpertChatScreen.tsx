@@ -334,10 +334,6 @@ export default function ExpertChatPage() {
                     <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.registration_number}</Text>
                 </View>
                 <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Course:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.course}</Text>
-                </View>
-                <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Email:</Text>
                     <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.email}</Text>
                 </View>

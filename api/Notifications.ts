@@ -9,6 +9,7 @@ import {
   isValidNotificationDraft,
   isConfirmedNotificationInsert,
   isConfirmedNotificationDelete,
+  isConfirmedNotificationUpdate,
 } from "@/lib/notificationAccessSafety";
 
 async function getAuthenticatedId(): Promise<string | null> {
@@ -117,6 +118,53 @@ export const useDeleteNotification = () => {
     },
     onSuccess: ({ senderId }) => {
       void queryClient.invalidateQueries({ queryKey: ["notifications", senderId] });
+      void queryClient.invalidateQueries({ queryKey: ["announcements"] });
+    },
+  });
+};
+
+/** Edit one of your own announcements (author-only, confirmed write). */
+export const useUpdateNotification = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      id: string;
+      title: string;
+      message: string;
+      receiver_type: Notification['receiver_type'];
+      priority: Notification['priority'];
+    }) => {
+      const senderId = await getAuthenticatedId();
+      if (!input.id || !senderId) throw new Error('Sign in before editing an announcement');
+      const draft = {
+        sender_id: senderId,
+        sender_type: 'EXPERT' as const,
+        receiver_type: input.receiver_type,
+        title: input.title.trim(),
+        message: input.message.trim(),
+        priority: input.priority,
+      };
+      if (!isValidNotificationDraft(draft)) throw new Error('Invalid announcement');
+      const { data, error } = await supabase
+        .from('notifications')
+        .update({
+          title: draft.title,
+          message: draft.message,
+          receiver_type: draft.receiver_type,
+          priority: draft.priority,
+        })
+        .eq('id', input.id)
+        .eq('sender_id', senderId)
+        .select()
+        .maybeSingle();
+      if (error || !isConfirmedNotificationUpdate(data, { ...draft, id: input.id })) {
+        throw new Error('Announcement update was not confirmed');
+      }
+      return data as Notification;
+    },
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications', data.sender_id] });
+      void queryClient.invalidateQueries({ queryKey: ['announcements'] });
     },
   });
 };

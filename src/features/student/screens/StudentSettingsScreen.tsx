@@ -295,15 +295,6 @@ export default function StudentSetting() {
             </View>
           </View>
 
-          <View style={styles.infoRow}>
-            <View style={styles.statIcon}>
-              <Ionicons name="school-outline" size={22} color={Colors.primary} />
-            </View>
-            <View style={styles.statContent}>
-              <Text style={styles.infoLabel}>Course</Text>
-              <Text style={styles.infoValue}>{profile?.course}</Text>
-            </View>
-          </View>
 
           <View style={styles.infoRow}>
             <View style={styles.statIcon}>
