@@ -73,6 +73,7 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     date: string;
     time: string;
     mode: 'online' | 'offline' | null;
+    reason?: string;
     type: 'EXPERT' | 'PEER';
   }) => {
     if (!profile) throw new Error('Please sign in again before booking.');
@@ -139,6 +140,21 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
       }
 
       bookingKeys.current.delete(bookingKey);
+      // Optional reason lands in notes/reason so the expert/peer
+      // sees it; best-effort, never fails a made booking.
+      const reason = params.reason?.trim().slice(0, 500);
+      if (bookingId && reason) {
+        const { error: reasonError } = await supabase
+          .from('book_request')
+          .update({ notes: reason, reason })
+          .eq('id', bookingId)
+          .eq('student_id', profile.id);
+        if (reasonError) {
+          const retry = await supabase.from('book_request')
+            .update({ notes: reason }).eq('id', bookingId).eq('student_id', profile.id);
+          if (retry.error) logger.warn('Booking reason not saved', retry.error.code ?? 'unknown');
+        }
+      }
       if (bookingId) void requestEventPush('booking', bookingId);
       return true;
     } catch (error) {

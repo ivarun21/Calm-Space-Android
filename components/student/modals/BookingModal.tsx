@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, Text, TextInput, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { Profile } from '@/types/Profile';
@@ -37,6 +37,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [bookingMode, setBookingMode] = useState<'online' | 'offline' | null>(null);
+  const [reason, setReason] = useState('');
   const [booking, setBooking] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const bookingInFlight = useRef(false);
@@ -111,6 +112,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         date: selectedDate,
         time: selectedTime,
         mode: bookingMode,
+        reason: reason.trim(),
         type
       });
 
@@ -187,6 +189,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 accessibilityLabel={e.name || 'Expert'}
               >
                 <Text style={styles.expertName} numberOfLines={2}>{e.name || 'Expert'}</Text>
+                {!!e.bio && (
+                  <Text style={styles.infoText} numberOfLines={2}>{e.bio}</Text>
+                )}
               </TouchableOpacity>
             ))}
             </>)}
@@ -270,6 +275,22 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </>
             )}
 
+            {selectedExpert && selectedTime && (
+              <>
+                <Text style={styles.sectionTitle}>Reason (optional)</Text>
+                <TextInput
+                  value={reason}
+                  onChangeText={setReason}
+                  placeholder="Anything you want them to know before the session"
+                  placeholderTextColor={Colors.textSecondary}
+                  style={styles.reasonInput}
+                  multiline
+                  maxLength={500}
+                  accessibilityLabel="Reason for session, optional"
+                />
+              </>
+            )}
+
             {selectedExpert && (
               <TouchableOpacity
                 style={[styles.bookBtn, (!selectedTime || (type === 'EXPERT' && !bookingMode) || booking) && styles.disabledBtn]}
@@ -313,4 +334,5 @@ const styles = StyleSheet.create({
   bookBtn: { backgroundColor: Colors.primary, padding: 15, minHeight: 52, justifyContent: 'center', borderRadius: 10, alignItems: 'center', marginTop: 20 },
   disabledBtn: { opacity: 0.5 },
   bookBtnText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
+  reasonInput: { borderWidth: 1, borderColor: '#E2D5F0', borderRadius: 10, padding: 12, minHeight: 52, color: Colors.text, backgroundColor: '#FBF8FE' },
 });

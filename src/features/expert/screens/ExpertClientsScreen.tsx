@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
+import { facultyLabel } from '@/constants/courses';
 import { supabase } from '@/lib/supabase';
 import { canDecideBooking } from '@/lib/integrity';
 import { useProfile } from '@/api/Profile';
@@ -488,6 +489,12 @@ export default function ExpertClientPage() {
             <View style={styles.infoRow}>
               <Ionicons name="mail-outline" size={18} color="#666" />
               <Text style={styles.infoText} numberOfLines={1}>{session.student_email}</Text>
+            </View>
+          )}
+          {!!session.student_course && session.student_course !== 'N/A' && (
+            <View style={styles.infoRow}>
+              <Ionicons name="school-outline" size={18} color="#666" />
+              <Text style={styles.infoText} numberOfLines={2}>{facultyLabel(session.student_course) || session.student_course}</Text>
             </View>
           )}
         </View>

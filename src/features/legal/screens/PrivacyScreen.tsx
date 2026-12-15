@@ -18,7 +18,7 @@ export default function PrivacyPolicy() {
       items: [
         'Profile Information: When you register, we collect your name, email address, registration number, course, phone number, and date of birth (used only to confirm you meet the minimum age).',
         'Mood Logs: Mood entries you save are stored in our Supabase database so your trends can be shown to you.',
-        'Journal and Gratitude Entries: These stay on your device only. They are not uploaded to our servers.',
+        'Journal and Gratitude Entries: These are stored in our Supabase database under your account so they follow you to a new phone. Access rules restrict them to you alone; other users and admins cannot read them.',
         'Messages and Community Content: Chat messages, community posts, comments, and media you upload are stored in Supabase. Community posts and comments are visible to other signed-in users; chat messages are visible only to the conversation participants.',
         'Bookings and Help Requests: Session booking details and messages you send through the Help form are stored so experts and admins can respond.',
         'Notifications: If you allow notifications, we store your device push token to send message and announcement notifications. You can turn notifications off in your device settings.',
@@ -49,7 +49,7 @@ export default function PrivacyPolicy() {
       title: '4. Your Rights and Data Deletion',
       items: [
         'You can view and edit your profile information in the Settings screen.',
-        'Students can delete their entire account and associated server data (profile, mood logs, messages, community posts, bookings, location history, push tokens) via the "Delete Account & Data" button in Settings. Journal and gratitude entries stored on your device are also removed. This action is permanent and irreversible.',
+        'Students can delete their entire account and associated server data (profile, mood logs, messages, community posts, bookings, location history, push tokens) via the "Delete Account & Data" button in Settings. Journal and gratitude entries are also removed. This action is permanent and irreversible.',
         'Experts and admins, or anyone who cannot access the app, can request account and data deletion by emailing support@calmspace.com from their registered email address.',
         'You can delete your own community posts at any time, and block any user so their posts, comments, and messages are hidden from you.'
       ]
@@ -59,7 +59,7 @@ export default function PrivacyPolicy() {
       items: [
         'We keep your account and associated data only while your account exists. When you delete your account, your profile and associated server data are deleted as described above; we do not keep a copy for marketing or analytics.',
         'Location shared during an SOS request is kept only so responders and admins can act on that request, and is deleted with your account.',
-        'Journal and gratitude entries stay on your device and are removed when you delete your account or uninstall the app.'
+        'Journal and gratitude entries are kept only while your account exists and are removed when you delete your account.'
       ]
     },
     {

@@ -5,6 +5,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { toolkitGratitudeKey, unifiedGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { mergeGratitudeEntries, parseGratitudeEntries } from '@/lib/journalEntries';
+import { syncGratitudeDay } from '@/lib/journalSync';
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -258,6 +259,7 @@ export default function ThreeMinuteGratitude() {
 
     try {
       await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));
+      await syncGratitudeDay(userId, newEntry);
       if (activeUserRef.current !== userId) return;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);

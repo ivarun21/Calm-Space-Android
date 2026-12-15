@@ -16,6 +16,7 @@ import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAcc
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { ContentReports } from '@/components/admin/ContentReports';
 
 
 
@@ -30,7 +31,7 @@ export default function AdminSetting() {
     ? session!.user.id : null;
   const currentAdminId = useRef<string | null>(adminId);
   currentAdminId.current = adminId;
-  const [helpMessages, setHelpMessages] = useState<{ id: string; message: string; sender_type?: string; created_at: string }[]>([]);
+  const [helpMessages, setHelpMessages] = useState<{ id: string; message: string; sender_type?: string; sender_name?: string | null; created_at: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -263,7 +264,9 @@ export default function AdminSetting() {
                         />
                       </View>
                       <Text style={[styles.senderType, { color: getSenderColor(messageObj.sender_type) }]} numberOfLines={1}>
-                        {messageObj.sender_type || 'Student'}
+                        {messageObj.sender_name
+                          ? `${messageObj.sender_name} (${messageObj.sender_type || 'User'})`
+                          : messageObj.sender_type || 'Anonymous'}
                       </Text>
                     </View>
                     <Text style={styles.timestamp}>{formatDateTime(messageObj.created_at)}</Text>
@@ -282,6 +285,10 @@ export default function AdminSetting() {
               <Text style={styles.emptySubtitle}>Messages from users will appear here</Text>
             </View>
           )}
+        </View>
+
+        <View style={styles.section}>
+          <ContentReports />
         </View>
 
         {/* Account Section */}

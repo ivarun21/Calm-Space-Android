@@ -5,7 +5,7 @@ import { ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StatusBar,
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
-import { buildHelpMessageRow, helpSendErrorMessage } from '@/lib/helpMessage';
+import { buildHelpMessageRow, helpSendErrorMessage, isMissingSenderColumn } from '@/lib/helpMessage';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 
@@ -31,9 +31,25 @@ export default function Help() {
       // Insert help message into the help table
       // No .select() returning: anonymous callers may insert help
       // requests but must never read the help table back.
-      const { error } = await supabase
+      // Signed-in sender identity goes with the request so admins
+      // know who asked; pre-login help stays anonymous.
+      const { data: auth } = await supabase.auth.getUser();
+      let sender = null;
+      if (auth.user) {
+        const { data: profile } = await supabase
+          .from('profiles').select('name, type').eq('id', auth.user.id).maybeSingle();
+        sender = { id: auth.user.id, name: profile?.name ?? null, type: profile?.type ?? null };
+      }
+      let { error } = await supabase
         .from('help')
-        .insert([buildHelpMessageRow(message)]);
+        .insert([buildHelpMessageRow(message, new Date(), sender)]);
+      if (error && isMissingSenderColumn(error)) {
+        // Sender columns not live yet: send the basic row instead.
+        const { sender_id, sender_name, sender_type, ...basic } =
+          buildHelpMessageRow(message);
+        void sender_id; void sender_name; void sender_type;
+        ({ error } = await supabase.from('help').insert([basic]));
+      }
 
       if (error) {
         logger.error('Error sending help message:', { code: error.code });

@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 // Public profile fields only — email/phone/DOB excluded. Prefers the
 // public_profiles view, falls back to the same columns on profiles.
 export const PUBLIC_PROFILE_COLUMNS =
-  'id, name, username, type, registration_number, course, profile_picture_index';
+  'id, name, username, type, registration_number, course, profile_picture_index, bio';
 
 export interface PublicProfile {
   id: string;
@@ -13,6 +13,7 @@ export interface PublicProfile {
   registration_number: number | string | null;
   course: string | null;
   profile_picture_index: number | null;
+  bio?: string | null;
 }
 
 type QueryResult = { data: any; error: any };
@@ -121,6 +122,6 @@ export async function fetchAdminProfileList(
   }
   const { data, error } = await client
     .from('profiles')
-    .select('id, name, username, type, registration_number, email, course, phone_number, date_of_birth');
+    .select('id, name, username, type, registration_number, email, course, phone_number, date_of_birth, profile_picture_index, bio');
   return { data: data ?? [], error };
 }

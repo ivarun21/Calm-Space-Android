@@ -11,6 +11,10 @@ import {
   type JournalEntry,
 } from '@/lib/journalEntries';
 import { scheduleClipboardClear } from '@/lib/clipboardSafety';
+import {
+  fetchRemoteJournal, mergeJournalEntries, pushJournalEntries,
+  syncGratitudeDay, syncJournalDay,
+} from '@/lib/journalSync';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { getLocalDateKey } from '@/lib/moodSafety';
@@ -33,6 +37,7 @@ export default function Journal() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadRetryNonce, setLoadRetryNonce] = useState(0);
   const journalWriteQueue = useRef<Promise<void>>(Promise.resolve());
+  const journalSyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gratitudeSaveInFlight = useRef(false);
   const [journalText, setJournalText] = useState('');
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
@@ -87,15 +92,23 @@ export default function Journal() {
         ]).then((rows) => rows.map(([, v]) => v));
         if (!active || activeUserRef.current !== userId) return;
         const legacyText = new Map(scoped).get(journalStorageKey(userId, 'journal_text'));
-        const entries = migrateLegacyJournalText(parseJournalEntries(entriesRaw), legacyText, getLocalDateKey());
-        setJournalEntries(entries);
-        const todayEntry = entries.find((e) => e.date === getLocalDateKey());
-        if (todayEntry) setJournalText(todayEntry.text);
-        const mergedGratitude = mergeGratitudeEntries(
+        const localEntries = migrateLegacyJournalText(parseJournalEntries(entriesRaw), legacyText, getLocalDateKey());
+        const localGratitude = mergeGratitudeEntries(
           parseGratitudeEntries(new Map(scoped).get(unifiedGratitudeKey(userId))),
           parseGratitudeEntries(toolkitGratitudeRaw),
         );
+        // Server copy joins the device copy: newer day wins for the
+        // journal, gratitude items union. Then push the merged set
+        // up so device-only entries reach the database too.
+        const remote = await fetchRemoteJournal(userId);
+        if (!active || activeUserRef.current !== userId) return;
+        const entries = mergeJournalEntries(localEntries, remote.journal);
+        const mergedGratitude = mergeGratitudeEntries(localGratitude, remote.gratitude);
+        setJournalEntries(entries);
+        const todayEntry = entries.find((e) => e.date === getLocalDateKey());
+        if (todayEntry) setJournalText(todayEntry.text);
         setGratitudeEntries(mergedGratitude);
+        void pushJournalEntries(userId, entries, mergedGratitude);
         await AsyncStorage.multiSet([
           [journalEntriesKey(userId), JSON.stringify(entries)],
           [unifiedGratitudeKey(userId), JSON.stringify(mergedGratitude)],
@@ -170,6 +183,17 @@ export default function Journal() {
         await AsyncStorage.setItem(entriesKey, JSON.stringify(next));
         if (isToday) await AsyncStorage.setItem(mirrorKey, text);
       })
+      .then(() => {
+        // Server sync after a short typing pause, latest text only.
+        if (journalSyncTimer.current) clearTimeout(journalSyncTimer.current);
+        const syncUser = userId;
+        const syncDate = selectedDate;
+        journalSyncTimer.current = setTimeout(() => {
+          if (activeUserRef.current === syncUser) {
+            void syncJournalDay(syncUser, syncDate, text);
+          }
+        }, 800);
+      })
       .catch(() => Alert.alert('Save failed', 'Your journal change could not be saved on this device.'));
   };
 
@@ -224,6 +248,7 @@ export default function Journal() {
       const newEntry: GratitudeEntry = { id: `gratitude-${today}`, date: today, items: gratitudeInputs.map(item => item.trim()).filter(Boolean), timestamp: new Date().toISOString() };
       const updated = [newEntry, ...gratitudeEntries.filter(e => e.date !== today)];
       await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));
+      await syncGratitudeDay(userId, newEntry);
       if (activeUserRef.current !== userId) return;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);
