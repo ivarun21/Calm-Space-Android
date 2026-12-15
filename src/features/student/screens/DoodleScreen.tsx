@@ -4,9 +4,10 @@ import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View, StatusBar } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { doodlePathForCommit } from '@/lib/toolkitLogic';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -286,7 +287,7 @@ export default function EnhancedDoodle() {
       <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 20, zIndex: 10 }}>
         <TouchableOpacity
           style={{
-            backgroundColor: '#B8567A',
+            backgroundColor: '#7452C2',
             paddingVertical: 10,
             paddingHorizontal: 16,
             minWidth: 44,
@@ -311,7 +312,7 @@ export default function EnhancedDoodle() {
       {/* Header */}
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 40, paddingHorizontal: 16, marginBottom: 10 }}>
         <View style={{ width: 80 }} />
-        <Text style={{ color: '#4A2C3A', fontSize: 35, fontWeight: 'bold', marginTop: 8, flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={{ color: '#35215E', fontSize: 35, fontWeight: 'bold', marginTop: 8, flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           Digital Doodle
         </Text>
         <View style={{ width: 80 }} />
@@ -334,7 +335,7 @@ export default function EnhancedDoodle() {
               backgroundColor: color,
               marginHorizontal: 4,
               borderWidth: currentColor === color && !isEraser ? 3 : 1,
-              borderColor: currentColor === color && !isEraser ? '#B8567A' : '#CCCCCC',
+              borderColor: currentColor === color && !isEraser ? '#7452C2' : '#CCCCCC',
               elevation: 2,
               shadowColor: '#AAAAAA',
               shadowOffset: { width: 0, height: 1 },
@@ -357,7 +358,7 @@ export default function EnhancedDoodle() {
             backgroundColor: '#fff',
             marginHorizontal: 4,
             borderWidth: isEraser ? 3 : 1,
-            borderColor: isEraser ? '#B8567A' : '#CCCCCC',
+            borderColor: isEraser ? '#7452C2' : '#CCCCCC',
             justifyContent: 'center',
             alignItems: 'center',
             elevation: 2,
@@ -383,7 +384,7 @@ export default function EnhancedDoodle() {
             backgroundColor: '#fff',
             marginHorizontal: 4,
             borderWidth: 2,
-            borderColor: '#B8567A',
+            borderColor: '#7452C2',
             justifyContent: 'center',
             alignItems: 'center',
             elevation: 2,
@@ -420,7 +421,7 @@ export default function EnhancedDoodle() {
             }}
             minimumTrackTintColor="#CCCCCC"
             maximumTrackTintColor="#EEEEEE"
-            thumbTintColor="#B8567A"
+            thumbTintColor="#7452C2"
           />
         </View>
 
@@ -633,7 +634,7 @@ export default function EnhancedDoodle() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: '#4A2C3A',
+              color: '#35215E',
               textAlign: 'center',
               marginBottom: 20,
             }}>
@@ -661,7 +662,7 @@ export default function EnhancedDoodle() {
               <Text style={{
                 fontSize: 16,
                 fontWeight: 'bold',
-                color: '#4A2C3A',
+                color: '#35215E',
                 marginTop: 8,
               }}>
                 {customColor.toUpperCase()}
@@ -670,7 +671,7 @@ export default function EnhancedDoodle() {
 
             {/* Hue Slider */}
             <View style={{ marginBottom: 16 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#4A2C3A', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#35215E', marginBottom: 8 }}>
                 Hue: {hue}°
               </Text>
               <Slider
@@ -685,14 +686,14 @@ export default function EnhancedDoodle() {
                 }}
                 minimumTrackTintColor="#FF0000"
                 maximumTrackTintColor="#CCCCCC"
-                thumbTintColor="#B8567A"
+                thumbTintColor="#7452C2"
                 step={1}
               />
             </View>
 
             {/* Saturation Slider */}
             <View style={{ marginBottom: 16 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#4A2C3A', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#35215E', marginBottom: 8 }}>
                 Saturation: {saturation}%
               </Text>
               <Slider
@@ -706,8 +707,8 @@ export default function EnhancedDoodle() {
                   setCustomColor(hslToHex(hue, newSaturation, lightness));
                 }}
                 minimumTrackTintColor="#CCCCCC"
-                maximumTrackTintColor="#B8567A"
-                thumbTintColor="#B8567A"
+                maximumTrackTintColor="#7452C2"
+                thumbTintColor="#7452C2"
                 step={1}
               />
             </View>
@@ -729,14 +730,14 @@ export default function EnhancedDoodle() {
                 }}
                 minimumTrackTintColor="#000"
                 maximumTrackTintColor="#fff"
-                thumbTintColor="#B8567A"
+                thumbTintColor="#7452C2"
                 step={1}
               />
             </View>
 
             {/* Hex Input */}
             <View style={{ marginBottom: 20 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#4A2C3A', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#35215E', marginBottom: 8 }}>
                 Hex Code:
               </Text>
               <TextInput
@@ -746,7 +747,7 @@ export default function EnhancedDoodle() {
                   borderRadius: 8,
                   padding: 12,
                   fontSize: 16,
-                  color: '#4A2C3A',
+                  color: '#35215E',
                   backgroundColor: '#FFFFFF',
                 }}
                 value={customColor}

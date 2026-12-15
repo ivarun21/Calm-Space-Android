@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(142,107,191,0.10)',
+    backgroundColor: 'rgba(116,82,194,0.10)',
   },
   iconWrapDestructive: { backgroundColor: 'rgba(198,40,40,0.10)' },
   rowText: { flex: 1, fontSize: 16, color: Colors.text },

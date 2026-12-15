@@ -2,16 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View, StatusBar } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -20,6 +11,7 @@ import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);

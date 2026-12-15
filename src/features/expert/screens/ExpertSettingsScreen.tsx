@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -21,6 +21,7 @@ import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSec
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
+import { Alert } from '@/lib/appAlert';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -568,7 +569,7 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
     minHeight: 56,
-    backgroundColor: '#FAEFEF',
+    backgroundColor: '#F7F2FC',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.error,

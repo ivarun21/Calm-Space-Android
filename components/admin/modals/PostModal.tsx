@@ -85,7 +85,7 @@ export const PostModal: React.FC<PostModalProps> = ({
             accessibilityLabel={isEdit ? 'Change image or video' : 'Select image or video'}
             accessibilityState={{ disabled: isPosting }}
           >
-            <Ionicons name="images" size={24} color="#EE93B2" />
+            <Ionicons name="images" size={24} color="#A589E8" />
             <Text style={styles.pickMediaText}>
               {isEdit ? 'Change Image/Video' : 'Select Image/Video'}
             </Text>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#EE93B2',
+    color: '#A589E8',
     marginBottom: 20,
     textAlign: 'center',
   },
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     justifyContent: 'center',
-    backgroundColor: '#EE93B2',
+    backgroundColor: '#A589E8',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',

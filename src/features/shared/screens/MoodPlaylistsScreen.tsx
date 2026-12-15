@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { Alert, Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
 import { logger } from '@/lib/logger';
 import { isSafeExternalUrl, openExternalUrl } from '@/lib/externalLinkSafety';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -16,8 +17,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       id: 'happy',
       title: 'Happy Music',
       description: 'Upbeat songs to boost your mood and energy',
-      color: '#F7BCD3',
-      textColor: '#4A2C3A',
+      color: '#E2D5F0',
+      textColor: '#35215E',
       icon: '😊',
       url: 'https://open.spotify.com/playlist/6JBDXA9ZwgtUkDqUxYXqLG?si=pKA8acIHSgmEqXMiCGkK_Q'
     },
@@ -26,7 +27,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Calming Music',
       description: 'Peaceful melodies for relaxation and mindfulness',
       color: '#AA90E2',
-      textColor: '#4A2C3A',
+      textColor: '#35215E',
       icon: '🧘',
       url: 'https://open.spotify.com/playlist/68FXxPnSiuIvoBPf7PWDPK?si=MH8qZ3fDT6CgDT-bPd390Q'
     },
@@ -35,7 +36,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Morning Playlists',
       description: 'Fresh tunes to start your day with positivity',
       color: '#C99536',
-      textColor: '#4A2C3A',
+      textColor: '#35215E',
       icon: '🌅',
       url: 'https://open.spotify.com/playlist/2nMnQYNZcWdiWtRiij9hq4?si=nCyGyLmOTZios868K5oHJg'
     },
@@ -44,7 +45,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Sleep Music',
       description: 'Soothing sounds for better sleep and dreams',
       color: '#C234C3',
-      textColor: '#FFF9F4',
+      textColor: '#FBF8FE',
       icon: '😴',
       url: 'https://open.spotify.com/playlist/2K0YlYKMWw9i5114pkJ2B1?si=ylFex2TWSES4kbLCWg1AnA'
     },
@@ -53,7 +54,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'When I Feel Angry',
       description: 'Music to help process and release anger',
       color: '#BE324E',
-      textColor: '#FFF9F4',
+      textColor: '#FBF8FE',
       icon: '😤',
       url: 'https://open.spotify.com/playlist/6r2A8KNMlCF1BaRZsvDej5?si=wiGDGOu4QxykjW7vMOnlUQ'
     },
@@ -62,7 +63,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       title: 'Stress Relief Music',
       description: 'Therapeutic sounds to melt away stress',
       color: '#36C936',
-      textColor: '#4A2C3A',
+      textColor: '#35215E',
       icon: '💆',
       url: 'https://open.spotify.com/playlist/3EXiSSiEH5Zld8N6qH94ez?si=1JQyxsqpQ-q5Tv-KLeCBXQ'
     }
@@ -193,7 +194,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF1E6',
+    backgroundColor: '#F7F2FC',
   },
   header: {
     flexDirection: 'row',
@@ -254,7 +255,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 15,
     elevation: 8,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -328,7 +329,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 20,
     elevation: 5,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -336,13 +337,13 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 15,
     textAlign: 'center',
   },
   infoText: {
     fontSize: 14,
-    color: '#977583',
+    color: '#7A68A8',
     marginBottom: 8,
     lineHeight: 20,
   },
@@ -351,7 +352,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     padding: 20,
     elevation: 5,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -359,7 +360,7 @@ const styles = StyleSheet.create({
   moodGuideTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 15,
     textAlign: 'center',
   },

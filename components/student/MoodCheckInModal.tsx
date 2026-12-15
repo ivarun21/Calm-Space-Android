@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, ActivityIndicator, Modal, Text, TextInput, View, TouchableOpacity, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { ActivityIndicator, Modal, Text, TextInput, View, TouchableOpacity, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Colors } from '@/constants/Colors';
 import { MOOD_EMOJIS } from '@/hooks/useMoodTracking';
 import { moodNeedsSupport } from '@/lib/moodSafety';
+import { Alert } from '@/lib/appAlert';
 
 interface MoodCheckInModalProps {
   visible: boolean;

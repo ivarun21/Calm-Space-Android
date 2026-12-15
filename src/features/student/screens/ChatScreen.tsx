@@ -2,7 +2,7 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {  Alert,  FlatList,  Image,  InteractionManager,  KeyboardAvoidingView,  Modal,  Platform,  RefreshControl,  SafeAreaView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View, StatusBar } from 'react-native';
+import { FlatList, Image, InteractionManager, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { validateChatMessage } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
@@ -28,6 +28,7 @@ import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -715,8 +716,8 @@ export default function Chat() {
   const renderMessage = useCallback(({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
     if (listItem.kind === 'separator') {
       return (
-        <View style={{ alignSelf: 'center', backgroundColor: '#F3D3DC', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
-          <Text style={{ color: '#B8567A', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+        <View style={{ alignSelf: 'center', backgroundColor: '#E2D5F0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
+          <Text style={{ color: '#7452C2', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
         </View>
       );
     }
@@ -972,7 +973,7 @@ export default function Chat() {
               placeholderTextColor="#999"
               style={{
                 backgroundColor: '#fff',
-                color: '#4A2C3A',
+                color: '#35215E',
                 paddingHorizontal: 12,
                 paddingVertical: 8,
                 borderRadius: 8,
@@ -1035,7 +1036,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 24,
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   headerCenter: {
     flexDirection: 'row',
@@ -1052,7 +1053,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   menuButton: {
     padding: 8,
@@ -1063,7 +1064,7 @@ const styles = StyleSheet.create({
   },
   menuButtonText: {
     fontSize: 24,
-    color: '#4A2C3A',
+    color: '#35215E',
     fontWeight: 'bold',
   },
   messagesList: {
@@ -1098,19 +1099,19 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   myMessageBubble: {
-    backgroundColor: '#C05C7E',
+    backgroundColor: '#7452C2',
     borderBottomRightRadius: 6,
   },
   theirMessageBubble: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderWidth: 1,
-    borderColor: '#E9DFF5',
+    borderColor: '#EFE6FA',
     borderBottomLeftRadius: 6,
   },
   senderName: {
     fontSize: 12,
     fontWeight: 'bold',
-    color: '#C05C7E',
+    color: '#7452C2',
     marginBottom: 4,
   },
   messageText: {
@@ -1121,7 +1122,7 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   theirMessageText: {
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   messageTime: {
     fontSize: 11,
@@ -1132,7 +1133,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   theirMessageTime: {
-    color: '#A98A96',
+    color: '#8B7BB5',
   },
   inputContainer: {
     flexDirection: 'row',
@@ -1154,8 +1155,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 16,
-    color: '#4A2C3A',
-    backgroundColor: '#FFF9F4',
+    color: '#35215E',
+    backgroundColor: '#FBF8FE',
     maxHeight: 100,
     marginRight: 12,
   },
@@ -1168,7 +1169,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 2,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
     shadowRadius: 2,

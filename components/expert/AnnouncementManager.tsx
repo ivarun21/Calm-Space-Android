@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { Colors } from '@/constants/Colors';
 import {
@@ -8,6 +8,7 @@ import {
   useUpdateNotification,
 } from '@/api/Notifications';
 import type { Notification } from '@/types/Notification';
+import { Alert } from '@/lib/appAlert';
 
 /** Expert's own announcements: edit or delete, with confirmation. */
 export function AnnouncementManager({ expertId }: { expertId?: string | null }) {

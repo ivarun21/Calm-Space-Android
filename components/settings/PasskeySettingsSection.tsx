@@ -2,9 +2,10 @@
 // and admin. While the platform pieces are missing (see lib/passkey.ts)
 // this explains the status plainly instead of showing a broken button.
 import React, { useState } from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { isPasskeyAvailable, registerPasskey } from '@/lib/passkey';
+import { Alert } from '@/lib/appAlert';
 
 const buttonStyle = {
   backgroundColor: Colors.buttonPrimary, borderRadius: 16, minHeight: 56,

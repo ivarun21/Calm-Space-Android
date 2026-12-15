@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '@/providers/AuthProvider';
 import { journalEntriesKey, journalStorageKey, journalStorageKeys, toolkitGratitudeKey, unifiedGratitudeKey, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
@@ -14,6 +14,7 @@ import { scheduleClipboardClear } from '@/lib/clipboardSafety';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { getLocalDateKey } from '@/lib/moodSafety';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(45, (StatusBar.currentHeight ?? 0) + 20);
@@ -298,19 +299,19 @@ export default function Journal() {
   const getBackgroundColors = () => {
     if (isDarkMode) {
       return {
-        primary: '#76579E',
-        secondary: '#7959A1',
-        text: '#DEDBE5',
-        border: '#977583',
-        input: '#7959A1',
+        primary: '#5C389E',
+        secondary: '#5C389E',
+        text: '#E6DEF2',
+        border: '#7A68A8',
+        input: '#5C389E',
       };
     } else {
       return {
-        primary: '#FFF9F4',
-        secondary: '#FFF9F4',
-        text: '#4A2C3A',
+        primary: '#FBF8FE',
+        secondary: '#FBF8FE',
+        text: '#35215E',
         border: '#DED9E4',
-        input: '#FFF9F4',
+        input: '#FBF8FE',
       };
     }
   };
@@ -318,7 +319,7 @@ export default function Journal() {
   const baseColors = getBackgroundColors();
   // The space background is dark in both modes; keep text readable on it.
   const colors = backgroundImage === 'space' && !isDarkMode
-    ? { ...baseColors, text: '#DEDBE5' }
+    ? { ...baseColors, text: '#E6DEF2' }
     : baseColors;
 
   // Get background style based on selected image
@@ -332,11 +333,11 @@ export default function Journal() {
         case 'nature':
           return { ...baseStyle, backgroundColor: isDarkMode ? '#37BE41' : '#D4ECD4' };
         case 'ocean':
-          return { ...baseStyle, backgroundColor: isDarkMode ? '#8038CA' : '#EFF6FA' };
+          return { ...baseStyle, backgroundColor: isDarkMode ? '#8038CA' : '#F3ECFB' };
         case 'sunset':
-          return { ...baseStyle, backgroundColor: isDarkMode ? '#B65F30' : '#F2E4CE' };
+          return { ...baseStyle, backgroundColor: isDarkMode ? '#B65F30' : '#FBEFC4' };
         case 'space':
-          return { ...baseStyle, backgroundColor: '#4A2C3A' };
+          return { ...baseStyle, backgroundColor: '#35215E' };
         default:
           return baseStyle;
       }
@@ -478,7 +479,7 @@ export default function Journal() {
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholder="Search past entries…"
-          placeholderTextColor={isDarkMode || backgroundImage === 'space' ? '#B7B0C5' : '#AB909B'}
+          placeholderTextColor={isDarkMode || backgroundImage === 'space' ? '#C3A6E8' : '#9A8AC0'}
           accessibilityLabel="Search journal entries"
           maxLength={100}
           style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, minHeight: 44, color: colors.text, backgroundColor: colors.input, marginBottom: 10 }}
@@ -529,7 +530,7 @@ What happened today...
 My thoughts and reflections...
 
 Goals for tomorrow..."
-          placeholderTextColor={isDarkMode || backgroundImage === 'space' ? '#B7B0C5' : '#AB909B'}
+          placeholderTextColor={isDarkMode || backgroundImage === 'space' ? '#C3A6E8' : '#9A8AC0'}
           value={journalText}
           onChangeText={saveJournalText}
           textBreakStrategy="balanced"
@@ -548,7 +549,7 @@ Goals for tomorrow..."
         borderTopWidth: 2,
         borderTopColor: colors.border,
         elevation: 5,
-        shadowColor: '#E8B4C4',
+        shadowColor: '#C3A6E8',
         shadowOffset: { width: 0, height: -2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
@@ -561,26 +562,26 @@ Goals for tomorrow..."
             padding: 15,
             borderRadius: 25,
             borderWidth: 2,
-            borderColor: '#EDBDD5',
+            borderColor: '#E2D5F0',
             elevation: 3,
-            shadowColor: '#EDBDD5',
+            shadowColor: '#E2D5F0',
             shadowOffset: { width: 0, height: 2 },
             shadowOpacity: 0.3,
             shadowRadius: 4,
           }}
         >
-          <Text style={{ fontSize: 15, color: '#4A2C3A' }}>Doodle</Text>
+          <Text style={{ fontSize: 15, color: '#35215E' }}>Doodle</Text>
         </TouchableOpacity>
 
         {/* 3 Minute Gratitude Button */}
         <TouchableOpacity
           onPress={openGratitudeModal}
           style={{
-            backgroundColor: '#F2E4CE',
+            backgroundColor: '#FBEFC4',
             padding: 15,
             borderRadius: 25,
             borderWidth: 2,
-            borderColor: '#EDDABC',
+            borderColor: '#FBEFC4',
             elevation: 3,
             shadowColor: '#E4C79B',
             shadowOffset: { width: 0, height: 2 },
@@ -588,7 +589,7 @@ Goals for tomorrow..."
             shadowRadius: 4,
           }}
         >
-          <Text style={{ fontSize: 15, color: '#4A2C3A' }}>Gratitude</Text>
+          <Text style={{ fontSize: 15, color: '#35215E' }}>Gratitude</Text>
         </TouchableOpacity>
       </View>
       </KeyboardAvoidingView>
@@ -621,12 +622,12 @@ Goals for tomorrow..."
                   accessibilityLabel="Light theme"
                   accessibilityState={{ selected: !isDarkMode }}
                   style={{
-                    backgroundColor: !isDarkMode ? '#F2E4CE' : colors.secondary,
+                    backgroundColor: !isDarkMode ? '#FBEFC4' : colors.secondary,
                     paddingVertical: 12,
                     paddingHorizontal: 20,
                     borderRadius: 15,
                     borderWidth: 2,
-                    borderColor: !isDarkMode ? '#EDDABC' : colors.border,
+                    borderColor: !isDarkMode ? '#FBEFC4' : colors.border,
                   }}
                 >
                   <Text style={{ color: colors.text, fontWeight: '600' }}>☀️ Light</Text>
@@ -638,12 +639,12 @@ Goals for tomorrow..."
                   accessibilityLabel="Dark theme"
                   accessibilityState={{ selected: isDarkMode }}
                   style={{
-                    backgroundColor: isDarkMode ? '#7959A1' : colors.secondary,
+                    backgroundColor: isDarkMode ? '#5C389E' : colors.secondary,
                     paddingVertical: 12,
                     paddingHorizontal: 20,
                     borderRadius: 15,
                     borderWidth: 2,
-                    borderColor: isDarkMode ? '#977583' : colors.border,
+                    borderColor: isDarkMode ? '#7A68A8' : colors.border,
                   }}
                 >
                   <Text style={{ color: colors.text, fontWeight: '600' }}>🌙 Dark</Text>
@@ -723,7 +724,7 @@ Goals for tomorrow..."
                 value={val}
                 onChangeText={t => setGratitudeInputs(inputs => inputs.map((v, i) => i === idx ? t : v))}
                 placeholder={`I'm grateful for #${idx + 1}...`}
-                placeholderTextColor={isDarkMode ? '#AB909B' : '#C8A2BC'}
+                placeholderTextColor={isDarkMode ? '#9A8AC0' : '#C8A2BC'}
                 multiline
                 numberOfLines={3}
                 style={{
@@ -791,7 +792,7 @@ Goals for tomorrow..."
                 {gratitudeEntries.slice(0, 7).map((entry, idx) => (
                   <View key={idx} style={{
                     marginBottom: 14,
-                    backgroundColor: isDarkMode ? '#76579E' : '#FAF8EF',
+                    backgroundColor: isDarkMode ? '#5C389E' : '#FAF8EF',
                     borderRadius: 15,
                     padding: 15,
                     borderLeftWidth: 5,

@@ -2,7 +2,7 @@ import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {  Alert,  FlatList,  Image,  RefreshControl,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View, StatusBar } from 'react-native';
+import { FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { Conversation, ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
@@ -21,6 +21,7 @@ import {
   parseChatClearCutoff,
   parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -787,7 +788,7 @@ export default function MessagesPage() {
       {/* Content Area */}
       <View style={styles.messagesArea}>
         {isChatDeleteMode && filteredMessages.length > 0 && (
-          <View style={[styles.footer, { backgroundColor: '#F2E4CE' }]}>
+          <View style={[styles.footer, { backgroundColor: '#FBEFC4' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
               💡 Tap on any message to delete all conversations with that contact
             </Text>
@@ -873,15 +874,15 @@ export default function MessagesPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
   },
   header: {
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     elevation: 4,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -914,41 +915,41 @@ const styles = StyleSheet.create({
   },
   debugRefreshIcon: {
     fontSize: 20,
-    color: '#FFF9F4',
+    color: '#FBF8FE',
   },
   backButtonText: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
     fontSize: 16,
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
     fontSize: 24,
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 5,
   },
   headerSubtitle: {
-    color: '#F3D3DC',
+    color: '#E2D5F0',
     fontSize: 16,
     textAlign: 'center',
   },
   searchContainer: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     paddingHorizontal: 20,
     paddingVertical: 15,
     borderBottomWidth: 1,
-    borderBottomColor: '#FFF9F4',
+    borderBottomColor: '#FBF8FE',
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 25,
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: '#E4DCDF',
+    borderColor: '#E6DEF2',
   },
   searchIcon: {
     fontSize: 18,
@@ -958,7 +959,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   clearButton: {
     padding: 5,
@@ -975,15 +976,15 @@ const styles = StyleSheet.create({
   },
   messagesArea: {
     flex: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
   },
   messagesList: {
     flex: 1,
   },
   messageItem: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderBottomWidth: 1,
-    borderBottomColor: '#FFF9F4',
+    borderBottomColor: '#FBF8FE',
     paddingHorizontal: 20,
     paddingVertical: 15,
   },
@@ -1000,7 +1001,7 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 25,
     borderWidth: 2,
-    borderColor: '#E4DCDF',
+    borderColor: '#E6DEF2',
   },
   onlineIndicator: {
     position: 'absolute',
@@ -1011,7 +1012,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#7FB894',
     borderWidth: 2,
-    borderColor: '#FFF9F4',
+    borderColor: '#FBF8FE',
   },
   messageContent: {
     flex: 1,
@@ -1025,7 +1026,7 @@ const styles = StyleSheet.create({
   senderName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     flex: 1,
     marginRight: 8,
   },
@@ -1039,7 +1040,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   unreadBadge: {
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
     borderRadius: 12,
     minWidth: 24,
     height: 24,
@@ -1048,7 +1049,7 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   unreadText: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
     fontSize: 12,
     fontWeight: 'bold',
   },
@@ -1065,7 +1066,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 10,
     textAlign: 'center',
   },
@@ -1076,11 +1077,11 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   footer: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderTopWidth: 1,
-    borderTopColor: '#E4DCDF',
+    borderTopColor: '#E6DEF2',
   },
   footerText: {
     fontSize: 14,
@@ -1088,7 +1089,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   openChatButton: {
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
     paddingHorizontal: 15,
     paddingVertical: 8,
     borderRadius: 15,
@@ -1096,7 +1097,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   openChatButtonText: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -1104,18 +1105,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -2,
     right: -2,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 10,
     padding: 2,
     borderWidth: 1,
-    borderColor: '#E4DCDF',
+    borderColor: '#E6DEF2',
   },
   senderTypeIcon: {
     fontSize: 12,
   },
   senderTypeLabel: {
     fontSize: 12,
-    color: '#CE7A97',
+    color: '#8A72D6',
     fontWeight: '600',
     marginTop: 4,
   },
@@ -1135,7 +1136,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   chatButtonText: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
     fontSize: 14,
     fontWeight: 'bold',
     marginLeft: 5,
@@ -1146,26 +1147,26 @@ const styles = StyleSheet.create({
   },
   toggleContainer: {
     flexDirection: 'row',
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     paddingHorizontal: 20,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#FFF9F4',
+    borderBottomColor: '#FBF8FE',
   },
   toggleButton: {
     flex: 1,
     paddingVertical: 10,
     paddingHorizontal: 15,
     borderRadius: 20,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     marginHorizontal: 5,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E4DCDF',
+    borderColor: '#E6DEF2',
   },
   activeToggle: {
-    backgroundColor: '#CE7A97',
-    borderColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
+    borderColor: '#8A72D6',
   },
   toggleText: {
     fontSize: 14,
@@ -1173,18 +1174,18 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   activeToggleText: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
   },
   selectModeControls: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     alignItems: 'center',
     gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E4DCDF',
+    borderBottomColor: '#E6DEF2',
   },
   selectModeButton: {
     minHeight: 44,
@@ -1204,7 +1205,7 @@ const styles = StyleSheet.create({
     color: '#7FB894',
   },
   selectModeButtonTextActive: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
   },
   selectAllButton: {
     minHeight: 44,
@@ -1212,7 +1213,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 15,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
   },
   selectAllButtonText: {
     fontSize: 12,
@@ -1225,17 +1226,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
   },
   deleteButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFF9F4',
+    color: '#FBF8FE',
   },
   selectedMessageItem: {
-    backgroundColor: '#EFF6FA',
+    backgroundColor: '#F3ECFB',
     borderLeftWidth: 4,
-    borderLeftColor: '#A78BCA',
+    borderLeftColor: '#A589E8',
   },
   selectionCheckbox: {
     position: 'absolute',
@@ -1249,7 +1250,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 2,
     borderColor: '#ccc',
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1258,7 +1259,7 @@ const styles = StyleSheet.create({
     borderColor: '#7FB894',
   },
   checkmark: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -1269,25 +1270,25 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#CE7A97',
+    borderColor: '#8A72D6',
   },
   chatDeleteButtonActive: {
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
   },
   chatDeleteButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#CE7A97',
+    color: '#8A72D6',
   },
   chatDeleteButtonTextActive: {
-    color: '#FFF9F4',
+    color: '#FBF8FE',
   },
   deleteIndicator: {
     position: 'absolute',
     top: 12,
     right: 12,
     zIndex: 1,
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
     borderRadius: 12,
     padding: 4,
   },
@@ -1295,8 +1296,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   chatDeleteModeItem: {
-    backgroundColor: '#FAEFF1',
+    backgroundColor: '#F7F2FC',
     borderLeftWidth: 4,
-    borderLeftColor: '#CE7A97',
+    borderLeftColor: '#8A72D6',
   },
 });

@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger';
 import { useState, useEffect, useRef } from 'react';
-import {  View,  Text,  StyleSheet,  ScrollView,  TouchableOpacity,  ActivityIndicator,  Alert,  KeyboardAvoidingView,  Modal,  Platform,  TextInput, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Modal, Platform, TextInput, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -15,6 +15,7 @@ import {
   validateCustomSlot,
 } from '@/lib/peerScheduleSafety';
 import { formatSlotTime } from '@/lib/bookingSlots';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -782,11 +783,11 @@ export default function PeerSchedule() {
                       </View>
                       <View style={[
                         styles.slotStatus,
-                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#FAEFF1' }
+                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#F7F2FC' }
                       ]}>
                         <Text style={[
                           styles.slotStatusText,
-                          { color: slot.is_available ? '#7FB894' : '#CE7A97' }
+                          { color: slot.is_available ? '#7FB894' : '#8A72D6' }
                         ]}>
                           {slot.is_available ? '✓ Available' : '✗ Booked'}
                         </Text>
@@ -802,7 +803,7 @@ export default function PeerSchedule() {
                         : `Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
                       accessibilityState={{ disabled: loading || !slot.id }}
                     >
-                      <Ionicons name="trash-outline" size={22} color="#CE7A97" />
+                      <Ionicons name="trash-outline" size={22} color="#8A72D6" />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -821,7 +822,7 @@ export default function PeerSchedule() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
   },
   header: {
     backgroundColor: Colors.primary,
@@ -831,7 +832,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     elevation: 4,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -869,7 +870,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     elevation: 2,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -881,7 +882,7 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 4,
   },
   infoText: {
@@ -895,7 +896,7 @@ const styles = StyleSheet.create({
     padding: 15,
     marginBottom: 20,
     elevation: 2,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -916,7 +917,7 @@ const styles = StyleSheet.create({
   monthText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   weekDays: {
     flexDirection: 'row',
@@ -957,7 +958,7 @@ const styles = StyleSheet.create({
   },
   dayText: {
     fontSize: 16,
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   todayText: {
     color: Colors.primary,
@@ -1010,12 +1011,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#FFF9F4',
+    borderBottomColor: '#FBF8FE',
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     flex: 1,
   },
   actionBtn: {
@@ -1030,7 +1031,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   deleteAllBtn: {
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
   },
   actionBtnText: {
     color: '#fff',
@@ -1058,7 +1059,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   slotCard: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 12,
     padding: 15,
     marginBottom: 10,
@@ -1078,7 +1079,7 @@ const styles = StyleSheet.create({
   slotTime: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   slotStatus: {
     alignSelf: 'flex-start',
@@ -1109,7 +1110,7 @@ const styles = StyleSheet.create({
   scheduleSectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 4,
   },
   scheduleSectionSubtitle: {
@@ -1126,7 +1127,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   addCustomBtn: {
-    backgroundColor: '#A78BCA',
+    backgroundColor: '#A589E8',
   },
   loadingText: {
     textAlign: 'center',
@@ -1147,7 +1148,7 @@ const styles = StyleSheet.create({
   formLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 10,
     marginTop: 15,
   },
@@ -1158,7 +1159,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   timeInput: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 20,
@@ -1172,7 +1173,7 @@ const styles = StyleSheet.create({
   timeSeparator: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   timePreview: {
     textAlign: 'center',

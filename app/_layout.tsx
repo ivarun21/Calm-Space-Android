@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, Alert, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, View, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -13,12 +13,14 @@ import AuthProvider, { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { decideNavigationGuard } from '@/lib/navigationGuard';
 import toastConfig from '@/components/CustomToast';
+import AppAlertHost from '@/components/AppAlertHost';
 import Toast from 'react-native-toast-message';
 import * as Device from 'expo-device';
 import JailMonkey from 'jail-monkey';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hideNavigationBar } from '@/lib/immersiveNavigation';
 import { getMfaState, verifyMfaCode } from '@/lib/mfa';
+import { Alert } from '@/lib/appAlert';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -151,7 +153,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />
       {decision.action !== 'allow' && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF9F4', padding: 24 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24 }}>
           {decision.action === 'role-error' ? (
             <>
               <Text style={{ color: Colors.text, fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
@@ -163,7 +165,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
                 accessibilityLabel="Retry account check"
                 style={{ backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
               >
-                <Text style={{ color: '#FFF9F4', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
+                <Text style={{ color: '#FBF8FE', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => router.replace('/')}
@@ -180,7 +182,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         </View>
       )}
       {mfaFactorId && decision.action === 'allow' && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF9F4', padding: 24 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24 }}>
           <Text style={{ color: Colors.text, fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
             Authenticator code
           </Text>
@@ -207,7 +209,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             accessibilityLabel="Verify authenticator code"
             style={{ backgroundColor: Colors.primary, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, minHeight: 48, justifyContent: 'center', opacity: mfaBusy || mfaCode.length !== 6 ? 0.6 : 1 }}
           >
-            <Text style={{ color: '#FFF9F4', fontSize: 16, fontWeight: 'bold' }}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
+            <Text style={{ color: '#FBF8FE', fontSize: 16, fontWeight: 'bold' }}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
@@ -302,7 +304,7 @@ export default function RootLayout() {
   if (!isReady || !isSecurityCheckPassed) {
     return (
       <SafeAreaProvider>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF9F4', padding: 24 }}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24 }}>
           <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Loading Calm Space" />
         </View>
       </SafeAreaProvider>
@@ -320,6 +322,7 @@ export default function RootLayout() {
             <GuardedStack reducedMotion={!!reducedMotion} />
             <StatusBar style="dark" />
             <Toast config={toastConfig}/>
+            <AppAlertHost />
           </QueryProvider>
         </AuthProvider>
       </SafeAreaProvider>

@@ -69,7 +69,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Close comments"
             >
-              <Ionicons name="close" size={28} color="#EE93B2" />
+              <Ionicons name="close" size={28} color="#A589E8" />
             </TouchableOpacity>
           </View>
 
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#EE93B2',
+    color: '#A589E8',
   },
   scroll: {
     flexShrink: 1,
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   commentLabel: {
-    color: '#EE93B2',
+    color: '#A589E8',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   sendBtn: {
-    backgroundColor: '#EE93B2',
+    backgroundColor: '#A589E8',
     minWidth: 48,
     minHeight: 48,
     alignItems: 'center',

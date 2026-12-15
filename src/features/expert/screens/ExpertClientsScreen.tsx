@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {  ActivityIndicator,  Alert,  KeyboardAvoidingView,  Platform,  RefreshControl,  ScrollView,  StatusBar,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { canDecideBooking, recordAudit } from '@/lib/integrity';
@@ -11,6 +11,7 @@ import { RefreshConfig } from '@/constants/RefreshConfig';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
+import { Alert } from '@/lib/appAlert';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -406,7 +407,7 @@ export default function ExpertClientPage() {
     switch (status) {
       case 'pending': return '#C99536';
       case 'approved': return '#7FB894';
-      case 'rejected': return '#CE7A97';
+      case 'rejected': return '#8A72D6';
       default: return '#999';
     }
   };
@@ -685,7 +686,7 @@ export default function ExpertClientPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
   },
   header: {
     backgroundColor: Colors.primary,
@@ -696,7 +697,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     elevation: 4,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -722,7 +723,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#E4DCDF',
+    color: '#E6DEF2',
     marginTop: 2,
   },
   refreshButton: {
@@ -751,7 +752,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     paddingVertical: 4,
     elevation: 2,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -764,7 +765,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 44,
     fontSize: 16,
-    color: '#4A2C3A',
+    color: '#35215E',
     paddingVertical: 0,
   },
   clearButton: {
@@ -842,7 +843,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 15,
     elevation: 3,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 3.84,
@@ -917,7 +918,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     borderRadius: 12,
     elevation: 2,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -953,7 +954,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 15,
     elevation: 3,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 3.84,
@@ -978,9 +979,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: Colors.accentLight || '#FFF9F4',
+    backgroundColor: Colors.accentLight || '#FBF8FE',
     elevation: 2,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -997,7 +998,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     paddingBottom: 15,
     borderBottomWidth: 1,
-    borderBottomColor: '#FFF9F4',
+    borderBottomColor: '#FBF8FE',
   },
   sessionStudentName: {
     fontSize: 18,
@@ -1036,7 +1037,7 @@ const styles = StyleSheet.create({
   sessionFooter: {
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#FFF9F4',
+    borderTopColor: '#FBF8FE',
   },
   sessionRequestedAt: {
     fontSize: 12,
@@ -1047,13 +1048,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#FFF9F4',
+    borderBottomColor: '#FBF8FE',
   },
   sessionSection: {
     marginBottom: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#FFF9F4',
+    borderBottomColor: '#FBF8FE',
   },
   sectionLabel: {
     fontSize: 13,
@@ -1097,7 +1098,7 @@ const styles = StyleSheet.create({
   },
   detailValue: {
     fontSize: 15,
-    color: '#4A2C3A',
+    color: '#35215E',
     fontWeight: '500',
   },
   requestInfo: {
@@ -1123,7 +1124,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
   },
   deleteButton: {
     backgroundColor: '#AC909C',

@@ -4,18 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -24,6 +13,7 @@ import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
+import { Alert } from '@/lib/appAlert';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -266,7 +256,7 @@ const styles = StyleSheet.create({
 
   changePasswordBtn: {
     minHeight: 44,
-    backgroundColor: '#FAEFF1',
+    backgroundColor: '#F7F2FC',
     borderRadius: 16,
     paddingVertical: 18,
     flexDirection: 'row',

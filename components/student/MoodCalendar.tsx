@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { countCompletedMoodSlots } from '@/lib/moodSafety';
 import { getTodayKey, MOOD_EMOJIS } from '@/hooks/useMoodTracking';
+import { Alert } from '@/lib/appAlert';
 
 interface MoodCalendarProps {
   moodHistory: { [key: string]: string };

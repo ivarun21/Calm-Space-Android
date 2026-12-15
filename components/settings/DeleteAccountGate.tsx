@@ -1,10 +1,11 @@
 // Deletion gate: export first, then password re-auth + typed DELETE.
 import React, { useState } from 'react';
-import { Alert, Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { deletionGateReady } from '@/lib/accountSettings';
 import { reauthFailureMessage } from '@/lib/accountDeletion';
+import { Alert } from '@/lib/appAlert';
 
 interface Props {
   visible: boolean;

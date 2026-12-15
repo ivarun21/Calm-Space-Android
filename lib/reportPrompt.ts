@@ -5,12 +5,13 @@
  * promptReport just publishes the pending request; a mounted
  * ReportReasonHost renders the picker and submits the chosen reason.
  */
-import { Alert } from 'react-native';
+
 import {
   submitReport,
   type ReportInput,
   type ReportReason,
 } from '@/lib/userSafety';
+import { Alert } from '@/lib/appAlert';
 
 export interface PendingReport {
   input: Omit<ReportInput, 'reason'>;

@@ -107,10 +107,10 @@ const styles = StyleSheet.create({
     maxHeight: '90%',
     elevation: 10,
     borderWidth: 2,
-    borderColor: '#D98CA6',
+    borderColor: '#A589E8',
   },
   title: {
-    color: '#EE93B2',
+    color: '#A589E8',
     fontSize: 24,
     fontWeight: 'bold',
     textAlign: 'center',
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   highlightType: {
-    color: '#D98CA6',
+    color: '#A589E8',
     fontWeight: 'bold',
   },
   optionsContainer: {
@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   activeOptionBtn: {
-    backgroundColor: '#D98CA6',
-    borderColor: '#EE93B2',
+    backgroundColor: '#A589E8',
+    borderColor: '#A589E8',
     elevation: 4,
   },
   optionRow: {
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   currentLabel: {
-    color: '#EE93B2',
+    color: '#A589E8',
     fontSize: 14,
     fontWeight: 'bold',
   },

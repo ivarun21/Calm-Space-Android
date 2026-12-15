@@ -3,18 +3,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-  StatusBar,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
@@ -24,6 +13,7 @@ import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
+import { Alert } from '@/lib/appAlert';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -117,7 +107,7 @@ export default function AdminChangePassword() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#FFF9F4', justifyContent: 'center', alignItems: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: '#FBF8FE', justifyContent: 'center', alignItems: 'center' }}>
         <StatusBar barStyle="light-content" />
         <Text style={{ fontSize: 18, color: '#666' }}>Loading...</Text>
       </View>
@@ -237,7 +227,7 @@ export default function AdminChangePassword() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -245,7 +235,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -293,11 +283,11 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   inputCard: {
-    backgroundColor: '#FFFDFB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 20,
     marginBottom: 20,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -313,7 +303,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   passwordInput: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 12,
     paddingVertical: 16,
     paddingHorizontal: 16,
@@ -321,7 +311,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     paddingRight: 56,
     borderWidth: 1,
-    borderColor: '#FFF1E6',
+    borderColor: '#F7F2FC',
   },
   eyeIcon: {
     position: 'absolute',

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
@@ -14,6 +14,7 @@ import { Picker } from '@react-native-picker/picker';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -407,7 +408,7 @@ export default function StudentRegister() {
   return (
     <View style={styles.container}>
       <Svg height="100%" width="100%" style={styles.svg} viewBox="0 0 100 100">
-        <Path d="M0,20 C30,40 70,0 100,20 L100,100 L0,100 Z" fill="#EADCF2" />
+        <Path d="M0,20 C30,40 70,0 100,20 L100,100 L0,100 Z" fill="#EFE6FA" />
       </Svg>
 
       <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -423,7 +424,7 @@ export default function StudentRegister() {
           <View style={styles.scrollContainer}>
             {/* Rate Limit Notice */}
             <View style={styles.noticeBox}>
-              <Ionicons name="information-circle" size={20} color="#C05C7E" style={styles.noticeIcon} />
+              <Ionicons name="information-circle" size={20} color="#7452C2" style={styles.noticeIcon} />
               <Text style={styles.noticeText}>
                 Please fill the form carefully. Multiple registration attempts may trigger a security cooldown.
               </Text>
@@ -438,7 +439,7 @@ export default function StudentRegister() {
                   value={name}
                   onChangeText={handleNameChange}
                   placeholder="Enter your full name"
-                  placeholderTextColor="#B49CA6"
+                  placeholderTextColor="#A99BD0"
                   autoCapitalize="words"
                   maxLength={INPUT_LIMITS.name}
                 />
@@ -453,7 +454,7 @@ export default function StudentRegister() {
                   value={email}
                   onChangeText={handleEmailChange}
                   placeholder="e.g., name@gmail.com"
-                  placeholderTextColor="#B49CA6"
+                  placeholderTextColor="#A99BD0"
                   keyboardType="email-address"
                   autoCapitalize="none"
                   maxLength={INPUT_LIMITS.email}
@@ -469,7 +470,7 @@ export default function StudentRegister() {
                   value={phone}
                   onChangeText={handlePhoneChange}
                   placeholder="Enter 10-digit phone number"
-                  placeholderTextColor="#B49CA6"
+                  placeholderTextColor="#A99BD0"
                   keyboardType="phone-pad"
                   maxLength={10}
                 />
@@ -484,7 +485,7 @@ export default function StudentRegister() {
                   value={username}
                   onChangeText={handleUsernameChange}
                   placeholder="Choose a username"
-                  placeholderTextColor="#B49CA6"
+                  placeholderTextColor="#A99BD0"
                   autoCapitalize="none"
                   maxLength={INPUT_LIMITS.username}
                 />
@@ -499,7 +500,7 @@ export default function StudentRegister() {
                   value={registrationNumber}
                   onChangeText={handleRegistrationChange}
                   placeholder="Enter your registration number"
-                  placeholderTextColor="#B49CA6"
+                  placeholderTextColor="#A99BD0"
                   keyboardType="numeric"
                   maxLength={INPUT_LIMITS.registrationNumber}
                 />
@@ -510,7 +511,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Course/Program *</Text>
                 <TouchableOpacity onPress={() => setCourseModalVisible(true)} style={styles.selectCourseButton}>
-                  <Text style={[styles.inputText, { color: course ? '#333' : '#B49CA6' }]} numberOfLines={1}>{course ? (FACULTY[course as keyof typeof FACULTY] ?? course.replace(/_/g, ' ')) : 'Select your course or program'}</Text>
+                  <Text style={[styles.inputText, { color: course ? '#333' : '#A99BD0' }]} numberOfLines={1}>{course ? (FACULTY[course as keyof typeof FACULTY] ?? course.replace(/_/g, ' ')) : 'Select your course or program'}</Text>
                   <Ionicons name="chevron-down" size={20} color="#666" />
                 </TouchableOpacity>
               </View>
@@ -526,12 +527,12 @@ export default function StudentRegister() {
                       selectedValue={selectedMonth}
                       onValueChange={(itemValue: string) => setSelectedMonth(itemValue)}
                       style={styles.dobPicker}
-                      dropdownIconColor="#4A2C3A"
+                      dropdownIconColor="#35215E"
                     >
-                      <Picker.Item label="Month" value="" color="#4A2C3A" />
+                      <Picker.Item label="Month" value="" color="#35215E" />
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
                         <Picker.Item
-                          color="#4A2C3A"
+                          color="#35215E"
                           key={month}
                           label={`${String(month).padStart(2, '0')} - ${new Date(2000, month - 1, 1).toLocaleString('default', { month: 'long' })}`}
                           value={String(month)}   // <-- must be string because selectedValue is string
@@ -589,7 +590,7 @@ export default function StudentRegister() {
                     value={password}
                     onChangeText={setPassword}
                     placeholder="Create a password (min 8 characters)"
-                    placeholderTextColor="#B49CA6"
+                    placeholderTextColor="#A99BD0"
                     secureTextEntry={!passwordVisible}
                     maxLength={INPUT_LIMITS.newPassword}
                   />
@@ -607,7 +608,7 @@ export default function StudentRegister() {
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   placeholder="Re-enter your password"
-                  placeholderTextColor="#B49CA6"
+                  placeholderTextColor="#A99BD0"
                   secureTextEntry={!passwordVisible}
                   maxLength={INPUT_LIMITS.newPassword}
                   accessibilityLabel="Confirm password"
@@ -695,25 +696,25 @@ const styles = StyleSheet.create({
   backButtonText: { color: Colors.primary, fontSize: 12, fontWeight: 'bold' },
   headerText: { color: Colors.primary, fontSize: 30, flexShrink: 1, fontWeight: 'bold', flex: 1, textShadowColor: 'transparent', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0 },
   scrollContainer: { paddingHorizontal: 20, paddingBottom: 30 },
-  formContainer: { backgroundColor: '#FFFDFB', borderRadius: 20, padding: 25, marginTop: 20, elevation: 8, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
+  formContainer: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 25, marginTop: 20, elevation: 8, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
   inputWrapper: { marginBottom: 20 },
   label: { fontSize: 14, fontWeight: '600', color: Colors.primary, marginBottom: 8 },
-  input: { backgroundColor: '#FFF9F4', borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: '#E4DCDF', color: '#4A2C3A' },
+  input: { backgroundColor: '#FBF8FE', borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: '#E6DEF2', color: '#35215E' },
   hint: { fontSize: 11, color: '#666', marginTop: 4, fontStyle: 'italic' },
-  selectCourseButton: { backgroundColor: '#FFF9F4', borderRadius: 10, padding: 14, borderWidth: 1, borderColor: '#E4DCDF', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  selectCourseButton: { backgroundColor: '#FBF8FE', borderRadius: 10, padding: 14, borderWidth: 1, borderColor: '#E6DEF2', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   inputText: { fontSize: 16, flex: 1 },
   passwordWrapper: { position: 'relative' },
   passwordToggle: { position: 'absolute', right: 12, top: 14, padding: 4 },
   registerButton: { backgroundColor: Colors.primary, paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 10, elevation: 3, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4 },
   registerButtonText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' },
-  modalContainer: { backgroundColor: '#FFFDFB', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '70%' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#E4DCDF' },
+  modalContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '70%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#E6DEF2' },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.primary },
-  courseItem: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#FFF9F4', backgroundColor: '#FFFDFB' },
-  courseText: { fontSize: 16, color: '#4A2C3A' },
+  courseItem: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#FBF8FE', backgroundColor: '#FFFFFF' },
+  courseText: { fontSize: 16, color: '#35215E' },
   registerButtonDisabled: {
-    backgroundColor: '#A78BCA',   // a muted version of your primary color (or use Colors.primary + opacity)
+    backgroundColor: '#A589E8',   // a muted version of your primary color (or use Colors.primary + opacity)
     opacity: 0.7,
   },
   noticeBox: {
@@ -725,34 +726,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#EADCF2',
+    borderColor: '#EFE6FA',
   },
   noticeIcon: {
     marginRight: 10,
   },
   noticeText: {
     fontSize: 13,
-    color: '#C05C7E',
+    color: '#7452C2',
     flex: 1,
     lineHeight: 18,
   },
   dobPicker: {
-    color: '#4A2C3A',
-    backgroundColor: '#FFF9F4',
+    color: '#35215E',
+    backgroundColor: '#FBF8FE',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E4DCDF',
+    borderColor: '#E6DEF2',
     height: 50,
   },
   dobInput: {
-    color: '#4A2C3A',
-    backgroundColor: '#FFF9F4',
+    color: '#35215E',
+    backgroundColor: '#FBF8FE',
     borderRadius: 10,
     padding: 14,
     fontSize: 16,
     textAlign: 'center',
     borderWidth: 1,
-    borderColor: '#E4DCDF',
+    borderColor: '#E6DEF2',
     height: 50,
   },
 });

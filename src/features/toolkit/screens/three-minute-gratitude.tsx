@@ -7,7 +7,8 @@ import { toolkitGratitudeKey, unifiedGratitudeKey, legacyToolkitGratitudeKey } f
 import { mergeGratitudeEntries, parseGratitudeEntries } from '@/lib/journalEntries';
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -296,7 +297,7 @@ export default function ThreeMinuteGratitude() {
           onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
           accessibilityRole="button"
           accessibilityLabel="Retry loading gratitude entries"
-          style={{ backgroundColor: '#BFA3D9', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+          style={{ backgroundColor: '#C3A6E8', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
         >
           <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
         </TouchableOpacity>
@@ -353,7 +354,7 @@ export default function ThreeMinuteGratitude() {
                   setGratitudeInputs(newInputs);
                 }}
                 placeholder={`Something you're grateful for...`}
-                placeholderTextColor="#E9DFF5"
+                placeholderTextColor="#EFE6FA"
                 style={styles.textInput}
                 multiline
                 maxLength={200}
@@ -424,7 +425,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#BFA3D9',
+    backgroundColor: '#C3A6E8',
   },
   header: {
     flexDirection: 'row',
@@ -472,7 +473,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     alignItems: 'center',
     elevation: 8,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 4.65,
@@ -480,18 +481,18 @@ const styles = StyleSheet.create({
   timerText: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#BFA3D9',
+    color: '#C3A6E8',
     marginBottom: 10,
   },
   timerLabel: {
     fontSize: 16,
-    color: '#977583',
+    color: '#7A68A8',
     marginBottom: 15,
   },
   startTimerButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#BFA3D9',
+    backgroundColor: '#C3A6E8',
     paddingHorizontal: 25,
     paddingVertical: 10,
     borderRadius: 20,
@@ -507,7 +508,7 @@ const styles = StyleSheet.create({
     padding: 25,
     marginBottom: 20,
     elevation: 8,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 4.65,
@@ -515,13 +516,13 @@ const styles = StyleSheet.create({
   inputTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     textAlign: 'center',
     marginBottom: 8,
   },
   inputSubtitle: {
     fontSize: 16,
-    color: '#977583',
+    color: '#7A68A8',
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
@@ -535,26 +536,26 @@ const styles = StyleSheet.create({
     minWidth: 24,
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#BFA3D9',
+    color: '#C3A6E8',
     marginRight: 10,
     marginTop: 10,
   },
   textInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#FFF1E6',
+    borderColor: '#F7F2FC',
     borderRadius: 10,
     padding: 12,
     fontSize: 16,
-    color: '#4A2C3A',
-    backgroundColor: '#FFF9F4',
+    color: '#35215E',
+    backgroundColor: '#FBF8FE',
     minHeight: 50,
     textAlignVertical: 'top',
   },
   saveButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#BFA3D9',
+    backgroundColor: '#C3A6E8',
     paddingVertical: 15,
     paddingHorizontal: 25,
     borderRadius: 25,
@@ -562,7 +563,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   disabledButton: {
-    backgroundColor: '#E9DFF5',
+    backgroundColor: '#EFE6FA',
   },
   saveButtonText: {
     color: 'white',
@@ -570,7 +571,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   disabledButtonText: {
-    color: '#977583',
+    color: '#7A68A8',
   },
   historyCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
@@ -578,7 +579,7 @@ const styles = StyleSheet.create({
     padding: 25,
     marginBottom: 20,
     elevation: 8,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 4.65,
@@ -586,27 +587,27 @@ const styles = StyleSheet.create({
   historyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     textAlign: 'center',
     marginBottom: 20,
   },
   historyEntry: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 10,
     padding: 15,
     marginBottom: 15,
     borderLeftWidth: 4,
-    borderLeftColor: '#BFA3D9',
+    borderLeftColor: '#C3A6E8',
   },
   historyDate: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#BFA3D9',
+    color: '#C3A6E8',
     marginBottom: 8,
   },
   historyItem: {
     fontSize: 14,
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 4,
     lineHeight: 20,
   },
@@ -615,7 +616,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 25,
     elevation: 8,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 4.65,
@@ -623,13 +624,13 @@ const styles = StyleSheet.create({
   tipsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     textAlign: 'center',
     marginBottom: 15,
   },
   tipText: {
     fontSize: 14,
-    color: '#977583',
+    color: '#7A68A8',
     marginBottom: 8,
     lineHeight: 20,
   },

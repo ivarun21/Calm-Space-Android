@@ -3,7 +3,7 @@
 // on. Turning off needs the account password again.
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { Colors } from '@/constants/Colors';
 import { recordAudit } from '@/lib/integrity';
@@ -12,6 +12,7 @@ import {
   disableMfa, getMfaState, startMfaEnrollment, verifyMfaCode,
   type MfaEnrollment, type MfaFactor,
 } from '@/lib/mfa';
+import { Alert } from '@/lib/appAlert';
 
 const inputStyle = {
   borderWidth: 1, borderColor: Colors.border, borderRadius: 16, paddingHorizontal: 16,

@@ -5,7 +5,7 @@
 const mockSubmitReport = jest.fn();
 const mockAlert = jest.fn();
 
-jest.mock('react-native', () => ({
+jest.mock('@/lib/appAlert', () => ({
   Alert: { alert: (...args: unknown[]) => mockAlert(...args) },
 }));
 

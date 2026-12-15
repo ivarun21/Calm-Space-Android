@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { buildHelpMessageRow, helpSendErrorMessage } from '@/lib/helpMessage';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
 const BACK_TOP = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -52,7 +53,7 @@ export default function Help() {
 
   return (
     <ImageBackground
-      style={{ flex: 1, backgroundColor: '#EADCF2' }} // Set light purple background
+      style={{ flex: 1, backgroundColor: '#EFE6FA' }} // Set light purple background
       resizeMode="cover"
     >
       <KeyboardAvoidingView
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 20,
     elevation: 4,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
@@ -170,7 +171,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
     elevation: 8,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -195,18 +196,18 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 8,
   },
   textInput: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
-    color: '#4A2C3A',
+    color: '#35215E',
     minHeight: 120,
     borderWidth: 2,
-    borderColor: '#E4DCDF',
+    borderColor: '#E6DEF2',
     textAlignVertical: 'top',
   },
   sendButton: {
@@ -219,7 +220,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 24,
     elevation: 4,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   helpInfoContainer: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 12,
     padding: 16,
     borderLeftWidth: 4,
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
   helpInfoTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 8,
   },
   helpInfoText: {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TouchableOpacity, Text, Modal, TextInput, Alert, FlatList, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
+import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
@@ -18,6 +18,7 @@ import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
 import { uploadCommunityMedia } from '@/lib/communityMedia';
 import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -890,21 +891,21 @@ export default function BuddyConnect() {
                         borderRadius: 12.5,
                         marginRight: 8,
                         borderWidth: 1,
-                        borderColor: item.isExpert ? '#CE7A97' : Colors.secondary,
+                        borderColor: item.isExpert ? '#8A72D6' : Colors.secondary,
                       }}
                     />
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                       <Text style={{
                         fontSize: 12,
                         fontWeight: 'bold',
-                        color: item.isExpert ? '#CE7A97' : Colors.text,
+                        color: item.isExpert ? '#8A72D6' : Colors.text,
                         flexShrink: 1,
                       }} numberOfLines={1}>
                         {item.author_name}
                       </Text>
                       {item.isExpert && (
                         <View style={{
-                          backgroundColor: '#CE7A97',
+                          backgroundColor: '#8A72D6',
                           paddingHorizontal: 8,
                           paddingVertical: 2,
                           borderRadius: 10,

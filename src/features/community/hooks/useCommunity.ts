@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Alert } from 'react-native';
+
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import {
   normalizeJoinedProfile,
 } from '@/lib/communitySafety';
 import { uploadCommunityMedia } from '@/lib/communityMedia';
+import { Alert } from '@/lib/appAlert';
 
 /** Community feed for the signed-in expert. Must not expose stale account data.
  * Database RLS remains responsible for reads and writes server-side. */

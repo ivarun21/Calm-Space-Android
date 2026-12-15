@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, StyleSheet, Alert, StatusBar } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, StyleSheet, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
@@ -8,6 +8,7 @@ import { useSessionHistory } from '@/hooks/student/useSessionHistory';
 import { useStudentBooking } from '@/hooks/student/useStudentBooking';
 import { SessionHistoryItem } from '@/components/student/SessionHistoryItem';
 import { BookingModal } from '@/components/student/modals/BookingModal';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);

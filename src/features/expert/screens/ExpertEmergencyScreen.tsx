@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Alert, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -9,6 +9,7 @@ import { useRef, useState } from 'react';
 import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 import CrisisHelplines from '@/components/CrisisHelplines';
+import { Alert } from '@/lib/appAlert';
 
 
 // Keep the existing offsets, but grow them on devices with a taller status bar/notch.
@@ -401,7 +402,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
   },
   subtitle: {
-    color: '#977583',
+    color: '#7A68A8',
     fontSize: 18,
     textAlign: 'center',
     marginBottom: 40,

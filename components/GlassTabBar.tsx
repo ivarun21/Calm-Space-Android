@@ -21,7 +21,7 @@ export function GlassTabBar({ items }: { items: GlassTabItem[] }) {
   return (
     <View style={styles.wrap} pointerEvents="box-none">
       <LinearGradient
-        colors={['rgba(255,255,255,0.92)', 'rgba(255,241,230,0.78)', 'rgba(255,228,236,0.82)']}
+        colors={['rgba(255,255,255,0.94)', 'rgba(239,230,250,0.85)', 'rgba(251,239,196,0.55)']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.bar}
@@ -87,9 +87,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   itemActive: {
-    backgroundColor: 'rgba(142,107,191,0.14)',
+    backgroundColor: 'rgba(116,82,194,0.13)',
     borderWidth: 1,
-    borderColor: 'rgba(232,127,165,0.35)',
+    borderColor: 'rgba(165,137,232,0.45)',
   },
   label: {
     fontSize: 11,

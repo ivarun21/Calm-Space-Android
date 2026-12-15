@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginTop: 20,
     elevation: 3,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,

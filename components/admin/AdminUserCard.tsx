@@ -11,9 +11,9 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
   const getTypeColor = (type: string) => {
     switch (type) {
       case 'STUDENT': return '#854DD0';
-      case 'EXPERT': return '#CE7A97';
-      case 'PEER': return '#A78BCA';
-      default: return '#EE93B2';
+      case 'EXPERT': return '#8A72D6';
+      case 'PEER': return '#A589E8';
+      default: return '#A589E8';
     }
   };
 
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderLeftWidth: 4,
     elevation: 3,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   userName: {
-    color: '#EE93B2',
+    color: '#A589E8',
     fontWeight: 'bold',
     fontSize: 20,
     marginBottom: 2,
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   sectionTitle: {
-    color: '#EE93B2',
+    color: '#A589E8',
     fontSize: 14,
     fontWeight: 'bold',
     marginBottom: 8,
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   changeTypeButton: {
-    backgroundColor: '#D98CA6',
+    backgroundColor: '#A589E8',
     minHeight: 48,
     flexWrap: 'wrap',
     rowGap: 6,

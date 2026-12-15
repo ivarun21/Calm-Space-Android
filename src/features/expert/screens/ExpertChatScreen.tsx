@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
-import {    Alert,    FlatList,    KeyboardAvoidingView,    Platform,    StatusBar,    StyleSheet,    Text,    TextInput,    TouchableOpacity,    View} from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { validateChatMessage } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
@@ -13,6 +13,7 @@ import { ChatMessage } from '@/types/Message';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { isExpertConversationReady, isConversationMessage, isNearChatBottom, mergeChatMessages } from '@/lib/chatConversationSafety';
 import { setActiveChatSenderId } from '@/lib/notificationNavigation';
+import { Alert } from '@/lib/appAlert';
 
 
 
@@ -280,8 +281,8 @@ export default function ExpertChatPage() {
     const renderMessageItem = ({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
         if (listItem.kind === 'separator') {
             return (
-                <View style={{ alignSelf: 'center', backgroundColor: '#F3D3DC', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
-                    <Text style={{ color: '#B8567A', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+                <View style={{ alignSelf: 'center', backgroundColor: '#E2D5F0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
+                    <Text style={{ color: '#7452C2', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
                 </View>
             );
         }
@@ -418,15 +419,15 @@ export default function ExpertChatPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FFF9F4',
+        backgroundColor: '#FBF8FE',
     },
     header: {
-        backgroundColor: '#CE7A97',
+        backgroundColor: '#8A72D6',
         paddingTop: HEADER_TOP_PADDING,
         paddingBottom: 20,
         paddingHorizontal: 20,
         elevation: 4,
-        shadowColor: '#E8B4C4',
+        shadowColor: '#C3A6E8',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.2,
         shadowRadius: 4,
@@ -443,29 +444,29 @@ const styles = StyleSheet.create({
         marginBottom: 15,
     },
     backButtonText: {
-        color: '#FFF9F4',
+        color: '#FBF8FE',
         fontSize: 16,
         fontWeight: 'bold',
     },
     headerTitle: {
-        color: '#FFF9F4',
+        color: '#FBF8FE',
         fontSize: 24,
         fontWeight: 'bold',
         textAlign: 'center',
         marginBottom: 5,
     },
     headerSubtitle: {
-        color: '#F3D3DC',
+        color: '#E2D5F0',
         fontSize: 16,
         textAlign: 'center',
     },
     studentInfoCard: {
-        backgroundColor: '#FFF9F4',
+        backgroundColor: '#FBF8FE',
         margin: 20,
         padding: 15,
         borderRadius: 15,
         elevation: 2,
-        shadowColor: '#E8B4C4',
+        shadowColor: '#C3A6E8',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
@@ -473,7 +474,7 @@ const styles = StyleSheet.create({
     studentInfoTitle: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#CE7A97',
+        color: '#8A72D6',
         marginBottom: 10,
     },
     infoRow: {
@@ -492,7 +493,7 @@ const styles = StyleSheet.create({
     },
     infoValue: {
         fontSize: 14,
-        color: '#4A2C3A',
+        color: '#35215E',
         fontWeight: 'bold',
         flex: 2,
         minWidth: 0,
@@ -500,12 +501,12 @@ const styles = StyleSheet.create({
     },
     messagesArea: {
         flex: 1,
-        backgroundColor: '#FFF9F4',
+        backgroundColor: '#FBF8FE',
         marginHorizontal: 20,
         marginBottom: 10,
         borderRadius: 15,
         elevation: 1,
-        shadowColor: '#E8B4C4',
+        shadowColor: '#C3A6E8',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
@@ -534,7 +535,7 @@ const styles = StyleSheet.create({
     emptyTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#4A2C3A',
+        color: '#35215E',
         marginBottom: 10,
         textAlign: 'center',
     },
@@ -557,7 +558,7 @@ const styles = StyleSheet.create({
         maxWidth: '80%',
     },
     expertMessage: {
-        backgroundColor: '#EFF6FA',
+        backgroundColor: '#F3ECFB',
         alignSelf: 'flex-end',
         borderBottomRightRadius: 5,
     },
@@ -578,7 +579,7 @@ const styles = StyleSheet.create({
         marginRight: 8,
         fontSize: 14,
         fontWeight: 'bold',
-        color: '#4A2C3A',
+        color: '#35215E',
     },
     timestamp: {
         fontSize: 12,
@@ -586,16 +587,16 @@ const styles = StyleSheet.create({
     },
     messageText: {
         fontSize: 16,
-        color: '#4A2C3A',
+        color: '#35215E',
         lineHeight: 22,
     },
     inputContainer: {
         flexDirection: 'row',
-        backgroundColor: '#FFF9F4',
+        backgroundColor: '#FBF8FE',
         paddingHorizontal: 20,
         paddingVertical: 15,
         borderTopWidth: 1,
-        borderTopColor: '#E4DCDF',
+        borderTopColor: '#E6DEF2',
         alignItems: 'flex-end',
     },
     messageInput: {
@@ -603,34 +604,34 @@ const styles = StyleSheet.create({
         minWidth: 0,
         minHeight: 44,
         borderWidth: 1,
-        borderColor: '#E4DCDF',
+        borderColor: '#E6DEF2',
         borderRadius: 20,
         paddingHorizontal: 15,
         paddingVertical: 10,
         fontSize: 16,
         maxHeight: 100,
-        backgroundColor: '#FFF9F4',
+        backgroundColor: '#FBF8FE',
     },
     sendButton: {
         minHeight: 44,
         justifyContent: 'center',
-        backgroundColor: '#CE7A97',
+        backgroundColor: '#8A72D6',
         paddingHorizontal: 20,
         paddingVertical: 12,
         borderRadius: 20,
         marginLeft: 10,
     },
     sendButtonText: {
-        color: '#FFF9F4',
+        color: '#FBF8FE',
         fontSize: 16,
         fontWeight: 'bold',
     },
     footer: {
-        backgroundColor: '#FFF9F4',
+        backgroundColor: '#FBF8FE',
         paddingVertical: 10,
         paddingHorizontal: 20,
         borderTopWidth: 1,
-        borderTopColor: '#E4DCDF',
+        borderTopColor: '#E6DEF2',
     },
     footerText: {
         fontSize: 14,

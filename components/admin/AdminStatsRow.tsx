@@ -29,7 +29,7 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`Experts, ${stats.expertCount}`}
         accessibilityState={{ selected: userTypeFilter === 'EXPERT' }}
       >
-        <Text style={[styles.statValue, { color: '#CE7A97' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.expertCount}</Text>
+        <Text style={[styles.statValue, { color: '#8A72D6' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.expertCount}</Text>
         <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Experts</Text>
       </TouchableOpacity>
 
@@ -40,7 +40,7 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`Peers, ${stats.peerCount}`}
         accessibilityState={{ selected: userTypeFilter === 'PEER' }}
       >
-        <Text style={[styles.statValue, { color: '#A78BCA' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.peerCount}</Text>
+        <Text style={[styles.statValue, { color: '#A589E8' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.peerCount}</Text>
         <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Peers</Text>
       </TouchableOpacity>
 
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   activeStatBox: {
     backgroundColor: 'rgba(255, 179, 71, 0.1)',
     borderWidth: 2,
-    borderColor: '#EE93B2',
+    borderColor: '#A589E8',
   },
   statValue: {
     fontSize: 24,

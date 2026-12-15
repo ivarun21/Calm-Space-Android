@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {  ActivityIndicator,  Alert,  RefreshControl,  ScrollView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  View, Modal, Linking, StatusBar } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, Linking, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
@@ -12,6 +12,7 @@ import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { openExternalUrl, safeMailtoUrl, safeTelUrl } from '@/lib/externalLinkSafety';
 import { normalizeSessionTimeToDb } from '@/lib/peerScheduleSafety';
+import { Alert } from '@/lib/appAlert';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -564,8 +565,8 @@ export default function PeerClientsPage() {
     switch (status) {
       case 'pending': return '#C98E36';
       case 'approved': return '#7FB894';
-      case 'rejected': return '#CE7A97';
-      case 'complete': return '#A78BCA';
+      case 'rejected': return '#8A72D6';
+      case 'complete': return '#A589E8';
       default: return Colors.textSecondary;
     }
   };
@@ -1261,7 +1262,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 10,
     gap: 8,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 3,
@@ -1271,10 +1272,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
   },
   completeButton: {
-    backgroundColor: '#A78BCA',
+    backgroundColor: '#A589E8',
   },
   actionButtonText: {
     color: 'white',
@@ -1383,7 +1384,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
     gap: 8,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 3,

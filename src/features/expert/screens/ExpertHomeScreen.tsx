@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, Radius } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -27,6 +27,7 @@ import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { pickMediaFromGallery } from '@/lib/utils';
 import type { CommunityPost, PostComment } from '@/types/Community';
+import { Alert } from '@/lib/appAlert';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.

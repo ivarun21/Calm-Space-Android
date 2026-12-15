@@ -27,5 +27,5 @@ const styles = StyleSheet.create({
   title: { color: Colors.primary, fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 12 },
   message: { color: Colors.text, fontSize: 16, textAlign: 'center', marginBottom: 24 },
   button: { backgroundColor: Colors.primary, paddingVertical: 14, paddingHorizontal: 36, borderRadius: 25, minHeight: 48, justifyContent: 'center' },
-  buttonText: { color: '#FFF9F4', fontSize: 16, fontWeight: 'bold' },
+  buttonText: { color: '#FBF8FE', fontSize: 16, fontWeight: 'bold' },
 });

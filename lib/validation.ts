@@ -157,11 +157,11 @@ export function validateTimeOfDay(
   return { ok: true, hour: h, minute: m };
 }
 
-/** Hex colour from the colour picker, e.g. #B8567A. */
+/** Hex colour from the colour picker, e.g. #7452C2. */
 export function validateHexColor(input: unknown): ValidationResult {
   if (typeof input !== 'string') return fail('Enter a valid colour.');
   const value = input.trim();
-  if (!/^#[0-9a-fA-F]{6}$/.test(value)) return fail('Enter a colour like #B8567A.');
+  if (!/^#[0-9a-fA-F]{6}$/.test(value)) return fail('Enter a colour like #7452C2.');
   return ok(value.toUpperCase());
 }
 

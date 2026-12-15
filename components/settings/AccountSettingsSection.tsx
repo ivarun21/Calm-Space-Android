@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import React, { useEffect, useState } from 'react';
-import { Alert, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { useUpdateProfileDetails } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
@@ -13,6 +13,7 @@ import {
   notificationsPrefKey, REMINDER_HOURS, reminderHourKey, reminderNotificationIdKey,
 } from '@/lib/accountSettings';
 import type { Profile } from '@/types/Profile';
+import { Alert } from '@/lib/appAlert';
 
 const inputStyle = {
   borderWidth: 1, borderColor: Colors.border, borderRadius: 16, paddingHorizontal: 16,

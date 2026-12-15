@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Alert } from 'react-native';
+
 import { supabase } from '@/lib/supabase';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import {
   MOOD_TIME_SLOTS,
   promptableMoodSlot,
 } from '@/lib/moodSafety';
+import { Alert } from '@/lib/appAlert';
 
 export const MOOD_EMOJIS = [
   { emoji: '😄', label: 'Happy' },

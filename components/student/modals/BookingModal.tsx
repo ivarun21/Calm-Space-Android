@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet, Alert } from 'react-native';
+import { ActivityIndicator, View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { Profile } from '@/types/Profile';
 import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
+import { Alert } from '@/lib/appAlert';
 
 interface BookingModalProps {
   visible: boolean;
@@ -293,7 +294,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  content: { backgroundColor: '#FFFDFB', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' },
+  content: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderColor: '#eee' },
   title: { fontSize: 18, fontWeight: 'bold', flex: 1, minWidth: 0, marginRight: 10 },
   closeBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
@@ -301,7 +302,7 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   sectionTitle: { fontSize: 16, fontWeight: 'bold', marginVertical: 10 },
-  expertCard: { padding: 15, minHeight: 52, justifyContent: 'center', backgroundColor: '#FFF9F4', borderRadius: 10, marginBottom: 10 },
+  expertCard: { padding: 15, minHeight: 52, justifyContent: 'center', backgroundColor: '#FBF8FE', borderRadius: 10, marginBottom: 10 },
   selectedCard: { borderColor: Colors.primary, borderWidth: 2 },
   expertName: { fontSize: 16 },
   option: { paddingVertical: 10, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#ddd', marginRight: 8, marginBottom: 8 },

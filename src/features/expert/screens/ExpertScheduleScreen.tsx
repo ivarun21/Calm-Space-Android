@@ -2,26 +2,14 @@ import { logger } from '@/lib/logger';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useRef } from 'react';
-import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { formatSlotTime, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
+import { Alert } from '@/lib/appAlert';
 
 interface TimeSlot {
   id?: string;
@@ -815,11 +803,11 @@ export default function ExpertSchedulePage() {
                       </View>
                       <View style={[
                         styles.slotStatus,
-                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#FAEFF1' }
+                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#F7F2FC' }
                       ]}>
                         <Text style={[
                           styles.slotStatusText,
-                          { color: slot.is_available ? '#7FB894' : '#CE7A97' }
+                          { color: slot.is_available ? '#7FB894' : '#8A72D6' }
                         ]}>
                           {slot.is_available ? '✓ Available' : '✗ Booked'}
                         </Text>
@@ -833,7 +821,7 @@ export default function ExpertSchedulePage() {
                       accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
                       accessibilityState={{ disabled: loading }}
                     >
-                      <Ionicons name="trash-outline" size={22} color="#CE7A97" />
+                      <Ionicons name="trash-outline" size={22} color="#8A72D6" />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -852,7 +840,7 @@ export default function ExpertSchedulePage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
   },
   header: {
     backgroundColor: Colors.primary,
@@ -862,7 +850,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     elevation: 4,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -908,7 +896,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     elevation: 2,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -920,7 +908,7 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 4,
   },
   infoText: {
@@ -934,7 +922,7 @@ const styles = StyleSheet.create({
     padding: 15,
     marginBottom: 20,
     elevation: 2,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -957,7 +945,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   weekDays: {
     flexDirection: 'row',
@@ -999,7 +987,7 @@ const styles = StyleSheet.create({
   },
   dayText: {
     fontSize: 16,
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   todayText: {
     color: Colors.primary,
@@ -1026,7 +1014,7 @@ const styles = StyleSheet.create({
   legendTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 10,
   },
   legendItems: {
@@ -1069,12 +1057,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#FFF9F4',
+    borderBottomColor: '#FBF8FE',
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     flex: 1,
   },
   modalActions: {
@@ -1098,7 +1086,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   deleteAllBtn: {
-    backgroundColor: '#CE7A97',
+    backgroundColor: '#8A72D6',
   },
   actionBtnText: {
     flexShrink: 1,
@@ -1131,7 +1119,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   slotCard: {
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 12,
     padding: 15,
     marginBottom: 10,
@@ -1153,7 +1141,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 16,
     fontWeight: '600',
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   slotStatus: {
     alignSelf: 'flex-start',
@@ -1185,7 +1173,7 @@ const styles = StyleSheet.create({
   scheduleSectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 4,
   },
   scheduleSectionSubtitle: {
@@ -1202,7 +1190,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   addCustomBtn: {
-    backgroundColor: '#A78BCA',
+    backgroundColor: '#A589E8',
   },
   loadingText: {
     textAlign: 'center',
@@ -1226,7 +1214,7 @@ const styles = StyleSheet.create({
   formLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#4A2C3A',
+    color: '#35215E',
     marginBottom: 10,
     marginTop: 15,
   },
@@ -1241,7 +1229,7 @@ const styles = StyleSheet.create({
   },
   timeInput: {
     flex: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 12,
@@ -1257,7 +1245,7 @@ const styles = StyleSheet.create({
   timeSeparator: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#4A2C3A',
+    color: '#35215E',
   },
   timePreview: {
     textAlign: 'center',

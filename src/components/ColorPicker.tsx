@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 20,
         fontWeight: "bold",
-        color: "#4A2C3A",
+        color: "#35215E",
         textAlign: "center",
         marginBottom: 20,
     },
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         padding: 12,
         fontSize: 16,
-        color: "#4A2C3A",
+        color: "#35215E",
         backgroundColor: "#FFFFFF",
     },
     buttonContainer: {

@@ -2,8 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {   Alert,   ScrollView,   Text,   TouchableOpacity,   View,   StyleSheet, 
-  ActivityIndicator,  StatusBar,  RefreshControl } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
@@ -14,6 +13,7 @@ import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
+import { Alert } from '@/lib/appAlert';
 
 
 
@@ -142,7 +142,7 @@ export default function AdminSetting() {
   const getSenderColor = (senderType?: string) => {
     switch (senderType?.toUpperCase()) {
       case 'STUDENT':
-        return '#CE7A97';
+        return '#8A72D6';
       case 'EXPERT':
         return '#D35959';
       case 'PEER':
@@ -155,7 +155,7 @@ export default function AdminSetting() {
   if (!adminId) {
     return (
       <View style={[styles.container, { justifyContent: 'center', padding: 24 }]}>
-        <Text style={{ textAlign: 'center', color: '#4A2C3A' }}>
+        <Text style={{ textAlign: 'center', color: '#35215E' }}>
           {session?.user.id && checkingAdmin ? 'Checking admin access...' : 'Admin access required.'}
         </Text>
       </View>
@@ -205,7 +205,7 @@ export default function AdminSetting() {
           
           <View style={styles.actionGrid}>
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#C05C7E' }]}
+              style={[styles.actionCard, { backgroundColor: '#7452C2' }]}
               onPress={() => router.push('/admin/location')}
               activeOpacity={0.8}
             >
@@ -217,7 +217,7 @@ export default function AdminSetting() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#E87FA5' }, refreshing && { opacity: 0.6 }]}
+              style={[styles.actionCard, { backgroundColor: '#8A72D6' }, refreshing && { opacity: 0.6 }]}
               onPress={onRefresh}
               activeOpacity={0.8}
               disabled={refreshing}
@@ -338,7 +338,7 @@ export default function AdminSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 20,
     padding: 20,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -467,10 +467,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   messageCard: {
-    backgroundColor: '#FFFDFB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
   },
   messageDivider: {
     height: 1,
-    backgroundColor: '#FFF9F4',
+    backgroundColor: '#FBF8FE',
     marginTop: 12,
   },
   emptyContainer: {
@@ -534,10 +534,10 @@ const styles = StyleSheet.create({
   },
   logoutButton: {
     minHeight: 44,
-    backgroundColor: '#FFFDFB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     overflow: 'hidden',
-    shadowColor: '#E8B4C4',
+    shadowColor: '#C3A6E8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -553,7 +553,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FAEFEF',
+    backgroundColor: '#F7F2FC',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
