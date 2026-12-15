@@ -5,6 +5,7 @@ import { Alert, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, Sta
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { buildHelpMessageRow, helpSendErrorMessage } from '@/lib/helpMessage';
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
 const BACK_TOP = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -30,18 +31,11 @@ export default function Help() {
       // requests but must never read the help table back.
       const { error } = await supabase
         .from('help')
-        .insert([
-          {
-            message: message.trim(),
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          }
-        ]);
+        .insert([buildHelpMessageRow(message)]);
 
       if (error) {
-        logger.error('Error sending help message:', error);
-        logger.error('Error details:', { code: error.code });
-        Alert.alert('Error', `Failed to send your message: ${error.message}`);
+        logger.error('Error sending help message:', { code: error.code });
+        Alert.alert('Error', helpSendErrorMessage(error));
       } else {
         logger.debug('Help message sent successfully');
         Alert.alert('✅ Success', 'Your help request has been sent successfully!\n\nOur support team will review it shortly.');
