@@ -33,6 +33,7 @@ declare f record;
     'get_login_email', 'check_phone_exists', 'check_registration_exists',
     'check_username_exists', 'delete_my_account', 'book_session_as_student',
     'is_admin', 'is_expert_or_admin', 'has_role', 'my_profile_type',
+    'is_current_user',
     'my_registration_number', 'get_my_profile', 'admin_list_profiles',
     'purge_old_activity_logs'
   ];

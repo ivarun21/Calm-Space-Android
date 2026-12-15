@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
 import { resolveSupabaseConfig } from './config';
@@ -24,7 +25,27 @@ const SUPABASE_ANON_KEY = config.anonKey;
 
 // Chunked: a Supabase session exceeds SecureStore's ~2048-byte value
 // limit, so a plain write could fail and the session would not persist.
-const ExpoSecureStoreAdapter = createChunkedSecureStorage(SecureStore);
+// SecureStore has no web implementation, so web uses localStorage
+// (memory only during static rendering, where there is no window).
+const memoryStore = new Map<string, string>();
+const webStore = {
+  async getItemAsync(key: string) {
+    return typeof window !== 'undefined'
+      ? window.localStorage.getItem(key)
+      : (memoryStore.get(key) ?? null);
+  },
+  async setItemAsync(key: string, value: string) {
+    if (typeof window !== 'undefined') window.localStorage.setItem(key, value);
+    else memoryStore.set(key, value);
+  },
+  async deleteItemAsync(key: string) {
+    if (typeof window !== 'undefined') window.localStorage.removeItem(key);
+    else memoryStore.delete(key);
+  },
+};
+const ExpoSecureStoreAdapter = createChunkedSecureStorage(
+  Platform.OS === 'web' ? webStore : SecureStore,
+);
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
