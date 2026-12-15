@@ -14,7 +14,8 @@ import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { isExpertConversationReady, isConversationMessage, isNearChatBottom, mergeChatMessages } from '@/lib/chatConversationSafety';
 import { setActiveChatSenderId } from '@/lib/notificationNavigation';
 import { Alert } from '@/lib/appAlert';
-import { classifyMessageInsert } from '@/lib/messageAccessSafety';
+import { sendChatMessage } from '@/lib/sendChatMessage';
+import { generateIdempotencyKey } from '@/lib/idempotency';
 import { BackButton } from '@/components/BackButton';
 
 
@@ -201,7 +202,7 @@ export default function ExpertChatPage() {
         if (sendInFlightRef.current) return;
         sendInFlightRef.current = true;
         setIsSending(true);
-        const tempId = `temp_${Date.now()}`;
+        const tempId = generateIdempotencyKey();
         setMessages(previous => [...previous, {
             id: tempId, sender_id: expertId, receiver_id: studentId,
             sender_name: profile.name || 'Expert', sender_type: 'EXPERT',
@@ -219,23 +220,26 @@ export default function ExpertChatPage() {
                 return;
             }
 
-            const messageData = {
-                sender_id: expertId,
-                receiver_id: studentId,
-                sender_name: profile.name || 'Expert',
-                sender_type: 'EXPERT' as const,
-                message: text,
-                created_at: new Date().toISOString(),
-            };
-
-            const { data, error } = await supabase
-                .from('messages')
-                .insert([messageData])
-                .select()
-                .maybeSingle();
-
-            const outcome = classifyMessageInsert(error, data, messageData);
+            const { outcome, data, errorCode } = await sendChatMessage(
+                async (payload) => {
+                    const { data: saved, error } = await supabase
+                        .from('messages')
+                        .insert([payload])
+                        .select()
+                        .maybeSingle();
+                    return { data: saved, error };
+                },
+                {
+                    senderId: expertId,
+                    receiverId: studentId,
+                    senderName: profile.name || 'Expert',
+                    senderType: 'EXPERT',
+                    message: text,
+                    id: tempId,
+                },
+            );
             if (outcome === 'failed') {
+                logger.warn('Message insert failed', { code: errorCode });
                 setMessages(previous => previous.filter(item => item.id !== tempId));
                 if (activeChatRef.current === chatKey) {
                     Alert.alert('Message not sent', 'Your message could not be sent. Please try again.');

@@ -20,7 +20,8 @@ import {
   parseChatClearCutoff,
   isMessageVisibleAfterClear,
 } from '@/lib/chatClearStorage';
-import { classifyMessageInsert } from '@/lib/messageAccessSafety';
+import { sendChatMessage } from '@/lib/sendChatMessage';
+import { generateIdempotencyKey } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
@@ -272,7 +273,9 @@ export default function Chat() {
 
     // Immediate UI update for instant feedback
     const tempMessage = {
-      id: `temp_${Date.now()}`,
+      // Asal message id hi optimistic id hai: save hone par
+      // duplicate nahi banta, poll/realtime isi se milata hai.
+      id: generateIdempotencyKey(),
       sender_id: profile.id,
       receiver_id: resolvedParticipantId,
       message: newMessage.trim(),
@@ -562,21 +565,25 @@ export default function Chat() {
       if (identityError || identity.user?.id !== owner || activeChatKeyRef.current !== key) {
         throw new Error('Chat account changed');
       }
-      const messageData = {
-        sender_id: owner,
-        receiver_id: contact,
-        sender_name: profile.name,
-        sender_type: (profile.type || 'STUDENT') as never,
-        message: text,
-        created_at: new Date().toISOString(),
-      };
-      const { data, error } = await supabase.from('messages')
-        .insert([messageData])
-        .select()
-        .maybeSingle();
-
-      const outcome = classifyMessageInsert(error, data, messageData);
+      const { outcome, data, errorCode } = await sendChatMessage(
+        async (payload) => {
+          const { data: saved, error } = await supabase.from('messages')
+            .insert([payload])
+            .select()
+            .maybeSingle();
+          return { data: saved, error };
+        },
+        {
+          senderId: owner,
+          receiverId: contact,
+          senderName: profile.name,
+          senderType: profile.type,
+          message: text,
+          id: tempId,
+        },
+      );
       if (outcome === 'failed') {
+        logger.warn('Message insert failed', { code: errorCode });
         throw new Error('Message could not be sent');
       }
       if (activeChatKeyRef.current !== key) return;
