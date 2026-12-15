@@ -100,7 +100,11 @@ const inFlight = new Set<string>();
  * Make sure a peer/expert has default slots for the next 30 days.
  * Runs when the provider opens their home/schedule; safe to call often.
  * Only the owner can write their own rows (RLS), so this never creates
- * slots for someone else.
+ * slots for someone else. The server trigger
+ * (20261215_role_slot_sync.sql) already creates slots the moment a
+ * role becomes PEER/EXPERT and deletes them on demotion; this client
+ * pass only tops up the rolling 30-day window and skips every slot
+ * and cleared date that already exists, so the two never clash.
  */
 export async function ensureAutoSlots(profile: {
   id?: string | null;
