@@ -7,6 +7,7 @@ import { profilePics } from '@/constants/ProfilePhotos';
 import { formatRelativeTime } from '@/lib/utils';
 import type { CommunityPost as CommunityPostType } from '@/types/Community';
 import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
 const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPostMenu }: {
   item: CommunityPostType;
@@ -135,7 +136,7 @@ export const ExpertCommunityTab = ({
             onOpenPostMenu={onOpenPostMenu}
           />
         )}
-        contentContainerStyle={{ paddingBottom: 16 + insets.bottom, flexGrow: 1 }}
+        contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE + insets.bottom, flexGrow: 1 }}
         ListEmptyComponent={
           loadingPosts ? (
             <View style={styles.emptyWrap}>

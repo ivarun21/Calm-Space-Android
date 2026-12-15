@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Colors, Radius } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
@@ -14,7 +14,10 @@ import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { GlassTabBar } from '@/components/GlassTabBar';
+import { BlurTargetView } from 'expo-blur';
+import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
+import { useUnreadMessageCount } from '@/lib/unreadMessages';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
@@ -37,6 +40,7 @@ function getGreeting(userName?: string) {
 }
 
 export default function StudentHome() {
+  const blurTargetRef = useRef<View>(null);
   const params = useLocalSearchParams<{ registration: string }>();
   const [activeTab, setActiveTab] = useState('home');
   const [moodModalVisible, setMoodModalVisible] = useState(false);
@@ -44,6 +48,7 @@ export default function StudentHome() {
   const [showToolkitPage, setShowToolkitPage] = useState(false);
 
   const { session } = useAuth();
+  const unreadMessages = useUnreadMessageCount();
   const { data: profile } = useProfile(session?.user.id);
   const {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
@@ -97,7 +102,7 @@ export default function StudentHome() {
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       {activeTab === 'home' && <AnimatedBackground />}
 
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10 }}>
+      <BlurTargetView ref={blurTargetRef} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10 }}>
         {activeTab === 'home' && (
           <>
             <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 16, right: 16, zIndex: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 26, paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 14, elevation: 5 }}>
@@ -111,14 +116,14 @@ export default function StudentHome() {
               </View>
             </View>
 
-            <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: 128, paddingHorizontal: 8 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: 128, paddingHorizontal: 8, paddingBottom: GLASS_TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
                 <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="Calm Space" onPress={() => router.push('/student/student-calm')} />
                 <HomeButton icon={require('@/assets/images/community.png')} label="Community" onPress={() => router.push('/student/buddy-connect')} />
                 <HomeButton icon={require('@/assets/images/journal.png')} label="Journal" onPress={() => router.push('/student/journal')} />
                 <HomeButton icon={require('@/assets/images/supportself.png')} label="Support" onPress={() => router.push('/student/support')} />
-                <HomeButton icon={require('@/assets/images/message.png')} label="Messages" onPress={() => router.push(params.registration ? `/student/message?registration=${params.registration}` : '/student/message')} />
+                <HomeButton icon={require('@/assets/images/message.png')} label="Messages" badge={unreadMessages} onPress={() => router.push(params.registration ? `/student/message?registration=${params.registration}` : '/student/message')} />
               </View>
               <AnnouncementsCard profileType={profile?.type} />
             </ScrollView>
@@ -126,14 +131,14 @@ export default function StudentHome() {
         )}
 
         {activeTab === 'mood' && (
-          <ScrollView style={{ flex: 1, width: '100%' }}>
+          <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}>
             <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
           </ScrollView>
         )}
         {activeTab === 'peer' && profile?.type === "PEER" && <PeerScreen />}
-      </View>
+      </BlurTargetView>
 
-      <TabBar tabs={TABS} activeTab={activeTab} setActiveTab={setActiveTab} registration={params.registration} />
+      <TabBar tabs={TABS} activeTab={activeTab} setActiveTab={setActiveTab} registration={params.registration} blurTarget={blurTargetRef} />
 
       <MoodCheckInModal
         visible={moodModalVisible}
@@ -172,17 +177,19 @@ interface HomeButtonProps {
   icon: any;
   label: string;
   onPress: () => void;
+  badge?: number;
 }
 
-const HomeButton: React.FC<HomeButtonProps> = ({ icon, label, onPress }) => (
+const HomeButton: React.FC<HomeButtonProps> = ({ icon, label, onPress, badge }) => (
   <TouchableOpacity
     accessibilityRole="button"
-    accessibilityLabel={label}
+    accessibilityLabel={badge ? `${label}, ${badge} unread messages` : label}
     style={{ width: 148, maxWidth: '43%', minHeight: 128, paddingVertical: 14, borderRadius: 30, justifyContent: 'center', alignItems: 'center', margin: 8, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 12, elevation: 4 }}
     onPress={onPress}
   >
-    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
       <Image source={icon} style={{ width: 54, height: 54 }} />
+      <UnreadBadge count={badge ?? 0} />
     </View>
     <Text style={{ color: Colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
   </TouchableOpacity>
@@ -193,12 +200,14 @@ interface TabBarProps {
   activeTab: string;
   setActiveTab: (key: string) => void;
   registration?: string;
+  blurTarget?: React.RefObject<View | null>;
 }
 
-const TabBar: React.FC<TabBarProps> = ({ tabs, activeTab, setActiveTab, registration }) => {
+const TabBar: React.FC<TabBarProps> = ({ tabs, activeTab, setActiveTab, registration, blurTarget }) => {
   const router = useRouter();
   return (
     <GlassTabBar
+      blurTarget={blurTarget}
       items={tabs.map((tab) => ({
         key: tab.key,
         label: tab.label,

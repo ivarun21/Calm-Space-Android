@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Colors } from "@/constants/Colors";
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
 import { useEffect } from "react";
@@ -87,6 +88,7 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.background,
         paddingHorizontal: 20,
         paddingTop: 20,
+        paddingBottom: GLASS_TAB_BAR_SPACE,
     },
     header: {
         marginBottom: 30,

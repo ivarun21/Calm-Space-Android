@@ -34,6 +34,7 @@ import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
 import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
+import { useComposerBottomPadding } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -213,6 +214,7 @@ export default function Chat() {
         // Blocked contact's messages stay hidden; own messages remain.
         !(isContactBlocked && message.sender_id === resolvedParticipantId)) : [];
   const [newMessage, setNewMessage] = useState('');
+  const composerPaddingBottom = useComposerBottomPadding();
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
@@ -822,7 +824,7 @@ export default function Chat() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       enabled={true}
     >
@@ -918,7 +920,7 @@ export default function Chat() {
       ) : null}
 
       {/* Input */}
-      <View style={styles.inputContainer}>
+      <View style={[styles.inputContainer, { paddingBottom: composerPaddingBottom }]}>
         <TextInput
           style={styles.messageInput}
           value={chatKey ? newMessage : ''}
@@ -1028,7 +1030,7 @@ export default function Chat() {
         onRequestClose={handleChangeNameClose}
         hardwareAccelerated={true}
       >
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.modalContent, { padding: 16, width: '85%', maxWidth: 400 }]}>
             <Text style={[styles.modalOptionText, { fontWeight: '700', marginBottom: 8 }]}>Change Display Name</Text>
             <TextInput
@@ -1198,18 +1200,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 10,
     backgroundColor: '#fff',
     borderTopWidth: 1,
-    borderTopColor: '#ccc',
+    borderTopColor: '#E6DEF2',
     minHeight: 60,
     position: 'relative',
     zIndex: 1000,
   },
   messageInput: {
     flex: 1,
+    minHeight: 48,
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: '#E6DEF2',
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -1220,7 +1223,8 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   sendButton: {
-    backgroundColor: '#000',
+    backgroundColor: '#7452C2',
+    minHeight: 48,
     paddingHorizontal: 24,
     paddingVertical: 14,
     borderRadius: 25,

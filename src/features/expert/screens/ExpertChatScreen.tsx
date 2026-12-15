@@ -20,6 +20,7 @@ import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
+import { useComposerBottomPadding } from '@/lib/useComposerPadding';
 
 
 
@@ -29,6 +30,7 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 export default function ExpertChatPage() {
   useScreenCaptureProtection('expert-chat');
     const router = useRouter();
+    const composerPaddingBottom = useComposerBottomPadding();
     const params = useLocalSearchParams<{ studentId?: string }>();
     const requestedStudentId = typeof params.studentId === 'string' ? params.studentId : null;
 
@@ -352,8 +354,8 @@ export default function ExpertChatPage() {
     return (
         <KeyboardAvoidingView
             style={styles.container}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            keyboardVerticalOffset={0}
         >
             {/* Header */}
             <View style={styles.header}>
@@ -448,7 +450,7 @@ export default function ExpertChatPage() {
             ) : null}
 
             {/* Message Input */}
-            <View style={styles.inputContainer}>
+            <View style={[styles.inputContainer, { paddingBottom: composerPaddingBottom }]}>
                 <TextInput
                     style={styles.messageInput}
                     placeholder="Type your message..."
@@ -469,12 +471,6 @@ export default function ExpertChatPage() {
                 </TouchableOpacity>
             </View>
 
-            {/* Message Count */}
-            <View style={styles.footer}>
-                <Text style={styles.footerText}>
-                    {visibleMessages.length} message{visibleMessages.length !== 1 ? 's' : ''} • Chat with {visibleStudentProfile?.name}
-                </Text>
-            </View>
         </KeyboardAvoidingView>
     );
 }
@@ -688,8 +684,8 @@ const styles = StyleSheet.create({
     inputContainer: {
         flexDirection: 'row',
         backgroundColor: '#FBF8FE',
-        paddingHorizontal: 20,
-        paddingVertical: 15,
+        paddingHorizontal: 16,
+        paddingTop: 10,
         borderTopWidth: 1,
         borderTopColor: '#E6DEF2',
         alignItems: 'flex-end',
@@ -697,7 +693,7 @@ const styles = StyleSheet.create({
     messageInput: {
         flex: 1,
         minWidth: 0,
-        minHeight: 44,
+        minHeight: 48,
         borderWidth: 1,
         borderColor: '#E6DEF2',
         borderRadius: 20,
@@ -708,7 +704,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#FBF8FE',
     },
     sendButton: {
-        minHeight: 44,
+        minHeight: 48,
         justifyContent: 'center',
         backgroundColor: '#8A72D6',
         paddingHorizontal: 20,
@@ -720,17 +716,5 @@ const styles = StyleSheet.create({
         color: '#FBF8FE',
         fontSize: 16,
         fontWeight: 'bold',
-    },
-    footer: {
-        backgroundColor: '#FBF8FE',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderTopWidth: 1,
-        borderTopColor: '#E6DEF2',
-    },
-    footerText: {
-        fontSize: 14,
-        color: '#999',
-        textAlign: 'center',
     },
 });

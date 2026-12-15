@@ -81,13 +81,13 @@ export function PeopleSearchSection({ query, currentUserId, blockedIds, onSelect
           accessibilityRole="button"
           accessibilityLabel={`Message ${person.name || 'this person'}`}
         >
-          <ChatAvatar name={person.name} pictureIndex={person.profile_picture_index} size={46} />
+          <ChatAvatar name={person.name} pictureIndex={person.profile_picture_index} size={44} />
           <View style={styles.info}>
             <Text style={styles.name} numberOfLines={1}>{person.name || 'Calm Space member'}</Text>
             <Text style={styles.role} numberOfLines={1}>{peopleRoleLabel(person.type)}</Text>
           </View>
           <View style={styles.messageButton}>
-            <Ionicons name="chatbubble-ellipses-outline" size={18} color={Colors.white} />
+            <Ionicons name="chatbubble-ellipses-outline" size={16} color={Colors.white} />
             <Text style={styles.messageText}>Message</Text>
           </View>
         </TouchableOpacity>
@@ -122,15 +122,15 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.accentLight,
   },
-  info: { flex: 1, minWidth: 0, marginHorizontal: 12 },
-  name: { color: Colors.text, fontSize: 16, fontWeight: '700' },
+  info: { flex: 1, minWidth: 0, marginHorizontal: 10 },
+  name: { color: Colors.text, fontSize: 15, fontWeight: '700' },
   role: { color: Colors.primary, fontSize: 13, fontWeight: '600', marginTop: 2 },
   messageButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 11,
     borderRadius: 22,
     backgroundColor: Colors.primary,
   },

@@ -8,9 +8,12 @@ import Toast from 'react-native-toast-message';
 import { useInsertNotification } from '@/api/Notifications';
 import { ensureAutoSlots } from '@/lib/autoSchedule';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
-import { GlassTabBar } from '@/components/GlassTabBar';
+import { BlurTargetView } from 'expo-blur';
+import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
+import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { AnimatedBackground } from '@/components/AnimatedBackground';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
@@ -34,6 +37,7 @@ import { Alert } from '@/lib/appAlert';
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertHome() {
+  const blurTargetRef = useRef<View>(null);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>('home');
   const [moodModalVisible, setMoodModalVisible] = useState(false);
@@ -41,6 +45,7 @@ export default function ExpertHome() {
   const notificationInFlight = useRef(false);
 
   const { session } = useAuth();
+  const unreadMessages = useUnreadMessageCount();
   const { data: profile } = useProfile(session?.user.id);
 
   // Expert slots for the next 14 days appear automatically.
@@ -212,9 +217,9 @@ export default function ExpertHome() {
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       {activeTab === 'home' && <AnimatedBackground />}
 
-      <View style={{ flex: 1 }}>
+      <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
         {activeTab === 'home' && (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: HEADER_TOP_PADDING, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: HEADER_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
             <View style={{ alignItems: 'center', marginBottom: 30 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', color: Colors.primary, maxWidth: '100%' }} numberOfLines={1} adjustsFontSizeToFit>Expert Dashboard</Text>
               <Text style={{ fontSize: 16, color: Colors.textSecondary, maxWidth: '100%' }} numberOfLines={1}>Welcome, {profile?.name}</Text>
@@ -225,7 +230,7 @@ export default function ExpertHome() {
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
               <ActionButton icon="👥" label="My Clients" onPress={() => router.push('/expert/expert-client')} />
-              <ActionButton icon="💬" label="Consultations" onPress={() => router.push(`/expert/consultation`)} />
+              <ActionButton icon="💬" label="Consultations" badge={unreadMessages} onPress={() => router.push(`/expert/consultation`)} />
               <ActionButton icon="📅" label="Schedule" onPress={() => router.push("/expert/schedule")} />
               <ActionButton icon="📚" label="Support" onPress={() => router.push(`/expert/support`)} />
             </View>
@@ -248,9 +253,9 @@ export default function ExpertHome() {
             onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
           />
         )}
-      </View>
+      </BlurTargetView>
 
-      <TabBar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <TabBar activeTab={activeTab} setActiveTab={setActiveTab} blurTarget={blurTargetRef} />
 
       <MoodCheckInModal
         visible={moodModalVisible}
@@ -328,22 +333,26 @@ export default function ExpertHome() {
   );
 }
 
-const ActionButton = ({ icon, label, onPress }: any) => (
+const ActionButton = ({ icon, label, onPress, badge }: any) => (
   <TouchableOpacity
     style={{ width: '45%', maxWidth: 260, minHeight: 120, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 30, justifyContent: 'center', alignItems: 'center', margin: '2.5%', paddingHorizontal: 8, paddingVertical: 14, borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 12, elevation: 4 }}
     onPress={onPress}
     accessibilityRole="button"
-    accessibilityLabel={label}
+    accessibilityLabel={badge ? `${label}, ${badge} unread messages` : label}
   >
-    <Text style={{ fontSize: 32, marginBottom: 8 }}>{icon}</Text>
+    <View style={{ position: 'relative' }}>
+      <Text style={{ fontSize: 32, marginBottom: 8 }}>{icon}</Text>
+      <UnreadBadge count={badge ?? 0} />
+    </View>
     <Text style={{ color: Colors.primary, fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
   </TouchableOpacity>
 );
 
-const TabBar = ({ activeTab, setActiveTab }: any) => {
+const TabBar = ({ activeTab, setActiveTab, blurTarget }: any) => {
   const router = useRouter();
   return (
     <GlassTabBar
+      blurTarget={blurTarget}
       items={[
         { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
         { key: 'mood', label: 'Mood', icon: 'happy', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },

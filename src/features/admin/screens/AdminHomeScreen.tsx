@@ -9,6 +9,7 @@ import { pickMediaFromGallery } from '@/lib/utils';
 import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
 import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
+import { AdminOverview } from '@/components/admin/AdminOverview';
 import { AdminUserCard } from '@/components/admin/AdminUserCard';
 import { CommunityPostCard } from '@/components/admin/CommunityPostCard';
 import { UserTypeModal } from '@/components/admin/modals/UserTypeModal';
@@ -20,7 +21,8 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
-import { GlassTabBar } from '@/components/GlassTabBar';
+import { BlurTargetView } from 'expo-blur';
+import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { NotificationSender } from '@/components/expert/NotificationSender';
@@ -29,6 +31,7 @@ import { useInsertNotification } from '@/api/Notifications';
 import Toast from 'react-native-toast-message';
 import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
+import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 
 
@@ -37,8 +40,10 @@ const HOME_TOP_PADDING = Math.max(16, (StatusBar.currentHeight ?? 0) + 20);
 const COMMUNITY_TOP_PADDING = Math.max(20, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function AdminHome() {
+  const blurTargetRef = useRef<View>(null);
   const router = useRouter();
   const { session } = useAuth();
+  const unreadMessages = useUnreadMessageCount();
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
   const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile);
   const { isRationaleVisible, confirmRationale, cancelRationale } =
@@ -52,6 +57,7 @@ export default function AdminHome() {
       onEventTap: () => setActiveTab('logs'),
     });
   const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>('home');
+  const [homeSection, setHomeSection] = useState<'overview' | 'users'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [sendingNotification, setSendingNotification] = useState(false);
   const notificationInFlight = useRef(false);
@@ -209,9 +215,35 @@ export default function AdminHome() {
     });
 
   const renderHomeContent = () => (
-    <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Admin Home</Text>
 
+      <View style={styles.sectionSwitch}>
+        {(['overview', 'users'] as const).map((section) => (
+          <TouchableOpacity
+            key={section}
+            onPress={() => setHomeSection(section)}
+            style={[styles.sectionBtn, homeSection === section && styles.sectionBtnActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: homeSection === section }}
+            accessibilityLabel={section === 'overview' ? 'Show overview' : 'Show users'}
+          >
+            <Text style={[styles.sectionText, homeSection === section && styles.sectionTextActive]}>
+              {section === 'overview' ? 'Overview' : 'Users'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {homeSection === 'overview' ? (
+        <AdminOverview
+          onOpenSos={() => router.push('/admin/location')}
+          onOpenAnnouncements={() => setActiveTab('logs')}
+          onOpenMessages={() => router.push('/admin/message')}
+          onOpenReports={() => router.push('/admin/admin-setting')}
+        />
+      ) : (
+      <>
       <View style={styles.searchContainer}>
         <TextInput
           value={searchQuery}
@@ -254,6 +286,8 @@ export default function AdminHome() {
           <Text style={styles.infoText}>Load more users ({filteredUsers.length - visibleUserCount} remaining)</Text>
         </TouchableOpacity>
       )}
+      </>
+      )}
     </ScrollView>
   );
 
@@ -281,7 +315,7 @@ export default function AdminHome() {
         onEndReached={loadMorePosts}
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: GLASS_TAB_BAR_SPACE }}
         ListEmptyComponent={(
           <Text style={styles.infoText}>{loadingPosts ? 'Loading posts...' : 'No posts yet'}</Text>
         )}
@@ -301,25 +335,26 @@ export default function AdminHome() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={styles.content}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <BlurTargetView ref={blurTargetRef} style={styles.content}>
         {activeTab === 'home' && renderHomeContent()}
         {activeTab === 'BuddyConnect' && renderCommunityContent()}
         {activeTab === 'logs' && (
-          <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+          <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
             <ActivityLogs />
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
             <AnnouncementManager expertId={session?.user.id} />
           </ScrollView>
         )}
-      </View>
+      </BlurTargetView>
 
       <GlassTabBar
+        blurTarget={blurTargetRef}
         items={[
           { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
           { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
           { key: 'logs', label: 'Logs', icon: 'list', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
-          { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.push('/admin/message') },
+          { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
         ]}
       />
@@ -378,6 +413,11 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
   scrollContent: { flex: 1, padding: 16 },
   title: { color: '#7452C2', fontSize: 28, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
+  sectionSwitch: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  sectionBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE6FA' },
+  sectionBtnActive: { backgroundColor: '#7452C2' },
+  sectionText: { color: '#5C389E', fontWeight: '700', fontSize: 16 },
+  sectionTextActive: { color: '#FFFFFF' },
   searchContainer: { marginBottom: 16 },
   searchInput: { backgroundColor: '#FBF8FE', color: '#35215E', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E2D5F0' },
   clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#C94F6D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },

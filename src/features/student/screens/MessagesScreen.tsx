@@ -623,6 +623,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           }
         }}
         activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`Chat with ${item.sender_name}`}
       >
         {isSelectMode && (
           <View style={styles.selectionCheckbox}>
@@ -654,7 +656,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
             </View>
 
-            <Text style={styles.lastMessage} numberOfLines={3}>
+            <Text style={styles.lastMessage} numberOfLines={2}>
               {item.message}
             </Text>
 
@@ -665,20 +667,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                   normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
                   normalizeSenderType(item.sender_type) === 'admin' ? 'Administrator' : 'Contact'}
             </Text>
-              {!isSelectMode && !isChatDeleteMode && (
-                <View style={styles.chatButtonWrapper}>
-                  <TouchableOpacity
-                    style={styles.chatButton}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Chat with ${item.sender_name}`}
-                    onPress={() => handleChatWithSender(item)}
-                    activeOpacity={0.3}
-                    delayPressIn={0}
-                  >
-                    <Text style={styles.chatButtonText}>💬 Chat</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
           </View>
 
           {isUnreadIncomingMessage(item, profile?.id) && (
@@ -859,10 +847,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       <View style={styles.footer}>
         <Text style={styles.footerText}>
           {isChatDeleteMode
-            ? `${getUniqueContacts(filteredMessages).length} conversations`
+            ? `${getUniqueContacts(filteredMessages).length} conversation${getUniqueContacts(filteredMessages).length === 1 ? '' : 's'}`
             : searchText
-              ? `${filteredMessages.length} conversations found`
-              : `${sentMessages.length} active conversations`}
+              ? `${filteredMessages.length} conversation${filteredMessages.length === 1 ? '' : 's'} found`
+              : `${sentMessages.length} active conversation${sentMessages.length === 1 ? '' : 's'}`}
         </Text>
       </View>
     </View>
@@ -988,7 +976,7 @@ const styles = StyleSheet.create({
   },
   messageHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   profileContainer: {
     position: 'relative',
@@ -1007,6 +995,7 @@ const styles = StyleSheet.create({
   },
   messageContent: {
     flex: 1,
+    minWidth: 0,
   },
   messageTop: {
     flexDirection: 'row',
@@ -1131,10 +1120,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
     marginLeft: 5,
-  },
-  chatButtonWrapper: {
-    marginTop: 6,
-    alignItems: 'flex-end',
   },
   toggleContainer: {
     flexDirection: 'row',

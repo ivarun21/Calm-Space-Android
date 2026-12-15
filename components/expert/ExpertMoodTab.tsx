@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
 interface ExpertMoodTabProps {
   moodHistory: { [key: string]: string };
@@ -16,7 +17,7 @@ export const ExpertMoodTab = ({
   return (
     <ScrollView
       style={{ flex: 1, width: '100%' }}
-      contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+      contentContainerStyle={{ flexGrow: 1, paddingBottom: GLASS_TAB_BAR_SPACE }}
       keyboardShouldPersistTaps="handled"
     >
       <MoodCalendar
