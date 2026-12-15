@@ -10,18 +10,18 @@ interface AdminUserCardProps {
 export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeTypePress }) => {
   const getTypeColor = (type: string) => {
     switch (type) {
-      case 'STUDENT': return '#1e90ff';
-      case 'EXPERT': return '#7B1FA2';
-      case 'PEER': return '#8b5cf6';
-      default: return '#EC407A';
+      case 'STUDENT': return '#854DD0';
+      case 'EXPERT': return '#CE7A97';
+      case 'PEER': return '#A78BCA';
+      default: return '#EE93B2';
     }
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'approved': return '#2ecc71';
-      case 'pending': return '#f39c12';
-      default: return '#e74c3c';
+      case 'approved': return '#7FB894';
+      case 'pending': return '#CB933A';
+      default: return '#D15E52';
     }
   };
 
@@ -59,7 +59,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
 
         {user.type === 'STUDENT' && (
           <View style={{ marginTop: 12 }}>
-            <Text style={[styles.sectionTitle, { color: '#1e90ff' }]}>🎓 Student Information</Text>
+            <Text style={[styles.sectionTitle, { color: '#854DD0' }]}>🎓 Student Information</Text>
             <View style={styles.row}>
               <View style={styles.col}>
                 <Text style={styles.label}>EMAIL ADDRESS</Text>
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   userName: {
-    color: '#EC407A',
+    color: '#EE93B2',
     fontWeight: 'bold',
     fontSize: 20,
     marginBottom: 2,
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   sectionTitle: {
-    color: '#EC407A',
+    color: '#EE93B2',
     fontSize: 14,
     fontWeight: 'bold',
     marginBottom: 8,
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   changeTypeButton: {
-    backgroundColor: '#8E24AA',
+    backgroundColor: '#D98CA6',
     minHeight: 48,
     flexWrap: 'wrap',
     rowGap: 6,

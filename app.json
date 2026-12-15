@@ -35,7 +35,7 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/logo2.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#FFE9E0"
       },
       "intentFilters": [
         {
@@ -77,14 +77,14 @@
           "image": "./assets/images/logo2.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#FFE9E0"
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/images/logo2.png",
-          "color": "#6A1B9A",
+          "color": "#E87FA5",
           "mode": "production",
           "androidMode": "default",
           "androidCollapsedTitle": "Calm Spaces"
@@ -113,7 +113,7 @@
     "splash": {
       "image": "./assets/images/logo2.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#FFE9E0"
     },
     "extra": {
       "router": {},

@@ -562,10 +562,10 @@ export default function PeerClientsPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'pending': return '#FF9800';
-      case 'approved': return '#4CAF50';
-      case 'rejected': return '#F44336';
-      case 'complete': return '#2196F3';
+      case 'pending': return '#C98E36';
+      case 'approved': return '#7FB894';
+      case 'rejected': return '#D26058';
+      case 'complete': return '#A78BCA';
       default: return Colors.textSecondary;
     }
   };
@@ -1217,7 +1217,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: 12,
     borderLeftWidth: 3,
-    borderLeftColor: '#FF9800',
+    borderLeftColor: '#C98E36',
   },
   notesLabel: {
     fontSize: 12,
@@ -1268,13 +1268,13 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   approveButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#F44336',
+    backgroundColor: '#D26058',
   },
   completeButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: '#A78BCA',
   },
   actionButtonText: {
     color: 'white',
@@ -1354,7 +1354,7 @@ const styles = StyleSheet.create({
     padding: 15,
     borderRadius: 10,
     borderLeftWidth: 3,
-    borderLeftColor: '#FF9800',
+    borderLeftColor: '#C98E36',
   },
   modalNotesText: {
     fontSize: 14,

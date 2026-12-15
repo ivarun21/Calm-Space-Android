@@ -208,7 +208,7 @@ export default function AdminHome() {
       <View style={styles.communityHeader}>
         <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Community</Text>
         <TouchableOpacity onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
-          <Ionicons name="add" size={28} color="#4A148C" />
+          <Ionicons name="add" size={28} color="#B8567A" />
         </TouchableOpacity>
       </View>
 
@@ -302,16 +302,16 @@ export default function AdminHome() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6EFFA' },
+  container: { flex: 1, backgroundColor: '#FFF6EE' },
   content: { flex: 1 },
   scrollContent: { flex: 1, padding: 16 },
-  title: { color: '#4A148C', fontSize: 28, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
+  title: { color: '#B8567A', fontSize: 28, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
   searchContainer: { marginBottom: 16 },
-  searchInput: { backgroundColor: '#FFFFFF', color: '#2E1B3D', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E1BEE7' },
-  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#e74c3c', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  searchInput: { backgroundColor: '#FFF9F4', color: '#4A2C3A', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#F3D3DC' },
+  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#D15E52', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   clearBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
   infoText: { color: '#888', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  communityTitle: { flex: 1, minWidth: 0, fontSize: 24, fontWeight: 'bold', color: '#4A148C' },
+  communityTitle: { flex: 1, minWidth: 0, fontSize: 24, fontWeight: 'bold', color: '#B8567A' },
 });

@@ -188,5 +188,5 @@ const styles = StyleSheet.create({
   saveText: { color: '#fff', fontWeight: 'bold' },
   cancelText: { color: Colors.text, fontWeight: 'bold' },
   editText: { color: Colors.primary, fontWeight: 'bold' },
-  deleteText: { color: '#C62828', fontWeight: 'bold' },
+  deleteText: { color: '#BC3232', fontWeight: 'bold' },
 });

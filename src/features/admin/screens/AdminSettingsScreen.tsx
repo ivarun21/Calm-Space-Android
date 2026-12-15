@@ -140,13 +140,13 @@ export default function AdminSetting() {
   const getSenderColor = (senderType?: string) => {
     switch (senderType?.toUpperCase()) {
       case 'STUDENT':
-        return '#7B1FA2';
+        return '#CE7A97';
       case 'EXPERT':
-        return '#E24A4A';
+        return '#D35959';
       case 'PEER':
         return '#50C878';
       default:
-        return '#9B59B6';
+        return '#B659AD';
     }
   };
 
@@ -203,7 +203,7 @@ export default function AdminSetting() {
           
           <View style={styles.actionGrid}>
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#6A1B9A' }]}
+              style={[styles.actionCard, { backgroundColor: '#C05C7E' }]}
               onPress={() => router.push('/admin/location')}
               activeOpacity={0.8}
             >
@@ -215,7 +215,7 @@ export default function AdminSetting() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#D81B9A' }, refreshing && { opacity: 0.6 }]}
+              style={[styles.actionCard, { backgroundColor: '#E87FA5' }, refreshing && { opacity: 0.6 }]}
               onPress={onRefresh}
               activeOpacity={0.8}
               disabled={refreshing}
@@ -297,7 +297,7 @@ export default function AdminSetting() {
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
-                <Ionicons name="log-out-outline" size={24} color="#FF6B6B" />
+                <Ionicons name="log-out-outline" size={24} color="#E08A8A" />
               </View>
               <View style={styles.logoutTextContainer}>
                 <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
@@ -314,7 +314,7 @@ export default function AdminSetting() {
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
-                <Ionicons name="log-out-outline" size={24} color="#FF6B6B" />
+                <Ionicons name="log-out-outline" size={24} color="#E08A8A" />
               </View>
               <View style={styles.logoutTextContainer}>
                 <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
@@ -334,7 +334,7 @@ export default function AdminSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   messageCard: {
-    backgroundColor: 'white',
+    backgroundColor: '#FFFDFB',
     borderRadius: 16,
     padding: 16,
     shadowColor: '#000',
@@ -509,7 +509,7 @@ const styles = StyleSheet.create({
   },
   messageDivider: {
     height: 1,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: '#FFF9F4',
     marginTop: 12,
   },
   emptyContainer: {
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   },
   logoutButton: {
     minHeight: 44,
-    backgroundColor: 'white',
+    backgroundColor: '#FFFDFB',
     borderRadius: 16,
     overflow: 'hidden',
     shadowColor: '#000',
@@ -549,7 +549,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FFE5E5',
+    backgroundColor: '#FAEFEF',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,

@@ -296,7 +296,7 @@ export default function ThreeMinuteGratitude() {
           onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
           accessibilityRole="button"
           accessibilityLabel="Retry loading gratitude entries"
-          style={{ backgroundColor: '#BA68C8', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+          style={{ backgroundColor: '#BFA3D9', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
         >
           <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
         </TouchableOpacity>
@@ -353,7 +353,7 @@ export default function ThreeMinuteGratitude() {
                   setGratitudeInputs(newInputs);
                 }}
                 placeholder={`Something you're grateful for...`}
-                placeholderTextColor="#D1C4E9"
+                placeholderTextColor="#E9DFF5"
                 style={styles.textInput}
                 multiline
                 maxLength={200}
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#BA68C8',
+    backgroundColor: '#BFA3D9',
   },
   header: {
     flexDirection: 'row',
@@ -480,18 +480,18 @@ const styles = StyleSheet.create({
   timerText: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#BA68C8',
+    color: '#BFA3D9',
     marginBottom: 10,
   },
   timerLabel: {
     fontSize: 16,
-    color: '#7F8C8D',
+    color: '#977583',
     marginBottom: 15,
   },
   startTimerButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#BA68C8',
+    backgroundColor: '#BFA3D9',
     paddingHorizontal: 25,
     paddingVertical: 10,
     borderRadius: 20,
@@ -515,13 +515,13 @@ const styles = StyleSheet.create({
   inputTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#2E1B3D',
+    color: '#4A2C3A',
     textAlign: 'center',
     marginBottom: 8,
   },
   inputSubtitle: {
     fontSize: 16,
-    color: '#7F8C8D',
+    color: '#977583',
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
@@ -535,26 +535,26 @@ const styles = StyleSheet.create({
     minWidth: 24,
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#BA68C8',
+    color: '#BFA3D9',
     marginRight: 10,
     marginTop: 10,
   },
   textInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#F3E5F5',
+    borderColor: '#FFF1E6',
     borderRadius: 10,
     padding: 12,
     fontSize: 16,
-    color: '#2E1B3D',
-    backgroundColor: '#F8F5F9',
+    color: '#4A2C3A',
+    backgroundColor: '#FFF9F4',
     minHeight: 50,
     textAlignVertical: 'top',
   },
   saveButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#BA68C8',
+    backgroundColor: '#BFA3D9',
     paddingVertical: 15,
     paddingHorizontal: 25,
     borderRadius: 25,
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   disabledButton: {
-    backgroundColor: '#D1C4E9',
+    backgroundColor: '#E9DFF5',
   },
   saveButtonText: {
     color: 'white',
@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   disabledButtonText: {
-    color: '#7F8C8D',
+    color: '#977583',
   },
   historyCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
@@ -586,27 +586,27 @@ const styles = StyleSheet.create({
   historyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#2E1B3D',
+    color: '#4A2C3A',
     textAlign: 'center',
     marginBottom: 20,
   },
   historyEntry: {
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
     borderRadius: 10,
     padding: 15,
     marginBottom: 15,
     borderLeftWidth: 4,
-    borderLeftColor: '#BA68C8',
+    borderLeftColor: '#BFA3D9',
   },
   historyDate: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#BA68C8',
+    color: '#BFA3D9',
     marginBottom: 8,
   },
   historyItem: {
     fontSize: 14,
-    color: '#2E1B3D',
+    color: '#4A2C3A',
     marginBottom: 4,
     lineHeight: 20,
   },
@@ -623,13 +623,13 @@ const styles = StyleSheet.create({
   tipsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2E1B3D',
+    color: '#4A2C3A',
     textAlign: 'center',
     marginBottom: 15,
   },
   tipText: {
     fontSize: 14,
-    color: '#7F8C8D',
+    color: '#977583',
     marginBottom: 8,
     lineHeight: 20,
   },

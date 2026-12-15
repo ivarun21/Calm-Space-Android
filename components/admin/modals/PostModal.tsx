@@ -72,7 +72,7 @@ export const PostModal: React.FC<PostModalProps> = ({
                 accessibilityLabel="Remove selected media"
                 accessibilityState={{ disabled: isPosting }}
               >
-                <Ionicons name="close" size={20} color="#e74c3c" />
+                <Ionicons name="close" size={20} color="#D15E52" />
               </TouchableOpacity>
             </View>
           )}
@@ -85,7 +85,7 @@ export const PostModal: React.FC<PostModalProps> = ({
             accessibilityLabel={isEdit ? 'Change image or video' : 'Select image or video'}
             accessibilityState={{ disabled: isPosting }}
           >
-            <Ionicons name="images" size={24} color="#EC407A" />
+            <Ionicons name="images" size={24} color="#EE93B2" />
             <Text style={styles.pickMediaText}>
               {isEdit ? 'Change Image/Video' : 'Select Image/Video'}
             </Text>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#EC407A',
+    color: '#EE93B2',
     marginBottom: 20,
     textAlign: 'center',
   },
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     justifyContent: 'center',
-    backgroundColor: '#EC407A',
+    backgroundColor: '#EE93B2',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',

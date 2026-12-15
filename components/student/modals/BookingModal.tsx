@@ -261,7 +261,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  content: { backgroundColor: 'white', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' },
+  content: { backgroundColor: '#FFFDFB', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderColor: '#eee' },
   title: { fontSize: 18, fontWeight: 'bold', flex: 1, minWidth: 0, marginRight: 10 },
   closeBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   sectionTitle: { fontSize: 16, fontWeight: 'bold', marginVertical: 10 },
-  expertCard: { padding: 15, minHeight: 52, justifyContent: 'center', backgroundColor: '#f9f9f9', borderRadius: 10, marginBottom: 10 },
+  expertCard: { padding: 15, minHeight: 52, justifyContent: 'center', backgroundColor: '#FFF9F4', borderRadius: 10, marginBottom: 10 },
   selectedCard: { borderColor: Colors.primary, borderWidth: 2 },
   expertName: { fontSize: 16 },
   option: { paddingVertical: 10, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#ddd', marginRight: 8, marginBottom: 8 },

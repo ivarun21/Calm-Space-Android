@@ -122,7 +122,7 @@ export const MoodCheckInModal = ({
                   Check-in {todayMoodProgress.completed + 1} of 6 today
                 </Text>
                 {missedPromptsQueue.length > 1 && (
-                  <Text style={{ fontSize: 11, color: '#ff9800', textAlign: 'center', marginTop: 5 }}>
+                  <Text style={{ fontSize: 11, color: '#C98E36', textAlign: 'center', marginTop: 5 }}>
                     ⏰ {missedPromptsQueue.length} pending check-ins
                   </Text>
                 )}

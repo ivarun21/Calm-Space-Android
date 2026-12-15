@@ -114,7 +114,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
         name: 'default',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#FFB347',
+        lightColor: '#D8AC6E',
       });
     }
 

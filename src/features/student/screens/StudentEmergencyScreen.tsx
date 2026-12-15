@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
   },
   subtitle: {
-    color: '#7f8c8d',
+    color: '#977583',
     fontSize: 18,
     textAlign: 'center',
     marginBottom: 40,
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   helplineNote: {
-    color: '#27ae60',
+    color: '#8FC7A3',
     fontSize: 12,
     textAlign: 'center',
     fontStyle: 'italic',

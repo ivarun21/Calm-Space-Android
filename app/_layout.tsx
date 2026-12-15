@@ -98,7 +98,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />
       {decision.action !== 'allow' && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff', padding: 24 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF9F4', padding: 24 }}>
           {decision.action === 'role-error' ? (
             <>
               <Text style={{ color: Colors.text, fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
@@ -110,7 +110,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
                 accessibilityLabel="Retry account check"
                 style={{ backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
               >
-                <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
+                <Text style={{ color: '#FFF9F4', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => router.replace('/')}
@@ -209,7 +209,7 @@ export default function RootLayout() {
   if (!isReady || !isSecurityCheckPassed) {
     return (
       <SafeAreaProvider>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#ffffff', padding: 24 }}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF9F4', padding: 24 }}>
           <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Loading Calm Space" />
         </View>
       </SafeAreaProvider>

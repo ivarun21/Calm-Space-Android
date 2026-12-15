@@ -52,7 +52,7 @@ export function PostMenuSheet({
                 <Ionicons
                   name={action.icon}
                   size={20}
-                  color={action.destructive ? '#C62828' : Colors.brandViolet}
+                  color={action.destructive ? '#BC3232' : Colors.brandViolet}
                 />
               </View>
               <Text style={[styles.rowText, action.destructive && styles.rowTextDestructive]}>
@@ -119,11 +119,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(94,23,235,0.10)',
+    backgroundColor: 'rgba(142,107,191,0.10)',
   },
   iconWrapDestructive: { backgroundColor: 'rgba(198,40,40,0.10)' },
   rowText: { flex: 1, fontSize: 16, color: Colors.text },
-  rowTextDestructive: { color: '#C62828', fontWeight: '600' },
+  rowTextDestructive: { color: '#BC3232', fontWeight: '600' },
   cancel: {
     minHeight: 52,
     borderRadius: 999,

@@ -69,7 +69,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Close comments"
             >
-              <Ionicons name="close" size={28} color="#EC407A" />
+              <Ionicons name="close" size={28} color="#EE93B2" />
             </TouchableOpacity>
           </View>
 
@@ -92,7 +92,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                       accessibilityRole="button"
                       accessibilityLabel={`Delete comment by ${comment.author_username}`}
                     >
-                      <Ionicons name="trash" size={16} color="#e74c3c" />
+                      <Ionicons name="trash" size={16} color="#D15E52" />
                     </TouchableOpacity>
                     )}
                   </View>
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#EC407A',
+    color: '#EE93B2',
   },
   scroll: {
     flexShrink: 1,
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   commentLabel: {
-    color: '#EC407A',
+    color: '#EE93B2',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   sendBtn: {
-    backgroundColor: '#EC407A',
+    backgroundColor: '#EE93B2',
     minWidth: 48,
     minHeight: 48,
     alignItems: 'center',

@@ -24,14 +24,14 @@ type BubbleConfig = {
 // A small, deterministic set of ambient bubbles avoids excessive work
 // and visual jumps between Student and Expert home visits.
 const BUBBLE_CONFIGS: readonly BubbleConfig[] = [
-  { size: 52, left: 7,  delay: 0,    duration: 27000, color: 'rgba(206,147,216,0.30)', opacity: 0.42 },
-  { size: 88, left: 28, delay: 1200, duration: 32000, color: 'rgba(186,104,200,0.25)', opacity: 0.36 },
-  { size: 60, left: 56, delay: 3000, duration: 29000, color: 'rgba(142,36,170,0.22)', opacity: 0.38 },
-  { size: 72, left: 81, delay: 1900, duration: 34000, color: 'rgba(225,190,231,0.28)', opacity: 0.44 },
-  { size: 46, left: 15, delay: 4400, duration: 31000, color: 'rgba(225,190,231,0.28)', opacity: 0.35 },
-  { size: 96, left: 68, delay: 5700, duration: 38000, color: 'rgba(206,147,216,0.30)', opacity: 0.32 },
-  { size: 58, left: 44, delay: 7200, duration: 35000, color: 'rgba(186,104,200,0.25)', opacity: 0.40 },
-  { size: 76, left: 89, delay: 3100, duration: 40000, color: 'rgba(142,36,170,0.22)', opacity: 0.34 },
+  { size: 52, left: 7,  delay: 0,    duration: 27000, color: 'rgba(242,167,195,0.30)', opacity: 0.42 },
+  { size: 88, left: 28, delay: 1200, duration: 32000, color: 'rgba(246,185,141,0.25)', opacity: 0.36 },
+  { size: 60, left: 56, delay: 3000, duration: 29000, color: 'rgba(167,139,202,0.22)', opacity: 0.38 },
+  { size: 72, left: 81, delay: 1900, duration: 34000, color: 'rgba(251,220,233,0.28)', opacity: 0.44 },
+  { size: 46, left: 15, delay: 4400, duration: 31000, color: 'rgba(251,220,233,0.28)', opacity: 0.35 },
+  { size: 96, left: 68, delay: 5700, duration: 38000, color: 'rgba(242,167,195,0.30)', opacity: 0.32 },
+  { size: 58, left: 44, delay: 7200, duration: 35000, color: 'rgba(246,185,141,0.25)', opacity: 0.40 },
+  { size: 76, left: 89, delay: 3100, duration: 40000, color: 'rgba(167,139,202,0.22)', opacity: 0.34 },
 ];
 
 type BubbleProps = {

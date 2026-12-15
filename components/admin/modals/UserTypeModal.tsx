@@ -68,7 +68,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 
           {changingType && (
             <View style={styles.loadingRow}>
-              <ActivityIndicator color="#f39c12" accessibilityLabel="Updating user type" />
+              <ActivityIndicator color="#CB933A" accessibilityLabel="Updating user type" />
               <Text style={styles.loadingText}>Updating user type...</Text>
             </View>
           )}
@@ -107,10 +107,10 @@ const styles = StyleSheet.create({
     maxHeight: '90%',
     elevation: 10,
     borderWidth: 2,
-    borderColor: '#8E24AA',
+    borderColor: '#D98CA6',
   },
   title: {
-    color: '#EC407A',
+    color: '#EE93B2',
     fontSize: 24,
     fontWeight: 'bold',
     textAlign: 'center',
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   highlightType: {
-    color: '#8E24AA',
+    color: '#D98CA6',
     fontWeight: 'bold',
   },
   optionsContainer: {
@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   activeOptionBtn: {
-    backgroundColor: '#8E24AA',
-    borderColor: '#EC407A',
+    backgroundColor: '#D98CA6',
+    borderColor: '#EE93B2',
     elevation: 4,
   },
   optionRow: {
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   currentLabel: {
-    color: '#EC407A',
+    color: '#EE93B2',
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -179,12 +179,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   loadingText: {
-    color: '#f39c12',
+    color: '#CB933A',
     textAlign: 'center',
     fontSize: 14,
   },
   cancelBtn: {
-    backgroundColor: '#e74c3c',
+    backgroundColor: '#D15E52',
     minHeight: 48,
     justifyContent: 'center',
     paddingVertical: 12,

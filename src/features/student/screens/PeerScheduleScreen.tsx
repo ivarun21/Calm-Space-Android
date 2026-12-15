@@ -703,7 +703,7 @@ export default function PeerSchedule() {
               <Text style={styles.legendText}>Today</Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.legendBox, { backgroundColor: '#E8F5E9' }]} />
+              <View style={[styles.legendBox, { backgroundColor: '#D4ECD5' }]} />
               <Text style={styles.legendText}>Has Schedule</Text>
             </View>
           </View>
@@ -784,11 +784,11 @@ export default function PeerSchedule() {
                       </View>
                       <View style={[
                         styles.slotStatus,
-                        { backgroundColor: slot.is_available ? '#E8F5E9' : '#FFEBEE' }
+                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#FAEFF1' }
                       ]}>
                         <Text style={[
                           styles.slotStatusText,
-                          { color: slot.is_available ? '#4CAF50' : '#F44336' }
+                          { color: slot.is_available ? '#7FB894' : '#D26058' }
                         ]}>
                           {slot.is_available ? '✓ Available' : '✗ Booked'}
                         </Text>
@@ -804,7 +804,7 @@ export default function PeerSchedule() {
                         : `Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
                       accessibilityState={{ disabled: loading || !slot.id }}
                     >
-                      <Ionicons name="trash-outline" size={22} color="#F44336" />
+                      <Ionicons name="trash-outline" size={22} color="#D26058" />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -823,7 +823,7 @@ export default function PeerSchedule() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
   },
   header: {
     backgroundColor: Colors.primary,
@@ -954,7 +954,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   scheduledCell: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: '#D4ECD5',
     borderRadius: 8,
   },
   dayText: {
@@ -966,14 +966,14 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   scheduledText: {
-    color: '#4CAF50',
+    color: '#7FB894',
     fontWeight: '600',
   },
   scheduleDot: {
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#7FB894',
     position: 'absolute',
     bottom: 5,
   },
@@ -1012,7 +1012,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#FFF9F4',
   },
   modalTitle: {
     fontSize: 18,
@@ -1032,7 +1032,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   deleteAllBtn: {
-    backgroundColor: '#F44336',
+    backgroundColor: '#D26058',
   },
   actionBtnText: {
     color: '#fff',
@@ -1060,7 +1060,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   slotCard: {
-    backgroundColor: '#f9f9f9',
+    backgroundColor: '#FFF9F4',
     borderRadius: 12,
     padding: 15,
     marginBottom: 10,
@@ -1128,7 +1128,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   addCustomBtn: {
-    backgroundColor: '#2196F3',
+    backgroundColor: '#A78BCA',
   },
   loadingText: {
     textAlign: 'center',
@@ -1160,7 +1160,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   timeInput: {
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 20,

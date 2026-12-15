@@ -713,8 +713,8 @@ export default function Chat() {
   const renderMessage = useCallback(({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
     if (listItem.kind === 'separator') {
       return (
-        <View style={{ alignSelf: 'center', backgroundColor: '#E1BEE7', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
-          <Text style={{ color: '#4A148C', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+        <View style={{ alignSelf: 'center', backgroundColor: '#F3D3DC', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
+          <Text style={{ color: '#B8567A', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
         </View>
       );
     }
@@ -833,8 +833,8 @@ export default function Chat() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#007AFF"
-              colors={['#007AFF']}
+              tintColor="#7736C9"
+              colors={['#7736C9']}
             />
           }
         />
@@ -1096,19 +1096,19 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   myMessageBubble: {
-    backgroundColor: '#6A1B9A',
+    backgroundColor: '#C05C7E',
     borderBottomRightRadius: 6,
   },
   theirMessageBubble: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FFF9F4',
     borderWidth: 1,
-    borderColor: '#D1C4E9',
+    borderColor: '#E9DFF5',
     borderBottomLeftRadius: 6,
   },
   senderName: {
     fontSize: 12,
     fontWeight: 'bold',
-    color: '#6A1B9A',
+    color: '#C05C7E',
     marginBottom: 4,
   },
   messageText: {
@@ -1119,7 +1119,7 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   theirMessageText: {
-    color: '#2E1B3D',
+    color: '#4A2C3A',
   },
   messageTime: {
     fontSize: 11,
@@ -1130,7 +1130,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   theirMessageTime: {
-    color: '#8B7B93',
+    color: '#A98A96',
   },
   inputContainer: {
     flexDirection: 'row',
@@ -1153,7 +1153,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 16,
     color: '#000',
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
     maxHeight: 100,
     marginRight: 12,
   },
@@ -1204,7 +1204,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#28c76f',
+    backgroundColor: '#32BD70',
     marginRight: 6,
   },
   headerStatus: {

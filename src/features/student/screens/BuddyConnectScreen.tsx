@@ -875,7 +875,7 @@ export default function BuddyConnect() {
                   padding: 15,
                   borderBottomWidth: 1,
                   borderBottomColor: Colors.background,
-                  backgroundColor: item.isExpert ? '#f0f4ff' : Colors.surface,
+                  backgroundColor: item.isExpert ? '#EFF2FA' : Colors.surface,
                 }}>
                   <View style={{
                     flexDirection: 'row',
@@ -890,21 +890,21 @@ export default function BuddyConnect() {
                         borderRadius: 12.5,
                         marginRight: 8,
                         borderWidth: 1,
-                        borderColor: item.isExpert ? '#7b1fa2' : Colors.secondary,
+                        borderColor: item.isExpert ? '#CE7A97' : Colors.secondary,
                       }}
                     />
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                       <Text style={{
                         fontSize: 12,
                         fontWeight: 'bold',
-                        color: item.isExpert ? '#7b1fa2' : Colors.text,
+                        color: item.isExpert ? '#CE7A97' : Colors.text,
                         flexShrink: 1,
                       }} numberOfLines={1}>
                         {item.author_name}
                       </Text>
                       {item.isExpert && (
                         <View style={{
-                          backgroundColor: '#7b1fa2',
+                          backgroundColor: '#CE7A97',
                           paddingHorizontal: 8,
                           paddingVertical: 2,
                           borderRadius: 10,

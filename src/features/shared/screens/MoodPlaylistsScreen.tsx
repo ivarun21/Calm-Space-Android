@@ -16,8 +16,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       id: 'happy',
       title: 'Happy Music',
       description: 'Upbeat songs to boost your mood and energy',
-      color: '#F48FB1',
-      textColor: '#3a2e00',
+      color: '#F7BCD3',
+      textColor: '#4A2C3A',
       icon: '😊',
       url: 'https://open.spotify.com/playlist/6JBDXA9ZwgtUkDqUxYXqLG?si=pKA8acIHSgmEqXMiCGkK_Q'
     },
@@ -25,8 +25,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       id: 'calming',
       title: 'Calming Music',
       description: 'Peaceful melodies for relaxation and mindfulness',
-      color: '#87CEEB',
-      textColor: '#0b2a3a',
+      color: '#AA90E2',
+      textColor: '#4A2C3A',
       icon: '🧘',
       url: 'https://open.spotify.com/playlist/68FXxPnSiuIvoBPf7PWDPK?si=MH8qZ3fDT6CgDT-bPd390Q'
     },
@@ -34,8 +34,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       id: 'morning',
       title: 'Morning Playlists',
       description: 'Fresh tunes to start your day with positivity',
-      color: '#FFA500',
-      textColor: '#3a2400',
+      color: '#C99536',
+      textColor: '#4A2C3A',
       icon: '🌅',
       url: 'https://open.spotify.com/playlist/2nMnQYNZcWdiWtRiij9hq4?si=nCyGyLmOTZios868K5oHJg'
     },
@@ -43,8 +43,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       id: 'sleep',
       title: 'Sleep Music',
       description: 'Soothing sounds for better sleep and dreams',
-      color: '#4B0082',
-      textColor: '#ffffff',
+      color: '#C234C3',
+      textColor: '#FFF9F4',
       icon: '😴',
       url: 'https://open.spotify.com/playlist/2K0YlYKMWw9i5114pkJ2B1?si=ylFex2TWSES4kbLCWg1AnA'
     },
@@ -52,8 +52,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       id: 'angry',
       title: 'When I Feel Angry',
       description: 'Music to help process and release anger',
-      color: '#DC143C',
-      textColor: '#ffffff',
+      color: '#BE324E',
+      textColor: '#FFF9F4',
       icon: '😤',
       url: 'https://open.spotify.com/playlist/6r2A8KNMlCF1BaRZsvDej5?si=wiGDGOu4QxykjW7vMOnlUQ'
     },
@@ -61,8 +61,8 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
       id: 'stress',
       title: 'Stress Relief Music',
       description: 'Therapeutic sounds to melt away stress',
-      color: '#32CD32',
-      textColor: '#0c2b0c',
+      color: '#36C936',
+      textColor: '#4A2C3A',
       icon: '💆',
       url: 'https://open.spotify.com/playlist/3EXiSSiEH5Zld8N6qH94ez?si=1JQyxsqpQ-q5Tv-KLeCBXQ'
     }
@@ -193,7 +193,7 @@ export default function MoodPlaylists({ backLabel }: { backLabel: string }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F3E5F5',
+    backgroundColor: '#FFF1E6',
   },
   header: {
     flexDirection: 'row',
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     paddingTop: HEADER_TOP_PADDING,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: '#8e44ad',
+    backgroundColor: '#AD44A3',
   },
   backButton: {
     minHeight: 44,
@@ -336,13 +336,13 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2E1B3D',
+    color: '#4A2C3A',
     marginBottom: 15,
     textAlign: 'center',
   },
   infoText: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: '#977583',
     marginBottom: 8,
     lineHeight: 20,
   },
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   moodGuideTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2E1B3D',
+    color: '#4A2C3A',
     marginBottom: 15,
     textAlign: 'center',
   },
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   },
   moodLabel: {
     fontSize: 12,
-    color: '#8e44ad',
+    color: '#AD44A3',
     fontWeight: 'bold',
     textAlign: 'center',
   },

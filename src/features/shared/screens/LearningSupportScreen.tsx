@@ -151,7 +151,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
       <View style={styles.resourcesContainer}>
         {isLoading || !session?.user.id ? (
   <View style={styles.loadingContainer}>
-    <ActivityIndicator size="large" color="#7b1fa2" />
+    <ActivityIndicator size="large" color="#CE7A97" />
     <Text style={styles.loadingText}>📚 Loading resources...</Text>
   </View>
 ) : isError ? (
@@ -244,7 +244,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
                           accessibilityLabel={`Preview of ${selectedResource.resource_title}`}
                         />
                         {previewImageLoading && (
-                          <ActivityIndicator size="small" color="#7b1fa2" style={styles.previewSpinner} />
+                          <ActivityIndicator size="small" color="#CE7A97" style={styles.previewSpinner} />
                         )}
                       </>
                     )}
@@ -263,7 +263,7 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
                 <View style={styles.modalActions}>
                   {downloadingId !== null ? (
                     <View style={styles.downloadingContainer}>
-                      <ActivityIndicator size="small" color="#7b1fa2" />
+                      <ActivityIndicator size="small" color="#CE7A97" />
                       <Text style={styles.downloadingText}>Downloading...</Text>
                     </View>
                   ) : (
@@ -298,10 +298,10 @@ export default function LearningSupport({ backLabel }: { backLabel: string }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
   },
   header: {
-    backgroundColor: '#7b1fa2',
+    backgroundColor: '#CE7A97',
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   backButtonText: {
-    color: '#ffffff',
+    color: '#FFF9F4',
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -333,38 +333,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headerTitle: {
-    color: '#ffffff',
+    color: '#FFF9F4',
     fontSize: 24,
     fontWeight: 'bold',
     textAlign: 'center',
   },
   headerSubtitle: {
-    color: '#e1bee7',
+    color: '#F3D3DC',
     fontSize: 14,
     textAlign: 'center',
     marginTop: 4,
   },
   categoriesContainer: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#FFF9F4',
     paddingVertical: 15,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: '#E4DCDF',
   },
   categoriesList: {
     paddingHorizontal: 20,
   },
   categoryButton: {
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
     marginRight: 10,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: '#E4DCDF',
   },
   selectedCategoryButton: {
-    backgroundColor: '#7b1fa2',
-    borderColor: '#7b1fa2',
+    backgroundColor: '#CE7A97',
+    borderColor: '#CE7A97',
   },
   categoryButtonText: {
     fontSize: 14,
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   selectedCategoryButtonText: {
-    color: '#ffffff',
+    color: '#FFF9F4',
     fontWeight: 'bold',
   },
   resourcesContainer: {
@@ -419,7 +419,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   resourceCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#FFF9F4',
     borderRadius: 12,
     padding: 16,
     marginBottom: 16,
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
   resourceIcon: {
     width: 50,
     height: 50,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: '#FFF9F4',
     borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
   previewButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#2196f3',
+    backgroundColor: '#A78BCA',
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 20,
@@ -485,14 +485,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   previewButtonText: {
-    color: '#ffffff',
+    color: '#FFF9F4',
     fontSize: 14,
     fontWeight: 'bold',
   },
   downloadButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#4caf50',
+    backgroundColor: '#7FB894',
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 20,
@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   downloadButtonText: {
-    color: '#ffffff',
+    color: '#FFF9F4',
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalContent: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#FFF9F4',
     borderRadius: 12,
     maxHeight: '90%',
   },
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: '#E4DCDF',
   },
   modalTitle: {
     flex: 1,
@@ -535,7 +535,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: '#FFF9F4',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
   modalDownloadButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#7b1fa2',
+    backgroundColor: '#CE7A97',
     paddingHorizontal: 30,
     paddingVertical: 12,
     borderRadius: 25,
@@ -580,13 +580,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalDownloadButtonText: {
-    color: '#ffffff',
+    color: '#FFF9F4',
     fontSize: 16,
     fontWeight: 'bold',
   },
   previewContainer: {
     marginVertical: 15,
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
     borderRadius: 12,
     overflow: 'hidden',
     minHeight: 200,
@@ -609,14 +609,14 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     marginTop: 20,
-    backgroundColor: '#7b1fa2',
+    backgroundColor: '#CE7A97',
     paddingHorizontal: 24,
     minHeight: 44,
     justifyContent: 'center',
     borderRadius: 22,
   },
   retryButtonText: {
-    color: '#ffffff',
+    color: '#FFF9F4',
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -629,15 +629,15 @@ const styles = StyleSheet.create({
   downloadingText: {
     marginLeft: 10,
     fontSize: 16,
-    color: '#7b1fa2',
+    color: '#CE7A97',
     fontWeight: '600',
   },
   footer: {
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: '#E4DCDF',
   },
   footerText: {
     fontSize: 12,

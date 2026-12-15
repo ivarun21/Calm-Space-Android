@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
     minHeight: 56,
-    backgroundColor: '#fff5f5',
+    backgroundColor: '#FAEFEF',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.error,

@@ -189,7 +189,7 @@ export default function ExpertChangePassword() {
 
         {/* Change Password Button */}
         <TouchableOpacity style={[styles.changePasswordBtn, isSubmitting && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isSubmitting} accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}>
-          <Ionicons name="key-outline" size={22} color="#d84315" style={{ marginRight: 10 }} />
+          <Ionicons name="key-outline" size={22} color="#BB5232" style={{ marginRight: 10 }} />
           <Text style={styles.changePasswordText} numberOfLines={1}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
 
   changePasswordBtn: {
     minHeight: 44,
-    backgroundColor: '#ffebee',
+    backgroundColor: '#FAEFF1',
     borderRadius: 16,
     paddingVertical: 18,
     flexDirection: 'row',
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   changePasswordText: {
-    color: '#d84315',
+    color: '#BB5232',
     fontSize: 17,
     fontWeight: '600',
   },

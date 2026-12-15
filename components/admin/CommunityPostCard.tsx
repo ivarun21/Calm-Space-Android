@@ -37,7 +37,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
           accessibilityRole="button"
           accessibilityLabel={`Delete post by ${post.author_username}`}
         >
-          <Ionicons name="trash-outline" size={20} color="#e74c3c" />
+          <Ionicons name="trash-outline" size={20} color="#D15E52" />
         </TouchableOpacity>
       </View>
 
@@ -75,7 +75,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
         accessibilityRole="button"
         accessibilityLabel={`View comments on post by ${post.author_username}`}
       >
-        <Ionicons name="chatbubble-outline" size={16} color="#EC407A" />
+        <Ionicons name="chatbubble-outline" size={16} color="#EE93B2" />
         <Text style={styles.commentsText}>Comments</Text>
       </TouchableOpacity>
     </View>
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     marginRight: 10,
     borderWidth: 2,
-    borderColor: '#EC407A',
+    borderColor: '#EE93B2',
   },
   username: {
     fontSize: 14,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   },
   commentsText: {
     marginLeft: 5,
-    color: '#EC407A',
+    color: '#EE93B2',
     fontSize: 14,
     fontWeight: '600',
   },

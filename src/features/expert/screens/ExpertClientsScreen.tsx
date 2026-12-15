@@ -389,9 +389,9 @@ export default function ExpertClientPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'pending': return '#FFA500';
-      case 'approved': return '#4CAF50';
-      case 'rejected': return '#F44336';
+      case 'pending': return '#C99536';
+      case 'approved': return '#7FB894';
+      case 'rejected': return '#D26058';
       default: return '#999';
     }
   };
@@ -670,7 +670,7 @@ export default function ExpertClientPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
   },
   header: {
     backgroundColor: Colors.primary,
@@ -707,7 +707,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#e0e0e0',
+    color: '#E4DCDF',
     marginTop: 2,
   },
   refreshButton: {
@@ -963,7 +963,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: Colors.accentLight || '#f0f0f0',
+    backgroundColor: Colors.accentLight || '#FFF9F4',
     elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -982,7 +982,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     paddingBottom: 15,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#FFF9F4',
   },
   sessionStudentName: {
     fontSize: 18,
@@ -1021,7 +1021,7 @@ const styles = StyleSheet.create({
   sessionFooter: {
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
+    borderTopColor: '#FFF9F4',
   },
   sessionRequestedAt: {
     fontSize: 12,
@@ -1032,13 +1032,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#FFF9F4',
   },
   sessionSection: {
     marginBottom: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#FFF9F4',
   },
   sectionLabel: {
     fontSize: 13,
@@ -1105,13 +1105,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   confirmButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#F44336',
+    backgroundColor: '#D26058',
   },
   deleteButton: {
-    backgroundColor: '#9E9E9E',
+    backgroundColor: '#AC909C',
   },
   disabledButton: {
     opacity: 0.5,

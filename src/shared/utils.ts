@@ -119,7 +119,7 @@ export const formatDateToLocalString = (date: Date): string => {
  * @param h - Hue (0-360)
  * @param s - Saturation (0-100)
  * @param l - Lightness (0-100)
- * @returns Hex color string like "#FF0000"
+ * @returns Hex color string like "#C93636"
  */
 export const hslToHex = (h: number, s: number, l: number): string => {
   const hDecimal = l / 100;
@@ -134,7 +134,7 @@ export const hslToHex = (h: number, s: number, l: number): string => {
 
 /**
  * Convert Hex to HSL color
- * @param hex - Hex color string like "#FF0000"
+ * @param hex - Hex color string like "#C93636"
  * @returns Array [hue, saturation, lightness]
  */
 export const hexToHsl = (hex: string): [number, number, number] => {

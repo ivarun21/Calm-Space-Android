@@ -58,7 +58,7 @@ export default function Help() {
 
   return (
     <ImageBackground
-      style={{ flex: 1, backgroundColor: '#D8BFD8' }} // Set light purple background
+      style={{ flex: 1, backgroundColor: '#EADCF2' }} // Set light purple background
       resizeMode="cover"
     >
       <KeyboardAvoidingView
@@ -205,14 +205,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   textInput: {
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
     color: '#333',
     minHeight: 120,
     borderWidth: 2,
-    borderColor: '#e0e0e0',
+    borderColor: '#E4DCDF',
     textAlignVertical: 'top',
   },
   sendButton: {
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   helpInfoContainer: {
-    backgroundColor: '#F8F5F9',
+    backgroundColor: '#FFF9F4',
     borderRadius: 12,
     padding: 16,
     borderLeftWidth: 4,
