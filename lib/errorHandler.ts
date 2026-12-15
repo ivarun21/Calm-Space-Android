@@ -40,6 +40,11 @@ export function mapApiError(error: unknown): ApiError {
     return { code, message, userMessage: 'Your session expired. Please sign in and try again.' };
   }
 
+  // RPC refusals arrive as message text with a non-numeric code.
+  if (message.includes('STUDENT_PROFILE_INCOMPLETE')) {
+    return { code: 422, message, userMessage: 'Your student profile needs a name and registration number before booking.' };
+  }
+
   if (code === 422) {
     return { code, message, userMessage: 'Your student profile needs a name and registration number before booking.' };
   }
@@ -56,8 +61,8 @@ export function mapApiError(error: unknown): ApiError {
     return { code: 409, message, userMessage: 'This time is no longer available. Please choose another slot.' };
   }
 
-  if (code === 400) {
-    return { code, message, userMessage: 'Please check the booking details and try again.' };
+  if (code === 400 || message.includes('INVALID_BOOKING')) {
+    return { code: 400, message, userMessage: 'Please check the booking details and try again.' };
   }
 
   return { code: 500, message, userMessage: 'The booking service is unavailable. Please try again.' };

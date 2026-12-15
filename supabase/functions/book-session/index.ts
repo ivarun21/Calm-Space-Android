@@ -3,12 +3,14 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { bearerToken, createRateLimiter, JSON_HEADERS, readJsonBody } from '../_shared/guard.ts'
 import { isPastKolkataSlot } from '../_shared/bookingTime.ts'
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+// Any UUID version: legacy profile ids are not all v4.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/
+// Registration number / name are optional: some experts have no
+// registration number, and the RPC derives both from the profile.
 const REQUIRED_STRINGS = [
-  'expertId', 'expertRegistrationNumber', 'expertName',
-  'date', 'time', 'idempotencyKey',
+  'expertId', 'date', 'time', 'idempotencyKey',
 ] as const
 
 const json = (body: Record<string, unknown>, status: number) => new Response(JSON.stringify(body), {
@@ -46,7 +48,7 @@ serve(async (req) => {
       .eq('id', authData.user.id)
       .single()
 
-    if (profileError || profile?.type !== 'STUDENT') return json({ error: 'PERMISSION_DENIED' }, 403)
+    if (profileError || !profile || profile.type === 'ADMIN') return json({ error: 'PERMISSION_DENIED' }, 403)
     if (!limiter.allow(authData.user.id)) return json({ error: 'RATE_LIMITED' }, 429)
 
     const parsed = await readJsonBody(req, 8192)
@@ -90,8 +92,8 @@ serve(async (req) => {
       p_student_id: authData.user.id,
       p_expert_id: body.expertId,
       p_slot_id: slotId,
-      p_expert_registration_number: body.expertRegistrationNumber,
-      p_expert_name: body.expertName,
+      p_expert_registration_number: typeof body.expertRegistrationNumber === 'string' ? body.expertRegistrationNumber : '',
+      p_expert_name: typeof body.expertName === 'string' ? body.expertName : '',
       p_date: body.date,
       p_time: body.time,
       p_mode: body.mode,
