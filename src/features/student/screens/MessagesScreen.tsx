@@ -143,12 +143,13 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   useEffect(() => {
     // Blocked users' conversations stay hidden from the inbox.
     const visible = sentMessages.filter(message => !blockedIds.has(message.sender_id));
-    if (searchText.trim() === '') {
+    const term = searchText.trim().toLowerCase();
+    if (term === '') {
       setFilteredMessages(visible);
     } else {
       const filteredMsgs = visible.filter(message =>
-        message.sender_name.toLowerCase().includes(searchText.toLowerCase()) ||
-        message.message.toLowerCase().includes(searchText.toLowerCase())
+        message.sender_name.toLowerCase().includes(term) ||
+        message.message.toLowerCase().includes(term)
       );
       setFilteredMessages(filteredMsgs);
     }

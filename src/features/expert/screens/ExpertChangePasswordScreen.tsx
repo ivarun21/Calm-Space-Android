@@ -45,7 +45,7 @@ export default function ExpertChangePassword() {
     }
 
     // Local validation first, re-authentication only after it passes.
-    if (!password) {
+    if (!password.trim()) {
       Alert.alert("Error", "Enter your current password.");
       return;
     }

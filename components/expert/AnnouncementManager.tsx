@@ -9,6 +9,7 @@ import {
 } from '@/api/Notifications';
 import type { Notification } from '@/types/Notification';
 import { Alert } from '@/lib/appAlert';
+import { FIELD_LIMITS, validateAnnouncement } from '@/lib/validation';
 
 /** All announcements: any expert/admin may edit or delete any of them.
  * Every change is recorded in the admin activity log. */
@@ -33,15 +34,16 @@ export function AnnouncementManager({ expertId }: { expertId?: string | null }) 
 
   const saveEdit = async () => {
     if (!editing || busy) return;
-    if (!title.trim() || !message.trim()) {
-      Toast.show({ type: 'error', text1: 'Title and Message are required' });
+    const checked = validateAnnouncement(title, message);
+    if (!checked.ok) {
+      Toast.show({ type: 'error', text1: checked.error });
       return;
     }
     try {
       await updateNotification({
         id: editing.id,
-        title,
-        message,
+        title: checked.title,
+        message: checked.message,
         receiver_type: editing.receiver_type,
         priority: editing.priority,
         sender_id: editing.sender_id,
@@ -90,7 +92,7 @@ export function AnnouncementManager({ expertId }: { expertId?: string | null }) 
                 style={styles.input}
                 value={title}
                 onChangeText={setTitle}
-                maxLength={120}
+                maxLength={FIELD_LIMITS.announcementTitle}
                 editable={!busy}
                 accessibilityLabel="Edit announcement title"
                 placeholder="Title"
@@ -100,7 +102,7 @@ export function AnnouncementManager({ expertId }: { expertId?: string | null }) 
                 style={[styles.input, styles.messageInput]}
                 value={message}
                 onChangeText={setMessage}
-                maxLength={1000}
+                maxLength={FIELD_LIMITS.announcementMessage}
                 editable={!busy}
                 multiline
                 accessibilityLabel="Edit announcement message"

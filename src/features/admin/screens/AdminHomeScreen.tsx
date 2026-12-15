@@ -17,6 +17,8 @@ import { CommentsModal } from '@/components/admin/modals/CommentsModal';
 import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+
+const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
@@ -213,7 +215,7 @@ export default function AdminHome() {
       <View style={styles.searchContainer}>
         <TextInput
           value={searchQuery}
-          onChangeText={setSearchQuery}
+          onChangeText={(text) => setSearchQuery(stripSearchControlChars(text))}
           placeholder="Search users..."
           placeholderTextColor="#888"
           style={[styles.searchInput, searchQuery.length > 0 && { paddingRight: 88 }]}

@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PostComment, CommunityPost } from '@/types/Community';
 import { formatRelativeTime } from '@/lib/utils';
+import { FIELD_LIMITS, validateCommunityComment } from '@/lib/validation';
+import { Alert } from '@/lib/appAlert';
 
 interface CommentsModalProps {
   visible: boolean;
@@ -37,7 +39,12 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
   if (!post) return null;
 
   const handleAddComment = () => {
-    if (sendingRef.current || !newComment.trim()) return;
+    if (sendingRef.current) return;
+    const checked = validateCommunityComment(newComment);
+    if (!checked.ok) {
+      Alert.alert('Invalid comment', checked.error);
+      return;
+    }
     sendingRef.current = true;
     onAddComment();
     setTimeout(() => { sendingRef.current = false; }, 1000);
@@ -109,7 +116,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               placeholderTextColor="#888"
               value={newComment}
               onChangeText={onNewCommentChange}
-              maxLength={2000}
+              maxLength={FIELD_LIMITS.communityComment}
               multiline
               accessibilityLabel="Add a comment"
             />

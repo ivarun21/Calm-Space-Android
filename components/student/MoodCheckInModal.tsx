@@ -4,6 +4,10 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { Colors } from '@/constants/Colors';
 import { MoodGrid } from '@/components/student/MoodGrid';
 import { moodNeedsSupport } from '@/lib/moodSafety';
+import { FIELD_LIMITS } from '@/lib/validation';
+
+// Pasted control characters never belong in a stored note (newlines/tabs ok).
+const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 import { Alert } from '@/lib/appAlert';
 
 interface MoodCheckInModalProps {
@@ -61,7 +65,7 @@ export const MoodCheckInModal = ({
         if (!id || id === 'saved' || !mood || !update) return true;
         if (currentNote === noteSavedRef.current) return true;
         let ok = false;
-        try { ok = await update(id, mood.emoji, currentNote); } catch { ok = false; }
+        try { ok = await update(id, mood.emoji, currentNote.trim()); } catch { ok = false; }
         if (!ok) { setNoteSaveFailed(true); return false; }
         noteSavedRef.current = currentNote;
         setSavedNote(currentNote);
@@ -98,7 +102,7 @@ export const MoodCheckInModal = ({
     submissionInFlight.current = true;
     setIsSubmitting(true);
     try {
-      const result = await onSelectMood(mood.emoji, note);
+      const result = await onSelectMood(mood.emoji, note.trim());
       if (result === false) { setSelected(null); return; }
       noteSavedRef.current = note;
       setSavedNote(note);
@@ -215,10 +219,10 @@ export const MoodCheckInModal = ({
               <View style={{ width: '100%' }}>
                 <TextInput
                   value={note}
-                  onChangeText={(text) => { setNote(text); setNoteSaveFailed(false); }}
+                  onChangeText={(text) => { setNote(stripControlChars(text)); setNoteSaveFailed(false); }}
                   placeholder="Add a note (optional)"
                   placeholderTextColor={Colors.textLight}
-                  maxLength={280}
+                  maxLength={FIELD_LIMITS.moodNote}
                   multiline
                   accessibilityLabel="Mood note"
                   style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 12, padding: 12, minHeight: 48, color: Colors.text, marginBottom: 12 }}

@@ -6,6 +6,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { validateText } from '@/lib/validation';
+
+const stripControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { canAddScannerAnswer, hasAnyText, remainingMs, remainingSeconds } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -242,14 +245,15 @@ export default function ToolkitFocus() {
   const addScannerAnswer = () => {
     // No adding before the challenge starts or after it ends/pauses.
     if (!canAddScannerAnswer(scannerActive, scannerTimer)) return;
-    if (scannerInput.trim()) {
-      setScannerAnswers(prev => [...prev, scannerInput.trim()]);
+    const check = validateText(scannerInput, { label: 'Item', maxLength: INPUT_LIMITS.toolkitLongText, required: false });
+    if (check.ok && check.value) {
+      setScannerAnswers(prev => [...prev, check.value]);
       setScannerInput('');
     }
   };
 
   const updateWordAnswer = (letter: string, word: string) => {
-    setWordAnswers(prev => ({ ...prev, [letter]: word }));
+    setWordAnswers(prev => ({ ...prev, [letter]: stripControlChars(word).slice(0, INPUT_LIMITS.toolkitWord) }));
   };
 
   const getCompletionPercentage = () => {
@@ -480,7 +484,7 @@ export default function ToolkitFocus() {
             <View style={{ flexDirection: 'row', marginBottom: 15 }}>
               <TextInput
                 value={scannerInput}
-                onChangeText={setScannerInput}
+                onChangeText={(text) => setScannerInput(stripControlChars(text))}
                 placeholder="Type what you see..."
                 style={{
                   flex: 1,

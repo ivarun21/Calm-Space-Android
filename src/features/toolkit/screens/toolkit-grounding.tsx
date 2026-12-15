@@ -5,6 +5,8 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+
+const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { hasAnyText } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
@@ -148,7 +150,7 @@ export default function ToolkitGrounding() {
   const updateResponse = (key: string, index: number, value: string) => {
     setResponses54321(prev => ({
       ...prev,
-      [key]: prev[key as keyof typeof prev].map((item, i) => i === index ? value : item)
+      [key]: prev[key as keyof typeof prev].map((item, i) => i === index ? stripControlChars(value).slice(0, INPUT_LIMITS.toolkitShortText) : item)
     }));
   };
 
@@ -302,7 +304,7 @@ export default function ToolkitGrounding() {
                   style={{ borderWidth: 1, borderColor: '#8A72D6', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the sounds around you..."
                   value={worldDescription.sounds}
-                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, sounds: text }))}
+                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, sounds: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -312,7 +314,7 @@ export default function ToolkitGrounding() {
                   style={{ borderWidth: 1, borderColor: '#8A72D6', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe any scents or smells..."
                   value={worldDescription.smells}
-                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, smells: text }))}
+                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, smells: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -322,7 +324,7 @@ export default function ToolkitGrounding() {
                   style={{ borderWidth: 1, borderColor: '#8A72D6', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe textures and physical sensations..."
                   value={worldDescription.textures}
-                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, textures: text }))}
+                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, textures: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -332,7 +334,7 @@ export default function ToolkitGrounding() {
                   style={{ borderWidth: 1, borderColor: '#8A72D6', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the temperature and air..."
                   value={worldDescription.temperature}
-                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, temperature: text }))}
+                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, temperature: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -342,7 +344,7 @@ export default function ToolkitGrounding() {
                   style={{ borderWidth: 1, borderColor: '#8A72D6', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the colors and visual details..."
                   value={worldDescription.colors}
-                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, colors: text }))}
+                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, colors: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -352,7 +354,7 @@ export default function ToolkitGrounding() {
                   style={{ borderWidth: 1, borderColor: '#8A72D6', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe your current emotions and state..."
                   value={worldDescription.emotions}
-                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, emotions: text }))}
+                  onChangeText={(text) => setWorldDescription(prev => ({ ...prev, emotions: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />

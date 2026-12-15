@@ -13,6 +13,7 @@ import {
   type MfaEnrollment, type MfaFactor,
 } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 const inputStyle = {
   borderWidth: 1, borderColor: Colors.border, borderRadius: 16, paddingHorizontal: 16,
@@ -139,7 +140,7 @@ export function MfaSettingsSection() {
                 onChangeText={setPassword}
                 secureTextEntry
                 autoCapitalize="none"
-                maxLength={128}
+                maxLength={INPUT_LIMITS.existingPassword}
                 accessibilityLabel="Password to turn off authenticator"
               />
               <TextInput
@@ -152,7 +153,7 @@ export function MfaSettingsSection() {
                 maxLength={6}
                 accessibilityLabel="Authenticator code to turn off authenticator"
               />
-              <TouchableOpacity style={buttonStyle} disabled={busy || !password || disableCode.length !== 6}
+              <TouchableOpacity style={buttonStyle} disabled={busy || !password.trim() || disableCode.length !== 6}
                 onPress={() => void confirmDisable()}
                 accessibilityRole="button" accessibilityLabel="Confirm turning off authenticator">
                 <Text style={{ color: Colors.white, fontWeight: '700' }}>{busy ? 'Please wait...' : 'Turn off authenticator'}</Text>

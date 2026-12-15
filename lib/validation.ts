@@ -34,13 +34,17 @@ export function validateText(
   }
   // Control characters (except newline/tab in long text) never belong in
   // stored user text; they break logs, notifications and exports.
-  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value)) {
+  // Bidi overrides/zero-width marks can spoof names in chat and logs.
+  // ZWNJ/ZWJ (U+200C/U+200D) stay allowed: Hindi conjuncts and
+  // emoji sequences legitimately need them.
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/.test(value)) {
     return fail(`${opts.label} contains invalid characters.`);
   }
   return ok(value);
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_RE =
+  /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
 
 export function validateEmail(input: unknown): ValidationResult {
   const base = validateText(input, { label: 'Email', maxLength: INPUT_LIMITS.email });
@@ -75,7 +79,7 @@ export function validateRegistrationNumber(input: unknown): ValidationResult {
     maxLength: INPUT_LIMITS.registrationNumber,
   });
   if (!base.ok) return base;
-  if (!/^[A-Za-z0-9/-]+$/.test(base.value)) {
+  if (!/^[A-Za-z0-9/-]+$/.test(base.value) || !/[A-Za-z0-9]/.test(base.value)) {
     return fail('Registration number contains invalid characters.');
   }
   return ok(base.value.toUpperCase());
@@ -129,13 +133,22 @@ export function validateUuid(input: unknown, label = 'Id'): ValidationResult {
   return ok(value.toLowerCase());
 }
 
+/** Strict numeric parse: null/''/boolean must not silently become 0. */
+function strictNumber(input: unknown): number {
+  if (typeof input === 'number') return input;
+  if (typeof input === 'string' && /^[+-]?(\d+\.?\d*|\.\d+)$/.test(input.trim())) {
+    return Number(input.trim());
+  }
+  return NaN;
+}
+
 /** GPS coordinates for SOS sharing: finite and inside real ranges. */
 export function validateCoordinates(
   latitude: unknown,
   longitude: unknown,
 ): { ok: true; latitude: number; longitude: number } | { ok: false; error: string } {
-  const lat = typeof latitude === 'number' ? latitude : Number(latitude);
-  const lng = typeof longitude === 'number' ? longitude : Number(longitude);
+  const lat = strictNumber(latitude);
+  const lng = strictNumber(longitude);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
     return { ok: false, error: 'Location is invalid.' };
   }
@@ -150,8 +163,8 @@ export function validateTimeOfDay(
   hour: unknown,
   minute: unknown,
 ): { ok: true; hour: number; minute: number } | { ok: false; error: string } {
-  const h = typeof hour === 'number' ? hour : Number(hour);
-  const m = typeof minute === 'number' ? minute : Number(minute);
+  const h = strictNumber(hour);
+  const m = strictNumber(minute);
   if (!Number.isInteger(h) || h < 0 || h > 23) return { ok: false, error: 'Enter a valid hour (0-23).' };
   if (!Number.isInteger(m) || m < 0 || m > 59) return { ok: false, error: 'Enter valid minutes (0-59).' };
   return { ok: true, hour: h, minute: m };

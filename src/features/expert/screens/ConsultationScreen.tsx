@@ -9,6 +9,7 @@ import { ChatMessage, GroupedConversation } from '@/types/Message';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { validateText } from '@/lib/validation';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { fetchPublicProfilesByIds, searchPublicProfiles } from '@/lib/publicProfiles';
 import { peopleRoleLabel } from '@/components/chat/PeopleSearchSection';
@@ -265,6 +266,13 @@ export default function ConsultationPage() {
     const handleSearch = async (termOverride?: string) => {
         const term = (termOverride ?? searchText).trim();
         if (term.length < 2) return;
+        const checked = validateText(term, {
+            label: 'Search', maxLength: INPUT_LIMITS.userIdSearch,
+        });
+        if (!checked.ok) {
+            Alert.alert('Invalid search', checked.error);
+            return;
+        }
 
         if (searchInFlight.current) return;
         searchInFlight.current = true;

@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, InteractionManager, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { validateChatMessage } from '@/lib/validation';
+import { validateChatMessage, validateText } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -263,7 +263,15 @@ export default function Chat() {
   }, []);
 
   const handleSaveAlias = useCallback(() => {
-    saveAlias(tempAlias);
+    // Empty clears the nickname; anything kept must be clean display text.
+    const checked = validateText(tempAlias, {
+      label: 'Display name', maxLength: INPUT_LIMITS.chatAlias, required: false,
+    });
+    if (!checked.ok) {
+      Alert.alert('Invalid name', checked.error);
+      return;
+    }
+    saveAlias(checked.value);
     setShowChangeNameModal(false);
     setTempAlias('');
     setShowOptionsModal(false);
@@ -284,6 +292,14 @@ export default function Chat() {
       return;
     }
 
+    // Validate before the optimistic insert: an invalid message (control
+    // characters, over the limit) must never appear sent then vanish.
+    const checked = validateChatMessage(newMessage);
+    if (!checked.ok) {
+      Alert.alert('Invalid message', checked.error);
+      return;
+    }
+
     sendRequestInFlight.current = true;
     setIsSending(true);
 
@@ -294,14 +310,14 @@ export default function Chat() {
       id: generateIdempotencyKey(),
       sender_id: profile.id,
       receiver_id: resolvedParticipantId,
-      message: newMessage.trim(),
+      message: checked.value,
       created_at: new Date().toISOString(),
       sender_name: profile.name,
       sender_type: (profile.type || 'STUDENT') as never,
     };
 
     setChatMessages(prev => [...prev, tempMessage]);
-    const messageToSend = newMessage.trim();
+    const messageToSend = checked.value;
     setNewMessage('');
 
     // Scroll immediately

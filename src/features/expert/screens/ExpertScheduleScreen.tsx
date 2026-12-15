@@ -9,6 +9,7 @@ import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { formatSlotTime, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
+import { validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 
@@ -170,8 +171,22 @@ export default function ExpertSchedulePage() {
       return;
     }
 
-    const startTime = `${customSlot.startHour.padStart(2, '0')}:${customSlot.startMinute.padStart(2, '0')}:00`;
-    const endTime = `${customSlot.endHour.padStart(2, '0')}:${customSlot.endMinute.padStart(2, '0')}:00`;
+    // Text in a number field is stripped by onChangeText; anything
+    // empty or out of range (hour 24+, minute 60+) stops here.
+    const startCheck = validateTimeOfDay(customSlot.startHour, customSlot.startMinute);
+    const endCheck = validateTimeOfDay(customSlot.endHour, customSlot.endMinute);
+    if (!startCheck.ok) { Alert.alert('Invalid Input', startCheck.error); return; }
+    if (!endCheck.ok) { Alert.alert('Invalid Input', endCheck.error); return; }
+    const pad = (part: number) => String(part).padStart(2, '0');
+    const startTime = `${pad(startCheck.hour)}:${pad(startCheck.minute)}:00`;
+    const endTime = `${pad(endCheck.hour)}:${pad(endCheck.minute)}:00`;
+
+    const startsAt = new Date(selectedDate.getFullYear(), selectedDate.getMonth(),
+      selectedDate.getDate(), startCheck.hour, startCheck.minute);
+    if (startsAt.getTime() <= Date.now()) {
+      Alert.alert('Invalid Time', 'This time has already passed. Choose a future time.');
+      return;
+    }
 
     // Validate time range
     if (startTime >= endTime) {

@@ -46,7 +46,14 @@ export function validateNewPassword(password: string): PasswordValidation {
       error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
     };
   }
-  if (password.length > PASSWORD_MAX_LENGTH) {
+  // bcrypt truncates at 72 BYTES: a 72-character password with
+  // multibyte letters would silently lose its tail, so cap bytes too.
+  let byteLength = 0;
+  for (const ch of password) {
+    const code = ch.codePointAt(0) ?? 0;
+    byteLength += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  }
+  if (password.length > PASSWORD_MAX_LENGTH || byteLength > PASSWORD_MAX_LENGTH) {
     return {
       ok: false,
       error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters.`,

@@ -4,9 +4,9 @@ import { ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StatusBar,
 
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
-import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { buildHelpMessageRow, helpSendErrorMessage, isMissingSenderColumn } from '@/lib/helpMessage';
 import { Alert } from '@/lib/appAlert';
+import { FIELD_LIMITS, validateText } from '@/lib/validation';
 import { BackButton } from '@/components/BackButton';
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
@@ -22,6 +22,13 @@ export default function Help() {
     if (sendInFlight.current || isLoading) return;
     if (!message.trim()) {
       Alert.alert('Error', 'Please enter a message before sending.');
+      return;
+    }
+    const checked = validateText(message, {
+      label: 'Message', maxLength: FIELD_LIMITS.helpMessage,
+    });
+    if (!checked.ok) {
+      Alert.alert('Invalid message', checked.error);
       return;
     }
 
@@ -42,11 +49,11 @@ export default function Help() {
       }
       let { error } = await supabase
         .from('help')
-        .insert([buildHelpMessageRow(message, new Date(), sender)]);
+        .insert([buildHelpMessageRow(checked.value, new Date(), sender)]);
       if (error && isMissingSenderColumn(error)) {
         // Sender columns not live yet: send the basic row instead.
         const { sender_id, sender_name, sender_type, ...basic } =
-          buildHelpMessageRow(message);
+          buildHelpMessageRow(checked.value);
         void sender_id; void sender_name; void sender_type;
         ({ error } = await supabase.from('help').insert([basic]));
       }
@@ -102,7 +109,7 @@ export default function Help() {
                 multiline
                 numberOfLines={6}
                 textAlignVertical="top"
-                maxLength={INPUT_LIMITS.helpMessage}
+                maxLength={FIELD_LIMITS.helpMessage}
                 accessibilityLabel="Your message"
               />
             </View>

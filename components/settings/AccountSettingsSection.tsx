@@ -9,9 +9,10 @@ import { supabase } from '@/lib/supabase';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { exportMyData } from '@/lib/dataExport';
 import {
-  isValidPhone, normalizePhone,
+  normalizePhone,
   notificationsPrefKey, REMINDER_HOURS, reminderHourKey, reminderNotificationIdKey,
 } from '@/lib/accountSettings';
+import { validatePhone, validateText } from '@/lib/validation';
 import {
   cancelDailyMoodReminder, ensureDailyMoodReminder, registerForPushNotificationsAsync,
   revokeCurrentDevicePushToken, waitForPushRegistration,
@@ -78,15 +79,30 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
     // number must not be re-validated (or re-saved) here — that used to
     // block saving the bio. Only a changed phone is validated strictly,
     // and an invalid changed phone blocks only the phone, not the bio.
-    const phoneChanged = normalizePhone(phone) !== normalizePhone(String(profile.phone_number ?? ''));
+    // Central validators: a changed phone must be a real Indian mobile
+    // (letters/symbols/short numbers rejected, +91/91 prefixes
+    // normalized to the 10 digits that get stored); the bio is capped
+    // and stripped of control characters. An empty bio is allowed --
+    // it clears the bio.
+    const phoneCheck = validatePhone(phone);
+    const existingPhone = normalizePhone(String(profile.phone_number ?? ''));
+    const phoneChanged = phoneCheck.ok
+      ? phoneCheck.value !== existingPhone
+      : normalizePhone(phone) !== existingPhone;
+    const bioCheck = validateText(bio, { label: 'Bio', maxLength: 300, required: false });
     const bioChanged = bio.trim() !== (profile.bio ?? '').trim();
-    const phoneInvalid = phoneChanged && !isValidPhone(phone);
+    const phoneInvalid = phoneChanged && !phoneCheck.ok;
+    const bioInvalid = bioChanged && !bioCheck.ok;
     if (!phoneChanged && !bioChanged) {
       Alert.alert('No changes', 'Your profile details are already up to date.');
       return;
     }
     if (phoneInvalid && !bioChanged) {
       Alert.alert('Check phone', 'Phone was not saved. Enter a valid 10-digit mobile number starting with 6-9.');
+      return;
+    }
+    if (bioInvalid && !phoneChanged) {
+      Alert.alert('Check bio', bioCheck.ok ? 'Bio was not saved.' : bioCheck.error);
       return;
     }
     setBusy(true);
@@ -97,13 +113,13 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
     try {
       if (phoneChanged && !phoneInvalid) {
         try {
-          await updateDetails.mutateAsync({ id: userId, phoneNumber: normalizePhone(phone) });
+          await updateDetails.mutateAsync({ id: userId, phoneNumber: phoneCheck.ok ? phoneCheck.value : normalizePhone(phone) });
           phoneSaved = true;
         } catch { phoneFailed = true; }
       }
-      if (bioChanged) {
+      if (bioChanged && !bioInvalid) {
         try {
-          await updateBio.mutateAsync({ id: userId, bio });
+          await updateBio.mutateAsync({ id: userId, bio: bioCheck.ok ? bioCheck.value : '' });
           bioSaved = true;
         } catch { bioFailed = true; }
       }
@@ -116,6 +132,7 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
     const notSaved = [
       ...(phoneInvalid ? ['Phone was not saved. Enter a valid 10-digit mobile number starting with 6-9.'] : []),
       ...(phoneFailed ? ['Phone could not be saved. Please try again.'] : []),
+      ...(bioInvalid && !bioCheck.ok ? [`Bio was not saved. ${bioCheck.error}`] : []),
       ...(bioFailed ? ['Bio could not be saved yet. Please try again.'] : []),
     ];
     if (!notSaved.length) {
@@ -172,6 +189,7 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
 
   const chooseReminder = async (hour: number) => {
     if (busy) return;
+    if (!(REMINDER_HOURS as readonly number[]).includes(hour)) return;
     const previousHour = reminderHour;
     setBusy(true);
     try {

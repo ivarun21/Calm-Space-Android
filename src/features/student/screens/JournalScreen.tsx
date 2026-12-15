@@ -17,6 +17,12 @@ import {
 } from '@/lib/journalSync';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { validateText } from '@/lib/validation';
+
+// Pasted control characters never belong in stored text (newlines/tabs ok
+// in long text; single-line search drops every control character).
+const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -181,8 +187,9 @@ export default function Journal() {
   }, [userId, loadRetryNonce]);
 
   // Serialize rapid typing writes to prevent late writes replacing newer text.
-  const saveJournalText = (text: string) => {
+  const saveJournalText = (rawText: string) => {
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
+    const text = stripControlChars(rawText).slice(0, INPUT_LIMITS.journalEntry);
     setJournalText(text);
     const next = upsertJournalEntry(journalEntries, selectedDate, text);
     setJournalEntries(next);
@@ -240,6 +247,10 @@ export default function Journal() {
       ...(existing?.items.slice(3) ?? []),
     ];
     if (!gratitudeInputs.some(item => item.trim())) return; // blank save never wipes today's entry
+    for (const item of gratitudeInputs) {
+      const check = validateText(item, { label: 'Gratitude item', maxLength: INPUT_LIMITS.gratitudeItem, required: false });
+      if (!check.ok) { Alert.alert('Unable to save', check.error); return; }
+    }
     const isUnchanged = !!existing &&
       existing.items.length === nextItems.length &&
       existing.items.every((item, index) => item === nextItems[index]);
@@ -520,11 +531,11 @@ export default function Journal() {
       <ScrollView style={{ flex: 1, padding: 20 }} keyboardShouldPersistTaps="handled">
         <TextInput
           value={searchQuery}
-          onChangeText={setSearchQuery}
+          onChangeText={(text) => setSearchQuery(stripSearchControlChars(text))}
           placeholder="Search past entries…"
           placeholderTextColor="#8B7BB5"
           accessibilityLabel="Search journal entries"
-          maxLength={100}
+          maxLength={INPUT_LIMITS.search}
           style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, minHeight: 44, color: colors.text, backgroundColor: colors.input, marginBottom: 10 }}
         />
         {searchJournalEntries(journalEntries, searchQuery).slice(0, 30).map((entry) => (
@@ -765,7 +776,7 @@ Goals for tomorrow..."
               <TextInput
                 key={idx}
                 value={val}
-                onChangeText={t => setGratitudeInputs(inputs => inputs.map((v, i) => i === idx ? t : v))}
+                onChangeText={t => setGratitudeInputs(inputs => inputs.map((v, i) => i === idx ? stripControlChars(t) : v))}
                 placeholder={`I'm grateful for #${idx + 1}...`}
                 placeholderTextColor={isDarkMode ? '#8B7BB5' : '#8B7BB5'}
                 multiline

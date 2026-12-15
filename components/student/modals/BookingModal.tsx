@@ -6,6 +6,7 @@ import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { Profile } from '@/types/Profile';
 import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
+import { validateEnum, validateText, validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { BackButton } from '@/components/BackButton';
@@ -71,6 +72,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setSelectedDate(null);
       setSelectedTime(null);
       setBookingMode(null);
+      setReason('');
       setBooking(false);
       setSlotsError(null);
     }
@@ -102,6 +104,30 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (bookingInFlight.current) return;
     if (!selectedExpert || !selectedDate || !selectedTime || (type === 'EXPERT' && !bookingMode)) return;
 
+    // Date/time/mode come from pickers, but re-check before booking so a
+    // stale or malformed value never reaches the booking write.
+    const normalizedTime = normalizeSessionTime(selectedTime);
+    const [timeHour, timeMinute] = (normalizedTime ?? '').split(':');
+    if (!dates.some((d) => d.value === selectedDate) || !normalizedTime ||
+        !validateTimeOfDay(timeHour, timeMinute).ok ||
+        (type === 'EXPERT' && !validateEnum(bookingMode, ['online', 'offline'] as const, 'Session mode').ok)) {
+      Alert.alert('Unable to book', 'Please choose a valid date and time again.');
+      return;
+    }
+    const now = new Date();
+    const todayValue = dates[0]?.value;
+    const nowTime = [now.getHours(), now.getMinutes(), now.getSeconds()]
+      .map((part) => String(part).padStart(2, '0')).join(':');
+    if (selectedDate === todayValue && normalizedTime <= nowTime) {
+      Alert.alert('Unable to book', 'That time has already passed. Please choose another time.');
+      return;
+    }
+    const reasonCheck = validateText(reason, { label: 'Reason', maxLength: 500, required: false });
+    if (!reasonCheck.ok) {
+      Alert.alert('Unable to book', reasonCheck.error);
+      return;
+    }
+
     bookingInFlight.current = true;
     setBooking(true);
     try {
@@ -110,9 +136,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         expertName: selectedExpert.name ?? '',
         expertReg: String(selectedExpert.registration_number ?? ''),
         date: selectedDate,
-        time: selectedTime,
+        time: normalizedTime,
         mode: bookingMode,
-        reason: reason.trim(),
+        reason: reasonCheck.value,
         type
       });
 

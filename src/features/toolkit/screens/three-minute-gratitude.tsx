@@ -7,6 +7,10 @@ import { toolkitGratitudeKey, unifiedGratitudeKey, legacyToolkitGratitudeKey } f
 import { mergeGratitudeEntries, parseGratitudeEntries } from '@/lib/journalEntries';
 import { fetchRemoteJournal, syncGratitudeDay } from '@/lib/journalSync';
 import { getLocalDateKey } from '@/lib/moodSafety';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { validateText } from '@/lib/validation';
+
+const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
@@ -239,6 +243,10 @@ export default function ThreeMinuteGratitude() {
     }
 
     if (!gratitudeInputs.some(item => item.trim())) return; // blank save never wipes today's entry
+    for (const item of gratitudeInputs) {
+      const check = validateText(item, { label: 'Gratitude item', maxLength: INPUT_LIMITS.gratitudeItem, required: false });
+      if (!check.ok) { Alert.alert('Unable to save', check.error); return; }
+    }
 
     // If the server copy was never fetched, check it now; saving
     // blind could overwrite a newer entry from another device.
@@ -395,14 +403,14 @@ export default function ThreeMinuteGratitude() {
                 value={value}
                 onChangeText={(text) => {
                   const newInputs = [...gratitudeInputs];
-                  newInputs[index] = text;
+                  newInputs[index] = stripControlChars(text);
                   setGratitudeInputs(newInputs);
                 }}
                 placeholder={`Something you're grateful for...`}
                 placeholderTextColor="#EFE6FA"
                 style={styles.textInput}
                 multiline
-                maxLength={200}
+                maxLength={INPUT_LIMITS.gratitudeItem}
                 accessibilityLabel={`Gratitude item ${index + 1}`}
               />
             </View>

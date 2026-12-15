@@ -17,7 +17,8 @@ import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
 import { uploadCommunityMedia } from '@/lib/communityMedia';
-import { isMatchingCommunityAccount, isOwnedCommunityPost, isValidCommunityText, isValidCommunityPostText, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
+import { isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
+import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 
@@ -160,14 +161,19 @@ export default function BuddyConnect() {
   const createPost = async () => {
     if (postingLock.current) return;
     const owner = viewerId;
-    const draft = postText.trim();
     const media = selectedMedia;
     if (!owner || profile?.id !== owner || !studentRegNo) {
       Alert.alert('Account required', 'Please sign in again before creating a post.');
       return;
     }
-    if (!isValidCommunityPostText(draft, Boolean(media))) {
-      Alert.alert('Invalid post', 'Add text or media, up to 5000 characters.');
+    const checked = validateCommunityPost(postText);
+    if (!checked.ok) {
+      Alert.alert('Invalid post', checked.error);
+      return;
+    }
+    const draft = checked.value;
+    if (!draft && !media) {
+      Alert.alert('Invalid post', 'Add text or media to your post.');
       return;
     }
     postingLock.current = true;
@@ -252,13 +258,17 @@ export default function BuddyConnect() {
       Alert.alert('Account required', 'Please sign in again before commenting.');
       return;
     }
-    if (!isValidCommunityText(draft, 2000)) return;
+    const checked = validateCommunityComment(draft);
+    if (!checked.ok) {
+      Alert.alert('Invalid comment', checked.error);
+      return;
+    }
     commentingLock.current = true;
     try {
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
       const { data, error } = await supabase.from('post_comment').insert([{
         post_id: postId, profile_id: owner, user_id: studentRegNo,
-        content: draft.trim(), created_at: new Date().toISOString(),
+        content: checked.value, created_at: new Date().toISOString(),
       }]).select('id, profile_id, post_id').maybeSingle();
       if (error || !isConfirmedCommunityCommentInsert(data, owner, postId)) {
         throw new Error('Comment save not confirmed');
@@ -658,7 +668,7 @@ export default function BuddyConnect() {
               multiline
               value={postText}
               onChangeText={setPostText}
-              maxLength={5000}
+              maxLength={FIELD_LIMITS.communityPost}
               editable={!isPosting}
             />
             
@@ -986,7 +996,7 @@ export default function BuddyConnect() {
                 placeholderTextColor={Colors.textSecondary}
                 value={newComment}
                 onChangeText={setNewComment}
-                maxLength={2000}
+                maxLength={FIELD_LIMITS.communityComment}
                 multiline
               />
               <TouchableOpacity

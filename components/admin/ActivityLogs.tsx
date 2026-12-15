@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { activityLabel } from '@/lib/integrity';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 
+const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
+
 interface ActivityRow {
   id: string;
   actor_name: string | null;
@@ -66,7 +68,7 @@ export function ActivityLogs() {
       </Text>
       <TextInput
         value={query}
-        onChangeText={setQuery}
+        onChangeText={(text) => setQuery(stripSearchControlChars(text))}
         placeholder="Search name, role or activity..."
         placeholderTextColor={Colors.textSecondary}
         style={styles.search}
@@ -89,7 +91,7 @@ export function ActivityLogs() {
           </TouchableOpacity>
         </View>
       ) : shown.length === 0 ? (
-        <Text style={styles.empty}>No activity recorded yet.</Text>
+        <Text style={styles.empty}>{q ? 'No activity matches your search.' : 'No activity recorded yet.'}</Text>
       ) : shown.map((row) => (
         <View key={row.id} style={styles.card}>
           <Text style={styles.action}>{activityLabel(row.action)}</Text>

@@ -8,7 +8,11 @@ import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { FACULTY } from '@/constants/courses';
 import { checkPhoneExists, checkUsernameExists, checkRegistrationNumberExists } from "@/api/Profile";
-import { ageFromDob, dobToIso, MINIMUM_REGISTRATION_AGE } from "@/lib/accountSettings";
+import { dobToIso } from "@/lib/accountSettings";
+import {
+  validateDateOfBirth, validateEmail, validateEnum, validateName,
+  validatePhone, validateRegistrationNumber, validateText,
+} from '@/lib/validation';
 import Toast from 'react-native-toast-message';
 import { Picker } from '@react-native-picker/picker';
 import { logger } from '@/lib/logger';
@@ -108,18 +112,11 @@ export default function StudentRegister() {
     setRegistrationNumber(numbers);
   };
 
-  const validateStudentData = async ({
-    name,
-    username,
-    registrationNumber,
-    course,
-    phone,
-    dob,
-    email,
-    password,
-    confirmPassword,
-    consentAccepted
-  }: {
+  // Local validation first (format, length, real calendar date), the
+  // network uniqueness checks only after everything local passes.
+  // Returns the trimmed/normalized values to store, or null after
+  // showing one plain message. Nothing raw or untrimmed is saved.
+  const validateStudentData = async (input: {
     name: string;
     username: string;
     registrationNumber: string;
@@ -131,127 +128,119 @@ export default function StudentRegister() {
     confirmPassword: string;
     consentAccepted: boolean;
   }) => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!name || !username || !registrationNumber || !course || !phone || !dob || !email || !password) {
+    if (
+      !input.name.trim() || !input.username.trim() ||
+      !input.registrationNumber.trim() || !input.course ||
+      !input.phone.trim() || !input.dob || !input.email.trim() ||
+      !input.password || !input.confirmPassword
+    ) {
       Alert.alert("Missing Fields", "All fields are required.");
-      return false;
+      return null;
     }
 
-    // Validate phone number - must be exactly 10 digits
-    if (phone.length !== 10) {
-      Alert.alert("Invalid Phone Number", "Phone number must be exactly 10 digits.");
-      return false;
+    const nameCheck = validateName(input.name);
+    if (!nameCheck.ok) {
+      Alert.alert("Invalid Name", nameCheck.error);
+      return null;
     }
 
-    // Validate email format and domain
-    if (!emailRegex.test(email)) {
+    const emailCheck = validateEmail(input.email);
+    if (!emailCheck.ok) {
       Alert.alert("Invalid Email", "Please enter a valid email address (e.g., name@example.com).");
-      return false;
+      return null;
     }
 
-    // Validate username - no spaces, lowercase
-    if (username.includes(' ')) {
-      Alert.alert("Invalid Username", "Username cannot contain spaces.");
-      return false;
+    // Indian mobile: 10 digits starting 6-9 (same rule Settings uses).
+    const phoneCheck = validatePhone(input.phone);
+    if (!phoneCheck.ok) {
+      Alert.alert("Invalid Phone Number", phoneCheck.error);
+      return null;
     }
 
-    // Validate registration number - numbers only
-    if (!/^\d+$/.test(registrationNumber)) {
+    const usernameCheck = validateText(input.username, {
+      label: 'Username',
+      maxLength: INPUT_LIMITS.username,
+      minLength: 3,
+    });
+    if (!usernameCheck.ok || !/^[a-z0-9][a-z0-9._]*$/.test(usernameCheck.value)) {
+      Alert.alert(
+        "Invalid Username",
+        "Username must be at least 3 characters and can only contain lowercase letters, numbers, dots and underscores.",
+      );
+      return null;
+    }
+
+    // Registration numbers here are numeric and stored as a number, so
+    // cap the length well inside exact-integer range: a longer digit
+    // string would silently lose precision when converted.
+    const registrationCheck = validateRegistrationNumber(input.registrationNumber);
+    if (
+      !registrationCheck.ok ||
+      !/^\d{1,15}$/.test(registrationCheck.value) ||
+      /^0+$/.test(registrationCheck.value)
+    ) {
       Alert.alert("Invalid Registration Number", "Registration number must contain only numbers.");
-      return false;
+      return null;
     }
 
-    const passwordCheck = validateNewPassword(password);
+    const courseCheck = validateEnum(input.course, Object.keys(FACULTY), 'Course');
+    if (!courseCheck.ok) {
+      Alert.alert("Invalid Course", "Please select your course or program.");
+      return null;
+    }
+
+    // Real calendar date, not in the future, age 16-100.
+    const dobIso = dobToIso(input.dob);
+    if (!dobIso) {
+      Alert.alert("Invalid Date", "Please enter a valid date of birth.");
+      return null;
+    }
+    if (dobIso > new Date().toISOString().slice(0, 10)) {
+      Alert.alert("Invalid Date", "Date of birth cannot be in the future.");
+      return null;
+    }
+    const dobCheck = validateDateOfBirth(dobIso);
+    if (!dobCheck.ok) {
+      Alert.alert("Invalid Date", dobCheck.error);
+      return null;
+    }
+
+    const passwordCheck = validateNewPassword(input.password);
     if (!passwordCheck.ok) {
       Alert.alert("Invalid Password", passwordCheck.error);
-      return false;
+      return null;
     }
-    if (password !== confirmPassword) {
+    if (input.password !== input.confirmPassword) {
       Alert.alert("Passwords do not match", "Please re-enter the same password in both fields.");
-      return false;
+      return null;
     }
-    if (!consentAccepted) {
+    if (!input.consentAccepted) {
       Alert.alert("Consent required", "Please accept the Terms of Service and Privacy Policy to register.");
-      return false;
+      return null;
     }
-    const age = ageFromDob(dob);
-    if (age === null || age < MINIMUM_REGISTRATION_AGE) {
-      Alert.alert("Age requirement", `You must be at least ${MINIMUM_REGISTRATION_AGE} years old to register.`);
-      return false;
-    }
-    if (await checkPhoneExists(phone)) {
+
+    if (await checkPhoneExists(phoneCheck.value)) {
       Alert.alert("Phone number taken", "This phone number is already registered. Try signing in instead.");
-      return false;
+      return null;
     }
-
-    if (await checkUsernameExists(username)) {
+    if (await checkUsernameExists(usernameCheck.value)) {
       Alert.alert("Username taken", "Username is already taken. Try another one.");
-      return false;
+      return null;
     }
-
-    if (await checkRegistrationNumberExists(registrationNumber)) {
+    if (await checkRegistrationNumberExists(registrationCheck.value)) {
       Alert.alert("Registration Number taken", "Registration number is already taken.");
-      return false;
+      return null;
     }
 
-    // ——— ADD THIS DOB VALIDATION BLOCK ———
-    if (dob) {
-      const parts = dob.split('/');
-      if (parts.length !== 3) {
-        Alert.alert("Invalid Date", "Please enter a valid date of birth.");
-        return false;
-      }
-
-      const day = parseInt(parts[0], 10);
-      const month = parseInt(parts[1], 10);
-      const year = parseInt(parts[2], 10);
-
-      // Basic range checks
-      if (
-        isNaN(day) || isNaN(month) || isNaN(year) ||
-        month < 1 || month > 12 ||
-        day < 1 || day > 31 ||
-        year < 1900
-      ) {
-        Alert.alert("Invalid Date", "Please enter a valid date (DD/MM/YYYY).");
-        return false;
-      }
-
-      // Year cannot be in the future or current year if birthday hasn't passed yet
-      const today = new Date();
-      const currentYear = today.getFullYear();
-      if (year > currentYear) {
-        Alert.alert("Invalid Date", "Year cannot be in the future.");
-        return false;
-      }
-
-      // Special case: if year == current year, month/day must not be in future
-      if (year === currentYear) {
-        const currentMonth = today.getMonth() + 1; // getMonth() is 0-indexed
-        const currentDay = today.getDate();
-
-        if (month > currentMonth || (month === currentMonth && day > currentDay)) {
-          Alert.alert("Invalid Date", "Date of birth cannot be in the future.");
-          return false;
-        }
-      }
-
-      // Validate days in month (including leap year for February)
-      const daysInMonth = new Date(year, month, 0).getDate(); // magic: day 0 = last day of previous month
-
-      if (day > daysInMonth) {
-        const monthName = new Date(year, month - 1, 1).toLocaleString('default', { month: 'long' });
-        Alert.alert(
-          "Invalid Date",
-          `${monthName} ${year} has only ${daysInMonth} days.`
-        );
-        return false;
-      }
-    }
-    // ——— END OF DOB VALIDATION ———
-
-    return true;
+    return {
+      name: nameCheck.value,
+      username: usernameCheck.value,
+      registrationNumber: registrationCheck.value,
+      course: courseCheck.value,
+      phone: phoneCheck.value,
+      dobIso: dobCheck.value,
+      email: emailCheck.value,
+    };
   };
 
   async function signUpWithEmail() {
@@ -271,7 +260,7 @@ export default function StudentRegister() {
         return;
       }
 
-      const isValidated = await validateStudentData({
+      const validated = await validateStudentData({
         name,
         username,
         registrationNumber,
@@ -283,22 +272,22 @@ export default function StudentRegister() {
         confirmPassword,
         consentAccepted
       });
-      if (!isValidated) return;
+      if (!validated) return;
 
-      logger.info('Attempting registration for email:', { email });
+      logger.info('Attempting registration for email:', { email: validated.email });
 
       // Step 1: Sign up the user with all profile data in metadata
       const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
+        email: validated.email,
         password,
         options: {
           data: {
-            username: username,
-            name: name,
-            registration_number: registrationNumber,
-            phone_number: phone,
-            course: 'FACULTY_OF_' + course.replace(/\s+/g, '_').toUpperCase(),
-            date_of_birth: dobToIso(dob) ?? dob,
+            username: validated.username,
+            name: validated.name,
+            registration_number: validated.registrationNumber,
+            phone_number: validated.phone,
+            course: 'FACULTY_OF_' + validated.course.replace(/\s+/g, '_').toUpperCase(),
+            date_of_birth: validated.dobIso,
             type: "STUDENT",
           },
         }
@@ -360,14 +349,14 @@ export default function StudentRegister() {
       // way, so this must not block entering the app.
       const profilePayload = {
         id: authData.user.id,
-        email,
-        name,
-        username,
+        email: validated.email,
+        name: validated.name,
+        username: validated.username,
         type: 'STUDENT',
-        registration_number: Number(registrationNumber),
-        phone_number: Number(phone),
-        course: 'FACULTY_OF_' + course.replace(/\s+/g, '_').toUpperCase(),
-        date_of_birth: dobToIso(dob) ?? dob,
+        registration_number: Number(validated.registrationNumber),
+        phone_number: Number(validated.phone),
+        course: 'FACULTY_OF_' + validated.course.replace(/\s+/g, '_').toUpperCase(),
+        date_of_birth: validated.dobIso,
       };
       let profileSaved = false;
       for (let attempt = 0; attempt < 2 && !profileSaved; attempt++) {

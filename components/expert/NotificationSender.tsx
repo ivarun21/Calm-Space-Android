@@ -4,6 +4,7 @@ import { Colors } from '@/constants/Colors';
 import Toast from 'react-native-toast-message';
 import type { Notification } from '@/types/Notification';
 import { Alert } from '@/lib/appAlert';
+import { FIELD_LIMITS, validateAnnouncement } from '@/lib/validation';
 
 export type AnnouncementForm = Pick<Notification, 'title' | 'message' | 'receiver_type' | 'priority'>;
 
@@ -21,13 +22,14 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
 
   const handleSend = async () => {
     if (isSending || submitting.current) return;
-    if (!form.title.trim() || !form.message.trim()) {
-      Toast.show({ type: 'error', text1: 'Title and Message are required' });
+    const checked = validateAnnouncement(form.title, form.message);
+    if (!checked.ok) {
+      Toast.show({ type: 'error', text1: checked.error });
       return;
     }
     submitting.current = true;
     try {
-      const saved = await onSend(form);
+      const saved = await onSend({ ...form, title: checked.title, message: checked.message });
       // Keep the original text for retry whenever saving fails.
       if (saved) setForm(emptyForm);
     } catch {
@@ -46,7 +48,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
         placeholderTextColor={Colors.textSecondary}
         value={form.title}
         onChangeText={t => setForm({...form, title: t})}
-        maxLength={120}
+        maxLength={FIELD_LIMITS.announcementTitle}
         editable={!isSending}
         accessibilityLabel="Announcement title"
         returnKeyType="next"
@@ -60,7 +62,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
         placeholderTextColor={Colors.textSecondary}
         value={form.message}
         onChangeText={m => setForm({...form, message: m})}
-        maxLength={1000}
+        maxLength={FIELD_LIMITS.announcementMessage}
         editable={!isSending}
         multiline
         accessibilityLabel="Announcement message"

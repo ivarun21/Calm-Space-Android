@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { FIELD_LIMITS, validateCommunityPost } from '@/lib/validation';
+import { Alert } from '@/lib/appAlert';
 
 interface PostModalProps {
   visible: boolean;
@@ -27,6 +29,20 @@ export const PostModal: React.FC<PostModalProps> = ({
   onRemoveMedia,
   onSubmit
 }) => {
+  const handleSubmit = () => {
+    if (isPosting) return;
+    const checked = validateCommunityPost(postText);
+    if (!checked.ok) {
+      Alert.alert('Invalid post', checked.error);
+      return;
+    }
+    if (!checked.value && !selectedMedia) {
+      Alert.alert('Invalid post', 'Add text or media to your post.');
+      return;
+    }
+    onSubmit();
+  };
+
   return (
     <Modal
       animationType="slide"
@@ -51,7 +67,7 @@ export const PostModal: React.FC<PostModalProps> = ({
             multiline
             value={postText}
             onChangeText={onPostTextChange}
-            maxLength={5000}
+            maxLength={FIELD_LIMITS.communityPost}
             editable={!isPosting}
             accessibilityLabel={isEdit ? 'Edit post text' : 'Post text'}
           />
@@ -105,7 +121,7 @@ export const PostModal: React.FC<PostModalProps> = ({
 
             <TouchableOpacity
               style={[styles.submitBtn, isPosting && styles.disabledBtn]}
-              onPress={onSubmit}
+              onPress={handleSubmit}
               disabled={isPosting}
               accessibilityRole="button"
               accessibilityLabel={isEdit ? 'Update post' : 'Publish post'}

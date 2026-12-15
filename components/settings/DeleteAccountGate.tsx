@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { deletionGateReady } from '@/lib/accountSettings';
 import { reauthFailureMessage } from '@/lib/accountDeletion';
 import { Alert } from '@/lib/appAlert';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 
 interface Props {
   visible: boolean;
@@ -22,7 +23,7 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
   const [exporting, setExporting] = useState(false);
   // No email means the password cannot be re-verified: the button must
   // stay disabled (with the message below), not look ready and do nothing.
-  const ready = deletionGateReady(typed, password) && !!email && !busy && !exporting;
+  const ready = deletionGateReady(typed, password) && password.trim().length > 0 && !!email && !busy && !exporting;
 
   const clearAndClose = () => {
     setTyped(''); setPassword('');
@@ -54,6 +55,8 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
       setTyped(''); setPassword('');
       onClose();
       onConfirmed();
+    } catch {
+      Alert.alert('Password not verified', 'Your password could not be verified. Please check your connection and try again.');
     } finally { setBusy(false); }
   };
 
@@ -76,10 +79,10 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
               We could not find the email for this account, so your password cannot be verified here. Sign out and back in, then try deleting again.
             </Text>
           )}
-          <TextInput value={password} onChangeText={setPassword} secureTextEntry maxLength={128}
+          <TextInput value={password} onChangeText={setPassword} secureTextEntry maxLength={INPUT_LIMITS.existingPassword}
             placeholder="Your password" placeholderTextColor={Colors.textLight} accessibilityLabel="Account password"
             style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, color: Colors.text, marginBottom: 10 }} />
-          <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" maxLength={10}
+          <TextInput value={typed} onChangeText={(t) => setTyped(t.toUpperCase().replace(/\s/g, ''))} autoCapitalize="characters" autoCorrect={false} maxLength={10}
             placeholder="Type DELETE to confirm" placeholderTextColor={Colors.textLight} accessibilityLabel="Type DELETE to confirm"
             style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, color: Colors.text, marginBottom: 14 }} />
           <TouchableOpacity onPress={() => { void confirm(); }} disabled={!ready}

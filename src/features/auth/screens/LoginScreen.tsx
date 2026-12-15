@@ -11,6 +11,7 @@ import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { validateEmail, validateRegistrationNumber } from '@/lib/validation';
 import { resolveLoginEmail } from '@/lib/loginEmail';
 import { ensureOwnProfile } from '@/lib/ensureProfile';
 import { recordAudit } from '@/lib/integrity';
@@ -85,11 +86,36 @@ export default function FrontPage() {
     };
   };
 
+  // One format check for both sign-in and forgot-password: anything
+  // with '@' must be a real email, anything else must be this app's
+  // numeric registration number. Malformed input (inner spaces,
+  // symbols, an over-long number) is rejected here with a plain
+  // message instead of reaching the lookup/auth calls and coming
+  // back as a misleading "check your credentials".
+  const parseLoginInput = ():
+    | { kind: 'email'; value: string }
+    | { kind: 'registration'; value: string }
+    | null => {
+    const trimmed = loginInput.trim();
+    if (trimmed.includes('@')) {
+      const checked = validateEmail(trimmed);
+      return checked.ok ? { kind: 'email', value: checked.value } : null;
+    }
+    const checked = validateRegistrationNumber(trimmed);
+    return checked.ok && /^\d+$/.test(checked.value)
+      ? { kind: 'registration', value: checked.value }
+      : null;
+  };
+
   const handleForgotPassword = async () => {
   if (passwordResetInFlight.current || loginRequestInFlight.current) return;
-  const trimmedInput = loginInput.trim();
-  if (!trimmedInput) {
+  if (!loginInput.trim()) {
     Toast.show({ type: 'error', text1: 'Enter your email or registration number first' });
+    return;
+  }
+  const parsedInput = parseLoginInput();
+  if (!parsedInput) {
+    Toast.show({ type: 'error', text1: 'Enter a valid email or registration number' });
     return;
   }
 
@@ -105,10 +131,9 @@ export default function FrontPage() {
     });
   };
   try {
-    let emailToUse = trimmedInput.toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(emailToUse)) {
-      const { email: resolvedEmail } = await resolveLoginEmail(trimmedInput);
+    let emailToUse = parsedInput.value;
+    if (parsedInput.kind === 'registration') {
+      const { email: resolvedEmail } = await resolveLoginEmail(parsedInput.value);
       if (!resolvedEmail) {
         showNeutralMessage();
         return;
@@ -218,23 +243,23 @@ useEffect(() => {
       Toast.show({ type: 'error', text1: 'Enter your email or registration number and password' });
       return;
     }
+    const parsedInput = parseLoginInput();
+    if (!parsedInput) {
+      Toast.show({ type: 'error', text1: 'Enter a valid email or registration number' });
+      return;
+    }
     loginRequestInFlight.current = true;
     setIsLoading(true);
-    
-    try {
-      // Check if input is email or registration number. Emails are
-      // trimmed and lowercased so casing/spacing never breaks sign-in.
-      const trimmedInput = loginInput.trim();
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      const isEmail = emailRegex.test(trimmedInput);
 
-      let email = trimmedInput.toLowerCase();
-      
-      // If input is not email, treat it as registration number
-      if (!isEmail) {
+    try {
+      // Validated above: emails arrive trimmed/lowercased, registration
+      // numbers are digits only.
+      let email = parsedInput.value;
+
+      if (parsedInput.kind === 'registration') {
         // Find user by registration number
         const { email: resolvedEmail, lookupFailed } =
-          await resolveLoginEmail(trimmedInput);
+          await resolveLoginEmail(parsedInput.value);
         const profileData = resolvedEmail ? { email: resolvedEmail } : null;
         const profileError = lookupFailed ? new Error('lookup failed') : null;
         

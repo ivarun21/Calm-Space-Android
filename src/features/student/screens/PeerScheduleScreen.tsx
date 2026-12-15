@@ -15,6 +15,7 @@ import {
   validateCustomSlot,
 } from '@/lib/peerScheduleSafety';
 import { formatSlotTime } from '@/lib/bookingSlots';
+import { validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 
@@ -196,8 +197,15 @@ export default function PeerSchedule() {
       return;
     }
 
-    const startTime = `${startHour.padStart(2, '0')}:${startMinute.padStart(2, '0')}:00`;
-    const endTime = `${endHour.padStart(2, '0')}:${endMinute.padStart(2, '0')}:00`;
+    // Empty/text/out-of-range hour or minute stops here with a
+    // clear message before the overlap/past check below.
+    const startCheck = validateTimeOfDay(startHour, startMinute);
+    const endCheck = validateTimeOfDay(endHour, endMinute);
+    if (!startCheck.ok) { Alert.alert('Invalid Input', startCheck.error); return; }
+    if (!endCheck.ok) { Alert.alert('Invalid Input', endCheck.error); return; }
+    const pad = (part: number) => String(part).padStart(2, '0');
+    const startTime = `${pad(startCheck.hour)}:${pad(startCheck.minute)}:00`;
+    const endTime = `${pad(endCheck.hour)}:${pad(endCheck.minute)}:00`;
 
     // Overlap + past-time check against this date's existing slots.
     const dateString = formatDateToLocalString(selectedDate);

@@ -44,7 +44,7 @@ export default function ChangePasswordScreen() {
     // Local validation first: never spend a re-auth attempt (or leak
     // whether the current password was right) on a form that is
     // already invalid.
-    if (!password) {
+    if (!password.trim()) {
       Alert.alert("Error", "Enter your current password.");
       return;
     }
