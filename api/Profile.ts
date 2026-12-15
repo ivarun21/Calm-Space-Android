@@ -248,23 +248,22 @@ export const checkRegistrationNumberExists = async (regNo: string): Promise<bool
 };
 
 
-/** Edit own phone/course with owner check and confirmed write. */
+/** Edit own phone with owner check and confirmed write. Course is not editable. */
 export const useUpdateProfileDetails = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { id: string; phoneNumber: string; course: string }) => {
+    mutationFn: async (data: { id: string; phoneNumber: string }) => {
       const { data: identity, error: identityError } = await supabase.auth.getUser();
       if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
         throw new Error('Cannot update another account');
       }
       const { data: updated, error } = await supabase
         .from("profiles")
-        .update({ phone_number: Number(data.phoneNumber), course: data.course.trim() })
+        .update({ phone_number: Number(data.phoneNumber) })
         .eq("id", data.id)
         .select()
         .maybeSingle();
-      if (error || !updated || String(updated.phone_number) !== data.phoneNumber ||
-          updated.course !== data.course.trim()) {
+      if (error || !updated || String(updated.phone_number) !== data.phoneNumber) {
         throw new Error('Profile details could not be saved');
       }
       return updated;
