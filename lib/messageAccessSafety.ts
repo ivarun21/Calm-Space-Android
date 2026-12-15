@@ -29,8 +29,26 @@ export function isConfirmedMessageInsert(
   saved: Partial<ChatMessage> | null | undefined,
   requested: Pick<ChatMessage, 'sender_id' | 'receiver_id' | 'message'>,
 ): boolean {
-  return Boolean(saved && typeof saved.id === 'string' && saved.id &&
+  return Boolean(saved && saved.id != null && String(saved.id) &&
     saved.sender_id === requested.sender_id &&
     saved.receiver_id === requested.receiver_id &&
     saved.message === requested.message);
+}
+
+/**
+ * Insert outcome. A successful insert whose row is not returned
+ * (returning filtered by the select policy) is still a sent message:
+ * PostgREST reports an error when the insert itself is rejected, so
+ * "no error, no row" must never show a false failure warning.
+ */
+export type MessageInsertOutcome = 'confirmed' | 'sent-unreturned' | 'failed';
+
+export function classifyMessageInsert(
+  error: unknown,
+  saved: Partial<ChatMessage> | null | undefined,
+  requested: Pick<ChatMessage, 'sender_id' | 'receiver_id' | 'message'>,
+): MessageInsertOutcome {
+  if (error) return 'failed';
+  if (isConfirmedMessageInsert(saved, requested)) return 'confirmed';
+  return saved ? 'failed' : 'sent-unreturned';
 }

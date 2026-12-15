@@ -3,6 +3,7 @@ import {
   isAuthenticatedChatParticipant,
   isMessageForAccount,
   isConfirmedMessageInsert,
+  classifyMessageInsert,
 } from '@/lib/messageAccessSafety';
 
 describe('message API account isolation', () => {
@@ -34,5 +35,13 @@ describe('message API account isolation', () => {
     expect(isConfirmedMessageInsert(null, requested)).toBe(false);
     expect(isConfirmedMessageInsert({ id: 'id-1', ...requested, sender_id: 'c' }, requested)).toBe(false);
     expect(isConfirmedMessageInsert({ id: 'id-1', ...requested, message: 'other' }, requested)).toBe(false);
+  });
+
+  it('never calls a successful insert a failure when the row is not returned', () => {
+    const requested = { sender_id: 'a', receiver_id: 'b', message: 'hello' };
+    expect(classifyMessageInsert(null, { id: 'id-1', ...requested }, requested)).toBe('confirmed');
+    expect(classifyMessageInsert(null, null, requested)).toBe('sent-unreturned');
+    expect(classifyMessageInsert(new Error('rls'), null, requested)).toBe('failed');
+    expect(classifyMessageInsert(null, { id: 'id-1', ...requested, message: 'other' }, requested)).toBe('failed');
   });
 });

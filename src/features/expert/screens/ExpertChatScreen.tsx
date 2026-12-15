@@ -14,6 +14,7 @@ import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { isExpertConversationReady, isConversationMessage, isNearChatBottom, mergeChatMessages } from '@/lib/chatConversationSafety';
 import { setActiveChatSenderId } from '@/lib/notificationNavigation';
 import { Alert } from '@/lib/appAlert';
+import { classifyMessageInsert } from '@/lib/messageAccessSafety';
 
 
 
@@ -232,25 +233,27 @@ export default function ExpertChatPage() {
                 .select()
                 .maybeSingle();
 
-            if (error || !data) {
+            const outcome = classifyMessageInsert(error, data, messageData);
+            if (outcome === 'failed') {
                 setMessages(previous => previous.filter(item => item.id !== tempId));
                 if (activeChatRef.current === chatKey) {
-                    Alert.alert('Error', 'Failed to send message. Please try again.');
+                    Alert.alert('Message not sent', 'Your message could not be sent. Please try again.');
                 }
                 return;
             }
             if (activeChatRef.current !== chatKey) return;
 
-            // Replace the optimistic copy; realtime may already have the row.
-            setMessages(previous => previous.some(item => item.id === data.id)
-                ? previous.filter(item => item.id !== tempId)
-                : [...previous.filter(item => item.id !== tempId), data]);
+            if (data) {
+                // Replace the optimistic copy; realtime may already have the row.
+                setMessages(previous => previous.some(item => item.id === data.id)
+                    ? previous.filter(item => item.id !== tempId)
+                    : [...previous.filter(item => item.id !== tempId), data]);
+                // Push is best-effort; the message was already persisted.
+                void notifyNewMessage(studentId, expertId, data.id)
+                    .catch(() => logger.warn('Message push notification unavailable'));
+            }
             setDisplayedChatKey(chatKey);
             scrollToLatest(true);
-
-            // Push is best-effort; the message was already persisted.
-            void notifyNewMessage(studentId, expertId, data.id)
-                .catch(() => logger.warn('Message push notification unavailable'));
             setNewMessage(current => current === text ? '' : current);
         } catch {
             setMessages(previous => previous.filter(item => item.id !== tempId));

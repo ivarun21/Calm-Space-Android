@@ -20,7 +20,7 @@ import {
   parseChatClearCutoff,
   isMessageVisibleAfterClear,
 } from '@/lib/chatClearStorage';
-import { isConfirmedMessageInsert } from '@/lib/messageAccessSafety';
+import { classifyMessageInsert } from '@/lib/messageAccessSafety';
 import { logger } from '@/lib/logger';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
@@ -574,22 +574,29 @@ export default function Chat() {
         .select()
         .maybeSingle();
 
-      if (error || !isConfirmedMessageInsert(data, messageData)) {
-        throw new Error('Saved message was not confirmed');
+      const outcome = classifyMessageInsert(error, data, messageData);
+      if (outcome === 'failed') {
+        throw new Error('Message could not be sent');
       }
       if (activeChatKeyRef.current !== key) return;
       const { data: fresh, error: freshError } = await supabase.auth.getUser();
       if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key) return;
 
-      // Push is best effort and is not proof of device delivery.
-      void notifyNewMessage(contact, owner, data.id);
-      setChatMessages(prev => {
-        if (prev.some(item => item.id === data.id)) {
-          return tempId ? prev.filter(item => item.id !== tempId) : prev;
-        }
-        const others = tempId ? prev.filter(item => item.id !== tempId) : prev;
-        return [...others, data];
-      });
+      if (outcome === 'sent-unreturned') {
+        // Insert succeeded but the saved row was not returned; keep the
+        // optimistic copy and let polling/realtime reconcile it.
+        void loadChatMessages();
+      } else if (data) {
+        // Push is best effort and is not proof of device delivery.
+        void notifyNewMessage(contact, owner, data.id);
+        setChatMessages(prev => {
+          if (prev.some(item => item.id === data.id)) {
+            return tempId ? prev.filter(item => item.id !== tempId) : prev;
+          }
+          const others = tempId ? prev.filter(item => item.id !== tempId) : prev;
+          return [...others, data];
+        });
+      }
       if (!messageText) setNewMessage('');
       if (!tempId) {
         setTimeout(() => {
@@ -603,7 +610,7 @@ export default function Chat() {
         if (tempId) setChatMessages(prev => prev.filter(item => item.id !== tempId));
         // If the user has not begun another draft, restore the failed message.
         setNewMessage(current => current || text);
-        Alert.alert('Message not confirmed', 'Could not confirm the message was sent. Please retry.');
+        Alert.alert('Message not sent', 'Your message could not be sent. Please try again.');
       }
     }
   };
