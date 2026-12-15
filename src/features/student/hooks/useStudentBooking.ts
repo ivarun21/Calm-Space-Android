@@ -92,7 +92,10 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
         // authenticated RPC, which enforces the same slot claim and
         // idempotency server-side. Real booking errors (409/400/422)
         // are never retried through the fallback.
+        // 500 too: the deployed edge function is an old build that
+        // errors on current payloads; the RPC enforces the same rules.
         const serviceMissing = mapped.code === 404 || mapped.code === 503 ||
+          mapped.code >= 500 ||
           /failed to send|fetch/i.test(mapped.message);
         if (!serviceMissing) throw new Error(mapped.userMessage);
         logger.warn('book-session edge function unavailable, using RPC fallback', mapped.code);
