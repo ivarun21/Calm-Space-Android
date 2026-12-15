@@ -14,6 +14,7 @@ import {
   isBookedSlot,
   validateCustomSlot,
 } from '@/lib/peerScheduleSafety';
+import { formatSlotTime } from '@/lib/bookingSlots';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -30,6 +31,7 @@ interface TimeSlot {
 }
 
 const DEFAULT_SLOTS = [
+  { start: '08:00:00', end: '08:50:00' },
   { start: '09:00:00', end: '09:50:00' },
   { start: '10:00:00', end: '10:50:00' },
   { start: '11:00:00', end: '11:50:00' },
@@ -258,7 +260,7 @@ export default function PeerSchedule() {
 
     Alert.alert(
       'Add Default Slots',
-      'Add default time slots (9AM-3:50PM)?',
+      'Add default time slots (8AM-3:50PM)?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -434,13 +436,9 @@ export default function PeerSchedule() {
     );
   };
 
-  const formatTime = (timeString: string) => {
-    const [hours, minutes] = timeString.split(':');
-    const hour = parseInt(hours);
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
-    return `${displayHour}:${minutes} ${ampm}`;
-  };
+  // Safe on legacy rows with null/garbage times (a throw here used to
+  // unmount the whole screen to black on date select).
+  const formatTime = formatSlotTime;
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -687,7 +685,7 @@ export default function PeerSchedule() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap on any date to view and manage time slots. Default slots (9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically for the next 14 days. Deleted slots stay deleted.
+              Tap on any date to view and manage time slots. Default slots (8AM-8:50AM, 9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically for the next 30 days. Deleted slots stay deleted.
             </Text>
           </View>
         </View>

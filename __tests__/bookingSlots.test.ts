@@ -1,5 +1,6 @@
 import {
   filterBookableSlots,
+  formatSlotTime,
   isBookedSlot,
   localDateString,
   normalizeSessionTime,
@@ -68,5 +69,16 @@ describe('Asia/Kolkata booking time validation', () => {
     expect(isPastKolkataSlot('2026-12-14', '01:00:00', now)).toBe(true);
     expect(isPastKolkataSlot('2026-12-14', '09:00', now)).toBe(false);
     expect(isPastKolkataSlot('2026-12-15', '09:00:00', now)).toBe(false);
+  });
+});
+
+describe('formatSlotTime (black-screen guard)', () => {
+  it('formats valid times and never throws on legacy garbage', () => {
+    expect(formatSlotTime('08:00:00')).toBe('8:00 AM');
+    expect(formatSlotTime('14:00')).toBe('2:00 PM');
+    expect(formatSlotTime(null)).toBe('Time not set');
+    expect(formatSlotTime(undefined)).toBe('Time not set');
+    expect(formatSlotTime(900)).toBe('Time not set');
+    expect(formatSlotTime('garbage')).toBe('Time not set');
   });
 });

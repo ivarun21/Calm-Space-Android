@@ -36,6 +36,17 @@ export function normalizeSessionTime(value: unknown): string | null {
   return `${pad(hour)}:${pad(minute)}:${pad(second)}`;
 }
 
+/** "9:00 AM" for display; never throws on legacy null/garbage times. */
+export function formatSlotTime(value: unknown): string {
+  const normalized = normalizeSessionTime(value);
+  if (!normalized) return 'Time not set';
+  const hour = Number(normalized.slice(0, 2));
+  const minute = normalized.slice(3, 5);
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+  return `${displayHour}:${minute} ${period}`;
+}
+
 export function isBookedSlot(slot: BookableSlotLike): boolean {
   return slot.is_booked === true ||
     (slot.booked_by !== null && slot.booked_by !== undefined && slot.booked_by !== '');

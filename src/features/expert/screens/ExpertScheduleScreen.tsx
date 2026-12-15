@@ -20,7 +20,7 @@ import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
-import { isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
+import { formatSlotTime, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
 
 interface TimeSlot {
@@ -37,11 +37,11 @@ interface TimeSlot {
   created_at?: string;
 }
 
-// Generate default time slots from 9:00 AM to 3:50 PM (50-minute sessions)
+// Generate default time slots from 8:00 AM to 3:50 PM (50-minute sessions)
 const generateDefaultSlots = (): { start: string; end: string }[] => {
   const slots: { start: string; end: string }[] = [];
   // 9:00-9:50, 10:00-10:50, 11:00-11:50, 12:00-12:50, 2:00-2:50, 3:00-3:50
-  const hours = [9, 10, 11, 12, 14, 15]; // Skip 13 (1:00 PM)
+  const hours = [8, 9, 10, 11, 12, 14, 15]; // Skip 13 (1:00 PM)
 
   hours.forEach(hour => {
     slots.push({
@@ -86,7 +86,7 @@ export default function ExpertSchedulePage() {
 
   useEffect(() => {
     if (profile && currentMonth) {
-      // Default slots for the next 14 days; deleted dates stay deleted.
+      // Default slots for the next 30 days; deleted dates stay deleted.
       void ensureAutoSlots(profile).then(() => loadAllSchedules());
       loadAllSchedules();
 
@@ -275,7 +275,7 @@ export default function ExpertSchedulePage() {
 
     Alert.alert(
       'Add Default Slots',
-      'Add all default time slots (9:00 AM - 3:50 PM) for this date?',
+      'Add all default time slots (8:00 AM - 3:50 PM) for this date?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -469,13 +469,9 @@ export default function ExpertSchedulePage() {
     );
   };
 
-  const formatTime = (timeString: string) => {
-    const [hours, minutes] = timeString.split(':');
-    const hour = parseInt(hours);
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
-    return `${displayHour}:${minutes} ${ampm}`;
-  };
+  // Safe on legacy rows with null/garbage times (a throw here used to
+  // unmount the whole screen to black on date select).
+  const formatTime = formatSlotTime;
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -722,7 +718,7 @@ export default function ExpertSchedulePage() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap on any date to view and manage time slots. Use 'Add Default' to add the default slots (9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) for a date.
+              Tap on any date to view and manage time slots. Default slots (8AM-8:50AM, 9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically for the next 30 days. Deleted slots stay deleted.
             </Text>
           </View>
         </View>

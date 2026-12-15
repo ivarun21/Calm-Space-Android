@@ -4,6 +4,7 @@ import { ActivityIndicator, View, Text, TouchableOpacity, Modal, ScrollView, Sty
 import { Colors } from '@/constants/Colors';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { Profile } from '@/types/Profile';
+import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 
 interface BookingModalProps {
   visible: boolean;
@@ -33,15 +34,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [bookingMode, setBookingMode] = useState<'online' | 'offline' | null>(null);
   const [booking, setBooking] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
   const bookingInFlight = useRef(false);
   const insets = useSafeAreaInsets();
 
-  // Computed per render (14 items) so dates never go stale across midnight.
+  // Computed per render (30 items) so dates never go stale across midnight.
   const dates = (() => {
     const result: { value: string; label: string }[] = [];
     const today = new Date();
 
-    for (let offset = 0; offset < 14; offset += 1) {
+    for (let offset = 0; offset < 30; offset += 1) {
       const date = new Date(today);
       date.setDate(today.getDate() + offset);
       const value = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -65,9 +67,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setSelectedTime(null);
       setBookingMode(null);
       setBooking(false);
+      setSlotsError(null);
     }
   }, [visible]);
 
+  // Two screens: pick a person first, then date + time together on the
+  // next screen (back returns to the list).
   const handleExpertSelect = (expert: Profile) => {
     setSelectedExpert(expert);
     setSelectedDate(null);
@@ -78,9 +83,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const handleDateSelect = (date: string) => {
     setSelectedDate(date);
     setSelectedTime(null);
+    setSlotsError(null);
     if (selectedExpert) {
+      // Inline error, never Alert: an Alert over an open Modal can leave
+      // a black overlay on Android.
       void loadSlots(selectedExpert.registration_number.toString(), date, type).catch(() => {
-        Alert.alert('Unable to load times', 'Available times could not be loaded. Please try again.');
+        setSlotsError('Available times could not be loaded. Please try again.');
       });
     }
   };
@@ -122,11 +130,29 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={() => { if (!booking) onClose(); }}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={() => {
+      if (booking) return;
+      if (selectedExpert) { setSelectedExpert(null); setSelectedDate(null); setSelectedTime(null); setSlotsError(null); }
+      else onClose();
+    }}>
       <View style={styles.overlay}>
         <View style={styles.content}>
           <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={2}>Book {type === 'EXPERT' ? 'Psychologist' : 'Peer'}</Text>
+            {selectedExpert && (
+              <TouchableOpacity
+                onPress={() => { setSelectedExpert(null); setSelectedDate(null); setSelectedTime(null); setSlotsError(null); }}
+                disabled={booking}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Back to list"
+                accessibilityState={{ disabled: booking }}
+              >
+                <Text style={styles.closeX}>‹</Text>
+              </TouchableOpacity>
+            )}
+            <Text style={styles.title} numberOfLines={2}>
+              {selectedExpert ? selectedExpert.name : `Book ${type === 'EXPERT' ? 'Psychologist' : 'Peer'}`}
+            </Text>
             <TouchableOpacity
               onPress={onClose}
               disabled={booking}
@@ -143,6 +169,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             contentContainerStyle={{ padding: 20, paddingBottom: 28 + insets.bottom }}
             keyboardShouldPersistTaps="handled"
           >
+            {!selectedExpert && (<>
             <Text style={styles.sectionTitle}>Select {type === 'EXPERT' ? 'Expert' : 'Peer'}</Text>
             {loadingExperts ? (
               <View style={styles.loadingRow}>
@@ -155,14 +182,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <TouchableOpacity
                 key={e.id}
                 onPress={() => handleExpertSelect(e)}
-                style={[styles.expertCard, selectedExpert?.id === e.id && styles.selectedCard]}
+                style={styles.expertCard}
                 accessibilityRole="button"
                 accessibilityLabel={e.name}
-                accessibilityState={{ selected: selectedExpert?.id === e.id }}
               >
                 <Text style={styles.expertName} numberOfLines={2}>{e.name}</Text>
               </TouchableOpacity>
             ))}
+            </>)}
 
             {selectedExpert && (
               <>
@@ -186,19 +213,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </>
             )}
 
-            {selectedDate && (
+            {selectedExpert && (
               <>
                 <Text style={styles.sectionTitle}>Select Time</Text>
-                {loadingSlots ? (
+                {!selectedDate ? (
+                  <Text style={styles.infoText}>Select a date to see available times.</Text>
+                ) : loadingSlots ? (
                   <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading available times" />
+                ) : slotsError ? (
+                  <Text style={styles.infoText}>{slotsError}</Text>
                 ) : availableSlots.length === 0 ? (
                   <Text style={styles.infoText}>No available times for this date.</Text>
                 ) : (
                   <View style={styles.optionsWrap}>
                     {availableSlots.map(slot => {
-                      const time = slot.start_time;
+                      const time = normalizeSessionTime(slot?.start_time);
                       if (!time) return null;
-                      const label = slot.end_time ? `${time.slice(0, 5)} - ${slot.end_time.slice(0, 5)}` : time.slice(0, 5);
+                      const label = slot.end_time ? `${formatSlotTime(time)} - ${formatSlotTime(slot.end_time)}` : formatSlotTime(time);
                       return (
                         <TouchableOpacity
                           key={slot.id || `${slot.start_time}-${slot.end_time}`}
