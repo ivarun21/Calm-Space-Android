@@ -1,0 +1,43 @@
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+}));
+jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
+
+import { planAutoSlots, DEFAULT_SLOT_TIMES } from '@/lib/autoSchedule';
+
+describe('auto slot planning (next 14 days)', () => {
+  const now = new Date(2026, 11, 15, 8, 0, 0); // 15 Dec 2026, 8 AM local
+
+  it('fills 14 empty days with every default time', () => {
+    const planned = planAutoSlots({ now, existingDates: new Set() });
+    expect(planned).toHaveLength(14 * DEFAULT_SLOT_TIMES.length);
+    expect(planned[0]).toEqual({ date: '2026-12-15', start_time: '09:00:00', end_time: '09:50:00' });
+    expect(planned[planned.length - 1].date).toBe('2026-12-28');
+  });
+
+  it('skips past times today', () => {
+    const planned = planAutoSlots({ now: new Date(2026, 11, 15, 11, 30), existingDates: new Set() });
+    const today = planned.filter((s) => s.date === '2026-12-15');
+    expect(today.map((s) => s.start_time)).toEqual(['12:00:00', '14:00:00', '15:00:00']);
+  });
+
+  it('never refills a date that already has slots (deleted slots stay deleted)', () => {
+    const planned = planAutoSlots({
+      now,
+      existingDates: new Set(['2026-12-15', '2026-12-16']),
+    });
+    expect(planned.some((s) => s.date === '2026-12-15')).toBe(false);
+    expect(planned.some((s) => s.date === '2026-12-16')).toBe(false);
+    expect(planned).toHaveLength(12 * DEFAULT_SLOT_TIMES.length);
+  });
+
+  it('never refills a date the owner cleared', () => {
+    const planned = planAutoSlots({
+      now,
+      existingDates: new Set(),
+      clearedDates: new Set(['2026-12-20']),
+    });
+    expect(planned.some((s) => s.date === '2026-12-20')).toBe(false);
+  });
+});

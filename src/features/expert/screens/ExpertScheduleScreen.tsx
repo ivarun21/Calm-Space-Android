@@ -21,6 +21,7 @@ import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
+import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
 
 interface TimeSlot {
   id?: string;
@@ -85,8 +86,8 @@ export default function ExpertSchedulePage() {
 
   useEffect(() => {
     if (profile && currentMonth) {
-      // No auto-generation: slots the expert deleted must stay deleted.
-      // Default slots are added explicitly via "Add Default".
+      // Default slots for the next 14 days; deleted dates stay deleted.
+      void ensureAutoSlots(profile).then(() => loadAllSchedules());
       loadAllSchedules();
 
       const channel = supabase
@@ -384,6 +385,9 @@ export default function ExpertSchedulePage() {
                 Alert.alert('Slot not deleted', 'This slot may have just been booked. Refresh and try again.');
                 if (selectedDate) await loadSlotsForDate(selectedDate);
               } else {
+                if (profile?.id && selectedDate && slots.length <= 1) {
+                  await markAutoSlotDateCleared(profile.id, formatDateToLocalString(selectedDate));
+                }
                 Alert.alert('Success', 'Slot deleted successfully!');
                 if (selectedDate) {
                   await loadSlotsForDate(selectedDate);
@@ -442,6 +446,7 @@ export default function ExpertSchedulePage() {
                 logger.error('Error deleting slots:', error);
                 Alert.alert('Error', 'Failed to delete slots.');
               } else {
+                if (profile?.id) await markAutoSlotDateCleared(profile.id, dateString);
                 Alert.alert(
                   'Success',
                   bookedCount > 0

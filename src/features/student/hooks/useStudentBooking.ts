@@ -71,25 +71,43 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
       const idempotencyKey = bookingKeys.current.get(bookingKey) ?? generateIdempotencyKey();
       bookingKeys.current.set(bookingKey, idempotencyKey);
 
-      const { error } = await supabase.functions.invoke('book-session', {
-        body: {
-          expertId: params.expertId,
-          // Schedule ids may be numeric in the legacy schema; the edge
-          // function/RPC compare them as text.
-          slotId: String(selectedSlot.id),
-          expertRegistrationNumber: params.expertReg,
-          expertName: params.expertName,
-          date: params.date,
-          time: params.time,
-          mode: params.mode,
-          type: params.type,
-          idempotencyKey,
-        },
-      });
+      const payload = {
+        expertId: params.expertId,
+        // Schedule ids may be numeric in the legacy schema; the edge
+        // function/RPC compare them as text.
+        slotId: String(selectedSlot.id),
+        expertRegistrationNumber: params.expertReg,
+        expertName: params.expertName,
+        date: params.date,
+        time: params.time,
+        mode: params.mode,
+        type: params.type,
+        idempotencyKey,
+      };
+      const { error } = await supabase.functions.invoke('book-session', { body: payload });
 
       if (error) {
-        // Throw the mapped message; the modal shows the single alert.
-        throw new Error(mapApiError(error).userMessage);
+        const mapped = mapApiError(error);
+        // Edge function not deployed / unreachable: fall back to the
+        // authenticated RPC, which enforces the same slot claim and
+        // idempotency server-side. Real booking errors (409/400/422)
+        // are never retried through the fallback.
+        const serviceMissing = mapped.code === 404 || mapped.code === 503 ||
+          /failed to send|fetch/i.test(mapped.message);
+        if (!serviceMissing) throw new Error(mapped.userMessage);
+        logger.warn('book-session edge function unavailable, using RPC fallback', mapped.code);
+        const { error: rpcError } = await supabase.rpc('book_session_as_student', {
+          p_expert_id: payload.expertId,
+          p_slot_id: payload.slotId,
+          p_expert_registration_number: payload.expertRegistrationNumber,
+          p_expert_name: payload.expertName,
+          p_date: payload.date,
+          p_time: payload.time,
+          p_mode: payload.mode,
+          p_type: payload.type,
+          p_idempotency_key: payload.idempotencyKey,
+        });
+        if (rpcError) throw new Error(mapApiError(rpcError).userMessage);
       }
 
       bookingKeys.current.delete(bookingKey);

@@ -4,11 +4,16 @@ import { Colors } from "@/constants/Colors";
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
+import { useEffect } from "react";
+import { ensureAutoSlots } from "@/lib/autoSchedule";
 
 const PeerScreen = () => {
     const router = useRouter();
     const {session } = useAuth();
     const {data: profile} = useProfile(session?.user.id);
+
+    // Peer slots for the next 14 days appear automatically.
+    useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
     
     const handleSchedule = () => {
         router.push(profile?.registration_number ? `/student/peer-schedule?registration=${profile.registration_number}` : '/student/peer-schedule');

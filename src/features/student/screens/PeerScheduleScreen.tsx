@@ -8,10 +8,10 @@ import { Colors } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
 import {
   autoGenerateMarkerKey,
   isBookedSlot,
-  shouldAutoGenerateMonth,
   validateCustomSlot,
 } from '@/lib/peerScheduleSafety';
 
@@ -77,125 +77,11 @@ export default function PeerSchedule() {
   });
 
 
-  // Function to automatically generate default slots for all dates in the month
-  const autoGenerateMonthlySlots = async () => {
-    if (!profile || !profile.registration_number) return;
-
-    try {
-      const regNum = parseInt(profile.registration_number.toString(), 10);
-      if (isNaN(regNum)) {
-          logger.error('Invalid peer registration number for auto-generation');
-          return;
-      }
-
-      const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-      const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      // Get all existing slots for the month
-      const { data: existingSlots, error: fetchError } = await supabase
-        .from('student_schedule')
-        .select('date, start_time, end_time')
-        .eq('peer_registration_number', regNum)
-        .gte('date', formatDateToLocalString(startOfMonth))
-        .lte('date', formatDateToLocalString(endOfMonth));
-
-      if (fetchError) {
-        logger.error('Error fetching existing slots:', fetchError);
-        return;
-      }
-
-      // Auto-generate only the first time a month is seen empty. The
-      // marker (also set when slots are deleted) stops deleted default
-      // slots from resurrecting on every visit.
-      const markerKey = autoGenerateMarkerKey(
-        regNum, currentMonth.getFullYear(), currentMonth.getMonth());
-      let hasMarker = false;
-      try {
-        hasMarker = (await AsyncStorage.getItem(markerKey)) !== null;
-      } catch {
-        hasMarker = true; // Storage unreadable: do not resurrect anything.
-      }
-      if (!shouldAutoGenerateMonth({
-        hasMarker,
-        existingSlotCount: existingSlots?.length ?? 0,
-      })) {
-        if (!hasMarker) {
-          // Month already has slots: never top it up automatically.
-          try { await AsyncStorage.setItem(markerKey, 'seen'); } catch { /* best effort */ }
-        }
-        return;
-      }
-      try {
-        await AsyncStorage.setItem(markerKey, 'generated');
-      } catch {
-        return;
-      }
-
-      // Create a Set of date+time combinations that already exist
-      const existingSlotKeys = new Set(
-        existingSlots?.map(slot => `${slot.date}_${slot.start_time}_${slot.end_time}`) || []
-      );
-
-      // Generate slots for all dates in the month that don't have slots yet
-      const slotsToInsert: any[] = [];
-      
-      for (let day = 1; day <= endOfMonth.getDate(); day++) {
-        const currentDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
-        const dateString = formatDateToLocalString(currentDate);
-
-        // Skip if date is in the past
-        if (currentDate < today) {
-          continue;
-        }
-
-        // Add default slots for this date if they don't exist
-        DEFAULT_SLOTS.forEach(slot => {
-          const slotKey = `${dateString}_${slot.start}_${slot.end}`;
-          
-          // Only add if this exact slot doesn't exist
-          if (!existingSlotKeys.has(slotKey)) {
-            slotsToInsert.push({
-              peer_registration_number: profile.registration_number,
-              peer_name: profile.name,
-              peer_id: profile.id,
-              date: dateString,
-              start_time: slot.start,
-              end_time: slot.end,
-              is_available: true
-            });
-          }
-        });
-      }
-
-      // Insert all slots at once if there are any
-      if (slotsToInsert.length > 0) {
-        logger.debug(`📅 Auto-generating ${slotsToInsert.length} peer slots for the month...`);
-        
-        const { error: insertError } = await supabase
-          .from('student_schedule')
-          .insert(slotsToInsert);
-
-        if (insertError) {
-          logger.error('Error auto-generating peer slots:', insertError);
-          // Allow a retry next visit; nothing was generated.
-          try { await AsyncStorage.removeItem(markerKey); } catch { /* best effort */ }
-        } else {
-          logger.debug('✅ Successfully auto-generated peer monthly slots');
-          await loadAllSchedules();
-        }
-      }
-    } catch (error) {
-      logger.error('Error in autoGenerateMonthlySlots:', error);
-    }
-  };
-
   useEffect(() => {
     if (profile) {
+      // Default slots for the next 14 days, then show them.
+      void ensureAutoSlots(profile).then(() => loadAllSchedules());
       loadAllSchedules();
-      // Automatically generate default slots for all dates in the month
-      autoGenerateMonthlySlots();
 
       // Set up real-time subscription for schedule changes
       const channel = supabase
@@ -283,6 +169,7 @@ export default function PeerSchedule() {
 
   // Deleting slots opts the month out of auto-generation for good.
   const markAutoGenerateOptOut = async (date: Date) => {
+    if (profile?.id) await markAutoSlotDateCleared(profile.id, formatDateToLocalString(date));
     if (!profile?.registration_number) return;
     try {
       await AsyncStorage.setItem(
@@ -800,7 +687,7 @@ export default function PeerSchedule() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap on any date to view and manage time slots. Default slots (9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically the first time a month is opened. Deleted slots stay deleted.
+              Tap on any date to view and manage time slots. Default slots (9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically for the next 14 days. Deleted slots stay deleted.
             </Text>
           </View>
         </View>

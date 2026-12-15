@@ -22,6 +22,13 @@ describe('booking API error mapping', () => {
     expect(result.userMessage).toContain('sign in');
   });
 
+  it('maps a missing booking service and rate limits clearly', () => {
+    expect(mapApiError({ context: { status: 404 } }).userMessage).toContain('not available right now');
+    expect(mapApiError({ context: { status: 503 } }).code).toBe(503);
+    expect(mapApiError({ context: { status: 429 } }).userMessage).toContain('wait a minute');
+    expect(mapApiError(new Error('INVALID_SLOT')).code).toBe(409);
+  });
+
   it('returns a safe fallback for unknown errors', () => {
     expect(mapApiError(null).code).toBe(500);
   });
