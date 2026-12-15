@@ -32,6 +32,41 @@ export function isConfirmedEmergencyLocationSave(saved: { id?: unknown } | null 
   ));
 }
 
+export interface EmergencyLocationRow {
+  student_reg: Profile['registration_number'];
+  student_name: Profile['name'];
+  latitude: number;
+  longitude: number;
+  address: string | null;
+  is_emergency: true;
+  status: 'active';
+  shared_at?: string;
+}
+
+/**
+ * Row sent to student_locations. shared_at is normally stamped by
+ * the database default; it is only included on the fallback retry
+ * for projects where that default has not been applied yet.
+ */
+export function buildEmergencyLocationRow(
+  profile: Pick<Profile, 'registration_number' | 'name'>,
+  coords: { latitude: number; longitude: number },
+  address: string | null,
+  sharedAt?: string,
+): EmergencyLocationRow {
+  const row: EmergencyLocationRow = {
+    student_reg: profile.registration_number,
+    student_name: profile.name,
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    address,
+    is_emergency: true,
+    status: 'active',
+  };
+  if (sharedAt) row.shared_at = sharedAt;
+  return row;
+}
+
 export interface EmergencyPositionLike {
   coords: { latitude: number; longitude: number; accuracy?: number | null };
   timestamp?: number;
@@ -153,20 +188,31 @@ export async function shareEmergencyLocation(
     // send it, so a skewed device clock cannot fake the share time.
     const { data: saved, error: saveError } = await supabase
       .from('student_locations')
-      .insert([{
-        student_reg: profile.registration_number,
-        student_name: profile.name,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        address,
-        is_emergency: true,
-        status: 'active',
-      }])
+      .insert([buildEmergencyLocationRow(profile, coords, address)])
       .select('id')
       .maybeSingle();
 
     if (saveError || !isConfirmedEmergencyLocationSave(saved)) {
-      return { success: false, reason: 'SAVE_FAILED' };
+      // Fallback for a project where the SOS migration has not been
+      // applied yet: shared_at may have no database default and the
+      // inserted row may not be readable back under RLS, so the
+      // confirmed insert above fails even though a plain insert is
+      // allowed. A failed INSERT ... RETURNING rolls back, so this
+      // retry cannot duplicate the share. Only the error code is
+      // logged — never coordinates or profile details.
+      logger.warn('Emergency location confirmed save failed, retrying plain insert', {
+        code: saveError?.code ?? 'NO_ROW_RETURNED',
+      });
+      const { error: retryError } = await supabase
+        .from('student_locations')
+        .insert([buildEmergencyLocationRow(
+          profile, coords, address, new Date().toISOString(),
+        )]);
+      if (retryError) {
+        logger.warn('Emergency location save failed', { code: retryError.code });
+        return { success: false, reason: 'SAVE_FAILED' };
+      }
+      return { success: true };
     }
 
     // Supersede earlier active shares so the admin sees one current SOS

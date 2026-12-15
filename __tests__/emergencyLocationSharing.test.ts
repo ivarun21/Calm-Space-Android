@@ -4,6 +4,7 @@ import {
   isConfirmedEmergencyLocationSave,
   chooseEmergencyPosition,
   withEmergencyTimeout,
+  buildEmergencyLocationRow,
 } from '@/lib/emergencyLocationSharing';
 
 describe('emergency location sharing safeguards', () => {
@@ -48,6 +49,21 @@ describe('emergency position choice and timeout', () => {
   it('uses last-known when the fresh fix is very inaccurate', () => {
     const poor = { coords: { latitude: 28.61, longitude: 77.2, accuracy: 5000 }, timestamp: now };
     expect(chooseEmergencyPosition(poor, lastKnown, now)).toBe(lastKnown);
+  });
+  it('builds the SOS row without shared_at, and with it only on fallback', () => {
+    const profile = { registration_number: 123, name: 'Test Student' } as never;
+    const coords = { latitude: 28.61, longitude: 77.2 };
+    const row = buildEmergencyLocationRow(profile, coords, null);
+    expect(row).toEqual({
+      student_reg: 123, student_name: 'Test Student',
+      latitude: 28.61, longitude: 77.2, address: null,
+      is_emergency: true, status: 'active',
+    });
+    expect('shared_at' in row).toBe(false);
+    const retry = buildEmergencyLocationRow(
+      profile, coords, 'Campus', '2026-12-15T07:00:00.000Z');
+    expect(retry.shared_at).toBe('2026-12-15T07:00:00.000Z');
+    expect(retry.address).toBe('Campus');
   });
   it('times out a hung GPS request', async () => {
     await expect(withEmergencyTimeout(new Promise(() => {}), 10))
