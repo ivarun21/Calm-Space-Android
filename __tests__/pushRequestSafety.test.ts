@@ -1,5 +1,6 @@
 import {
   classifyMessagePushResponse,
+  isSupportedEventPushRequest,
   isSupportedMessagePushRequest,
 } from '@/lib/pushRequestSafety';
 
@@ -56,5 +57,14 @@ describe('client message push request validation', () => {
     ]) {
       expect(classifyMessagePushResponse(response)).toBe('rejected');
     }
+  });
+
+  it('supports only announcement/booking event pushes with a row id', () => {
+    const id = '123e4567-e89b-42d3-a456-426614174000';
+    expect(isSupportedEventPushRequest({ type: 'announcement', id })).toBe(true);
+    expect(isSupportedEventPushRequest({ type: 'booking', id })).toBe(true);
+    expect(isSupportedEventPushRequest({ type: 'message', id })).toBe(false);
+    expect(isSupportedEventPushRequest({ type: 'booking', id: 'x' })).toBe(false);
+    expect(isSupportedEventPushRequest(null)).toBe(false);
   });
 });

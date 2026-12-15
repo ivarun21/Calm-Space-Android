@@ -9,6 +9,7 @@ import { usePermissions } from '@/lib/useAppPermissions';
 import {
   clearLastNotificationResponse,
   getLastNotificationResponse,
+  ensureDailyMoodReminder,
   registerForPushNotificationsAsync,
   removeNotificationListeners,
   setupNotificationListeners,
@@ -25,18 +26,20 @@ interface HomeNotificationOptions {
   userId: string | null | undefined;
   onMessageTap: (senderId: string) => void;
   onMoodTap: () => void;
+  onEventTap?: (type: 'announcement' | 'booking') => void;
 }
 
 export function useHomeNotifications({
   userId,
   onMessageTap,
   onMoodTap,
+  onEventTap,
 }: HomeNotificationOptions) {
   const { requestPermission, checkPermissionStatus } = usePermissions();
   const [isRationaleVisible, setIsRationaleVisible] = useState(false);
   const rationaleShownFor = useRef<string | null>(null);
-  const callbacksRef = useRef({ onMessageTap, onMoodTap, userId });
-  callbacksRef.current = { onMessageTap, onMoodTap, userId };
+  const callbacksRef = useRef({ onMessageTap, onMoodTap, onEventTap, userId });
+  callbacksRef.current = { onMessageTap, onMoodTap, onEventTap, userId };
 
   useEffect(() => {
     let active = true;
@@ -54,6 +57,10 @@ export function useHomeNotifications({
         | undefined;
       if (data?.type === 'mood_reminder') {
         callbacksRef.current.onMoodTap();
+        return;
+      }
+      if (data?.type === 'announcement' || data?.type === 'booking') {
+        callbacksRef.current.onEventTap?.(data.type);
         return;
       }
       const target = parseMessageNotificationTarget(data);
@@ -80,6 +87,7 @@ export function useHomeNotifications({
         }
       } else if (status === 'granted' && userId) {
         void registerForPushNotificationsAsync(userId);
+        void ensureDailyMoodReminder(userId);
       } else {
         logger.debug('Notification permission not granted');
       }
@@ -106,6 +114,7 @@ export function useHomeNotifications({
     // Register right away on grant; do not wait for the next sign-in.
     if (granted && callbacksRef.current.userId) {
       void registerForPushNotificationsAsync(callbacksRef.current.userId);
+      void ensureDailyMoodReminder(callbacksRef.current.userId);
     }
   }, [requestPermission]);
 

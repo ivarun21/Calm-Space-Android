@@ -13,6 +13,7 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { requestEventPush } from '@/lib/notificationService';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -272,6 +273,7 @@ export default function ExpertClientPage() {
                 }
               }
 
+              void requestEventPush('booking', session.id);
               Alert.alert(
                 slotConfirmed ? '✅ Success' : 'Approved with a warning',
                 slotConfirmed
@@ -331,6 +333,7 @@ export default function ExpertClientPage() {
 
               // Pending requests hold a reserved slot too: always free it.
               const slotFreed = await freeSlotForSession(session);
+              void requestEventPush('booking', session.id);
               Alert.alert(
                 slotFreed ? 'Success' : 'Rejected with a warning',
                 slotFreed

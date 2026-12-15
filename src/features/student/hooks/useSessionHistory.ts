@@ -1,3 +1,4 @@
+import { requestEventPush } from '@/lib/notificationService';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
@@ -46,6 +47,7 @@ export const useSessionHistory = (profileId: string | undefined) => {
         .eq('date', sessionData.session_date)
         .eq('start_time', normalizeSessionTime(sessionData.session_time) ?? sessionData.session_time)
         .eq('booked_by', sessionData.student_id);
+      void requestEventPush('booking', sessionId);
       await loadSessionHistory();
       return true;
     } catch (error) {

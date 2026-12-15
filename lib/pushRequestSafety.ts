@@ -39,3 +39,13 @@ export function classifyMessagePushResponse(response: unknown): PushRequestStatu
   }
   return 'rejected';
 }
+
+export type EventPushType = 'announcement' | 'booking';
+
+/** Announcement/booking push: only the row id travels; server verifies. */
+export function isSupportedEventPushRequest(data: unknown): boolean {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  const payload = data as { type?: unknown; id?: unknown };
+  return (payload.type === 'announcement' || payload.type === 'booking') &&
+    typeof payload.id === 'string' && UUID.test(payload.id);
+}

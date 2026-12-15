@@ -2,7 +2,8 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import type * as NotificationsTypes from 'expo-notifications';
 import { logger } from './logger';
-import { classifyMessagePushResponse, isSupportedMessagePushRequest } from './pushRequestSafety';
+import { classifyMessagePushResponse, isSupportedEventPushRequest, isSupportedMessagePushRequest } from './pushRequestSafety';
+import type { EventPushType } from './pushRequestSafety';
 import type { PushRequestStatus } from './pushRequestSafety';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
 
@@ -110,12 +111,20 @@ async function registerPushToken(userId: string): Promise<string | null> {
     // Keep the channel configuration consistent with our default push channel.
     // Configure notification channel for Android
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'default',
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#D8AC6E',
-      });
+      for (const [channelId, name] of [
+        ['default', 'General'],
+        ['messages', 'Messages'],
+        ['announcements', 'Announcements'],
+        ['bookings', 'Sessions'],
+        ['reminders', 'Reminders'],
+      ] as const) {
+        await Notifications.setNotificationChannelAsync(channelId, {
+          name,
+          importance: Notifications.AndroidImportance.MAX,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#7452C2',
+        });
+      }
     }
 
     // Check permissions but don't request them here
@@ -327,6 +336,62 @@ export async function sendNotificationToUserType(
 ): Promise<PushRequestStatus> {
   logger.warn('Broadcast push is unavailable until an authorized server-side flow exists');
   return 'rejected';
+}
+
+/** Announcement/booking push. Only the row id travels; the server
+ * verifies the row, the actor and resolves recipients itself. */
+export async function requestEventPush(
+  type: EventPushType,
+  id: string,
+): Promise<PushRequestStatus> {
+  if (!isSupportedEventPushRequest({ type, id })) return 'rejected';
+  try {
+    const { supabase } = require('./supabase');
+    const { data: result, error } = await supabase.functions.invoke('send-push', {
+      body: { data: { type, id } },
+    });
+    if (error) return 'rejected';
+    return classifyMessagePushResponse(result);
+  } catch {
+    return 'rejected';
+  }
+}
+
+/** Daily mood reminder (local, fires with the app closed). Scheduled
+ * once per account unless the user turned notifications off; the
+ * settings screen can change the hour afterwards. */
+export async function ensureDailyMoodReminder(userId: string): Promise<void> {
+  const Notifications = getNotificationsModule();
+  if (!Notifications || !userId) return;
+  try {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { notificationsPrefKey, reminderHourKey, reminderNotificationIdKey } =
+      require('./accountSettings');
+    if ((await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') return;
+    if (await AsyncStorage.getItem(reminderNotificationIdKey(userId))) return;
+    const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
+    if (!permission.granted) return;
+    const storedHour = Number(await AsyncStorage.getItem(reminderHourKey(userId)));
+    const hour = Number.isInteger(storedHour) && storedHour >= 0 && storedHour <= 23
+      ? storedHour : 18;
+    const id = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'Mood check-in',
+        body: 'How are you feeling right now?',
+        data: { type: 'mood_reminder' },
+        sound: true,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour,
+        minute: 0,
+        channelId: 'reminders',
+      },
+    });
+    await AsyncStorage.setItem(reminderNotificationIdKey(userId), id);
+  } catch {
+    logger.warn('Daily mood reminder could not be scheduled');
+  }
 }
 
 /**

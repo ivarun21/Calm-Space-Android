@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import type { Notification } from "@/types/Notification";
 import { audiencesForProfile, visibleAnnouncements } from "@/lib/announcements";
 import { logger } from "@/lib/logger";
+import { requestEventPush } from "@/lib/notificationService";
 import {
   isAuthenticatedNotificationOwner,
   isAuthorizedNotificationAuthor,
@@ -98,9 +99,11 @@ export const useInsertNotification = () => {
       }
       return data as Notification;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
       void queryClient.invalidateQueries({ queryKey: ["announcements"] });
+      // Push to the audience (app open or closed); server verifies.
+      if (data?.id) void requestEventPush('announcement', String(data.id));
     },
   });
 };

@@ -22,6 +22,8 @@ import { GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { Alert } from '@/lib/appAlert';
+import { useHomeNotifications } from '@/lib/useHomeNotifications';
+import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
@@ -33,6 +35,16 @@ export default function AdminHome() {
   const { session } = useAuth();
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
   const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile);
+  const { isRationaleVisible, confirmRationale, cancelRationale } =
+    useHomeNotifications({
+      userId: hasAdminAccess ? session?.user.id : null,
+      onMessageTap: (senderId) => router.push({
+        pathname: '/admin/message',
+        params: { participantId: senderId },
+      } as never),
+      onMoodTap: () => {},
+      onEventTap: () => setActiveTab('logs'),
+    });
   const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
@@ -270,6 +282,15 @@ export default function AdminHome() {
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
         ]}
+      />
+      <PermissionRationaleModal
+        isVisible={isRationaleVisible}
+        onConfirm={() => { void confirmRationale(); }}
+        onCancel={cancelRationale}
+        title="Notifications"
+        description="Calm Space sends notifications for messages, announcements and sessions. You can turn them off anytime in your phone settings."
+        iconName="notifications"
+        buttonText="Enable"
       />
       </KeyboardAvoidingView>
 

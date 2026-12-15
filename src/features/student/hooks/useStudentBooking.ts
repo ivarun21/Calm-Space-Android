@@ -5,6 +5,7 @@ import { Profile } from '@/types/Profile';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { mapApiError } from '@/lib/errorHandler';
 import { filterBookableSlots, normalizeSessionTime } from '@/lib/bookingSlots';
+import { requestEventPush } from '@/lib/notificationService';
 
 export const useStudentBooking = (profile: Profile | null | undefined) => {
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -105,7 +106,9 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
         type: params.type,
         idempotencyKey,
       };
-      const { error } = await supabase.functions.invoke('book-session', { body: payload });
+      const { data: edgeResult, error } = await supabase.functions.invoke('book-session', { body: payload });
+      let bookingId: string | null =
+        typeof edgeResult?.id === 'string' ? edgeResult.id : null;
 
       if (error) {
         const mapped = mapApiError(error);
@@ -120,7 +123,7 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
           /failed to send|fetch/i.test(mapped.message);
         if (!serviceMissing) throw new Error(mapped.userMessage);
         logger.warn('book-session edge function unavailable, using RPC fallback', mapped.code);
-        const { error: rpcError } = await supabase.rpc('book_session_as_student', {
+        const { data: rpcResult, error: rpcError } = await supabase.rpc('book_session_as_student', {
           p_expert_id: payload.expertId,
           p_slot_id: payload.slotId,
           p_expert_registration_number: payload.expertRegistrationNumber,
@@ -132,9 +135,11 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
           p_idempotency_key: payload.idempotencyKey,
         });
         if (rpcError) throw new Error(mapApiError(rpcError).userMessage);
+        if (typeof rpcResult?.id === 'string') bookingId = rpcResult.id;
       }
 
       bookingKeys.current.delete(bookingKey);
+      if (bookingId) void requestEventPush('booking', bookingId);
       return true;
     } catch (error) {
       logger.error('Error booking session', error);
