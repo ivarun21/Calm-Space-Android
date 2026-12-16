@@ -133,7 +133,7 @@ export default function StudentHome() {
         )}
 
         {activeTab === 'mood' && (
-          <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}>
+          <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingBottom: GLASS_TAB_BAR_SPACE }}>
             <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
           </ScrollView>
         )}

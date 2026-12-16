@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Colors } from "@/constants/Colors";
+import { Colors, Radius } from "@/constants/Colors";
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useAuth } from "@/providers/AuthProvider";
@@ -39,6 +39,8 @@ const PeerScreen = () => {
                     style={styles.button}
                     onPress={handleSchedule}
                     activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Schedule"
                 >
                     <View style={styles.iconContainer}>
                         <Image 
@@ -57,6 +59,8 @@ const PeerScreen = () => {
                     style={styles.button}
                     onPress={handleMyClients}
                     activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel="My Clients"
                 >
                     <View style={styles.iconContainer}>
                         <Image 
@@ -85,75 +89,86 @@ const PeerScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        width: '100%',
+        maxWidth: 560,
+        alignSelf: 'center',
         backgroundColor: Colors.background,
-        paddingHorizontal: 20,
+        paddingHorizontal: 4,
         paddingTop: 20,
         paddingBottom: GLASS_TAB_BAR_SPACE,
     },
     header: {
-        marginBottom: 30,
+        marginBottom: 18,
         alignItems: 'center',
     },
     welcomeText: {
         textAlign: 'center',
-        fontSize: 24,
+        fontSize: 22,
         fontWeight: 'bold',
         color: Colors.text,
-        marginBottom: 5,
+        marginBottom: 4,
     },
     subText: {
-        fontSize: 16,
+        fontSize: 14,
         color: Colors.textSecondary,
     },
+    // Two small cards side by side, same look as the home buttons.
     buttonContainer: {
-        flex: 1,
+        flexDirection: 'row',
         justifyContent: 'center',
-        gap: 20,
+        gap: 12,
     },
     button: {
-        backgroundColor: Colors.white,
-        borderRadius: 20,
-        padding: 25,
+        flex: 1,
+        maxWidth: 170,
+        minHeight: 132,
+        backgroundColor: 'rgba(255,255,255,0.94)',
+        borderRadius: Radius.lg,
+        paddingVertical: 14,
+        paddingHorizontal: 10,
         alignItems: 'center',
+        justifyContent: 'center',
         shadowColor: Colors.shadow,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        elevation: 5,
-        borderWidth: 2,
-        borderColor: Colors.primary,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.22,
+        shadowRadius: 12,
+        elevation: 4,
+        borderWidth: 1,
+        borderColor: Colors.accentLight,
     },
     iconContainer: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: Colors.backgroundLight,
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: Colors.accentLight,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 15,
+        marginBottom: 8,
     },
     icon: {
-        width: 50,
-        height: 50,
+        width: 46,
+        height: 46,
         resizeMode: 'contain',
     },
     buttonTitle: {
-        fontSize: 22,
-        fontWeight: 'bold',
-        color: Colors.primary,
-        marginBottom: 8,
+        fontSize: 15,
+        fontWeight: '700',
+        color: Colors.text,
+        marginBottom: 4,
+        textAlign: 'center',
     },
     buttonDescription: {
-        fontSize: 14,
+        fontSize: 12,
         color: Colors.textSecondary,
         textAlign: 'center',
-        lineHeight: 20,
+        lineHeight: 16,
     },
     infoSection: {
         backgroundColor: Colors.accentLight,
-        borderRadius: 15,
-        padding: 15,
-        marginBottom: 20,
+        borderRadius: Radius.md,
+        padding: 14,
+        marginTop: 16,
+        marginBottom: 16,
     },
     infoText: {
         fontSize: 13,

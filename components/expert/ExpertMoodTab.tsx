@@ -17,7 +17,7 @@ export const ExpertMoodTab = ({
   return (
     <ScrollView
       style={{ flex: 1, width: '100%' }}
-      contentContainerStyle={{ flexGrow: 1, paddingBottom: GLASS_TAB_BAR_SPACE }}
+      contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}
       keyboardShouldPersistTaps="handled"
     >
       <MoodCalendar

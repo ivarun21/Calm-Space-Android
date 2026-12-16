@@ -86,7 +86,7 @@ export const MoodCalendar = ({
   };
 
   return (
-    <View style={{ alignItems: 'center', backgroundColor: Colors.backgroundLight, borderRadius: 20, margin: 10, paddingVertical: 20, paddingHorizontal: 8, borderWidth: 1, borderColor: Colors.border, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+    <View style={{ alignItems: 'center', backgroundColor: Colors.backgroundLight, borderRadius: 20, paddingVertical: 20, paddingHorizontal: 8, borderWidth: 1, borderColor: Colors.border, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
       <Text style={{ color: Colors.text, fontSize: 32, fontWeight: 'bold', marginBottom: 10, maxWidth: '100%' }} numberOfLines={1} adjustsFontSizeToFit>Mood Calendar</Text>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 15, width: '100%', justifyContent: 'center' }}>
