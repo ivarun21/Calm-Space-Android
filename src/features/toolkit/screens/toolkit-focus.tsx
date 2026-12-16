@@ -12,6 +12,7 @@ const stripControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/
 import { canAddScannerAnswer, hasAnyText, remainingMs, remainingSeconds } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
@@ -19,6 +20,9 @@ const MODAL_TOP_MARGIN = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ToolkitFocus() {
   const router = useRouter();
+  // Word Builder grid ke liye focus-scroll; Scanner card sirf inset se
+  // keyboard ke upar uthta hai (uska input scroll mein nahi hai).
+  const wordBuilderScroll = useKeyboardSafeScroll();
 
   // A-Z Word Builder State
   const [showWordBuilder, setShowWordBuilder] = useState(false);
@@ -303,7 +307,7 @@ export default function ToolkitFocus() {
 
       {/* A-Z Word Builder Modal */}
       <Modal visible={showWordBuilder} animationType="slide" transparent={true} onRequestClose={() => { setShowWordBuilder(false); resetStates(); }}>
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', paddingBottom: wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{ flex: 1, backgroundColor: '#fff', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <View style={{ backgroundColor: '#A589E8', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
               <TouchableOpacity onPress={() => { setShowWordBuilder(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close A-Z Word Builder">
@@ -351,7 +355,7 @@ export default function ToolkitFocus() {
             </Text>
 
             {/* Alphabet Grid */}
-            <ScrollView style={{ flex: 1, paddingHorizontal: 15 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
+            <ScrollView ref={wordBuilderScroll.scrollRef} onScroll={wordBuilderScroll.onScroll} scrollEventThrottle={16} style={{ flex: 1, paddingHorizontal: 15 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
                 {alphabet.map((letter) => (
                   <View key={letter} style={{ width: '48%', marginBottom: 10 }}>
@@ -381,6 +385,7 @@ export default function ToolkitFocus() {
                           fontWeight: 'bold'
                         }}
                         maxLength={INPUT_LIMITS.toolkitWord}
+                        onFocus={wordBuilderScroll.scrollFocusedIntoView}
                         accessibilityLabel={`Word for letter ${letter}`}
                         returnKeyType="next"
                       />
@@ -413,8 +418,8 @@ export default function ToolkitFocus() {
 
       {/* Name All Scanner Modal */}
       <Modal visible={showScanner} animationType="slide" transparent={true} onRequestClose={() => { setShowScanner(false); resetStates(); }}>
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '100%' }}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'center', alignItems: 'center', paddingTop: 20, paddingBottom: 20 + wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '92%', flexShrink: 1 }}>
             <TouchableOpacity onPress={() => { setShowScanner(false); resetStates(); }} style={{ alignSelf: 'flex-end', marginBottom: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Name All Things">
               <Text style={{ color: '#A589E8', fontSize: 18, fontWeight: 'bold' }}>✕</Text>
             </TouchableOpacity>

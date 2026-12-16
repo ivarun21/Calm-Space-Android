@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { Conversation, ReceivedMessage } from '@/types/Message';
+import { ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
@@ -13,7 +13,6 @@ import { seedChatCacheFromInbox } from '@/lib/chatMessageCache';
 import { logger } from '@/lib/logger';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
-import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { isUnreadIncomingMessage, normalizeSenderType } from '@/lib/chatConversationSafety';
 import {
   chatClearPrefix,
@@ -56,7 +55,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const [loadError, setLoadError] = useState(false);
   // Pehla load pura hone tak "No Conversations" nahi: skeleton.
   const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
-  const { blockedIds } = useBlockedUsers(signedInUserId);
 
   // A screen may stay mounted through account switching.
   useEffect(() => {
@@ -73,11 +71,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     useCallback(() => {
       if (!profile?.id) return;
 
-      void loadConversations();
       void loadSentMessages();
 
       const refreshInterval = setInterval(() => {
-        void loadConversations();
         void loadSentMessages();
       }, RefreshConfig.MESSAGES_REFRESH_INTERVAL);
 
@@ -112,7 +108,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     // or(...) filter never matches. Subscribe to each direction separately.
     const onInsert = () => {
       loadSentMessages();
-      loadConversations();
     };
     const onUpdate = () => {
       loadSentMessages();
@@ -147,23 +142,24 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
   // Filter messages based on search text
   useEffect(() => {
-    // Blocked users' conversations stay hidden from the inbox.
-    const visible = sentMessages.filter(message => !blockedIds.has(message.sender_id));
+    // Block ke baad bhi purani conversations dikhti rehti hain —
+    // kisi panel mein message hide nahi hota, admin ko to bilkul nahi.
     const term = searchText.trim().toLowerCase();
     if (term === '') {
-      setFilteredMessages(visible);
+      setFilteredMessages(sentMessages);
     } else {
-      const filteredMsgs = visible.filter(message =>
+      const filteredMsgs = sentMessages.filter(message =>
         // Legacy rows can carry a null sender_name/message; searching
-        // must not crash the inbox on one.
+        // must not crash the inbox on one. Nickname se bhi dhoondho.
         (message.sender_name ?? '').toLowerCase().includes(term) ||
+        (aliases[message.sender_id] ?? '').toLowerCase().includes(term) ||
         (message.message ?? '').toLowerCase().includes(term)
       );
       setFilteredMessages(filteredMsgs);
     }
     // Selection is intentionally kept across polls and filtering; it is
     // cleared only by the user's own actions (toggle/delete).
-  }, [searchText, sentMessages, blockedIds]);
+  }, [searchText, sentMessages, aliases]);
 
 
   // Local-hide cutoffs (delete-chat / clear-chat) for this account.
@@ -273,9 +269,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         seedChatCacheFromInbox(profile.id, visibleMessages);
         setLoadError(false);
         setSettledAccountId(profile.id);
-        const transformedMessages = Array.from(conversationMap.values());
+        const transformedMessages = Array.from(conversationMap.values())
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
         setSentMessages(transformedMessages);
-        setFilteredMessages(transformedMessages);
+        void loadAliases(Array.from(participantIds));
       }
     } catch (error) {
       logger.error('Error loading messages:', error);
@@ -423,120 +420,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     }
   };
 
-  const loadConversations = async () => {
-    try {
-      if (!profile || profile.id !== activeAccountRef.current) return;
-
-      // Fetch all messages where student is either sender or receiver
-      const { data: messages, error } = await supabase
-        .from('messages')
-        .select('*')
-        .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        logger.error('Error fetching conversations:', error);
-        return;
-      }
-
-      if (messages) {
-        const cutoffs = await loadClearCutoffs(profile.id);
-        if (profile.id !== activeAccountRef.current) return;
-        const visibleMessages = messages.filter(msg => {
-          const participantId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
-          return isMessageVisibleAfterClear(msg, cutoffs.get(participantId) ?? null);
-        });
-        // Group messages by participant to create conversations
-        const conversationMap = new Map<string, Conversation>();
-        const participantIds = new Set<string>();
-
-        // Collect all unique participant IDs
-        visibleMessages.forEach(msg => {
-          const participantId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
-          participantIds.add(participantId);
-        });
-
-        // Fetch profiles for all participants
-        const { data: profilesData, error: profilesError } =
-          await fetchPublicProfilesByIds(Array.from(participantIds));
-
-        if (profilesError) {
-          logger.error('Error fetching participant profiles:', profilesError);
-        }
-
-        // Create a map of participant IDs to their profiles
-        const profilesMap = new Map<string, any>();
-        if (profilesData) {
-          profilesData.forEach(p => {
-            profilesMap.set(p.id, p);
-          });
-        }
-
-        visibleMessages.forEach(msg => {
-          const participantId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
-          const participantProfile = profilesMap.get(participantId);
-          const participantName = participantProfile?.name ||
-            (msg.sender_id === participantId ? msg.sender_name : null) || 'Unknown User';
-          const participantType = normalizeSenderType(
-            participantProfile?.type ||
-            (msg.sender_id === participantId ? msg.sender_type : 'student'));
-
-          if (!conversationMap.has(participantId)) {
-            conversationMap.set(participantId, {
-              id: `conversation_${participantId}_${profile.id}`,
-              participantId: participantId,
-              participantName: participantName,
-              participantType: participantType,
-              lastMessage: msg.message,
-              timestamp: msg.created_at,
-              unreadCount: 0, // Will be calculated below
-              profilePic: resolveProfilePictureIndex(participantProfile?.profile_picture_index, profilePics.length),
-              // Online = saamne wale ka message pichhle 5 minute mein aaya.
-              isOnline: msg.sender_id === participantId &&
-                Date.now() - Date.parse(msg.created_at) <= 5 * 60 * 1000
-            });
-          } else {
-            // Update with more recent message if this is newer
-            const existing = conversationMap.get(participantId)!;
-            if (new Date(msg.created_at) > new Date(existing.timestamp)) {
-              existing.lastMessage = msg.message;
-              existing.timestamp = msg.created_at;
-            }
-            if (msg.sender_id === participantId &&
-                Date.now() - Date.parse(msg.created_at) <= 5 * 60 * 1000) {
-              existing.isOnline = true;
-            }
-          }
-        });
-
-        // Calculate unread count for each conversation
-        for (const conversation of conversationMap.values()) {
-          const unreadMessages = visibleMessages.filter(msg =>
-            msg.sender_id === conversation.participantId &&
-            msg.receiver_id === profile.id &&
-            !msg.is_read
-          );
-          conversation.unreadCount = unreadMessages.length;
-        }
-
-        const allConversations = Array.from(conversationMap.values());
-
-        // Sort by most recent message
-        allConversations.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-
-        if (profile.id !== activeAccountRef.current) return;
-
-        // Load aliases for all participants
-        const participantIdsList = allConversations.map(conv => conv.participantId);
-        loadAliases(participantIdsList);
-      }
-    } catch (error) {
-      // Keep the conversations already on screen on a failed poll.
-      logger.error('Error loading conversations:', error);
-    }
-  };
-
-
   const formatTimestamp = (timestamp: string) => {
     const messageDate = new Date(timestamp);
     const now = new Date();
@@ -610,10 +493,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([
-        loadConversations(),
-        loadSentMessages()
-      ]);
+      await loadSentMessages();
     } catch (error) {
       logger.error('Error refreshing messages:', error);
     } finally {
@@ -642,7 +522,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         }}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={`Chat with ${item.sender_name}`}
+        accessibilityLabel={`Chat with ${aliases[item.sender_id] || item.sender_name}`}
       >
         {isSelectMode && (
           <View style={styles.selectionCheckbox}>
@@ -660,7 +540,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
         <View style={styles.messageHeader}>
           <View style={styles.profileContainer}>
-            <ChatAvatar name={item.sender_name} pictureIndex={item.profilePic} size={50} />
+            <ChatAvatar name={aliases[item.sender_id] || item.sender_name} pictureIndex={item.profilePic} size={50} />
             <View style={styles.senderTypeIndicator}>
               <Text style={styles.senderTypeIcon}>{getSenderTypeIcon(item.sender_type)}</Text>
             </View>
@@ -669,7 +549,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           <View style={styles.messageContent}>
             <View style={styles.messageTop}>
               <Text style={styles.senderName} numberOfLines={1}>
-                {item.sender_name}
+                {aliases[item.sender_id] || item.sender_name}
               </Text>
               <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
             </View>
@@ -740,7 +620,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       <PeopleSearchSection
         query={searchText}
         currentUserId={signedInUserId}
-        blockedIds={blockedIds}
         onSelect={handleChatWithPerson}
       />
 

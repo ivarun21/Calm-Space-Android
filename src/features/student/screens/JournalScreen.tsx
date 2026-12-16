@@ -286,9 +286,8 @@ export default function Journal() {
       if (activeUserRef.current !== userId) return;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);
-      setTimeout(() => {
-        if (activeUserRef.current === userId) setGratitudeModal(false);
-      }, 1200);
+      // Stay open: the saved entry appears in the history list below
+      // (and on the journal screen) instead of vanishing on a timer.
     } catch {
       Alert.alert('Save failed', 'Your gratitude entry could not be saved. Please try again.');
     } finally {
@@ -590,6 +589,25 @@ Goals for tomorrow..."
           textBreakStrategy="balanced"
           maxLength={INPUT_LIMITS.journalEntry}
         />
+        {gratitudeEntries.length > 0 && (
+          <View style={{ marginTop: 24, marginBottom: 8, backgroundColor: colors.secondary, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: colors.border }}>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 18, marginBottom: 12, textAlign: 'center' }}>
+              💛 Saved Gratitude Entries
+            </Text>
+            {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry) => (
+              <View key={entry.id || entry.date} style={{ marginBottom: 14, backgroundColor: isDarkMode ? '#EFE6FA' : '#FBF8FE', borderRadius: 15, padding: 15, borderLeftWidth: 5, borderLeftColor: '#7452C2', elevation: 2 }}>
+                <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15, marginBottom: 6 }}>
+                  📅 {entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}
+                </Text>
+                {entry.items.map((item, i) => (
+                  <Text key={i} style={{ color: colors.text, fontSize: 14, marginBottom: 3, lineHeight: 20, opacity: 0.9 }}>
+                    • {item}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
 
       {/* Bottom Action Bar */}
@@ -650,16 +668,18 @@ Goals for tomorrow..."
 
       {/* Background Customization Modal */}
       <Modal visible={backgroundModal} transparent animationType="slide" onRequestClose={() => setBackgroundModal(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View style={{
             backgroundColor: colors.primary,
             borderRadius: 25,
-            padding: 30,
-            width: '90%',
+            padding: 24,
+            width: '100%',
             maxWidth: 400,
+            maxHeight: '88%',
             borderWidth: 2,
             borderColor: colors.border,
           }}>
+            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={{ color: colors.text, fontSize: 24, fontWeight: '700', marginBottom: 20, textAlign: 'center' }}>
               Customize Background
             </Text>
@@ -669,22 +689,27 @@ Goals for tomorrow..."
               <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 10 }}>
                 Theme Mode
               </Text>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
                 <TouchableOpacity
                   onPress={() => { void setDarkMode(false); }}
                   accessibilityRole="button"
                   accessibilityLabel="Soft lavender theme"
                   accessibilityState={{ selected: !isDarkMode }}
                   style={{
+                    flex: 1,
+                    minWidth: 0,
+                    minHeight: 52,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     backgroundColor: !isDarkMode ? '#FBEFC4' : colors.secondary,
                     paddingVertical: 12,
-                    paddingHorizontal: 20,
+                    paddingHorizontal: 8,
                     borderRadius: 15,
                     borderWidth: 2,
                     borderColor: !isDarkMode ? '#FBEFC4' : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600' }}>☀️ Soft Lavender</Text>
+                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>☀️ Soft Lavender</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -693,15 +718,20 @@ Goals for tomorrow..."
                   accessibilityLabel="Deep lavender theme"
                   accessibilityState={{ selected: isDarkMode }}
                   style={{
+                    flex: 1,
+                    minWidth: 0,
+                    minHeight: 52,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     backgroundColor: isDarkMode ? '#C3A6E8' : colors.secondary,
                     paddingVertical: 12,
-                    paddingHorizontal: 20,
+                    paddingHorizontal: 8,
                     borderRadius: 15,
                     borderWidth: 2,
                     borderColor: isDarkMode ? '#7452C2' : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600' }}>💜 Deep Lavender</Text>
+                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>💜 Deep Lavender</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -723,7 +753,7 @@ Goals for tomorrow..."
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: colors.text, fontWeight: '600' }}>
+                <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>
                   📁 Choose Background ({backgroundImage || 'Default'})
                 </Text>
               </TouchableOpacity>
@@ -744,6 +774,7 @@ Goals for tomorrow..."
             >
               <Text style={{ color: '#7452C2', fontWeight: '600', fontSize: 16 }}>Done</Text>
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -776,7 +807,7 @@ Goals for tomorrow..."
               <TextInput
                 key={idx}
                 value={val}
-                onChangeText={t => setGratitudeInputs(inputs => inputs.map((v, i) => i === idx ? stripControlChars(t) : v))}
+                onChangeText={t => { setGratitudeSaved(false); setGratitudeInputs(inputs => inputs.map((v, i) => i === idx ? stripControlChars(t) : v)); }}
                 placeholder={`I'm grateful for #${idx + 1}...`}
                 placeholderTextColor={isDarkMode ? '#8B7BB5' : '#8B7BB5'}
                 multiline
@@ -841,9 +872,9 @@ Goals for tomorrow..."
                 borderColor: colors.border,
               }}>
                 <Text style={{ color: colors.text, fontWeight: '700', fontSize: 18, marginBottom: 12, textAlign: 'center' }}>
-                  Previous Entries
+                  Saved Entries
                 </Text>
-                {gratitudeEntries.slice(0, 7).map((entry, idx) => (
+                {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry, idx) => (
                   <View key={idx} style={{
                     marginBottom: 14,
                     backgroundColor: isDarkMode ? '#EFE6FA' : '#FBF8FE',

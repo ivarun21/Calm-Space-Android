@@ -63,7 +63,7 @@ export function promptBlock(
 ): void {
   Alert.alert(
     'Block user',
-    `Block ${displayName}? You will no longer see their posts, comments or messages. You can unblock them later from the same menu.`,
+    `Block ${displayName}? Their old messages will stay visible, but you will not be able to send them new messages until you unblock them from the same menu.`,
     [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Block', style: 'destructive', onPress: onConfirm },

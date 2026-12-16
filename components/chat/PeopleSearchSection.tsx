@@ -19,13 +19,13 @@ export function peopleRoleLabel(type: string | null | undefined): string {
 interface Props {
   query: string;
   currentUserId: string | null;
-  blockedIds: ReadonlySet<string>;
   onSelect: (person: PeopleSearchProfile) => void;
 }
 
 // People search for every panel: name or registration lookup, showing
-// only name, role and photo. Self and blocked accounts never appear.
-export function PeopleSearchSection({ query, currentUserId, blockedIds, onSelect }: Props) {
+// only name, role and photo. Blocked accounts bhi dikhte hain —
+// block se message/person hide nahi hota, admin ko sab dikhna chahiye.
+export function PeopleSearchSection({ query, currentUserId, onSelect }: Props) {
   const term = query.trim();
   const [people, setPeople] = useState<PeopleSearchProfile[]>([]);
   const [state, setState] = useState<'idle' | 'loading' | 'error' | 'done'>('idle');
@@ -47,7 +47,7 @@ export function PeopleSearchSection({ query, currentUserId, blockedIds, onSelect
           setState('error');
           return;
         }
-        setPeople(data.filter((person) => person.id !== currentUserId && !blockedIds.has(person.id)));
+        setPeople(data.filter((person) => person.id !== currentUserId));
         setState('done');
       }).catch(() => {
         if (requestRef.current !== request) return;
@@ -56,7 +56,7 @@ export function PeopleSearchSection({ query, currentUserId, blockedIds, onSelect
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [term, currentUserId, blockedIds]);
+  }, [term, currentUserId]);
 
   if (term.length < 2) return null;
 

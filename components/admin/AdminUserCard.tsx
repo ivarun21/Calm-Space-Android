@@ -7,12 +7,14 @@ interface AdminUserCardProps {
   onChangeTypePress: (user: AdminUser) => void;
   onRemoveAuthenticatorPress?: (user: AdminUser) => void;
   removingAuthenticator?: boolean;
+  /** Sirf tabhi button dikhe jab is user ne authenticator setup kiya ho. */
+  hasAuthenticator?: boolean;
   blocked?: boolean;
   onToggleBlockPress?: (user: AdminUser) => void;
 }
 
 export const AdminUserCard: React.FC<AdminUserCardProps> = ({
-  user, onChangeTypePress, onRemoveAuthenticatorPress, removingAuthenticator, blocked, onToggleBlockPress,
+  user, onChangeTypePress, onRemoveAuthenticatorPress, removingAuthenticator, hasAuthenticator, blocked, onToggleBlockPress,
 }) => {
   const getTypeColor = (type: string) => {
     switch (type) {
@@ -99,7 +101,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           </TouchableOpacity>
         )}
 
-        {onRemoveAuthenticatorPress && user.type !== 'ADMIN' && (
+        {onRemoveAuthenticatorPress && hasAuthenticator && user.type !== 'ADMIN' && (
           <TouchableOpacity
             style={[styles.removeAuthenticatorButton, removingAuthenticator && { opacity: 0.6 }]}
             onPress={() => onRemoveAuthenticatorPress(user)}

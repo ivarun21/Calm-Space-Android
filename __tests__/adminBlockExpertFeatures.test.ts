@@ -17,11 +17,13 @@ describe('admin block user', () => {
     expect(read('src/features/admin/screens/AdminSettingsScreen.tsx')).toContain('onToggleBlock');
   });
 
-  it('existing user_blocks system reuse hota hai, blocked post chhupte hain', () => {
+  it('admin block = login band, admin se kuch nahi chhupta', () => {
     const hook = read('lib/useAdminBlockToggle.ts');
-    expect(hook).toContain('useBlockedUsers');
+    expect(hook).toContain('setAdminBlock');
+    expect(hook).toContain('will be signed out');
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
-    expect(home).toContain('filterBlockedContent(posts, blockedIds');
+    expect(home).not.toContain('filterBlockedContent');
+    expect(home).toContain('data={posts}');
     expect(home).toContain('toggleBlock(u.id, u.name)');
   });
 

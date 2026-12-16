@@ -148,7 +148,7 @@ describe('auth/settings screens wire the validators in', () => {
       'src/features/student/screens/StudentChangePasswordScreen.tsx',
     ]) {
       const src = read(rel);
-      const inputs = (src.match(/<TextInput/g) ?? []).length;
+      const inputs = (src.match(/<TextInput(?=\n|\s+[a-zA-Z])/g) ?? []).length;
       const caps = (src.match(/maxLength=/g) ?? []).length;
       expect(caps).toBeGreaterThanOrEqual(inputs);
     }

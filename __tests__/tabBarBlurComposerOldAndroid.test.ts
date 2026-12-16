@@ -51,10 +51,14 @@ describe('glass tab bar blur overlay', () => {
 
 describe('chat composer touches the bottom', () => {
   it('padding follows the bottom inset, and shrinks with the keyboard open', () => {
-    expect(composerBottomPadding(0, false)).toBe(10);
+    // 16 Dec baad wala fix: composer thoda upar (14) taaki har phone
+    // par poora dikhe; keyboard khula ho to safe-area ka hissa (cap
+    // 20) bhi rehta hai, poora 3-button-nav inset nahi.
+    expect(composerBottomPadding(0, false)).toBe(14);
     expect(composerBottomPadding(24, false)).toBe(24);
-    expect(composerBottomPadding(24, true)).toBe(10);
-    expect(composerBottomPadding(0, true)).toBe(10);
+    expect(composerBottomPadding(24, true)).toBe(20);
+    expect(composerBottomPadding(16, true)).toBe(16);
+    expect(composerBottomPadding(0, true)).toBe(14);
   });
 
   it('student/admin and expert composers use it, with no strip under the input', () => {

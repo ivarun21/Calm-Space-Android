@@ -2,7 +2,7 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { validateChatMessage, validateText } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
@@ -26,6 +26,7 @@ import { logger } from '@/lib/logger';
 import { fetchPublicProfileByRegistration, fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
+import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
@@ -115,6 +116,11 @@ export default function Chat() {
   activeAccountRef.current = signedInUserId;
   const { data: profile } = useProfile(signedInUserId);
   const { blockedIds, block, unblock } = useBlockedUsers(signedInUserId);
+  // Admin yahan se block kare to wo admin-block hai (logout + login
+  // band), personal block nahi. Baaki panels mein personal hi hai.
+  const isAdminViewer = String(profile?.type ?? '').toUpperCase() === 'ADMIN';
+  const { toggleBlock: toggleAdminBlock } = useAdminBlockToggle(
+    isAdminViewer ? signedInUserId : null);
 
   // State to store the resolved participant UUID (in case participantId is a registration number)
   const [resolvedContact, setResolvedContact] = useState<{ request: string; id: string } | null>(null);
@@ -231,9 +237,9 @@ export default function Chat() {
   const visibleChatMessages = chatKey && displayedChatKey === chatKey &&
     clearCutoffRef.current?.key === chatKey
     ? chatMessages.filter(message =>
-        isMessageVisibleAfterClear(message, clearCutoffRef.current?.cutoff ?? null) &&
-        // Blocked contact's messages stay hidden; own messages remain.
-        !(isContactBlocked && message.sender_id === resolvedParticipantId)) : [];
+        // Block ke baad bhi purane messages dikhte rehte hain,
+        // kisi panel mein hide nahi hote.
+        isMessageVisibleAfterClear(message, clearCutoffRef.current?.cutoff ?? null)) : [];
   const [newMessage, setNewMessage] = useState('');
   const composerPaddingBottom = useComposerBottomPadding();
   const keyboardInset = useKeyboardComposerInset();
@@ -401,13 +407,12 @@ export default function Chat() {
 
   // Swipe/long-press: usi message ka quote laga kar jawab taiyaar.
   const startReply = useCallback((message: ChatMessage) => {
-    if (isContactBlocked) return;
     const target = toReplyTarget(
       message, signedInUserId, profile?.name,
       visibleAlias || participantName,
     );
     if (target) setReplyTarget(target);
-  }, [isContactBlocked, signedInUserId, profile?.name, visibleAlias, participantName]);
+  }, [signedInUserId, profile?.name, visibleAlias, participantName]);
 
   // Header/message DP: participant ki saved photo, apni saved photo.
   const participantPictureIndex = participantPicture?.key === chatKey
@@ -634,8 +639,8 @@ export default function Chat() {
             }, 50);
           }
 
-          // Incoming while this chat is open: no local notification (the
-          // message is already on screen; blocked senders stay hidden).
+          // Incoming while this chat is open: no local notification
+          // (the message is already on screen).
           if (newMessage.sender_id === resolvedParticipantId) {
             setParticipantOnline(true);
             setParticipantLastSeen(null);
@@ -923,17 +928,17 @@ export default function Chat() {
           style={styles.headerCenter}
           onPress={() => setBioSheetOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`View profile of ${visibleAlias || participantName || 'Chat'}`}
+          accessibilityLabel={`View profile of ${visibleAlias || participantName || participantPublic?.name || 'Chat'}`}
           activeOpacity={0.7}
         >
           <ChatAvatar
-            name={visibleAlias || participantName || 'Chat'}
+            name={visibleAlias || participantName || participantPublic?.name || 'Chat'}
             pictureIndex={participantPictureIndex}
             size={36}
             style={styles.headerProfileImage}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName || 'Chat'}</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName || participantPublic?.name || 'Chat'}</Text>
             {!!participantBio && (
               <Text style={styles.headerBio} numberOfLines={1}>{participantBio}</Text>
             )}
@@ -1022,8 +1027,8 @@ export default function Chat() {
       {isContactBlocked && (
         <View style={{ paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center' }}>
           <Text style={{ color: '#666', fontSize: 14, textAlign: 'center' }}>
-            You blocked this user. Their messages are hidden and you cannot send messages.
-            Unblock from the chat options menu.
+            You blocked this user. Their old messages stay visible, and you cannot
+            send new messages until you unblock them from the chat options menu.
           </Text>
         </View>
       )}
@@ -1073,6 +1078,7 @@ export default function Chat() {
           delayPressIn={0}
         >
           <View style={styles.modalContent}>
+            <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
             <TouchableOpacity
               style={styles.modalOption}
               onPress={handleChangeNamePress}
@@ -1110,7 +1116,11 @@ export default function Chat() {
               onPress={() => {
                 setShowOptionsModal(false);
                 if (!resolvedParticipantId) return;
-                if (isContactBlocked) {
+                if (isAdminViewer) {
+                  toggleAdminBlock(
+                    resolvedParticipantId,
+                    participantName || participantPublic?.name || 'this user');
+                } else if (isContactBlocked) {
                   void unblock(resolvedParticipantId);
                 } else {
                   promptBlock(participantName || 'this user', () => {
@@ -1131,6 +1141,7 @@ export default function Chat() {
             >
               <Text style={styles.modalOptionText}>Cancel</Text>
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </TouchableOpacity>
       </Modal>
@@ -1144,7 +1155,8 @@ export default function Chat() {
         hardwareAccelerated={true}
       >
         <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.modalContent, { padding: 16, width: '85%', maxWidth: 400 }]}>
+          <View style={[styles.modalContent, { padding: 16, width: '85%', maxWidth: 400, maxHeight: '88%' }]}>
+            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={[styles.modalOptionText, { fontWeight: '700', marginBottom: 8 }]}>Change Display Name</Text>
             <TextInput
               value={tempAlias}
@@ -1182,6 +1194,7 @@ export default function Chat() {
                 <Text style={styles.modalOptionText}>Save</Text>
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -1370,7 +1383,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 8,
     minWidth: 160,
-    maxWidth: '90%',
+    width: '85%',
+    maxWidth: 400,
+    maxHeight: '88%',
   },
   modalOption: {
     minHeight: 44,

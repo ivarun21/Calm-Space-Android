@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { countCompletedMoodSlots } from '@/lib/moodSafety';
 import { getTodayKey } from '@/hooks/useMoodTracking';
@@ -143,14 +143,16 @@ export const MoodCalendar = ({
       <Modal visible={!!changeTarget} transparent animationType="fade" onRequestClose={() => setChangeTarget(null)}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay, padding: 20 }}>
           <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Close change mood" />
-          <View style={{ backgroundColor: Colors.white, borderRadius: 25, padding: 18, width: '100%', maxWidth: 360, borderWidth: 2, borderColor: Colors.accent }}>
+          <View style={{ backgroundColor: Colors.white, borderRadius: 25, padding: 18, width: '100%', maxWidth: 360, maxHeight: '88%', borderWidth: 2, borderColor: Colors.accent }}>
             <Text style={{ fontSize: 20, fontWeight: 'bold', color: Colors.text, textAlign: 'center', marginBottom: 4 }}>Change mood</Text>
             <Text style={{ fontSize: 13, color: Colors.textSecondary, textAlign: 'center', marginBottom: 14 }}>Pick the corrected mood.</Text>
+            <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
             <MoodGrid onSelect={(mood) => {
               const target = changeTarget;
               setChangeTarget(null);
               if (target && onUpdateEntry) void onUpdateEntry(target.id, mood.emoji, target.notes ?? '');
             }} />
+            </ScrollView>
             <TouchableOpacity onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Cancel" style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}>
               <Text style={{ color: Colors.primary, fontWeight: 'bold', textAlign: 'center' }}>Cancel</Text>
             </TouchableOpacity>

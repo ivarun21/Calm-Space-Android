@@ -153,8 +153,9 @@ export default function ToolkitMovement() {
       {/* Shake It Out Modal */}
       <Modal visible={showShakeOut} animationType="slide" transparent={true} onRequestClose={() => { setShowShakeOut(false); setIsShaking(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '100%' }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>Shake It Out!</Text>
+            <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
             <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C94F6D' }}>
               {shakeSteps[shakeStep]?.name}
@@ -171,7 +172,8 @@ export default function ToolkitMovement() {
               </View>
             )}
 
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around', flexWrap: 'wrap', gap: 12 }}>
+            </ScrollView>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-around', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
               <TouchableOpacity
                 style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => {
@@ -199,7 +201,7 @@ export default function ToolkitMovement() {
       {/* Dance and Movement Art Modal */}
       <Modal visible={showDanceArt} animationType="slide" transparent={true} onRequestClose={() => setShowDanceArt(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '100%' }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>Dance and Movement Art</Text>
 
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>

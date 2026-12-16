@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
 import { Colors, Radius } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -42,6 +42,8 @@ function getGreeting(userName?: string) {
 
 export default function StudentHome() {
   const blurTargetRef = useRef<View>(null);
+  const { width: windowWidth } = useWindowDimensions();
+  const narrowPhone = windowWidth < 380;
   const params = useLocalSearchParams<{ registration: string }>();
   const [activeTab, setActiveTab] = useState('home');
   const [moodModalVisible, setMoodModalVisible] = useState(false);
@@ -75,8 +77,7 @@ export default function StudentHome() {
       },
       onMoodTap: () => {
         void (async () => {
-          await checkForMoodPrompt();
-          setMoodModalVisible(true);
+          if (await checkForMoodPrompt()) setMoodModalVisible(true);
         })();
       },
     });
@@ -111,14 +112,14 @@ export default function StudentHome() {
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: Colors.secondaryLight }} />
                 <View style={{ flex: 1, minWidth: 0, marginLeft: 12 }}>
-                  <Text style={{ color: Colors.text, fontSize: 17, fontWeight: '700' }} numberOfLines={1}>{getGreeting(profile?.name)}</Text>
-                  <Text style={{ color: Colors.textSecondary, fontSize: 13, marginTop: 2 }} numberOfLines={1}>Take a slow breath. You are in a calm space.</Text>
+                  <Text style={{ color: Colors.text, fontSize: narrowPhone ? 15 : 17, lineHeight: narrowPhone ? 20 : 22, fontWeight: '700', flexShrink: 1 }} numberOfLines={2}>{getGreeting(profile?.name)}</Text>
+                  <Text style={{ color: Colors.textSecondary, fontSize: narrowPhone ? 12 : 13, lineHeight: narrowPhone ? 17 : 18, marginTop: 2, flexShrink: 1 }} numberOfLines={3}>Take a slow breath. You are in a calm space.</Text>
                 </View>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.sunGlow }} />
               </View>
             </View>
 
-            <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: 128, paddingHorizontal: 8, paddingBottom: GLASS_TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: narrowPhone ? 156 : 132, paddingHorizontal: 8, paddingBottom: GLASS_TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
                 <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="Support" onPress={() => router.push('/student/student-calm')} />

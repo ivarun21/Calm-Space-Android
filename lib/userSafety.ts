@@ -82,6 +82,23 @@ export async function loadLocalBlockedIds(viewerId: string): Promise<Set<string>
   }
 }
 
+/**
+ * Device list mein ek id jodo/hatao. Admin block RPC se hota hai, isliye
+ * wahan ki local list alag se milani padti hai — warna unblock ke baad
+ * bhi purani device list user ko blocked dikhati rehti.
+ */
+export async function setLocalBlockedId(
+  viewerId: string,
+  blockedId: string,
+  blocked: boolean,
+): Promise<void> {
+  if (!isValidUserId(viewerId) || !isValidUserId(blockedId)) return;
+  const ids = await loadLocalBlockedIds(viewerId);
+  if (blocked) ids.add(blockedId);
+  else ids.delete(blockedId);
+  await saveLocalBlockedIds(viewerId, ids);
+}
+
 async function saveLocalBlockedIds(viewerId: string, ids: ReadonlySet<string>): Promise<boolean> {
   try {
     await AsyncStorage.setItem(blockedStorageKey(viewerId), JSON.stringify([...ids]));

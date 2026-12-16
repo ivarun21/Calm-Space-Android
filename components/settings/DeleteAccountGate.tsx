@@ -1,6 +1,6 @@
 // Deletion gate: export first, then password re-auth + typed DELETE.
 import React, { useEffect, useState } from 'react';
-import { Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { deletionGateReady } from '@/lib/accountSettings';
@@ -62,8 +62,9 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={clearAndClose}>
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay, padding: 16 }}>
-        <View style={{ backgroundColor: Colors.white, borderRadius: 20, padding: 20, width: '100%', maxWidth: 420 }}>
+      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay, padding: 16 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <View style={{ backgroundColor: Colors.white, borderRadius: 20, padding: 20, width: '100%', maxWidth: 420, maxHeight: '90%' }}>
+          <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.error, marginBottom: 8 }}>Delete account & data?</Text>
           <Text style={{ color: Colors.textSecondary, marginBottom: 14 }}>
             This permanently deletes your account and associated data. Export your data first if you want a copy.
@@ -94,8 +95,9 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
             style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Cancel</Text>
           </TouchableOpacity>
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

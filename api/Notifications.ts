@@ -4,6 +4,7 @@ import type { Notification } from "@/types/Notification";
 import { audiencesForProfile, visibleAnnouncements, withoutConsultationCompleted, isConsultationCompletedMessage } from "@/lib/announcements";
 import { logger } from "@/lib/logger";
 import { requestEventPush } from "@/lib/notificationService";
+import { updateAnnouncement } from "@/lib/adminUpdates";
 import {
   isAuthenticatedNotificationOwner,
   isAuthorizedNotificationAuthor,
@@ -167,21 +168,21 @@ export const useUpdateNotification = () => {
         priority: input.priority,
       };
       if (!isValidNotificationDraft(draft)) throw new Error('Invalid announcement');
-      const { data, error } = await supabase
-        .from('notifications')
-        .update({
-          title: draft.title,
-          message: draft.message,
-          receiver_type: draft.receiver_type,
-          priority: draft.priority,
-        })
-        .eq('id', input.id)
-        .select()
-        .maybeSingle();
-      if (error || !isConfirmedNotificationUpdate(data, { ...draft, id: input.id })) {
+      // RPC pehle: purani RLS announcement edit ko chup-chaap
+      // 0 row dekar gira deti thi. Migration baaki ho to helper
+      // seedha update karke wapas aayi row se pakka jaanchta hai.
+      const result = await updateAnnouncement({
+        id: input.id,
+        title: draft.title,
+        message: draft.message,
+        receiver_type: draft.receiver_type,
+        priority: draft.priority,
+      });
+      if (!result.ok ||
+          !isConfirmedNotificationUpdate(result.data, { ...draft, id: input.id })) {
         throw new Error('Announcement update was not confirmed');
       }
-      return data as Notification;
+      return result.data as Notification;
     },
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });

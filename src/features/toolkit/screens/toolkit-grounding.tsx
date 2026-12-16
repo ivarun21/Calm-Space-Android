@@ -11,12 +11,17 @@ import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { hasAnyText } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ToolkitGrounding() {
   const router = useRouter();
+  // Dono input modals ke liye alag scroll: keyboard inset se card
+  // keyboard ke upar uthta hai, focus par field scroll se dikhta hai.
+  const grounding54321Scroll = useKeyboardSafeScroll();
+  const describeWorldScroll = useKeyboardSafeScroll();
   const reducedMotion = useReducedMotion();
   const saveInFlight = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -210,14 +215,14 @@ export default function ToolkitGrounding() {
 
       {/* 5-4-3-2-1 Modal */}
       <Modal visible={show54321} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShow54321(false); resetStates(); } }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center' }}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
-            <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: grounding54321Scroll.keyboardInset }}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
+            <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, flexShrink: 1 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
                 {steps54321[currentStep]?.title}
               </Text>
 
-              <ScrollView style={{ maxHeight: 300, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+              <ScrollView ref={grounding54321Scroll.scrollRef} onScroll={grounding54321Scroll.onScroll} scrollEventThrottle={16} style={{ maxHeight: 300, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
                 {steps54321[currentStep] && [...Array(steps54321[currentStep].count)].map((_, index) => (
                   <TextInput
                     key={index}
@@ -225,6 +230,7 @@ export default function ToolkitGrounding() {
                     placeholder={`${index + 1}. ${steps54321[currentStep].placeholder}`}
                     value={responses54321[steps54321[currentStep].key as keyof typeof responses54321][index]}
                     onChangeText={(text) => updateResponse(steps54321[currentStep].key, index, text)}
+                    onFocus={grounding54321Scroll.scrollFocusedIntoView}
                     multiline
                     maxLength={INPUT_LIMITS.toolkitShortText}
                     accessibilityLabel={`${steps54321[currentStep].title}, item ${index + 1}`}
@@ -291,20 +297,21 @@ export default function ToolkitGrounding() {
 
       {/* Describe Your World Modal */}
       <Modal visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShowDescribeWorld(false); clearWorldDescription(); } }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center' }}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ width: '90%', maxWidth: 560, maxHeight: '90%' }}>
-            <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: describeWorldScroll.keyboardInset }}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
+            <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, flexShrink: 1 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
                 🌍 Describe Your World
               </Text>
 
-              <ScrollView style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+              <ScrollView ref={describeWorldScroll.scrollRef} onScroll={describeWorldScroll.onScroll} scrollEventThrottle={16} style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
                 <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#35215E' }}>What sounds do you hear?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#8A72D6', borderRadius: 10, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the sounds around you..."
                   value={worldDescription.sounds}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, sounds: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
+                  onFocus={describeWorldScroll.scrollFocusedIntoView}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -315,6 +322,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe any scents or smells..."
                   value={worldDescription.smells}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, smells: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
+                  onFocus={describeWorldScroll.scrollFocusedIntoView}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -325,6 +333,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe textures and physical sensations..."
                   value={worldDescription.textures}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, textures: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
+                  onFocus={describeWorldScroll.scrollFocusedIntoView}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -335,6 +344,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe the temperature and air..."
                   value={worldDescription.temperature}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, temperature: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
+                  onFocus={describeWorldScroll.scrollFocusedIntoView}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -345,6 +355,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe the colors and visual details..."
                   value={worldDescription.colors}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, colors: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
+                  onFocus={describeWorldScroll.scrollFocusedIntoView}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -355,6 +366,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe your current emotions and state..."
                   value={worldDescription.emotions}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, emotions: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
+                  onFocus={describeWorldScroll.scrollFocusedIntoView}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -392,16 +404,18 @@ export default function ToolkitGrounding() {
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
               💪 Progressive Muscle Relaxation
             </Text>
+            <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
             <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C94F6D' }}>
               {muscleGroups[muscleStep]?.name}
             </Text>
 
-            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 30, color: '#35215E', lineHeight: 24 }}>
+            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 12, color: '#35215E', lineHeight: 24 }}>
               {muscleGroups[muscleStep]?.instruction}
             </Text>
 
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            </ScrollView>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <TouchableOpacity
                 style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => { setShowMuscleRelax(false); resetStates(); }}
@@ -464,16 +478,18 @@ export default function ToolkitGrounding() {
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
               Mindful Walking
             </Text>
+            <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
             <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#8A72D6' }}>
               {walkingSteps[walkingStep]?.title}
             </Text>
 
-            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 30, color: '#35215E', lineHeight: 24 }}>
+            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 12, color: '#35215E', lineHeight: 24 }}>
               {walkingSteps[walkingStep]?.instruction}
             </Text>
 
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            </ScrollView>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <TouchableOpacity
                 style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => { setShowMindfulWalk(false); resetStates(); }}

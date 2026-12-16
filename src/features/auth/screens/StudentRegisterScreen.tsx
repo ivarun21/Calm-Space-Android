@@ -19,12 +19,18 @@ import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function StudentRegister() {
   const router = useRouter();
+  // Password/confirm form ke sabse neeche hain: manual keyboard inset
+  // se poora form keyboard ke upar rehta hai aur focus par field
+  // scroll hokar dikhta hai (edge-to-edge Android par window resize
+  // nahi hoti, isliye sirf KeyboardAvoidingView kaafi nahi tha).
+  const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
@@ -432,15 +438,15 @@ export default function StudentRegister() {
         <Path d="M0,20 C30,40 70,0 100,20 L100,100 L0,100 Z" fill="#EFE6FA" />
       </Svg>
 
-      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={[styles.flex1, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* Header */}
         <View style={styles.header}>
           <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
           <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit>Registration Page</Text>
         </View>
 
-        <ScrollView style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <View style={styles.scrollContainer}>
+        <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <View style={[styles.scrollContainer, { paddingBottom: scrollPaddingAboveKeyboard(30, keyboardInset) }]}>
             {/* Rate Limit Notice */}
             <View style={styles.noticeBox}>
               <Ionicons name="information-circle" size={20} color="#7452C2" style={styles.noticeIcon} />
@@ -454,6 +460,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Full Name *</Text>
                 <TextInput
+                  onFocus={scrollFocusedIntoView}
                   style={styles.input}
                   value={name}
                   onChangeText={handleNameChange}
@@ -469,6 +476,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Email Address *</Text>
                 <TextInput
+                  onFocus={scrollFocusedIntoView}
                   style={styles.input}
                   value={email}
                   onChangeText={handleEmailChange}
@@ -485,6 +493,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Phone Number *</Text>
                 <TextInput
+                  onFocus={scrollFocusedIntoView}
                   style={styles.input}
                   value={phone}
                   onChangeText={handlePhoneChange}
@@ -500,6 +509,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Username *</Text>
                 <TextInput
+                  onFocus={scrollFocusedIntoView}
                   style={styles.input}
                   value={username}
                   onChangeText={handleUsernameChange}
@@ -515,6 +525,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Registration Number (Optional)</Text>
                 <TextInput
+                  onFocus={scrollFocusedIntoView}
                   style={styles.input}
                   value={registrationNumber}
                   onChangeText={handleRegistrationChange}
@@ -561,6 +572,7 @@ export default function StudentRegister() {
                   {/* Day */}
                   <View style={{ flex: 1 }}>
                     <TextInput
+                  onFocus={scrollFocusedIntoView}
                       style={styles.dobInput}
                       placeholder="Day"
                       value={selectedDay}
@@ -576,6 +588,7 @@ export default function StudentRegister() {
                   {/* Year */}
                   <View style={{ flex: 1.5 }}>
                     <TextInput
+                  onFocus={scrollFocusedIntoView}
                       style={styles.dobInput}
                       placeholder="Year"
                       value={selectedYear}
@@ -603,6 +616,7 @@ export default function StudentRegister() {
                 <Text style={styles.label}>Password *</Text>
                 <View style={styles.passwordWrapper}>
                   <TextInput
+                  onFocus={scrollFocusedIntoView}
                     style={[styles.input, { paddingRight: 48 }]}
                     value={password}
                     onChangeText={setPassword}
@@ -621,6 +635,7 @@ export default function StudentRegister() {
               <View style={styles.inputWrapper}>
                 <Text style={styles.label}>Confirm Password *</Text>
                 <TextInput
+                  onFocus={scrollFocusedIntoView}
                   style={styles.input}
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}

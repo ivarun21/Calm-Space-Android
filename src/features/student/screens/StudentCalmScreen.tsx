@@ -24,14 +24,33 @@ export default function StudentCalm() {
   const { sessionHistory, loadingHistory, deleteSession } = useSessionHistory(profile?.id);
   const { loadingSlots, availableSlots, loadSlots, bookSession } = useStudentBooking(profile);
 
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [psychologistModal, setPsychologistModal] = useState(false);
   const [peerModal, setPeerModal] = useState(false);
 
   const handleDeleteSession = (id: string) => {
-    Alert.alert('Delete Session', 'Are you sure?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteSession(id) }
-    ]);
+    if (deletingId) return;
+    Alert.alert(
+      'Delete Session',
+      'This session will be cancelled and removed from your history. The slot will be freed.',
+      [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            setDeletingId(id);
+            void deleteSession(id)
+              .then((ok) => {
+                if (!ok) {
+                  Alert.alert('Not deleted', 'This session could not be removed. Please try again.');
+                }
+              })
+              .finally(() => setDeletingId(null));
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -72,6 +91,7 @@ export default function StudentCalm() {
                 key={session.id}
                 session={session}
                 onDelete={handleDeleteSession}
+                deleting={deletingId === session.id}
               />
             ))
           )}

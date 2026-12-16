@@ -2,7 +2,10 @@ import { logger } from '@/lib/logger';
 import { supabase } from "@/lib/supabase";
 import { Session } from "@supabase/supabase-js";
 import { createContext, PropsWithChildren, useContext, useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { registerForPushNotificationsAsync } from "@/lib/notificationService";
+import { ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
+import { uniqueChannelName } from "@/lib/realtimeChannel";
 
 type AuthData = {
     session: Session | null;
@@ -12,6 +15,8 @@ const AuthContext = createContext<AuthData>({
     session: null,
     loading: true,
 });
+
+const ADMIN_EMAIL = 'calmspaces.admin@sgtuniversity.org';
 
 export default function AuthProvider({ children }: PropsWithChildren) {
     const [session, setSession] = useState<Session | null>(null);
@@ -69,6 +74,46 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             void registerForPushNotificationsAsync(session.user.id).catch(() => undefined);
         }
     }, [session?.user.id]);
+
+    // Admin block: chalu session mein block lage to turant bahar.
+    // Jaanch session aate hi, profile badalte hi (realtime), aur
+    // har 30 second mein — realtime band ho tab bhi pakda jaye.
+    // Database taraf session pehle hi khatm ho chuka hota hai; ye
+    // app taraf ki pakki jaanch hai. Admin account kabhi block
+    // nahi hota, isliye use jaanch se bahar rakha hai.
+    const sessionUserId = session?.user.id ?? null;
+    const sessionEmail = session?.user.email?.toLowerCase() ?? null;
+    useEffect(() => {
+        if (!sessionUserId || sessionEmail === ADMIN_EMAIL) return;
+        let active = true;
+        let signingOut = false;
+        const checkBlocked = async () => {
+            if (!active || signingOut) return;
+            const blocked = await fetchAdminBlockedStatus(sessionUserId);
+            if (!active || !blocked || signingOut) return;
+            signingOut = true;
+            try {
+                await AsyncStorage.setItem(ADMIN_BLOCKED_NOTICE_KEY, '1');
+            } catch {
+                // Notice na save ho to bhi logout rukna nahi chahiye.
+            }
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        };
+        void checkBlocked();
+        const timer = setInterval(() => { void checkBlocked(); }, 30_000);
+        const channel = supabase
+            .channel(uniqueChannelName(`admin_block_watch_${sessionUserId}`))
+            .on('postgres_changes', {
+                event: 'UPDATE', schema: 'public', table: 'profiles',
+                filter: `id=eq.${sessionUserId}`,
+            }, () => { void checkBlocked(); })
+            .subscribe();
+        return () => {
+            active = false;
+            clearInterval(timer);
+            void supabase.removeChannel(channel);
+        };
+    }, [sessionUserId, sessionEmail]);
 
     return <AuthContext.Provider value={{ session, loading }}>{children}</AuthContext.Provider>;
 }

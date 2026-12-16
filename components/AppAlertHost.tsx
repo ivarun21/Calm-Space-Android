@@ -2,7 +2,7 @@
 // own calm design — rounded lavender card, a tiny warm sun glow, gentle
 // buttons — never the Android system dialog.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
@@ -59,6 +59,7 @@ export default function AppAlertHost() {
             end={{ x: 1, y: 1 }}
             style={styles.gradient}
           >
+            <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <View style={styles.iconWrap}>
               <View style={styles.sunGlow} />
               <Ionicons name="flower-outline" size={26} color={Colors.primaryDeep} />
@@ -93,6 +94,7 @@ export default function AppAlertHost() {
                 );
               })}
             </View>
+            </ScrollView>
           </LinearGradient>
         </Animated.View>
       </Animated.View>
@@ -111,6 +113,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 400,
+    maxHeight: '88%',
     borderRadius: 28,
     overflow: 'hidden',
     shadowColor: Colors.shadow,
@@ -119,7 +122,9 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     elevation: 12,
   },
-  gradient: { padding: 26, alignItems: 'center' },
+  gradient: { padding: 26, alignItems: 'center', maxHeight: '100%' },
+  scroll: { width: '100%', flexShrink: 1 },
+  scrollContent: { alignItems: 'center' },
   iconWrap: {
     width: 56,
     height: 56,

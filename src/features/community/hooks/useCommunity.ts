@@ -13,7 +13,19 @@ import {
   isValidCommunityPostText, isValidCommunityText,
   normalizeJoinedProfile,
 } from '@/lib/communitySafety';
-import { uploadCommunityMedia } from '@/lib/communityMedia';
+import {
+  friendlyCommunityMediaError,
+  uploadCommunityMedia,
+  type CommunityMediaSelection,
+} from '@/lib/communityMedia';
+import {
+  confirmOptimisticPost,
+  makeOptimisticPost,
+  makeOptimisticPostId,
+  prependOptimisticPost,
+  removeOptimisticPost,
+  type CommunityPages,
+} from '@/lib/communityOptimistic';
 import { Alert } from '@/lib/appAlert';
 
 /** Community feed for the signed-in expert. Must not expose stale account data.
@@ -124,10 +136,16 @@ export const useCommunity = (userRegNo: string | undefined) => {
   };
 
 
-  /** Create a post as the signed-in viewer (expert community add-post). */
+  /** Create a post as the signed-in viewer (expert community add-post).
+   * Optimistic: the post shows in the feed at once (the caller closes
+   * the composer immediately, so nothing shakes while it saves), then
+   * the temporary row is swapped for the confirmed server row. On
+   * failure the row is removed and false lets the caller restore the
+   * draft. Author name/detail stays visible in expert community. */
   const createPost = async (
     text: string,
-    media: { uri: string; type: 'image' | 'video' } | null,
+    media: CommunityMediaSelection | null,
+    author?: { name?: string; username?: string; profilePic?: number; type?: string },
   ): Promise<boolean> => {
     const owner = viewerId;
     const draft = text.trim();
@@ -141,28 +159,58 @@ export const useCommunity = (userRegNo: string | undefined) => {
       return false;
     }
     posting.current = true;
+    const tempId = makeOptimisticPostId();
+    const optimistic = makeOptimisticPost({
+      id: tempId,
+      authorId: owner,
+      authorName: author?.name || 'You',
+      authorUsername: author?.username || author?.name || 'You',
+      authorProfilePic: author?.profilePic ?? 0,
+      authorType: author?.type || 'EXPERT',
+      content: draft,
+      media,
+    });
+    queryClient.setQueryData<CommunityPages>(
+      ['community_posts', owner],
+      (data) => prependOptimisticPost(data, optimistic),
+    );
     try {
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
       const mediaUrl = media
-        ? await uploadCommunityMedia(media.uri, media.type, owner, verifiedViewer)
+        ? await uploadCommunityMedia(media.uri, media.type, owner, verifiedViewer, media)
         : null;
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
+      const createdAt = new Date().toISOString();
       const { data, error } = await supabase.from('community_post').insert([{
         profile_id: owner,
         user_id: userRegNo,
         content: draft,
         media_url: mediaUrl,
         media_type: media?.type || null,
-        created_at: new Date().toISOString(),
+        created_at: createdAt,
       }]).select('id, profile_id').maybeSingle();
-      if (error || !isConfirmedCommunityPostInsert(data, owner)) {
+      if (error || !data || !isConfirmedCommunityPostInsert(data, owner)) {
         throw new Error('Post save not confirmed');
       }
-      await queryClient.invalidateQueries({ queryKey: ['community_posts', owner] });
+      queryClient.setQueryData<CommunityPages>(
+        ['community_posts', owner],
+        (data2) => confirmOptimisticPost(data2, tempId, {
+          ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
+        }),
+      );
       return true;
-    } catch {
+    } catch (error) {
+      queryClient.setQueryData<CommunityPages>(
+        ['community_posts', owner],
+        (data) => removeOptimisticPost(data, tempId),
+      );
       if (activeAccount.current === owner) {
-        Alert.alert('Post not confirmed', 'Could not confirm the post was saved. Your draft is still available.');
+        Alert.alert(
+          'Post not saved',
+          media
+            ? `${friendlyCommunityMediaError(error)} Your draft is still available.`
+            : 'Could not confirm the post was saved. Your draft is still available.',
+        );
       }
       return false;
     } finally {

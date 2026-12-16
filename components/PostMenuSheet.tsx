@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 
@@ -37,6 +37,7 @@ export function PostMenuSheet({
         <Pressable style={styles.sheet} onPress={() => {}}>
           <View style={styles.handle} />
           <Text style={styles.title}>{title}</Text>
+          <ScrollView style={styles.actionsScroll} showsVerticalScrollIndicator={false}>
           {actions.map((action) => (
             <TouchableOpacity
               key={action.key}
@@ -61,6 +62,7 @@ export function PostMenuSheet({
               <Ionicons name="chevron-forward" size={18} color={Colors.textLight} />
             </TouchableOpacity>
           ))}
+          </ScrollView>
           <TouchableOpacity
             style={styles.cancel}
             onPress={onClose}
@@ -90,8 +92,10 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     width: '100%',
     maxWidth: 640,
+    maxHeight: '88%',
     alignSelf: 'center',
   },
+  actionsScroll: { flexShrink: 1 },
   handle: {
     alignSelf: 'center',
     width: 44,

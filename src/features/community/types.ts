@@ -11,6 +11,8 @@ export interface CommunityPost {
   media_url: string | null;
   media_type: MediaType | null;
   created_at: string;
+  /** True only for the local optimistic row while its save is running. */
+  pending?: boolean;
 }
 
 export interface PostComment {

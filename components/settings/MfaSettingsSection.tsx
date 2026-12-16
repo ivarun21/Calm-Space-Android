@@ -2,7 +2,7 @@
 // Enroll -> scan QR (or type the secret) -> enter 6-digit code to turn
 // on. Turning off needs the account password and a fresh 6-digit code.
 import * as Clipboard from 'expo-clipboard';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { Colors } from '@/constants/Colors';
@@ -38,6 +38,22 @@ export function MfaSettingsSection() {
   const [password, setPassword] = useState('');
   const [disableCode, setDisableCode] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
+  const enrollCodeRef = useRef<TextInput | null>(null);
+  const disablePasswordRef = useRef<TextInput | null>(null);
+  const disableCodeRef = useRef<TextInput | null>(null);
+
+  // Setup/turn-off khulte hi cursor seedha pehle box mein, taaki
+  // keyboard khule aur typing wahin jaaye jahan dikh raha hai.
+  useEffect(() => {
+    if (!enrollment) return;
+    const timer = setTimeout(() => enrollCodeRef.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [enrollment]);
+  useEffect(() => {
+    if (!showDisable) return;
+    const timer = setTimeout(() => disablePasswordRef.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [showDisable]);
 
   const refresh = useCallback(async () => {
     const state = await getMfaState();
@@ -133,6 +149,11 @@ export function MfaSettingsSection() {
           {showDisable ? (
             <>
               <TextInput
+                ref={disablePasswordRef}
+                autoFocus
+                returnKeyType="next"
+                onSubmitEditing={() => disableCodeRef.current?.focus()}
+                cursorColor={Colors.primary}
                 style={{ ...inputStyle, letterSpacing: 0, textAlign: 'left', fontSize: 16 }}
                 placeholder="Enter your password to turn it off"
                 placeholderTextColor={Colors.textLight}
@@ -144,6 +165,10 @@ export function MfaSettingsSection() {
                 accessibilityLabel="Password to turn off authenticator"
               />
               <TextInput
+                ref={disableCodeRef}
+                cursorColor={Colors.primary}
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
                 style={inputStyle}
                 placeholder="6-digit code"
                 placeholderTextColor={Colors.textLight}
@@ -190,6 +215,11 @@ export function MfaSettingsSection() {
             </Text>
           </TouchableOpacity>
           <TextInput
+            ref={enrollCodeRef}
+            autoFocus
+            cursorColor={Colors.primary}
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
             style={inputStyle}
             placeholder="6-digit code"
             placeholderTextColor={Colors.textLight}

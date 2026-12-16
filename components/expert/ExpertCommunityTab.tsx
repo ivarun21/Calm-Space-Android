@@ -9,7 +9,7 @@ import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlaye
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { authorRoleLabel } from '@/lib/expertCommunityAuthor';
 
-const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPostMenu, onOpenAuthor }: {
+const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPostMenu, onOpenAuthor }: {
   item: CommunityPostType;
   isOwnPost: boolean;
   onDeletePost: (post: CommunityPostType) => void;
@@ -44,7 +44,7 @@ const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPo
             </Text>
           </View>
         </TouchableOpacity>
-        {isOwnPost ? (
+        {item.pending ? null : isOwnPost ? (
           <TouchableOpacity
             onPress={() => onDeletePost(item)}
             style={styles.iconBtn}
@@ -65,6 +65,7 @@ const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPo
         )}
       </View>
 
+      {!!item.pending && <Text style={styles.pendingChip}>Posting...</Text>}
       {!!item.content && <Text style={styles.content}>{item.content}</Text>}
 
       {!!item.media_url && isVideo && (
@@ -97,7 +98,7 @@ const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPo
       </TouchableOpacity>
     </View>
   );
-};
+});
 
 interface ExpertCommunityTabProps {
   posts: CommunityPostType[];
@@ -180,6 +181,7 @@ const styles = StyleSheet.create({
   avatar: { width: 40, height: 40, borderRadius: 20, marginRight: 10, borderWidth: 2, borderColor: Colors.primary },
   time: { fontSize: 12, color: Colors.textSecondary },
   content: { fontSize: 15, color: Colors.text, lineHeight: 21, marginBottom: 12 },
+  pendingChip: { alignSelf: 'flex-start', backgroundColor: Colors.sunGlowSoft, color: Colors.primaryDeep, fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', marginBottom: 8 },
   media: { width: '100%', aspectRatio: 16 / 10, maxHeight: 320, borderRadius: 10, marginBottom: 10 },
   video: { aspectRatio: 16 / 10, height: undefined, maxHeight: 320, marginBottom: 10 },
   mediaFallback: { width: '100%', aspectRatio: 16 / 10, maxHeight: 320, borderRadius: 10, marginBottom: 10, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' },

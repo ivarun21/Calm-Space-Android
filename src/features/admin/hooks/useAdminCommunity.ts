@@ -3,7 +3,19 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { CommunityPost, PostComment } from '@/types/Community';
-import { uploadMediaToSupabase } from '@/lib/utils';
+import {
+  friendlyCommunityMediaError,
+  uploadCommunityMedia,
+  type CommunityMediaSelection,
+} from '@/lib/communityMedia';
+import {
+  confirmPostInList,
+  makeOptimisticPost,
+  makeOptimisticPostId,
+  prependPostToList,
+  removePostFromList,
+} from '@/lib/communityOptimistic';
+import { Alert } from '@/lib/appAlert';
 import { mergePages, pageRange, PAGE_SIZE } from '@/lib/pagination';
 import {
   isValidAdminCommunityPost,
@@ -13,7 +25,7 @@ import {
   isActiveAdminCommunityViewer,
 } from '@/lib/adminCommunitySafety';
 
-type PostMedia = { uri: string; type: 'image' | 'video' } | null;
+type PostMedia = CommunityMediaSelection | null;
 
 export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   const { session } = useAuth();
@@ -160,31 +172,67 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     }
   }, [accountId]);
 
-  const createPost = async (text: string, media: PostMedia, adminId: string): Promise<boolean> => {
+  /** Optimistic like the other roles: the post appears at once and
+   * the caller closes the composer immediately; the temporary row is
+   * swapped for the confirmed one, or removed on failure so the
+   * caller can restore the draft. Admin author detail stays visible. */
+  const createPost = async (
+    text: string,
+    media: PostMedia,
+    adminId: string,
+    author?: { name?: string; profilePic?: number },
+  ): Promise<boolean> => {
     const viewer = accountId;
-    if (!isActiveAdminCommunityViewer(adminId, viewer) ||
+    if (!viewer || !isActiveAdminCommunityViewer(adminId, viewer) ||
         !isValidAdminCommunityPost(text, Boolean(media))) return false;
     const key = 'post:create';
     if (!lock(key)) return false;
     setIsPosting(true);
+    const tempId = makeOptimisticPostId();
+    const optimistic = makeOptimisticPost({
+      id: tempId,
+      authorId: viewer,
+      authorName: author?.name || 'Admin',
+      authorUsername: author?.name || 'Admin',
+      authorProfilePic: author?.profilePic ?? 0,
+      authorType: 'ADMIN',
+      content: text.trim(),
+      media,
+    });
+    setPosts((prev) => prependPostToList(prev, optimistic));
+    setPostsOwner(viewer);
     try {
-      if (!await verifyViewer(viewer)) return false;
-      const mediaUrl = media ? await uploadMediaToSupabase(media.uri, media.type) : null;
-      if (!await verifyViewer(viewer)) return false;
+      if (!await verifyViewer(viewer)) throw new Error('Account changed');
+      const mediaUrl = media
+        ? await uploadCommunityMedia(media.uri, media.type, viewer, verifyViewer, media)
+        : null;
+      if (!await verifyViewer(viewer)) throw new Error('Account changed');
+      const createdAt = new Date().toISOString();
       const { data, error } = await supabase.from('community_post').insert([{
         profile_id: viewer,
         content: text.trim(),
         media_url: mediaUrl,
         media_type: media?.type || null,
-        created_at: new Date().toISOString(),
+        created_at: createdAt,
       }]).select('id').maybeSingle();
-      if (error || !isConfirmedCommunityWrite(data)) return false;
-      if (activeFor(viewer)) {
-        void fetchPosts();
-        return true;
+      if (error || !data || !isConfirmedCommunityWrite(data)) {
+        throw new Error('Post save not confirmed');
       }
-      return false;
-    } catch {
+      if (!activeFor(viewer)) return false;
+      setPosts((prev) => confirmPostInList(prev, tempId, {
+        ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
+      }));
+      return true;
+    } catch (error) {
+      if (activeFor(viewer)) {
+        setPosts((prev) => removePostFromList(prev, tempId));
+        Alert.alert(
+          'Post not saved',
+          media
+            ? `${friendlyCommunityMediaError(error)} Your draft is still available.`
+            : 'Your post could not be published. Your draft is still available.',
+        );
+      }
       return false;
     } finally {
       unlock(key);
@@ -224,7 +272,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       let mediaUrl = existingMediaUrl;
       let mediaType: 'image' | 'video' | null = media?.type ?? null;
       if (media && media.uri !== existingMediaUrl) {
-        mediaUrl = await uploadMediaToSupabase(media.uri, media.type);
+        if (!viewer) return false;
+        mediaUrl = await uploadCommunityMedia(media.uri, media.type, viewer, verifyViewer, media);
       } else if (!media) {
         mediaUrl = null;
         mediaType = null;

@@ -7,9 +7,10 @@ import Toast from 'react-native-toast-message';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { useAuth } from '@/providers/AuthProvider';
 import {
-  verifyActiveAdminAccount, isAllowedAdminRoleChange, isConfirmedAdminRoleUpdate,
+  verifyActiveAdminAccount, isAllowedAdminRoleChange,
   normalizeAdminRequestStatus,
 } from '@/lib/adminAccountSafety';
+import { changeUserRole, fetchAuthenticatorUserIds } from '@/lib/adminUpdates';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 export const useAdminUsers = (activeTab: string, enabled = true) => {
@@ -22,6 +23,9 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [changingType, setChangingType] = useState(false);
+  // Kin users ne authenticator setup kiya hai; null = abhi pata nahi
+  // (RPC/migration baaki) — tab Remove button kisi par nahi dikhta.
+  const [authenticatorIds, setAuthenticatorIds] = useState<ReadonlySet<string> | null>(null);
 
   // Never show the previous account's cached profile list during an account switch.
   const visibleUsers = loadedFor === accountId ? users : [];
@@ -79,6 +83,9 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
         setUsers(allUsers);
         setLoadedFor(viewer);
         saveScreenCache(viewer, 'admin-users', allUsers);
+        void fetchAuthenticatorUserIds(viewer).then((ids) => {
+          if (activeAccount.current === viewer) setAuthenticatorIds(ids);
+        });
       }
     } catch {
       if (activeAccount.current === viewer && !cached) {
@@ -104,34 +111,35 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
 
     changingTypeNow.current = true;
     setChangingType(true);
+    const previousType = currentUser.type;
+    // UI turant badlo; server mana kare to wapas purana kar denge.
+    setUsers(previous => {
+      const next = previous.map(user =>
+        user.id === userId ? { ...user, type: newType, category: newType.toLowerCase() } : user);
+      if (viewer) saveScreenCache(viewer, 'admin-users', next);
+      return next;
+    });
     try {
-      if (!await verifyActiveAdminAccount(viewer)) return false;
-      const { data, error } = await supabase
-        .from('profiles')
-        .update({ type: newType })
-        .eq('id', userId)
-        .eq('type', currentUser.type)
-        .select('id, type')
-        .maybeSingle();
-
-      if (error || !isConfirmedAdminRoleUpdate(data, userId, newType)) {
-        throw new Error('User role change was not confirmed');
+      if (!await verifyActiveAdminAccount(viewer)) {
+        throw new Error('Admin session could not be verified');
       }
-      if (activeAccount.current !== viewer || !await verifyActiveAdminAccount(viewer)) {
-        setUsers([]);
-        setLoadedFor(null);
-        return false;
-      }
-      setUsers(previous => {
-        const next = previous.map(user =>
-          user.id === userId ? { ...user, type: newType, category: newType.toLowerCase() } : user);
-        if (viewer) saveScreenCache(viewer, 'admin-users', next);
-        return next;
-      });
-      void recordAudit('role.change', 'profiles', userId, { from: currentUser.type, to: newType });
+      // Pakka raasta RPC hai; migration baaki ho to seedha update
+      // fallback hai (purane type ki eq() shart ke bina — wahi
+      // shart purani list par 0 row dekar role change girati thi).
+      const result = await changeUserRole(viewer, userId, newType);
+      if (!result.ok) throw new Error(result.error);
+      void recordAudit('role.change', 'profiles', userId, { from: previousType, to: newType });
       Toast.show({ type: 'success', text1: 'User type updated', text2: `${userName} is now ${newType}` });
       return true;
     } catch {
+      setUsers(previous => {
+        const next = previous.map(user =>
+          user.id === userId
+            ? { ...user, type: previousType, category: previousType.toLowerCase() }
+            : user);
+        if (viewer) saveScreenCache(viewer, 'admin-users', next);
+        return next;
+      });
       Toast.show({ type: 'error', text1: 'Role change failed', text2: 'Refresh and try again.' });
       return false;
     } finally {
@@ -143,6 +151,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   useEffect(() => {
     setUsers([]);
     setLoadedFor(null);
+    setAuthenticatorIds(null);
     if (activeTab !== 'home' || !enabled || !accountId) {
       setLoadingUsers(false);
       return;
@@ -163,7 +172,17 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     };
   }, [activeTab, enabled, accountId, fetchUsers]);
 
+  const markAuthenticatorRemoved = useCallback((userId: string) => {
+    setAuthenticatorIds(previous => {
+      if (!previous) return previous;
+      const next = new Set(previous);
+      next.delete(userId);
+      return next;
+    });
+  }, []);
+
   return {
     users: visibleUsers, loadingUsers, stats, changingType, fetchUsers, handleChangeUserType,
+    authenticatorIds, markAuthenticatorRemoved,
   };
 };

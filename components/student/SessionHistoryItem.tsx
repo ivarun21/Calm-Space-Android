@@ -5,9 +5,10 @@ import { Colors } from '@/constants/Colors';
 interface SessionHistoryItemProps {
   session: any;
   onDelete: (id: string) => void;
+  deleting?: boolean;
 }
 
-export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session, onDelete }) => {
+export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session, onDelete, deleting }) => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'approved': return Colors.success;
@@ -36,12 +37,14 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
           </Text>
         </View>
         <TouchableOpacity
-          style={styles.deleteBtn}
+          style={[styles.deleteBtn, deleting && styles.deleteBtnDisabled]}
           onPress={() => onDelete(session.id)}
+          disabled={deleting}
           accessibilityRole="button"
           accessibilityLabel={`Delete session with ${session.expert_name || 'unknown expert'} on ${dateLabel}`}
+          accessibilityState={{ disabled: Boolean(deleting), busy: Boolean(deleting) }}
         >
-          <Text style={styles.deleteText}>Delete</Text>
+          <Text style={styles.deleteText}>{deleting ? 'Deleting...' : 'Delete'}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -93,6 +96,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
+  deleteBtnDisabled: { opacity: 0.55 },
   deleteText: {
     color: Colors.white,
     fontSize: 12,

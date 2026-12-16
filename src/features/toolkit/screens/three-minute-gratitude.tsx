@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -43,6 +44,7 @@ function parseEntries(raw: string): GratitudeEntry[] {
 
 export default function ThreeMinuteGratitude() {
   const router = useRouter();
+  const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const { session, loading: authLoading } = useAuth();
   const userId = session?.user.id ?? null;
   const { data: profile } = useProfile(userId);
@@ -378,8 +380,10 @@ export default function ThreeMinuteGratitude() {
   <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>3-Minute Gratitude</Text>
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps="handled">
+      {/* Edge-to-edge Android: window resize nahi hoti, isliye chat wala
+          manual keyboard inset — poora scroll area keyboard ke upar. */}
+      <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.content} contentContainerStyle={[styles.contentContainer, { paddingBottom: scrollPaddingAboveKeyboard(32, keyboardInset) }]} keyboardShouldPersistTaps="handled">
         {/* Timer */}
         <View style={styles.timerCard}>
           <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit>{formatTime(timeRemaining)}</Text>
@@ -409,6 +413,7 @@ export default function ThreeMinuteGratitude() {
                 placeholder={`Something you're grateful for...`}
                 placeholderTextColor="#EFE6FA"
                 style={styles.textInput}
+                onFocus={scrollFocusedIntoView}
                 multiline
                 maxLength={INPUT_LIMITS.gratitudeItem}
                 accessibilityLabel={`Gratitude item ${index + 1}`}
@@ -433,7 +438,7 @@ export default function ThreeMinuteGratitude() {
         {gratitudeEntries.length > 0 && (
           <View style={styles.historyCard}>
             <Text style={styles.historyTitle}>📖 Your Gratitude Journey</Text>
-            {gratitudeEntries.slice(0, 5).map((entry, index) => (
+            {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry, index) => (
               <View key={entry.id} style={styles.historyEntry}>
                 <Text style={styles.historyDate}>
                   {(() => {

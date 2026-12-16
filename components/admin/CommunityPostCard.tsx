@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CommunityPost } from '@/types/Community';
 import { formatRelativeTime } from '@/lib/utils';
 import { profilePics } from '@/constants/ProfilePhotos';
+import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
 
 interface CommunityPostCardProps {
   post: CommunityPost;
@@ -16,7 +17,7 @@ interface CommunityPostCardProps {
   onToggleBlockPress?: (post: CommunityPost) => void;
 }
 
-export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
+export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
   post,
   onCommentsPress,
   onDeletePress,
@@ -51,6 +52,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
             </Text>
           </View>
         </TouchableOpacity>
+        {!post.pending && (
         <TouchableOpacity
           onPress={() => setMenuOpen((open) => !open)}
           style={styles.deleteBtn}
@@ -60,6 +62,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
         >
           <Ionicons name="ellipsis-vertical" size={20} color="#7452C2" />
         </TouchableOpacity>
+        )}
       </View>
 
       {menuOpen && (
@@ -98,6 +101,8 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
         </View>
       )}
 
+      {post.pending && <Text style={styles.pendingChip}>Posting...</Text>}
+
       {post.content && (
         <Text style={styles.content}>{post.content}</Text>
       )}
@@ -118,10 +123,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               <Text style={styles.videoText}>Image unavailable</Text>
             </View>
           ) : (
-            <View style={styles.videoPlaceholder}>
-              <Ionicons name="videocam" size={48} color="white" />
-              <Text style={styles.videoText}>Video</Text>
-            </View>
+            <CommunityVideoPlayer uri={post.media_url} style={styles.video} />
           )}
         </View>
       )}
@@ -137,7 +139,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
       </TouchableOpacity>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -215,6 +217,12 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontSize: 14,
   },
+  pendingChip: {
+    alignSelf: 'flex-start', backgroundColor: '#FBEFC4', color: '#5C389E',
+    fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4,
+    borderRadius: 999, overflow: 'hidden', marginBottom: 8,
+  },
+  video: { aspectRatio: 16 / 10, height: undefined, maxHeight: 320, borderRadius: 10 },
   commentsBtn: {
     flexDirection: 'row',
     alignItems: 'center',

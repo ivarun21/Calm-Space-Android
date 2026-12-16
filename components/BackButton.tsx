@@ -26,9 +26,10 @@ export function BackButton({ onPress, style, disabled, accessibilityLabel = 'Go 
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
-      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      // Small visual pill, generous invisible tap area around it.
+      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
     >
-      <Ionicons name="arrow-back" size={20} color={Colors.primary} />
+      <Ionicons name="arrow-back" size={17} color={Colors.primary} />
       <Text style={styles.label} numberOfLines={1}>Back</Text>
     </TouchableOpacity>
   );
@@ -43,15 +44,15 @@ const styles = StyleSheet.create({
   fixedLook: {
     width: 'auto',
     height: 'auto',
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 36,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 22,
+    gap: 3,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: Colors.accentLight,
     backgroundColor: 'rgba(255,255,255,0.94)',
@@ -64,7 +65,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   label: {
     color: Colors.primary,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
   },
 });

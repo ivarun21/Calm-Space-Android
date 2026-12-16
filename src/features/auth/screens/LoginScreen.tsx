@@ -18,6 +18,10 @@ import { recordAudit } from '@/lib/integrity';
 import { checkLoginBlock, loginBlockMessage, recordLoginAttempt } from '@/lib/loginGuard';
 import { isPasskeyAvailable, signInWithPasskey } from '@/lib/passkey';
 import { Alert } from '@/lib/appAlert';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  ADMIN_BLOCKED_MESSAGE, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus,
+} from '@/lib/adminUpdates';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
@@ -39,6 +43,21 @@ export default function FrontPage() {
   const redirectedForUserRef = useRef<string | null>(null);
   const passwordResetInFlight = useRef(false);
   const { session, loading } = useAuth();
+
+  // Admin ne chalu session mein block kiya ho to AuthProvider bahar
+  // nikal kar ye notice chhodta hai; login screen par saaf dikhao.
+  useEffect(() => {
+    if (loading || session?.user?.id) return;
+    let active = true;
+    void AsyncStorage.getItem(ADMIN_BLOCKED_NOTICE_KEY).then(async (notice) => {
+      if (!active || !notice) return;
+      await AsyncStorage.removeItem(ADMIN_BLOCKED_NOTICE_KEY).catch(() => undefined);
+      if (active) {
+        Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [loading, session?.user?.id]);
 
   const isCaptchaAuthError = (error: { message?: string } | null | undefined) => {
     const message = (error?.message || '').toLowerCase();
@@ -195,6 +214,14 @@ useEffect(() => {
     setProfileFetchFailed(false);
 
     try {
+      // Admin-blocked account andar nahi jayega, chahe login kisi
+      // bhi raaste se hua ho (password/passkey/purana session).
+      if (await fetchAdminBlockedStatus(session.user.id)) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
+        setIsRedirecting(false);
+        return;
+      }
       // Self-heal a missing profile row from signup metadata and
       // normalize the role case (legacy/web rows may be lowercase):
       // both used to leave a correct login stuck on this screen.
@@ -335,6 +362,15 @@ useEffect(() => {
         return;
       }
       
+      // Admin-blocked hai to success dikhaye bina hi bahar rakho.
+      if (signInData.user?.id &&
+          await fetchAdminBlockedStatus(signInData.user.id)) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        setPassword('');
+        setIsLoading(false);
+        Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
+        return;
+      }
       void recordLoginAttempt(email, true);
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);
       // Success - close modal and let useEffect handle redirect

@@ -1,7 +1,7 @@
 // Chat header par tap karne se saamne wale ka chhota profile popup:
 // photo, naam, role aur bio. Sirf public cheezein, kuch private nahi.
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { cleanBio, roleLabel } from '@/lib/profileBio';
 import { Colors } from '@/constants/Colors';
@@ -26,7 +26,9 @@ export function ProfileBioSheet({ visible, name, type, bio, pictureIndex, onClos
           <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={72} />
           <Text style={styles.name} numberOfLines={2}>{displayName}</Text>
           {!!role && <Text style={styles.role}>{role}</Text>}
-          <Text style={styles.bio}>{text || 'No bio'}</Text>
+          <ScrollView style={styles.bioScroll} showsVerticalScrollIndicator={false}>
+            <Text style={styles.bio}>{text || 'No bio'}</Text>
+          </ScrollView>
           <TouchableOpacity
             onPress={onClose}
             accessibilityRole="button"
@@ -47,9 +49,10 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', padding: 24,
   },
   card: {
-    width: '100%', maxWidth: 340, backgroundColor: Colors.white,
+    width: '100%', maxWidth: 340, maxHeight: '88%', backgroundColor: Colors.white,
     borderRadius: 24, padding: 24, alignItems: 'center',
   },
+  bioScroll: { flexShrink: 1, alignSelf: 'stretch' },
   name: { fontSize: 20, fontWeight: 'bold', color: Colors.text, marginTop: 12, textAlign: 'center' },
   role: { fontSize: 14, color: Colors.primary, fontWeight: '600', marginTop: 4 },
   bio: { fontSize: 15, color: Colors.text, marginTop: 12, textAlign: 'center', lineHeight: 21 },

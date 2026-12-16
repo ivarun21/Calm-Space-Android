@@ -3,12 +3,14 @@ import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet, KeyboardAvo
 import { Ionicons } from '@expo/vector-icons';
 import { FIELD_LIMITS, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
+import { CommunityMediaPreview } from '@/components/community/CommunityMediaPreview';
+import type { CommunityMediaSelection } from '@/lib/communityMedia';
 
 interface PostModalProps {
   visible: boolean;
   isEdit?: boolean;
   postText: string;
-  selectedMedia: { uri: string; type: 'image' | 'video' } | null;
+  selectedMedia: CommunityMediaSelection | null;
   isPosting: boolean;
   onClose: () => void;
   onPostTextChange: (text: string) => void;
@@ -45,14 +47,14 @@ export const PostModal: React.FC<PostModalProps> = ({
 
   return (
     <Modal
-      animationType="slide"
+      animationType="fade"
       transparent={true}
       visible={visible}
       onRequestClose={() => { if (!isPosting) onClose(); }}
     >
       <KeyboardAvoidingView
         style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.container}>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -68,29 +70,15 @@ export const PostModal: React.FC<PostModalProps> = ({
             value={postText}
             onChangeText={onPostTextChange}
             maxLength={FIELD_LIMITS.communityPost}
-            editable={!isPosting}
             accessibilityLabel={isEdit ? 'Edit post text' : 'Post text'}
           />
 
           {selectedMedia && (
-            <View style={styles.mediaPreview}>
-              <Text style={styles.mediaLabel}>
-                Selected {selectedMedia.type}:
-              </Text>
-              <Text style={styles.mediaName} numberOfLines={1}>
-                {selectedMedia.uri.split('/').pop()}
-              </Text>
-              <TouchableOpacity
-                style={styles.removeMediaBtn}
-                onPress={onRemoveMedia}
-                disabled={isPosting}
-                accessibilityRole="button"
-                accessibilityLabel="Remove selected media"
-                accessibilityState={{ disabled: isPosting }}
-              >
-                <Ionicons name="close" size={20} color="#C94F6D" />
-              </TouchableOpacity>
-            </View>
+            <CommunityMediaPreview
+              media={selectedMedia}
+              onRemove={onRemoveMedia}
+              disabled={isPosting}
+            />
           )}
 
           <TouchableOpacity
@@ -103,7 +91,10 @@ export const PostModal: React.FC<PostModalProps> = ({
           >
             <Ionicons name="images" size={24} color="#7452C2" />
             <Text style={styles.pickMediaText}>
-              {isEdit ? 'Change Image/Video' : 'Select Image/Video'}
+              {isEdit ? 'Change Photo/Video' : 'Add Photo/Video'}
+            </Text>
+            <Text style={styles.pickMediaHint}>
+              Photo up to 10 MB • Video up to 50 MB, 3 minutes
             </Text>
           </TouchableOpacity>
 
@@ -175,31 +166,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     backgroundColor: '#FBF8FE',
   },
-  mediaPreview: {
-    marginBottom: 20,
-    padding: 10,
-    backgroundColor: '#F7F2FC',
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  mediaLabel: {
-    color: '#35215E',
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  mediaName: {
-    color: '#5F4B8B',
-    fontSize: 12,
-    maxWidth: '100%',
-  },
-  removeMediaBtn: {
-    marginTop: 6,
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 5,
-  },
   pickMediaBtn: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -213,6 +179,12 @@ const styles = StyleSheet.create({
     color: '#7452C2',
     fontWeight: '600',
     marginTop: 5,
+  },
+  pickMediaHint: {
+    color: '#5F4B8B',
+    fontSize: 12,
+    marginTop: 3,
+    textAlign: 'center',
   },
   actions: {
     flexDirection: 'row',

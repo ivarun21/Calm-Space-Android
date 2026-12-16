@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
-import { pickMediaFromGallery } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,7 +15,21 @@ import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
-import { uploadCommunityMedia } from '@/lib/communityMedia';
+import {
+  friendlyCommunityMediaError,
+  pickCommunityMedia,
+  uploadCommunityMedia,
+  type CommunityMediaSelection,
+} from '@/lib/communityMedia';
+import {
+  confirmOptimisticPost,
+  makeOptimisticPost,
+  makeOptimisticPostId,
+  prependOptimisticPost,
+  removeOptimisticPost,
+  type CommunityPages,
+} from '@/lib/communityOptimistic';
+import { CommunityMediaPreview } from '@/components/community/CommunityMediaPreview';
 import { isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
@@ -70,7 +83,7 @@ export default function BuddyConnect() {
   const [modalVisible, setModalVisible] = useState(false);
   const [draftOwnerId, setDraftOwnerId] = useState<string | null>(null);
   const [postText, setPostText] = useState('');
-  const [selectedMedia, setSelectedMedia] = useState<{ uri: string; type: 'image' | 'video' } | null>(null);
+  const [selectedMedia, setSelectedMedia] = useState<CommunityMediaSelection | null>(null);
   const [isPosting, setIsPosting] = useState(false);
   const [commentsModalVisible, setCommentsModalVisible] = useState(false);
   const [commentsOwnerId, setCommentsOwnerId] = useState<string | null>(null);
@@ -142,24 +155,34 @@ export default function BuddyConnect() {
   useEffect(() => {
     if (!viewerId) return;
     const id = viewerId;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase.channel(uniqueChannelName('community_posts_' + id))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
         () => {
-          if (accountRef.current === id) {
-            void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
-          }
+          if (accountRef.current !== id) return;
+          if (refreshTimer) clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(() => {
+            if (accountRef.current === id) {
+              void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
+            }
+          }, 800);
         }).subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void supabase.removeChannel(channel);
+    };
   }, [viewerId, queryClient]);
 
   const pickMedia = async () => {
     const id = viewerId;
     if (!id) return;
     try {
-      const media = await pickMediaFromGallery();
+      const media = await pickCommunityMedia();
       if (media && await verifiedViewer(id)) setSelectedMedia(media);
-    } catch {
-      if (accountRef.current === id) Alert.alert('Error', 'Could not select media.');
+    } catch (error) {
+      if (accountRef.current === id) {
+        Alert.alert('Media not added', friendlyCommunityMediaError(error));
+      }
     }
   };
 
@@ -182,29 +205,69 @@ export default function BuddyConnect() {
       return;
     }
     postingLock.current = true;
+    // Close the composer immediately and show the post at the top of
+    // the feed. The old flow kept the centred box on screen during
+    // the 2-3s upload while the keyboard/layout resized around it,
+    // which is what made it shake up and down.
+    const tempId = makeOptimisticPostId();
+    const optimistic = makeOptimisticPost({
+      id: tempId,
+      authorId: owner,
+      // Anonymous for student/peer: no name ever enters the row.
+      authorName: '',
+      authorUsername: '',
+      authorProfilePic: profile?.profile_picture_index ?? 0,
+      authorType: profile?.type || 'STUDENT',
+      content: draft,
+      media,
+    });
+    queryClient.setQueryData<CommunityPages>(
+      ['community_posts', owner],
+      (data) => prependOptimisticPost(data, optimistic),
+    );
     setIsPosting(true);
+    setModalVisible(false);
+    setDraftOwnerId(null);
+    setPostText('');
+    setSelectedMedia(null);
     try {
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
-      const mediaUrl = media ? await uploadCommunityMedia(media.uri, media.type, owner, verifiedViewer) : null;
+      const mediaUrl = media
+        ? await uploadCommunityMedia(media.uri, media.type, owner, verifiedViewer, media)
+        : null;
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
+      const createdAt = new Date().toISOString();
       const { data, error } = await supabase.from('community_post').insert([{
         profile_id: owner, user_id: studentRegNo,
         content: draft, media_url: mediaUrl, media_type: media?.type || null,
-        created_at: new Date().toISOString(),
+        created_at: createdAt,
       }]).select('id, profile_id').maybeSingle();
-      if (error || !isConfirmedCommunityPostInsert(data, owner)) {
+      if (error || !data || !isConfirmedCommunityPostInsert(data, owner)) {
         throw new Error('Post save not confirmed');
       }
-      if (accountRef.current !== owner) return;
-      Alert.alert('Success', 'Post created successfully!');
-      setModalVisible(false);
-      setDraftOwnerId(null);
-      setPostText('');
-      setSelectedMedia(null);
-      void queryClient.invalidateQueries({ queryKey: ['community_posts', owner] });
-    } catch {
+      queryClient.setQueryData<CommunityPages>(
+        ['community_posts', owner],
+        (pages) => confirmOptimisticPost(pages, tempId, {
+          ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
+        }),
+      );
+    } catch (error) {
+      queryClient.setQueryData<CommunityPages>(
+        ['community_posts', owner],
+        (pages) => removeOptimisticPost(pages, tempId),
+      );
       if (accountRef.current === owner) {
-        Alert.alert('Post not confirmed', 'Could not confirm the post was saved. Your draft is still available.');
+        // Draft restored in the composer, with the clear reason.
+        setPostText(draft);
+        setSelectedMedia(media);
+        setDraftOwnerId(owner);
+        setModalVisible(true);
+        Alert.alert(
+          'Post not saved',
+          media
+            ? `${friendlyCommunityMediaError(error)} Your draft is still available.`
+            : 'Could not confirm the post was saved. Your draft is still available.',
+        );
       }
     } finally {
       postingLock.current = false;
@@ -372,7 +435,10 @@ export default function BuddyConnect() {
     setNewComment('');
   };
 
-  const visiblePosts = filterBlockedContent(posts, blockedIds, viewerId);
+  const visiblePosts = useMemo(
+    () => filterBlockedContent(posts, blockedIds, viewerId),
+    [posts, blockedIds, viewerId],
+  );
   const visibleComments = filterBlockedContent(comments, blockedIds, viewerId);
 
   const [menuTarget, setMenuTarget] = useState<
@@ -480,7 +546,7 @@ export default function BuddyConnect() {
                   {new Date(item.created_at).toLocaleDateString()} • {new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                 </Text>
               </View>
-              {item.author_id === session?.user?.id ? (
+              {item.pending ? null : item.author_id === session?.user?.id ? (
                 <TouchableOpacity
                   style={{
                     padding: 8,
@@ -506,6 +572,23 @@ export default function BuddyConnect() {
                 </TouchableOpacity>
               )}
             </View>
+
+            {item.pending && (
+              <Text style={{
+                alignSelf: 'flex-start',
+                backgroundColor: Colors.sunGlowSoft,
+                color: Colors.primaryDeep,
+                fontSize: 12,
+                fontWeight: '700',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+                overflow: 'hidden',
+                marginBottom: 8,
+              }}>
+                Posting...
+              </Text>
+            )}
 
             {item.content && (
               <Text style={{
@@ -619,12 +702,12 @@ export default function BuddyConnect() {
       />
 
       <Modal
-        animationType="slide"
+        animationType="fade"
         transparent={true}
         visible={modalVisible && Boolean(viewerId) && draftOwnerId === viewerId}
         onRequestClose={() => setModalVisible(false)}
       >
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
             backgroundColor: Colors.surface,
@@ -661,44 +744,14 @@ export default function BuddyConnect() {
               value={postText}
               onChangeText={setPostText}
               maxLength={FIELD_LIMITS.communityPost}
-              editable={!isPosting}
             />
             
             {selectedMedia && (
-              <View style={{
-                marginBottom: 20,
-                padding: 10,
-                backgroundColor: Colors.background,
-                borderRadius: 10,
-                alignItems: 'center',
-              }}>
-                <Text style={{
-                  color: Colors.text,
-                  fontSize: 14,
-                  marginBottom: 10,
-                }}>
-                  Selected {selectedMedia.type}:
-                </Text>
-                <Text style={{
-                  color: Colors.textSecondary,
-                  fontSize: 12,
-                  maxWidth: '100%',
-                }} numberOfLines={1}>
-                  {selectedMedia.uri.split('/').pop()}
-                </Text>
-                <TouchableOpacity
-                  style={{
-                    marginTop: 10,
-                    padding: 5,
-                  }}
-                  onPress={() => setSelectedMedia(null)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove selected media"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name="close" size={20} color={Colors.error} />
-                </TouchableOpacity>
-              </View>
+              <CommunityMediaPreview
+                media={selectedMedia}
+                onRemove={() => setSelectedMedia(null)}
+                disabled={isPosting}
+              />
             )}
             
             <View style={{
@@ -722,7 +775,15 @@ export default function BuddyConnect() {
                   fontWeight: '600',
                   marginTop: 8,
                 }}>
-                  Select Image/Video
+                  Add Photo/Video
+                </Text>
+                <Text style={{
+                  color: Colors.textSecondary,
+                  fontSize: 12,
+                  marginTop: 3,
+                  textAlign: 'center',
+                }}>
+                  Photo up to 10 MB • Video up to 50 MB, 3 minutes
                 </Text>
               </TouchableOpacity>
             </View>

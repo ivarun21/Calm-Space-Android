@@ -31,7 +31,11 @@ import { CommentsModal } from '@/components/admin/modals/CommentsModal';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
-import { pickMediaFromGallery } from '@/lib/utils';
+import {
+  friendlyCommunityMediaError,
+  pickCommunityMedia,
+  type CommunityMediaSelection,
+} from '@/lib/communityMedia';
 import type { CommunityPost, PostComment } from '@/types/Community';
 import { Alert } from '@/lib/appAlert';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
@@ -72,7 +76,7 @@ export default function ExpertHome() {
   // Community add-post / comments (existing modals reused).
   const [postModalVisible, setPostModalVisible] = useState(false);
   const [postText, setPostText] = useState('');
-  const [selectedMedia, setSelectedMedia] = useState<{ uri: string; type: 'image' | 'video' } | null>(null);
+  const [selectedMedia, setSelectedMedia] = useState<CommunityMediaSelection | null>(null);
   const [isPosting, setIsPosting] = useState(false);
   const [commentsModalVisible, setCommentsModalVisible] = useState(false);
   const [selectedPost, setSelectedPost] = useState<CommunityPost | null>(null);
@@ -95,19 +99,35 @@ export default function ExpertHome() {
   }, [session?.user.id]);
 
   const handlePickMedia = async () => {
-    const media = await pickMediaFromGallery();
-    if (media) setSelectedMedia(media);
+    try {
+      const media = await pickCommunityMedia();
+      if (media) setSelectedMedia(media);
+    } catch (error) {
+      Alert.alert('Media not added', friendlyCommunityMediaError(error));
+    }
   };
 
   const handleCreatePost = async () => {
     if (isPosting) return;
+    // Close the composer at once: the post already shows in the feed
+    // (optimistic) and no waiting box shakes on screen while it saves.
+    const draftText = postText;
+    const draftMedia = selectedMedia;
     setIsPosting(true);
+    setPostModalVisible(false);
+    setPostText('');
+    setSelectedMedia(null);
     try {
-      if (await createPost(postText, selectedMedia)) {
-        setPostModalVisible(false);
-        setPostText('');
-        setSelectedMedia(null);
-        Alert.alert('Success', 'Post created successfully!');
+      const ok = await createPost(draftText, draftMedia, {
+        name: profile?.name || undefined,
+        username: profile?.username || undefined,
+        profilePic: profile?.profile_picture_index ?? 0,
+        type: profile?.type || 'EXPERT',
+      });
+      if (!ok) {
+        setPostText(draftText);
+        setSelectedMedia(draftMedia);
+        setPostModalVisible(true);
       }
     } finally {
       setIsPosting(false);
@@ -202,8 +222,7 @@ export default function ExpertHome() {
       },
       onMoodTap: () => {
         void (async () => {
-          await checkForMoodPrompt();
-          setMoodModalVisible(true);
+          if (await checkForMoodPrompt()) setMoodModalVisible(true);
         })();
       },
     });

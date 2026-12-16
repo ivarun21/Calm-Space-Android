@@ -368,12 +368,19 @@ export default function ExpertClientPage() {
           onPress: async () => {
             if (!beginAction(session.id)) return;
             try {
-              // Delete only if the status is still what this screen saw,
-              // and confirm a row was actually removed.
+              // Delete only this expert's own request, only if the
+              // status is still what this screen saw, and confirm a
+              // row was actually removed. Another provider's booking
+              // can never be deleted from here.
+              if (!profile?.id || session.expert_id !== profile.id) {
+                Alert.alert('Not permitted', 'You can only delete your own session requests.');
+                return;
+              }
               const { data: deleted, error } = await supabase
                 .from('book_request')
                 .delete()
                 .eq('id', session.id)
+                .eq('expert_id', profile.id)
                 .eq('status', session.status)
                 .select('id');
 

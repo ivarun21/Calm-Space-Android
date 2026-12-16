@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { hideNavigationBar } from '@/lib/immersiveNavigation';
 import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -93,6 +94,19 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // Only a successful check marks a session as checked; a failed one
   // leaves this unset so the next session/foreground change retries.
   const mfaCheckedKeyRef = useRef<string | null>(null);
+  const mfaInputRef = useRef<TextInput | null>(null);
+  const mfaKeyboardInset = useKeyboardComposerInset();
+
+  // Challenge khulte hi cursor seedha code box mein: pehle keyboard
+  // (login password se) khula reh jaata tha lekin focus is input par
+  // nahi aata tha, isliye type karne par kuch nahi hota tha. Overlay
+  // mount hone ke baad focus karo, aur galat code par bhi cursor
+  // wapas box mein rakho.
+  useEffect(() => {
+    if (mfaStatus !== 'challenge') return;
+    const timer = setTimeout(() => mfaInputRef.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [mfaStatus, mfaError]);
   const mfaClearForUserRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -257,7 +271,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         </View>
       )}
       {userId && mfaStatus !== 'clear' && decision.action === 'allow' && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24, paddingBottom: 24 + mfaKeyboardInset }}>
           {mfaStatus === 'checking' ? (
             <>
               <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Checking authenticator status" />
@@ -301,9 +315,14 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             Enter the 6-digit code from your authenticator app to continue.
           </Text>
           <TextInput
+            ref={mfaInputRef}
+            autoFocus
             value={mfaCode}
             onChangeText={(t) => setMfaCode(t.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
+            cursorColor={Colors.primary}
             maxLength={6}
             placeholder="6-digit code"
             placeholderTextColor={Colors.textLight}

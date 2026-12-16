@@ -9,12 +9,15 @@ import { profilePics } from '@/constants/ProfilePhotos';
 import Toast from 'react-native-toast-message';
 import { normalizeAdminRequestStatus } from '@/lib/adminAccountSafety';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { changeUserRole } from '@/lib/adminUpdates';
+import { useAuth } from '@/providers/AuthProvider';
 
 export const useAdminDashboard = (activeTab: string) => {
   // Scope the realtime channel to this hook instance so a remount (or a
   // second dashboard) never collides with a not-yet-removed channel of
   // the same name.
   const channelScope = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const { session } = useAuth();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
@@ -128,12 +131,9 @@ export const useAdminDashboard = (activeTab: string) => {
     logger.info(`Changing user type for ${userName}`, { from: oldType, to: newType });
 
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ type: newType })
-        .eq('id', userId);
-
-      if (error) throw error;
+      // Pakka RPC raasta; 0-row wala chup-chaap fail yahan nahi hoga.
+      const result = await changeUserRole(session?.user.id, userId, newType);
+      if (!result.ok) throw new Error(result.error);
 
       setUsers(prev => prev.map(u =>
         u.id === userId

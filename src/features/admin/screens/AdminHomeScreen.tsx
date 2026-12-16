@@ -5,7 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
-import { pickMediaFromGallery } from '@/lib/utils';
+import {
+  friendlyCommunityMediaError,
+  pickCommunityMedia,
+  type CommunityMediaSelection,
+} from '@/lib/communityMedia';
 import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
 import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
@@ -21,7 +25,6 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { canRemoveAuthenticator, removeUserAuthenticator } from '@/lib/adminAuthenticatorReset';
 import { filterAdminUsers } from '@/lib/adminUserSearch';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
-import { filterBlockedContent } from '@/lib/userSafety';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { useNotificationsByExpertId } from '@/api/Notifications';
@@ -57,8 +60,11 @@ export default function AdminHome() {
   const { isRationaleVisible, confirmRationale, cancelRationale } =
     useHomeNotifications({
       userId: hasAdminAccess ? session?.user.id : null,
+      // Notification tap seedha usi chat mein jaye; inbox screen
+      // participantId param padhti hi nahi thi, isliye tap par
+      // sirf inbox khulta tha, chat nahi.
       onMessageTap: (senderId) => router.push({
-        pathname: '/admin/message',
+        pathname: '/admin/chat',
         params: { participantId: senderId },
       } as never),
       onMoodTap: () => {},
@@ -109,7 +115,7 @@ export default function AdminHome() {
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
 
   // Hooks
-  const { users, loadingUsers, stats, changingType, handleChangeUserType } = useAdminUsers(activeTab, homeSection === 'users');
+  const { users, loadingUsers, stats, changingType, handleChangeUserType, authenticatorIds, markAuthenticatorRemoved } = useAdminUsers(activeTab, homeSection === 'users');
   const [visibleUserCount, setVisibleUserCount] = useState(30);
   const {
     posts, loadingPosts, isPosting, comments,
@@ -125,12 +131,16 @@ export default function AdminHome() {
 
   // Form States
   const [postText, setPostText] = useState('');
-  const [selectedMedia, setSelectedMedia] = useState<{ uri: string; type: 'image' | 'video' } | null>(null);
+  const [selectedMedia, setSelectedMedia] = useState<CommunityMediaSelection | null>(null);
   const [newComment, setNewComment] = useState('');
 
   const handlePickMedia = async () => {
-    const result = await pickMediaFromGallery();
-    if (result) setSelectedMedia(result);
+    try {
+      const result = await pickCommunityMedia();
+      if (result) setSelectedMedia(result);
+    } catch (error) {
+      Alert.alert('Media not added', friendlyCommunityMediaError(error));
+    }
   };
 
   const handleCreatePost = async () => {
@@ -139,14 +149,22 @@ export default function AdminHome() {
       Alert.alert('Empty post', 'Write something or attach an image/video before posting.');
       return;
     }
-    const success = await createPost(postText, selectedMedia, session.user.id);
-    if (success) {
-      setPostModalVisible(false);
-      setPostText('');
-      setSelectedMedia(null);
-      Alert.alert('Success', 'Post created successfully!');
-    } else {
-      Alert.alert('Post not saved', 'Your post could not be published. Please try again.');
+    // Close the composer at once: the post already shows in the feed
+    // (optimistic) and no waiting box shakes on screen while it saves.
+    const draftText = postText;
+    const draftMedia = selectedMedia;
+    setPostModalVisible(false);
+    setPostText('');
+    setSelectedMedia(null);
+    const success = await createPost(draftText, draftMedia, session.user.id, {
+      name: adminProfile?.name || undefined,
+      profilePic: adminProfile?.profile_picture_index ?? 0,
+    });
+    if (!success) {
+      // Draft back, ready to retry (the hook showed the clear reason).
+      setPostText(draftText);
+      setSelectedMedia(draftMedia);
+      setPostModalVisible(true);
     }
   };
 
@@ -200,6 +218,7 @@ export default function AdminHome() {
               if (!result.ok) {
                 Alert.alert('Could not remove', result.error);
               } else if (result.removedCount > 0) {
+                markAuthenticatorRemoved(user.id);
                 Alert.alert('Done', `${user.name}'s authenticator has been removed. They can now sign in with password only.`);
               } else {
                 Alert.alert('Done', `${user.name} had no authenticator set up.`);
@@ -347,6 +366,9 @@ export default function AdminHome() {
         onFilterPress={setUserTypeFilter}
       />
 
+      {authenticatorIds === null && !loadingUsers && filteredUsers.length > 0 ? (
+        <Text style={styles.infoText}>Authenticator status is unavailable right now, so the Remove Authenticator button is hidden.</Text>
+      ) : null}
       {loadingUsers ? (
         <Text style={styles.infoText}>Loading users...</Text>
       ) : filteredUsers.length === 0 ? (
@@ -361,6 +383,7 @@ export default function AdminHome() {
             onToggleBlockPress={(u) => toggleBlock(u.id, u.name)}
             onRemoveAuthenticatorPress={handleRemoveAuthenticator}
             removingAuthenticator={removingAuthenticatorId === user.id}
+            hasAuthenticator={authenticatorIds?.has(user.id) ?? false}
           />
         ))
       )}
@@ -384,7 +407,7 @@ export default function AdminHome() {
       </View>
 
       <FlatList
-        data={filterBlockedContent(posts, blockedIds, session?.user.id ?? null)}
+        data={posts}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
           <CommunityPostCard

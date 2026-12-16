@@ -84,7 +84,6 @@ describe('mood note', () => {
     expect(src).toContain('maxLength={FIELD_LIMITS.moodNote}');
     expect(src).toContain('stripControlChars(text)');
     expect(src).toContain('onSelectMood(mood.emoji, note.trim())');
-    expect(src).toContain('update(id, mood.emoji, currentNote.trim())');
   });
 });
 

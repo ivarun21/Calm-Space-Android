@@ -8,6 +8,7 @@ import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { Alert } from '@/lib/appAlert';
 
 interface ReportRow {
   id: string;
@@ -84,6 +85,11 @@ export function ContentReports() {
   useEffect(() => { void load(); }, [load]);
 
   const setStatus = async (row: ReportRow, status: string) => {
+    const previousStatus = row.status;
+    // UI turant badlo; server mana kare to wapas purana + saaf
+    // sandesh. Pehle fail chup-chaap hota tha, admin ko lagta tha
+    // button kaam hi nahi karta.
+    setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, status } : r)));
     const { data, error } = await supabase
       .from('content_reports')
       .update({ status })
@@ -91,8 +97,17 @@ export function ContentReports() {
       .select('id, status')
       .maybeSingle();
     if (!error && data?.status === status) {
-      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, status } : r)));
+      if (accountId) {
+        saveScreenCache(accountId, 'admin-reports', {
+          rows: rows.map((r) => (r.id === row.id ? { ...r, status } : r)),
+          names,
+        });
+      }
+      return;
     }
+    setRows((prev) => prev.map((r) =>
+      (r.id === row.id ? { ...r, status: previousStatus } : r)));
+    Alert.alert('Could not update', 'Report status could not be saved. Please try again.');
   };
 
   return (

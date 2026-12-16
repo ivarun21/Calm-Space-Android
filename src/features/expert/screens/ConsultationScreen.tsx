@@ -74,11 +74,8 @@ export default function ConsultationPage() {
         }, [profile?.id])
     );
 
-    // Blocked users' conversations stay hidden, even if the block list
-    // arrives after the messages did.
-    useEffect(() => {
-        setGroupedConversations(prev => prev.filter(c => !blockedIds.has(c.sender_id)));
-    }, [blockedIds]);
+    // Block ke baad bhi purani conversations dikhti rehti hain;
+    // blocked list sirf notification chup rakhne ke kaam aati hai.
 
 
     // Search people as the expert types (name or registration number).
@@ -173,8 +170,7 @@ export default function ConsultationPage() {
 
         const visible = allMessages.filter(message => {
             const partnerId = message.sender_id === profile?.id ? message.receiver_id : message.sender_id;
-            return !blockedIdsRef.current.has(partnerId) &&
-                isMessageVisibleAfterClear(message, clearCutoffsRef.current.get(partnerId) ?? null);
+            return isMessageVisibleAfterClear(message, clearCutoffsRef.current.get(partnerId) ?? null);
         });
 
         const grouped = visible.reduce((acc, message) => {
@@ -301,7 +297,7 @@ export default function ConsultationPage() {
             if (searchResults && searchResults.length > 0) {
                 // Convert search results to Student format
                 const foundStudents: Student[] = searchResults
-                    .filter(result => result.id !== profile?.id && !blockedIds.has(result.id))
+                    .filter(result => result.id !== profile?.id)
                     .map(result => ({
                         id: result.id,
                         name: result.name || 'Calm Space member',
