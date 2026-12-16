@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.calmspace.helpdeskapp",
-      "versionCode": 10,
+      "versionCode": 20,
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.POST_NOTIFICATIONS",
