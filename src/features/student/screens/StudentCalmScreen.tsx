@@ -38,7 +38,7 @@ export default function StudentCalm() {
     <View style={styles.container}>
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Student Calm Space</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Student Support</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
