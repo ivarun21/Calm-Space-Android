@@ -31,7 +31,7 @@ describe('journal server sync mapping', () => {
     });
     expect(row).toEqual({
       user_id: 'u1', entry_date: '2026-12-16', text: 'aaj ka din',
-      updated_at: '2026-12-16T10:00:00.000Z',
+      content: 'aaj ka din', updated_at: '2026-12-16T10:00:00.000Z',
     });
     expect(fromJournalRow(row)?.text).toBe('aaj ka din');
     expect(fromJournalRow({ entry_date: '2026-12-16', text: '  ' })).toBeNull();

@@ -6,7 +6,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, Te
 import Svg, { Path } from 'react-native-svg';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
-import { FACULTY } from '@/constants/courses';
+import { FACULTY, facultyCourseValue } from '@/constants/courses';
 import { checkPhoneExists, checkUsernameExists, checkRegistrationNumberExists } from "@/api/Profile";
 import { dobToIso } from "@/lib/accountSettings";
 import {
@@ -286,7 +286,7 @@ export default function StudentRegister() {
             name: validated.name,
             registration_number: validated.registrationNumber,
             phone_number: validated.phone,
-            course: 'FACULTY_OF_' + validated.course.replace(/\s+/g, '_').toUpperCase(),
+            course: facultyCourseValue(validated.course),
             date_of_birth: validated.dobIso,
             type: "STUDENT",
           },
@@ -355,7 +355,7 @@ export default function StudentRegister() {
         type: 'STUDENT',
         registration_number: Number(validated.registrationNumber),
         phone_number: Number(validated.phone),
-        course: 'FACULTY_OF_' + validated.course.replace(/\s+/g, '_').toUpperCase(),
+        course: facultyCourseValue(validated.course),
         date_of_birth: validated.dobIso,
       };
       let profileSaved = false;

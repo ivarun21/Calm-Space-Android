@@ -15,6 +15,9 @@ export interface JournalRow {
   user_id: string;
   entry_date: string;
   text: string;
+  // Purani table mein content NOT NULL hai; dono bhejo taaki save
+  // migration se pehle bhi chal jaye.
+  content: string;
   updated_at: string;
 }
 
@@ -29,18 +32,23 @@ export const toJournalRow = (userId: string, entry: JournalEntry): JournalRow =>
   user_id: userId,
   entry_date: entry.date,
   text: entry.text,
+  content: entry.text,
   updated_at: entry.updatedAt,
 });
 
-export const fromJournalRow = (row: Partial<JournalRow>): JournalEntry | null =>
-  typeof row.entry_date === 'string' && typeof row.text === 'string' && row.text.trim()
+export const fromJournalRow = (row: Partial<JournalRow>): JournalEntry | null => {
+  const text = typeof row.text === 'string' && row.text.trim()
+    ? row.text
+    : (typeof row.content === 'string' ? row.content : '');
+  return typeof row.entry_date === 'string' && text.trim()
     ? {
         date: row.entry_date.slice(0, 10),
-        text: row.text,
+        text,
         updatedAt: typeof row.updated_at === 'string'
           ? row.updated_at : `${row.entry_date.slice(0, 10)}T00:00:00.000Z`,
       }
     : null;
+};
 
 export const toGratitudeRow = (userId: string, entry: GratitudeEntry): GratitudeRow => ({
   user_id: userId,
@@ -87,7 +95,7 @@ export async function fetchRemoteJournal(
 ): Promise<{ journal: JournalEntry[]; gratitude: GratitudeEntry[] }> {
   const [journal, gratitude] = await Promise.all([
     client.from('journal_entries')
-      .select('user_id, entry_date, text, updated_at')
+      .select('user_id, entry_date, text, content, updated_at')
       .eq('user_id', userId).order('entry_date', { ascending: false }).limit(1000),
     client.from('gratitude_entries')
       .select('user_id, entry_date, items, updated_at')
