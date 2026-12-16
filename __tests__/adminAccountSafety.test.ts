@@ -15,7 +15,8 @@ describe('admin identity and role change safeguards', () => {
   });
   it('rejects self-demotion and invalid target roles', () => {
     expect(isAllowedAdminRoleChange('a', 'b', 'PEER')).toBe(true);
-    expect(isAllowedAdminRoleChange('a', 'b', 'ADMIN')).toBe(true);
+    expect(isAllowedAdminRoleChange('a', 'b', 'EXPERT')).toBe(true);
+    expect(isAllowedAdminRoleChange('a', 'b', 'ADMIN')).toBe(false);
     expect(isAllowedAdminRoleChange('a', 'a', 'STUDENT')).toBe(false);
     expect(isAllowedAdminRoleChange('a', 'b', 'SUPERUSER')).toBe(false);
     expect(isAllowedAdminRoleChange(null, 'b', 'STUDENT')).toBe(false);

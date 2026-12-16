@@ -39,11 +39,12 @@ describe('expert panel changes (16 Dec 2026)', () => {
     expect(buddy).toContain('toLocaleDateString');
   });
 
-  it('expert settings has no profile role switcher, student keeps it', () => {
+  it('no panel has a profile role switcher', () => {
     const expert = read('src/features/expert/screens/ExpertSettingsScreen.tsx');
     expect(expert).not.toContain('RoleSwitcher');
     const student = read('src/features/student/screens/StudentSettingsScreen.tsx');
-    expect(student).toContain('RoleSwitcher');
+    expect(student).not.toContain('RoleSwitcher');
+    expect(student).not.toContain('Profile role');
   });
 });
 

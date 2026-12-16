@@ -215,10 +215,9 @@ export function canManageAnnouncement(input: {
 }
 
 /**
- * Well-formed role change: a user may switch their own profile role
- * between STUDENT / PEER / EXPERT; ADMIN is never self-service and
- * never comes from signup — only an existing admin (or the database
- * owner) grants it. Expert assigning peers stays separate for now.
+ * Well-formed role change: nobody changes their own role from the
+ * app. The role chosen at registration stays; only an admin can
+ * change another user's role (database guard enforces the same).
  */
 export function isWellFormedRoleChange(input: {
   actorId: string | null | undefined;
@@ -232,12 +231,7 @@ export function isWellFormedRoleChange(input: {
     return { ok: false, error: 'Choose a valid role.' };
   }
   if (input.actorId === input.targetId) {
-    const current = normalizeRole(input.currentRole);
-    const selfRoles = ['STUDENT', 'PEER', 'EXPERT'];
-    if (current && selfRoles.includes(current) && selfRoles.includes(next)) {
-      return { ok: true };
-    }
-    return { ok: false, error: 'Admin access cannot be changed from the app.' };
+    return { ok: false, error: 'You cannot change your own role.' };
   }
   return canChangeUserRole({
     actorId: input.actorId,

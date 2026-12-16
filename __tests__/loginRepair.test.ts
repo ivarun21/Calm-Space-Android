@@ -25,7 +25,7 @@ describe('login repair', () => {
       email: 'varun@example.com',
       name: 'Varun Kumar',
       username: 'varun',
-      type: 'EXPERT',
+      type: 'STUDENT',
       registration_number: 241302259,
       phone_number: 9999999999,
       course: 'FACULTY_OF_ENGINEERING',

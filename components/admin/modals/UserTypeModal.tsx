@@ -19,7 +19,8 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 }) => {
   if (!user) return null;
 
-  const userTypes = ['STUDENT', 'PEER', 'EXPERT', 'ADMIN'];
+  // Admin yahan se nahi banta: sirf ek admin hai, database bhi rokta hai.
+  const userTypes = ['STUDENT', 'PEER', 'EXPERT'];
 
   return (
     <Modal

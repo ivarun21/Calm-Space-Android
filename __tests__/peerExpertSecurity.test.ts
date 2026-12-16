@@ -63,8 +63,8 @@ describe('Clark-Wilson separation of duties', () => {
   });
   it('khud ka role student/peer/expert ke beech, admin kabhi nahi', () => {
     const base = { actorId: 'u1', targetId: 'u1' };
-    expect(isWellFormedRoleChange({ ...base, actorRole: 'STUDENT', currentRole: 'STUDENT', newRole: 'PEER' }).ok).toBe(true);
-    expect(isWellFormedRoleChange({ ...base, actorRole: 'PEER', currentRole: 'PEER', newRole: 'EXPERT' }).ok).toBe(true);
+    expect(isWellFormedRoleChange({ ...base, actorRole: 'STUDENT', currentRole: 'STUDENT', newRole: 'PEER' }).ok).toBe(false);
+    expect(isWellFormedRoleChange({ ...base, actorRole: 'PEER', currentRole: 'PEER', newRole: 'EXPERT' }).ok).toBe(false);
     expect(isWellFormedRoleChange({ ...base, actorRole: 'EXPERT', currentRole: 'EXPERT', newRole: 'ADMIN' }).ok).toBe(false);
     expect(isWellFormedRoleChange({ actorId: 'e1', actorRole: 'EXPERT', targetId: 'u2', currentRole: 'STUDENT', newRole: 'PEER' }).ok).toBe(false);
     expect(isWellFormedRoleChange({ actorId: 'a1', actorRole: 'ADMIN', targetId: 'u2', currentRole: 'STUDENT', newRole: 'PEER' }).ok).toBe(true);

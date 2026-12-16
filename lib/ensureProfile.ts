@@ -51,7 +51,8 @@ export function profileSeedFromUser(user: {
     email: email.toLowerCase(),
     name: text(meta.name) ?? 'User',
     username: text(meta.username) ?? `u_${user.id.slice(0, 8)}`,
-    type: normalizeRole(text(meta.type)) ?? 'STUDENT',
+    // Naya account hamesha STUDENT; peer/expert admin banata hai.
+    type: 'STUDENT',
   };
   const reg = digits(meta.registration_number);
   if (reg !== undefined) seed.registration_number = reg;

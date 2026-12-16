@@ -15,7 +15,7 @@ export function isAllowedAdminRoleChange(
   newType: string,
 ): boolean {
   return Boolean(requesterId && targetId && requesterId !== targetId &&
-    ['STUDENT', 'PEER', 'EXPERT', 'ADMIN'].includes(newType));
+    ['STUDENT', 'PEER', 'EXPERT'].includes(newType));
 }
 
 export function isConfirmedAdminRoleUpdate(
