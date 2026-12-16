@@ -24,6 +24,8 @@ import {
     isMessageVisibleAfterClear,
     parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
+import { resolveChatBodyState } from '@/lib/chatLoadState';
+import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -56,6 +58,8 @@ export default function ConsultationPage() {
     const blockedIdsRef = useRef(blockedIds);
     blockedIdsRef.current = blockedIds;
     const [loadError, setLoadError] = useState(false);
+    // Pehla load pura hone tak "No Messages" nahi: skeleton.
+    const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
     // Hide cutoffs / partner profiles from the last load, so realtime
     // regrouping applies the same filters and names as loadMessages.
     const clearCutoffsRef = useRef(new Map<string, number>());
@@ -236,6 +240,7 @@ export default function ConsultationPage() {
                 // Keep whatever is on screen; flag it so the empty state
                 // shows a retry instead of a silent "No Messages".
                 setLoadError(true);
+                setSettledAccountId(profile.id);
                 return;
             }
 
@@ -255,11 +260,13 @@ export default function ConsultationPage() {
             }
 
             setLoadError(false);
+            setSettledAccountId(profile.id);
             setMessages(messagesData);
             setGroupedConversations(groupMessagesBySender(messagesData));
         } catch (error) {
             logger.error('Error loading messages:', error);
             setLoadError(true);
+            if (profile) setSettledAccountId(profile.id);
         }
     };
 
@@ -529,6 +536,13 @@ export default function ConsultationPage() {
                 {activeTab === 'messages' ? (
                     // Messages Tab
                     groupedConversations.length === 0 ? (
+                      resolveChatBodyState({
+                        messageCount: 0,
+                        initialLoadDone: settledAccountId === session?.user.id,
+                        loadFailed: loadError,
+                      }) === 'skeleton' ? (
+                        <ChatLoadingSkeleton variant="inbox" />
+                      ) : (
                         <View style={styles.emptyContainer}>
                             {loadError ? (
                                 <>
@@ -556,6 +570,7 @@ export default function ConsultationPage() {
                                 </>
                             )}
                         </View>
+                      )
                     ) : (
                         <FlatList
                             data={groupedConversations}

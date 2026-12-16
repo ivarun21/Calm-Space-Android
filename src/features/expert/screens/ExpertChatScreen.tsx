@@ -25,6 +25,9 @@ import { cleanBio } from '@/lib/profileBio';
 import { useComposerBottomPadding, useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { peekCachedMessages, loadCachedMessages, saveCachedMessages } from '@/lib/chatMessageCache';
 import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
+import { resolveChatBodyState } from '@/lib/chatLoadState';
+import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 
 
 
@@ -36,6 +39,7 @@ export default function ExpertChatPage() {
     const router = useRouter();
     const composerPaddingBottom = useComposerBottomPadding();
     const keyboardInset = useKeyboardComposerInset();
+    const online = useOnline();
     const params = useLocalSearchParams<{ studentId?: string }>();
     const requestedStudentId = typeof params.studentId === 'string' ? params.studentId : null;
 
@@ -65,6 +69,8 @@ export default function ExpertChatPage() {
     const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
     const [bioSheetOpen, setBioSheetOpen] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [retryCount, setRetryCount] = useState(0);
     const [isSending, setIsSending] = useState(false);
     const flatListRef = useRef<FlatList>(null);
     const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -87,11 +93,17 @@ export default function ExpertChatPage() {
         if (keyboardInset > 0 && isNearBottomRef.current) scrollToLatest(true);
     }, [keyboardInset, scrollToLatest]);
 
+    // Internet wapas aate hi chat taaza ho jaye.
+    useEffect(() => subscribeOnline((isOnline) => {
+        if (isOnline) setRetryCount(count => count + 1);
+    }), []);
+
     useEffect(() => {
         setMessages([]);
         setDisplayedChatKey(null);
         setNewMessage('');
         setReplyTarget(null);
+        setLoadFailed(false);
         setLoading(Boolean(chatKey));
     }, [chatKey]);
 
@@ -154,6 +166,7 @@ export default function ExpertChatPage() {
                 if (!stillActive() || request !== requestNumber) return;
                 if (error) {
                     logger.warn('Expert chat history could not be loaded');
+                    if (initialLoad) setLoadFailed(true);
                     return;
                 }
 
@@ -168,13 +181,17 @@ export default function ExpertChatPage() {
                     return merged;
                 });
                 setDisplayedChatKey(chatKey);
+                setLoadFailed(false);
                 if (firstLoad || isNearBottomRef.current) scrollToLatest(false);
                 if (conversation.some(message =>
                     message.sender_id === studentId && !message.is_read)) {
                     void markIncomingAsRead();
                 }
             } catch {
-                if (stillActive()) logger.warn('Expert chat history unavailable');
+                if (stillActive()) {
+                    logger.warn('Expert chat history unavailable');
+                    if (initialLoad) setLoadFailed(true);
+                }
             } finally {
                 if (stillActive() && request === requestNumber && initialLoad) {
                     initialLoad = false;
@@ -230,9 +247,13 @@ export default function ExpertChatPage() {
             }
             void supabase.removeChannel(channel);
         };
-    }, [chatKey, expertId, studentId, scrollToLatest]));
+    }, [chatKey, expertId, studentId, scrollToLatest, retryCount]));
 
     const sendMessage = async () => {
+        if (!online) {
+            Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
+            return;
+        }
         const text = newMessage.trim();
         const checked = validateChatMessage(text);
         if (!checked.ok) {
@@ -457,9 +478,36 @@ export default function ExpertChatPage() {
 
             {/* Messages Area */}
             <View style={styles.messagesArea}>
-                {(loading || (chatKey !== null && displayedChatKey !== chatKey)) ? (
-                    <View style={styles.loadingContainer}>
-                        <Text style={styles.loadingText}>Loading messages...</Text>
+                {resolveChatBodyState({
+                    messageCount: visibleMessages.length,
+                    initialLoadDone: !loading && chatKey !== null &&
+                        (displayedChatKey === chatKey || loadFailed),
+                    loadFailed,
+                }) === 'skeleton' ? (
+                    <ChatLoadingSkeleton />
+                ) : resolveChatBodyState({
+                    messageCount: visibleMessages.length,
+                    initialLoadDone: !loading && chatKey !== null &&
+                        (displayedChatKey === chatKey || loadFailed),
+                    loadFailed,
+                }) === 'error' ? (
+                    <View style={styles.emptyContainer}>
+                        <Text style={styles.emptyTitle}>Could Not Load Messages</Text>
+                        <Text style={styles.emptyText}>
+                            Check your connection and try again.
+                        </Text>
+                        <TouchableOpacity
+                            style={styles.sendButton}
+                            onPress={() => {
+                                setLoadFailed(false);
+                                setLoading(true);
+                                setRetryCount(count => count + 1);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Retry loading messages"
+                        >
+                            <Text style={styles.sendButtonText}>Retry</Text>
+                        </TouchableOpacity>
                     </View>
                 ) : visibleMessages.length === 0 ? (
                     <View style={styles.emptyContainer}>
@@ -471,6 +519,7 @@ export default function ExpertChatPage() {
                         </Text>
                     </View>
                 ) : (
+                    <ChatFadeIn key={chatKey ?? 'chat'}>
                     <FlatList
                         ref={flatListRef}
                         data={withDateSeparators(visibleMessages)}
@@ -494,6 +543,7 @@ export default function ExpertChatPage() {
                         }}
                         scrollEventThrottle={100}
                     />
+                    </ChatFadeIn>
                 )}
             </View>
 

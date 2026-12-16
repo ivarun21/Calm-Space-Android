@@ -31,6 +31,7 @@ import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { pickMediaFromGallery } from '@/lib/utils';
 import type { CommunityPost, PostComment } from '@/types/Community';
 import { Alert } from '@/lib/appAlert';
+import SmoothFadeIn from '@/components/SmoothFadeIn';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -218,6 +219,7 @@ export default function ExpertHome() {
       {activeTab === 'home' && <AnimatedBackground />}
 
       <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
+        <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
         {activeTab === 'home' && (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: HEADER_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
             <View style={{ alignItems: 'center', marginBottom: 30 }}>
@@ -253,6 +255,7 @@ export default function ExpertHome() {
             onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
           />
         )}
+        </SmoothFadeIn>
       </BlurTargetView>
 
       <TabBar activeTab={activeTab} setActiveTab={setActiveTab} blurTarget={blurTargetRef} />

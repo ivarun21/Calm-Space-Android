@@ -29,6 +29,8 @@ import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
+import { resolveChatBodyState } from '@/lib/chatLoadState';
+import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -52,6 +54,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  // Pehla load pura hone tak "No Conversations" nahi: skeleton.
+  const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
   const { blockedIds } = useBlockedUsers(signedInUserId);
 
   // A screen may stay mounted through account switching.
@@ -60,6 +64,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     setSentMessages([]);
     setFilteredMessages([]);
     setSelectedMessages([]);
+    setSettledAccountId(null);
   }, [signedInUserId]);
 
   // Load once on focus, then poll only while the message inbox is visible.
@@ -185,7 +190,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
       if (error) {
         logger.error('Error fetching messages:', error);
-        if (profile.id === activeAccountRef.current) setLoadError(true);
+        if (profile.id === activeAccountRef.current) {
+          setLoadError(true);
+          setSettledAccountId(profile.id);
+        }
         return;
       }
 
@@ -262,6 +270,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         // hi turant dikhega, server copy peeche se mil jaayegi.
         seedChatCacheFromInbox(profile.id, visibleMessages);
         setLoadError(false);
+        setSettledAccountId(profile.id);
         const transformedMessages = Array.from(conversationMap.values());
         setSentMessages(transformedMessages);
         setFilteredMessages(transformedMessages);
@@ -273,6 +282,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       }
       // Keep the inbox already on screen; only flag the error.
       setLoadError(true);
+      if (profile?.id && profile.id === activeAccountRef.current) {
+        setSettledAccountId(profile.id);
+      }
     }
   };
 
@@ -787,6 +799,13 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
         {/* My Messages View */}
         {(isChatDeleteMode ? getUniqueContacts(filteredMessages) : filteredMessages).length === 0 ? (
+          resolveChatBodyState({
+            messageCount: 0,
+            initialLoadDone: settledAccountId === signedInUserId,
+            loadFailed: loadError,
+          }) === 'skeleton' && searchText.length === 0 ? (
+            <ChatLoadingSkeleton variant="inbox" />
+          ) : (
             <View style={styles.emptyContainer}>
               {loadError && searchText.length === 0 ? (
                 <>
@@ -823,6 +842,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                 </>
               )}
             </View>
+          )
           ) : (
             <FlatList
               data={isChatDeleteMode ? getUniqueContacts(filteredMessages) : filteredMessages}

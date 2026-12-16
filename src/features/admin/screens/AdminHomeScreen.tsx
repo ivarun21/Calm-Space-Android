@@ -33,6 +33,7 @@ import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
+import SmoothFadeIn from '@/components/SmoothFadeIn';
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
@@ -337,6 +338,7 @@ export default function AdminHome() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <BlurTargetView ref={blurTargetRef} style={styles.content}>
+        <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
         {activeTab === 'home' && renderHomeContent()}
         {activeTab === 'BuddyConnect' && renderCommunityContent()}
         {activeTab === 'logs' && (
@@ -346,6 +348,7 @@ export default function AdminHome() {
             <AnnouncementManager expertId={session?.user.id} />
           </ScrollView>
         )}
+        </SmoothFadeIn>
       </BlurTargetView>
 
       <GlassTabBar

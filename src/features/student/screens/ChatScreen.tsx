@@ -41,6 +41,9 @@ import {
   peekCachedMessages, loadCachedMessages, saveCachedMessages,
   clearCachedConversation,
 } from '@/lib/chatMessageCache';
+import { resolveChatBodyState } from '@/lib/chatLoadState';
+import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -127,6 +130,9 @@ export default function Chat() {
   const activeChatKeyRef = useRef(chatKey);
   activeChatKeyRef.current = chatKey;
   const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
+  // Pehla load pura hone tak empty state nahi: skeleton dikhega.
+  const [settledChatKey, setSettledChatKey] = useState<string | null>(null);
+  const [failedChatKey, setFailedChatKey] = useState<string | null>(null);
   const displayedChatKeyRef = useRef<string | null>(null);
   displayedChatKeyRef.current = displayedChatKey;
   const latestChatRequest = useRef(0);
@@ -231,6 +237,7 @@ export default function Chat() {
   const [newMessage, setNewMessage] = useState('');
   const composerPaddingBottom = useComposerBottomPadding();
   const keyboardInset = useKeyboardComposerInset();
+  const online = useOnline();
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
@@ -254,6 +261,8 @@ export default function Chat() {
     clearCutoffRef.current = null;
     setChatMessages([]);
     setDisplayedChatKey(null);
+    setSettledChatKey(null);
+    setFailedChatKey(null);
     setNewMessage('');
     setReplyTarget(null);
     setParticipantOnline(false);
@@ -316,6 +325,11 @@ export default function Chat() {
   }, [tempAlias]);
 
   const handleSendMessage = useCallback(() => {
+    if (!online) {
+      // Offline mein message atke nahi: draft wahi rahe, saaf batao.
+      Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
+      return;
+    }
     if (newMessage.trim() === '' || sendRequestInFlight.current ||
         !chatKey || displayedChatKey !== chatKey || profile?.id !== signedInUserId) return;
 
@@ -383,7 +397,7 @@ export default function Chat() {
         setIsSending(false);
       }
     })();
-  }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey, replyTarget]);
+  }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey, replyTarget, online]);
 
   // Swipe/long-press: usi message ka quote laga kar jawab taiyaar.
   const startReply = useCallback((message: ChatMessage) => {
@@ -569,6 +583,8 @@ export default function Chat() {
         return merged;
       });
       setDisplayedChatKey(key);
+      setSettledChatKey(key);
+      setFailedChatKey(null);
       if (conversation.some(message => message.sender_id === contact && !message.is_read)) {
         void markIncomingAsRead(owner, contact, key);
       }
@@ -583,6 +599,10 @@ export default function Chat() {
       // A failed poll keeps the history already on screen.
       if (activeChatKeyRef.current === key && request === latestChatRequest.current) {
         logger.warn('Chat refresh failed; keeping loaded history');
+        if (displayedChatKeyRef.current !== key) {
+          setSettledChatKey(key);
+          setFailedChatKey(key);
+        }
       }
     }
   };
@@ -752,6 +772,10 @@ export default function Chat() {
       void updateParticipantStatusFromMessages();
       void loadAlias();
 
+      // Internet wapas aate hi chat taaza ho jaye.
+      const unsubscribeOnline = subscribeOnline((isOnline) => {
+        if (isOnline) void loadChatMessages();
+      });
       const unsubscribe = setupRealtimeSubscription();
       autoRefreshIntervalRef.current = setInterval(() => {
         void loadChatMessages();
@@ -768,6 +792,7 @@ export default function Chat() {
           clearTimeout(onlineTimeoutRef.current);
           onlineTimeoutRef.current = null;
         }
+        unsubscribeOnline();
         unsubscribe?.();
       };
     }, [resolvedParticipantId, participantId, chatKey])
@@ -833,6 +858,11 @@ export default function Chat() {
   // Optimized memoized message renderer
   const chatListItems = useMemo(() => withDateSeparators(visibleChatMessages), [visibleChatMessages]);
   const visibleById = useMemo(() => messagesById(visibleChatMessages), [visibleChatMessages]);
+  const chatBodyState = resolveChatBodyState({
+    messageCount: visibleChatMessages.length,
+    initialLoadDone: settledChatKey === chatKey,
+    loadFailed: failedChatKey === chatKey,
+  });
   const renderMessage = useCallback(({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
     if (listItem.kind === 'separator') {
       return (
@@ -938,6 +968,7 @@ export default function Chat() {
 
       {/* Messages */}
       <View style={{ flex: 1 }}>
+        <ChatFadeIn key={chatKey ?? 'chat'}>
         <FlatList
           ref={flatListRef}
           data={chatListItems}
@@ -964,9 +995,17 @@ export default function Chat() {
           }}
           scrollEventThrottle={100}
           ListEmptyComponent={
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
-              <Text style={{ fontSize: 16, color: '#666', textAlign: 'center' }}>No messages yet. Say hello to start the conversation.</Text>
-            </View>
+            chatBodyState === 'skeleton' ? (
+              <ChatLoadingSkeleton />
+            ) : chatBodyState === 'error' ? (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
+                <Text style={{ fontSize: 16, color: '#666', textAlign: 'center' }}>Could not load messages. Pull down to try again.</Text>
+              </View>
+            ) : (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
+                <Text style={{ fontSize: 16, color: '#666', textAlign: 'center' }}>No messages yet. Say hello to start the conversation.</Text>
+              </View>
+            )
           }
           refreshControl={
             <RefreshControl
@@ -977,6 +1016,7 @@ export default function Chat() {
             />
           }
         />
+        </ChatFadeIn>
       </View>
 
       {isContactBlocked && (
@@ -1022,7 +1062,7 @@ export default function Chat() {
       <Modal
         visible={showOptionsModal}
         transparent={true}
-        animationType="none"
+        animationType="fade"
         onRequestClose={handleOptionsClose}
         hardwareAccelerated={true}
       >
@@ -1099,7 +1139,7 @@ export default function Chat() {
       <Modal
         visible={showChangeNameModal}
         transparent={true}
-        animationType="none"
+        animationType="fade"
         onRequestClose={handleChangeNameClose}
         hardwareAccelerated={true}
       >

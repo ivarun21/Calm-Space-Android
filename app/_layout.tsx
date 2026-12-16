@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { decideNavigationGuard, loginRedirectWaitMs } from '@/lib/navigationGuard';
 import toastConfig from '@/components/CustomToast';
 import AppAlertHost from '@/components/AppAlertHost';
+import OfflineBanner from '@/components/OfflineBanner';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
 import * as Device from 'expo-device';
@@ -225,7 +226,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // depends on, and the overlay keeps protected screens from flashing.
   return (
     <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />
+      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 240, gestureEnabled: true }} />
       {decision.action !== 'allow' && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24 }}>
           {decision.action === 'role-error' ? (
@@ -435,6 +436,7 @@ export default function RootLayout() {
               <GuardedStack reducedMotion={!!reducedMotion} />
             </AppErrorBoundary>
             <StatusBar style="dark" />
+            <OfflineBanner />
             <Toast config={toastConfig}/>
             <AppAlertHost />
           </QueryProvider>

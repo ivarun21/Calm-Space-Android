@@ -18,6 +18,7 @@ import { BlurTargetView } from 'expo-blur';
 import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
+import SmoothFadeIn from '@/components/SmoothFadeIn';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
@@ -103,6 +104,7 @@ export default function StudentHome() {
       {activeTab === 'home' && <AnimatedBackground />}
 
       <BlurTargetView ref={blurTargetRef} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10 }}>
+        <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
         {activeTab === 'home' && (
           <>
             <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 16, right: 16, zIndex: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 26, paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 14, elevation: 5 }}>
@@ -136,6 +138,7 @@ export default function StudentHome() {
           </ScrollView>
         )}
         {activeTab === 'peer' && profile?.type === "PEER" && <PeerScreen />}
+        </SmoothFadeIn>
       </BlurTargetView>
 
       <TabBar tabs={TABS} activeTab={activeTab} setActiveTab={setActiveTab} registration={params.registration} blurTarget={blurTargetRef} />
