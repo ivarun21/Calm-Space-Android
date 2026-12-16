@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
-import { buildHelpMessageRow, helpSendErrorMessage, isMissingSenderColumn } from '@/lib/helpMessage';
+import { buildHelpFallbackRow, buildHelpMessageRow, helpSendErrorMessage, isMissingSenderColumn, validateHelpContact } from '@/lib/helpMessage';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { Alert } from '@/lib/appAlert';
 import { FIELD_LIMITS, validateText } from '@/lib/validation';
 import { BackButton } from '@/components/BackButton';
@@ -14,14 +15,41 @@ const BACK_TOP = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function Help() {
   const router = useRouter();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [registrationNumber, setRegistrationNumber] = useState('');
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const sendInFlight = useRef(false);
+
+  // Signed-in users: naam/email/registration apne aap bhar jaye.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!alive || !auth.user) return;
+      const { data: profile } = await supabase
+        .from('profiles').select('name, email, registration_number')
+        .eq('id', auth.user.id).maybeSingle();
+      if (!alive) return;
+      if (profile?.name) setName(profile.name);
+      setEmail(profile?.email || auth.user.email || '');
+      if (profile?.registration_number) {
+        setRegistrationNumber(String(profile.registration_number));
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
 
   const handleSendMessage = async () => {
     if (sendInFlight.current || isLoading) return;
     if (!message.trim()) {
       Alert.alert('Error', 'Please enter a message before sending.');
+      return;
+    }
+    const contact = validateHelpContact({ name, email, registrationNumber });
+    if (!contact.ok) {
+      Alert.alert('Details needed', contact.error);
       return;
     }
     const checked = validateText(message, {
@@ -41,21 +69,35 @@ export default function Help() {
       // Signed-in sender identity goes with the request so admins
       // know who asked; pre-login help stays anonymous.
       const { data: auth } = await supabase.auth.getUser();
-      let sender = null;
+      let sender: {
+        id: string | null; name: string; type: string | null;
+        email: string; registrationNumber: string | null;
+      } = {
+        id: null, name: contact.name, type: null,
+        email: contact.email, registrationNumber: contact.registrationNumber,
+      };
       if (auth.user) {
         const { data: profile } = await supabase
-          .from('profiles').select('name, type').eq('id', auth.user.id).maybeSingle();
-        sender = { id: auth.user.id, name: profile?.name ?? null, type: profile?.type ?? null };
+          .from('profiles').select('name, type, email, registration_number')
+          .eq('id', auth.user.id).maybeSingle();
+        sender = {
+          id: auth.user.id,
+          name: profile?.name || contact.name,
+          type: profile?.type ?? null,
+          email: profile?.email || auth.user.email || contact.email,
+          registrationNumber: profile?.registration_number
+            ? String(profile.registration_number)
+            : contact.registrationNumber,
+        };
       }
       let { error } = await supabase
         .from('help')
         .insert([buildHelpMessageRow(checked.value, new Date(), sender)]);
       if (error && isMissingSenderColumn(error)) {
-        // Sender columns not live yet: send the basic row instead.
-        const { sender_id, sender_name, sender_type, ...basic } =
-          buildHelpMessageRow(checked.value);
-        void sender_id; void sender_name; void sender_type;
-        ({ error } = await supabase.from('help').insert([basic]));
+        // Contact columns not live yet: naam/email message ke upar
+        // likh kar bhej do taaki admin ko phir bhi pata chale.
+        ({ error } = await supabase.from('help')
+          .insert([buildHelpFallbackRow(checked.value, new Date(), sender)]));
       }
 
       if (error) {
@@ -96,6 +138,48 @@ export default function Help() {
             <Text style={styles.subtitle}>
               Need assistance? Send us a message.
             </Text>
+
+            {/* Name / Email mandatory, registration optional */}
+            <View style={styles.fieldContainer}>
+              <Text style={styles.inputLabel}>Your Name *</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="Enter your full name"
+                placeholderTextColor="#666"
+                value={name}
+                onChangeText={setName}
+                autoCapitalize="words"
+                maxLength={INPUT_LIMITS.name}
+                accessibilityLabel="Your name"
+              />
+            </View>
+            <View style={styles.fieldContainer}>
+              <Text style={styles.inputLabel}>Your Email *</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="e.g., name@example.com"
+                placeholderTextColor="#666"
+                value={email}
+                onChangeText={(text) => setEmail(text.toLowerCase().trim())}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                maxLength={INPUT_LIMITS.email}
+                accessibilityLabel="Your email"
+              />
+            </View>
+            <View style={styles.fieldContainer}>
+              <Text style={styles.inputLabel}>Registration Number (Optional)</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="Enter if you have one"
+                placeholderTextColor="#666"
+                value={registrationNumber}
+                onChangeText={(text) => setRegistrationNumber(text.replace(/[^0-9]/g, ''))}
+                keyboardType="numeric"
+                maxLength={15}
+                accessibilityLabel="Registration number, optional"
+              />
+            </View>
 
             {/* Message Input */}
             <View style={styles.messageContainer}>
@@ -209,6 +293,18 @@ const styles = StyleSheet.create({
   },
   messageContainer: {
     marginBottom: 24,
+  },
+  fieldContainer: {
+    marginBottom: 16,
+  },
+  fieldInput: {
+    backgroundColor: '#FBF8FE',
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 16,
+    color: '#35215E',
+    borderWidth: 2,
+    borderColor: '#E6DEF2',
   },
   inputLabel: {
     fontSize: 16,

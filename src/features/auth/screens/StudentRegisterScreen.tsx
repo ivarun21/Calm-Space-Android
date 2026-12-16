@@ -130,7 +130,7 @@ export default function StudentRegister() {
   }) => {
     if (
       !input.name.trim() || !input.username.trim() ||
-      !input.registrationNumber.trim() || !input.course ||
+      !input.course ||
       !input.phone.trim() || !input.dob || !input.email.trim() ||
       !input.password || !input.confirmPassword
     ) {
@@ -170,17 +170,22 @@ export default function StudentRegister() {
       return null;
     }
 
-    // Registration numbers here are numeric and stored as a number, so
+    // Registration number is OPTIONAL (Varun, 16 Dec 2026): khaali
+    // chhode to account ban jayega. Daale to numeric check hoga;
     // cap the length well inside exact-integer range: a longer digit
     // string would silently lose precision when converted.
-    const registrationCheck = validateRegistrationNumber(input.registrationNumber);
-    if (
-      !registrationCheck.ok ||
-      !/^\d{1,15}$/.test(registrationCheck.value) ||
-      /^0+$/.test(registrationCheck.value)
-    ) {
-      Alert.alert("Invalid Registration Number", "Registration number must contain only numbers.");
-      return null;
+    let registrationValue: string | null = null;
+    if (input.registrationNumber.trim()) {
+      const registrationCheck = validateRegistrationNumber(input.registrationNumber);
+      if (
+        !registrationCheck.ok ||
+        !/^\d{1,15}$/.test(registrationCheck.value) ||
+        /^0+$/.test(registrationCheck.value)
+      ) {
+        Alert.alert("Invalid Registration Number", "Registration number must contain only numbers.");
+        return null;
+      }
+      registrationValue = registrationCheck.value;
     }
 
     const courseCheck = validateEnum(input.course, Object.keys(FACULTY), 'Course');
@@ -227,7 +232,7 @@ export default function StudentRegister() {
       Alert.alert("Username taken", "Username is already taken. Try another one.");
       return null;
     }
-    if (await checkRegistrationNumberExists(registrationCheck.value)) {
+    if (registrationValue && await checkRegistrationNumberExists(registrationValue)) {
       Alert.alert("Registration Number taken", "Registration number is already taken.");
       return null;
     }
@@ -235,7 +240,7 @@ export default function StudentRegister() {
     return {
       name: nameCheck.value,
       username: usernameCheck.value,
-      registrationNumber: registrationCheck.value,
+      registrationNumber: registrationValue,
       course: courseCheck.value,
       phone: phoneCheck.value,
       dobIso: dobCheck.value,
@@ -284,7 +289,7 @@ export default function StudentRegister() {
           data: {
             username: validated.username,
             name: validated.name,
-            registration_number: validated.registrationNumber,
+            registration_number: validated.registrationNumber ?? undefined,
             phone_number: validated.phone,
             course: facultyCourseValue(validated.course),
             date_of_birth: validated.dobIso,
@@ -353,7 +358,7 @@ export default function StudentRegister() {
         name: validated.name,
         username: validated.username,
         type: 'STUDENT',
-        registration_number: Number(validated.registrationNumber),
+        registration_number: validated.registrationNumber ? Number(validated.registrationNumber) : null,
         phone_number: Number(validated.phone),
         course: facultyCourseValue(validated.course),
         date_of_birth: validated.dobIso,
@@ -508,12 +513,12 @@ export default function StudentRegister() {
 
               {/* Registration Number */}
               <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Registration Number *</Text>
+                <Text style={styles.label}>Registration Number (Optional)</Text>
                 <TextInput
                   style={styles.input}
                   value={registrationNumber}
                   onChangeText={handleRegistrationChange}
-                  placeholder="Enter your registration number"
+                  placeholder="Enter if you have one"
                   placeholderTextColor="#A99BD0"
                   keyboardType="numeric"
                   maxLength={INPUT_LIMITS.registrationNumber}

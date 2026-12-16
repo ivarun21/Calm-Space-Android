@@ -37,7 +37,7 @@ export default function AdminSetting() {
     ? session!.user.id : null;
   const currentAdminId = useRef<string | null>(adminId);
   currentAdminId.current = adminId;
-  const [helpMessages, setHelpMessages] = useState<{ id: string; message: string; sender_id?: string | null; sender_type?: string; sender_name?: string | null; created_at: string }[]>([]);
+  const [helpMessages, setHelpMessages] = useState<{ id: string; message: string; sender_id?: string | null; sender_type?: string; sender_name?: string | null; sender_email?: string | null; sender_registration_number?: number | null; created_at: string }[]>([]);
   const [senderPics, setSenderPics] = useState<Record<string, number>>({});
   const [helpSender, setHelpSender] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
   const [helpSenderDetails, setHelpSenderDetails] = useState<AuthorDetails | null>(null);
@@ -64,11 +64,19 @@ export default function AdminSetting() {
         if (currentAdminId.current === viewerId) setHelpMessages([]);
         return;
       }
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('help')
-        .select('id, message, sender_id, sender_type, sender_name, created_at')
+        .select('id, message, sender_id, sender_type, sender_name, sender_email, sender_registration_number, created_at')
         .order('created_at', { ascending: false })
         .limit(100);
+      if (error && (error.code === 'PGRST204' || error.code === '42703')) {
+        // Contact columns not live yet: purane columns se padho.
+        ({ data, error } = await supabase
+          .from('help')
+          .select('id, message, sender_id, sender_type, sender_name, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100) as typeof data extends never ? never : { data: typeof data; error: typeof error });
+      }
       if (error) throw new Error('Help messages are unavailable');
       if (currentAdminId.current !== viewerId) return;
       setHelpMessages(data || []);
@@ -393,6 +401,14 @@ export default function AdminSetting() {
                     </View>
                     <Text style={styles.timestamp}>{formatDateTime(messageObj.created_at)}</Text>
                   </View>
+                  {(messageObj.sender_email || messageObj.sender_registration_number) ? (
+                    <Text style={styles.senderContact} numberOfLines={2}>
+                      {[messageObj.sender_email,
+                        messageObj.sender_registration_number
+                          ? `Reg. No. ${messageObj.sender_registration_number}` : null,
+                      ].filter(Boolean).join('  •  ')}
+                    </Text>
+                  ) : null}
                   
                   <Text style={styles.messageText}>{messageObj.message}</Text>
 
@@ -675,6 +691,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#8B7BB5',
     marginLeft: 8,
+  },
+  senderContact: {
+    fontSize: 13,
+    color: '#5F4B8B',
+    marginBottom: 8,
   },
   messageText: {
     fontSize: 14,
