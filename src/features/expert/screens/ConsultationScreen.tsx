@@ -50,7 +50,6 @@ export default function ConsultationPage() {
     const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [groupedConversations, setGroupedConversations] = useState<GroupedConversation[]>([]);
-    const [activeTab, setActiveTab] = useState<'students' | 'messages'>('messages'); // Default to messages
     const [isSearching, setIsSearching] = useState(false);
     const searchInFlight = useRef(false);
     const notifiedMessageIds = useRef(new Set<string>());
@@ -83,12 +82,12 @@ export default function ConsultationPage() {
 
     // Search people as the expert types (name or registration number).
     useEffect(() => {
-        if (activeTab !== 'students' || searchText.trim().length < 2) return;
+        if (searchText.trim().length < 2) { setStudents([]); setFilteredStudents([]); return; }
         const timer = setTimeout(() => { void handleSearch(searchText); }, 300);
         return () => clearTimeout(timer);
         // handleSearch reads the latest term passed to it.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchText, activeTab]);
+    }, [searchText]);
 
     // Set up real-time subscription for new messages
     useEffect(() => {
@@ -456,101 +455,79 @@ export default function ConsultationPage() {
         </View>
     );
 
+    // One clean list like student Messages: search on top, chats below.
+    // While searching, matching chats and new people share the same list.
+    const searchTerm = searchText.trim().toLowerCase();
+    const isSearchMode = searchTerm.length >= 2;
+    const visibleConversations = isSearchMode
+        ? groupedConversations.filter(c => c.sender_name.toLowerCase().includes(searchTerm))
+        : groupedConversations;
+    const conversationIds = new Set(groupedConversations.map(c => c.sender_id));
+    type ConsultationRow =
+        | { kind: 'chat'; key: string; conversation: GroupedConversation }
+        | { kind: 'person'; key: string; student: Student; index: number };
+    const rows: ConsultationRow[] = [
+        ...visibleConversations.map(conversation => ({ kind: 'chat' as const, key: `chat-${conversation.sender_id}`, conversation })),
+        ...(isSearchMode
+            ? filteredStudents.filter(st => !conversationIds.has(st.id))
+                .map((student, index) => ({ kind: 'person' as const, key: `person-${student.id}`, student, index }))
+            : []),
+    ];
+
     return (
         <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
             {/* Header */}
             <View style={styles.header}>
                 <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
                 <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultation</Text>
-                <Text style={styles.headerSubtitle}>
-                    {activeTab === 'messages' ? 'Recent messages' : 'Search anyone by name or registration number'}
-                </Text>
+                <Text style={styles.headerSubtitle}>Private chats</Text>
             </View>
 
-            {/* Tab Navigation */}
-            <View style={styles.tabContainer}>
-                <TouchableOpacity
-                    style={[styles.tabButton, activeTab === 'messages' && styles.activeTab]}
-                    onPress={() => setActiveTab('messages')}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: activeTab === 'messages' }}
-                >
-                    <Text style={[styles.tabText, activeTab === 'messages' && styles.activeTabText]}>
-                         Conversations ({groupedConversations.length})
-                    </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[styles.tabButton, activeTab === 'students' && styles.activeTab]}
-                    onPress={() => setActiveTab('students')}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: activeTab === 'students' }}
-                >
-                    <Text style={[styles.tabText, activeTab === 'students' && styles.activeTabText]}>
-                        🔍 People ({students.length})
-                    </Text>
-                </TouchableOpacity>
-            </View>
-
-            {/* Search Section - Only show for students tab */}
-            {activeTab === 'students' && (
-                <View style={styles.searchContainer}>
-                    <View style={styles.searchBox}>
-                        <Text style={styles.searchIcon}>🔍</Text>
-                        <TextInput
-                            style={styles.searchInput}
-                            placeholder="Search name or registration number"
-                            placeholderTextColor="#999"
-                            value={searchText}
-                            onChangeText={setSearchText}
-                            maxLength={INPUT_LIMITS.userIdSearch}
-                            returnKeyType="search"
-                            onSubmitEditing={() => { void handleSearch(); }}
-                            accessibilityLabel="Search people by name or registration number"
-                          />
-                        <TouchableOpacity
-                            style={[styles.searchButton, isSearching && { opacity: 0.6 }]}
-                            onPress={() => { void handleSearch(); }}
-                            disabled={isSearching}
-                            accessibilityState={{ disabled: isSearching, busy: isSearching }}
-                        >
-                            <Text style={styles.searchButtonText} numberOfLines={1}>{isSearching ? 'Searching...' : 'Search'}</Text>
-                        </TouchableOpacity>
-                    </View>
+            {/* Search on top, one clean list below (student Messages style) */}
+            <View style={styles.searchContainer}>
+                <View style={styles.searchBox}>
+                    <Text style={styles.searchIcon}>🔍</Text>
+                    <TextInput
+                        style={styles.searchInput}
+                        placeholder="Search people or conversations..."
+                        placeholderTextColor="#999"
+                        value={searchText}
+                        onChangeText={setSearchText}
+                        maxLength={INPUT_LIMITS.userIdSearch}
+                        returnKeyType="search"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        accessibilityLabel="Search people or conversations"
+                    />
                     {searchText.length > 0 && (
                         <TouchableOpacity
-                            onPress={() => {
-                                setSearchText('');
-                                setStudents([]);
-                                setFilteredStudents([]);
-                            }}
-                            style={styles.clearSearchButton}
+                            onPress={() => { setSearchText(''); setStudents([]); setFilteredStudents([]); }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Clear search"
+                            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
                         >
-                            <Text style={styles.clearSearchText}>Clear Search</Text>
+                            <Text style={{ fontSize: 16, color: '#666' }}>✕</Text>
                         </TouchableOpacity>
                     )}
                 </View>
-            )}
+                {isSearching && <Text style={styles.clearSearchText}>Searching...</Text>}
+            </View>
 
-            {/* Main Content Area */}
             <View style={styles.messagesArea}>
-                {activeTab === 'messages' ? (
-                    // Messages Tab
-                    groupedConversations.length === 0 ? (
-                      resolveChatBodyState({
+                {rows.length === 0 ? (
+                    resolveChatBodyState({
                         messageCount: 0,
                         initialLoadDone: settledAccountId === session?.user.id,
                         loadFailed: loadError,
-                      }) === 'skeleton' ? (
+                    }) === 'skeleton' && !isSearchMode ? (
                         <ChatLoadingSkeleton variant="inbox" />
-                      ) : (
+                    ) : (
                         <View style={styles.emptyContainer}>
-                            {loadError ? (
+                            {loadError && !isSearchMode ? (
                                 <>
                                     <Text style={styles.emptyIcon}>📡</Text>
                                     <Text style={styles.emptyTitle}>Could Not Load Conversations</Text>
-                                    <Text style={styles.emptyText}>
-                                        Check your connection and try again.
-                                    </Text>
+                                    <Text style={styles.emptyText}>Check your connection and try again.</Text>
                                     <TouchableOpacity
                                         style={[styles.searchButton, { marginTop: 16, marginLeft: 0 }]}
                                         onPress={() => void loadMessages()}
@@ -560,82 +537,44 @@ export default function ConsultationPage() {
                                         <Text style={styles.searchButtonText}>Retry</Text>
                                     </TouchableOpacity>
                                 </>
+                            ) : isSearchMode ? (
+                                <>
+                                    <Text style={styles.emptyIcon}>🔍</Text>
+                                    <Text style={styles.emptyTitle}>No Results</Text>
+                                    <Text style={styles.emptyText}>No one found for &quot;{searchText.trim()}&quot;.</Text>
+                                </>
                             ) : (
                                 <>
                                     <Text style={styles.emptyIcon}>📧</Text>
-                                    <Text style={styles.emptyTitle}>No Messages</Text>
-                                    <Text style={styles.emptyText}>
-                                        No messages yet. Search people to start a conversation.
-                                    </Text>
+                                    <Text style={styles.emptyTitle}>No Conversations Yet</Text>
+                                    <Text style={styles.emptyText}>Search above to start a conversation.</Text>
                                 </>
                             )}
                         </View>
-                      )
-                    ) : (
-                        <FlatList
-                            data={groupedConversations}
-                            renderItem={renderConversationItem}
-                            keyExtractor={(item) => item.sender_id}
-                            keyboardShouldPersistTaps="handled"
-                            showsVerticalScrollIndicator={false}
-                            style={styles.messagesList}
-                        />
                     )
                 ) : (
-                    // Students Tab
-                    filteredStudents.length === 0 ? (
-                        <View style={styles.emptyContainer}>
-                            {searchText.length > 0 ? (
-                                <>
-                                    <Text style={styles.emptyIcon}>🔍</Text>
-                                    <Text style={styles.emptyTitle}>No Users Found</Text>
-                                    <Text style={styles.emptyText}>
-                                        No user found matching &quot;{searchText}&quot;
-                                    </Text>
-                                    <Text style={styles.emptySubtext}>
-                                        Try searching with different keywords or check the search type filter.
-                                    </Text>
-                                </>
-                            ) : (
-                                <>
-                                    <Text style={styles.emptyIcon}>👨‍🎓</Text>
-                                    <Text style={styles.emptyText}>
-                                        Search by name or registration number to message anyone.
-                                    </Text>
-                                </>
-                            )}
-                        </View>
-                    ) : (
-                        <View style={styles.resultsContainer}>
-                            <View style={styles.resultsHeader}>
-                                <Text style={styles.resultsCount}>
-                                    Found {filteredStudents.length} user{filteredStudents.length !== 1 ? 's' : ''}
-                                </Text>
-
-                            </View>
-                            <FlatList
-                                data={filteredStudents}
-                                renderItem={renderStudentItem}
-                                keyExtractor={(item) => item.id}
-                                keyboardShouldPersistTaps="handled"
-                                showsVerticalScrollIndicator={false}
-                                contentContainerStyle={styles.userListContainer}
-                                ItemSeparatorComponent={() => <View style={styles.userCardSeparator} />}
-                            />
-                        </View>
-                    )
+                    <FlatList
+                        data={rows}
+                        renderItem={({ item }) => item.kind === 'chat'
+                            ? renderConversationItem({ item: item.conversation })
+                            : renderStudentItem({ item: item.student, index: item.index })}
+                        keyExtractor={(item) => item.key}
+                        keyboardShouldPersistTaps="handled"
+                        showsVerticalScrollIndicator={false}
+                        initialNumToRender={12}
+                        maxToRenderPerBatch={10}
+                        windowSize={9}
+                        removeClippedSubviews
+                        style={styles.messagesList}
+                    />
                 )}
             </View>
 
-            {/* Footer */}
             <View style={styles.footer}>
                 <Text style={styles.footerText}>
-                    {activeTab === 'messages'
-                        ? `${messages.length} message${messages.length !== 1 ? 's' : ''}`
-                        : searchText
-                            ? `${filteredStudents.length} user${filteredStudents.length !== 1 ? 's' : ''} found`
-                            : `Search people to start chatting`
-                    }
+                    {isSearchMode
+                        ? `${rows.length} result${rows.length !== 1 ? 's' : ''}`
+                        : `${groupedConversations.length} active conversation${groupedConversations.length !== 1 ? 's' : ''}`}
                 </Text>
             </View>
         </KeyboardAvoidingView>

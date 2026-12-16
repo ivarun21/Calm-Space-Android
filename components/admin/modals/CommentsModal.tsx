@@ -1,11 +1,12 @@
 import React, { useRef } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PostComment, CommunityPost } from '@/types/Community';
 import { formatRelativeTime } from '@/lib/utils';
 import { FIELD_LIMITS, validateCommunityComment } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
+import { profilePics } from '@/constants/ProfilePhotos';
 
 interface CommentsModalProps {
   visible: boolean;
@@ -19,6 +20,8 @@ interface CommentsModalProps {
   /** When set, the delete action shows only on this user's comments.
    * Omitted for admin moderation, where every comment can be removed. */
   currentUserId?: string | null;
+  /** Expert view: hide commenter name/role, show only photo and date/time. */
+  anonymous?: boolean;
 }
 
 export const CommentsModal: React.FC<CommentsModalProps> = ({
@@ -30,7 +33,8 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
   onNewCommentChange,
   onAddComment,
   onDeleteComment,
-  currentUserId
+  currentUserId,
+  anonymous = false
 }) => {
   const insets = useSafeAreaInsets();
   // A fast double-tap must not post/delete the same comment twice.
@@ -87,17 +91,28 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               comments.map((comment) => (
                 <View key={comment.id} style={styles.commentItem}>
                   <View style={styles.commentHeader}>
+                    {anonymous && (
+                      <Image source={profilePics[comment.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.commentAvatar} accessible={false} />
+                    )}
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.commentUser} numberOfLines={1}>{comment.author_username}</Text>
-                      <Text style={styles.commentLabel}>{comment.author_type}</Text>
-                      <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
+                      {anonymous ? (
+                        <Text style={styles.commentTime}>
+                          {new Date(comment.created_at).toLocaleDateString()} • {new Date(comment.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                        </Text>
+                      ) : (
+                        <>
+                          <Text style={styles.commentUser} numberOfLines={1}>{comment.author_username}</Text>
+                          <Text style={styles.commentLabel}>{comment.author_type}</Text>
+                          <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
+                        </>
+                      )}
                     </View>
                     {(currentUserId === undefined || comment.author_id === currentUserId) && (
                     <TouchableOpacity
                       onPress={() => handleDeleteComment(comment.id)}
                       style={styles.trashBtn}
                       accessibilityRole="button"
-                      accessibilityLabel={`Delete comment by ${comment.author_username}`}
+                      accessibilityLabel={anonymous ? 'Delete comment' : `Delete comment by ${comment.author_username}`}
                     >
                       <Ionicons name="trash" size={16} color="#C94F6D" />
                     </TouchableOpacity>
@@ -193,6 +208,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
+  commentAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10 },
   commentUser: {
     color: 'white',
     fontWeight: 'bold',

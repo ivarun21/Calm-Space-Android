@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import Toast from 'react-native-toast-message';
-import { useInsertNotification } from '@/api/Notifications';
+import { useInsertNotification, useNotificationsByExpertId } from '@/api/Notifications';
 import { ensureAutoSlots } from '@/lib/autoSchedule';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { BlurTargetView } from 'expo-blur';
@@ -43,6 +44,7 @@ export default function ExpertHome() {
   const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>('home');
   const [moodModalVisible, setMoodModalVisible] = useState(false);
   const [sendingNotification, setSendingNotification] = useState(false);
+  const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const notificationInFlight = useRef(false);
 
   const { session } = useAuth();
@@ -52,6 +54,7 @@ export default function ExpertHome() {
   // Expert slots for the next 14 days appear automatically.
   useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
   const { mutateAsync: insertNotification } = useInsertNotification();
+  const { data: announcements = [] } = useNotificationsByExpertId(session?.user.id);
 
   const { 
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
@@ -223,12 +226,24 @@ export default function ExpertHome() {
         {activeTab === 'home' && (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: HEADER_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
             <View style={{ alignItems: 'center', marginBottom: 30 }}>
-              <Text style={{ fontSize: 24, fontWeight: 'bold', color: Colors.primary, maxWidth: '100%' }} numberOfLines={1} adjustsFontSizeToFit>Expert Dashboard</Text>
+              <Text style={{ fontSize: 24, fontWeight: 'bold', color: Colors.primary, maxWidth: '100%', paddingHorizontal: 56 }} numberOfLines={1} adjustsFontSizeToFit>Expert Dashboard</Text>
               <Text style={{ fontSize: 16, color: Colors.textSecondary, maxWidth: '100%' }} numberOfLines={1}>Welcome, {profile?.name}</Text>
+              <TouchableOpacity
+                onPress={() => setAnnouncementsOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={announcements.length ? `Announcements, ${announcements.length}` : 'Announcements'}
+                style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: Colors.accentLight }}
+              >
+                <Ionicons name="notifications-outline" size={24} color={Colors.primary} />
+                {announcements.length > 0 && (
+                  <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' }}>
+                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>{announcements.length > 99 ? '99+' : announcements.length}</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
             </View>
 
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
-            <AnnouncementManager expertId={session?.user.id} />
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
               <ActionButton icon="👥" label="My Clients" onPress={() => router.push('/expert/expert-client')} />
@@ -290,6 +305,7 @@ export default function ExpertHome() {
         comments={comments}
         newComment={newComment}
         currentUserId={session?.user.id ?? null}
+        anonymous
         onClose={() => {
           commentsRequest.current++;
           setCommentsModalVisible(false);
@@ -315,12 +331,40 @@ export default function ExpertHome() {
           },
           {
             key: 'block', label: 'Block author', icon: 'ban-outline', destructive: true,
-            onPress: () => promptBlock(menuPost.author_name || 'this user', () => {
+            onPress: () => promptBlock('this user', () => {
               void block(menuPost.author_id);
             }),
           },
         ] : []}
       />
+      <Modal visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(60,40,90,0.35)', justifyContent: 'flex-end' }}
+          onPress={() => setAnnouncementsOpen(false)}
+          accessibilityLabel="Close announcements"
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{ backgroundColor: Colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.primary }}>Announcements</Text>
+              <TouchableOpacity
+                onPress={() => setAnnouncementsOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close announcements"
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name="close" size={26} color={Colors.primary} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <AnnouncementManager expertId={session?.user.id} inSheet />
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <ReportReasonHost />
 
       <PermissionRationaleModal

@@ -2,7 +2,7 @@ import { logger } from '@/lib/logger';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {  ActivityIndicator,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StatusBar,  StyleSheet,  Text,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
+import {  ActivityIndicator,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StatusBar,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { LearningResource } from '@/types/LearningResource';
@@ -10,11 +10,14 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { downloadResource, previewResource, useLibraryResources } from '@/api/Resources';
 import { BackButton } from '@/components/BackButton';
+import * as DocumentPicker from 'expo-document-picker';
+import { Alert } from '@/lib/appAlert';
+import { uploadLearningResource, validateResourceInput } from '@/lib/resourceUpload';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
-export default function LearningSupport() {
+export default function LearningSupport({ canUpload = false }: { canUpload?: boolean }) {
   const router = useRouter();
   const {session} = useAuth();
   const {data:profile } = useProfile(session?.user.id);
@@ -28,6 +31,63 @@ export default function LearningSupport() {
   const downloadInFlight = useRef(false);
   const [previewImageError, setPreviewImageError] = useState(false);
   const [previewImageLoading, setPreviewImageLoading] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadDescription, setUploadDescription] = useState('');
+  const [uploadCategory, setUploadCategory] = useState('');
+  const [uploadFile, setUploadFile] = useState<{ uri: string; name: string; mimeType: string; size?: number } | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const pickResourceFile = async () => {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/jpeg', 'image/png'],
+      copyToCacheDirectory: true,
+    });
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    setUploadFile({
+      uri: asset.uri,
+      name: asset.name || 'resource.pdf',
+      mimeType: asset.mimeType || '',
+      size: asset.size,
+    });
+    if (!uploadTitle.trim()) setUploadTitle((asset.name || '').replace(/\.[^.]+$/, ''));
+  };
+
+  const handleUpload = async () => {
+    if (uploading || !session?.user.id) return;
+    if (!uploadFile) {
+      Alert.alert('Choose a file', 'Pick a PDF, JPG or PNG file first.');
+      return;
+    }
+    const checked = validateResourceInput({
+      title: uploadTitle, mimeType: uploadFile.mimeType, size: uploadFile.size,
+    });
+    if (!checked.ok) {
+      Alert.alert('Check the resource', checked.error);
+      return;
+    }
+    setUploading(true);
+    try {
+      await uploadLearningResource({
+        userId: session.user.id,
+        title: checked.title,
+        description: uploadDescription,
+        category: uploadCategory,
+        uri: uploadFile.uri,
+        fileName: uploadFile.name,
+        mimeType: uploadFile.mimeType,
+      });
+      setUploadOpen(false);
+      setUploadTitle(''); setUploadDescription(''); setUploadCategory(''); setUploadFile(null);
+      await refetchResources();
+      Alert.alert('Uploaded', 'Students can now see this resource.');
+    } catch {
+      Alert.alert('Upload failed', 'The resource could not be uploaded. Please try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   // Reset the preview image state whenever a different resource is opened.
   useEffect(() => {
@@ -138,6 +198,17 @@ export default function LearningSupport() {
           <Text style={styles.headerSubtitle} numberOfLines={1}>Academic Resources{profile?.name ? ` for ${profile.name}` : ''}</Text>
         </View>
       </View>
+
+      {canUpload && (
+        <TouchableOpacity
+          style={styles.uploadButton}
+          onPress={() => setUploadOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Upload resource"
+        >
+          <Text style={styles.uploadButtonText}>＋ Upload Resource</Text>
+        </TouchableOpacity>
+      )}
 
       {/* Resources List */}
       <View style={styles.resourcesContainer}>
@@ -276,6 +347,39 @@ export default function LearningSupport() {
         </View>
       </Modal>
 
+      <Modal visible={uploadOpen} transparent animationType="slide" onRequestClose={() => setUploadOpen(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { width: modalWidth }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle} numberOfLines={1}>Upload Resource</Text>
+              <TouchableOpacity onPress={() => setUploadOpen(false)} style={styles.modalCloseButton} accessibilityRole="button" accessibilityLabel="Close upload">
+                <Text style={styles.modalCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled">
+              <TextInput style={styles.uploadInput} placeholder="Title" placeholderTextColor="#999" value={uploadTitle} onChangeText={setUploadTitle} maxLength={120} accessibilityLabel="Resource title" />
+              <TextInput style={styles.uploadInput} placeholder="Description (optional)" placeholderTextColor="#999" value={uploadDescription} onChangeText={setUploadDescription} maxLength={300} multiline accessibilityLabel="Resource description" />
+              <TextInput style={styles.uploadInput} placeholder="Category (optional)" placeholderTextColor="#999" value={uploadCategory} onChangeText={setUploadCategory} maxLength={60} accessibilityLabel="Resource category" />
+              <TouchableOpacity style={styles.retryButton} onPress={() => { void pickResourceFile(); }} accessibilityRole="button" accessibilityLabel="Choose file">
+                <Text style={styles.retryButtonText} numberOfLines={1}>{uploadFile ? uploadFile.name : 'Choose PDF / JPG / PNG'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.uploadButton, uploading && { opacity: 0.6 }]}
+                onPress={() => { void handleUpload(); }}
+                disabled={uploading}
+                accessibilityRole="button"
+                accessibilityLabel="Upload"
+                accessibilityState={{ disabled: uploading, busy: uploading }}
+              >
+                {uploading
+                  ? <ActivityIndicator color="#fff" accessibilityLabel="Uploading resource" />
+                  : <Text style={styles.uploadButtonText}>Upload</Text>}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       <MedicalDisclaimer />
       {/* Footer */}
       <View style={styles.footer}>
@@ -288,6 +392,9 @@ export default function LearningSupport() {
 }
 
 const styles = StyleSheet.create({
+  uploadButton: { backgroundColor: '#7452C2', marginHorizontal: 20, marginTop: 14, minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  uploadButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+  uploadInput: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E6DEF2', borderRadius: 12, padding: 12, marginBottom: 10, fontSize: 16, color: '#35215E', minHeight: 48 },
   container: {
     flex: 1,
     backgroundColor: '#FBF8FE',

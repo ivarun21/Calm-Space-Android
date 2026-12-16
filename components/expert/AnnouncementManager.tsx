@@ -13,7 +13,7 @@ import { FIELD_LIMITS, validateAnnouncement } from '@/lib/validation';
 
 /** All announcements: any expert/admin may edit or delete any of them.
  * Every change is recorded in the admin activity log. */
-export function AnnouncementManager({ expertId }: { expertId?: string | null }) {
+export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: string | null; inSheet?: boolean }) {
   const { data = [], isLoading, isError } = useNotificationsByExpertId(expertId);
   const { mutateAsync: updateNotification, isPending: updating } = useUpdateNotification();
   const { mutateAsync: deleteNotification, isPending: deleting } = useDeleteNotification();
@@ -78,7 +78,7 @@ export function AnnouncementManager({ expertId }: { expertId?: string | null }) 
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, inSheet && styles.containerInSheet]}>
       <Text style={styles.heading}>Announcements</Text>
       {isLoading ? (
         <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading announcements" />
@@ -180,6 +180,7 @@ export function AnnouncementManager({ expertId }: { expertId?: string | null }) 
 
 const styles = StyleSheet.create({
   container: { backgroundColor: Colors.backgroundLight, padding: 15, borderRadius: 15, marginBottom: 20 },
+  containerInSheet: { marginBottom: 0, backgroundColor: 'transparent', padding: 0 },
   heading: { fontSize: 16, fontWeight: 'bold', color: Colors.primary, marginBottom: 10 },
   empty: { color: Colors.textSecondary },
   card: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: Colors.border, padding: 12, marginBottom: 10 },

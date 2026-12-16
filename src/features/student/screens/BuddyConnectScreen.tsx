@@ -377,19 +377,6 @@ export default function BuddyConnect() {
     setMenuTarget({ kind: 'comment', comment });
   };
 
-  const formatRelativeTime = (dateString: string) => {
-    const now = new Date();
-    const date = new Date(dateString);
-    const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-    if (diffInSeconds < 60) return 'Just now';
-    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
-    if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
-    if (diffInSeconds < 604800) return `${Math.floor(diffInSeconds / 86400)}d ago`;
-    
-    return date.toLocaleDateString();
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       <View style={{
@@ -475,17 +462,10 @@ export default function BuddyConnect() {
               />
               <View style={{ flex: 1 }}>
                 <Text style={{
-                  fontSize: 14,
-                  fontWeight: 'bold',
-                  color: Colors.text,
-                }} numberOfLines={1}>
-                  {item.author_name}
-                </Text>
-                <Text style={{
                   fontSize: 12,
                   color: Colors.textSecondary,
-                }}>
-                  {formatRelativeTime(item.created_at)}
+                }} numberOfLines={1}>
+                  {new Date(item.created_at).toLocaleDateString()} • {new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                 </Text>
               </View>
               {item.author_id === session?.user?.id ? (
@@ -852,11 +832,10 @@ export default function BuddyConnect() {
                     }}
                   />
                   <Text style={{
-                    fontSize: 14,
-                    fontWeight: 'bold',
-                    color: Colors.text,
+                    fontSize: 12,
+                    color: Colors.textSecondary,
                   }}>
-                    {selectedPostForComments.author_name}
+                    {new Date(selectedPostForComments.created_at).toLocaleDateString()} • {new Date(selectedPostForComments.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   </Text>
                 </View>
                 {selectedPostForComments.content && (
@@ -900,35 +879,9 @@ export default function BuddyConnect() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                       <Text style={{
                         fontSize: 12,
-                        fontWeight: 'bold',
-                        color: item.isExpert ? '#8A72D6' : Colors.text,
-                        flexShrink: 1,
-                      }} numberOfLines={1}>
-                        {item.author_name}
-                      </Text>
-                      {item.isExpert && (
-                        <View style={{
-                          backgroundColor: '#8A72D6',
-                          paddingHorizontal: 8,
-                          paddingVertical: 2,
-                          borderRadius: 10,
-                          marginLeft: 6,
-                        }}>
-                          <Text style={{
-                            fontSize: 11,
-                            fontWeight: 'bold',
-                            color: Colors.white,
-                          }}>
-                            EXPERT
-                          </Text>
-                        </View>
-                      )}
-                      <Text style={{
-                        fontSize: 12,
                         color: Colors.textSecondary,
-                        marginLeft: 10,
-                      }}>
-                        {formatRelativeTime(item.created_at)}
+                      }} numberOfLines={1}>
+                        {new Date(item.created_at).toLocaleDateString()} • {new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                       </Text>
                     </View>
                   </View>
@@ -1036,7 +989,7 @@ export default function BuddyConnect() {
           {
             key: 'block', label: 'Block author', icon: 'ban-outline', destructive: true,
             onPress: () => promptBlock(
-              menuTarget.kind === 'comment' ? menuTarget.comment.author_name : menuTarget.post.author_name,
+              'this user',
               () => { void block(menuTarget.kind === 'comment' ? menuTarget.comment.author_id : menuTarget.post.author_id); },
             ),
           },

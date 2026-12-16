@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { formatRelativeTime } from '@/lib/utils';
 import type { CommunityPost as CommunityPostType } from '@/types/Community';
 import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
@@ -21,15 +20,16 @@ const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPo
   const mediaFailed = !!item.media_url && failedMediaUri === item.media_url;
   const isVideo = item.media_type === 'video' ||
     (!item.media_type && /\.(mp4|mov|webm)(\?|$)/i.test(item.media_url ?? ''));
-  const authorName = item.author_name || item.author_username || 'User';
+  // Expert community is anonymous: no name, username or role.
+  const when = new Date(item.created_at);
+  const dateTime = Number.isNaN(when.getTime()) ? '' :
+    `${when.toLocaleDateString()} • ${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
   return (
     <View style={styles.postCard}>
       <View style={styles.postHeader}>
         <Image source={profilePics[item.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.avatar} accessible={false} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.username} numberOfLines={1}>{authorName}</Text>
-          <Text style={styles.userLabel} numberOfLines={1}>{item.author_type}</Text>
-          <Text style={styles.time} numberOfLines={1}>{formatRelativeTime(item.created_at)}</Text>
+          <Text style={styles.time} numberOfLines={1}>{dateTime}</Text>
         </View>
         {isOwnPost ? (
           <TouchableOpacity
@@ -45,7 +45,7 @@ const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPo
             onPress={() => onOpenPostMenu(item)}
             style={styles.iconBtn}
             accessibilityRole="button"
-            accessibilityLabel={`Report or block ${authorName}`}
+            accessibilityLabel="Report or block this post"
           >
             <Ionicons name="ellipsis-horizontal" size={20} color={Colors.textSecondary} />
           </TouchableOpacity>
@@ -77,7 +77,7 @@ const CommunityPost = ({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPo
         style={styles.commentButton}
         onPress={() => onOpenComments(item)}
         accessibilityRole="button"
-        accessibilityLabel={`View comments on post by ${authorName}`}
+        accessibilityLabel="View comments on this post"
       >
         <Ionicons name="chatbubble-outline" size={16} color={Colors.primary} />
         <Text style={styles.commentText}>Comments</Text>
@@ -160,8 +160,6 @@ const styles = StyleSheet.create({
   postCard: { backgroundColor: Colors.surface, margin: 10, borderRadius: 15, padding: 15, elevation: 3 },
   postHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   avatar: { width: 40, height: 40, borderRadius: 20, marginRight: 10, borderWidth: 2, borderColor: Colors.primary },
-  username: { fontSize: 14, fontWeight: 'bold', color: Colors.text },
-  userLabel: { fontSize: 11, color: Colors.primary, fontWeight: '600' },
   time: { fontSize: 12, color: Colors.textSecondary },
   content: { fontSize: 16, color: Colors.text, marginBottom: 10 },
   media: { width: '100%', aspectRatio: 16 / 10, maxHeight: 320, borderRadius: 10, marginBottom: 10 },

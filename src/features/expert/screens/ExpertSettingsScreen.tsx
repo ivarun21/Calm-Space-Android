@@ -16,7 +16,6 @@ import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
 import { chatClearKeysForUser } from '@/lib/chatClearStorage';
 import { handleLogout } from '@/api/OtherMethods';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
-import { RoleSwitcher } from '@/components/settings/RoleSwitcher';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
@@ -312,7 +311,6 @@ export default function ExpertSetting() {
           </View>
 
           <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
-          <RoleSwitcher userId={currentUserId} currentType={safeProfile?.type} />
         <MfaSettingsSection />
         <PasskeySettingsSection />
 
