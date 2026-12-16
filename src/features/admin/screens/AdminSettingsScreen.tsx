@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar, RefreshControl } from 'react-native';
+import { Image, ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
@@ -18,6 +18,9 @@ import { BackButton } from '@/components/BackButton';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { ContentReports } from '@/components/admin/ContentReports';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { profilePics } from '@/constants/ProfilePhotos';
+import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
+import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 
 
 
@@ -32,7 +35,11 @@ export default function AdminSetting() {
     ? session!.user.id : null;
   const currentAdminId = useRef<string | null>(adminId);
   currentAdminId.current = adminId;
-  const [helpMessages, setHelpMessages] = useState<{ id: string; message: string; sender_type?: string; sender_name?: string | null; created_at: string }[]>([]);
+  const [helpMessages, setHelpMessages] = useState<{ id: string; message: string; sender_id?: string | null; sender_type?: string; sender_name?: string | null; created_at: string }[]>([]);
+  const [senderPics, setSenderPics] = useState<Record<string, number>>({});
+  const [helpSender, setHelpSender] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
+  const [helpSenderDetails, setHelpSenderDetails] = useState<AuthorDetails | null>(null);
+  const [helpSenderLoading, setHelpSenderLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -56,13 +63,27 @@ export default function AdminSetting() {
       }
       const { data, error } = await supabase
         .from('help')
-        .select('id, message, sender_type, sender_name, created_at')
+        .select('id, message, sender_id, sender_type, sender_name, created_at')
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) throw new Error('Help messages are unavailable');
       if (currentAdminId.current !== viewerId) return;
       setHelpMessages(data || []);
       saveScreenCache(viewerId, 'admin-help', data || []);
+      // Sender photos for the help cards; tapping one opens details.
+      const senderIds = [...new Set((data || [])
+        .map(row => row.sender_id).filter((id): id is string => Boolean(id)))];
+      if (senderIds.length > 0) {
+        const { data: picRows } = await supabase
+          .from('profiles')
+          .select('id, profile_picture_index')
+          .in('id', senderIds);
+        if (currentAdminId.current === viewerId && picRows) {
+          setSenderPics(Object.fromEntries(picRows.map(row => [
+            row.id, row.profile_picture_index ?? 0,
+          ])));
+        }
+      }
     } catch {
       if (currentAdminId.current === viewerId && !cached) {
         setHelpMessages([]);
@@ -78,6 +99,8 @@ export default function AdminSetting() {
 
   useEffect(() => {
     setHelpMessages([]);
+    setHelpSender(null);
+    setHelpSenderDetails(null);
     if (!adminId) {
       setIsLoading(false);
       setRefreshing(false);
@@ -135,6 +158,39 @@ export default function AdminSetting() {
         },
       },
     ]);
+  };
+
+  // Tap a help sender's photo: full details popup + direct message.
+  const openHelpSender = (messageObj: (typeof helpMessages)[number]) => {
+    if (!messageObj.sender_id) return;
+    const sender = {
+      id: messageObj.sender_id,
+      name: messageObj.sender_name || 'User',
+      type: messageObj.sender_type || 'STUDENT',
+      pic: senderPics[messageObj.sender_id] ?? 0,
+    };
+    setHelpSender(sender);
+    setHelpSenderDetails(null);
+    setHelpSenderLoading(true);
+    void fetchAuthorDetails(sender.id).then(details => {
+      setHelpSenderDetails(details);
+      setHelpSenderLoading(false);
+    });
+  };
+
+  const messageHelpSender = () => {
+    if (!helpSender) return;
+    const sender = helpSender;
+    setHelpSender(null);
+    router.push({
+      pathname: '/admin/chat',
+      params: {
+        participantId: sender.id,
+        participantName: helpSenderDetails?.name || sender.name,
+        participantType: helpSenderDetails?.type || sender.type,
+        participantPictureIndex: helpSenderDetails?.profile_picture_index ?? sender.pic,
+      },
+    } as never);
   };
 
   const handleLogout = async () => {
@@ -291,23 +347,46 @@ export default function AdminSetting() {
                 <View key={`message-${messageObj.id}-${index}`} style={styles.messageCard}>
                   <View style={styles.messageHeader}>
                     <View style={styles.senderInfo}>
-                      <View 
-                        style={[
-                          styles.senderIconContainer, 
-                          { backgroundColor: getSenderColor(messageObj.sender_type) + '20' }
-                        ]}
+                      {messageObj.sender_id ? (
+                        <TouchableOpacity
+                          onPress={() => openHelpSender(messageObj)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`View details of ${messageObj.sender_name || 'help sender'}`}
+                          style={styles.senderPicTouch}
+                        >
+                          <Image
+                            source={profilePics[senderPics[messageObj.sender_id] ?? 0] ?? profilePics[0]}
+                            style={styles.senderPic}
+                            accessible={false}
+                          />
+                        </TouchableOpacity>
+                      ) : (
+                        <View
+                          style={[
+                            styles.senderIconContainer,
+                            { backgroundColor: getSenderColor(messageObj.sender_type) + '20' }
+                          ]}
+                        >
+                          <Ionicons
+                            name={getSenderIcon(messageObj.sender_type) as any}
+                            size={20}
+                            color={getSenderColor(messageObj.sender_type)}
+                          />
+                        </View>
+                      )}
+                      <TouchableOpacity
+                        onPress={() => openHelpSender(messageObj)}
+                        disabled={!messageObj.sender_id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View details of ${messageObj.sender_name || 'help sender'}`}
+                        style={{ flexShrink: 1, minHeight: 44, justifyContent: 'center' }}
                       >
-                        <Ionicons 
-                          name={getSenderIcon(messageObj.sender_type) as any} 
-                          size={20} 
-                          color={getSenderColor(messageObj.sender_type)} 
-                        />
-                      </View>
-                      <Text style={[styles.senderType, { color: getSenderColor(messageObj.sender_type) }]} numberOfLines={1}>
-                        {messageObj.sender_name
-                          ? `${messageObj.sender_name} (${messageObj.sender_type || 'User'})`
-                          : messageObj.sender_type || 'Anonymous'}
-                      </Text>
+                        <Text style={[styles.senderType, { color: getSenderColor(messageObj.sender_type) }]} numberOfLines={1}>
+                          {messageObj.sender_name
+                            ? `${messageObj.sender_name} (${messageObj.sender_type || 'User'})`
+                            : messageObj.sender_type || 'Anonymous'}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                     <Text style={styles.timestamp}>{formatDateTime(messageObj.created_at)}</Text>
                   </View>
@@ -391,6 +470,17 @@ export default function AdminSetting() {
 
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      <AuthorProfilePopup
+        visible={Boolean(helpSender)}
+        fallbackName={helpSender?.name || 'User'}
+        fallbackType={helpSender?.type || 'STUDENT'}
+        fallbackPic={helpSender?.pic ?? 0}
+        details={helpSenderDetails}
+        loading={helpSenderLoading}
+        onClose={() => setHelpSender(null)}
+        onMessage={messageHelpSender}
+      />
     </View>
   );
 }
@@ -555,6 +645,19 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  senderPicTouch: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  senderPic: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.primary,
   },
   senderType: {
     flexShrink: 1,

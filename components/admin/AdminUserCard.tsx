@@ -5,9 +5,13 @@ import { AdminUser } from '@/types/Admin';
 interface AdminUserCardProps {
   user: AdminUser;
   onChangeTypePress: (user: AdminUser) => void;
+  onRemoveAuthenticatorPress?: (user: AdminUser) => void;
+  removingAuthenticator?: boolean;
 }
 
-export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeTypePress }) => {
+export const AdminUserCard: React.FC<AdminUserCardProps> = ({
+  user, onChangeTypePress, onRemoveAuthenticatorPress, removingAuthenticator,
+}) => {
   const getTypeColor = (type: string) => {
     switch (type) {
       case 'STUDENT': return '#854DD0';
@@ -82,6 +86,21 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({ user, onChangeType
             <Text style={styles.currentTypeText}>Current: {user.type}</Text>
           </View>
         </TouchableOpacity>
+
+        {onRemoveAuthenticatorPress && user.type !== 'ADMIN' && (
+          <TouchableOpacity
+            style={[styles.removeAuthenticatorButton, removingAuthenticator && { opacity: 0.6 }]}
+            onPress={() => onRemoveAuthenticatorPress(user)}
+            disabled={removingAuthenticator}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove authenticator for ${user.name}`}
+            accessibilityState={{ disabled: Boolean(removingAuthenticator), busy: Boolean(removingAuthenticator) }}
+          >
+            <Text style={styles.removeAuthenticatorText}>
+              {removingAuthenticator ? 'Removing...' : '🔐 Remove Authenticator'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -196,6 +215,23 @@ const styles = StyleSheet.create({
   currentTypeText: {
     color: 'white',
     fontSize: 12,
+    fontWeight: 'bold',
+  },
+  removeAuthenticatorButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#C94F6D',
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    marginTop: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeAuthenticatorText: {
+    color: '#C94F6D',
+    fontSize: 14,
     fontWeight: 'bold',
   },
 });

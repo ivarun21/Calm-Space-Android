@@ -72,7 +72,7 @@ describe('speed fixes code mein hain', () => {
 
   it('help slim columns + limit, users sirf section khulne par', () => {
     const settings = read('src/features/admin/screens/AdminSettingsScreen.tsx');
-    expect(settings).toContain(".select('id, message, sender_type, sender_name, created_at')");
+    expect(settings).toContain(".select('id, message, sender_id, sender_type, sender_name, created_at')");
     expect(settings).toContain('.limit(100)');
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain("homeSection === 'users'");

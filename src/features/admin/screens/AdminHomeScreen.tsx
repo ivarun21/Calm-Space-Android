@@ -18,6 +18,7 @@ import { CommentsModal } from '@/components/admin/modals/CommentsModal';
 import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { canRemoveAuthenticator, removeUserAuthenticator } from '@/lib/adminAuthenticatorReset';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
@@ -164,6 +165,44 @@ export default function AdminHome() {
     );
   };
 
+  // Authenticator reset: confirm first so a stray tap never strips a
+  // user's second factor. The RPC re-checks admin rights server-side.
+  const [removingAuthenticatorId, setRemovingAuthenticatorId] = useState<string | null>(null);
+  const handleRemoveAuthenticator = (user: AdminUser) => {
+    const adminId = session?.user.id;
+    if (!hasAdminAccess || !adminId || removingAuthenticatorId) return;
+    if (!canRemoveAuthenticator(adminId, user)) {
+      Alert.alert('Not allowed', 'This authenticator cannot be removed from here.');
+      return;
+    }
+    Alert.alert(
+      'Remove authenticator?',
+      `${user.name} will sign in with password only and can set up a new authenticator code again.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            setRemovingAuthenticatorId(user.id);
+            try {
+              const result = await removeUserAuthenticator(adminId, user);
+              if (!result.ok) {
+                Alert.alert('Could not remove', result.error);
+              } else if (result.removedCount > 0) {
+                Alert.alert('Done', `${user.name}'s authenticator has been removed. They can now sign in with password only.`);
+              } else {
+                Alert.alert('Done', `${user.name} had no authenticator set up.`);
+              }
+            } finally {
+              setRemovingAuthenticatorId(null);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const handleDeletePost = (post: CommunityPost) => {
     Alert.alert('Delete Post', 'Are you sure?', [
       { text: 'Cancel', style: 'cancel' },
@@ -279,6 +318,8 @@ export default function AdminHome() {
             key={user.id}
             user={user}
             onChangeTypePress={(u) => { setSelectedUser(u); setUserTypeModalVisible(true); }}
+            onRemoveAuthenticatorPress={handleRemoveAuthenticator}
+            removingAuthenticator={removingAuthenticatorId === user.id}
           />
         ))
       )}
