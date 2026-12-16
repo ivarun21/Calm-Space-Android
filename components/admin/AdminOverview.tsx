@@ -9,6 +9,7 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { useAuth } from '@/providers/AuthProvider';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { withoutConsultationCompleted } from '@/lib/announcements';
 import {
   AdminBooking, BOOKING_STATUS_FILTERS, bookingStatusCounts,
   filterAdminBookings, isCancellableBooking, normalizeAdminBooking, todayIsoDate,
@@ -33,6 +34,18 @@ async function headCount(
     const { count, error } = await query;
     if (error) return null;
     return count ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+/** Announcement ginti, consultation-completed message ginne bina. */
+async function announcementCount(): Promise<Count> {
+  try {
+    const { data, error } = await supabase
+      .from('notifications').select('title, message').limit(1000);
+    if (error) return null;
+    return withoutConsultationCompleted(data ?? []).length;
   } catch {
     return null;
   }
@@ -73,7 +86,7 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
         headCount('student_locations', (q) => q.gte('created_at', dayAgo)),
         headCount('help'),
         headCount('content_reports', (q) => q.eq('status', 'pending')),
-        headCount('notifications'),
+        announcementCount(),
         headCount('community_post', (q) => q.gte('created_at', weekAgo)),
         supabase
           .from('book_request')

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import type { Notification } from "@/types/Notification";
-import { audiencesForProfile, visibleAnnouncements } from "@/lib/announcements";
+import { audiencesForProfile, visibleAnnouncements, withoutConsultationCompleted, isConsultationCompletedMessage } from "@/lib/announcements";
 import { logger } from "@/lib/logger";
 import { requestEventPush } from "@/lib/notificationService";
 import {
@@ -34,7 +34,8 @@ export const useAllAnnouncements = (managerId: string | null | undefined) => {
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw new Error('Unable to load announcements');
-      return (data ?? []) as Notification[];
+      // Consultation-completed message announcement nahi hai.
+      return withoutConsultationCompleted((data ?? []) as Notification[]);
     },
     enabled: !!managerId,
   });
@@ -58,6 +59,11 @@ export const useInsertNotification = () => {
   return useMutation({
     mutationFn: async (newNotification: Omit<Notification, "id">) => {
       const senderId = await getAuthenticatedId();
+      // Session complete ka message announcement bankar nahi jayega;
+      // complete sirf booking status mein mark hota hai.
+      if (isConsultationCompletedMessage(newNotification)) {
+        throw new Error('Session completion is not an announcement');
+      }
       if (!isAuthenticatedNotificationOwner(newNotification.sender_id, senderId) ||
           !isValidNotificationDraft(newNotification)) {
         throw new Error('Invalid announcement or account');

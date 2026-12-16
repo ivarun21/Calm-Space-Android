@@ -14,6 +14,27 @@ export function audiencesForProfile(profileType: string | null | undefined): Ann
   }
 }
 
+/**
+ * Session complete hone ka message announcement nahi hai — wo sirf
+ * booking status mein "complete" mark rahe. Aise purane message
+ * (web/DB side se bane hue) announcement list mein nahi dikhte;
+ * data delete nahi hota, sirf chhupaya jaata hai.
+ */
+export function isConsultationCompletedMessage(
+  row: Pick<Notification, 'title' | 'message'>,
+): boolean {
+  const text = `${row.title ?? ''}. ${row.message ?? ''}`.toLowerCase();
+  return /\b(consultation|session)\b[^.]{0,80}\b(completed|complete)\b/.test(text)
+    || /\b(completed|complete)\b[^.]{0,80}\b(consultation|session)\b/.test(text);
+}
+
+/** Announcement list se consultation-completed message hatao. */
+export function withoutConsultationCompleted<T extends Pick<Notification, 'title' | 'message'>>(
+  rows: readonly T[],
+): T[] {
+  return rows.filter((row) => !isConsultationCompletedMessage(row));
+}
+
 export function isAnnouncementForProfile(
   row: Pick<Notification, 'receiver_type'>,
   profileType: string | null | undefined,
@@ -27,7 +48,7 @@ export function visibleAnnouncements(
   profileType: string | null | undefined,
   limit = 20,
 ): Notification[] {
-  return rows
+  return withoutConsultationCompleted(rows)
     .filter((row) => isAnnouncementForProfile(row, profileType))
     .slice()
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
