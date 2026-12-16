@@ -121,7 +121,7 @@ export default function StudentHome() {
             <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingTop: 128, paddingHorizontal: 8, paddingBottom: GLASS_TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
-                <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="Calm Space" onPress={() => router.push('/student/student-calm')} />
+                <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="Support" onPress={() => router.push('/student/student-calm')} />
                 <HomeButton icon={require('@/assets/images/community.png')} label="Community" onPress={() => router.push('/student/buddy-connect')} />
                 <HomeButton icon={require('@/assets/images/journal.png')} label="Journal" onPress={() => router.push('/student/journal')} />
                 <HomeButton icon={require('@/assets/images/supportself.png')} label="Support" onPress={() => router.push('/student/support')} />
