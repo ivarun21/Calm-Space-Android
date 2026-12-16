@@ -16,16 +16,16 @@ describe('expert panel changes (16 Dec 2026)', () => {
       .toBeLessThan(home.indexOf('<AnnouncementManager'));
   });
 
-  it('expert community shows no name, username, role or registration', () => {
+  it('expert community shows name, type and date with author popup', () => {
+    // Varun, 16 Dec 2026: expert panel sees who posted; student/peer stay anonymous.
     const tab = read('components/expert/ExpertCommunityTab.tsx');
-    expect(tab).not.toContain('author_name');
-    expect(tab).not.toContain('author_username');
-    expect(tab).not.toContain('author_type');
-    expect(tab).not.toContain('registration');
+    expect(tab).toContain('item.author_name');
+    expect(tab).toContain('authorRoleLabel(item.author_type)');
     expect(tab).toContain('author_profile_pic');
     expect(tab).toContain('toLocaleDateString');
-    expect(tab).toContain('Report or block this post');
-    expect(home).not.toContain('menuPost.author_name');
+    expect(tab).toContain('onOpenAuthor(item)');
+    expect(home).toContain('<AuthorProfilePopup');
+    expect(home).toContain("key: 'message', label: 'Message'");
   });
 
   it('expert comments are anonymous, other panels unchanged', () => {

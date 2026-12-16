@@ -22,6 +22,8 @@ import { useMoodTracking } from '@/hooks/useMoodTracking';
 import { useCommunity } from '@/hooks/useCommunity';
 import { ExpertMoodTab } from '@/components/expert/ExpertMoodTab';
 import { ExpertCommunityTab } from '@/components/expert/ExpertCommunityTab';
+import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
+import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
 import { PostModal } from '@/components/admin/modals/PostModal';
@@ -86,6 +88,8 @@ export default function ExpertHome() {
     setSelectedPost(null);
     setComments([]);
     setNewComment('');
+    setAuthorPost(null);
+    setAuthorDetails(null);
     setPostText('');
     setSelectedMedia(null);
   }, [session?.user.id]);
@@ -156,6 +160,35 @@ export default function ExpertHome() {
   const handleOpenPostMenu = (post: CommunityPost) => {
     if (!session?.user.id) return;
     setMenuPost(post);
+  };
+
+  // Expert community author popup + direct message (expert panel only).
+  const [authorPost, setAuthorPost] = useState<CommunityPost | null>(null);
+  const [authorDetails, setAuthorDetails] = useState<AuthorDetails | null>(null);
+  const [authorLoading, setAuthorLoading] = useState(false);
+  const authorRequest = useRef(0);
+  const handleOpenAuthor = (post: CommunityPost) => {
+    if (!session?.user.id || !post.author_id) return;
+    const request = ++authorRequest.current;
+    setAuthorPost(post);
+    setAuthorDetails(null);
+    setAuthorLoading(true);
+    void fetchAuthorDetails(post.author_id).then(details => {
+      if (authorRequest.current !== request) return;
+      setAuthorDetails(details);
+      setAuthorLoading(false);
+    });
+  };
+  const closeAuthor = () => {
+    authorRequest.current++;
+    setAuthorPost(null);
+    setAuthorDetails(null);
+    setAuthorLoading(false);
+  };
+  const messageAuthor = (authorId: string) => {
+    if (!authorId || authorId === session?.user.id) return;
+    closeAuthor();
+    router.push({ pathname: '/expert/expert-chat', params: { studentId: authorId } });
   };
 
   const { isRationaleVisible, confirmRationale, cancelRationale } =
@@ -267,6 +300,7 @@ export default function ExpertHome() {
             onDeletePost={(post) => { void deletePost(post.id); }}
             onOpenComments={handleOpenComments}
             onOpenPostMenu={handleOpenPostMenu}
+            onOpenAuthor={handleOpenAuthor}
             onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
           />
         )}
@@ -322,6 +356,10 @@ export default function ExpertHome() {
         visible={menuPost !== null}
         onClose={() => setMenuPost(null)}
         actions={menuPost && session?.user.id ? [
+          ...(menuPost.author_id !== session.user.id ? [{
+            key: 'message', label: 'Message', icon: 'chatbubble-outline' as const,
+            onPress: () => messageAuthor(menuPost.author_id),
+          }] : []),
           {
             key: 'report', label: 'Report post', icon: 'flag-outline',
             onPress: () => promptReport({
@@ -364,6 +402,17 @@ export default function ExpertHome() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <AuthorProfilePopup
+        visible={authorPost !== null}
+        fallbackName={authorPost?.author_name ?? ''}
+        fallbackType={authorPost?.author_type ?? ''}
+        fallbackPic={authorPost?.author_profile_pic ?? 0}
+        details={authorDetails}
+        loading={authorLoading}
+        onClose={closeAuthor}
+        onMessage={() => { if (authorPost) messageAuthor(authorPost.author_id); }}
+      />
 
       <ReportReasonHost />
 
