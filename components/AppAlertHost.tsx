@@ -6,22 +6,25 @@ import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
-import { subscribeAppAlert, type AppAlertButton, type AppAlertRequest } from '@/lib/appAlert';
+import { enqueueAlert, subscribeAppAlert, type AppAlertButton, type AppAlertRequest } from '@/lib/appAlert';
 
 export default function AppAlertHost() {
   const [current, setCurrent] = useState<AppAlertRequest | null>(null);
+  const currentRef = useRef<AppAlertRequest | null>(null);
   const queueRef = useRef<AppAlertRequest[]>([]);
   const scale = useRef(new Animated.Value(0.92)).current;
   const fade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => subscribeAppAlert((request) => {
-    setCurrent((prev) => {
-      if (prev) {
-        queueRef.current.push(request);
-        return prev;
-      }
-      return request;
-    });
+    // Capped, de-duplicated queue: a polling screen alerting on every
+    // failed refresh must not stack identical dialogs the user then
+    // has to tap through one by one.
+    if (!currentRef.current) {
+      currentRef.current = request;
+      setCurrent(request);
+      return;
+    }
+    queueRef.current = enqueueAlert(queueRef.current, currentRef.current, request);
   }), []);
 
   useEffect(() => {
@@ -38,6 +41,7 @@ export default function AppAlertHost() {
 
   const close = (button?: AppAlertButton) => {
     const next = queueRef.current.shift() ?? null;
+    currentRef.current = next;
     setCurrent(next);
     button?.onPress?.();
   };

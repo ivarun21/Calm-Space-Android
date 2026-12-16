@@ -28,7 +28,7 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
-import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
+import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
@@ -651,7 +651,7 @@ export default function Chat() {
     };
 
     const channel = supabase
-      .channel(`chat_messages_${owner}_${contact}`)
+      .channel(uniqueChannelName(`chat_messages_${owner}_${contact}`))
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',

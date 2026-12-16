@@ -16,6 +16,7 @@ import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { requestEventPush } from '@/lib/notificationService';
 import { sessionsForStudent, summarizeProviderSessions } from '@/lib/providerSummary';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -100,7 +101,7 @@ export default function ExpertClientPage() {
 
     // Set up real-time subscription for instant updates
     const channel = supabase
-      .channel(`expert_clients_${profile.id}`)
+      .channel(uniqueChannelName(`expert_clients_${profile.id}`))
       .on(
         'postgres_changes',
         {
@@ -413,7 +414,7 @@ export default function ExpertClientPage() {
       case 'pending': return '#C99536';
       case 'approved': return '#7FB894';
       case 'rejected': return '#8A72D6';
-      default: return '#999';
+      default: return '#8B7BB5';
     }
   };
 
@@ -483,23 +484,23 @@ export default function ExpertClientPage() {
             <Text style={styles.studentName} numberOfLines={1}>{session.student_name}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Ionicons name="card-outline" size={18} color="#666" />
+            <Ionicons name="card-outline" size={18} color="#5F4B8B" />
             <Text style={styles.infoText} numberOfLines={1}>ID: {session.student_registration_number}</Text>
           </View>
           {session.student_email && (
             <View style={styles.infoRow}>
-              <Ionicons name="mail-outline" size={18} color="#666" />
+              <Ionicons name="mail-outline" size={18} color="#5F4B8B" />
               <Text style={styles.infoText} numberOfLines={1}>{session.student_email}</Text>
             </View>
           )}
           {!!session.student_course && session.student_course !== 'N/A' && (
             <View style={styles.infoRow}>
-              <Ionicons name="school-outline" size={18} color="#666" />
+              <Ionicons name="school-outline" size={18} color="#5F4B8B" />
               <Text style={styles.infoText} numberOfLines={2}>{facultyLabel(session.student_course) || session.student_course}</Text>
             </View>
           )}
           <View style={styles.infoRow}>
-            <Ionicons name="repeat-outline" size={18} color="#666" />
+            <Ionicons name="repeat-outline" size={18} color="#5F4B8B" />
             <Text style={styles.infoText} numberOfLines={1}>
               {sessionsForStudent(sessionRequests, session) > 1
                 ? `Returning student · ${sessionsForStudent(sessionRequests, session)} sessions booked`
@@ -633,11 +634,11 @@ export default function ExpertClientPage() {
         {/* Search Bar */}
         <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
-            <Ionicons name="search-outline" size={20} color="#666" style={styles.searchIcon} />
+            <Ionicons name="search-outline" size={20} color="#5F4B8B" style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search by student name, ID, or status..."
-              placeholderTextColor="#999"
+              placeholderTextColor="#8B7BB5"
               value={searchQuery}
               onChangeText={handleSearch}
               autoCapitalize="none"
@@ -648,7 +649,7 @@ export default function ExpertClientPage() {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => handleSearch('')} style={styles.clearButton} accessibilityRole="button" accessibilityLabel="Clear search">
-                <Ionicons name="close-circle" size={20} color="#666" />
+                <Ionicons name="close-circle" size={20} color="#5F4B8B" />
               </TouchableOpacity>
             )}
           </View>
@@ -697,7 +698,7 @@ export default function ExpertClientPage() {
             </View>
           ) : sessionRequests.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="calendar-outline" size={80} color="#ccc" />
+              <Ionicons name="calendar-outline" size={80} color="#C3A6E8" />
               <Text style={styles.emptyTitle}>No Session Requests</Text>
               <Text style={styles.emptyText}>
                 Student session requests will appear here.{'\n'}
@@ -706,7 +707,7 @@ export default function ExpertClientPage() {
             </View>
           ) : (filteredSessions.length === 0 && !!searchQuery) ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="search-outline" size={80} color="#ccc" />
+              <Ionicons name="search-outline" size={80} color="#C3A6E8" />
               <Text style={styles.emptyTitle}>No Results Found</Text>
               <Text style={styles.emptyText}>
                 No session requests match your search for "{searchQuery}".{'\n'}
@@ -854,7 +855,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
   },
   emptyContainer: {
     alignItems: 'center',
@@ -866,12 +867,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#999',
+    color: '#8B7BB5',
     marginTop: 15,
   },
   emptyText: {
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
     textAlign: 'center',
     lineHeight: 20,
     marginTop: 8,
@@ -904,7 +905,7 @@ const styles = StyleSheet.create({
   },
   patientId: {
     fontSize: 12,
-    color: '#666',
+    color: '#5F4B8B',
     fontStyle: 'italic',
   },
   patientInfo: {
@@ -917,7 +918,7 @@ const styles = StyleSheet.create({
   },
   patientDetail: {
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
     marginLeft: 8,
     flex: 1,
   },
@@ -968,7 +969,7 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    color: '#5F4B8B',
   },
   activeTabText: {
     color: '#fff',
@@ -1047,13 +1048,13 @@ const styles = StyleSheet.create({
   },
   sessionStudentReg: {
     fontSize: 12,
-    color: '#666',
+    color: '#5F4B8B',
     fontStyle: 'italic',
     marginBottom: 2,
   },
   sessionStudentCourse: {
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
   },
   sessionDetails: {
     marginBottom: 10,
@@ -1070,7 +1071,7 @@ const styles = StyleSheet.create({
   },
   sessionDetailText: {
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
     flex: 1,
   },
   sessionFooter: {
@@ -1080,7 +1081,7 @@ const styles = StyleSheet.create({
   },
   sessionRequestedAt: {
     fontSize: 12,
-    color: '#999',
+    color: '#8B7BB5',
     fontStyle: 'italic',
   },
   studentSection: {
@@ -1098,7 +1099,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#999',
+    color: '#8B7BB5',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 12,
@@ -1115,7 +1116,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 15,
-    color: '#666',
+    color: '#5F4B8B',
     flex: 1,
     minWidth: 0,
   },
@@ -1132,7 +1133,7 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 13,
-    color: '#999',
+    color: '#8B7BB5',
     marginBottom: 2,
   },
   detailValue: {
@@ -1145,7 +1146,7 @@ const styles = StyleSheet.create({
   },
   requestedAt: {
     fontSize: 13,
-    color: '#999',
+    color: '#8B7BB5',
     fontStyle: 'italic',
   },
   actionButton: {

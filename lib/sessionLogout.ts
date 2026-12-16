@@ -56,7 +56,13 @@ export async function signOutCurrentSession(): Promise<SessionLogoutResult> {
       // If the server could not sign out, do not leave a successfully revoked
       // device permanently unregistered while the account remains active.
       if (!signedOut && pushTokenRemoved) {
-        void registerForPushNotificationsAsync(userId);
+        // Best-effort re-register; a failure here must never mask
+        // the sign-out result/error this finally is unwinding.
+        try {
+          void registerForPushNotificationsAsync(userId)?.catch(() => undefined);
+        } catch {
+          // Ignored: the account stays signed in either way.
+        }
       }
     }
   }

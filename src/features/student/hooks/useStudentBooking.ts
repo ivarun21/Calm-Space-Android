@@ -78,6 +78,9 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     type: 'EXPERT' | 'PEER';
   }) => {
     if (!profile) throw new Error('Please sign in again before booking.');
+    if (params.expertId && params.expertId === profile.id) {
+      throw new Error('You cannot book a session with yourself.');
+    }
 
     const wantedTime = normalizeSessionTime(params.time);
     const selectedSlot = availableSlots.find(

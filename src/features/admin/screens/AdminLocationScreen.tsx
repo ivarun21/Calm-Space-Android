@@ -17,6 +17,7 @@ import {
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 type StudentLocation = NormalizedStudentLocation;
 
@@ -107,7 +108,7 @@ export default function AdminLocation() {
       });
     };
     const channel = supabase
-      .channel('student_locations_admin_' + adminId)
+      .channel(uniqueChannelName('student_locations_admin_' + adminId))
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'student_locations' },
         (payload) => applyLocation(payload.new))
@@ -236,7 +237,7 @@ export default function AdminLocation() {
       >
         {isLoading ? (
           <View style={{ backgroundColor: '#FFFFFF', padding: 20, borderRadius: 8, alignItems: 'center' }}>
-            <Text style={{ fontSize: 16, color: 'gray' }}>Loading student locations...</Text>
+            <Text style={{ fontSize: 16, color: '#5F4B8B' }}>Loading student locations...</Text>
           </View>
         ) : studentLocations.length > 0 ? (
           studentLocations.map((location, index) => (
@@ -259,7 +260,7 @@ export default function AdminLocation() {
                   <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#8A72D6', marginBottom: 4 }} numberOfLines={1}>
                     {location.student_name}
                   </Text>
-                  <Text style={{ fontSize: 14, color: '#666' }} numberOfLines={1}>
+                  <Text style={{ fontSize: 14, color: '#5F4B8B' }} numberOfLines={1}>
                     ID: {location.student_reg}
                   </Text>
                 </View>
@@ -272,7 +273,7 @@ export default function AdminLocation() {
 
               {/* Location Details */}
               <View style={{ backgroundColor: '#FBF8FE', padding: 12, borderRadius: 8, marginBottom: 12 }}>
-                <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>COORDINATES</Text>
+                <Text style={{ fontSize: 14, color: '#5F4B8B', marginBottom: 4 }}>COORDINATES</Text>
                 <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#35215E', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
                   {isValidLocationCoordinates(location.latitude, location.longitude)
                     ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
@@ -281,14 +282,14 @@ export default function AdminLocation() {
 
                 {location.address && (
                   <>
-                    <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>ADDRESS</Text>
+                    <Text style={{ fontSize: 14, color: '#5F4B8B', marginBottom: 4 }}>ADDRESS</Text>
                     <Text style={{ fontSize: 14, color: '#35215E', marginBottom: 8 }}>
                       {location.address}
                     </Text>
                   </>
                 )}
 
-                <Text style={{ fontSize: 14, color: '#666', marginBottom: 4 }}>SHARED AT</Text>
+                <Text style={{ fontSize: 14, color: '#5F4B8B', marginBottom: 4 }}>SHARED AT</Text>
                 <Text style={{ fontSize: 14, color: '#35215E' }}>
                   {formatDateTime(location.shared_at)}
                 </Text>
@@ -346,7 +347,7 @@ export default function AdminLocation() {
             <Text style={{ fontSize: 18, color: '#8A72D6', fontWeight: 'bold', marginBottom: 8 }}>
               📍 No Active Locations
             </Text>
-            <Text style={{ fontSize: 14, color: 'gray', textAlign: 'center' }}>
+            <Text style={{ fontSize: 14, color: '#5F4B8B', textAlign: 'center' }}>
               Student locations will appear here when they share their location from the student app.
             </Text>
           </View>

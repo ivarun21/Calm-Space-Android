@@ -25,18 +25,21 @@ export const useMessagesByUserId = (userId: string | null | undefined) => {
         throw new Error('Cannot load another account\'s messages');
       }
 
+      // Latest 1000 only: an unbounded all-history fetch grows until
+      // the screen hangs. Reversed back to oldest-first below.
       const { data, error } = await supabase
         .from("messages")
         .select("*")
         .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: false })
+        .limit(1000);
 
       if (error) throw new Error('Unable to load messages');
       // A request started before logout/account-switch must not deliver stale data.
       if (!isAuthenticatedMessageAccount(userId, await authenticatedAccountId())) {
         throw new Error('Account changed while loading messages');
       }
-      return (data ?? []).filter((row) => isMessageForAccount(row, userId)) as ChatMessage[];
+      return [...(data ?? [])].reverse().filter((row) => isMessageForAccount(row, userId)) as ChatMessage[];
     },
     enabled: !!userId,
   });
@@ -128,13 +131,14 @@ export const useChatMessages = (expertId: string | null | undefined, studentId: 
         .or(
           `and(sender_id.eq.${expertId},receiver_id.eq.${studentId}),and(sender_id.eq.${studentId},receiver_id.eq.${expertId})`
         )
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: false })
+        .limit(1000);
 
       if (error) throw new Error('Unable to load conversation');
       if (!isAuthenticatedChatParticipant(await authenticatedAccountId(), expertId, studentId)) {
         throw new Error('Account changed while loading conversation');
       }
-      return (data ?? []).filter((row) => isConversationMessage(row, expertId, studentId)) as ChatMessage[];
+      return [...(data ?? [])].reverse().filter((row) => isConversationMessage(row, expertId, studentId)) as ChatMessage[];
     },
     enabled: !!expertId && !!studentId,
   });

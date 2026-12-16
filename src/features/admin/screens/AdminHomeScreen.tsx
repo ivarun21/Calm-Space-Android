@@ -328,7 +328,7 @@ export default function AdminHome() {
           value={searchQuery}
           onChangeText={(text) => setSearchQuery(stripSearchControlChars(text))}
           placeholder="Search users..."
-          placeholderTextColor="#888"
+          placeholderTextColor="#8B7BB5"
           style={[styles.searchInput, searchQuery.length > 0 && { paddingRight: 88 }]}
           maxLength={INPUT_LIMITS.search}
           returnKeyType="search"
@@ -553,10 +553,10 @@ const styles = StyleSheet.create({
   sectionText: { color: '#5C389E', fontWeight: '700', fontSize: 16 },
   sectionTextActive: { color: '#FFFFFF' },
   searchContainer: { marginBottom: 16 },
-  searchInput: { backgroundColor: '#FBF8FE', color: '#35215E', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E2D5F0' },
+  searchInput: { backgroundColor: '#FFFFFF', color: '#35215E', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E2D5F0' },
   clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#C94F6D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   clearBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
-  infoText: { color: '#888', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  infoText: { color: '#8B7BB5', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   communityTitle: { flex: 1, minWidth: 0, fontSize: 24, fontWeight: 'bold', color: '#7452C2' },

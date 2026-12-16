@@ -255,7 +255,7 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
         value={query}
         onChangeText={(t) => setQuery(t.replace(/[\u0000-\u001F\u007F]/g, ''))}
         placeholder="Search student or expert..."
-        placeholderTextColor="#888"
+        placeholderTextColor="#8B7BB5"
         style={styles.search}
         maxLength={INPUT_LIMITS.search}
         returnKeyType="search"
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E2D5F0', padding: 12, justifyContent: 'center',
   },
   countValue: { fontSize: 24, fontWeight: '700', color: '#35215E', marginVertical: 4 },
-  countLabel: { fontSize: 12, color: '#6B5B8E' },
+  countLabel: { fontSize: 12, color: '#5F4B8B' },
   search: {
     backgroundColor: '#FBF8FE', color: '#35215E', padding: 14, minHeight: 52,
     borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E2D5F0', marginBottom: 10,
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: '#7452C2' },
   chipText: { color: '#5C389E', fontWeight: '600', textTransform: 'capitalize' },
   chipTextActive: { color: '#FFFFFF' },
-  note: { fontSize: 14, color: '#6B5B8E', marginTop: 4 },
+  note: { fontSize: 14, color: '#5F4B8B', marginTop: 4 },
   bookingCard: {
     backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, marginBottom: 12,
     borderWidth: 1, borderColor: '#E2D5F0',

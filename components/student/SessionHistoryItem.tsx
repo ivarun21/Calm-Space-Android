@@ -32,7 +32,7 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
           <Text style={styles.detail}>Date: {dateLabel}</Text>
           <Text style={styles.detail} numberOfLines={2}>Time: {session.session_time || 'Unknown time'}</Text>
           <Text style={[styles.status, { color: getStatusColor(session.status) }]}>
-            Status: {(session.status || 'unknown').toUpperCase()}
+            Status: {String(session.status || 'unknown').toUpperCase()}
           </Text>
         </View>
         <TouchableOpacity

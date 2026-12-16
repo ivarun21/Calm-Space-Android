@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#fff', borderRadius: 10, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: Colors.border, minHeight: 48, fontSize: 16 },
   messageInput: { minHeight: 80, maxHeight: 180, textAlignVertical: 'top' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  chip: { paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center', flexShrink: 1, backgroundColor: '#eee', borderRadius: 10 },
+  chip: { paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center', flexShrink: 1, backgroundColor: '#EDE6FA', borderRadius: 10 },
   sendButton: { backgroundColor: Colors.primary, paddingHorizontal: 20, paddingVertical: 10, minHeight: 44, minWidth: 88, alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: 10 },
   sendText: { color: '#fff', fontWeight: 'bold' }
 });

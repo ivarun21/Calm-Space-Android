@@ -28,6 +28,7 @@ import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 
 
@@ -217,7 +218,7 @@ export default function ExpertChatPage() {
         };
 
         const channel = supabase
-            .channel(`expert_chat_${expertId}_${studentId}`)
+            .channel(uniqueChannelName(`expert_chat_${expertId}_${studentId}`))
             .on('postgres_changes', {
                 event: 'INSERT',
                 schema: 'public',
@@ -556,7 +557,7 @@ export default function ExpertChatPage() {
                 <TextInput
                     style={styles.messageInput}
                     placeholder="Type your message..."
-                    placeholderTextColor="#999"
+                    placeholderTextColor="#8B7BB5"
                     value={newMessage}
                     onChangeText={setNewMessage}
                     multiline
@@ -684,7 +685,7 @@ const styles = StyleSheet.create({
     },
     infoLabel: {
         fontSize: 14,
-        color: '#666',
+        color: '#5F4B8B',
         fontWeight: '500',
         flex: 1,
         minWidth: 0,
@@ -718,7 +719,7 @@ const styles = StyleSheet.create({
     },
     loadingText: {
         fontSize: 16,
-        color: '#666',
+        color: '#5F4B8B',
         fontStyle: 'italic',
     },
     emptyContainer: {
@@ -740,7 +741,7 @@ const styles = StyleSheet.create({
     },
     emptyText: {
         fontSize: 16,
-        color: '#666',
+        color: '#5F4B8B',
         textAlign: 'center',
         lineHeight: 24,
     },
@@ -782,7 +783,7 @@ const styles = StyleSheet.create({
     },
     timestamp: {
         fontSize: 12,
-        color: '#999',
+        color: '#8B7BB5',
     },
     messageText: {
         fontSize: 16,

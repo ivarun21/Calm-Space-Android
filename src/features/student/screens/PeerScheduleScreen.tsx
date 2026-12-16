@@ -17,6 +17,7 @@ import {
 import { formatSlotTime } from '@/lib/bookingSlots';
 import { validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -69,6 +70,10 @@ export default function PeerSchedule() {
   const [loading, setLoading] = useState(false);
   // A ref locks writes synchronously, before React can commit loading state.
   const slotMutationInFlight = useRef(false);
+  // Only the latest month/date load may publish: a slow response for
+  // a previously viewed month/date must not overwrite the current one.
+  const scheduleLoadSeq = useRef(0);
+  const slotLoadSeq = useRef(0);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [customSlotModalVisible, setCustomSlotModalVisible] = useState(false);
@@ -83,14 +88,15 @@ export default function PeerSchedule() {
 
 
   useEffect(() => {
-    if (profile) {
-      // Default slots for the next 14 days, then show them.
+    // Null registration number: no slots can be matched or watched.
+    if (profile?.registration_number) {
+      // Default slots for the next 30 days, then show them.
       void ensureAutoSlots(profile).then(() => loadAllSchedules());
       loadAllSchedules();
 
       // Set up real-time subscription for schedule changes
       const channel = supabase
-        .channel(`peer_schedule_${profile.registration_number}`)
+        .channel(uniqueChannelName(`peer_schedule_${profile.registration_number}`))
         .on(
           'postgres_changes',
           {
@@ -114,6 +120,7 @@ export default function PeerSchedule() {
 
   const loadAllSchedules = async () => {
     if (!profile) return;
+    const requestSeq = ++scheduleLoadSeq.current;
     
     try {
       const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
@@ -128,6 +135,7 @@ export default function PeerSchedule() {
         .order('start_time', { ascending: true });
 
       if (error) throw error;
+      if (scheduleLoadSeq.current !== requestSeq) return;
 
       const scheduleMap = new Map<string, TimeSlot[]>();
       data?.forEach(slot => {
@@ -146,7 +154,8 @@ export default function PeerSchedule() {
 
   const loadSlotsForDate = async (date: Date) => {
     if (!profile) return;
-    
+    const requestSeq = ++slotLoadSeq.current;
+
     setLoading(true);
     try {
       const dateString = formatDateToLocalString(date);
@@ -158,12 +167,14 @@ export default function PeerSchedule() {
         .order('start_time', { ascending: true });
 
       if (error) throw error;
+      if (slotLoadSeq.current !== requestSeq) return;
       setSlots(data || []);
     } catch (error) {
+      if (slotLoadSeq.current !== requestSeq) return;
       logger.error('Error loading slots:', error);
       Alert.alert('Error', 'Failed to load time slots.');
     } finally {
-      setLoading(false);
+      if (slotLoadSeq.current === requestSeq) setLoading(false);
     }
   };
 
@@ -355,6 +366,7 @@ export default function PeerSchedule() {
                 .from('student_schedule')
                 .delete()
                 .eq('id', slotId)
+                .eq('peer_registration_number', profile?.registration_number)
                 .eq('is_available', true)
                 .select('id')
                 .maybeSingle();
@@ -569,7 +581,7 @@ export default function PeerSchedule() {
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Add Custom Time Slot</Text>
             <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close custom slot form">
-              <Ionicons name="close" size={28} color="#333" />
+              <Ionicons name="close" size={28} color={Colors.text} />
             </TouchableOpacity>
           </View>
 
@@ -693,7 +705,7 @@ export default function PeerSchedule() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap on any date to view and manage time slots. Default slots (8AM-8:50AM, 9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically for the next 30 days. Deleted slots stay deleted.
+              Tap a date to manage its slots. Default slots are added for the next 30 days; deleted slots stay deleted.
             </Text>
           </View>
         </View>
@@ -773,7 +785,7 @@ export default function PeerSchedule() {
               </View>
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>
-                <Ionicons name="calendar-outline" size={50} color="#ccc" />
+                <Ionicons name="calendar-outline" size={50} color={Colors.textLight} />
                 <Text style={styles.emptySlotsText}>No time slots scheduled</Text>
                 <Text style={styles.emptySlotsHint}>Add default slots or create a custom time slot</Text>
               </View>
@@ -894,7 +906,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
     lineHeight: 20,
   },
   calendar: {
@@ -938,7 +950,7 @@ const styles = StyleSheet.create({
   weekDayText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#666',
+    color: '#5F4B8B',
   },
   daysGrid: {
     flexDirection: 'row',
@@ -1005,7 +1017,7 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 13,
-    color: '#666',
+    color: '#5F4B8B',
   },
   modalOverlay: {
     flex: 1,
@@ -1056,12 +1068,12 @@ const styles = StyleSheet.create({
   emptySlotsText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#999',
+    color: '#8B7BB5',
     marginTop: 15,
   },
   emptySlotsHint: {
     fontSize: 14,
-    color: '#999',
+    color: '#8B7BB5',
     marginTop: 5,
     textAlign: 'center',
   },
@@ -1122,7 +1134,7 @@ const styles = StyleSheet.create({
   },
   scheduleSectionSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
   },
   actionButtonsRow: {
     flexDirection: 'row',
@@ -1138,7 +1150,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     textAlign: 'center',
-    color: '#666',
+    color: '#5F4B8B',
     fontSize: 14,
     padding: 20,
   },

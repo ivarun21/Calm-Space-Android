@@ -10,6 +10,7 @@ import {
   verifyActiveAdminAccount, isAllowedAdminRoleChange, isConfirmedAdminRoleUpdate,
   normalizeAdminRequestStatus,
 } from '@/lib/adminAccountSafety';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 export const useAdminUsers = (activeTab: string, enabled = true) => {
   const { session } = useAuth();
@@ -149,7 +150,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     void fetchUsers();
     let timer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
-      .channel('admin_users_' + accountId)
+      .channel(uniqueChannelName('admin_users_' + accountId))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' },
         () => {
           if (timer) clearTimeout(timer);

@@ -63,7 +63,7 @@ export const PostModal: React.FC<PostModalProps> = ({
           <TextInput
             style={styles.input}
             placeholder="Share your thoughts..."
-            placeholderTextColor="#888"
+            placeholderTextColor="#8B7BB5"
             multiline
             value={postText}
             onChangeText={onPostTextChange}
@@ -101,7 +101,7 @@ export const PostModal: React.FC<PostModalProps> = ({
             accessibilityLabel={isEdit ? 'Change image or video' : 'Select image or video'}
             accessibilityState={{ disabled: isPosting }}
           >
-            <Ionicons name="images" size={24} color="#A589E8" />
+            <Ionicons name="images" size={24} color="#7452C2" />
             <Text style={styles.pickMediaText}>
               {isEdit ? 'Change Image/Video' : 'Select Image/Video'}
             </Text>
@@ -144,11 +144,11 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(53,33,94,0.45)',
     paddingVertical: 16,
   },
   container: {
-    backgroundColor: '#222',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 20,
     width: '90%',
@@ -158,37 +158,37 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#A589E8',
-    marginBottom: 20,
+    color: '#35215E',
+    marginBottom: 16,
     textAlign: 'center',
   },
   input: {
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: '#E2D5F0',
     borderRadius: 10,
     padding: 15,
     fontSize: 16,
-    color: 'white',
+    color: '#35215E',
     minHeight: 100,
     maxHeight: 220,
     textAlignVertical: 'top',
-    marginBottom: 20,
-    backgroundColor: '#111',
+    marginBottom: 16,
+    backgroundColor: '#FBF8FE',
   },
   mediaPreview: {
     marginBottom: 20,
     padding: 10,
-    backgroundColor: '#111',
-    borderRadius: 10,
+    backgroundColor: '#F7F2FC',
+    borderRadius: 12,
     alignItems: 'center',
   },
   mediaLabel: {
-    color: 'white',
+    color: '#35215E',
     fontSize: 14,
     marginBottom: 10,
   },
   mediaName: {
-    color: '#aaa',
+    color: '#5F4B8B',
     fontSize: 12,
     maxWidth: '100%',
   },
@@ -205,12 +205,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 64,
     padding: 15,
-    backgroundColor: '#111',
+    backgroundColor: '#F7F2FC',
     borderRadius: 15,
     marginBottom: 20,
   },
   pickMediaText: {
-    color: 'white',
+    color: '#7452C2',
+    fontWeight: '600',
     marginTop: 5,
   },
   actions: {
@@ -221,29 +222,29 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     justifyContent: 'center',
-    backgroundColor: '#444',
+    backgroundColor: '#F7F2FC',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
   },
   cancelBtnText: {
-    color: 'white',
+    color: '#35215E',
     fontWeight: 'bold',
   },
   submitBtn: {
     flex: 1,
     minHeight: 48,
     justifyContent: 'center',
-    backgroundColor: '#A589E8',
+    backgroundColor: '#7452C2',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
   },
   disabledBtn: {
-    backgroundColor: '#666',
+    backgroundColor: '#E2D5F0',
   },
   submitBtnText: {
-    color: '#222',
+    color: '#FFFFFF',
     fontWeight: 'bold',
   },
 });

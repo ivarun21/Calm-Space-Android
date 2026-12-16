@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 export const useSessionHistory = (profileId: string | undefined) => {
   const [sessionHistory, setSessionHistory] = useState<any[]>([]);
@@ -16,7 +17,10 @@ export const useSessionHistory = (profileId: string | undefined) => {
         .from('book_request')
         .select('*')
         .eq('student_id', profileId)
-        .order('updated_at', { ascending: false });
+        .order('updated_at', { ascending: false })
+        // The history renders as one mapped list; cap it so years of
+        // bookings cannot make the screen crawl. Newest first.
+        .limit(100);
 
       if (error) throw error;
       setSessionHistory(data || []);
@@ -62,7 +66,7 @@ export const useSessionHistory = (profileId: string | undefined) => {
     // Channel scoped to this student (a shared name collides across
     // mounts/accounts) and filtered to their own rows only.
     const channel = supabase
-      .channel(`session_history_${profileId}`)
+      .channel(uniqueChannelName(`session_history_${profileId}`))
       .on(
         'postgres_changes',
         {

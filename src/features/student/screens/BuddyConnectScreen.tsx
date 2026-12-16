@@ -20,6 +20,7 @@ import { uploadCommunityMedia } from '@/lib/communityMedia';
 import { isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -94,22 +95,26 @@ export default function BuddyConnect() {
       let rows: CommunityPost[];
       if (error) {
         const { data: legacy, error: fallbackError } = await supabase.from('community_post')
-          .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(name, username, profile_picture_index, type)')
+          .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(profile_picture_index, type)')
           .order('created_at', { ascending: false }).range(from, to);
         if (fallbackError) throw new Error('Feed unavailable');
         rows = (legacy ?? []).map(p => {
           const author = normalizeJoinedProfile(p.profiles);
           return {
           id: p.id, author_id: p.profile_id || p.user_id,
-          author_name: author?.name || author?.username || 'User',
-          author_username: author?.username || author?.name || 'User',
+          author_name: '',
+          author_username: '',
           author_profile_pic: author?.profile_picture_index || 0,
           author_type: author?.type || 'STUDENT',
           content: p.content, media_url: p.media_url, media_type: p.media_type, created_at: p.created_at,
           };
         });
       } else {
-        rows = (data ?? []) as CommunityPost[];
+        // Anonymous for students/peers: author name/username never
+        // enter state here, even if the feed view returns them.
+        rows = ((data ?? []) as CommunityPost[]).map(row => ({
+          ...row, author_name: '', author_username: '',
+        }));
       }
       if (!await verifiedViewer(id)) throw new Error('Community account changed');
       return rows;
@@ -137,7 +142,7 @@ export default function BuddyConnect() {
   useEffect(() => {
     if (!viewerId) return;
     const id = viewerId;
-    const channel = supabase.channel('community_posts_' + id)
+    const channel = supabase.channel(uniqueChannelName('community_posts_' + id))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
         () => {
           if (accountRef.current === id) {
@@ -216,20 +221,24 @@ export default function BuddyConnect() {
     if (!owner || selectedPostRef.current !== postId) return;
     try {
       if (!await verifiedViewer(owner)) return;
+      // Latest 200 comments only, reversed back to oldest-first: a
+      // viral post must not load and render thousands of rows.
       const { data, error } = await supabase.from('community_comments')
-        .select('*').eq('post_id', postId).order('created_at', { ascending: true });
+        .select('*').eq('post_id', postId)
+        .order('created_at', { ascending: false }).limit(200);
       let next: PostComment[];
       if (error) {
         const { data: fallback, error: fbError } = await supabase.from('post_comment')
-          .select('id, post_id, profile_id, content, created_at, profiles(name, username, profile_picture_index, type)')
-          .eq('post_id', postId).order('created_at', { ascending: true });
+          .select('id, post_id, profile_id, content, created_at, profiles(profile_picture_index, type)')
+          .eq('post_id', postId)
+          .order('created_at', { ascending: false }).limit(200);
         if (fbError) throw new Error('Comments unavailable');
-        next = (fallback ?? []).map(c => {
+        next = [...(fallback ?? [])].reverse().map(c => {
           const author = normalizeJoinedProfile(c.profiles);
           return {
           id: c.id, post_id: c.post_id, author_id: c.profile_id,
-          author_name: author?.name || author?.username || 'User',
-          author_username: author?.username || author?.name || 'User',
+          author_name: '',
+          author_username: '',
           author_profile_pic: author?.profile_picture_index || 0,
           author_type: author?.type || 'STUDENT',
           content: c.content, created_at: c.created_at,
@@ -237,7 +246,10 @@ export default function BuddyConnect() {
           };
         });
       } else {
-        next = (data ?? []).map(c => ({ ...c, isExpert: c.author_type === 'EXPERT' }));
+        next = [...(data ?? [])].reverse().map(c => ({
+          ...c, author_name: '', author_username: '',
+          isExpert: c.author_type === 'EXPERT',
+        }));
       }
       if (accountRef.current !== owner || commentsRequest.current !== request ||
           selectedPostRef.current !== postId || !await verifiedViewer(owner)) return;
@@ -612,7 +624,7 @@ export default function BuddyConnect() {
         visible={modalVisible && Boolean(viewerId) && draftOwnerId === viewerId}
         onRequestClose={() => setModalVisible(false)}
       >
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
             backgroundColor: Colors.surface,
@@ -775,7 +787,7 @@ export default function BuddyConnect() {
         visible={commentsModalVisible && Boolean(viewerId) && commentsOwnerId === viewerId}
         onRequestClose={closeComments}
       >
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={{
             flex: 1,
             marginTop: HEADER_TOP_PADDING,
@@ -858,7 +870,7 @@ export default function BuddyConnect() {
                   padding: 15,
                   borderBottomWidth: 1,
                   borderBottomColor: Colors.background,
-                  backgroundColor: item.isExpert ? '#EFF2FA' : Colors.surface,
+                  backgroundColor: item.isExpert ? '#F3ECFB' : Colors.surface,
                 }}>
                   <View style={{
                     flexDirection: 'row',

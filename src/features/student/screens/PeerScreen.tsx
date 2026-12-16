@@ -13,7 +13,7 @@ const PeerScreen = () => {
     const {session } = useAuth();
     const {data: profile} = useProfile(session?.user.id);
 
-    // Peer slots for the next 14 days appear automatically.
+    // Peer slots for the next 30 days appear automatically.
     useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
     
     const handleSchedule = () => {

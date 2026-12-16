@@ -18,7 +18,7 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`Students, ${stats.studentCount}`}
         accessibilityState={{ selected: userTypeFilter === 'STUDENT' }}
       >
-        <Text style={[styles.statValue, { color: '#854DD0' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.studentCount}</Text>
+        <Text style={[styles.statValue, { color: '#7452C2' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.studentCount}</Text>
         <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Students</Text>
       </TouchableOpacity>
 
@@ -63,7 +63,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     marginBottom: 20,
-    backgroundColor: '#111',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2D5F0',
     borderRadius: 12,
     padding: 16,
   },
@@ -78,7 +80,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   activeStatBox: {
-    backgroundColor: 'rgba(255, 179, 71, 0.1)',
+    backgroundColor: '#EFE6FA',
     borderWidth: 2,
     borderColor: '#A589E8',
   },
@@ -87,7 +89,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   statLabel: {
-    color: 'white',
+    color: '#5F4B8B',
+    fontWeight: '600',
     fontSize: 12,
   },
 });

@@ -22,6 +22,7 @@ import { profilePics } from '@/constants/ProfilePhotos';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 
 
@@ -111,7 +112,7 @@ export default function AdminSetting() {
 
     void fetchHelpMessages();
     const channel = supabase
-      .channel('admin_help_messages_' + adminId)
+      .channel(uniqueChannelName('admin_help_messages_' + adminId))
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'help',
       }, () => { void fetchHelpMessages(true); })
@@ -412,7 +413,7 @@ export default function AdminSetting() {
             </View>
           ) : (
             <View style={styles.emptyContainer}>
-              <Ionicons name="chatbubbles-outline" size={64} color="#DDD" />
+              <Ionicons name="chatbubbles-outline" size={64} color="#C3A6E8" />
               <Text style={styles.emptyTitle}>No Help Messages</Text>
               <Text style={styles.emptySubtitle}>Messages from users will appear here</Text>
             </View>
@@ -448,7 +449,7 @@ export default function AdminSetting() {
                 <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
                 <Text style={styles.logoutSubtext} numberOfLines={2}>Change your account password</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#999" />
+              <Ionicons name="chevron-forward" size={20} color="#8B7BB5" />
             </View>
           </TouchableOpacity>
 
@@ -465,7 +466,7 @@ export default function AdminSetting() {
                 <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
                 <Text style={styles.logoutSubtext} numberOfLines={2}>Sign out of your account</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#999" />
+              <Ionicons name="chevron-forward" size={20} color="#8B7BB5" />
             </View>
           </TouchableOpacity>
         </View>
@@ -617,7 +618,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#666',
+    color: '#5F4B8B',
   },
   messageList: {
     gap: 12,
@@ -672,7 +673,7 @@ const styles = StyleSheet.create({
   },
   timestamp: {
     fontSize: 12,
-    color: '#999',
+    color: '#8B7BB5',
     marginLeft: 8,
   },
   messageText: {
@@ -693,12 +694,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#999',
+    color: '#8B7BB5',
     marginTop: 16,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: '#BBB',
+    color: '#C3A6E8',
     marginTop: 8,
   },
   logoutButton: {
@@ -739,6 +740,6 @@ const styles = StyleSheet.create({
   },
   logoutSubtext: {
     fontSize: 13,
-    color: '#999',
+    color: '#8B7BB5',
   },
 });

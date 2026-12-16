@@ -66,7 +66,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
     // TOKEN_REFRESHED or repeated auth callback.
     useEffect(() => {
         if (session?.user.id) {
-            void registerForPushNotificationsAsync(session.user.id);
+            void registerForPushNotificationsAsync(session.user.id).catch(() => undefined);
         }
     }, [session?.user.id]);
 

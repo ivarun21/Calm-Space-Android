@@ -98,8 +98,8 @@ export function useHomeNotifications({
           setIsRationaleVisible(true);
         }
       } else if (status === 'granted' && userId) {
-        void registerForPushNotificationsAsync(userId);
-        void ensureDailyMoodReminder(userId);
+        void registerForPushNotificationsAsync(userId).catch(() => undefined);
+        void ensureDailyMoodReminder(userId).catch(() => undefined);
       } else {
         logger.debug('Notification permission not granted');
       }
@@ -111,7 +111,9 @@ export function useHomeNotifications({
         clearLastNotificationResponse();
       }
     };
-    void init();
+    // Permission/storage failures must not surface as an unhandled
+    // rejection or leave the rationale state half-set.
+    void init().catch(() => logger.warn('Notification setup could not finish'));
 
     const listeners = setupNotificationListeners(() => {}, handleResponse);
     return () => {
@@ -125,8 +127,8 @@ export function useHomeNotifications({
     const granted = await requestPermission('notifications');
     // Register right away on grant; do not wait for the next sign-in.
     if (granted && callbacksRef.current.userId) {
-      void registerForPushNotificationsAsync(callbacksRef.current.userId);
-      void ensureDailyMoodReminder(callbacksRef.current.userId);
+      void registerForPushNotificationsAsync(callbacksRef.current.userId).catch(() => undefined);
+      void ensureDailyMoodReminder(callbacksRef.current.userId).catch(() => undefined);
     }
   }, [requestPermission]);
 

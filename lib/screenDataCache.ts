@@ -50,10 +50,15 @@ export function saveScreenCache(
   const entry: Entry = { at: Date.now(), value };
   memory.set(memoryKey(accountId, name), entry);
   if (options?.persist) {
-    void AsyncStorage.setItem(
-      screenCacheStorageKey(accountId, name),
-      JSON.stringify(entry),
-    ).catch(() => undefined);
+    try {
+      void AsyncStorage.setItem(
+        screenCacheStorageKey(accountId, name),
+        JSON.stringify(entry),
+      ).catch(() => undefined);
+    } catch {
+      // A value JSON cannot serialize must not crash the screen that
+      // only meant to cache it; the memory copy above still works.
+    }
   }
 }
 

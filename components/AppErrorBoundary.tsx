@@ -28,8 +28,16 @@ export default class AppErrorBoundary extends React.Component<Props, State> {
   }
 
   private recover = () => {
+    // Recover handler first (navigate home / close the modal), then
+    // clear the failure: re-rendering the same crashing screen first
+    // would just crash again and trap the user on this screen. A
+    // throwing handler must not break recovery itself.
+    try {
+      this.props.onRecover?.();
+    } catch {
+      // Best effort; clearing the boundary below still applies.
+    }
     this.setState({ failed: false });
-    this.props.onRecover?.();
   };
 
   render() {

@@ -176,16 +176,20 @@ export const useCommunity = (userRegNo: string | undefined) => {
     if (!owner || !postId) return null;
     try {
       if (!await verifiedViewer(owner)) return null;
+      // Latest 200 comments only, reversed back to oldest-first: a
+      // viral post must not load and render thousands of rows.
       const { data, error } = await supabase.from('community_comments')
-        .select('*').eq('post_id', postId).order('created_at', { ascending: true });
+        .select('*').eq('post_id', postId)
+        .order('created_at', { ascending: false }).limit(200);
       let next: PostComment[];
       if (error) {
         const { data: fallback, error: fallbackError } = await supabase
           .from('post_comment')
           .select('id, post_id, profile_id, content, created_at, profiles(name, username, profile_picture_index, type)')
-          .eq('post_id', postId).order('created_at', { ascending: true });
+          .eq('post_id', postId)
+          .order('created_at', { ascending: false }).limit(200);
         if (fallbackError) throw new Error('Comments unavailable');
-        next = (fallback ?? []).map(comment => {
+        next = [...(fallback ?? [])].reverse().map(comment => {
           const author = normalizeJoinedProfile(comment.profiles);
           return {
             id: comment.id,
@@ -201,7 +205,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
           };
         });
       } else {
-        next = (data ?? []).map(comment => ({
+        next = [...(data ?? [])].reverse().map(comment => ({
           ...comment,
           isExpert: comment.author_type === 'EXPERT',
         }));

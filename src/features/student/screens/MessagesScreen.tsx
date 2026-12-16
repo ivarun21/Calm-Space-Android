@@ -1,4 +1,4 @@
-import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
+import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -118,7 +118,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       loadSentMessages();
     };
     const channel = supabase
-      .channel(`conversations_${profile.id}`)
+      .channel(uniqueChannelName(`conversations_${profile.id}`))
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
         filter: `receiver_id=eq.${profile.id}`,
@@ -154,8 +154,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       setFilteredMessages(visible);
     } else {
       const filteredMsgs = visible.filter(message =>
-        message.sender_name.toLowerCase().includes(term) ||
-        message.message.toLowerCase().includes(term)
+        // Legacy rows can carry a null sender_name/message; searching
+        // must not crash the inbox on one.
+        (message.sender_name ?? '').toLowerCase().includes(term) ||
+        (message.message ?? '').toLowerCase().includes(term)
       );
       setFilteredMessages(filteredMsgs);
     }
@@ -256,7 +258,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               sender_name: partnerName,
               sender_type: partnerType,
               message: msg.sender_id === profile.id ?
-                `You: ${msg.message}` : msg.message, // Prefix with "You:" if student sent it
+                `You: ${msg.message ?? ''}` : (msg.message ?? ''), // Prefix with "You:" if student sent it
               created_at: msg.created_at,
               is_read: msg.is_read,
               profilePic: resolveProfilePictureIndex(partnerProfile?.profile_picture_index, profilePics.length),

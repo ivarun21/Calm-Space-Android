@@ -15,21 +15,26 @@ export const useGetProfileList = (user_type: string) => {
     queryFn: async () => {
       logger.debug(`Fetching profiles with type: ${user_type}`);
       // Directory listing: limited public columns only, never email/phone/DOB.
+      // Capped: the picker renders this as one mapped list, so an
+      // unbounded directory (every peer in the university) would
+      // make the modal crawl.
       let { data, error } = await supabase
         .from("public_profiles")
         .select(PUBLIC_PROFILE_COLUMNS)
-        .eq("type", user_type);
+        .eq("type", user_type)
+        .limit(200);
       if (error) {
         ({ data, error } = await supabase
           .from("profiles")
           .select(PUBLIC_PROFILE_COLUMNS)
-          .eq("type", user_type));
+          .eq("type", user_type)
+          .limit(200));
       }
       if (error) {
         logger.error("Error fetching profiles", error);
         throw new Error("Error fetching profiles");
       }
-      return data as Profile[];
+      return (data ?? []) as Profile[];
     }
   });
 };

@@ -80,7 +80,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Close comments"
             >
-              <Ionicons name="close" size={28} color="#A589E8" />
+              <Ionicons name="close" size={28} color="#7452C2" />
             </TouchableOpacity>
           </View>
 
@@ -128,7 +128,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
             <TextInput
               style={styles.input}
               placeholder="Add a comment..."
-              placeholderTextColor="#888"
+              placeholderTextColor="#8B7BB5"
               value={newComment}
               onChangeText={onNewCommentChange}
               maxLength={FIELD_LIMITS.communityComment}
@@ -146,7 +146,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                 !newComment.trim() && styles.disabledSendBtn
               ]}
             >
-              <Ionicons name="send" size={20} color="#222" />
+              <Ionicons name="send" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
@@ -159,10 +159,10 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(53,33,94,0.45)',
   },
   container: {
-    backgroundColor: '#222',
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
@@ -186,19 +186,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#A589E8',
+    color: '#35215E',
   },
   scroll: {
     flexShrink: 1,
     marginBottom: 15,
   },
   emptyText: {
-    color: '#888',
+    color: '#5F4B8B',
     textAlign: 'center',
     paddingVertical: 20,
   },
   commentItem: {
-    backgroundColor: '#111',
+    backgroundColor: '#F7F2FC',
     padding: 12,
     borderRadius: 10,
     marginBottom: 10,
@@ -210,17 +210,17 @@ const styles = StyleSheet.create({
   },
   commentAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10 },
   commentUser: {
-    color: 'white',
+    color: '#35215E',
     fontWeight: 'bold',
     fontSize: 14,
   },
   commentLabel: {
-    color: '#A589E8',
+    color: '#7452C2',
     fontSize: 11,
     fontWeight: '600',
   },
   commentTime: {
-    color: '#888',
+    color: '#8B7BB5',
     fontSize: 11,
   },
   trashBtn: {
@@ -231,15 +231,17 @@ const styles = StyleSheet.create({
     padding: 5,
   },
   commentContent: {
-    color: 'white',
+    color: '#35215E',
     marginTop: 8,
     lineHeight: 20,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111',
-    borderRadius: 10,
+    backgroundColor: '#FBF8FE',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2D5F0',
     padding: 8,
   },
   input: {
@@ -248,12 +250,12 @@ const styles = StyleSheet.create({
     minHeight: 44,
     maxHeight: 120,
     textAlignVertical: 'center',
-    color: 'white',
+    color: '#35215E',
     padding: 10,
     fontSize: 14,
   },
   sendBtn: {
-    backgroundColor: '#A589E8',
+    backgroundColor: '#7452C2',
     minWidth: 48,
     minHeight: 48,
     alignItems: 'center',
@@ -264,7 +266,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   disabledSendBtn: {
-    backgroundColor: '#444',
+    backgroundColor: '#E2D5F0',
   },
   trashIcon: {
     padding: 5,

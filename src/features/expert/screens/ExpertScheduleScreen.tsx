@@ -12,6 +12,7 @@ import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
 import { validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 interface TimeSlot {
   id?: string;
@@ -81,7 +82,7 @@ export default function ExpertSchedulePage() {
       loadAllSchedules();
 
       const channel = supabase
-        .channel(`expert_schedule_${profile.id}`)
+        .channel(uniqueChannelName(`expert_schedule_${profile.id}`))
         .on(
           'postgres_changes',
           {
@@ -599,7 +600,7 @@ export default function ExpertSchedulePage() {
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>Add Custom Time Slot</Text>
             <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={28} color="#333" />
+              <Ionicons name="close" size={28} color="#35215E" />
             </TouchableOpacity>
           </View>
 
@@ -723,7 +724,7 @@ export default function ExpertSchedulePage() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap on any date to view and manage time slots. Default slots (8AM-8:50AM, 9AM-9:50AM, 10AM-10:50AM, 11AM-11:50AM, 12PM-12:50PM, 2PM-2:50PM, 3PM-3:50PM) are added automatically for the next 30 days. Deleted slots stay deleted.
+              Tap a date to manage its slots. Default slots are added for the next 30 days; deleted slots stay deleted.
             </Text>
           </View>
         </View>
@@ -803,7 +804,7 @@ export default function ExpertSchedulePage() {
               </View>
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>
-                <Ionicons name="calendar-outline" size={50} color="#ccc" />
+                <Ionicons name="calendar-outline" size={50} color="#C3A6E8" />
                 <Text style={styles.emptySlotsText}>No time slots scheduled</Text>
                 <Text style={styles.emptySlotsHint}>Add default slots or create a custom time slot</Text>
               </View>
@@ -930,7 +931,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
     lineHeight: 20,
   },
   calendar: {
@@ -976,7 +977,7 @@ const styles = StyleSheet.create({
   weekDayText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#666',
+    color: '#5F4B8B',
   },
   daysGrid: {
     flexDirection: 'row',
@@ -1051,7 +1052,7 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 13,
-    color: '#666',
+    color: '#5F4B8B',
   },
   modalOverlay: {
     flex: 1,
@@ -1126,12 +1127,12 @@ const styles = StyleSheet.create({
   emptySlotsText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#999',
+    color: '#8B7BB5',
     marginTop: 15,
   },
   emptySlotsHint: {
     fontSize: 14,
-    color: '#999',
+    color: '#8B7BB5',
     marginTop: 5,
     textAlign: 'center',
   },
@@ -1195,7 +1196,7 @@ const styles = StyleSheet.create({
   },
   scheduleSectionSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: '#5F4B8B',
   },
   actionButtonsRow: {
     flexDirection: 'row',
@@ -1211,7 +1212,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     textAlign: 'center',
-    color: '#666',
+    color: '#5F4B8B',
     fontSize: 14,
     padding: 20,
   },

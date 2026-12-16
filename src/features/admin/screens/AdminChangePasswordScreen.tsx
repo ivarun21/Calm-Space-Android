@@ -98,7 +98,7 @@ export default function AdminChangePassword() {
     return (
       <View style={{ flex: 1, backgroundColor: '#FBF8FE', justifyContent: 'center', alignItems: 'center' }}>
         <StatusBar barStyle="light-content" />
-        <Text style={{ fontSize: 18, color: '#666' }}>Loading...</Text>
+        <Text style={{ fontSize: 18, color: '#5F4B8B' }}>Loading...</Text>
       </View>
     );
   }

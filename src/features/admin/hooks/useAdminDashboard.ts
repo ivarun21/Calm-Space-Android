@@ -8,6 +8,7 @@ import { CommunityPost } from '@/types/Community';
 import { profilePics } from '@/constants/ProfilePhotos';
 import Toast from 'react-native-toast-message';
 import { normalizeAdminRequestStatus } from '@/lib/adminAccountSafety';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 export const useAdminDashboard = (activeTab: string) => {
   // Scope the realtime channel to this hook instance so a remount (or a
@@ -163,7 +164,7 @@ export const useAdminDashboard = (activeTab: string) => {
     if (activeTab === 'home') {
       fetchUsers();
       const profileSubscription = supabase
-        .channel(`admin_profiles_realtime_${channelScope}`)
+        .channel(uniqueChannelName(`admin_profiles_realtime_${channelScope}`))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
           fetchUsers(); // Refresh on any change for simplicity/consistency
         })

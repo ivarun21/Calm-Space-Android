@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   },
   time: {
     fontSize: 12,
-    color: '#6B5B8E',
+    color: '#5F4B8B',
   },
   deleteBtn: {
     minWidth: 44,

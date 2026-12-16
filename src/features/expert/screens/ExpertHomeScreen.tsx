@@ -53,7 +53,7 @@ export default function ExpertHome() {
   const unreadMessages = useUnreadMessageCount();
   const { data: profile } = useProfile(session?.user.id);
 
-  // Expert slots for the next 14 days appear automatically.
+  // Expert slots for the next 30 days appear automatically.
   useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
   const { mutateAsync: insertNotification } = useInsertNotification();
   const { data: announcements = [] } = useNotificationsByExpertId(session?.user.id);
@@ -258,7 +258,7 @@ export default function ExpertHome() {
         <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
         {activeTab === 'home' && (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: HEADER_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-            <View style={{ alignItems: 'center', marginBottom: 30 }}>
+            <View style={{ alignItems: 'center', marginBottom: 20 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', color: Colors.primary, maxWidth: '100%', paddingHorizontal: 56 }} numberOfLines={1} adjustsFontSizeToFit>Expert Dashboard</Text>
               <Text style={{ fontSize: 16, color: Colors.textSecondary, maxWidth: '100%' }} numberOfLines={1}>Welcome, {profile?.name}</Text>
               <TouchableOpacity
@@ -279,10 +279,10 @@ export default function ExpertHome() {
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <ActionButton icon="👥" label="My Clients" onPress={() => router.push('/expert/expert-client')} />
-              <ActionButton icon="💬" label="Consultations" badge={unreadMessages} onPress={() => router.push(`/expert/consultation`)} />
-              <ActionButton icon="📅" label="Schedule" onPress={() => router.push("/expert/schedule")} />
-              <ActionButton icon="📚" label="Support" onPress={() => router.push(`/expert/support`)} />
+              <ActionButton icon="people" label="My Clients" onPress={() => router.push('/expert/expert-client')} />
+              <ActionButton icon="chatbubbles" label="Consultations" badge={unreadMessages} onPress={() => router.push(`/expert/consultation`)} />
+              <ActionButton icon="calendar" label="Schedule" onPress={() => router.push("/expert/schedule")} />
+              <ActionButton icon="book" label="Support" onPress={() => router.push(`/expert/support`)} />
             </View>
           </ScrollView>
         )}
@@ -431,16 +431,16 @@ export default function ExpertHome() {
 
 const ActionButton = ({ icon, label, onPress, badge }: any) => (
   <TouchableOpacity
-    style={{ width: '45%', maxWidth: 260, minHeight: 120, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 30, justifyContent: 'center', alignItems: 'center', margin: '2.5%', paddingHorizontal: 8, paddingVertical: 14, borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 12, elevation: 4 }}
+    style={{ width: 148, maxWidth: '43%', minHeight: 128, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 30, justifyContent: 'center', alignItems: 'center', margin: 8, paddingHorizontal: 8, paddingVertical: 14, borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 12, elevation: 4 }}
     onPress={onPress}
     accessibilityRole="button"
     accessibilityLabel={badge ? `${label}, ${badge} unread messages` : label}
   >
-    <View style={{ position: 'relative' }}>
-      <Text style={{ fontSize: 32, marginBottom: 8 }}>{icon}</Text>
+    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
+      <Ionicons name={icon} size={34} color={Colors.primary} />
       <UnreadBadge count={badge ?? 0} />
     </View>
-    <Text style={{ color: Colors.primary, fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
+    <Text style={{ color: Colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
   </TouchableOpacity>
 );
 

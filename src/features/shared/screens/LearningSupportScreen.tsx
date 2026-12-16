@@ -13,6 +13,7 @@ import { BackButton } from '@/components/BackButton';
 import * as DocumentPicker from 'expo-document-picker';
 import { Alert } from '@/lib/appAlert';
 import { uploadLearningResource, validateResourceInput } from '@/lib/resourceUpload';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -123,7 +124,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     // student and expert screens (or a remount) overlap, and
     // removeChannel fully releases it instead of leaving a zombie.
     const channel = supabase
-      .channel(`library_changes_${userId}`)
+      .channel(uniqueChannelName(`library_changes_${userId}`))
       .on('postgres_changes',
         {
           event: '*',

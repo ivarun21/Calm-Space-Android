@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, Linking, StatusBar } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
@@ -10,9 +10,9 @@ import { RefreshConfig } from '@/constants/RefreshConfig';
 import { logger } from '@/lib/logger';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
-import { openExternalUrl, safeMailtoUrl, safeTelUrl } from '@/lib/externalLinkSafety';
 import { normalizeSessionTimeToDb } from '@/lib/peerScheduleSafety';
 import { Alert } from '@/lib/appAlert';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
 import { requestEventPush } from '@/lib/notificationService';
 import { facultyLabel } from '@/constants/courses';
@@ -31,14 +31,11 @@ interface ClientSession {
   booking_mode?: 'online' | 'offline';
   status: 'pending' | 'approved' | 'rejected' | 'complete';
   notes?: string;
-  studentEmail?: string;
   studentCourse?: string;
   created_at: string;
 }
 
 interface ClientDetails extends ClientSession {
-  studentEmail?: string;
-  studentPhone?: string;
   studentType?: string;
 }
 
@@ -57,6 +54,11 @@ export default function PeerClientsPage() {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
 
   const autoRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Latest peer registration, so a slow load for a previous account
+  // can never publish its clients over the current account's list.
+  const profileRegRef = useRef(profile?.registration_number);
+  profileRegRef.current = profile?.registration_number;
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     if (profile) {
@@ -75,11 +77,13 @@ export default function PeerClientsPage() {
 
   // Setup auto-refresh interval (every 45 seconds) + Real-time subscription
   useEffect(() => {
-    if (!profile) return;
+    // A profile row can carry a null registration number; subscribing
+    // with eq.null would open a dead channel and poll for nothing.
+    if (!profile?.registration_number) return;
 
     // Set up real-time subscription for instant updates
     const channel = supabase
-      .channel(`peer_clients_${profile.registration_number}`)
+      .channel(uniqueChannelName(`peer_clients_${profile.registration_number}`))
       .on(
         'postgres_changes',
         {
@@ -114,21 +118,29 @@ export default function PeerClientsPage() {
   }, [clients, searchQuery, selectedFilter]);
 
 
-  const loadClients = async () => {
-    setLoading(true);
+  // Background refreshes (poll/realtime/focus) stay silent: the list
+  // must not flash a spinner or pop an alert every 45 seconds.
+  const loadClients = async (silent = hasLoadedRef.current) => {
+    const reg = profile?.registration_number;
+    if (!reg) return;
+    if (!silent) setLoading(true);
     try {
-      // Load sessions where peer listener is the expert
+      // Load sessions where peer listener is the expert. Client email
+      // is never selected: peer listeners chat in-app only.
       const { data, error } = await supabase
         .from('book_request')
-        .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_email, student_course, created_at')
-        .eq('expert_registration_number', profile?.registration_number)
+        .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_course, created_at')
+        .eq('expert_registration_number', reg)
         .order('created_at', { ascending: false })
         .limit(100);
 
+      if (profileRegRef.current !== reg) return;
       if (error) {
         logger.error('Error loading clients:', error);
-        Alert.alert('Error', 'Failed to load client sessions');
-        setClients([]);
+        if (!silent) {
+          Alert.alert('Error', 'Failed to load client sessions');
+          setClients([]);
+        }
       } else if (data) {
         const transformedClients: ClientSession[] = data.map(session => ({
           id: session.id?.toString() || `session_${Math.random()}`,
@@ -140,23 +152,27 @@ export default function PeerClientsPage() {
           booking_mode: session.booking_mode || undefined,
           status: session.status || 'pending',
           notes: session.notes || session.reason || '',
-          studentEmail: session.student_email || '',
           studentCourse: session.student_course || '',
           created_at: session.created_at || ''
         }));
         setClients(transformedClients);
+        hasLoadedRef.current = true;
       }
     } catch (error) {
       logger.error('Error loading clients:', error);
-      if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
-        Alert.alert('Network Error', 'Unable to load clients. Please check your internet connection.');
-      } else {
-        Alert.alert('Error', 'An error occurred while loading clients');
+      if (!silent && profileRegRef.current === reg) {
+        if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
+          Alert.alert('Network Error', 'Unable to load clients. Please check your internet connection.');
+        } else {
+          Alert.alert('Error', 'An error occurred while loading clients');
+        }
+        setClients([]);
       }
-      setClients([]);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (profileRegRef.current === reg) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
@@ -183,7 +199,7 @@ export default function PeerClientsPage() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadClients();
+    await loadClients(true);
   };
 
   const handleViewDetails = async (client: ClientSession) => {
@@ -200,7 +216,6 @@ export default function PeerClientsPage() {
       // Combine client session data with profile data
       const clientDetails: ClientDetails = {
         ...client,
-        studentEmail: undefined, // client email is not exposed to peer listeners
         studentType: profileData?.type ?? undefined,
       };
 
@@ -210,60 +225,6 @@ export default function PeerClientsPage() {
       logger.error('Error:', err);
       Alert.alert('Error', 'Failed to load client details');
     }
-  };
-
-  const handleCallClient = (phoneNumber: string) => {
-    if (!phoneNumber) {
-      Alert.alert('No Phone Number', 'Phone number is not available for this client.');
-      return;
-    }
-
-    Alert.alert(
-      'Call Client',
-      `Do you want to call ${phoneNumber}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Call',
-          onPress: async () => {
-            const phoneUrl = safeTelUrl(phoneNumber);
-            const canOpen = phoneUrl !== null && await Linking.canOpenURL(phoneUrl);
-            if (canOpen && phoneUrl) {
-              await openExternalUrl(phoneUrl);
-            } else {
-              Alert.alert('Error', 'Unable to make phone calls on this device');
-            }
-          }
-        }
-      ]
-    );
-  };
-
-  const handleEmailClient = (email: string) => {
-    if (!email) {
-      Alert.alert('No Email', 'Email address is not available for this client.');
-      return;
-    }
-
-    Alert.alert(
-      'Email Client',
-      `Do you want to send an email to ${email}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Email',
-          onPress: async () => {
-            const emailUrl = safeMailtoUrl(email);
-            const canOpen = emailUrl !== null && await Linking.canOpenURL(emailUrl);
-            if (canOpen && emailUrl) {
-              await openExternalUrl(emailUrl);
-            } else {
-              Alert.alert('Error', 'Unable to open email client');
-            }
-          }
-        }
-      ]
-    );
   };
 
   const handleMessageClient = (client: ClientDetails) => {
@@ -276,6 +237,10 @@ export default function PeerClientsPage() {
       Alert.alert('Error', 'Cannot start chat. Student information is missing.');
       return;
     }
+    if (client.studentId === profile?.id) {
+      Alert.alert('Error', 'You cannot chat with yourself.');
+      return;
+    }
 
     // Navigate to chat page with client info
     router.push({
@@ -283,7 +248,7 @@ export default function PeerClientsPage() {
       params: {
         participantId: client.studentId,
         participantName: client.studentName,
-        participantType: 'STUDENT',
+        participantType: client.studentType || 'STUDENT',
       }
     });
     setShowDetailsModal(false);
@@ -320,6 +285,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
+                .eq('expert_registration_number', profile?.registration_number)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
@@ -366,6 +332,7 @@ export default function PeerClientsPage() {
                   .from('book_request')
                   .update({ status: 'rejected' })
                   .eq('id', clientId)
+                  .eq('expert_registration_number', profile?.registration_number)
                   .eq('status', 'pending');
                 await loadClients();
                 return;
@@ -398,6 +365,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .update({ status: 'approved' })
                 .eq('id', clientId)
+                .eq('expert_registration_number', profile?.registration_number)
                 .eq('status', 'pending')
                 .select('id')
                 .maybeSingle();
@@ -441,6 +409,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
+                .eq('expert_registration_number', profile?.registration_number)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
@@ -459,6 +428,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .update({ status: 'rejected' })
                 .eq('id', clientId)
+                .eq('expert_registration_number', profile?.registration_number)
                 .eq('status', sessionData.status)
                 .select('id')
                 .maybeSingle();
@@ -510,6 +480,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
+                .eq('expert_registration_number', profile?.registration_number)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
@@ -527,6 +498,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .update({ status: 'complete' })
                 .eq('id', clientId)
+                .eq('expert_registration_number', profile?.registration_number)
                 .eq('status', 'approved')
                 .select('id')
                 .maybeSingle();
@@ -557,6 +529,7 @@ export default function PeerClientsPage() {
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return 'Date not set';
     return date.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -568,6 +541,7 @@ export default function PeerClientsPage() {
     try {
       const [hours, minutes] = timeStr.split(':');
       const hour = parseInt(hours);
+      if (Number.isNaN(hour) || !minutes) return timeStr;
       const ampm = hour >= 12 ? 'PM' : 'AM';
       const displayHour = hour % 12 || 12;
       return `${displayHour}:${minutes} ${ampm}`;
@@ -725,12 +699,6 @@ export default function PeerClientsPage() {
                     <Text style={styles.detailText} numberOfLines={2}>{facultyLabel(client.studentCourse) || client.studentCourse}</Text>
                   </View>
                 )}
-                {!!client.studentEmail && (
-                  <View style={styles.detailRow}>
-                    <Ionicons name="mail-outline" size={16} color={Colors.primary} />
-                    <Text style={styles.detailText} numberOfLines={1}>{client.studentEmail}</Text>
-                  </View>
-                )}
                 <View style={styles.detailRow}>
                   <Ionicons name="repeat-outline" size={16} color={Colors.primary} />
                   <Text style={styles.detailText}>
@@ -775,6 +743,10 @@ export default function PeerClientsPage() {
 
                   if (!client.studentId) {
                     Alert.alert('Error', 'Cannot start chat. Student information is missing.');
+                    return;
+                  }
+                  if (client.studentId === profile?.id) {
+                    Alert.alert('Error', 'You cannot chat with yourself.');
                     return;
                   }
 
@@ -864,25 +836,6 @@ export default function PeerClientsPage() {
                     <Text style={styles.contactButtonText}>Message</Text>
                   </TouchableOpacity>
                   
-                  {selectedClient.studentPhone && (
-                    <TouchableOpacity
-                      style={styles.contactButton}
-                      onPress={() => handleCallClient(selectedClient.studentPhone!)}
-                    >
-                      <Ionicons name="call" size={20} color="white" />
-                      <Text style={styles.contactButtonText}>Call</Text>
-                    </TouchableOpacity>
-                  )}
-                  
-                  {selectedClient.studentEmail && (
-                    <TouchableOpacity
-                      style={styles.contactButton}
-                      onPress={() => handleEmailClient(selectedClient.studentEmail!)}
-                    >
-                      <Ionicons name="mail" size={20} color="white" />
-                      <Text style={styles.contactButtonText}>Email</Text>
-                    </TouchableOpacity>
-                  )}
                 </View>
 
                 {/* Client Info Section */}
@@ -904,26 +857,6 @@ export default function PeerClientsPage() {
                       <Text style={styles.modalDetailValue}>{selectedClient.studentReg}</Text>
                     </View>
                   </View>
-
-                  {selectedClient.studentEmail && (
-                    <View style={styles.modalDetailRow}>
-                      <Ionicons name="mail" size={20} color={Colors.primary} />
-                      <View style={styles.modalDetailContent}>
-                        <Text style={styles.modalDetailLabel}>Email</Text>
-                        <Text style={styles.modalDetailValue}>{selectedClient.studentEmail}</Text>
-                      </View>
-                    </View>
-                  )}
-
-                  {selectedClient.studentPhone && (
-                    <View style={styles.modalDetailRow}>
-                      <Ionicons name="call" size={20} color={Colors.primary} />
-                      <View style={styles.modalDetailContent}>
-                        <Text style={styles.modalDetailLabel}>Phone</Text>
-                        <Text style={styles.modalDetailValue}>{selectedClient.studentPhone}</Text>
-                      </View>
-                    </View>
-                  )}
 
                   {selectedClient.studentType && (
                     <View style={styles.modalDetailRow}>

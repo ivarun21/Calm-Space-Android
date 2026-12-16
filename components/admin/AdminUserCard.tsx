@@ -16,7 +16,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
 }) => {
   const getTypeColor = (type: string) => {
     switch (type) {
-      case 'STUDENT': return '#854DD0';
+      case 'STUDENT': return '#7452C2';
       case 'EXPERT': return '#8A72D6';
       case 'PEER': return '#A589E8';
       default: return '#A589E8';
@@ -36,7 +36,6 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
           <Text style={styles.userName} numberOfLines={2}>{user.name}</Text>
-          <Text style={styles.userId} numberOfLines={1}>User ID: {user.id}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <View style={[styles.badge, { backgroundColor: getTypeColor(user.type) }]}>
@@ -51,27 +50,27 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
       </View>
 
       <View style={styles.detailsSection}>
-        <Text style={styles.sectionTitle}>📋 Registration Details</Text>
+        <Text style={styles.sectionTitle}>Registration</Text>
         <View style={styles.row}>
           <View style={styles.col}>
-            <Text style={styles.label}>REGISTRATION NUMBER</Text>
+            <Text style={styles.label}>REG. NUMBER</Text>
             <Text style={styles.value} numberOfLines={2}>{user.reg_no || 'N/A'}</Text>
           </View>
           <View style={styles.col}>
-            <Text style={styles.label}>PHONE NUMBER</Text>
+            <Text style={styles.label}>PHONE</Text>
             <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>{user.phone || 'N/A'}</Text>
           </View>
         </View>
 
         <View style={{ marginTop: 12 }}>
-            <Text style={[styles.sectionTitle, { color: '#854DD0' }]}>📧 Contact Information</Text>
+            <Text style={styles.sectionTitle}>Contact</Text>
             <View style={styles.row}>
               <View style={styles.col}>
-                <Text style={styles.label}>EMAIL ADDRESS</Text>
+                <Text style={styles.label}>EMAIL</Text>
                 <Text style={styles.value} numberOfLines={2}>{user.email || 'N/A'}</Text>
               </View>
               <View style={styles.col}>
-                <Text style={styles.label}>COURSE/PROGRAM</Text>
+                <Text style={styles.label}>COURSE</Text>
                 <Text style={styles.value} numberOfLines={2}>{user.course || 'N/A'}</Text>
               </View>
             </View>
@@ -83,7 +82,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           accessibilityRole="button"
           accessibilityLabel={`Change user type for ${user.name}, currently ${user.type}`}
         >
-          <Text style={styles.changeTypeText}>🔄 Change User Type</Text>
+          <Text style={styles.changeTypeText}>Change User Type</Text>
           <View style={styles.currentTypeBadge}>
             <Text style={styles.currentTypeText}>Current: {user.type}</Text>
           </View>
@@ -96,7 +95,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
             accessibilityRole="button"
             accessibilityLabel={blocked ? `Unblock ${user.name}` : `Block ${user.name}`}
           >
-            <Text style={styles.blockText}>{blocked ? '✅ Unblock User' : '🚫 Block User'}</Text>
+            <Text style={styles.blockText}>{blocked ? 'Unblock User' : 'Block User'}</Text>
           </TouchableOpacity>
         )}
 
@@ -110,7 +109,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
             accessibilityState={{ disabled: Boolean(removingAuthenticator), busy: Boolean(removingAuthenticator) }}
           >
             <Text style={styles.removeAuthenticatorText}>
-              {removingAuthenticator ? 'Removing...' : '🔐 Remove Authenticator'}
+              {removingAuthenticator ? 'Removing...' : 'Remove Authenticator'}
             </Text>
           </TouchableOpacity>
         )}
@@ -143,10 +142,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 20,
     marginBottom: 2,
-  },
-  userId: {
-    color: '#6B5B8E',
-    fontSize: 13,
   },
   badge: {
     paddingHorizontal: 12,
@@ -190,7 +185,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   label: {
-    color: '#6B5B8E',
+    color: '#5F4B8B',
     fontSize: 11,
     marginBottom: 2,
   },

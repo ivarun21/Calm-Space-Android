@@ -18,7 +18,7 @@ import {
   showIncomingMessageNotification,
   syncAppBadgeCount,
 } from './notificationService';
-import { shouldCatchUp, shouldRetry } from './realtimeChannel';
+import { shouldCatchUp, shouldRetry, uniqueChannelName } from './realtimeChannel';
 import { logger } from './logger';
 
 export interface IncomingMessageRow {
@@ -87,6 +87,7 @@ let appStateSub: { remove: () => void } | null = null;
 const notifiedIds = new Set<string>();
 
 async function refreshUnreadCount(userId: string): Promise<void> {
+  try {
   const { count, error } = await supabase
     .from('messages')
     .select('id', { count: 'exact', head: true })
@@ -98,6 +99,11 @@ async function refreshUnreadCount(userId: string): Promise<void> {
     return;
   }
   setUnreadCount(count);
+  } catch {
+    // A network throw here must not become an unhandled rejection;
+    // the next realtime event / foreground refresh retries.
+    logger.warn('Unread message count could not be loaded');
+  }
 }
 
 async function notifyIncoming(row: IncomingMessageRow, userId: string): Promise<void> {
@@ -115,11 +121,16 @@ async function notifyIncoming(row: IncomingMessageRow, userId: string): Promise<
   const senderName = typeof row.sender_name === 'string' && row.sender_name.trim()
     ? row.sender_name.trim()
     : 'Calm Space';
-  await showIncomingMessageNotification({
-    senderId: row.sender_id as string,
-    senderName,
-    badge: unreadCount,
-  });
+  try {
+    await showIncomingMessageNotification({
+      senderId: row.sender_id as string,
+      senderName,
+      badge: unreadCount,
+    });
+  } catch {
+    // Notification display is best-effort; never an unhandled rejection.
+    logger.warn('Incoming message notification could not be shown');
+  }
 }
 
 /**
@@ -134,7 +145,7 @@ export function startUnreadMessageWatcher(userId: string): void {
   void refreshUnreadCount(userId);
 
   watcherChannel = supabase
-    .channel(`unread_messages_${userId}`)
+    .channel(uniqueChannelName(`unread_messages_${userId}`))
     .on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'messages',
       filter: `receiver_id=eq.${userId}`,

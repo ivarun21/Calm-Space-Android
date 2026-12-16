@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger';
 import { useFonts } from 'expo-font';
-import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
+import { router, Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
@@ -430,17 +430,28 @@ export default function RootLayout() {
           SafeAreaView screens do not consume this context, so their
           layout is unchanged. */}
       <SafeAreaProvider>
-        <AuthProvider>
-          <QueryProvider>
-            <AppErrorBoundary recoverLabel="Try again">
-              <GuardedStack reducedMotion={!!reducedMotion} />
-            </AppErrorBoundary>
-            <StatusBar style="dark" />
-            <OfflineBanner />
-            <Toast config={toastConfig}/>
-            <AppAlertHost />
-          </QueryProvider>
-        </AuthProvider>
+        {/* Outer boundary: a crash in a provider, the offline banner,
+            toast or alert host must still show the recovery screen,
+            never a blank page. The inner boundary catches screen
+            crashes first so providers (and the query cache) survive,
+            and its recovery navigates home instead of re-rendering
+            the screen that just crashed. */}
+        <AppErrorBoundary recoverLabel="Try again">
+          <AuthProvider>
+            <QueryProvider>
+              <AppErrorBoundary
+                recoverLabel="Go to home"
+                onRecover={() => router.replace('/')}
+              >
+                <GuardedStack reducedMotion={!!reducedMotion} />
+              </AppErrorBoundary>
+              <StatusBar style="dark" />
+              <OfflineBanner />
+              <Toast config={toastConfig}/>
+              <AppAlertHost />
+            </QueryProvider>
+          </AuthProvider>
+        </AppErrorBoundary>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
