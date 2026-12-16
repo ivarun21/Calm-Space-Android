@@ -20,6 +20,8 @@ import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
+import { ProfileBioSheet } from '@/components/chat/ProfileBioSheet';
+import { cleanBio } from '@/lib/profileBio';
 import { useComposerBottomPadding, useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { peekCachedMessages, loadCachedMessages, saveCachedMessages } from '@/lib/chatMessageCache';
 import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
@@ -61,6 +63,7 @@ export default function ExpertChatPage() {
     const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
     const [newMessage, setNewMessage] = useState('');
     const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
+    const [bioSheetOpen, setBioSheetOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [isSending, setIsSending] = useState(false);
     const flatListRef = useRef<FlatList>(null);
@@ -390,7 +393,13 @@ export default function ExpertChatPage() {
             {/* Header */}
             <View style={styles.header}>
                 <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-                <View style={styles.headerRow}>
+                <TouchableOpacity
+                    style={styles.headerRow}
+                    onPress={() => setBioSheetOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View profile of ${visibleStudentProfile?.name ?? 'student'}`}
+                    activeOpacity={0.7}
+                >
                     <ChatAvatar
                         name={visibleStudentProfile?.name}
                         pictureIndex={visibleStudentProfile?.profile_picture_index}
@@ -402,6 +411,11 @@ export default function ExpertChatPage() {
                         <Text style={styles.headerSubtitle} numberOfLines={1}>
                             {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
                         </Text>
+                        {!!cleanBio(visibleStudentProfile?.bio) && (
+                            <Text style={styles.headerBio} numberOfLines={1}>
+                                {cleanBio(visibleStudentProfile?.bio)}
+                            </Text>
+                        )}
                         {studentPresence ? (
                             <View style={styles.presenceRow}>
                                 {studentPresence === 'Online' ? (
@@ -413,7 +427,15 @@ export default function ExpertChatPage() {
                             </View>
                         ) : null}
                     </View>
-                </View>
+                </TouchableOpacity>
+                <ProfileBioSheet
+                    visible={bioSheetOpen}
+                    name={visibleStudentProfile?.name}
+                    type={visibleStudentProfile?.type}
+                    bio={visibleStudentProfile?.bio}
+                    pictureIndex={visibleStudentProfile?.profile_picture_index}
+                    onClose={() => setBioSheetOpen(false)}
+                />
             </View>
 
             {/* Student Info Card */}
@@ -563,6 +585,12 @@ const styles = StyleSheet.create({
         color: '#E2D5F0',
         fontSize: 16,
         textAlign: 'center',
+    },
+    headerBio: {
+        color: '#E2D5F0',
+        fontSize: 13,
+        textAlign: 'center',
+        marginTop: 2,
     },
     presenceRow: {
         flexDirection: 'row',

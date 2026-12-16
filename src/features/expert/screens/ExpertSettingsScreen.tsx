@@ -300,17 +300,15 @@ export default function ExpertSetting() {
               </View>
             )}
 
-            {!!safeProfile?.bio && (
-              <View style={styles.infoRow}>
+            <View style={styles.infoRow}>
                 <View style={styles.statIcon}>
                   <Ionicons name="chatbubble-ellipses-outline" size={22} color={Colors.primary} />
                 </View>
                 <View style={styles.statContent}>
                   <Text style={styles.infoLabel}>Bio</Text>
-                  <Text style={styles.infoValue}>{safeProfile.bio}</Text>
-                </View>
+                  <Text style={styles.infoValue}>{safeProfile?.bio?.trim() || 'No bio yet'}</Text>
               </View>
-            )}
+            </View>
           </View>
 
           <AccountSettingsSection profile={safeProfile} userId={currentUserId} />

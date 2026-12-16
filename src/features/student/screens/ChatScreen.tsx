@@ -32,6 +32,8 @@ import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
+import { ProfileBioSheet } from '@/components/chat/ProfileBioSheet';
+import { cleanBio } from '@/lib/profileBio';
 import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
 import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
 import { useComposerBottomPadding, useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -134,6 +136,10 @@ export default function Chat() {
   const [isResolvingId, setIsResolvingId] = useState(true);
   const [participantPicture, setParticipantPicture] =
     useState<{ key: string; index: number | null } | null>(null);
+  // Saamne wale ka public profile (naam/role/bio) header aur popup ke liye.
+  const [participantPublic, setParticipantPublic] =
+    useState<{ key: string; name: string | null; type: string | null; bio: string | null } | null>(null);
+  const [bioSheetOpen, setBioSheetOpen] = useState(false);
 
   // Reject malformed IDs and ignore late results after account/contact switching.
   useEffect(() => {
@@ -198,6 +204,9 @@ export default function Chat() {
         key: chatKey,
         index: typeof found.profile_picture_index === 'number'
           ? found.profile_picture_index : null,
+      });
+      setParticipantPublic({
+        key: chatKey, name: found.name, type: found.type, bio: found.bio ?? null,
       });
     }).catch(() => undefined);
     return () => { active = false; };
@@ -392,6 +401,10 @@ export default function Chat() {
     : routePictureIndex;
   const ownPictureIndex = typeof profile?.profile_picture_index === 'number'
     ? profile.profile_picture_index : null;
+  const participantBio = participantPublic?.key === chatKey
+    ? cleanBio(participantPublic.bio) : '';
+  const participantType = participantPublic?.key === chatKey
+    ? participantPublic.type : null;
 
   const loadAlias = async () => {
     const owner = profile?.id;
@@ -876,7 +889,13 @@ export default function Chat() {
       <View style={styles.header}>
         <BackButton onPress={handleBackPress} style={styles.backButton} accessibilityLabel="Go back" />
 
-        <View style={styles.headerCenter}>
+        <TouchableOpacity
+          style={styles.headerCenter}
+          onPress={() => setBioSheetOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`View profile of ${visibleAlias || participantName || 'Chat'}`}
+          activeOpacity={0.7}
+        >
           <ChatAvatar
             name={visibleAlias || participantName || 'Chat'}
             pictureIndex={participantPictureIndex}
@@ -885,6 +904,9 @@ export default function Chat() {
           />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName || 'Chat'}</Text>
+            {!!participantBio && (
+              <Text style={styles.headerBio} numberOfLines={1}>{participantBio}</Text>
+            )}
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {participantOnline ? (
                 <View style={styles.onlineDot} />
@@ -892,7 +914,15 @@ export default function Chat() {
               <Text style={styles.headerStatus} numberOfLines={1}>{participantOnline ? 'Online' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
             </View>
           </View>
-        </View>
+        </TouchableOpacity>
+        <ProfileBioSheet
+          visible={bioSheetOpen}
+          name={visibleAlias || participantName || participantPublic?.name}
+          type={participantType}
+          bio={participantBio}
+          pictureIndex={participantPictureIndex}
+          onClose={() => setBioSheetOpen(false)}
+        />
 
         <TouchableOpacity
           onPress={handleMenuPress}
@@ -1156,6 +1186,10 @@ const styles = StyleSheet.create({
   },
   headerProfileImage: {
     marginRight: 8,
+  },
+  headerBio: {
+    fontSize: 12,
+    color: '#7452C2',
   },
   headerTitle: {
     fontSize: 18,

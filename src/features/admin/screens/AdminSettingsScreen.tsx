@@ -338,6 +338,10 @@ export default function AdminSetting() {
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
+          <Text style={{ color: Colors.text, fontWeight: '600', marginBottom: 4 }}>Bio</Text>
+          <Text style={{ color: Colors.text, marginBottom: 12 }}>
+            {adminProfile?.id === adminId ? (adminProfile?.bio?.trim() || 'No bio yet') : 'No bio yet'}
+          </Text>
           <AccountSettingsSection
             profile={adminProfile?.id === adminId ? adminProfile : null}
             userId={adminId} />

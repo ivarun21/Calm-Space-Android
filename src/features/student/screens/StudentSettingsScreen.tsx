@@ -265,7 +265,7 @@ export default function StudentSetting() {
 
           {profile?.username && (
             <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
+            <View style={styles.statIcon}>
                 <Ionicons name="at-outline" size={22} color={Colors.primary} />
               </View>
               <View style={styles.statContent}>
@@ -318,17 +318,15 @@ export default function StudentSetting() {
             </View>
           )}
 
-          {!!profile?.bio && (
-            <View style={styles.infoRow}>
+          <View style={styles.infoRow}>
               <View style={styles.statIcon}>
                 <Ionicons name="chatbubble-ellipses-outline" size={22} color={Colors.primary} />
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Bio</Text>
-                <Text style={styles.infoValue}>{profile.bio}</Text>
-              </View>
+                <Text style={styles.infoValue}>{profile?.bio?.trim() || 'No bio yet'}</Text>
             </View>
-          )}
+          </View>
         </View>
 
         <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
