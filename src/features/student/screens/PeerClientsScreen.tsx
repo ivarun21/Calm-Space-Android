@@ -15,6 +15,8 @@ import { normalizeSessionTimeToDb } from '@/lib/peerScheduleSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { requestEventPush } from '@/lib/notificationService';
+import { facultyLabel } from '@/constants/courses';
+import { sessionsForStudent } from '@/lib/providerSummary';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -29,6 +31,8 @@ interface ClientSession {
   booking_mode?: 'online' | 'offline';
   status: 'pending' | 'approved' | 'rejected' | 'complete';
   notes?: string;
+  studentEmail?: string;
+  studentCourse?: string;
   created_at: string;
 }
 
@@ -135,6 +139,8 @@ export default function PeerClientsPage() {
           booking_mode: session.booking_mode || undefined,
           status: session.status || 'pending',
           notes: session.notes || session.reason || '',
+          studentEmail: session.student_email || '',
+          studentCourse: session.student_course || '',
           created_at: session.created_at || ''
         }));
         setClients(transformedClients);
@@ -711,6 +717,26 @@ export default function PeerClientsPage() {
                 <View style={styles.detailRow}>
                   <Ionicons name="time" size={16} color={Colors.primary} />
                   <Text style={styles.detailText}>{formatTime(client.session_time)}</Text>
+                </View>
+                {!!client.studentCourse && (
+                  <View style={styles.detailRow}>
+                    <Ionicons name="school-outline" size={16} color={Colors.primary} />
+                    <Text style={styles.detailText} numberOfLines={2}>{facultyLabel(client.studentCourse) || client.studentCourse}</Text>
+                  </View>
+                )}
+                {!!client.studentEmail && (
+                  <View style={styles.detailRow}>
+                    <Ionicons name="mail-outline" size={16} color={Colors.primary} />
+                    <Text style={styles.detailText} numberOfLines={1}>{client.studentEmail}</Text>
+                  </View>
+                )}
+                <View style={styles.detailRow}>
+                  <Ionicons name="repeat-outline" size={16} color={Colors.primary} />
+                  <Text style={styles.detailText}>
+                    {sessionsForStudent(clients.map(c => ({ student_id: c.studentId, student_registration_number: c.studentReg })), { student_id: client.studentId, student_registration_number: client.studentReg }) > 1
+                      ? 'Returning student'
+                      : 'First session with you'}
+                  </Text>
                 </View>
                 {client.booking_mode && (
                   <View style={styles.detailRow}>

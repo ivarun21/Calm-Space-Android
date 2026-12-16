@@ -15,6 +15,7 @@ import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { requestEventPush } from '@/lib/notificationService';
+import { sessionsForStudent, summarizeProviderSessions } from '@/lib/providerSummary';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -497,6 +498,14 @@ export default function ExpertClientPage() {
               <Text style={styles.infoText} numberOfLines={2}>{facultyLabel(session.student_course) || session.student_course}</Text>
             </View>
           )}
+          <View style={styles.infoRow}>
+            <Ionicons name="repeat-outline" size={18} color="#666" />
+            <Text style={styles.infoText} numberOfLines={1}>
+              {sessionsForStudent(sessionRequests, session) > 1
+                ? `Returning student · ${sessionsForStudent(sessionRequests, session)} sessions booked`
+                : 'First session with you'}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -644,6 +653,33 @@ export default function ExpertClientPage() {
             )}
           </View>
         </View>
+
+        {/* At a glance: today's load and pending decisions */}
+        {sessionRequests.length > 0 && (() => {
+          const now = new Date();
+          const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const summary = summarizeProviderSessions(sessionRequests, todayKey);
+          return (
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryCard}>
+                <Text style={styles.summaryValue}>{summary.today}</Text>
+                <Text style={styles.summaryLabel}>Today</Text>
+              </View>
+              <View style={styles.summaryCard}>
+                <Text style={styles.summaryValue}>{summary.pending}</Text>
+                <Text style={styles.summaryLabel}>Pending</Text>
+              </View>
+              <View style={styles.summaryCard}>
+                <Text style={styles.summaryValue}>{summary.approved}</Text>
+                <Text style={styles.summaryLabel}>Approved</Text>
+              </View>
+              <View style={styles.summaryCard}>
+                <Text style={styles.summaryValue}>{summary.uniqueStudents}</Text>
+                <Text style={styles.summaryLabel}>Students</Text>
+              </View>
+            </View>
+          );
+        })()}
 
         {/* Session Requests List */}
         <View style={styles.clientsSection}>
@@ -1140,5 +1176,29 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+
+  summaryRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
+  summaryCard: {
+    flex: 1,
+    backgroundColor: '#F3ECFC',
+    borderRadius: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  summaryValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#5C389E',
+  },
+  summaryLabel: {
+    fontSize: 12,
+    color: '#5C389E',
+    marginTop: 2,
   },
 });

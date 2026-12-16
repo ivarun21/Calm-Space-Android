@@ -15,6 +15,7 @@ import { validateEmail, validateRegistrationNumber } from '@/lib/validation';
 import { resolveLoginEmail } from '@/lib/loginEmail';
 import { ensureOwnProfile } from '@/lib/ensureProfile';
 import { recordAudit } from '@/lib/integrity';
+import { checkLoginBlock, loginBlockMessage, recordLoginAttempt } from '@/lib/loginGuard';
 import { isPasskeyAvailable, signInWithPasskey } from '@/lib/passkey';
 import { Alert } from '@/lib/appAlert';
 
@@ -292,9 +293,36 @@ useEffect(() => {
         email = profileData.email.trim().toLowerCase();
       }
       
+      // 1-minute pause after repeated wrong attempts (account + IP,
+      // counted server-side). Fail-open if the guard is not live yet.
+      const block = await checkLoginBlock(email);
+      if (block.blocked) {
+        Toast.show({
+          type: 'error',
+          text1: 'Please wait a minute',
+          text2: loginBlockMessage(block.secondsLeft),
+          position: 'top',
+          visibilityTime: 3000,
+        });
+        setIsLoading(false);
+        return;
+      }
+
       // Login with email and password
       const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
+        const after = await recordLoginAttempt(email, false);
+        if (after.blocked) {
+          Toast.show({
+            type: 'error',
+            text1: 'Please wait a minute',
+            text2: loginBlockMessage(after.secondsLeft),
+            position: 'top',
+            visibilityTime: 3000,
+          });
+          setIsLoading(false);
+          return;
+        }
         const authError = getAuthErrorDetails(error, 'Login failed');
         Toast.show({
           type: 'error',
@@ -307,6 +335,7 @@ useEffect(() => {
         return;
       }
       
+      void recordLoginAttempt(email, true);
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);
       // Success - close modal and let useEffect handle redirect
       Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 1000 });

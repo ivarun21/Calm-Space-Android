@@ -16,7 +16,7 @@
 
 import { logger } from './logger';
 import { supabase } from './supabase';
-import { can, normalizeRole } from './rbac';
+import { can, canReadSensitive, normalizeRole } from './rbac';
 
 export type BookingStatus = 'pending' | 'approved' | 'rejected' | 'complete' | 'cancelled';
 
@@ -172,4 +172,77 @@ export async function recordAudit(
   } catch {
     logger.warn('Audit log write failed');
   }
+}
+
+/**
+ * Clark-Wilson separation of duties for private data:
+ * - A conversation is readable only by its two participants. Admin
+ *   (full access for managing the app) still never reads other
+ *   people's messages, and neither does an expert.
+ * - The sensitive inbox (help messages, SOS locations, reports)
+ *   belongs to admin only; experts see student booking details, not
+ *   help/SOS. The database RLS repeats both rules.
+ */
+export function canReadConversation(input: {
+  actorId: string | null | undefined;
+  senderId: string | null | undefined;
+  receiverId: string | null | undefined;
+}): boolean {
+  if (!input.actorId) return false;
+  return input.actorId === input.senderId || input.actorId === input.receiverId;
+}
+
+export function canAccessSensitiveInbox(
+  role: string | null | undefined,
+): boolean {
+  return can(role, 'help:read-all') && canReadSensitive(role, 'ADMIN');
+}
+
+/**
+ * Announcement management: the author manages their own; expert/admin
+ * may manage any announcement (always audit-logged by the caller).
+ * Student/peer never manage announcements.
+ */
+export function canManageAnnouncement(input: {
+  actorId: string | null | undefined;
+  actorRole: string | null | undefined;
+  authorId: string | null | undefined;
+}): boolean {
+  if (!input.actorId) return false;
+  if (can(input.actorRole, 'announcement:manage-all')) return true;
+  return input.actorId === input.authorId
+    && can(input.actorRole, 'announcement:manage-own');
+}
+
+/**
+ * Well-formed role change: a user may switch their own profile role
+ * between STUDENT / PEER / EXPERT; ADMIN is never self-service and
+ * never comes from signup — only an existing admin (or the database
+ * owner) grants it. Expert assigning peers stays separate for now.
+ */
+export function isWellFormedRoleChange(input: {
+  actorId: string | null | undefined;
+  actorRole: string | null | undefined;
+  targetId: string | null | undefined;
+  currentRole: string | null | undefined;
+  newRole: string | null | undefined;
+}): { ok: true } | { ok: false; error: string } {
+  const next = normalizeRole(input.newRole);
+  if (!input.actorId || !input.targetId || !next) {
+    return { ok: false, error: 'Choose a valid role.' };
+  }
+  if (input.actorId === input.targetId) {
+    const current = normalizeRole(input.currentRole);
+    const selfRoles = ['STUDENT', 'PEER', 'EXPERT'];
+    if (current && selfRoles.includes(current) && selfRoles.includes(next)) {
+      return { ok: true };
+    }
+    return { ok: false, error: 'Admin access cannot be changed from the app.' };
+  }
+  return canChangeUserRole({
+    actorId: input.actorId,
+    actorRole: input.actorRole,
+    targetId: input.targetId,
+    newRole: next,
+  });
 }

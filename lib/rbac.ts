@@ -44,7 +44,10 @@ export type Permission =
   | 'users:view-all'
   | 'help:send'
   | 'help:read-all'
-  | 'reports:review';
+  | 'reports:review'
+  | 'students:view' // expert/admin: student details on bookings
+  | 'peers:view' // expert/admin: peer listener list (training)
+  | 'announcement:manage-all'; // expert/admin edit/delete any announcement
 
 const MATRIX: Record<Role, readonly Permission[]> = {
   STUDENT: [
@@ -59,11 +62,13 @@ const MATRIX: Record<Role, readonly Permission[]> = {
   EXPERT: [
     'community:post', 'community:comment', 'booking:approve',
     'schedule:manage', 'announcement:publish', 'announcement:manage-own',
+    'announcement:manage-all', 'students:view', 'peers:view',
     'chat:send', 'sos:share-location', 'help:send',
   ],
   ADMIN: [
     'community:post', 'community:comment', 'community:moderate',
-    'announcement:publish', 'announcement:manage-own', 'chat:send',
+    'announcement:publish', 'announcement:manage-own',
+    'announcement:manage-all', 'students:view', 'peers:view', 'chat:send',
     'sos:view-locations', 'users:manage-roles', 'users:view-all',
     'help:read-all', 'reports:review',
   ],
@@ -108,4 +113,44 @@ export function canReadSensitive(
   const normalized = normalizeRole(role);
   if (!normalized) return false;
   return INTEGRITY_LEVEL[normalized] >= INTEGRITY_LEVEL[minimumRole];
+}
+
+/**
+ * Level-wise authentication (Biba levels applied to sign-in strength):
+ * student/peer accounts are everyday accounts (password, authenticator
+ * optional); expert (faculty) and admin (technician / data monitor)
+ * accounts hold other people's data, so the authenticator second
+ * factor is the expected level for them and sensitive permissions
+ * demand it. The root-layout MFA gate enforces the code whenever a
+ * factor is enrolled; Settings prompts expert/admin to enrol.
+ */
+export const AUTH_LEVEL: Record<Role, number> = {
+  STUDENT: 1,
+  PEER: 2,
+  EXPERT: 3,
+  ADMIN: 4,
+};
+
+/** Permissions that need an aal2 (authenticator-verified) session. */
+const SENSITIVE_PERMISSIONS: readonly Permission[] = [
+  'sos:view-locations', 'help:read-all', 'reports:review',
+  'users:manage-roles', 'users:view-all', 'community:moderate',
+];
+
+export function mfaExpectedForRole(role: string | null | undefined): boolean {
+  const normalized = normalizeRole(role);
+  return normalized !== null && AUTH_LEVEL[normalized] >= AUTH_LEVEL.EXPERT;
+}
+
+export function permissionNeedsMfa(permission: Permission): boolean {
+  return SENSITIVE_PERMISSIONS.includes(permission);
+}
+
+/** True when the session assurance meets the permission's level. */
+export function meetsAuthLevel(
+  permission: Permission,
+  currentLevel: string | null | undefined,
+): boolean {
+  if (!permissionNeedsMfa(permission)) return true;
+  return currentLevel === 'aal2';
 }
