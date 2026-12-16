@@ -21,6 +21,7 @@ import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
+import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 
 
 
@@ -41,6 +42,7 @@ export default function AdminSetting() {
   const [helpSenderDetails, setHelpSenderDetails] = useState<AuthorDetails | null>(null);
   const [helpSenderLoading, setHelpSenderLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const { blockedIds, toggleBlock } = useAdminBlockToggle(adminId);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchHelpMessages = useCallback(async (isRefresh = false) => {
@@ -480,6 +482,10 @@ export default function AdminSetting() {
         loading={helpSenderLoading}
         onClose={() => setHelpSender(null)}
         onMessage={messageHelpSender}
+        blocked={helpSender ? blockedIds.has(helpSender.id) : false}
+        onToggleBlock={helpSender && helpSender.id !== adminId
+          ? () => toggleBlock(helpSender.id, helpSenderDetails?.name || helpSender.name)
+          : undefined}
       />
     </View>
   );

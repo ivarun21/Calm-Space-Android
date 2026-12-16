@@ -20,6 +20,8 @@ interface Props {
   onOpenAnnouncements: () => void;
   onOpenMessages: () => void;
   onOpenReports: () => void;
+  onOpenLearning?: () => void;
+  onOpenSupport?: () => void;
 }
 
 type Count = number | null;
@@ -52,7 +54,7 @@ async function announcementCount(): Promise<Count> {
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, onOpenReports }: Props) {
+export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, onOpenReports, onOpenLearning, onOpenSupport }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const [counts, setCounts] = useState<Record<string, Count>>({});
@@ -212,6 +214,30 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
             <Text style={styles.countLabel} numberOfLines={2}>{card.label}</Text>
           </TouchableOpacity>
         ))}
+        {onOpenLearning && (
+          <TouchableOpacity
+            style={styles.countCard}
+            onPress={onOpenLearning}
+            accessibilityRole="button"
+            accessibilityLabel="Open learning support and resource upload"
+          >
+            <Ionicons name="book-outline" size={20} color="#7452C2" />
+            <Text style={styles.countValue}>›</Text>
+            <Text style={styles.countLabel} numberOfLines={2}>Learning Support</Text>
+          </TouchableOpacity>
+        )}
+        {onOpenSupport && (
+          <TouchableOpacity
+            style={styles.countCard}
+            onPress={onOpenSupport}
+            accessibilityRole="button"
+            accessibilityLabel="Open support"
+          >
+            <Ionicons name="heart-outline" size={20} color="#7452C2" />
+            <Text style={styles.countValue}>›</Text>
+            <Text style={styles.countLabel} numberOfLines={2}>Support</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           style={styles.countCard}
           onPress={onOpenMessages}

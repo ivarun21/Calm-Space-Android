@@ -59,9 +59,9 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
 
       const allUsers: AdminUser[] = (data || []).map(p => ({
         id: p.id,
-        name: p.name,
-        username: p.username || String(p.registration_number),
-        reg_no: p.registration_number,
+        name: p.name || 'User',
+        username: p.username || (p.registration_number ? String(p.registration_number) : ''),
+        reg_no: Number(p.registration_number) || 0,
         email: p.email || 'N/A',
         course: p.course || 'N/A',
         type: p.type,

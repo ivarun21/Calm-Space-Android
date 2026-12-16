@@ -72,11 +72,11 @@ describe('expert community author details', () => {
     expect(home).toContain('<AuthorProfilePopup');
   });
 
-  it('student/peer community stays anonymous, admin untouched', () => {
+  it('student/peer community stays anonymous; admin ko bhi popup mila (16 Dec)', () => {
     const buddy = read('src/features/student/screens/BuddyConnectScreen.tsx');
     expect(buddy).not.toContain('AuthorProfilePopup');
     expect(buddy).not.toContain('fetchAuthorDetails');
     const admin = read('src/features/admin/screens/AdminHomeScreen.tsx');
-    expect(admin).not.toContain('AuthorProfilePopup');
+    expect(admin).toContain('AuthorProfilePopup');
   });
 });

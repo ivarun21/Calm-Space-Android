@@ -69,7 +69,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 
           {changingType && (
             <View style={styles.loadingRow}>
-              <ActivityIndicator color="#CB933A" accessibilityLabel="Updating user type" />
+              <ActivityIndicator color="#7452C2" accessibilityLabel="Updating user type" />
               <Text style={styles.loadingText}>Updating user type...</Text>
             </View>
           )}
@@ -94,13 +94,13 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(53,33,94,0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   container: {
-    backgroundColor: '#222',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 24,
     width: '90%',
@@ -111,44 +111,44 @@ const styles = StyleSheet.create({
     borderColor: '#A589E8',
   },
   title: {
-    color: '#A589E8',
+    color: '#7452C2',
     fontSize: 24,
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 8,
   },
   subtitle: {
-    color: '#aaa',
+    color: '#5F4B8B',
     fontSize: 14,
     textAlign: 'center',
     marginBottom: 20,
   },
   highlight: {
-    color: 'white',
+    color: '#35215E',
     fontWeight: 'bold',
   },
   highlightType: {
-    color: '#A589E8',
+    color: '#7452C2',
     fontWeight: 'bold',
   },
   optionsContainer: {
     marginBottom: 20,
   },
   optionBtn: {
-    backgroundColor: '#333',
+    backgroundColor: '#F3EEFF',
     minHeight: 52,
     paddingVertical: 14,
     paddingHorizontal: 20,
     borderRadius: 12,
     marginBottom: 10,
     borderWidth: 2,
-    borderColor: '#444',
+    borderColor: '#E2D5F0',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   activeOptionBtn: {
-    backgroundColor: '#A589E8',
+    backgroundColor: '#E2D5F0',
     borderColor: '#A589E8',
     elevation: 4,
   },
@@ -163,12 +163,12 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   optionText: {
-    color: 'white',
+    color: '#35215E',
     fontSize: 16,
     fontWeight: 'bold',
   },
   currentLabel: {
-    color: '#A589E8',
+    color: '#7452C2',
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   loadingText: {
-    color: '#CB933A',
+    color: '#7452C2',
     textAlign: 'center',
     fontSize: 14,
   },
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   cancelBtnText: {
-    color: 'white',
+    color: '#35215E',
     fontSize: 16,
     fontWeight: 'bold',
     textAlign: 'center',

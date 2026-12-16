@@ -9,37 +9,94 @@ interface CommunityPostCardProps {
   post: CommunityPost;
   onCommentsPress: (post: CommunityPost) => void;
   onDeletePress: (post: CommunityPost) => void;
+  /** Expert community jaisa: author tap par detail popup. */
+  onAuthorPress?: (post: CommunityPost) => void;
+  onMessagePress?: (post: CommunityPost) => void;
+  blocked?: boolean;
+  onToggleBlockPress?: (post: CommunityPost) => void;
 }
 
 export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
   post,
   onCommentsPress,
-  onDeletePress
+  onDeletePress,
+  onAuthorPress,
+  onMessagePress,
+  blocked,
+  onToggleBlockPress,
 }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
   // Broken/expired media URLs fall back to a placeholder instead of a blank box.
   const [failedMediaUri, setFailedMediaUri] = useState<string | null>(null);
   const mediaFailed = !!post.media_url && failedMediaUri === post.media_url;
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Image
-          source={profilePics[post.author_profile_pic ?? 0] ?? profilePics[0]}
-          style={styles.avatar}
-          accessible={false}
-        />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.username} numberOfLines={1}>{post.author_username}</Text>
-          <Text style={styles.time} numberOfLines={1}>{formatRelativeTime(post.created_at)}</Text>
-        </View>
         <TouchableOpacity
-          onPress={() => onDeletePress(post)}
+          style={styles.authorBtn}
+          onPress={() => onAuthorPress?.(post)}
+          disabled={!onAuthorPress}
+          accessibilityRole="button"
+          accessibilityLabel={`View profile of ${post.author_username}`}
+        >
+          <Image
+            source={profilePics[post.author_profile_pic ?? 0] ?? profilePics[0]}
+            style={styles.avatar}
+            accessible={false}
+          />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.username} numberOfLines={1}>{post.author_username}</Text>
+            <Text style={styles.time} numberOfLines={1}>
+              {post.author_type ? `${post.author_type} \u00b7 ` : ''}{formatRelativeTime(post.created_at)}
+            </Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setMenuOpen((open) => !open)}
           style={styles.deleteBtn}
           accessibilityRole="button"
-          accessibilityLabel={`Delete post by ${post.author_username}`}
+          accessibilityLabel={`Post options for ${post.author_username}`}
+          accessibilityState={{ expanded: menuOpen }}
         >
-          <Ionicons name="trash-outline" size={20} color="#C94F6D" />
+          <Ionicons name="ellipsis-vertical" size={20} color="#7452C2" />
         </TouchableOpacity>
       </View>
+
+      {menuOpen && (
+        <View style={styles.menu}>
+          {onMessagePress && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => { setMenuOpen(false); onMessagePress(post); }}
+              accessibilityRole="button"
+              accessibilityLabel={`Message ${post.author_username}`}
+            >
+              <Ionicons name="chatbubble-outline" size={18} color="#7452C2" />
+              <Text style={styles.menuText}>Message</Text>
+            </TouchableOpacity>
+          )}
+          {onToggleBlockPress && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => { setMenuOpen(false); onToggleBlockPress(post); }}
+              accessibilityRole="button"
+              accessibilityLabel={blocked ? `Unblock ${post.author_username}` : `Block ${post.author_username}`}
+            >
+              <Ionicons name={blocked ? 'checkmark-circle-outline' : 'ban-outline'} size={18} color="#C94F6D" />
+              <Text style={[styles.menuText, { color: '#C94F6D' }]}>{blocked ? 'Unblock User' : 'Block User'}</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => { setMenuOpen(false); onDeletePress(post); }}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete post by ${post.author_username}`}
+          >
+            <Ionicons name="trash-outline" size={18} color="#C94F6D" />
+            <Text style={[styles.menuText, { color: '#C94F6D' }]}>Delete Post</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {post.content && (
         <Text style={styles.content}>{post.content}</Text>
@@ -84,11 +141,22 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#222',
+    backgroundColor: '#FFFFFF',
     margin: 10,
     borderRadius: 15,
     padding: 15,
   },
+  authorBtn: {
+    flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', minHeight: 44,
+  },
+  menu: {
+    backgroundColor: '#F7F2FC', borderRadius: 12, padding: 6, marginBottom: 10,
+  },
+  menuItem: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48,
+    paddingHorizontal: 12, borderRadius: 8,
+  },
+  menuText: { color: '#35215E', fontSize: 15, fontWeight: '600' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -105,11 +173,11 @@ const styles = StyleSheet.create({
   username: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#35215E',
   },
   time: {
     fontSize: 12,
-    color: '#888',
+    color: '#6B5B8E',
   },
   deleteBtn: {
     minWidth: 44,
@@ -120,7 +188,7 @@ const styles = StyleSheet.create({
   },
   content: {
     fontSize: 16,
-    color: 'white',
+    color: '#35215E',
     marginBottom: 10,
     lineHeight: 22,
   },
@@ -153,7 +221,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#111',
+    backgroundColor: '#F3EEFF',
     borderRadius: 8,
     alignSelf: 'flex-start',
     marginTop: 5,

@@ -7,10 +7,12 @@ interface AdminUserCardProps {
   onChangeTypePress: (user: AdminUser) => void;
   onRemoveAuthenticatorPress?: (user: AdminUser) => void;
   removingAuthenticator?: boolean;
+  blocked?: boolean;
+  onToggleBlockPress?: (user: AdminUser) => void;
 }
 
 export const AdminUserCard: React.FC<AdminUserCardProps> = ({
-  user, onChangeTypePress, onRemoveAuthenticatorPress, removingAuthenticator,
+  user, onChangeTypePress, onRemoveAuthenticatorPress, removingAuthenticator, blocked, onToggleBlockPress,
 }) => {
   const getTypeColor = (type: string) => {
     switch (type) {
@@ -86,6 +88,17 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
             <Text style={styles.currentTypeText}>Current: {user.type}</Text>
           </View>
         </TouchableOpacity>
+
+        {onToggleBlockPress && user.type !== 'ADMIN' && (
+          <TouchableOpacity
+            style={styles.blockButton}
+            onPress={() => onToggleBlockPress(user)}
+            accessibilityRole="button"
+            accessibilityLabel={blocked ? `Unblock ${user.name}` : `Block ${user.name}`}
+          >
+            <Text style={styles.blockText}>{blocked ? '✅ Unblock User' : '🚫 Block User'}</Text>
+          </TouchableOpacity>
+        )}
 
         {onRemoveAuthenticatorPress && user.type !== 'ADMIN' && (
           <TouchableOpacity
@@ -215,6 +228,23 @@ const styles = StyleSheet.create({
   currentTypeText: {
     color: 'white',
     fontSize: 12,
+    fontWeight: 'bold',
+  },
+  blockButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#C94F6D',
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    marginTop: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  blockText: {
+    color: '#C94F6D',
+    fontSize: 14,
     fontWeight: 'bold',
   },
   removeAuthenticatorButton: {

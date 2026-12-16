@@ -23,6 +23,8 @@ export function AuthorProfilePopup({
   loading,
   onClose,
   onMessage,
+  blocked,
+  onToggleBlock,
 }: {
   visible: boolean;
   fallbackName: string;
@@ -32,6 +34,9 @@ export function AuthorProfilePopup({
   loading: boolean;
   onClose: () => void;
   onMessage: () => void;
+  /** Admin panel: block/unblock isi popup se. Expert mein nahi dikhta. */
+  blocked?: boolean;
+  onToggleBlock?: () => void;
 }) {
   const rows = authorDetailRows(details);
   const pic = details?.profile_picture_index ?? fallbackPic;
@@ -83,6 +88,18 @@ export function AuthorProfilePopup({
             )}
           </ScrollView>
 
+          {onToggleBlock && (
+            <TouchableOpacity
+              style={styles.blockBtn}
+              onPress={onToggleBlock}
+              accessibilityRole="button"
+              accessibilityLabel={blocked ? 'Unblock this user' : 'Block this user'}
+            >
+              <Ionicons name={blocked ? 'checkmark-circle-outline' : 'ban-outline'} size={18} color="#C94F6D" />
+              <Text style={styles.blockText}>{blocked ? 'Unblock User' : 'Block User'}</Text>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
             style={styles.messageBtn}
             onPress={onMessage}
@@ -128,6 +145,12 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: 15, color: Colors.text, marginTop: 2 },
   loadingWrap: { alignItems: 'center', paddingVertical: 16, gap: 8 },
   loadingText: { color: Colors.textSecondary, fontSize: 14, textAlign: 'center', paddingVertical: 12 },
+  blockBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48,
+    paddingHorizontal: 28, borderRadius: 999, backgroundColor: Colors.white,
+    borderWidth: 1, borderColor: '#C94F6D', marginTop: 16,
+  },
+  blockText: { color: '#C94F6D', fontSize: 16, fontWeight: 'bold' },
   messageBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48,
     paddingHorizontal: 28, borderRadius: 999, backgroundColor: Colors.primary,

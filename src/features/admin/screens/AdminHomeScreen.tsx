@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
@@ -19,6 +19,12 @@ import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { canRemoveAuthenticator, removeUserAuthenticator } from '@/lib/adminAuthenticatorReset';
+import { filterAdminUsers } from '@/lib/adminUserSearch';
+import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
+import { filterBlockedContent } from '@/lib/userSafety';
+import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
+import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
+import { useNotificationsByExpertId } from '@/api/Notifications';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
@@ -61,6 +67,12 @@ export default function AdminHome() {
   const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>('home');
   const [homeSection, setHomeSection] = useState<'overview' | 'users'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
+  const [announcementsOpen, setAnnouncementsOpen] = useState(false);
+  const { data: myAnnouncements = [] } = useNotificationsByExpertId(hasAdminAccess ? session?.user.id : undefined);
+  const { blockedIds, toggleBlock } = useAdminBlockToggle(hasAdminAccess ? (session?.user.id ?? null) : null);
+  const [authorPopup, setAuthorPopup] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
+  const [authorDetails, setAuthorDetails] = useState<AuthorDetails | null>(null);
+  const [authorLoading, setAuthorLoading] = useState(false);
   const [sendingNotification, setSendingNotification] = useState(false);
   const notificationInFlight = useRef(false);
   const { mutateAsync: insertNotification } = useInsertNotification();
@@ -138,24 +150,22 @@ export default function AdminHome() {
     }
   };
 
-  // Role changes are privileged: always confirm, with a stronger warning
-  // when granting (or removing) ADMIN access.
+  // Role changes are privileged: always confirm. ADMIN is never an
+  // option here — only Student, Peer or Expert.
   const handleRoleChangeRequest = (type: string) => {
     if (!selectedUser || selectedUser.type === type) return;
     const user = selectedUser;
-    const warning = type === 'ADMIN'
-      ? `\n\n⚠️ ADMIN gives ${user.name} full admin access, including user management and student locations.`
-      : user.type === 'ADMIN'
-        ? `\n\n⚠️ ${user.name} will lose full admin access.`
-        : '';
+    const warning = user.type === 'ADMIN'
+      ? `\n\n⚠️ ${user.name} will lose full admin access.`
+      : '';
     Alert.alert(
       'Change user type?',
       `Change ${user.name} from ${user.type} to ${type}?${warning}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: type === 'ADMIN' ? 'Make ADMIN' : 'Change type',
-          style: type === 'ADMIN' || user.type === 'ADMIN' ? 'destructive' : 'default',
+          text: 'Change type',
+          style: user.type === 'ADMIN' ? 'destructive' : 'default',
           onPress: () => {
             void handleChangeUserType(user.id, user.name, type)
               .then((confirmed) => { if (confirmed) setUserTypeModalVisible(false); });
@@ -203,6 +213,24 @@ export default function AdminHome() {
     );
   };
 
+  const openAuthorPopup = (post: CommunityPost) => {
+    if (!post.author_id) return;
+    setAuthorPopup({ id: post.author_id, name: post.author_name || post.author_username, type: post.author_type || 'STUDENT', pic: post.author_profile_pic ?? 0 });
+    setAuthorDetails(null);
+    setAuthorLoading(true);
+    void fetchAuthorDetails(post.author_id).then((details) => {
+      setAuthorDetails(details);
+      setAuthorLoading(false);
+    });
+  };
+
+  const messageUser = (id: string, name: string, type: string, pic: number) => {
+    router.push({
+      pathname: '/admin/chat',
+      params: { participantId: id, participantName: name, participantType: type, participantPictureIndex: pic },
+    } as never);
+  };
+
   const handleDeletePost = (post: CommunityPost) => {
     Alert.alert('Delete Post', 'Are you sure?', [
       { text: 'Cancel', style: 'cancel' },
@@ -246,17 +274,26 @@ export default function AdminHome() {
     ]);
   };
 
-  const filteredUsers = users
-    .filter(u => !userTypeFilter || u.type === userTypeFilter)
-    .filter(u => {
-      if (!searchQuery) return true;
-      const q = searchQuery.toLowerCase().trim();
-      return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.reg_no.toString().includes(q);
-    });
+  const filteredUsers = filterAdminUsers(users, searchQuery, userTypeFilter);
 
   const renderHomeContent = () => (
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Admin Home</Text>
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>Admin Home</Text>
+        <TouchableOpacity
+          onPress={() => setAnnouncementsOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={myAnnouncements.length ? `Announcements, ${myAnnouncements.length}` : 'Announcements'}
+          style={styles.bellBtn}
+        >
+          <Ionicons name="notifications-outline" size={24} color="#7452C2" />
+          {myAnnouncements.length > 0 && (
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>{myAnnouncements.length > 99 ? '99+' : myAnnouncements.length}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </View>
 
       <View style={styles.sectionSwitch}>
         {(['overview', 'users'] as const).map((section) => (
@@ -281,6 +318,8 @@ export default function AdminHome() {
           onOpenAnnouncements={() => setActiveTab('logs')}
           onOpenMessages={() => router.push('/admin/message')}
           onOpenReports={() => router.push('/admin/admin-setting')}
+          onOpenLearning={() => router.push('/admin/learning' as never)}
+          onOpenSupport={() => router.push('/admin/support' as never)}
         />
       ) : (
       <>
@@ -318,6 +357,8 @@ export default function AdminHome() {
             key={user.id}
             user={user}
             onChangeTypePress={(u) => { setSelectedUser(u); setUserTypeModalVisible(true); }}
+            blocked={blockedIds.has(user.id)}
+            onToggleBlockPress={(u) => toggleBlock(u.id, u.name)}
             onRemoveAuthenticatorPress={handleRemoveAuthenticator}
             removingAuthenticator={removingAuthenticatorId === user.id}
           />
@@ -343,13 +384,17 @@ export default function AdminHome() {
       </View>
 
       <FlatList
-        data={posts}
+        data={filterBlockedContent(posts, blockedIds, session?.user.id ?? null)}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
           <CommunityPostCard
             post={item}
             onCommentsPress={handleOpenComments}
             onDeletePress={handleDeletePost}
+            onAuthorPress={openAuthorPopup}
+            onMessagePress={(post) => messageUser(post.author_id, post.author_name || post.author_username, post.author_type || 'STUDENT', post.author_profile_pic ?? 0)}
+            blocked={blockedIds.has(item.author_id)}
+            onToggleBlockPress={(post) => toggleBlock(post.author_id, post.author_name || post.author_username)}
           />
         )}
         refreshing={loadingPosts}
@@ -421,6 +466,42 @@ export default function AdminHome() {
         onTypeSelect={handleRoleChangeRequest}
       />
 
+      <AuthorProfilePopup
+        visible={Boolean(authorPopup)}
+        fallbackName={authorPopup?.name ?? ''}
+        fallbackType={authorPopup?.type ?? 'STUDENT'}
+        fallbackPic={authorPopup?.pic ?? 0}
+        details={authorDetails}
+        loading={authorLoading}
+        onClose={() => setAuthorPopup(null)}
+        onMessage={() => {
+          if (!authorPopup) return;
+          const author = authorPopup;
+          setAuthorPopup(null);
+          messageUser(author.id, authorDetails?.name || author.name, authorDetails?.type || author.type, authorDetails?.profile_picture_index ?? author.pic);
+        }}
+        blocked={authorPopup ? blockedIds.has(authorPopup.id) : false}
+        onToggleBlock={authorPopup && authorPopup.id !== session?.user.id
+          ? () => toggleBlock(authorPopup.id, authorDetails?.name || authorPopup.name)
+          : undefined}
+      />
+
+      <Modal visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
+        <View style={styles.sheetOverlay}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Announcements</Text>
+              <TouchableOpacity onPress={() => setAnnouncementsOpen(false)} accessibilityRole="button" accessibilityLabel="Close announcements" style={styles.sheetClose}>
+                <Ionicons name="close" size={24} color="#7452C2" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <AnnouncementManager expertId={session?.user.id} inSheet />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       <PostModal
         visible={postModalVisible}
         postText={postText}
@@ -456,7 +537,16 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F7F2FC' },
   content: { flex: 1 },
   scrollContent: { flex: 1, padding: 16 },
-  title: { color: '#7452C2', fontSize: 28, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
+  title: { color: '#7452C2', fontSize: 28, fontWeight: 'bold', textAlign: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
+  bellBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#E2D5F0' },
+  bellBadge: { position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' },
+  bellBadgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
+  sheetOverlay: { flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: '#F7F2FC', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, maxHeight: '88%' },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  sheetTitle: { fontSize: 18, fontWeight: 'bold', color: '#7452C2' },
+  sheetClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   sectionSwitch: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   sectionBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE6FA' },
   sectionBtnActive: { backgroundColor: '#7452C2' },
