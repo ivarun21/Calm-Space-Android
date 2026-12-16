@@ -50,7 +50,7 @@ export default function PrivacyPolicy() {
       items: [
         'You can view and edit your profile information in the Settings screen.',
         'Students can delete their entire account and associated server data (profile, mood logs, messages, community posts, bookings, location history, push tokens) via the "Delete Account & Data" button in Settings. Journal and gratitude entries are also removed. This action is permanent and irreversible.',
-        'Experts and admins, or anyone who cannot access the app, can request account and data deletion by emailing support@calmspace.com from their registered email address.',
+        'Experts and admins, or anyone who cannot access the app, can request account and data deletion by emailing helpdesk.calmspaces@sgtuniversity.org from their registered email address.',
         'You can delete your own community posts at any time, and block any user so their posts, comments, and messages are hidden from you.'
       ]
     },
@@ -107,7 +107,7 @@ export default function PrivacyPolicy() {
         <View style={styles.footer}>
           <Text style={styles.footerTitle}>7. Contact Us</Text>
           <Text style={styles.footerText}>
-            If you have questions about this policy, please contact us at support@calmspace.com.
+            If you have questions about this policy, please contact us at helpdesk.calmspaces@sgtuniversity.org.
           </Text>
         </View>
       </ScrollView>
