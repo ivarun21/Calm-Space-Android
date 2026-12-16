@@ -22,7 +22,7 @@ export interface GlassTabItem {
 export const GLASS_TAB_BAR_SPACE = 104;
 
 /**
- * Floating crystal-glass pill tab bar, identical for student, expert
+ * Floating bright white-lavender glass pill tab bar, identical for student, expert
  * and admin. It overlays the screen (absolute) so content scrolls
  * behind it, and the pill blurs whatever passes underneath instead
  * of sitting in its own separate section.
@@ -65,14 +65,14 @@ export function GlassTabBar({
     >
       <View style={styles.shadow}>
         <BlurView
-          intensity={55}
+          intensity={40}
           tint="light"
           blurMethod="dimezisBlurViewSdk31Plus"
           blurTarget={blurTarget}
           style={styles.bar}
         >
           <LinearGradient
-            colors={['rgba(255,255,255,0.62)', 'rgba(239,230,250,0.52)', 'rgba(251,239,196,0.34)']}
+            colors={['rgba(255,255,255,0.94)', 'rgba(243,238,255,0.9)', 'rgba(226,213,240,0.88)']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradient}
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.16,
     shadowRadius: 18,
     elevation: 10,
   },
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.9)',
+    borderColor: 'rgba(195,166,232,0.55)',
   },
   gradient: {
     flexDirection: 'row',
@@ -156,9 +156,9 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   itemActive: {
-    backgroundColor: 'rgba(116,82,194,0.13)',
+    backgroundColor: 'rgba(195,166,232,0.32)',
     borderWidth: 1,
-    borderColor: 'rgba(165,137,232,0.45)',
+    borderColor: 'rgba(165,137,232,0.65)',
   },
   label: {
     fontSize: 11,

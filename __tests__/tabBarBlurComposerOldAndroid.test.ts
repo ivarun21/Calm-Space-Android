@@ -22,6 +22,14 @@ describe('glass tab bar blur overlay', () => {
     expect(bar).toContain('blurTarget={blurTarget}');
   });
 
+
+  it('stays bright white-lavender glass, never grey or dark', () => {
+    expect(bar).toContain("tint=\"light\"");
+    expect(bar).toContain('rgba(255,255,255,0.94)');
+    expect(bar).toContain('rgba(226,213,240,0.88)');
+    expect(bar).not.toContain('rgba(255,255,255,0.62)');
+  });
+
   it('hides while the keyboard is open so it never covers an input', () => {
     expect(bar).toContain('keyboardVisible');
     expect(bar).toContain('if (keyboardVisible) return null;');
