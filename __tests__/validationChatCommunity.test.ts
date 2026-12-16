@@ -97,7 +97,7 @@ describe('screens wire the shared validators before sending', () => {
     expect(src).toContain('validateChatMessage(newMessage)');
     expect(src).toContain("Alert.alert('Invalid message', checked.error)");
     expect(src.indexOf('validateChatMessage(newMessage)'))
-      .toBeLessThan(src.indexOf('setChatMessages(prev => [...prev, tempMessage])'));
+      .toBeLessThan(src.indexOf('const next = [...prev, tempMessage as ChatMessage]'));
   });
   it('expert chat already validates and alerts (unchanged)', () => {
     const src = read('src/features/expert/screens/ExpertChatScreen.tsx');

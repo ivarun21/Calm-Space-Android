@@ -20,7 +20,9 @@ import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
-import { useComposerBottomPadding } from '@/lib/useComposerPadding';
+import { useComposerBottomPadding, useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { peekCachedMessages, loadCachedMessages, saveCachedMessages } from '@/lib/chatMessageCache';
+import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
 
 
 
@@ -31,6 +33,7 @@ export default function ExpertChatPage() {
   useScreenCaptureProtection('expert-chat');
     const router = useRouter();
     const composerPaddingBottom = useComposerBottomPadding();
+    const keyboardInset = useKeyboardComposerInset();
     const params = useLocalSearchParams<{ studentId?: string }>();
     const requestedStudentId = typeof params.studentId === 'string' ? params.studentId : null;
 
@@ -38,13 +41,18 @@ export default function ExpertChatPage() {
     const currentUserId = session?.user.id ?? null;
     const { data: profile } = useProfile(currentUserId);
     const { data: studentProfile } = useProfile(requestedStudentId);
-    const expertId = profile?.id ?? null;
-    const studentId = studentProfile?.id ?? null;
-
-    // A route parameter or a cached profile is not evidence of the active account.
-    const chatReady = isExpertConversationReady(
-        currentUserId, expertId, studentId, requestedStudentId
-    );
+    // Messages dono profile ke load hone ka wait nahi karte: session
+    // aur route ka student id kaafi hai, naam/photo baad mein aate hain.
+    // Profile aa jaye aur account se na mile to chat band rehti hai.
+    const expertId = currentUserId;
+    const studentId = requestedStudentId &&
+        parseChatParticipantReference(requestedStudentId)?.kind === 'uuid'
+        ? requestedStudentId : studentProfile?.id ?? null;
+    const chatReady = Boolean(currentUserId && studentId &&
+        currentUserId !== studentId &&
+        (!profile || profile.id === currentUserId) &&
+        isExpertConversationReady(
+            currentUserId, currentUserId, studentId, studentId));
     const chatKey = chatReady ? `${expertId}:${studentId}` : null;
     const activeChatRef = useRef(chatKey);
     activeChatRef.current = chatKey;
@@ -71,6 +79,10 @@ export default function ExpertChatPage() {
             flatListRef.current?.scrollToEnd({ animated });
         }, 100);
     }, []);
+
+    useEffect(() => {
+        if (keyboardInset > 0 && isNearBottomRef.current) scrollToLatest(true);
+    }, [keyboardInset, scrollToLatest]);
 
     useEffect(() => {
         setMessages([]);
@@ -111,12 +123,30 @@ export default function ExpertChatPage() {
 
         const loadMessages = async () => {
             const request = ++requestNumber;
+            // Cache turant dikhao, server peeche se taaza laata hai.
+            const cached = peekCachedMessages(expertId, studentId);
+            if (cached.length > 0 && initialLoad) {
+                setMessages(cached);
+                setDisplayedChatKey(chatKey);
+                setLoading(false);
+                scrollToLatest(false);
+            } else if (initialLoad) {
+                void loadCachedMessages(expertId, studentId).then(stored => {
+                    if (stillActive() && stored.length > 0) {
+                        setMessages(previous =>
+                            previous.length > 0 ? previous : stored);
+                        setDisplayedChatKey(chatKey);
+                        setLoading(false);
+                        scrollToLatest(false);
+                    }
+                });
+            }
             try {
                 const { data, error } = await supabase
                     .from('messages')
-                    .select('*')
+                    .select('id,sender_id,receiver_id,sender_name,sender_type,message,created_at,is_read,reply_to')
                     .or(`and(sender_id.eq.${expertId},receiver_id.eq.${studentId}),and(sender_id.eq.${studentId},receiver_id.eq.${expertId})`)
-                    .order('created_at', { ascending: false }).limit(200);
+                    .order('created_at', { ascending: false }).limit(100);
 
                 if (!stillActive() || request !== requestNumber) return;
                 if (error) {
@@ -124,12 +154,16 @@ export default function ExpertChatPage() {
                     return;
                 }
 
-                const conversation = (data ?? []).slice().reverse().filter((message: ChatMessage) =>
+                const conversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((message: ChatMessage) =>
                     isConversationMessage(message, expertId, studentId));
                 const firstLoad = initialLoad;
                 // Poll merge keeps realtime/just-sent messages; a failed
                 // poll above returns early and keeps the loaded history.
-                setMessages(previous => mergeChatMessages(conversation, previous));
+                setMessages(previous => {
+                    const merged = mergeChatMessages(conversation, previous);
+                    saveCachedMessages(expertId, studentId, merged);
+                    return merged;
+                });
                 setDisplayedChatKey(chatKey);
                 if (firstLoad || isNearBottomRef.current) scrollToLatest(false);
                 if (conversation.some(message =>
@@ -202,7 +236,7 @@ export default function ExpertChatPage() {
             Alert.alert('Error', checked.error);
             return;
         }
-        if (!chatKey || !expertId || !studentId || !profile || !chatReady) {
+        if (!chatKey || !expertId || !studentId || !chatReady) {
             Alert.alert('Error', 'Missing expert or student information');
             return;
         }
@@ -214,22 +248,15 @@ export default function ExpertChatPage() {
         const tempId = generateIdempotencyKey();
         setMessages(previous => [...previous, {
             id: tempId, sender_id: expertId, receiver_id: studentId,
-            sender_name: profile.name || 'Expert', sender_type: 'EXPERT',
+            sender_name: profile?.name || 'Expert', sender_type: 'EXPERT',
             message: text, created_at: new Date().toISOString(), is_read: false,
             reply_to: replySnapshot?.id ?? null,
         } as ChatMessage]);
         scrollToLatest(true);
 
         try {
-            // Revalidate the signed-in owner immediately before creating a
-            // private message. Database RLS still provides final authorization.
-            const { data: authenticated, error: identityError } = await supabase.auth.getUser();
-            if (identityError || authenticated.user?.id !== expertId ||
-                activeChatRef.current !== chatKey) {
-                Alert.alert('Sign in required', 'Please sign in again before sending.');
-                return;
-            }
-
+            // Auth check ka alag network roundtrip message late karta tha;
+            // session local hai aur RLS server par final rok hai.
             const { outcome, data, errorCode } = await sendChatMessage(
                 async (payload) => {
                     const { data: saved, error } = await supabase
@@ -242,7 +269,7 @@ export default function ExpertChatPage() {
                 {
                     senderId: expertId,
                     receiverId: studentId,
-                    senderName: profile.name || 'Expert',
+                    senderName: profile?.name || 'Expert',
                     senderType: 'EXPERT',
                     message: text,
                     id: tempId,
@@ -263,10 +290,13 @@ export default function ExpertChatPage() {
             if (activeChatRef.current !== chatKey) return;
 
             if (data) {
-                // Replace the optimistic copy; realtime may already have the row.
-                setMessages(previous => previous.some(item => item.id === data.id)
-                    ? previous.filter(item => item.id !== tempId)
-                    : [...previous.filter(item => item.id !== tempId), data]);
+                // Optimistic copy usi jagah pakki hoti hai, message hilta nahi.
+                setMessages(previous => {
+                    const next = previous.map(item =>
+                        item.id === tempId || item.id === data.id ? data : item);
+                    saveCachedMessages(expertId, studentId, next);
+                    return next;
+                });
                 // Push is best-effort; the message was already persisted.
                 void notifyNewMessage(studentId, expertId, data.id)
                     .catch(() => logger.warn('Message push notification unavailable'));
@@ -353,7 +383,7 @@ export default function ExpertChatPage() {
 
     return (
         <KeyboardAvoidingView
-            style={styles.container}
+            style={[styles.container, { paddingBottom: keyboardInset }]}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={0}
         >

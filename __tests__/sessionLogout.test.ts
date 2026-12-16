@@ -9,6 +9,10 @@ import {
   registerForPushNotificationsAsync,
 } from '@/lib/notificationService';
 
+jest.mock('@/lib/chatMessageCache', () => ({
+  clearChatCacheForUser: jest.fn(async () => undefined),
+}));
+
 jest.mock('@/lib/supabase', () => ({
   supabase: { auth: { getUser: jest.fn(), signOut: jest.fn() } },
 }));

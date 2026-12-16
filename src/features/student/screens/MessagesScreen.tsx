@@ -9,6 +9,7 @@ import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
+import { seedChatCacheFromInbox } from '@/lib/chatMessageCache';
 import { logger } from '@/lib/logger';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
@@ -178,9 +179,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       // Fetch ALL messages where current student is either sender OR receiver (private conversations)
       const { data: messages, error } = await supabase
         .from('messages')
-        .select('*')
+        .select('id,sender_id,receiver_id,sender_name,sender_type,message,created_at,is_read,reply_to')
         .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).limit(1000);
 
       if (error) {
         logger.error('Error fetching messages:', error);
@@ -257,6 +258,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         });
 
         if (profile.id !== activeAccountRef.current) return;
+        // Inbox ke messages se har chat ka cache bhar do: chat khulte
+        // hi turant dikhega, server copy peeche se mil jaayegi.
+        seedChatCacheFromInbox(profile.id, visibleMessages);
         setLoadError(false);
         const transformedMessages = Array.from(conversationMap.values());
         setSentMessages(transformedMessages);

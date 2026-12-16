@@ -2,7 +2,7 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, InteractionManager, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { validateChatMessage, validateText } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
@@ -34,7 +34,11 @@ import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
 import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
-import { useComposerBottomPadding } from '@/lib/useComposerPadding';
+import { useComposerBottomPadding, useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import {
+  peekCachedMessages, loadCachedMessages, saveCachedMessages,
+  clearCachedConversation,
+} from '@/lib/chatMessageCache';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -114,7 +118,9 @@ export default function Chat() {
   const isContactBlocked = Boolean(resolvedParticipantId && blockedIds.has(resolvedParticipantId));
   const activeContactRef = useRef(resolvedParticipantId);
   activeContactRef.current = resolvedParticipantId;
-  const chatKey = signedInUserId && profile?.id === signedInUserId && resolvedParticipantId &&
+  // Messages profile ke load hone ka wait nahi karte: session hi kaafi
+  // hai, naam/photo baad mein aa jaate hain.
+  const chatKey = signedInUserId && resolvedParticipantId &&
     resolvedParticipantId !== signedInUserId ? signedInUserId + ':' + resolvedParticipantId : null;
   const activeChatKeyRef = useRef(chatKey);
   activeChatKeyRef.current = chatKey;
@@ -215,6 +221,7 @@ export default function Chat() {
         !(isContactBlocked && message.sender_id === resolvedParticipantId)) : [];
   const [newMessage, setNewMessage] = useState('');
   const composerPaddingBottom = useComposerBottomPadding();
+  const keyboardInset = useKeyboardComposerInset();
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
@@ -243,6 +250,15 @@ export default function Chat() {
     setParticipantOnline(false);
     setParticipantLastSeen(null);
   }, [chatKey]);
+  // Keyboard khule to composer ke saath aakhri message bhi upar dikhe.
+  useEffect(() => {
+    if (keyboardInset > 0 && isNearBottomRef.current) {
+      const timer = setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [keyboardInset]);
   const [showChangeNameModal, setShowChangeNameModal] = useState(false);
   const [tempAlias, setTempAlias] = useState('');
   const [showOptionsModal, setShowOptionsModal] = useState(false);
@@ -332,7 +348,13 @@ export default function Chat() {
       reply_to: replyTo,
     };
 
-    setChatMessages(prev => [...prev, tempMessage]);
+    setChatMessages(prev => {
+      const next = [...prev, tempMessage as ChatMessage];
+      if (signedInUserId && resolvedParticipantId) {
+        saveCachedMessages(signedInUserId, resolvedParticipantId, next);
+      }
+      return next;
+    });
     const messageToSend = checked.value;
     setNewMessage('');
     setReplyTarget(null);
@@ -342,15 +364,16 @@ export default function Chat() {
       flatListRef.current?.scrollToEnd({ animated: true });
     }, 0);
 
-    // Send to server in background
-    InteractionManager.runAfterInteractions(async () => {
+    // Server ko turant bhejo: optimistic message pehle hi screen par
+    // hai, interaction khatm hone ka wait message ko late karta tha.
+    void (async () => {
       try {
         await sendMessage(messageToSend, tempMessage.id, replySnapshot);
       } finally {
         sendRequestInFlight.current = false;
         setIsSending(false);
       }
-    });
+    })();
   }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey, replyTarget]);
 
   // Swipe/long-press: usi message ka quote laga kar jawab taiyaar.
@@ -406,11 +429,8 @@ export default function Chat() {
     const contact = resolvedParticipantId;
     const key = chatKey;
     const request = ++latestStatusRequest.current;
-    if (!owner || !contact || !key || profile?.id !== owner) return;
+    if (!owner || !contact || !key) return;
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || auth.user?.id !== owner || activeChatKeyRef.current !== key) return;
-
       const { data, error } = await supabase
         .from('messages')
         .select('created_at')
@@ -420,10 +440,6 @@ export default function Chat() {
         .limit(1)
         .maybeSingle();
       if (activeChatKeyRef.current !== key || request !== latestStatusRequest.current) return;
-
-      const { data: fresh, error: freshError } = await supabase.auth.getUser();
-      if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key ||
-          request !== latestStatusRequest.current) return;
       if (error || !data?.created_at) {
         setParticipantOnline(false);
         setParticipantLastSeen(null);
@@ -484,30 +500,61 @@ export default function Chat() {
     const contact = resolvedParticipantId;
     const key = chatKey;
     const request = ++latestChatRequest.current;
-    if (!owner || !contact || !key || profile?.id !== owner) return;
+    if (!owner || !contact || !key) return;
+    // Cache turant dikhao (memory se bina wait), server peeche se.
+    const cached = peekCachedMessages(owner, contact);
+    if (cached.length > 0 && displayedChatKeyRef.current !== key) {
+      clearCutoffRef.current = { key, cutoff: null };
+      setChatMessages(cached);
+      setDisplayedChatKey(key);
+      setTimeout(() => {
+        if (activeChatKeyRef.current === key) {
+          flatListRef.current?.scrollToEnd({ animated: false });
+        }
+      }, 0);
+    }
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || auth.user?.id !== owner || activeChatKeyRef.current !== key) return;
-      // Read the per-account local clear marker before exposing any history.
-      const clearRaw = await AsyncStorage.getItem(chatClearStorageKey(owner, contact));
+      // Clear marker aur phone cache ek saath; auth check ke liye alag
+      // network roundtrip nahi (session local hai, RLS server par hai) —
+      // wahi do extra roundtrip chat ko 1-2 second late karte the.
+      const [clearRaw, storedCache] = await Promise.all([
+        AsyncStorage.getItem(chatClearStorageKey(owner, contact)),
+        cached.length > 0 ? Promise.resolve(cached)
+          : loadCachedMessages(owner, contact),
+      ]);
       const cutoff = parseChatClearCutoff(clearRaw);
       if (activeChatKeyRef.current !== key || clearInFlightRef.current === key) return;
+      const visibleCache = storedCache.filter(message =>
+        isMessageVisibleAfterClear(message, cutoff));
+      if (visibleCache.length > 0 && displayedChatKeyRef.current !== key) {
+        clearCutoffRef.current = { key, cutoff };
+        setChatMessages(visibleCache);
+        setDisplayedChatKey(key);
+        setTimeout(() => {
+          if (activeChatKeyRef.current === key) {
+            flatListRef.current?.scrollToEnd({ animated: false });
+          }
+        }, 0);
+      }
       const { data, error } = await supabase
         .from('messages')
-        .select('*')
+        .select('id,sender_id,receiver_id,sender_name,sender_type,message,created_at,is_read,reply_to')
         .or(`and(sender_id.eq.${owner},receiver_id.eq.${contact}),and(sender_id.eq.${contact},receiver_id.eq.${owner})`)
-        .order('created_at', { ascending: false }).limit(200);
+        .order('created_at', { ascending: false }).limit(100);
       if (error) throw new Error('Chat unavailable');
-      const { data: fresh, error: freshError } = await supabase.auth.getUser();
-      if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key ||
+      if (activeAccountRef.current !== owner || activeChatKeyRef.current !== key ||
           request !== latestChatRequest.current || clearInFlightRef.current === key) return;
-      const conversation = (data ?? []).slice().reverse().filter((msg: ChatMessage) =>
+      const conversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
         isConversationMessage(msg, owner, contact) &&
         isMessageVisibleAfterClear(msg, cutoff));
       clearCutoffRef.current = { key, cutoff };
       const firstLoad = displayedChatKeyRef.current !== key;
       // Poll merge: optimistic/realtime messages survive the snapshot.
-      setChatMessages(prev => mergeChatMessages(conversation, prev));
+      setChatMessages(prev => {
+        const merged = mergeChatMessages(conversation, prev);
+        saveCachedMessages(owner, contact, merged);
+        return merged;
+      });
       setDisplayedChatKey(key);
       if (conversation.some(message => message.sender_id === contact && !message.is_read)) {
         void markIncomingAsRead(owner, contact, key);
@@ -600,15 +647,10 @@ export default function Chat() {
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
     const key = chatKey;
-    if (!owner || !contact || !key || profile?.id !== owner ||
-        displayedChatKey !== key) return;
+    if (!owner || !contact || !key || displayedChatKey !== key) return;
     if (!validateChatMessage(text).ok) return;
 
     try {
-      const { data: identity, error: identityError } = await supabase.auth.getUser();
-      if (identityError || identity.user?.id !== owner || activeChatKeyRef.current !== key) {
-        throw new Error('Chat account changed');
-      }
       const { outcome, data, errorCode } = await sendChatMessage(
         async (payload) => {
           const { data: saved, error } = await supabase.from('messages')
@@ -620,8 +662,8 @@ export default function Chat() {
         {
           senderId: owner,
           receiverId: contact,
-          senderName: profile.name,
-          senderType: profile.type,
+          senderName: profile?.name,
+          senderType: profile?.type,
           message: text,
           id: tempId,
           replyTo: replySnapshot?.id ?? null,
@@ -632,8 +674,6 @@ export default function Chat() {
         throw new Error('Message could not be sent');
       }
       if (activeChatKeyRef.current !== key) return;
-      const { data: fresh, error: freshError } = await supabase.auth.getUser();
-      if (freshError || fresh.user?.id !== owner || activeChatKeyRef.current !== key) return;
 
       if (outcome === 'sent-unreturned') {
         // Insert succeeded but the saved row was not returned; keep the
@@ -642,12 +682,14 @@ export default function Chat() {
       } else if (data) {
         // Push is best effort and is not proof of device delivery.
         void notifyNewMessage(contact, owner, data.id);
+        // Optimistic copy usi jagah pakki hoti hai: message idhar-udhar
+        // nahi hilta, isliye bheja message turant aur sthir dikhta hai.
         setChatMessages(prev => {
-          if (prev.some(item => item.id === data.id)) {
-            return tempId ? prev.filter(item => item.id !== tempId) : prev;
-          }
-          const others = tempId ? prev.filter(item => item.id !== tempId) : prev;
-          return [...others, data];
+          const next = prev.some(item => item.id === data.id)
+            ? prev.map(item => item.id === data.id ? data : item)
+            : prev.map(item => item.id === tempId ? data : item);
+          saveCachedMessages(owner, contact, next);
+          return next;
         });
       }
       if (!messageText) setNewMessage('');
@@ -690,7 +732,7 @@ export default function Chat() {
   // The previous separate effects performed duplicate initial loads and left a channel alive.
   useFocusEffect(
     useCallback(() => {
-      if (!chatKey || !profile?.id || !resolvedParticipantId) return;
+      if (!chatKey || !resolvedParticipantId) return;
 
       setActiveChatSenderId(resolvedParticipantId);
       void loadChatMessages();
@@ -715,7 +757,7 @@ export default function Chat() {
         }
         unsubscribe?.();
       };
-    }, [profile?.id, resolvedParticipantId, participantId, chatKey])
+    }, [resolvedParticipantId, participantId, chatKey])
   );
 
   const clearChat = () => {
@@ -748,6 +790,7 @@ export default function Chat() {
                 ? clearCutoffRef.current.cutoff ?? 0 : 0;
               const cutoff = Math.max(Date.now(), previous);
               await AsyncStorage.setItem(chatClearStorageKey(owner, contact), String(cutoff));
+              await clearCachedConversation(owner, contact);
 
               if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner) return;
               latestChatRequest.current += 1;
@@ -823,7 +866,7 @@ export default function Chat() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={{ flex: 1, paddingBottom: keyboardInset }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       enabled={true}
