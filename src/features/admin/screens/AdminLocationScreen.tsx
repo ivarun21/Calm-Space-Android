@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { Colors } from '@/constants/Colors';
 import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -230,7 +231,7 @@ export default function AdminLocation() {
         style={{ flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} progressBackgroundColor="#FFFFFF" />
         }
       >
         {isLoading ? (

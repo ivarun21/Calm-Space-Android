@@ -104,6 +104,7 @@
       "expo-sharing",
       "./plugins/withNetworkSecurityConfig",
       "./plugins/withProguardRules",
+      "./plugins/withForceLightTheme",
       [
         "expo-location",
         {

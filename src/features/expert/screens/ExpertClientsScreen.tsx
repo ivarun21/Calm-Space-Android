@@ -625,7 +625,7 @@ export default function ExpertClientPage() {
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} progressBackgroundColor="#FFFFFF" />
         }
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

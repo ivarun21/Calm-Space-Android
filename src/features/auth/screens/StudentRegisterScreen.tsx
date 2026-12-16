@@ -14,7 +14,6 @@ import {
   validatePhone, validateRegistrationNumber, validateText,
 } from '@/lib/validation';
 import Toast from 'react-native-toast-message';
-import { Picker } from '@react-native-picker/picker';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
@@ -38,6 +37,7 @@ export default function StudentRegister() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [courseModalVisible, setCourseModalVisible] = useState(false);
+  const [monthModalVisible, setMonthModalVisible] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
   // Set only when Supabase rate-limits us; a normal failed attempt
   // (validation, taken username, ...) must not lock the form for 60s.
@@ -535,24 +535,22 @@ export default function StudentRegister() {
                 <Text style={styles.label}>Date of Birth *</Text>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
 
-                  {/* Month Dropdown */}
+                  {/* Month dropdown: our own light popup, never the native
+                      Android dropdown (it turns black in phone dark mode) */}
                   <View style={{ flex: 2 }}>
-                    <Picker
-                      selectedValue={selectedMonth}
-                      onValueChange={(itemValue: string) => setSelectedMonth(itemValue)}
-                      style={styles.dobPicker}
-                      dropdownIconColor="#35215E"
+                    <TouchableOpacity
+                      onPress={() => setMonthModalVisible(true)}
+                      style={[styles.selectCourseButton, { height: 50 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Select birth month"
                     >
-                      <Picker.Item label="Month" value="" color="#35215E" />
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
-                        <Picker.Item
-                          color="#35215E"
-                          key={month}
-                          label={`${String(month).padStart(2, '0')} - ${new Date(2000, month - 1, 1).toLocaleString('default', { month: 'long' })}`}
-                          value={String(month)}   // <-- must be string because selectedValue is string
-                        />
-                      ))}
-                    </Picker>
+                      <Text style={[styles.inputText, { color: selectedMonth ? '#35215E' : '#A99BD0' }]} numberOfLines={1}>
+                        {selectedMonth
+                          ? `${selectedMonth.padStart(2, '0')} - ${new Date(2000, Number(selectedMonth) - 1, 1).toLocaleString('default', { month: 'long' })}`
+                          : 'Month'}
+                      </Text>
+                      <Ionicons name="chevron-down" size={20} color="#666" />
+                    </TouchableOpacity>
                   </View>
 
                   {/* Day */}
@@ -697,6 +695,36 @@ export default function StudentRegister() {
           </View>
         </View>
       </Modal>
+
+      {/* Month Modal */}
+      <Modal visible={monthModalVisible} transparent={true} animationType="slide" onRequestClose={() => setMonthModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Month</Text>
+              <TouchableOpacity onPress={() => setMonthModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close month selection">
+                <Ionicons name="close" size={28} color={Colors.primary} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: '100%' }}>
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
+                <TouchableOpacity
+                  key={month}
+                  onPress={() => {
+                    setSelectedMonth(String(month));
+                    setMonthModalVisible(false);
+                  }}
+                  style={[styles.courseItem, selectedMonth === String(month) && { backgroundColor: Colors.accentLight }]}
+                >
+                  <Text style={[styles.courseText, selectedMonth === String(month) && { color: Colors.primary, fontWeight: 'bold' }]}>
+                    {String(month).padStart(2, '0')} - {new Date(2000, month - 1, 1).toLocaleString('default', { month: 'long' })}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -750,14 +778,6 @@ const styles = StyleSheet.create({
     color: '#7452C2',
     flex: 1,
     lineHeight: 18,
-  },
-  dobPicker: {
-    color: '#35215E',
-    backgroundColor: '#FBF8FE',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E6DEF2',
-    height: 50,
   },
   dobInput: {
     color: '#35215E',

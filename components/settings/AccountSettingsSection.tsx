@@ -268,7 +268,8 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginBottom: 8 }}>
         <Text style={{ color: Colors.text, fontWeight: '600', flex: 1 }}>Notifications</Text>
         <Switch value={notificationsOn} onValueChange={(v) => { void toggleNotifications(v); }}
-          disabled={busy} accessibilityLabel="Notifications" />
+          disabled={busy} accessibilityLabel="Notifications"
+          trackColor={{ false: '#D9CDEE', true: Colors.primary }} thumbColor="#FFFFFF" />
       </View>
       <Text style={labelStyle}>Daily mood reminder</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
