@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { clearChatCacheForUser } from '@/lib/chatMessageCache';
+import { clearScreenCacheForUser } from '@/lib/screenDataCache';
 import {
   beginPushLogout,
   endPushLogout,
@@ -39,7 +40,7 @@ export async function signOutCurrentSession(): Promise<SessionLogoutResult> {
 
     // Chat cache phone par na rahe: logout par is account ka saara
     // cached message data saaf.
-    if (userId) await clearChatCacheForUser(userId);
+    if (userId) await Promise.all([clearChatCacheForUser(userId), clearScreenCacheForUser(userId)]);
 
     const { error: signOutError } = await supabase.auth.signOut();
     if (signOutError) throw new Error('Sign-out could not be confirmed');

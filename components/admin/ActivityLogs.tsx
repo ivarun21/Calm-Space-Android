@@ -6,6 +6,8 @@ import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { activityLabel } from '@/lib/integrity';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { useAuth } from '@/providers/AuthProvider';
+import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
@@ -26,13 +28,22 @@ interface ActivityRow {
  * — opening this page runs the retention purge first.
  */
 export function ActivityLogs() {
+  const { session } = useAuth();
+  const accountId = session?.user.id ?? null;
   const [rows, setRows] = useState<ActivityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const cached = accountId
+      ? peekScreenCache<ActivityRow[]>(accountId, 'admin-logs') : null;
+    if (cached) {
+      setRows(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setFailed(false);
     try {
       // One-month retention is enforced by the database trigger/cron;
@@ -41,15 +52,17 @@ export function ActivityLogs() {
         .from('audit_log')
         .select('id, actor_name, actor_role, action, target_type, details, created_at')
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(100);
       if (error) throw error;
-      setRows((data ?? []) as ActivityRow[]);
+      const next = (data ?? []) as ActivityRow[];
+      setRows(next);
+      if (accountId) saveScreenCache(accountId, 'admin-logs', next);
     } catch {
-      setFailed(true);
+      if (!cached) setFailed(true);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [accountId]);
 
   useEffect(() => { void load(); }, [load]);
 

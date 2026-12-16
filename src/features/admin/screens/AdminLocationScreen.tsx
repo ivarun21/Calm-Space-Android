@@ -15,6 +15,7 @@ import {
 } from '@/lib/adminLocationSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 type StudentLocation = NormalizedStudentLocation;
 
@@ -39,30 +40,38 @@ export default function AdminLocation() {
   const fetchStudentLocations = async (viewerId: string, refresh = false) => {
     if (activeAdminId.current !== viewerId) return;
     try {
-      if (!refresh) setIsLoading(true);
-      const { data: identity, error: authError } = await supabase.auth.getUser();
-      if (activeAdminId.current !== viewerId) return;
-      if (authError || identity.user?.id !== viewerId) {
-        setStudentLocations([]);
-        return;
+      // Aakhri copy turant dikhao; profile pehle se verify hai aur
+      // asli rok server RLS hai, isliye fetch se pehle alag identity
+      // roundtrip nahi lagta.
+      const cached = peekScreenCache<StudentLocation[]>(viewerId, 'admin-locations');
+      if (cached) {
+        setStudentLocations(cached);
+        setIsLoading(false);
+      } else if (!refresh) {
+        setIsLoading(true);
       }
-
       const { data, error } = await supabase
         .from('student_locations')
-        .select('*')
+        .select('id, student_reg, student_name, latitude, longitude, address, shared_at, is_emergency, status')
         .eq('status', 'active')
-        .order('shared_at', { ascending: false });
+        .order('shared_at', { ascending: false })
+        .limit(100);
       if (activeAdminId.current !== viewerId) return;
       if (error) {
-        setStudentLocations([]);
-        Alert.alert('Location unavailable', 'Unable to load locations. Check your connection or admin permissions.');
+        if (!cached) {
+          setStudentLocations([]);
+          Alert.alert('Location unavailable', 'Unable to load locations. Check your connection or admin permissions.');
+        }
       } else {
-        setStudentLocations((data ?? [])
+        const rows = (data ?? [])
           .map(normalizeStudentLocation)
-          .filter((row): row is StudentLocation => row?.status === 'active'));
+          .filter((row): row is StudentLocation => row?.status === 'active');
+        setStudentLocations(rows);
+        saveScreenCache(viewerId, 'admin-locations', rows);
       }
     } catch {
-      if (activeAdminId.current === viewerId) {
+      if (activeAdminId.current === viewerId &&
+          !peekScreenCache(viewerId, 'admin-locations')) {
         setStudentLocations([]);
         Alert.alert('Location unavailable', 'Unable to load locations. Please try again.');
       }
@@ -91,7 +100,9 @@ export default function AdminLocation() {
       if (!active || activeAdminId.current !== adminId || !row) return;
       setStudentLocations((previous) => {
         const otherLocations = previous.filter((item) => item.id !== row.id);
-        return row.status === 'active' ? [row, ...otherLocations] : otherLocations;
+        const next = row.status === 'active' ? [row, ...otherLocations] : otherLocations;
+        saveScreenCache(adminId, 'admin-locations', next);
+        return next;
       });
     };
     const channel = supabase
@@ -162,7 +173,11 @@ export default function AdminLocation() {
         Alert.alert('Update failed', 'Location could not be marked inactive. Refresh and try again.');
         return;
       }
-      setStudentLocations((previous) => previous.filter((row) => row.id !== locationId));
+      setStudentLocations((previous) => {
+        const next = previous.filter((row) => row.id !== locationId);
+        saveScreenCache(adminId, 'admin-locations', next);
+        return next;
+      });
       Alert.alert('Success', 'Location marked as inactive.');
     } catch {
       if (activeAdminId.current === adminId) {

@@ -95,7 +95,7 @@ export default function AdminHome() {
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
 
   // Hooks
-  const { users, loadingUsers, stats, changingType, handleChangeUserType } = useAdminUsers(activeTab);
+  const { users, loadingUsers, stats, changingType, handleChangeUserType } = useAdminUsers(activeTab, homeSection === 'users');
   const [visibleUserCount, setVisibleUserCount] = useState(30);
   const {
     posts, loadingPosts, isPosting, comments,

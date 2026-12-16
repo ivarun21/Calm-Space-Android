@@ -120,9 +120,10 @@ export default function PeerClientsPage() {
       // Load sessions where peer listener is the expert
       const { data, error } = await supabase
         .from('book_request')
-        .select('*')
+        .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_email, student_course, created_at')
         .eq('expert_registration_number', profile?.registration_number)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(100);
 
       if (error) {
         logger.error('Error loading clients:', error);

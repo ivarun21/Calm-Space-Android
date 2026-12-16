@@ -4,13 +4,14 @@ import { canChangeUserRole, recordAudit } from '@/lib/integrity';
 import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { AdminUser, UserStatistics } from '@/types/Admin';
 import Toast from 'react-native-toast-message';
+import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { useAuth } from '@/providers/AuthProvider';
 import {
   verifyActiveAdminAccount, isAllowedAdminRoleChange, isConfirmedAdminRoleUpdate,
   normalizeAdminRequestStatus,
 } from '@/lib/adminAccountSafety';
 
-export const useAdminUsers = (activeTab: string) => {
+export const useAdminUsers = (activeTab: string, enabled = true) => {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const activeAccount = useRef<string | null>(accountId);
@@ -37,7 +38,12 @@ export const useAdminUsers = (activeTab: string) => {
       setLoadedFor(null);
       return;
     }
-    setLoadingUsers(true);
+    const cached = peekScreenCache<AdminUser[]>(viewer, 'admin-users');
+    if (cached) {
+      setUsers(cached);
+      setLoadedFor(viewer);
+    }
+    setLoadingUsers(!cached);
     try {
       if (!await verifyActiveAdminAccount(viewer)) {
         if (activeAccount.current === viewer) {
@@ -49,13 +55,7 @@ export const useAdminUsers = (activeTab: string) => {
 
       const { data, error } = await fetchAdminProfileList();
       if (error) throw new Error('Admin user list unavailable');
-      if (activeAccount.current !== viewer || !await verifyActiveAdminAccount(viewer)) {
-        if (activeAccount.current === viewer) {
-          setUsers([]);
-          setLoadedFor(null);
-        }
-        return;
-      }
+      if (activeAccount.current !== viewer) return;
 
       const allUsers: AdminUser[] = (data || []).map(p => ({
         id: p.id,
@@ -77,9 +77,10 @@ export const useAdminUsers = (activeTab: string) => {
       if (activeAccount.current === viewer) {
         setUsers(allUsers);
         setLoadedFor(viewer);
+        saveScreenCache(viewer, 'admin-users', allUsers);
       }
     } catch {
-      if (activeAccount.current === viewer) {
+      if (activeAccount.current === viewer && !cached) {
         setUsers([]);
         setLoadedFor(null);
       }
@@ -120,9 +121,12 @@ export const useAdminUsers = (activeTab: string) => {
         setLoadedFor(null);
         return false;
       }
-      setUsers(previous => previous.map(user =>
-        user.id === userId ? { ...user, type: newType, category: newType.toLowerCase() } : user
-      ));
+      setUsers(previous => {
+        const next = previous.map(user =>
+          user.id === userId ? { ...user, type: newType, category: newType.toLowerCase() } : user);
+        if (viewer) saveScreenCache(viewer, 'admin-users', next);
+        return next;
+      });
       void recordAudit('role.change', 'profiles', userId, { from: currentUser.type, to: newType });
       Toast.show({ type: 'success', text1: 'User type updated', text2: `${userName} is now ${newType}` });
       return true;
@@ -138,18 +142,25 @@ export const useAdminUsers = (activeTab: string) => {
   useEffect(() => {
     setUsers([]);
     setLoadedFor(null);
-    if (activeTab !== 'home' || !accountId) {
+    if (activeTab !== 'home' || !enabled || !accountId) {
       setLoadingUsers(false);
       return;
     }
     void fetchUsers();
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
       .channel('admin_users_' + accountId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' },
-        () => { void fetchUsers(); })
+        () => {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => { void fetchUsers(); }, 1500);
+        })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [activeTab, accountId, fetchUsers]);
+    return () => {
+      if (timer) clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [activeTab, enabled, accountId, fetchUsers]);
 
   return {
     users: visibleUsers, loadingUsers, stats, changingType, fetchUsers, handleChangeUserType,

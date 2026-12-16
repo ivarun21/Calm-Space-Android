@@ -6,6 +6,8 @@ import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { formatDateTime } from '@/lib/utils';
+import { useAuth } from '@/providers/AuthProvider';
+import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 interface ReportRow {
   id: string;
@@ -27,13 +29,24 @@ const NEXT_STATUS: Record<string, string[]> = {
 
 /** Admin review of user reports (content_reports table). */
 export function ContentReports() {
+  const { session } = useAuth();
+  const accountId = session?.user.id ?? null;
   const [rows, setRows] = useState<ReportRow[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const cached = accountId
+      ? peekScreenCache<{ rows: ReportRow[]; names: Record<string, string> }>(
+          accountId, 'admin-reports') : null;
+    if (cached) {
+      setRows(cached.rows);
+      setNames(cached.names);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const { data, error } = await supabase
         .from('content_reports')
@@ -43,21 +56,30 @@ export function ContentReports() {
       if (error) throw error;
       const reports = (data ?? []) as ReportRow[];
       setRows(reports);
+      setLoading(false);
       const ids = [...new Set(reports.flatMap((r) =>
         [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))];
+      let nextNames: Record<string, string> = {};
       if (ids.length) {
         const { data: profiles } = await fetchPublicProfilesByIds(ids);
-        setNames(Object.fromEntries(
-          profiles.map((p) => [p.id, p.name ?? 'User'])));
+        nextNames = Object.fromEntries(
+          profiles.map((p) => [p.id, p.name ?? 'User']));
+        setNames(nextNames);
+      }
+      if (accountId) {
+        saveScreenCache(accountId, 'admin-reports',
+          { rows: reports, names: nextNames });
       }
     } catch {
       // Table/policy not live yet: show empty, never a raw error.
-      setUnavailable(true);
-      setRows([]);
+      if (!cached) {
+        setUnavailable(true);
+        setRows([]);
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [accountId]);
 
   useEffect(() => { void load(); }, [load]);
 

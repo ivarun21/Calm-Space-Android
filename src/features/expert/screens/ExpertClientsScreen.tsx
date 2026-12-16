@@ -136,7 +136,7 @@ export default function ExpertClientPage() {
     const expertId = profile.id;
     if (!hasLoadedOnce.current) setLoading(true);
     try {
-      const { data: sessionsData, error } = await supabase.from('book_request').select('*').eq("expert_id", expertId).order('updated_at', { ascending: false });
+      const { data: sessionsData, error } = await supabase.from('book_request').select('id, student_id, expert_id, student_name, student_registration_number, student_email, student_course, session_date, session_time, booking_mode, status, updated_at, created_at, notes, expert_name, expert_registration_number').eq("expert_id", expertId).order('updated_at', { ascending: false }).limit(100);
 
       // A slower earlier request must not overwrite a newer result.
       if (loadRequestSeq.current !== requestSeq) return;

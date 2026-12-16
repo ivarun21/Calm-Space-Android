@@ -26,23 +26,40 @@ export function isConfirmedAdminRoleUpdate(
   return Boolean(saved && targetId && saved.id === targetId && saved.type === newType);
 }
 
-/** Defense-in-depth: client checks never replace server-enforced ADMIN RLS/RPC rules. */
-export async function verifyActiveAdminAccount(expectedId: string | null | undefined): Promise<boolean> {
-  if (!expectedId) return false;
-  try {
-    const { data: identity, error: identityError } = await supabase.auth.getUser();
-    if (identityError || identity.user?.id !== expectedId) return false;
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('id, type')
-      .eq('id', expectedId)
-      .maybeSingle();
-    if (profileError || !isVerifiedAdminAccount(expectedId, identity.user.id, profile)) return false;
-    const { data: freshIdentity, error: freshError } = await supabase.auth.getUser();
-    return !freshError && isVerifiedAdminAccount(expectedId, freshIdentity.user?.id, profile);
-  } catch {
-    return false;
+/** Defense-in-depth: client checks never replace server-enforced ADMIN RLS/RPC rules.
+ * Ek baar verify ho jaaye to 60 second tak wahi jawab chalta hai aur
+ * ek saath aayi calls ek hi check share karti hain — pehle har fetch
+ * se pehle aur baad mein 3-3 network roundtrip lagte the, isliye admin
+ * panel slow khulta tha. Asli rok server RLS hai. */
+const VERIFY_TTL_MS = 60_000;
+let verified: { id: string; at: number } | null = null;
+let inFlight: { id: string; promise: Promise<boolean> } | null = null;
+
+export function verifyActiveAdminAccount(expectedId: string | null | undefined): Promise<boolean> {
+  if (!expectedId) return Promise.resolve(false);
+  if (verified?.id === expectedId && Date.now() - verified.at < VERIFY_TTL_MS) {
+    return Promise.resolve(true);
   }
+  if (inFlight?.id === expectedId) return inFlight.promise;
+  const promise = (async (): Promise<boolean> => {
+    try {
+      const [identity, profile] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase.from('profiles').select('id, type').eq('id', expectedId).maybeSingle(),
+      ]);
+      const ok = !identity.error && !profile.error &&
+        isVerifiedAdminAccount(expectedId, identity.data.user?.id, profile.data);
+      if (ok) verified = { id: expectedId, at: Date.now() };
+      else if (verified?.id === expectedId) verified = null;
+      return ok;
+    } catch {
+      return false;
+    } finally {
+      if (inFlight?.id === expectedId) inFlight = null;
+    }
+  })();
+  inFlight = { id: expectedId, promise };
+  return promise;
 }
 
 export type AdminRequestStatus = 'approved' | 'pending' | 'rejected';

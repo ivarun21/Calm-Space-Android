@@ -17,6 +17,7 @@ import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { ContentReports } from '@/components/admin/ContentReports';
+import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 
 
@@ -41,26 +42,29 @@ export default function AdminSetting() {
       setHelpMessages([]);
       return;
     }
-    if (!isRefresh) setIsLoading(true);
+    const cached = peekScreenCache<typeof helpMessages>(viewerId, 'admin-help');
+    if (cached) {
+      setHelpMessages(cached);
+      setIsLoading(false);
+    } else if (!isRefresh) {
+      setIsLoading(true);
+    }
     try {
       if (!await verifyActiveAdminAccount(viewerId)) {
         if (currentAdminId.current === viewerId) setHelpMessages([]);
         return;
       }
-
       const { data, error } = await supabase
         .from('help')
-        .select('*')
-        .order('created_at', { ascending: false });
+        .select('id, message, sender_type, sender_name, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
       if (error) throw new Error('Help messages are unavailable');
-
-      if (currentAdminId.current !== viewerId || !await verifyActiveAdminAccount(viewerId)) {
-        if (currentAdminId.current === viewerId) setHelpMessages([]);
-        return;
-      }
+      if (currentAdminId.current !== viewerId) return;
       setHelpMessages(data || []);
+      saveScreenCache(viewerId, 'admin-help', data || []);
     } catch {
-      if (currentAdminId.current === viewerId) {
+      if (currentAdminId.current === viewerId && !cached) {
         setHelpMessages([]);
         Alert.alert('Help messages unavailable', 'Check your connection or admin permissions and try again.');
       }
@@ -118,8 +122,11 @@ export default function AdminSetting() {
               Alert.alert('Delete failed', 'The message could not be deleted. Please try again.');
               return;
             }
-            setHelpMessages(previous =>
-              previous.filter(message => String(message.id) !== String(messageId)));
+            setHelpMessages(previous => {
+              const next = previous.filter(message => String(message.id) !== String(messageId));
+              saveScreenCache(adminId, 'admin-help', next);
+              return next;
+            });
           } catch {
             Alert.alert('Delete failed', 'The message could not be deleted. Please try again.');
           } finally {

@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
+import { useAuth } from '@/providers/AuthProvider';
+import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import {
   AdminBooking, BOOKING_STATUS_FILTERS, bookingStatusCounts,
   filterAdminBookings, isCancellableBooking, normalizeAdminBooking, todayIsoDate,
@@ -38,6 +40,8 @@ async function headCount(
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
 export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, onOpenReports }: Props) {
+  const { session } = useAuth();
+  const accountId = session?.user.id ?? null;
   const [counts, setCounts] = useState<Record<string, Count>>({});
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [bookingsUnavailable, setBookingsUnavailable] = useState(false);
@@ -47,38 +51,53 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    // Aakhri copy turant dikhao, taaza peeche se aayegi.
+    if (accountId) {
+      const cached = peekScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(
+        accountId, 'admin-overview');
+      if (cached) {
+        setCounts(cached.counts);
+        setBookings(cached.bookings);
+        setLoading(false);
+      }
+    }
     const today = todayIsoDate();
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const [pending, todays, sos, help, reports, announcements, posts] = await Promise.all([
-      headCount('book_request', (q) => q.eq('status', 'pending')),
-      headCount('book_request', (q) => q.eq('session_date', today).in('status', ['pending', 'approved'])),
-      headCount('student_locations', (q) => q.gte('created_at', dayAgo)),
-      headCount('help'),
-      headCount('content_reports', (q) => q.eq('status', 'pending')),
-      headCount('notifications'),
-      headCount('community_post', (q) => q.gte('created_at', weekAgo)),
-    ]);
-    setCounts({ pending, todays, sos, help, reports, announcements, posts });
-
-    try {
-      const { data, error } = await supabase
-        .from('book_request')
-        .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, notes, reason, created_at')
-        .order('created_at', { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      setBookings((data ?? []).map((row: any) => normalizeAdminBooking(row)));
-      setBookingsUnavailable(false);
-    } catch {
-      // Admin booking policy live na ho to saaf sandesh, raw error kabhi nahi.
-      setBookings([]);
+    // Ginti aur booking list ek saath — pehle ginti khatm hone ka
+    // wait karke phir booking aati thi, dugna time lagta tha.
+    const [pending, todays, sos, help, reports, announcements, posts, bookingResult] =
+      await Promise.all([
+        headCount('book_request', (q) => q.eq('status', 'pending')),
+        headCount('book_request', (q) => q.eq('session_date', today).in('status', ['pending', 'approved'])),
+        headCount('student_locations', (q) => q.gte('created_at', dayAgo)),
+        headCount('help'),
+        headCount('content_reports', (q) => q.eq('status', 'pending')),
+        headCount('notifications'),
+        headCount('community_post', (q) => q.gte('created_at', weekAgo)),
+        supabase
+          .from('book_request')
+          .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, notes, reason, created_at')
+          .order('created_at', { ascending: false })
+          .limit(50)
+          .then((r) => r, () => ({ data: null, error: new Error('unavailable') })),
+      ]);
+    const nextCounts = { pending, todays, sos, help, reports, announcements, posts };
+    setCounts(nextCounts);
+    let nextBookings: AdminBooking[] = [];
+    if (bookingResult.error) {
       setBookingsUnavailable(true);
-    } finally {
-      setLoading(false);
+    } else {
+      nextBookings = (bookingResult.data ?? []).map((row: any) => normalizeAdminBooking(row));
+      setBookings(nextBookings);
+      setBookingsUnavailable(false);
+      if (accountId) {
+        saveScreenCache(accountId, 'admin-overview',
+          { counts: nextCounts, bookings: nextBookings });
+      }
     }
-  }, []);
+    setLoading(false);
+  }, [accountId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -112,8 +131,14 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
           .eq('start_time', normalizeSessionTime(booking.sessionTime) ?? booking.sessionTime)
           .eq('booked_by', booking.studentId);
       }
-      setBookings((prev) => prev.map((b) =>
-        b.id === booking.id ? { ...b, status: 'cancelled' } : b));
+      setBookings((prev) => {
+        const next = prev.map((b) =>
+          b.id === booking.id ? { ...b, status: 'cancelled' } : b);
+        if (accountId) {
+          saveScreenCache(accountId, 'admin-overview', { counts, bookings: next });
+        }
+        return next;
+      });
     } catch {
       Alert.alert('Booking not cancelled', 'Please refresh and try again.');
     } finally {
