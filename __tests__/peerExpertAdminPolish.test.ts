@@ -109,10 +109,11 @@ describe('expert/admin UI safai (bright lavender, no kaala/grey)', () => {
     expect(home).not.toContain('💬');
   });
 
-  it('consultations mein footer count aur emoji clutter nahi', () => {
+  it('consultations student Messages jaisa dikhta hai', () => {
     const screen = read('src/features/expert/screens/ConsultationScreen.tsx');
-    expect(screen).not.toContain('active conversation');
+    expect(screen).toContain('active conversation');
+    expect(screen).toContain('Private chats');
+    expect(screen).toContain('ChatAvatar');
     expect(screen).not.toContain('👨‍🎓');
-    expect(screen).not.toContain('Private chats');
   });
 });

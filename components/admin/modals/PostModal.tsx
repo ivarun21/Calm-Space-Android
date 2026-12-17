@@ -47,7 +47,7 @@ export const PostModal: React.FC<PostModalProps> = ({
 
   return (
     <Modal
-      animationType="fade"
+      animationType="none"
       transparent={true}
       visible={visible}
       onRequestClose={() => { if (!isPosting) onClose(); }}

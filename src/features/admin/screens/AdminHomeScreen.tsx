@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -28,6 +28,8 @@ import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { useNotificationsByExpertId } from '@/api/Notifications';
+import { MoodCalendar } from '@/components/student/MoodCalendar';
+import { useMoodTracking } from '@/src/features/mood/hooks/useMoodTracking';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
@@ -71,11 +73,20 @@ export default function AdminHome() {
       onEventTap: () => setActiveTab('logs'),
     });
   const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>('home');
-  const [homeSection, setHomeSection] = useState<'overview' | 'users'>('overview');
+  const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
+  // SOS/Settings ke tab bar se aane par wahi tab khule.
+  useEffect(() => {
+    if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
+    else if (tabParam === 'community') setActiveTab('BuddyConnect');
+  }, [tabParam]);
+  const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const { data: myAnnouncements = [] } = useNotificationsByExpertId(hasAdminAccess ? session?.user.id : undefined);
   const { blockedIds, toggleBlock } = useAdminBlockToggle(hasAdminAccess ? (session?.user.id ?? null) : null);
+  // Admin ka apna mood calendar: student jaise edit/delete, sirf apni entry.
+  const { moodHistory, dailyMoodEntries, todayMoodProgress, updateMoodEntry, deleteMoodEntry } =
+    useMoodTracking(hasAdminAccess ? session?.user.id : undefined, 'ADMIN');
   const [authorPopup, setAuthorPopup] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
   const [authorDetails, setAuthorDetails] = useState<AuthorDetails | null>(null);
   const [authorLoading, setAuthorLoading] = useState(false);
@@ -154,6 +165,7 @@ export default function AdminHome() {
     const draftText = postText;
     const draftMedia = selectedMedia;
     setPostModalVisible(false);
+    Keyboard.dismiss();
     setPostText('');
     setSelectedMedia(null);
     const success = await createPost(draftText, draftMedia, session.user.id, {
@@ -315,27 +327,40 @@ export default function AdminHome() {
       </View>
 
       <View style={styles.sectionSwitch}>
-        {(['overview', 'users'] as const).map((section) => (
+        {(['overview', 'users', 'mood'] as const).map((section) => (
           <TouchableOpacity
             key={section}
             onPress={() => setHomeSection(section)}
             style={[styles.sectionBtn, homeSection === section && styles.sectionBtnActive]}
             accessibilityRole="button"
             accessibilityState={{ selected: homeSection === section }}
-            accessibilityLabel={section === 'overview' ? 'Show overview' : 'Show users'}
+            accessibilityLabel={section === 'overview' ? 'Show overview' : section === 'users' ? 'Show users' : 'Show my mood calendar'}
           >
             <Text style={[styles.sectionText, homeSection === section && styles.sectionTextActive]}>
-              {section === 'overview' ? 'Overview' : 'Users'}
+              {section === 'overview' ? 'Overview' : section === 'users' ? 'Users' : 'Mood'}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {homeSection === 'overview' ? (
+      {homeSection === 'mood' ? (
+        <View style={{ alignItems: 'center' }}>
+          <MoodCalendar
+            moodHistory={moodHistory}
+            dailyMoodEntries={dailyMoodEntries}
+            todayMoodProgress={todayMoodProgress}
+            onUpdateEntry={updateMoodEntry}
+            onDeleteEntry={deleteMoodEntry}
+          />
+        </View>
+      ) : homeSection === 'overview' ? (
         <AdminOverview
           onOpenSos={() => router.push('/admin/location')}
           onOpenReports={() => router.push('/admin/admin-setting')}
           onOpenLearning={() => router.push('/admin/learning' as never)}
+          announcementSender={(
+            <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
+          )}
         />
       ) : (
       <>
@@ -450,8 +475,6 @@ export default function AdminHome() {
         {activeTab === 'logs' && (
           <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
             <ActivityLogs />
-            <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
-            <AnnouncementManager expertId={session?.user.id} />
           </ScrollView>
         )}
         </SmoothFadeIn>

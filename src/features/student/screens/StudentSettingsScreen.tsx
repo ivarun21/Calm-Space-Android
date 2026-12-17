@@ -22,7 +22,8 @@ import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
 import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
 import { chatClearKeysForUser } from '@/lib/chatClearStorage';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -224,7 +225,7 @@ export default function StudentSetting() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+        <View style={styles.headerSpacer} />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
         <View style={styles.headerSpacer} />
       </View>
@@ -407,6 +408,7 @@ export default function StudentSetting() {
           </View>
         </View>
       </Modal>
+      <PanelTabBar panel="student" active="settings" isPeer={profile?.type === 'PEER'} />
     </LinearGradient>
   );
 }
@@ -421,7 +423,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   scrollContent: {
-    paddingBottom: 60,
+    paddingBottom: GLASS_TAB_BAR_SPACE,
   },
   header: {
     flexDirection: 'row',

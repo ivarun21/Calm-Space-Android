@@ -44,8 +44,12 @@ export default function StudentHome() {
   const blurTargetRef = useRef<View>(null);
   const { width: windowWidth } = useWindowDimensions();
   const narrowPhone = windowWidth < 380;
-  const params = useLocalSearchParams<{ registration: string }>();
+  const params = useLocalSearchParams<{ registration: string; tab?: string }>();
   const [activeTab, setActiveTab] = useState('home');
+  // SOS/Settings ke tab bar se aane par wahi tab khule.
+  React.useEffect(() => {
+    if (params.tab && ['home', 'mood', 'peer'].includes(params.tab)) setActiveTab(params.tab);
+  }, [params.tab]);
   const [moodModalVisible, setMoodModalVisible] = useState(false);
   const [selectedProfilePic, setSelectedProfilePic] = useState(0);
   const [showToolkitPage, setShowToolkitPage] = useState(false);

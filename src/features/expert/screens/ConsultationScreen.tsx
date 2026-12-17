@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -13,7 +13,7 @@ import { validateText } from '@/lib/validation';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { fetchPublicProfilesByIds, searchPublicProfiles } from '@/lib/publicProfiles';
 import { peopleRoleLabel } from '@/components/chat/PeopleSearchSection';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -63,7 +63,7 @@ export default function ConsultationPage() {
     // Hide cutoffs / partner profiles from the last load, so realtime
     // regrouping applies the same filters and names as loadMessages.
     const clearCutoffsRef = useRef(new Map<string, number>());
-    const partnerProfilesRef = useRef(new Map<string, { name: string | null; type: string | null }>());
+    const partnerProfilesRef = useRef(new Map<string, { name: string | null; type: string | null; pic: number | null }>());
 
     // Reload on focus so returning from a chat refreshes previews.
     useFocusEffect(
@@ -186,7 +186,9 @@ export default function ConsultationPage() {
                     latest_message: message.message,
                     latest_timestamp: message.created_at,
                     message_count: 1,
-                    is_read: message.is_read
+                    is_read: message.is_read,
+                    sender_profile_picture_index: partnerProfile?.pic ?? null,
+                    unread_count: message.sender_id !== profile?.id && !message.is_read ? 1 : 0
                 };
             } else {
                 const currentTimestamp = new Date(message.created_at);
@@ -196,6 +198,9 @@ export default function ConsultationPage() {
                     acc[partnerId].latest_message = message.message;
                     acc[partnerId].latest_timestamp = message.created_at;
                     acc[partnerId].is_read = message.is_read;
+                }
+                if (message.sender_id !== profile?.id && !message.is_read) {
+                    acc[partnerId].unread_count = (acc[partnerId].unread_count ?? 0) + 1;
                 }
                 acc[partnerId].message_count += 1;
             }
@@ -252,7 +257,7 @@ export default function ConsultationPage() {
                 logger.error('Error fetching partner profiles:', profilesError);
             } else {
                 partnerProfilesRef.current = new Map(
-                    profilesData.map(p => [p.id, { name: p.name, type: p.type }]));
+                    profilesData.map(p => [p.id, { name: p.name, type: p.type, pic: p.profile_picture_index }]));
             }
 
             setLoadError(false);
@@ -335,33 +340,34 @@ export default function ConsultationPage() {
         });
     };
 
-    const renderStudentItem = ({ item, index }: { item: Student; index: number }) => (
+    const senderTypeIcon = (type?: string | null) => {
+        const t = (type ?? '').toUpperCase();
+        if (t === 'EXPERT') return '🩺';
+        if (t === 'PEER' || t === 'PEER_LISTENER') return '👥';
+        return '💬';
+    };
+
+    // Student Messages jaisi hi row: photo, naam, role.
+    const renderStudentItem = ({ item }: { item: Student; index: number }) => (
         <TouchableOpacity
-            style={styles.userCard}
+            style={styles.messageItem}
             onPress={() => selectStudent(item)}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Chat with ${item.name}`}
         >
-            <View style={styles.userCardHeader}>
-                <Image
-                    source={profilePics[typeof item.profile_picture_index === 'number' && item.profile_picture_index >= 0 && item.profile_picture_index < profilePics.length ? item.profile_picture_index : index % profilePics.length]}
-                    style={styles.userPhoto}
-                />
-                <View style={styles.userCardInfo}>
-                    <Text style={styles.userName} numberOfLines={1}>{item.name}</Text>
-                    <View style={styles.userTypeBadgeContainer}>
-                        <Text style={[
-                            styles.userTypeBadgeNew, 
-                            item.type === 'PEER_LISTENER' ? styles.peerBadge : styles.studentBadge
-                        ]}>
-                            {peopleRoleLabel(item.type)}
-                        </Text>
+            <View style={styles.messageHeader}>
+                <View style={styles.profileContainer}>
+                    <ChatAvatar name={item.name} pictureIndex={item.profile_picture_index} size={50} />
+                    <View style={styles.senderTypeIndicator}>
+                        <Text style={styles.senderTypeIcon}>{senderTypeIcon(item.type)}</Text>
                     </View>
                 </View>
-            </View>
-            <View style={styles.userCardFooter}>
-                <View style={styles.chatButtonContainer}>
-                    <Ionicons name="chatbubble-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.chatButtonText}>Start Chat</Text>
+                <View style={styles.messageContent}>
+                    <View style={styles.messageTop}>
+                        <Text style={styles.senderName} numberOfLines={1}>{item.name}</Text>
+                    </View>
+                    <Text style={styles.senderTypeLabel}>{peopleRoleLabel(item.type)}</Text>
                 </View>
             </View>
         </TouchableOpacity>
@@ -398,51 +404,53 @@ export default function ConsultationPage() {
              }}]);
     };
 
+    // Student Messages jaisi hi row: photo, naam + time, preview, role.
     const renderConversationItem = ({ item }: { item: GroupedConversation }) => (
-        <View style={styles.conversationItemWrapper}>
-            <TouchableOpacity
-                style={styles.messageListItem}
-                onPress={() => {
-                    // Navigate to chat with the student
-                    router.push({
-                        pathname: '/expert/expert-chat',
-                        params: {
-                            studentId: item.sender_id,
-                            studentName: item.sender_name,
-                            expertReg: profile?.registration_number,
-                            expertName: profile?.name, 
-                            expertId: profile?.id
-                        }
-                    });
-                }}
-            >
-                <View style={styles.messageListHeader}>
-                    <View style={styles.messageInfo}>
-                        <Text style={styles.messageSender} numberOfLines={1}>
-                            {item.sender_name}
-                        </Text>
-                        <Text style={styles.messageTime}>
-                            {formatTimestamp(item.latest_timestamp)}
-                        </Text>
+        <TouchableOpacity
+            style={styles.messageItem}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Chat with ${item.sender_name}`}
+            onPress={() => {
+                router.push({
+                    pathname: '/expert/expert-chat',
+                    params: {
+                        studentId: item.sender_id,
+                        studentName: item.sender_name,
+                        expertReg: profile?.registration_number,
+                        expertName: profile?.name,
+                        expertId: profile?.id
+                    }
+                });
+            }}
+        >
+            <View style={styles.messageHeader}>
+                <View style={styles.profileContainer}>
+                    <ChatAvatar name={item.sender_name} pictureIndex={item.sender_profile_picture_index} size={50} />
+                    <View style={styles.senderTypeIndicator}>
+                        <Text style={styles.senderTypeIcon}>{senderTypeIcon(item.sender_type)}</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color="#8B7BB5" />
                 </View>
-                <Text style={styles.messagePreview} numberOfLines={1}>
-                    {item.latest_message}
-                </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-                style={styles.deleteButton}
-                accessibilityRole="button"
-                accessibilityLabel={`Delete conversation with ${item.sender_name}`}
-                onPress={(e) => {
-                    deleteConversation(item.sender_id, item.sender_name);
-                }}
-                activeOpacity={0.7}
-            >
-                <Ionicons name="trash-outline" size={20} color="#CA3838" />
-            </TouchableOpacity>
-        </View>
+                <View style={styles.messageContent}>
+                    <View style={styles.messageTop}>
+                        <Text style={styles.senderName} numberOfLines={1}>{item.sender_name}</Text>
+                        <Text style={styles.timestamp}>{formatTimestamp(item.latest_timestamp)}</Text>
+                    </View>
+                    <Text style={styles.lastMessage} numberOfLines={2}>{item.latest_message}</Text>
+                    <Text style={styles.senderTypeLabel}>{peopleRoleLabel(item.sender_type)}</Text>
+                </View>
+                {(item.unread_count ?? 0) > 0 && <View style={styles.unreadIndicator} />}
+                <TouchableOpacity
+                    style={styles.deleteButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete conversation with ${item.sender_name}`}
+                    onPress={() => deleteConversation(item.sender_id, item.sender_name)}
+                    activeOpacity={0.7}
+                >
+                    <Ionicons name="trash-outline" size={20} color="#CA3838" />
+                </TouchableOpacity>
+            </View>
+        </TouchableOpacity>
     );
 
     // One clean list like student Messages: search on top, chats below.
@@ -469,7 +477,11 @@ export default function ConsultationPage() {
             {/* Header */}
             <View style={styles.header}>
                 <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-                <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultations</Text>
+                <View style={styles.headerTitleContainer}>
+                    <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultations</Text>
+                    <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
+                </View>
+                <View style={{ width: 40 }} />
             </View>
 
             {/* Search on top, one clean list below (student Messages style) */}
@@ -559,6 +571,13 @@ export default function ConsultationPage() {
                 )}
             </View>
 
+            <View style={styles.footer}>
+                <Text style={styles.footerText}>
+                    {searchText
+                        ? `${rows.length} conversation${rows.length === 1 ? '' : 's'} found`
+                        : `${groupedConversations.length} active conversation${groupedConversations.length === 1 ? '' : 's'}`}
+                </Text>
+            </View>
         </KeyboardAvoidingView>
     );
 }
@@ -578,6 +597,18 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.2,
         shadowRadius: 4,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    headerTitleContainer: {
+        flex: 1,
+        alignItems: 'center',
+    },
+    headerSubtitle: {
+        color: '#E2D5F0',
+        fontSize: 16,
+        textAlign: 'center',
     },
     backButton: {
         minWidth: 44,
@@ -637,12 +668,12 @@ const styles = StyleSheet.create({
     searchBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#FBF8FE',
         borderRadius: 25,
         paddingHorizontal: 15,
-        paddingVertical: 4,
+        paddingVertical: 10,
         borderWidth: 1,
-        borderColor: '#E2D5F0',
+        borderColor: '#E6DEF2',
     },
     searchIcon: {
         marginRight: 10,
@@ -686,15 +717,70 @@ const styles = StyleSheet.create({
     },
     messagesList: {
         flex: 1,
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 16,
     },
     messageItem: {
-        marginVertical: 8,
-        padding: 15,
-        borderRadius: 15,
-        maxWidth: '80%',
+        backgroundColor: '#FBF8FE',
+        borderBottomWidth: 1,
+        borderBottomColor: '#FBF8FE',
+        paddingHorizontal: 20,
+        paddingVertical: 15,
+    },
+    profileContainer: {
+        position: 'relative',
+        marginRight: 15,
+    },
+    messageContent: {
+        flex: 1,
+        minWidth: 0,
+    },
+    messageTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 5,
+    },
+    senderTypeIndicator: {
+        position: 'absolute',
+        bottom: -2,
+        right: -2,
+        backgroundColor: '#FBF8FE',
+        borderRadius: 10,
+        padding: 2,
+        borderWidth: 1,
+        borderColor: '#E6DEF2',
+    },
+    senderTypeIcon: {
+        fontSize: 12,
+    },
+    senderTypeLabel: {
+        fontSize: 12,
+        color: '#8A72D6',
+        fontWeight: '600',
+        marginTop: 4,
+    },
+    lastMessage: {
+        fontSize: 14,
+        color: '#5F4B8B',
+        lineHeight: 20,
+    },
+    unreadIndicator: {
+        width: 8,
+        height: 8,
+        backgroundColor: '#D86B6B',
+        borderRadius: 4,
+        marginLeft: 10,
+    },
+    footer: {
+        backgroundColor: '#FBF8FE',
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        borderTopWidth: 1,
+        borderTopColor: '#E6DEF2',
+    },
+    footerText: {
+        fontSize: 14,
+        color: '#8B7BB5',
+        textAlign: 'center',
     },
     expertMessage: {
         backgroundColor: '#F3ECFB',
@@ -708,14 +794,14 @@ const styles = StyleSheet.create({
     },
     messageHeader: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 5,
+        alignItems: 'flex-start',
     },
     senderName: {
-        fontSize: 14,
+        fontSize: 16,
         fontWeight: 'bold',
         color: '#35215E',
+        flex: 1,
+        marginRight: 8,
     },
     timestamp: {
         fontSize: 12,
@@ -1048,11 +1134,9 @@ const styles = StyleSheet.create({
     },
     deleteButton: {
         minWidth: 44,
-        backgroundColor: '#FBF8FE',
+        minHeight: 44,
         justifyContent: 'center',
         alignItems: 'center',
-        paddingHorizontal: 12,
-        borderLeftWidth: 1,
-        borderLeftColor: '#E2D5F0',
+        marginLeft: 4,
     },
 });

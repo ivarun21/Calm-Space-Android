@@ -21,6 +21,8 @@ export interface GroupedConversation {
     latest_timestamp: string;
     message_count: number;
     is_read?: boolean;
+    sender_profile_picture_index?: number | null;
+    unread_count?: number;
 }
 
 

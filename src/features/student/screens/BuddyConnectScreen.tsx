@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
+import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
@@ -225,8 +225,11 @@ export default function BuddyConnect() {
       ['community_posts', owner],
       (data) => prependOptimisticPost(data, optimistic),
     );
-    setIsPosting(true);
+    // Pehle box band (bina animation), phir keyboard aur draft saaf:
+    // band hote box ka content badle to wo hilta dikhta hai.
     setModalVisible(false);
+    Keyboard.dismiss();
+    setIsPosting(true);
     setDraftOwnerId(null);
     setPostText('');
     setSelectedMedia(null);
@@ -702,7 +705,7 @@ export default function BuddyConnect() {
       />
 
       <Modal
-        animationType="fade"
+        animationType="none"
         transparent={true}
         visible={modalVisible && Boolean(viewerId) && draftOwnerId === viewerId}
         onRequestClose={() => setModalVisible(false)}

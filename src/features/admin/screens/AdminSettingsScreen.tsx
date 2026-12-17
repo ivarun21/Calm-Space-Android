@@ -14,7 +14,8 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { ContentReports } from '@/components/admin/ContentReports';
 import { AppVersionSettingsSection } from '@/components/admin/AppVersionSettingsSection';
@@ -285,7 +286,7 @@ export default function AdminSetting() {
         style={styles.header}
       >
         <View style={styles.headerContent}>
-          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+          <View style={{ width: 44 }} />
           
           <View style={styles.headerTitleContainer}>
             <Ionicons name="settings-outline" size={28} color="white" />
@@ -492,7 +493,7 @@ export default function AdminSetting() {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 40 }} />
+        <View style={{ height: GLASS_TAB_BAR_SPACE }} />
       </ScrollView>
 
       <AuthorProfilePopup
@@ -509,6 +510,7 @@ export default function AdminSetting() {
           ? () => toggleBlock(helpSender.id, helpSenderDetails?.name || helpSender.name)
           : undefined}
       />
+      <PanelTabBar panel="admin" active="settings" />
     </View>
   );
 }

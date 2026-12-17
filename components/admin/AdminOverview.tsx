@@ -18,6 +18,8 @@ interface Props {
   onOpenSos: () => void;
   onOpenReports: () => void;
   onOpenLearning?: () => void;
+  // Send Announcement yahin Overview mein, Recent Bookings ke upar.
+  announcementSender?: React.ReactNode;
 }
 
 type Count = number | null;
@@ -38,7 +40,7 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning }: Props) {
+export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const [counts, setCounts] = useState<Record<string, Count>>({});
@@ -209,6 +211,8 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning }: Prop
           </TouchableOpacity>
         )}
       </View>
+
+      {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
 
       <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings</Text>
       <TextInput

@@ -5,6 +5,7 @@ import { countCompletedMoodSlots } from '@/lib/moodSafety';
 import { getTodayKey } from '@/hooks/useMoodTracking';
 import { MoodGrid } from '@/components/student/MoodGrid';
 import { Alert } from '@/lib/appAlert';
+import { moodRecommendation } from '@/lib/moodRecommendation';
 
 interface MoodCalendarProps {
   moodHistory: { [key: string]: string };
@@ -76,6 +77,12 @@ export const MoodCalendar = ({
   ];
 
   // Month navigation must roll the year over (Dec -> Jan is next year).
+  // Aaj ke sabse taaza mood par sujhaav, calendar ke upar.
+  const todayEntries = [...(dailyMoodEntries[getTodayKey()] ?? [])]
+    .sort((a: any, b: any) => String(a.time ?? '').localeCompare(String(b.time ?? '')));
+  const latestToday = todayEntries[todayEntries.length - 1];
+  const recommendation = moodRecommendation(latestToday?.label || latestToday?.emoji || moodHistory[getTodayKey()]);
+
   const goToPreviousMonth = () => {
     if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear(prev => prev - 1); }
     else setCurrentMonth(prev => prev - 1);
@@ -88,6 +95,16 @@ export const MoodCalendar = ({
   return (
     <View style={{ alignItems: 'center', backgroundColor: Colors.backgroundLight, borderRadius: 20, paddingVertical: 20, paddingHorizontal: 8, borderWidth: 1, borderColor: Colors.border, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
       <Text style={{ color: Colors.text, fontSize: 32, fontWeight: 'bold', marginBottom: 10, maxWidth: '100%' }} numberOfLines={1} adjustsFontSizeToFit>Mood Calendar</Text>
+
+      <View
+        accessible
+        accessibilityLabel={`${recommendation.title}. ${recommendation.thought} ${recommendation.suggestion}`}
+        style={{ width: '100%', backgroundColor: Colors.white, borderRadius: 16, borderWidth: 1, borderColor: Colors.accentLight, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 16 }}
+      >
+        <Text style={{ color: Colors.primary, fontSize: 16, fontWeight: 'bold', textAlign: 'center' }}>{recommendation.title}</Text>
+        <Text style={{ color: Colors.text, fontSize: 14, textAlign: 'center', marginTop: 6, lineHeight: 20 }}>{recommendation.thought}</Text>
+        <Text style={{ color: Colors.textSecondary, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>{recommendation.suggestion}</Text>
+      </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 15, width: '100%', justifyContent: 'center' }}>
         <TouchableOpacity

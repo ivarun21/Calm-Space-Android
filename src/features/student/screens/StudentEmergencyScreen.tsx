@@ -10,7 +10,8 @@ import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocatio
 import { callHelpline } from '@/lib/callHelpline';
 import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
 export default function Emergency() {
   const router = useRouter();
@@ -303,10 +304,7 @@ export default function Emergency() {
         {/* ... (rest of helplines) ... */}
       </ScrollView>
 
-      {/* Back Button: rendered after the ScrollView so it stays on top
-          and tappable; a sibling before it gets covered by the scroll
-          view on Android and stops receiving touches. */}
-      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/student/student-home'))} style={styles.backButton} accessibilityLabel="Go back" />
+      <PanelTabBar panel="student" active="sos" isPeer={profile?.type === 'PEER'} />
 
       <PermissionRationaleModal
         isVisible={isRationaleVisible}
@@ -330,7 +328,7 @@ const styles = StyleSheet.create({
     padding: 20,
     alignItems: 'center',
     paddingTop: 100,
-    paddingBottom: 40,
+    paddingBottom: GLASS_TAB_BAR_SPACE,
   },
   backButton: {
     position: 'absolute',

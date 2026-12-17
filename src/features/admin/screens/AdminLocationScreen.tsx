@@ -15,7 +15,8 @@ import {
   type NormalizedStudentLocation,
 } from '@/lib/adminLocationSafety';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 
@@ -207,8 +208,7 @@ export default function AdminLocation() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#EFE6FA', padding: 24 }}>
-      {/* Back Button */}
-      <BackButton onPress={() => router.back()} style={{ marginBottom: 20, marginTop: BACK_TOP_MARGIN, minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
+      <View style={{ marginTop: BACK_TOP_MARGIN }} />
 
       {/* Header */}
       <View style={{ backgroundColor: '#8A72D6', padding: 16, borderRadius: 8, marginBottom: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
@@ -230,7 +230,7 @@ export default function AdminLocation() {
       {/* Student Locations List */}
       <ScrollView
         style={{ flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} progressBackgroundColor="#FFFFFF" />
         }
@@ -353,6 +353,7 @@ export default function AdminLocation() {
           </View>
         )}
       </ScrollView>
+      <PanelTabBar panel="admin" active="sos" />
     </View>
   );
 }

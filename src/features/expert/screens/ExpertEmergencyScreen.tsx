@@ -10,7 +10,8 @@ import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocatio
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
 
 // Keep the existing offsets, but grow them on devices with a taller status bar/notch.
@@ -329,9 +330,7 @@ export default function Emergency() {
       </TouchableOpacity>
     </ScrollView>
 
-      {/* Back Button: overlay after the ScrollView so it stays on top
-          and tappable instead of scrolling away inside the content. */}
-      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/expert/support'))} style={styles.backButton} accessibilityLabel="Go back" />
+      <PanelTabBar panel="expert" active="sos" />
 
       <PermissionRationaleModal
         isVisible={isRationaleVisible}
@@ -358,7 +357,7 @@ const styles = StyleSheet.create({
     padding: 20,
     alignItems: 'center',
     paddingTop: CONTENT_TOP_PADDING,
-    paddingBottom: 40,
+    paddingBottom: GLASS_TAB_BAR_SPACE,
   },
   backButton: {
     position: 'absolute',

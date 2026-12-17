@@ -7,12 +7,16 @@ interface ExpertMoodTabProps {
   moodHistory: { [key: string]: string };
   dailyMoodEntries: { [key: string]: any[] };
   todayMoodProgress: { completed: number, total: number };
+  onUpdateEntry?: (id: string, emoji: string, note?: string) => Promise<boolean>;
+  onDeleteEntry?: (id: string) => Promise<boolean>;
 }
 
 export const ExpertMoodTab = ({
   moodHistory,
   dailyMoodEntries,
-  todayMoodProgress
+  todayMoodProgress,
+  onUpdateEntry,
+  onDeleteEntry
 }: ExpertMoodTabProps) => {
   return (
     <ScrollView
@@ -24,6 +28,8 @@ export const ExpertMoodTab = ({
         moodHistory={moodHistory}
         dailyMoodEntries={dailyMoodEntries}
         todayMoodProgress={todayMoodProgress}
+        onUpdateEntry={onUpdateEntry}
+        onDeleteEntry={onDeleteEntry}
       />
     </ScrollView>
   );

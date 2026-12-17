@@ -22,7 +22,8 @@ import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
 
 
@@ -214,7 +215,7 @@ export default function ExpertSetting() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+        <View style={{ width: 44 }} />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
         <TouchableOpacity
           style={[styles.refreshButton, (loading || isRefetching) && { opacity: 0.5 }]}
@@ -382,6 +383,7 @@ export default function ExpertSetting() {
           </View>
         </View>
       </Modal>
+      <PanelTabBar panel="expert" active="settings" />
     </LinearGradient>
   );
 }
@@ -430,7 +432,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 60,
+    paddingBottom: GLASS_TAB_BAR_SPACE,
   },
   settingContainer: {
     padding: 20,

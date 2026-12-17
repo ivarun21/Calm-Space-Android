@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Keyboard, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
@@ -48,6 +48,11 @@ export default function ExpertHome() {
   const blurTargetRef = useRef<View>(null);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>('home');
+  const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
+  // SOS/Settings ke tab bar se aane par wahi tab khule.
+  useEffect(() => {
+    if (tabParam === 'home' || tabParam === 'mood' || tabParam === 'community') setActiveTab(tabParam);
+  }, [tabParam]);
   const [moodModalVisible, setMoodModalVisible] = useState(false);
   const [sendingNotification, setSendingNotification] = useState(false);
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
@@ -113,8 +118,9 @@ export default function ExpertHome() {
     // (optimistic) and no waiting box shakes on screen while it saves.
     const draftText = postText;
     const draftMedia = selectedMedia;
-    setIsPosting(true);
     setPostModalVisible(false);
+    Keyboard.dismiss();
+    setIsPosting(true);
     setPostText('');
     setSelectedMedia(null);
     try {
@@ -307,7 +313,7 @@ export default function ExpertHome() {
         )}
 
         {activeTab === 'mood' && (
-          <ExpertMoodTab moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} />
+          <ExpertMoodTab moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
         )}
 
         {activeTab === 'community' && (
