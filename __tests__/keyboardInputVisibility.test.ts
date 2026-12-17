@@ -65,23 +65,48 @@ describe('point 2: register form (password) keyboard ke upar', () => {
 });
 
 describe('point 7: authenticator code box mein cursor', () => {
-  it('MFA gate challenge khulte hi input focus karta hai', () => {
+  it('MFA gate sign-in ke baad keyboard auto kholta hai, galat code par bhi', () => {
     const layout = read('app/_layout.tsx');
     expect(layout).toContain('mfaInputRef');
     expect(layout).toContain('autoFocus');
-    expect(layout).toContain('mfaInputRef.current?.focus()');
+    // Busy band hote hi hook dobara chalta hai: galat code ke baad
+    // bhi keyboard khula aur cursor code box mein wapas.
+    expect(layout).toContain(
+      "useAutoFocusInput(mfaInputRef, mfaStatus === 'challenge' && !mfaBusy)",
+    );
+    expect(layout).toContain('showSoftInputOnFocus');
+    expect(layout).toContain('selectTextOnFocus');
     expect(layout).toContain("textContentType=\"oneTimeCode\"");
     // Overlay bhi keyboard ke upar rehta hai
     expect(layout).toContain('paddingBottom: 24 + mfaKeyboardInset');
   });
 
+  it('auto-focus hook transition aur foreground return dono sambhalta hai', () => {
+    const hook = read('lib/useAutoFocusInput.ts');
+    expect(hook).toContain('InteractionManager.runAfterInteractions');
+    expect(hook).toContain('AUTO_FOCUS_DELAYS_MS = [0, 150, 400, 800]');
+    expect(hook).toContain("AppState.addEventListener('change'");
+    expect(hook).toContain("state === 'active'");
+  });
+
   it('settings mein enroll code aur disable flow focus karte hain', () => {
     const section = read('components/settings/MfaSettingsSection.tsx');
-    expect(section).toContain('enrollCodeRef.current?.focus()');
-    expect(section).toContain('disablePasswordRef.current?.focus()');
+    expect(section).toContain('useAutoFocusInput(enrollCodeRef, Boolean(enrollment))');
+    expect(section).toContain(
+      "disableFocusTarget === 'code' ? disableCodeRef : disablePasswordRef",
+    );
+    expect(section).toContain("onFocus={() => setDisableFocusTarget('code')}");
     // Password ke baad Next dabane par cursor code box mein
     expect(section).toContain('disableCodeRef.current?.focus()');
+    // Galat code popup band hote hi cursor code box mein wapas
+    expect(section).toContain(
+      'scheduleAutoFocus(() => enrollCodeRef.current?.focus())',
+    );
+    expect(section).toContain(
+      'scheduleAutoFocus(() => disableCodeRef.current?.focus())',
+    );
     expect(section.split('autoFocus').length - 1).toBeGreaterThanOrEqual(2);
+    expect(section.split('showSoftInputOnFocus').length - 1).toBeGreaterThanOrEqual(3);
   });
 });
 

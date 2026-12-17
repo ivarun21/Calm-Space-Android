@@ -14,6 +14,7 @@ import {
 } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { scheduleAutoFocus, useAutoFocusInput } from '@/lib/useAutoFocusInput';
 
 const inputStyle = {
   borderWidth: 1, borderColor: Colors.border, borderRadius: 16, paddingHorizontal: 16,
@@ -41,19 +42,19 @@ export function MfaSettingsSection() {
   const enrollCodeRef = useRef<TextInput | null>(null);
   const disablePasswordRef = useRef<TextInput | null>(null);
   const disableCodeRef = useRef<TextInput | null>(null);
+  // Turn-off mein aakhri focus wala box yaad rakho: authenticator
+  // app se code lekar wapas aane par cursor code box mein hi rahe,
+  // password par wapas na jaaye.
+  const [disableFocusTarget, setDisableFocusTarget] = useState<'password' | 'code'>('password');
 
-  // Setup/turn-off khulte hi cursor seedha pehle box mein, taaki
-  // keyboard khule aur typing wahin jaaye jahan dikh raha hai.
-  useEffect(() => {
-    if (!enrollment) return;
-    const timer = setTimeout(() => enrollCodeRef.current?.focus(), 350);
-    return () => clearTimeout(timer);
-  }, [enrollment]);
-  useEffect(() => {
-    if (!showDisable) return;
-    const timer = setTimeout(() => disablePasswordRef.current?.focus(), 350);
-    return () => clearTimeout(timer);
-  }, [showDisable]);
+  // Setup/turn-off khulte hi keyboard apne aap khule aur cursor
+  // seedha pehle box mein blink kare. Authenticator app se wapas
+  // aane par bhi hook dobara focus karta hai.
+  useAutoFocusInput(enrollCodeRef, Boolean(enrollment));
+  useAutoFocusInput(
+    disableFocusTarget === 'code' ? disableCodeRef : disablePasswordRef,
+    showDisable,
+  );
 
   const refresh = useCallback(async () => {
     const state = await getMfaState();
@@ -88,7 +89,15 @@ export function MfaSettingsSection() {
     setBusy(true);
     try {
       const result = await verifyMfaCode(enrollment.factorId, code);
-      if (!result.ok) { Alert.alert('Check code', result.error); return; }
+      if (!result.ok) {
+        // Galat code wala popup band hote hi keyboard + cursor code
+        // box mein wapas, taaki naya code turant dala ja sake.
+        Alert.alert('Check code', result.error, [{
+          text: 'OK',
+          onPress: () => scheduleAutoFocus(() => enrollCodeRef.current?.focus()),
+        }]);
+        return;
+      }
       void recordAudit('mfa.enroll', 'auth_factor', enrollment.factorId);
       setEnrollment(null);
       setCode('');
@@ -105,7 +114,13 @@ export function MfaSettingsSection() {
       const email = data.user?.email;
       if (!email) { Alert.alert('Authenticator', 'Please sign in again.'); return; }
       const result = await disableMfa({ email, password, factorId: verified.id, code: disableCode });
-      if (!result.ok) { Alert.alert('Authenticator', result.error); return; }
+      if (!result.ok) {
+        Alert.alert('Authenticator', result.error, [{
+          text: 'OK',
+          onPress: () => scheduleAutoFocus(() => disableCodeRef.current?.focus()),
+        }]);
+        return;
+      }
       void recordAudit('mfa.unenroll', 'auth_factor', verified.id);
       setShowDisable(false);
       setPassword('');
@@ -151,7 +166,9 @@ export function MfaSettingsSection() {
               <TextInput
                 ref={disablePasswordRef}
                 autoFocus
+                showSoftInputOnFocus
                 returnKeyType="next"
+                onFocus={() => setDisableFocusTarget('password')}
                 onSubmitEditing={() => disableCodeRef.current?.focus()}
                 cursorColor={Colors.primary}
                 style={{ ...inputStyle, letterSpacing: 0, textAlign: 'left', fontSize: 16 }}
@@ -166,6 +183,9 @@ export function MfaSettingsSection() {
               />
               <TextInput
                 ref={disableCodeRef}
+                showSoftInputOnFocus
+                selectTextOnFocus
+                onFocus={() => setDisableFocusTarget('code')}
                 cursorColor={Colors.primary}
                 textContentType="oneTimeCode"
                 autoComplete="one-time-code"
@@ -184,13 +204,13 @@ export function MfaSettingsSection() {
                 <Text style={{ color: Colors.white, fontWeight: '700' }}>{busy ? 'Please wait...' : 'Turn off authenticator'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={ghostButtonStyle} disabled={busy}
-                onPress={() => { setShowDisable(false); setPassword(''); setDisableCode(''); }}
+                onPress={() => { setShowDisable(false); setPassword(''); setDisableCode(''); setDisableFocusTarget('password'); }}
                 accessibilityRole="button" accessibilityLabel="Cancel">
                 <Text style={{ color: Colors.primary, fontWeight: '700' }}>Cancel</Text>
               </TouchableOpacity>
             </>
           ) : (
-            <TouchableOpacity style={ghostButtonStyle} disabled={busy} onPress={() => setShowDisable(true)}
+            <TouchableOpacity style={ghostButtonStyle} disabled={busy} onPress={() => { setDisableFocusTarget('password'); setShowDisable(true); }}
               accessibilityRole="button" accessibilityLabel="Turn off authenticator">
               <Text style={{ color: Colors.error, fontWeight: '700' }}>Turn off authenticator</Text>
             </TouchableOpacity>
@@ -217,6 +237,8 @@ export function MfaSettingsSection() {
           <TextInput
             ref={enrollCodeRef}
             autoFocus
+            showSoftInputOnFocus
+            selectTextOnFocus
             cursorColor={Colors.primary}
             textContentType="oneTimeCode"
             autoComplete="one-time-code"

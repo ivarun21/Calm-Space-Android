@@ -25,6 +25,7 @@ import { hideNavigationBar } from '@/lib/immersiveNavigation';
 import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -98,16 +99,12 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   const mfaInputRef = useRef<TextInput | null>(null);
   const mfaKeyboardInset = useKeyboardComposerInset();
 
-  // Challenge khulte hi cursor seedha code box mein: pehle keyboard
-  // (login password se) khula reh jaata tha lekin focus is input par
-  // nahi aata tha, isliye type karne par kuch nahi hota tha. Overlay
-  // mount hone ke baad focus karo, aur galat code par bhi cursor
-  // wapas box mein rakho.
-  useEffect(() => {
-    if (mfaStatus !== 'challenge') return;
-    const timer = setTimeout(() => mfaInputRef.current?.focus(), 350);
-    return () => clearTimeout(timer);
-  }, [mfaStatus, mfaError]);
+  // Sign-in ke baad challenge khulte hi keyboard apne aap khule aur
+  // cursor seedha code box mein blink kare. Galat code par busy band
+  // hote hi ye dobara chalega, isliye keyboard khula rahega aur
+  // cursor wapas box mein aa jayega. Authenticator app se wapas
+  // aane par bhi hook dobara focus karta hai.
+  useAutoFocusInput(mfaInputRef, mfaStatus === 'challenge' && !mfaBusy);
   const mfaClearForUserRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -318,6 +315,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           <TextInput
             ref={mfaInputRef}
             autoFocus
+            showSoftInputOnFocus
+            selectTextOnFocus
             value={mfaCode}
             onChangeText={(t) => setMfaCode(t.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad"
