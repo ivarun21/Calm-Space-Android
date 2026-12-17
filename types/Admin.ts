@@ -10,7 +10,8 @@ export interface AdminUser {
   email: string;
   course: string;
   type: string;
-  request_status: UserRequestStatus;
+  // Null when the profile row carries no real request status; never invent one.
+  request_status: UserRequestStatus | null;
   phone: number;
   dob: string;
   details: string;

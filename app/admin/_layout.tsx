@@ -1,11 +1,8 @@
 import { Stack } from 'expo-router';
-import React from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 
+// Screen paths are organized by route groups. The stack discovers them automatically.
 export default function AdminLayout() {
-  return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="admin-home" />
-      <Stack.Screen name="calm" />
-    </Stack>
-  );
+  const reducedMotion = useReducedMotion();
+  return <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />;
 }

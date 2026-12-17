@@ -36,4 +36,45 @@ describe('Security Layer Checks', () => {
       expect(result).toBe(false);
     });
   });
+
+  describe('Registration availability fallback safety', () => {
+    const fallback = (count: number | null, error: unknown = null) => {
+      (supabase.from as jest.Mock).mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          eq: jest.fn().mockResolvedValue({ count, error }),
+        }),
+      });
+      (supabase.rpc as jest.Mock).mockResolvedValue({
+        data: null, error: { message: 'RPC unavailable' },
+      });
+    };
+
+    it('does not report a username available when fallback lookup fails', async () => {
+      fallback(null, { message: 'RLS denied' });
+      expect(await checkUsernameExists('username')).toBe(true);
+    });
+
+    it('never falls back to anonymous profile reads for usernames', async () => {
+      fallback(0);
+      expect(await checkUsernameExists('username')).toBe(true);
+      expect(supabase.from).not.toHaveBeenCalled();
+    });
+
+    it('rejects malformed or overflowing registration numbers before calling RPC', async () => {
+      expect(await checkRegistrationNumberExists('12abc')).toBe(true);
+      expect(await checkRegistrationNumberExists('9007199254740993')).toBe(true);
+      expect(supabase.rpc).not.toHaveBeenCalled();
+    });
+
+    it('does not report a registration available if the fallback lookup fails', async () => {
+      fallback(null, { message: 'Permission denied' });
+      expect(await checkRegistrationNumberExists('12345')).toBe(true);
+    });
+
+    it('never falls back to anonymous profile reads for registration numbers', async () => {
+      fallback(0);
+      expect(await checkRegistrationNumberExists('12345')).toBe(true);
+      expect(supabase.from).not.toHaveBeenCalled();
+    });
+  });
 });

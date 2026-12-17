@@ -7,13 +7,10 @@ Welcome to **Calm Space**, a modern mental wellness platform designed to provide
 ## ✨ Key Features
 
 - 🧘 **Personalized Experience**: Tailored dashboards for Students, Peer Listeners, and Experts.
-- 💬 **AI-Powered Chatbot**: Get instant support and resources from our integrated mental health assistant.
+- 💬 **Support and resources**: Book support sessions and explore wellbeing resources. An AI chatbot backend is **not included** in this repository and is not started by the app scripts.
 - 📊 **Mood Tracking**: Visualize your emotional journey with interactive charts and insights.
 - 📅 **Session Management**: Easily book and manage appointments with mental health professionals.
-- 🔒 **Production-Grade Security**: 
-  - **Row Level Security (RLS)**: Strict data isolation at the database level.
-  - **Hardware Security**: Root and hook detection via `JailMonkey`.
-  - **Secure Edge Functions**: Background operations like push notifications and account deletion are handled on the server.
+- 🔒 **Security controls under verification**: Supabase Auth, SecureStore session persistence, server-side Edge Functions and optional device-security checks. Live database RLS, storage policies, account deletion and role authorization must be tested before production release.
 - 📂 **Resource Library**: Access a curated collection of wellness articles, audios, and videos.
 
 ---
@@ -35,24 +32,23 @@ Welcome to **Calm Space**, a modern mental wellness platform designed to provide
 
 - [Node.js](https://nodejs.org/) (LTS)
 - [npm](https://www.npmjs.com/)
-- [Android Studio](https://developer.android.com/studio) with Android SDK (for local APK/AAB builds)
-- JDK 17 (or the version required by the installed Android Gradle Plugin)
+- Android Studio/emulator or a physical Android device with an Expo development build (`expo-dev-client`); Expo Go does not support all required native modules.
 
 ### Installation
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/ivarun21/Calm-Space-Android.git
+   git clone --branch refactor/project-structure https://github.com/ivarun21/Calm-Space-Android.git
    cd Calm-Space-Android
    ```
 
 2. **Install dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 
 3. **Configure Environment Variables**:
-   Create a `.env` file in the root directory:
+   Copy `.env.example` to a local `.env` file and fill in your environment's public Supabase URL and anon/publishable key. Never put a service-role or secret key in `EXPO_PUBLIC_*` variables:
    ```env
    EXPO_PUBLIC_SUPABASE_URL=YOUR_SUPABASE_URL
    EXPO_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
@@ -62,44 +58,57 @@ Welcome to **Calm Space**, a modern mental wellness platform designed to provide
 
 ## 🔐 Database & Security Setup (CRITICAL)
 
-To ensure the application is production-ready, you **must** apply the security migrations provided in the `supabase/migrations/` directory.
+**Do not run a schema export or the SQL files against production as an initial setup script.** This repository contains legacy migrations but does not have a verified reproducible clean-install baseline or evidence of live RLS policies. First compare the actual Supabase database, migrations, table permissions, storage policies and function versions in a staging project, take a restorable backup, then deploy reviewed changes.
 
-### 1. Apply Migrations
-Run the following files in your Supabase SQL Editor in this specific order:
-1. `20260812_production_security_hardening.sql`: Enables RLS and secures core tables.
-2. `20260812_community_privacy_fix.sql`: Migrates community features to UUIDs for better privacy.
-3. `20260812_storage_security.sql`: Secures storage buckets and enforces file ownership.
-
-### 2. Edge Functions
-The app uses Supabase Edge Functions for secure operations. You must deploy these using the Supabase CLI:
-```bash
-supabase functions deploy send-push
-supabase functions deploy delete-user-auth
-```
+The app uses these Edge Functions: `book-session`, `send-push`, and `delete-user-auth`. Deploy each to the correct Supabase project only after validating its database dependencies, authorization and environment secrets. Service-role keys belong only in the server environment, never in Expo source or `.env` variables exposed with `EXPO_PUBLIC_`.
 
 ---
 
-## 🏃 Running and Building the Android App (Local Only)
+## 🏃 Running the App
 
-This repository uses **Expo SDK 55 + React Native** for app development. **Android Studio / Gradle** is used for Android APK and AAB builds. No EAS Build account or `eas build` command is required.
-
-### Run on an Android emulator or USB-connected device
-
+### Mobile App (Expo)
+To start the Expo development server:
 ```bash
-npm install
-npm run android
+npx expo start --dev-client
 ```
 
-`npm run android` runs `expo run:android`; it also generates the local `android/` project if it does not exist. To start only the Expo development server, use `npm run start:expo`.
+### Android Studio builds (no EAS login or cloud build required)
 
-### Build in Android Studio
+Expo SDK and Expo Router remain installed because this React Native app uses
+their navigation, native modules and Android project generation. **EAS Build,
+EAS Submit and over-the-air Expo Updates are not used.** App changes ship in
+your next APK/AAB.
 
-1. Run `npm run android` once if `android/` does not exist.
-2. Open the generated `android/` folder in Android Studio and let Gradle sync.
-3. For a debug APK, use **Build > Build Bundle(s) / APK(s) > Build APK(s)**. The output is normally `android/app/build/outputs/apk/debug/app-debug.apk`.
-4. For a distributable release, use **Build > Generate Signed Bundle / APK**, configure your own release keystore, and choose APK or Android App Bundle (AAB).
+1. If the local `android/` folder does not exist, generate it from the
+   project root with `npm run android:prebuild`. Do **not** run
+   `expo prebuild --clean` on an existing modified Android Studio project:
+   that can delete manual native changes.
+2. Open the **android/** folder in Android Studio, sync Gradle and select the
+   appropriate Android build variant.
+3. For Google Play, configure your **existing Play upload signing key** in
+   the native release configuration. Keep keystore files and passwords
+   outside Git. The default generated debug signing key is **not** suitable
+   for a Play Store upload.
+4. In Android Studio, use **Build > Generate Signed Bundle / APK** and choose
+   **Android App Bundle** for Play, or **APK** for local distribution.
+5. Optional local Gradle tasks from the project root (release signing must
+   already be configured in `android/`):
+   ```bash
+   npm run build:android
+   npm run build:apk
+   ```
+   These use your local Gradle wrapper, not EAS. Preflight:
+   `npm run check:android`.
 
-The generated `android/` directory, signing credentials, and local environment variables are excluded from Git. Keep your release keystore backed up securely. Expo OTA updates are disabled in `app.json`; changes are shipped through a new Android build. Expo push notifications still depend on a valid Expo project ID and push credentials, but **not** on EAS Build.
+On a machine where `android/` already exists, review and carefully sync
+app-config changes into native files before the next release; regenerating
+native code may overwrite custom Android Studio edits.
+
+**Push notifications:** This app still uses the **Expo Push Service**, which
+needs an Expo Push project ID (`expo.extra.expoPushProjectId`). That public
+identifier is retained from the existing configuration and its ownership must
+be validated before relying on production push delivery. It is unrelated to
+EAS building/signing. No Expo account login is needed to compile locally.
 
 ---
 
@@ -120,7 +129,7 @@ The generated `android/` directory, signing credentials, and local environment v
 
 The app includes unit and security tests. To run them:
 ```bash
-npm run test
+npm test -- --runInBand
 ```
 
 ---

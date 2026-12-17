@@ -1,13 +1,16 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CommunityPost } from '@/types/Community';
+import { FIELD_LIMITS, validateCommunityPost } from '@/lib/validation';
+import { Alert } from '@/lib/appAlert';
+import { CommunityMediaPreview } from '@/components/community/CommunityMediaPreview';
+import type { CommunityMediaSelection } from '@/lib/communityMedia';
 
 interface PostModalProps {
   visible: boolean;
   isEdit?: boolean;
   postText: string;
-  selectedMedia: { uri: string; type: 'image' | 'video' } | null;
+  selectedMedia: CommunityMediaSelection | null;
   isPosting: boolean;
   onClose: () => void;
   onPostTextChange: (text: string) => void;
@@ -28,15 +31,33 @@ export const PostModal: React.FC<PostModalProps> = ({
   onRemoveMedia,
   onSubmit
 }) => {
+  const handleSubmit = () => {
+    if (isPosting) return;
+    const checked = validateCommunityPost(postText);
+    if (!checked.ok) {
+      Alert.alert('Invalid post', checked.error);
+      return;
+    }
+    if (!checked.value && !selectedMedia) {
+      Alert.alert('Invalid post', 'Add text or media to your post.');
+      return;
+    }
+    onSubmit();
+  };
+
   return (
     <Modal
-      animationType="slide"
+      animationType="none"
       transparent={true}
       visible={visible}
-      onRequestClose={onClose}
+      onRequestClose={() => { if (!isPosting) onClose(); }}
     >
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View style={styles.container}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Text style={styles.title}>
             {isEdit ? 'Edit Post' : 'Create New Post'}
           </Text>
@@ -44,36 +65,36 @@ export const PostModal: React.FC<PostModalProps> = ({
           <TextInput
             style={styles.input}
             placeholder="Share your thoughts..."
-            placeholderTextColor="#666"
+            placeholderTextColor="#8B7BB5"
             multiline
             value={postText}
             onChangeText={onPostTextChange}
+            maxLength={FIELD_LIMITS.communityPost}
+            accessibilityLabel={isEdit ? 'Edit post text' : 'Post text'}
           />
 
           {selectedMedia && (
-            <View style={styles.mediaPreview}>
-              <Text style={styles.mediaLabel}>
-                Selected {selectedMedia.type}:
-              </Text>
-              <Text style={styles.mediaName}>
-                {selectedMedia.uri.split('/').pop()}
-              </Text>
-              <TouchableOpacity
-                style={styles.removeMediaBtn}
-                onPress={onRemoveMedia}
-              >
-                <Ionicons name="close" size={20} color="#e74c3c" />
-              </TouchableOpacity>
-            </View>
+            <CommunityMediaPreview
+              media={selectedMedia}
+              onRemove={onRemoveMedia}
+              disabled={isPosting}
+            />
           )}
 
           <TouchableOpacity
             style={styles.pickMediaBtn}
             onPress={onPickMedia}
+            disabled={isPosting}
+            accessibilityRole="button"
+            accessibilityLabel={isEdit ? 'Change image or video' : 'Select image or video'}
+            accessibilityState={{ disabled: isPosting }}
           >
-            <Ionicons name="images" size={24} color="#FFB347" />
+            <Ionicons name="images" size={24} color="#7452C2" />
             <Text style={styles.pickMediaText}>
-              {isEdit ? 'Change Image/Video' : 'Select Image/Video'}
+              {isEdit ? 'Change Photo/Video' : 'Add Photo/Video'}
+            </Text>
+            <Text style={styles.pickMediaHint}>
+              Photo up to 10 MB • Video up to 50 MB, 3 minutes
             </Text>
           </TouchableOpacity>
 
@@ -81,22 +102,30 @@ export const PostModal: React.FC<PostModalProps> = ({
             <TouchableOpacity
               style={styles.cancelBtn}
               onPress={onClose}
+              disabled={isPosting}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              accessibilityState={{ disabled: isPosting }}
             >
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.submitBtn, isPosting && styles.disabledBtn]}
-              onPress={onSubmit}
+              onPress={handleSubmit}
               disabled={isPosting}
+              accessibilityRole="button"
+              accessibilityLabel={isEdit ? 'Update post' : 'Publish post'}
+              accessibilityState={{ disabled: isPosting, busy: isPosting }}
             >
               <Text style={styles.submitBtnText}>
                 {isPosting ? (isEdit ? 'Updating...' : 'Posting...') : (isEdit ? 'Update' : 'Post')}
               </Text>
             </TouchableOpacity>
           </View>
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -106,64 +135,56 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(53,33,94,0.45)',
+    paddingVertical: 16,
   },
   container: {
-    backgroundColor: '#222',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 20,
     width: '90%',
-    maxHeight: '80%',
+    maxWidth: 560,
+    maxHeight: '90%',
   },
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#FFB347',
-    marginBottom: 20,
+    color: '#35215E',
+    marginBottom: 16,
     textAlign: 'center',
   },
   input: {
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: '#E2D5F0',
     borderRadius: 10,
     padding: 15,
     fontSize: 16,
-    color: 'white',
+    color: '#35215E',
     minHeight: 100,
+    maxHeight: 220,
     textAlignVertical: 'top',
-    marginBottom: 20,
-    backgroundColor: '#111',
-  },
-  mediaPreview: {
-    marginBottom: 20,
-    padding: 10,
-    backgroundColor: '#111',
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  mediaLabel: {
-    color: 'white',
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  mediaName: {
-    color: '#888',
-    fontSize: 12,
-  },
-  removeMediaBtn: {
-    marginTop: 10,
-    padding: 5,
+    marginBottom: 16,
+    backgroundColor: '#FBF8FE',
   },
   pickMediaBtn: {
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 64,
     padding: 15,
-    backgroundColor: '#111',
+    backgroundColor: '#F7F2FC',
     borderRadius: 15,
     marginBottom: 20,
   },
   pickMediaText: {
-    color: 'white',
+    color: '#7452C2',
+    fontWeight: '600',
     marginTop: 5,
+  },
+  pickMediaHint: {
+    color: '#5F4B8B',
+    fontSize: 12,
+    marginTop: 3,
+    textAlign: 'center',
   },
   actions: {
     flexDirection: 'row',
@@ -171,27 +192,31 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    backgroundColor: '#444',
+    minHeight: 48,
+    justifyContent: 'center',
+    backgroundColor: '#F7F2FC',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
   },
   cancelBtnText: {
-    color: 'white',
+    color: '#35215E',
     fontWeight: 'bold',
   },
   submitBtn: {
     flex: 1,
-    backgroundColor: '#FFB347',
+    minHeight: 48,
+    justifyContent: 'center',
+    backgroundColor: '#7452C2',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
   },
   disabledBtn: {
-    backgroundColor: '#666',
+    backgroundColor: '#E2D5F0',
   },
   submitBtnText: {
-    color: '#222',
+    color: '#FFFFFF',
     fontWeight: 'bold',
   },
 });

@@ -5,6 +5,7 @@
 
 import { logger } from './logger';
 import { sendPushNotificationToUsers } from './notificationService';
+import type { PushRequestStatus } from './pushRequestSafety';
 
 interface PushNotificationData {
   receiverId: string;
@@ -21,11 +22,13 @@ export async function sendPushNotificationToUser({
   title,
   body,
   data = {},
-}: PushNotificationData): Promise<void> {
+}: PushNotificationData): Promise<PushRequestStatus> {
   try {
-    await sendPushNotificationToUsers([receiverId], title, body, data);
-  } catch (error) {
-    logger.error('Background notification failed', error);
+    return await sendPushNotificationToUsers([receiverId], title, body, data);
+  } catch {
+    // Never leak private message metadata to device logs.
+    logger.warn('Background push request unavailable');
+    return 'rejected';
   }
 }
 
@@ -34,18 +37,19 @@ export async function sendPushNotificationToUser({
  */
 export async function notifyNewMessage(
   receiverId: string,
-  senderName: string,
-  messageText: string,
-  senderId: string
+  senderId: string,
+  messageId: string
 ) {
+  // Do not send sensitive message text or sender names in lock-screen previews.
+  // The Edge Function authorizes this request against the saved message.
   return sendPushNotificationToUser({
     receiverId,
-    title: senderName || 'New Message',
-    body: messageText.substring(0, 100),
+    title: 'New message',
+    body: 'You have a new message',
     data: {
       type: 'message',
-      senderId: senderId,
-      timestamp: new Date().toISOString(),
+      senderId,
+      messageId,
     },
   });
 }

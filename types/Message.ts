@@ -9,6 +9,8 @@ export interface ChatMessage {
     message: string;
     created_at: string;
     is_read?: boolean;
+    /** Quote-reply: asal message ki id, saada message par null. */
+    reply_to?: string | null;
 }
 
 export interface GroupedConversation {
@@ -19,6 +21,8 @@ export interface GroupedConversation {
     latest_timestamp: string;
     message_count: number;
     is_read?: boolean;
+    sender_profile_picture_index?: number | null;
+    unread_count?: number;
 }
 
 
@@ -30,7 +34,7 @@ export interface Conversation {
   lastMessage: string;
   timestamp: string;
   unreadCount: number;
-  profilePic: number;
+  profilePic: number | null;
   isOnline: boolean;
 }
 
@@ -39,9 +43,11 @@ export interface ReceivedMessage {
   sender_id: string; // uuid
   receiver_id: string; // uuid
   sender_name: string;
-  sender_type: 'STUDENT' | 'EXPERT' | 'PEER' | 'ADMIN';
+  sender_type: 'student' | 'expert' | 'peer' | 'admin';
   message: string;
   created_at: string;
   is_read: boolean;
-  profilePic?: number;
+  profilePic?: number | null;
+  /** Actual sender when sender_id holds the conversation partner. */
+  originalSenderId?: string;
 }

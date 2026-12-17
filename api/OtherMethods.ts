@@ -1,26 +1,29 @@
 import { logger } from "@/lib/logger";
-import { supabase } from "@/lib/supabase";
+import { signOutCurrentSession } from "@/lib/sessionLogout";
 import { router } from "expo-router";
 import Toast from "react-native-toast-message";
 
 export const handleLogout = async () => {
-  const { error } = await supabase.auth.signOut();
-  if (error) {
-    logger.error("Logout failed", error);
-    Toast.show({
-      type: 'error',
-      text1: 'Could not log out',
-      position: 'bottom',
-      visibilityTime: 2000
-    });
-  } else {
+  try {
+    const status = await signOutCurrentSession();
     logger.info("User logged out");
     router.replace("/");
     Toast.show({
-      type: 'success',
+      type: status.pushTokenRemoved && status.localNotificationsCleared ? 'success' : 'info',
       text1: 'Log out successful',
+      text2: status.pushTokenRemoved && status.localNotificationsCleared
+        ? undefined : 'Notification cleanup could not be fully confirmed.',
       position: 'bottom',
-      visibilityTime: 1500
+      visibilityTime: 2500,
+    });
+  } catch {
+    // Do not navigate to login if the authenticated session is still active.
+    logger.warn('Logout failed');
+    Toast.show({
+      type: 'error',
+      text1: 'Could not log out. Please try again.',
+      position: 'bottom',
+      visibilityTime: 2000
     });
   }
 };

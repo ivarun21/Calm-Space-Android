@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { mergePages, nextPageParam, pageRange } from "@/lib/pagination";
 import { supabase } from "@/lib/supabase";
 import { LearningResource } from "@/types/LearningResource";
 import { Alert, Linking } from "react-native";
 import { logger } from "@/lib/logger";
+import { isSafeExternalUrl, openExternalUrl } from "@/lib/externalLinkSafety";
+import { mapLibraryResources } from "@/lib/learningResources";
 
 
 interface PreviewHandlers {
@@ -11,13 +14,20 @@ interface PreviewHandlers {
 }
 
 
-export const useLibraryResources = () => {
-  return useQuery<LearningResource[]>({
-    queryKey: ["libraryResources"],
-    queryFn: async () => {
+export const useLibraryResources = (userId?: string | null) => {
+  const query = useInfiniteQuery({
+    // User-scoped so one account's cached list is never served to the
+    // next account on the same device.
+    queryKey: ["libraryResources", userId ?? "anonymous"],
+    enabled: !!userId,
+    initialPageParam: 0,
+    getNextPageParam: (lastPage: LearningResource[], allPages: LearningResource[][]) => nextPageParam(lastPage.length, allPages.length),
+    queryFn: async ({ pageParam }: { pageParam: number }) => {
+      const [from, to] = pageRange(pageParam);
       const { data: libraryData, error } = await supabase
         .from("library")
-        .select("*");
+        .select("*")
+        .range(from, to);
 
       if (error) {
         if (error.code === "42P01") {
@@ -27,20 +37,15 @@ export const useLibraryResources = () => {
         throw new Error(`Failed to load library resources: ${error.message}`);
       }
 
-      const mappedResources: LearningResource[] = (libraryData || []).map(item => ({
-        id: item.id || String(Math.random()),
-        resource_title: item.resource_title || item.title || item.name || "Untitled Resource",
-        description: item.description || "No description available",
-        file_url: item.file_url || item.url || "",
-        file_type: item.file_type || item.type || "unknown",
-        category: item.category || "REMEMBER BETTER",
-      }));
+      // Stable ids + deterministic order (see lib/learningResources).
+      const mappedResources = mapLibraryResources(libraryData);
 
       logger.debug(`Loaded ${mappedResources.length} resources from library`);
       return mappedResources;
     },
     staleTime: 1000 * 60 * 5,
   });
+  return { ...query, data: mergePages(query.data?.pages ?? []) };
 };
 
 export const downloadResource = async (
@@ -66,9 +71,9 @@ export const downloadResource = async (
                 fileUrl = data.publicUrl;
               }
 
-              const supported = await Linking.canOpenURL(fileUrl);
+              const supported = isSafeExternalUrl(fileUrl) && await Linking.canOpenURL(fileUrl);
               if (supported) {
-                await Linking.openURL(fileUrl);
+                await openExternalUrl(fileUrl);
               } else {
                 Alert.alert("Error", "Unable to open this file type.");
               }
@@ -104,17 +109,17 @@ export const previewResource = async (
     }
 
     if (resource.file_type === "application/pdf") {
-      await Linking.openURL(fileUrl);
+      await openExternalUrl(fileUrl);
     }
     else if (resource.file_type.startsWith("image/")) {
       setSelectedResource({ ...resource, file_url: fileUrl });
       setShowPreviewModal(true);
     }
     else if (resource.file_type.startsWith("video/")) {
-      await Linking.openURL(fileUrl);
+      await openExternalUrl(fileUrl);
     }
     else {
-      await Linking.openURL(fileUrl);
+      await openExternalUrl(fileUrl);
     }
   } catch (error) {
     logger.error("Resource preview failed", error);

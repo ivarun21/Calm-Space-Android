@@ -1,10 +1,8 @@
 import { Stack } from 'expo-router';
+import { useReducedMotion } from 'react-native-reanimated';
 
+// Screen paths are organized by route groups. The stack discovers them automatically.
 export default function ExpertLayout() {
-  return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="expert-home" />
-      <Stack.Screen name="expert-client" />
-    </Stack>
-  );
+  const reducedMotion = useReducedMotion();
+  return <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }} />;
 }

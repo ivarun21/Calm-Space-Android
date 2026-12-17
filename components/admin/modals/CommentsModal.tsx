@@ -1,8 +1,12 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, StyleSheet } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PostComment, CommunityPost } from '@/types/Community';
 import { formatRelativeTime } from '@/lib/utils';
+import { FIELD_LIMITS, validateCommunityComment } from '@/lib/validation';
+import { Alert } from '@/lib/appAlert';
+import { profilePics } from '@/constants/ProfilePhotos';
 
 interface CommentsModalProps {
   visible: boolean;
@@ -13,6 +17,11 @@ interface CommentsModalProps {
   onNewCommentChange: (text: string) => void;
   onAddComment: () => void;
   onDeleteComment: (id: string) => void;
+  /** When set, the delete action shows only on this user's comments.
+   * Omitted for admin moderation, where every comment can be removed. */
+  currentUserId?: string | null;
+  /** Expert view: hide commenter name/role, show only photo and date/time. */
+  anonymous?: boolean;
 }
 
 export const CommentsModal: React.FC<CommentsModalProps> = ({
@@ -23,9 +32,33 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
   onClose,
   onNewCommentChange,
   onAddComment,
-  onDeleteComment
+  onDeleteComment,
+  currentUserId,
+  anonymous = false
 }) => {
+  const insets = useSafeAreaInsets();
+  // A fast double-tap must not post/delete the same comment twice.
+  const sendingRef = useRef(false);
+  const deletingRef = useRef<Set<string>>(new Set());
   if (!post) return null;
+
+  const handleAddComment = () => {
+    if (sendingRef.current) return;
+    const checked = validateCommunityComment(newComment);
+    if (!checked.ok) {
+      Alert.alert('Invalid comment', checked.error);
+      return;
+    }
+    sendingRef.current = true;
+    onAddComment();
+    setTimeout(() => { sendingRef.current = false; }, 1000);
+  };
+  const handleDeleteComment = (id: string) => {
+    if (deletingRef.current.has(id)) return;
+    deletingRef.current.add(id);
+    onDeleteComment(id);
+    setTimeout(() => deletingRef.current.delete(id), 1500);
+  };
 
   return (
     <Modal
@@ -34,33 +67,56 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
       visible={visible}
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
-        <View style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={[styles.container, { paddingBottom: 20 + insets.bottom }]}>
           <View style={styles.header}>
-            <Text style={styles.title}>Comments</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={28} color="#FFB347" />
+            <Text style={styles.title} numberOfLines={1}>Comments</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close comments"
+            >
+              <Ionicons name="close" size={28} color="#7452C2" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.scroll}>
+          <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
             {comments.length === 0 ? (
               <Text style={styles.emptyText}>No comments yet</Text>
             ) : (
               comments.map((comment) => (
                 <View key={comment.id} style={styles.commentItem}>
                   <View style={styles.commentHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.commentUser}>{comment.username}</Text>
-                      <Text style={styles.commentLabel}>{comment.userLabel}</Text>
-                      <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
+                    {anonymous && (
+                      <Image source={profilePics[comment.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.commentAvatar} accessible={false} />
+                    )}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      {anonymous ? (
+                        <Text style={styles.commentTime}>
+                          {new Date(comment.created_at).toLocaleDateString()} • {new Date(comment.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                        </Text>
+                      ) : (
+                        <>
+                          <Text style={styles.commentUser} numberOfLines={1}>{comment.author_username}</Text>
+                          <Text style={styles.commentLabel}>{comment.author_type}</Text>
+                          <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
+                        </>
+                      )}
                     </View>
+                    {(currentUserId === undefined || comment.author_id === currentUserId) && (
                     <TouchableOpacity
-                      onPress={() => onDeleteComment(comment.id)}
+                      onPress={() => handleDeleteComment(comment.id)}
                       style={styles.trashBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={anonymous ? 'Delete comment' : `Delete comment by ${comment.author_username}`}
                     >
-                      <Ionicons name="trash" size={16} color="#e74c3c" />
+                      <Ionicons name="trash" size={16} color="#C94F6D" />
                     </TouchableOpacity>
+                    )}
                   </View>
                   <Text style={styles.commentContent}>{comment.content}</Text>
                 </View>
@@ -72,24 +128,29 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
             <TextInput
               style={styles.input}
               placeholder="Add a comment..."
-              placeholderTextColor="#666"
+              placeholderTextColor="#8B7BB5"
               value={newComment}
               onChangeText={onNewCommentChange}
+              maxLength={FIELD_LIMITS.communityComment}
               multiline
+              accessibilityLabel="Add a comment"
             />
             <TouchableOpacity
-              onPress={onAddComment}
+              onPress={handleAddComment}
               disabled={!newComment.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Send comment"
+              accessibilityState={{ disabled: !newComment.trim() }}
               style={[
                 styles.sendBtn,
                 !newComment.trim() && styles.disabledSendBtn
               ]}
             >
-              <Ionicons name="send" size={20} color="#222" />
+              <Ionicons name="send" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -98,14 +159,23 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(53,33,94,0.45)',
   },
   container: {
-    backgroundColor: '#222',
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
-    maxHeight: '80%',
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    maxHeight: '85%',
+  },
+  iconBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   header: {
     flexDirection: 'row',
@@ -116,19 +186,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#FFB347',
+    color: '#35215E',
   },
   scroll: {
-    maxHeight: 400,
+    flexShrink: 1,
     marginBottom: 15,
   },
   emptyText: {
-    color: '#888',
+    color: '#5F4B8B',
     textAlign: 'center',
     paddingVertical: 20,
   },
   commentItem: {
-    backgroundColor: '#111',
+    backgroundColor: '#F7F2FC',
     padding: 12,
     borderRadius: 10,
     marginBottom: 10,
@@ -138,50 +208,65 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
+  commentAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10 },
   commentUser: {
-    color: 'white',
+    color: '#35215E',
     fontWeight: 'bold',
     fontSize: 14,
   },
   commentLabel: {
-    color: '#FFB347',
+    color: '#7452C2',
     fontSize: 11,
     fontWeight: '600',
   },
   commentTime: {
-    color: '#888',
+    color: '#8B7BB5',
     fontSize: 11,
   },
   trashBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 5,
   },
   commentContent: {
-    color: 'white',
+    color: '#35215E',
     marginTop: 8,
     lineHeight: 20,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111',
-    borderRadius: 10,
+    backgroundColor: '#FBF8FE',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2D5F0',
     padding: 8,
   },
   input: {
     flex: 1,
-    color: 'white',
+    minWidth: 0,
+    minHeight: 44,
+    maxHeight: 120,
+    textAlignVertical: 'center',
+    color: '#35215E',
     padding: 10,
     fontSize: 14,
   },
   sendBtn: {
-    backgroundColor: '#FFB347',
+    backgroundColor: '#7452C2',
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderRadius: 8,
     marginLeft: 8,
   },
   disabledSendBtn: {
-    backgroundColor: '#444',
+    backgroundColor: '#E2D5F0',
   },
   trashIcon: {
     padding: 5,

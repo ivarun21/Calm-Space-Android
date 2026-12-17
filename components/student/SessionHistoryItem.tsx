@@ -5,9 +5,10 @@ import { Colors } from '@/constants/Colors';
 interface SessionHistoryItemProps {
   session: any;
   onDelete: (id: string) => void;
+  deleting?: boolean;
 }
 
-export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session, onDelete }) => {
+export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session, onDelete, deleting }) => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'approved': return Colors.success;
@@ -16,25 +17,34 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
     }
   };
 
+  const parsedDate = session.session_date ? new Date(session.session_date) : null;
+  const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
+    ? parsedDate.toLocaleDateString()
+    : 'Unknown date';
+
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.expertName}>{session.expert_name || 'Unknown Expert'}</Text>
-          <Text style={styles.type}>
+        <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+          <Text style={styles.expertName} numberOfLines={2}>{session.expert_name || 'Unknown Expert'}</Text>
+          <Text style={styles.type} numberOfLines={2}>
             {session.session_type === 'peer_listener' ? '👥 Peer Listener Session' : '🩺 Expert Consultation'}
           </Text>
-          <Text style={styles.detail}>Date: {new Date(session.session_date).toLocaleDateString()}</Text>
-          <Text style={styles.detail}>Time: {session.session_time}</Text>
+          <Text style={styles.detail}>Date: {dateLabel}</Text>
+          <Text style={styles.detail} numberOfLines={2}>Time: {session.session_time || 'Unknown time'}</Text>
           <Text style={[styles.status, { color: getStatusColor(session.status) }]}>
-            Status: {session.status?.toUpperCase()}
+            Status: {String(session.status || 'unknown').toUpperCase()}
           </Text>
         </View>
         <TouchableOpacity
-          style={styles.deleteBtn}
+          style={[styles.deleteBtn, deleting && styles.deleteBtnDisabled]}
           onPress={() => onDelete(session.id)}
+          disabled={deleting}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete session with ${session.expert_name || 'unknown expert'} on ${dateLabel}`}
+          accessibilityState={{ disabled: Boolean(deleting), busy: Boolean(deleting) }}
         >
-          <Text style={styles.deleteText}>Delete</Text>
+          <Text style={styles.deleteText}>{deleting ? 'Deleting...' : 'Delete'}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -78,9 +88,15 @@ const styles = StyleSheet.create({
   deleteBtn: {
     backgroundColor: Colors.error,
     borderRadius: 20,
+    minHeight: 44,
+    minWidth: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
+  deleteBtnDisabled: { opacity: 0.55 },
   deleteText: {
     color: Colors.white,
     fontSize: 12,
