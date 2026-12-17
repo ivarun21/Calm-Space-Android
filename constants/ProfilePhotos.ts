@@ -12,4 +12,9 @@ export const profilePics = [
   require('@/assets/images/profile/pic11.png'),
   require('@/assets/images/profile/pic12.png'),
   require('@/assets/images/profile/pic13.png'),
+  require('@/assets/images/profile/pic14.png'),
+  require('@/assets/images/profile/pic15.png'),
+  require('@/assets/images/profile/pic16.png'),
+  require('@/assets/images/profile/pic17.png'),
+  require('@/assets/images/profile/pic18.png'),
 ];

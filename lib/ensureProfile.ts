@@ -7,6 +7,7 @@
 
 import { supabase } from '@/lib/supabase';
 import { normalizeRole, type Role } from '@/lib/rbac';
+import { randomProfilePictureIndex } from '@/lib/profilePhotoStorage';
 
 export type ProfileSeed = {
   id: string;
@@ -89,7 +90,7 @@ export async function ensureOwnProfile(user: {
   // row) fall back to the minimal row so login is never blocked.
   const full = await supabase
     .from('profiles')
-    .upsert(seed, { onConflict: 'id' })
+    .upsert({ ...seed, profile_picture_index: randomProfilePictureIndex() }, { onConflict: 'id' })
     .select('type')
     .maybeSingle();
   if (!full.error && full.data) return normalizeRole(full.data.type) ?? seed.type;
@@ -97,7 +98,7 @@ export async function ensureOwnProfile(user: {
   const minimal = await supabase
     .from('profiles')
     .upsert(
-      { id: seed.id, email: seed.email, name: seed.name, username: `u_${seed.id.slice(0, 12)}`, type: seed.type },
+      { id: seed.id, email: seed.email, name: seed.name, username: `u_${seed.id.slice(0, 12)}`, type: seed.type, profile_picture_index: randomProfilePictureIndex() },
       { onConflict: 'id' },
     )
     .select('type')
