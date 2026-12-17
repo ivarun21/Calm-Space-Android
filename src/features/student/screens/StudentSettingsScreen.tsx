@@ -3,8 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
+import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
@@ -14,6 +15,7 @@ import { AccountSettingsSection } from '@/components/settings/AccountSettingsSec
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
+import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
 import { exportMyData } from '@/lib/dataExport';
 import { logger } from '@/lib/logger';
 import { friendlyErrorMessage } from '@/lib/userError';
@@ -29,21 +31,6 @@ import { facultyLabel } from '@/constants/courses';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
-const profilePics = [
-  require('@/assets/images/profile/pic1.png'),
-  require('@/assets/images/profile/pic2.png'),
-  require('@/assets/images/profile/pic3.png'),
-  require('@/assets/images/profile/pic4.png'),
-  require('@/assets/images/profile/pic5.png'),
-  require('@/assets/images/profile/pic6.png'),
-  require('@/assets/images/profile/pic7.png'),
-  require('@/assets/images/profile/pic8.png'),
-  require('@/assets/images/profile/pic9.png'),
-  require('@/assets/images/profile/pic10.png'),
-  require('@/assets/images/profile/pic11.png'),
-  require('@/assets/images/profile/pic12.png'),
-  require('@/assets/images/profile/pic13.png'),
-];
 
 export default function StudentSetting() {
   const [selectedProfilePic, setSelectedProfilePic] = useState(0);
@@ -376,38 +363,12 @@ export default function StudentSetting() {
         onExport={async () => { if (currentUserId) await exportMyData(currentUserId, safeProfile); }}
         onConfirmed={() => { void performDeleteAccount(); }}
       />
-      {/* Profile Picture Selection Modal */}
-      <Modal visible={choosePicModal} transparent animationType="fade" onRequestClose={() => setChoosePicModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.choosePicModalContent}>
-            <Text style={styles.modalTitle}>Choose Profile Photo</Text>
-            <ScrollView style={styles.picGridScroll} contentContainerStyle={styles.picGridContainer} showsVerticalScrollIndicator={false}>
-              {Array.from({ length: Math.ceil(profilePics.length / 4) }).map((_, rowIdx) => (
-                <View key={rowIdx} style={styles.picGridRow}>
-                  {profilePics.slice(rowIdx * 4, rowIdx * 4 + 4).map((pic, idx) => (
-                    <Pressable
-                      key={rowIdx * 4 + idx}
-                      style={styles.picPressable}
-                      onPress={() => handleSelectProfilePic(rowIdx * 4 + idx)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Profile photo ${rowIdx * 4 + idx + 1}`}
-                      accessibilityState={{ selected: visibleProfilePhoto === rowIdx * 4 + idx }}
-                    >
-                      <Image source={pic} style={[
-                        styles.picOption,
-                        visibleProfilePhoto === rowIdx * 4 + idx && styles.selectedPicOption
-                      ]} />
-                    </Pressable>
-                  ))}
-                </View>
-              ))}
-            </ScrollView>
-            <TouchableOpacity onPress={() => setChoosePicModal(false)} style={styles.closePicModalBtn}>
-              <Text style={styles.closePicModalText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <ProfilePhotoChooser
+        visible={choosePicModal}
+        selectedIndex={visibleProfilePhoto}
+        onSelect={(index) => { void handleSelectProfilePic(index); }}
+        onClose={() => setChoosePicModal(false)}
+      />
       <PanelTabBar panel="student" active="settings" isPeer={profile?.type === 'PEER'} />
     </LinearGradient>
   );
@@ -645,108 +606,6 @@ const styles = StyleSheet.create({
     color: Colors.error,
     fontSize: 16,
     fontWeight: '700',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: Colors.primaryOverlay,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  choosePicModalContent: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    width: '92%',
-    maxWidth: 340,
-    maxHeight: '80%',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: Colors.shadow,
-    shadowOffset: {
-      width: 0,
-      height: 0,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 10,
-  },
-  modalTitle: {
-    color: Colors.primary,
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.1)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-  picGridScroll: {
-    width: '100%',
-    flexShrink: 1,
-  },
-  picGridContainer: {
-    width: '100%',
-    alignItems: 'center',
-    marginVertical: 16,
-  },
-  picGridRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    width: '100%',
-    marginBottom: 16,
-  },
-  picPressable: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  picOption: {
-    width: '90%',
-    maxWidth: 58,
-    aspectRatio: 1,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: Colors.border,
-    marginHorizontal: 4,
-    resizeMode: 'cover',
-    shadowColor: Colors.shadow,
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  selectedPicOption: {
-    borderColor: Colors.primary,
-    borderWidth: 3,
-  },
-  closePicModalBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    marginTop: 24,
-    backgroundColor: Colors.white,
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 26,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-    shadowColor: Colors.shadow,
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  closePicModalText: {
-    color: Colors.primary,
-    fontSize: 16,
-    fontWeight: '600',
   },
   sectionTitle: {
     fontSize: 20,

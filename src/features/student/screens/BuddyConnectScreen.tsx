@@ -3,6 +3,7 @@ import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboa
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
+import { profilePics } from '@/constants/ProfilePhotos';
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -39,21 +40,6 @@ import { BackButton } from '@/components/BackButton';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
-const profilePics = [
-  require('@/assets/images/profile/pic1.png'),
-  require('@/assets/images/profile/pic2.png'),
-  require('@/assets/images/profile/pic3.png'),
-  require('@/assets/images/profile/pic4.png'),
-  require('@/assets/images/profile/pic5.png'),
-  require('@/assets/images/profile/pic6.png'),
-  require('@/assets/images/profile/pic7.png'),
-  require('@/assets/images/profile/pic8.png'),
-  require('@/assets/images/profile/pic9.png'),
-  require('@/assets/images/profile/pic10.png'),
-  require('@/assets/images/profile/pic11.png'),
-  require('@/assets/images/profile/pic12.png'),
-  require('@/assets/images/profile/pic13.png'),
-];
 
 export default function BuddyConnect() {
   const router = useRouter();

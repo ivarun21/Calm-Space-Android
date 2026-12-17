@@ -19,6 +19,7 @@ import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { facultyProfilePictureIndex } from '@/lib/profilePhotoStorage';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -368,6 +369,9 @@ export default function StudentRegister() {
         phone_number: Number(validated.phone),
         course: facultyCourseValue(validated.course),
         date_of_birth: validated.dobIso,
+        // Naya profile: faculty ke hisaab se photo (Engineering -> engineer),
+        // baad mein Settings se badal sakte hain.
+        profile_picture_index: facultyProfilePictureIndex(validated.course),
       };
       let profileSaved = false;
       for (let attempt = 0; attempt < 2 && !profileSaved; attempt++) {

@@ -5,8 +5,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
+import { profilePics } from '@/constants/ProfilePhotos';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
@@ -19,6 +20,7 @@ import { AccountSettingsSection } from '@/components/settings/AccountSettingsSec
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
+import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
 import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
@@ -35,21 +37,6 @@ export default function ExpertSetting() {
   const [loading, setLoading] = useState(false);
 
   // Settings states
-  const profilePics = [
-    require('@/assets/images/profile/pic1.png'),
-    require('@/assets/images/profile/pic2.png'),
-    require('@/assets/images/profile/pic3.png'),
-    require('@/assets/images/profile/pic4.png'),
-    require('@/assets/images/profile/pic5.png'),
-    require('@/assets/images/profile/pic6.png'),
-    require('@/assets/images/profile/pic7.png'),
-    require('@/assets/images/profile/pic8.png'),
-    require('@/assets/images/profile/pic9.png'),
-    require('@/assets/images/profile/pic10.png'),
-    require('@/assets/images/profile/pic11.png'),
-    require('@/assets/images/profile/pic12.png'),
-    require('@/assets/images/profile/pic13.png'),
-  ];
   const [selectedProfilePic, setSelectedProfilePic] = useState(0);
   const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
   const [choosePicModal, setChoosePicModal] = useState(false);
@@ -358,31 +345,12 @@ export default function ExpertSetting() {
         onExport={async () => { if (currentUserId) await exportMyData(currentUserId, safeProfile); }}
         onConfirmed={() => { void performDeleteAccount(); }}
       />
-      {/* Profile Picture Selection Modal */}
-      <Modal visible={choosePicModal} transparent animationType="fade" onRequestClose={() => setChoosePicModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.exChoosePicModalContent}>
-            <Text style={styles.exModalTitle} numberOfLines={1} adjustsFontSizeToFit>Choose Profile Photo</Text>
-            <ScrollView style={styles.exPicGridScroll} contentContainerStyle={styles.exPicGridContainer} showsVerticalScrollIndicator={false}>
-              {Array.from({ length: Math.ceil(profilePics.length / 4) }).map((_, rowIdx) => (
-                <View key={rowIdx} style={styles.exPicGridRow}>
-                  {profilePics.slice(rowIdx * 4, rowIdx * 4 + 4).map((pic, idx) => (
-                    <Pressable key={rowIdx * 4 + idx} style={styles.exPicPressable} onPress={() => handleSelectExpertProfilePic(rowIdx * 4 + idx)} accessibilityRole="button" accessibilityLabel={`Profile photo ${rowIdx * 4 + idx + 1}`} accessibilityState={{ selected: visibleProfilePhoto === rowIdx * 4 + idx }}>
-                      <Image source={pic} style={[
-                        styles.exPicOption,
-                        visibleProfilePhoto === rowIdx * 4 + idx && styles.exSelectedPicOption,
-                      ]} />
-                    </Pressable>
-                  ))}
-                </View>
-              ))}
-            </ScrollView>
-            <TouchableOpacity onPress={() => setChoosePicModal(false)} style={styles.exClosePicModalBtn} accessibilityRole="button" accessibilityLabel="Cancel">
-              <Text style={styles.exClosePicModalText} numberOfLines={1}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <ProfilePhotoChooser
+        visible={choosePicModal}
+        selectedIndex={visibleProfilePhoto}
+        onSelect={(index) => { void handleSelectExpertProfilePic(index); }}
+        onClose={() => setChoosePicModal(false)}
+      />
       <PanelTabBar panel="expert" active="settings" />
     </LinearGradient>
   );
@@ -727,93 +695,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     letterSpacing: 1,
   },
-  exChoosePicModalContent: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    width: '100%',
-    maxWidth: 340,
-    maxHeight: '85%',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 10,
-  },
-  exModalTitle: {
-    color: Colors.primary,
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.1)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-  exPicGridScroll: {
-    width: '100%',
-    flexShrink: 1,
-  },
-  exPicGridContainer: {
-    width: '100%',
-    alignItems: 'center',
-    marginVertical: 16,
-  },
-  exPicGridRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    width: '100%',
-    marginBottom: 16,
-  },
-  exPicPressable: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  exPicOption: {
-    width: '90%',
-    maxWidth: 65,
-    aspectRatio: 1,
-    borderRadius: 32.5,
-    borderWidth: 2,
-    borderColor: Colors.border,
-    marginHorizontal: 4,
-    resizeMode: 'cover',
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  exSelectedPicOption: {
-    borderColor: Colors.primary,
-    borderWidth: 3,
-  },
-  exClosePicModalBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    marginTop: 24,
-    backgroundColor: Colors.white,
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 26,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  exClosePicModalText: {
-    color: Colors.primary,
-    fontSize: 16,
-    fontWeight: '600',
-  },
   exProfileRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -851,13 +732,5 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     marginTop: 20,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 24,
   },
 });
