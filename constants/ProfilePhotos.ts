@@ -18,3 +18,5 @@ export const profilePics = [
   require('@/assets/images/profile/pic17.png'),
   require('@/assets/images/profile/pic18.png'),
 ];
+/** Total ready-made photos; grows when pic19/pic20 are added above. */
+export const PROFILE_PICTURE_COUNT = profilePics.length;
