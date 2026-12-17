@@ -10,11 +10,47 @@
     },
     "runtimeVersion": "1.0.1",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.calmspace.helpdeskapp",
+      "buildNumber": "20",
+      "icon": "./assets/images/icon-ios.png",
       "infoPlist": {
         "UIBackgroundModes": [
           "remote-notification"
+        ],
+        "NSPhotoLibraryUsageDescription": "Calm Space lets you choose a photo or video from your library to share in community posts and learning resources.",
+        "NSLocationWhenInUseUsageDescription": "Calm Space uses your location only when you share it during an SOS emergency so help can reach you.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1"
+            ]
+          }
         ]
       }
     },
@@ -109,6 +145,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Calm Space uses your location only when you share it during an SOS emergency so help can reach you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Calm Space lets you choose a photo or video from your library to share in community posts and learning resources.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],
