@@ -22,7 +22,7 @@ jest.mock('@/lib/supabase', () => ({
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { uploadCommunityMedia } from '@/lib/communityMedia';
+import { friendlyCommunityMediaError, uploadCommunityMedia } from '@/lib/communityMedia';
 
 const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 const verifyOwner = async () => true;
@@ -81,6 +81,19 @@ describe('community media upload', () => {
       { fileName: 'gone.jpg', mimeType: 'image/jpeg' },
     )).rejects.toThrow('could not be read on this phone');
     expect(mockUpload).not.toHaveBeenCalled();
+  });
+
+  it('supabase client sets no global Content-Type that breaks storage upload', () => {
+    // Regression 17 Dec 2026: global 'Content-Type: application/json'
+    // rode along on storage uploads and collided with the file type;
+    // server answered 415 Invalid Content-Type header for every
+    // community photo/video (and resource) upload, all roles.
+    const source = read('src/services/supabase/client.ts')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+    expect(source).not.toMatch(/['"]Content-Type['"]\s*:/);
+    expect(friendlyCommunityMediaError(new Error('Invalid Content-Type header')))
+      .toContain('not supported');
   });
 
   it('never gates upload on the SDK 55 legacy getInfoAsync', () => {

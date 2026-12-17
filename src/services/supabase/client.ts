@@ -54,12 +54,10 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     persistSession: true,
     detectSessionInUrl: false,
   },
-  global: {
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    },
-  },
+  // No global Content-Type header: it rides along on storage uploads
+  // too, where it collides with the file's own content type and the
+  // server rejects every photo/video/resource upload (415 Invalid
+  // Content-Type header). Each Supabase API sets its own headers.
   db: {
     schema: 'public',
   },

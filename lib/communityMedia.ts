@@ -136,7 +136,8 @@ export function friendlyCommunityMediaError(error: unknown): string {
       raw.includes('file size') || raw.includes('exceeded')) {
     return 'This file is too large to post. Photos up to 10 MB and videos up to 50 MB are allowed.';
   }
-  if (raw.includes('mime') || raw.includes('invalid_mime') || raw.includes('not supported')) {
+  if (raw.includes('mime') || raw.includes('invalid_mime') || raw.includes('not supported') ||
+      raw.includes('invalid content-type') || raw.includes('415')) {
     return 'This file type is not supported. Please choose a JPG/PNG photo or an MP4/MOV video.';
   }
   if (raw.includes('bucket not found') || raw.includes('bucket_not_found')) {
