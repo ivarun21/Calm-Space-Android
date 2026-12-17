@@ -395,7 +395,6 @@ export const uploadMediaToSupabase = async (
 ): Promise<string> => {
   try {
     // Dynamic imports
-    const FileSystem = require('expo-file-system');
     const { supabase } = require('@/lib/supabase');
 
     // Uploads must land in the caller's own folder so Storage policies
@@ -405,21 +404,25 @@ export const uploadMediaToSupabase = async (
       throw new Error('Sign in required to upload media');
     }
 
-    if (!uri || !uri.startsWith('file://')) {
+    if (!uri || (!uri.startsWith('file://') && !uri.startsWith('content://'))) {
       throw new Error('Invalid file URI provided');
     }
 
     const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${type === 'image' ? 'jpg' : 'mp4'}`;
     const filePath = `${folder}/${identity.user.id}/${fileName}`;
 
-    const fileInfo = await FileSystem.getInfoAsync(uri);
-    if (!fileInfo.exists) {
+    // Reading the file is the existence check. (expo-file-system's
+    // legacy getInfoAsync throws on SDK 55 when imported from
+    // 'expo-file-system', which broke every upload through here.)
+    // ArrayBuffer (not Blob) is the reliable upload body on RN.
+    const response = await fetch(uri);
+    if (!response.ok) {
       throw new Error('File does not exist at the provided URI');
     }
-
-    // Efficiently get blob from local URI without Base64 overhead
-    const response = await fetch(uri);
-    const blob = await response.blob();
+    const blob = await response.arrayBuffer();
+    if (!blob.byteLength) {
+      throw new Error('File does not exist at the provided URI');
+    }
 
     const { error } = await supabase.storage
       .from(bucket)

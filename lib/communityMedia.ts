@@ -5,7 +5,6 @@
  * the caller's own storage folder (community/<uid>/<file>) so storage
  * policies and account deletion can scope them.
  */
-import * as FileSystem from 'expo-file-system';
 import { supabase } from '@/lib/supabase';
 
 export type CommunityMediaType = 'image' | 'video';
@@ -204,13 +203,11 @@ export async function uploadCommunityMedia(
   if (!await verifyOwner(ownerId)) {
     throw new CommunityMediaError('Your account changed. Please sign in again and retry.');
   }
-  const info = await FileSystem.getInfoAsync(uri).catch(() => null);
-  if (!info?.exists) {
-    throw new CommunityMediaError('That file could not be found on this phone. Please choose it again.');
-  }
-  const size = typeof info.size === 'number' && info.size > 0
-    ? info.size : selection.fileSize;
-  const check = validateCommunityMedia({ ...selection, fileSize: size });
+  // NOTE: expo-file-system's legacy getInfoAsync throws on SDK 55 when
+  // imported from 'expo-file-system', which made every upload report
+  // "file could not be found". Reading the file is the existence check:
+  // fetch handles both file:// (picker cache copy) and content:// URIs.
+  const check = validateCommunityMedia(selection);
   if (!check.ok) throw new CommunityMediaError(check.message);
   const kind = resolveCommunityMediaKind(selection);
   if (!kind) throw new CommunityMediaError(friendlyCommunityMediaError(new Error('mime')));
@@ -220,13 +217,18 @@ export async function uploadCommunityMedia(
   let body: ArrayBuffer;
   try {
     // ArrayBuffer (not Blob) is the reliable upload body on React Native.
-    body = await (await fetch(uri)).arrayBuffer();
+    const response = await fetch(uri);
+    if (!response.ok) throw new Error(`read failed ${response.status}`);
+    body = await response.arrayBuffer();
   } catch {
     throw new CommunityMediaError('That file could not be read on this phone. Please choose it again.');
   }
   if (!body.byteLength) {
     throw new CommunityMediaError('That file looks empty. Please choose another photo or video.');
   }
+  // Picker size can be missing/wrong; the real bytes decide the limit.
+  const sizeCheck = validateCommunityMedia({ ...selection, fileSize: body.byteLength });
+  if (!sizeCheck.ok) throw new CommunityMediaError(sizeCheck.message);
   if (!await verifyOwner(ownerId)) {
     throw new CommunityMediaError('Your account changed. Please sign in again and retry.');
   }

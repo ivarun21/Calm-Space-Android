@@ -64,7 +64,7 @@ export default function ExpertHome() {
 
   const { 
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
-    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry
+    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt
   } = useMoodTracking(session?.user.id, 'EXPERT');
 
   const {
@@ -331,6 +331,7 @@ export default function ExpertHome() {
       <MoodCheckInModal
         visible={moodModalVisible}
         onClose={() => setMoodModalVisible(false)}
+        onSkip={() => { void dismissMoodPrompt(); }}
         onSelectMood={handleSelectMood}
         studentName={profile?.name || 'Expert'}
         currentPromptInfo={currentPromptInfo}

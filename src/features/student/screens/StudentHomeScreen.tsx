@@ -55,7 +55,7 @@ export default function StudentHome() {
   const { data: profile } = useProfile(session?.user.id);
   const {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
-    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry
+    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt
   } = useMoodTracking(session?.user.id, profile?.type);
 
   const router = useRouter();
@@ -147,6 +147,7 @@ export default function StudentHome() {
       <MoodCheckInModal
         visible={moodModalVisible}
         onClose={() => setMoodModalVisible(false)}
+        onSkip={() => { void dismissMoodPrompt(); }}
         onSelectMood={handleSelectMood}
         studentName={profile?.name || 'Student'}
         currentPromptInfo={currentPromptInfo}

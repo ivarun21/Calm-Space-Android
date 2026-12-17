@@ -12,6 +12,8 @@ import { Alert } from '@/lib/appAlert';
 interface MoodCheckInModalProps {
   visible: boolean;
   onClose: () => void;
+  // Closing without choosing skips this slot for good (not re-asked).
+  onSkip?: () => void;
   onSelectMood: (mood: string, note?: string) => void | Promise<string | boolean | void>;
   // Kept in the props contract for existing callers; the one-tap flow
   // below no longer needs a note-update / undo / support second step.
@@ -28,6 +30,7 @@ interface MoodCheckInModalProps {
 export const MoodCheckInModal = ({
   visible,
   onClose,
+  onSkip,
   onSelectMood,
   studentName,
   currentPromptInfo,
@@ -44,6 +47,11 @@ export const MoodCheckInModal = ({
     setSelected(null);
     setNote('');
     onClose();
+  };
+
+  const skipAndClose = () => {
+    onSkip?.();
+    resetAndClose();
   };
 
   // One tap is the whole flow: tapping a mood saves it and the popup
@@ -69,11 +77,11 @@ export const MoodCheckInModal = ({
   };
 
   return (
-    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) resetAndClose(); }}>
+    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) skipAndClose(); }}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay }}>
         <Pressable
           style={StyleSheet.absoluteFillObject}
-          onPress={() => { if (!isSubmitting) resetAndClose(); }}
+          onPress={() => { if (!isSubmitting) skipAndClose(); }}
           accessibilityRole="button"
           accessibilityLabel="Close mood check-in"
         />

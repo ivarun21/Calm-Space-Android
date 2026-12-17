@@ -3,9 +3,6 @@
  * row left in history), community photo/video limits with clear
  * messages for every role, and optimistic posting (no shaking box).
  */
-jest.mock('expo-file-system', () => ({
-  getInfoAsync: jest.fn(async () => ({ exists: true, size: 1024 })),
-}));
 jest.mock('@/lib/supabase', () => ({
   supabase: { storage: { from: jest.fn() } },
 }));

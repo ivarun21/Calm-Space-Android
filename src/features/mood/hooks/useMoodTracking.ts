@@ -5,6 +5,7 @@ import { sendLocalNotification } from '@/lib/notificationService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { logger } from '@/lib/logger';
 import {
+  completedMoodScheduleKeys,
   countCompletedMoodSlots,
   createMoodSaveGate,
   currentMoodSlot,
@@ -13,8 +14,13 @@ import {
   isValidLocalDateKey,
   MOOD_TIME_SLOTS,
   moodEntryDateKey,
+  moodSlotForEntryTime,
   promptableMoodSlot,
 } from '@/lib/moodSafety';
+import {
+  handledMoodScheduleKeys,
+  recordMoodSlotHandled,
+} from '@/lib/moodPromptState';
 import { Alert } from '@/lib/appAlert';
 
 export const MOOD_EMOJIS = [
@@ -140,7 +146,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     try {
       const { data: todayMoods, error } = await supabase
         .from('mood_entries')
-        .select('schedule_key')
+        .select('schedule_key, entry_time')
         .eq('user_id', userId)
         .eq('entry_date', today);
 
@@ -154,9 +160,14 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         return false;
       }
 
-      const completedSlots = new Set(
-        (todayMoods ?? []).map((m: any) => m.schedule_key).filter(Boolean),
-      );
+      // A slot counts as handled when an entry exists for it OR it was
+      // saved/skipped/deleted before (server + device marks). The marks
+      // are what stop a re-ask after delete and after logout/login.
+      const handledSlots = await handledMoodScheduleKeys(userId, today);
+      const completedSlots = new Set([
+        ...completedMoodScheduleKeys(todayMoods ?? []),
+        ...handledSlots,
+      ]);
       const slot = promptableMoodSlot(now, completedSlots);
       if (!slot) {
         setCurrentPromptInfo(null);
@@ -210,12 +221,22 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         return false;
       }
       // A prompt left open past its window saves as unscheduled rather
-      // than back-filling an expired slot.
+      // than back-filling an expired slot. With no prompt state (race
+      // on open / notification tap) a save inside a slot window still
+      // belongs to that slot — saving it unscheduled used to make the
+      // app ask again and pile a second entry into the same slot.
       const activeSlot = currentMoodSlot(now);
       const promptStillCurrent =
         !!currentPromptInfo && activeSlot?.scheduleKey === currentPromptInfo.scheduleKey;
-      const finalScheduleKey = promptStillCurrent ? currentPromptInfo.scheduleKey : '';
-      const finalScheduledLabel = promptStillCurrent ? currentPromptInfo.timeLabel : 'Unscheduled';
+      const finalSlot = promptStillCurrent
+        ? activeSlot
+        : !currentPromptInfo
+          ? activeSlot
+          : null;
+      const finalScheduleKey = finalSlot?.scheduleKey ?? '';
+      const finalScheduledLabel = finalSlot
+        ? (promptStillCurrent ? currentPromptInfo.timeLabel : finalSlot.label)
+        : 'Unscheduled';
       const moodEntry = {
         user_id: userId,
         user_type: userType || 'STUDENT',
@@ -228,16 +249,65 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         notes: notes.trim() || null,
       };
 
-      const { data: inserted, error } = await supabase
-        .from('mood_entries')
-        .insert([moodEntry])
-        .select('id')
-        .maybeSingle();
+      // One slot, one entry: saving again in the same slot updates the
+      // existing row instead of inserting a duplicate.
+      let savedId: string | null = null;
+      let saveError: unknown = null;
+      const updateExistingSlotEntry = async (): Promise<boolean> => {
+        const { data: existing } = await supabase
+          .from('mood_entries')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('entry_date', entryDate)
+          .eq('schedule_key', finalScheduleKey)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (!existing?.id) return false;
+        const { error } = await supabase
+          .from('mood_entries')
+          .update({
+            mood_emoji: moodEntry.mood_emoji,
+            mood_label: moodEntry.mood_label,
+            entry_time: moodEntry.entry_time,
+            scheduled_label: moodEntry.scheduled_label,
+            notes: moodEntry.notes,
+          })
+          .eq('id', existing.id)
+          .eq('user_id', userId);
+        if (error) { saveError = error; return false; }
+        savedId = existing.id;
+        return true;
+      };
 
-      if (error) {
+      if (!finalScheduleKey || !(await updateExistingSlotEntry())) {
+        if (!saveError) {
+          const { data: inserted, error } = await supabase
+            .from('mood_entries')
+            .insert([moodEntry])
+            .select('id')
+            .maybeSingle();
+          if (error) {
+            // Unique slot index (20261217 migration) caught a race:
+            // the row exists now, so update it instead of failing.
+            const code = (error as { code?: string }).code;
+            if (!(finalScheduleKey && code === '23505' && await updateExistingSlotEntry())) {
+              saveError = error;
+            }
+          } else {
+            savedId = inserted?.id ?? null;
+          }
+        }
+      }
+
+      if (saveError) {
         logger.warn('Mood entry could not be saved');
         Alert.alert('Save Failed', 'Unable to save your mood. Please try again.');
         return false;
+      }
+      const inserted = savedId ? { id: savedId } : null;
+      if (finalScheduleKey) {
+        await recordMoodSlotHandled(userId, entryDate, finalScheduleKey, 'done');
       }
 
       // A successful database insert must not be reported as failed just
@@ -272,14 +342,39 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
 
   const deleteMoodEntry = async (id: string) => {
     if (!userId || !id) return false;
+    // Read the slot before deleting: after the row is gone the slot
+    // must stay handled, or the app asks for the same slot again
+    // (the exact delete -> logout/login -> re-ask Varun hit).
+    const { data: existing } = await supabase
+      .from('mood_entries')
+      .select('entry_date, schedule_key, entry_time')
+      .eq('id', id)
+      .eq('user_id', userId)
+      .maybeSingle();
     const { error } = await supabase.from('mood_entries').delete().eq('id', id).eq('user_id', userId);
     if (error) { Alert.alert('Delete Failed', 'Unable to remove this mood entry. Please try again.'); return false; }
+    const entryDate = moodEntryDateKey(existing?.entry_date);
+    const scheduleKey =
+      existing?.schedule_key || moodSlotForEntryTime(existing?.entry_time)?.scheduleKey;
+    if (entryDate && scheduleKey) {
+      await recordMoodSlotHandled(userId, entryDate, scheduleKey, 'deleted');
+    }
     await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
     return true;
   };
 
+  // Closing the popup without choosing is a skip for this slot: mark it
+  // handled so it is not asked again on the next open/login.
+  const dismissMoodPrompt = useCallback(async () => {
+    if (!userId || !currentPromptInfo) return;
+    const { scheduleKey } = currentPromptInfo;
+    setCurrentPromptInfo(null);
+    setMissedPromptsQueue([]);
+    await recordMoodSlotHandled(userId, getTodayKey(), scheduleKey, 'skipped');
+  }, [userId, currentPromptInfo]);
+
   return {
-    updateMoodEntry, deleteMoodEntry,
+    updateMoodEntry, deleteMoodEntry, dismissMoodPrompt,
     moodHistory, dailyMoodEntries, detailedMoodEntries, todayMoodProgress,
     currentPromptInfo, missedPromptsQueue, loadMoodData, checkForMoodPrompt, saveMood, isLoadingMoods, isMoodQueryError
   };

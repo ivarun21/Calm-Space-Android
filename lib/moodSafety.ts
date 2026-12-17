@@ -68,6 +68,39 @@ export function promptableMoodSlot(
   return slot;
 }
 
+/** The slot an "HH:MM" / "HH:MM:SS" entry_time falls in, or null. */
+export function moodSlotForEntryTime(entryTime: unknown): MoodTimeSlot | null {
+  if (typeof entryTime !== 'string') return null;
+  const match = /^(\d{1,2}):(\d{2})/.exec(entryTime.trim());
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return MOOD_TIME_SLOTS.find((slot) => hour >= slot.start && hour < slot.end) ?? null;
+}
+
+/**
+ * Schedule keys already handled by today's stored entries. Older saves
+ * could land with an empty schedule_key even though they were made
+ * inside a slot window; those still count for that window, otherwise
+ * the app asks again and a second entry piles into the same slot.
+ */
+export function completedMoodScheduleKeys(
+  entries: readonly { schedule_key?: string | null; entry_time?: string | null }[],
+): Set<string> {
+  const valid = new Set(MOOD_TIME_SLOTS.map((slot) => slot.scheduleKey));
+  const done = new Set<string>();
+  for (const entry of entries) {
+    if (entry.schedule_key && valid.has(entry.schedule_key)) {
+      done.add(entry.schedule_key);
+    } else if (!entry.schedule_key) {
+      const slot = moodSlotForEntryTime(entry.entry_time);
+      if (slot) done.add(slot.scheduleKey);
+    }
+  }
+  return done;
+}
+
 /**
  * Today's progress counts distinct completed slots (capped at the number
  * of slots), so duplicate/unscheduled entries cannot inflate it past 6/6
