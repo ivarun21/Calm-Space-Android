@@ -334,11 +334,8 @@ export default function AdminHome() {
       {homeSection === 'overview' ? (
         <AdminOverview
           onOpenSos={() => router.push('/admin/location')}
-          onOpenAnnouncements={() => setActiveTab('logs')}
-          onOpenMessages={() => router.push('/admin/message')}
           onOpenReports={() => router.push('/admin/admin-setting')}
           onOpenLearning={() => router.push('/admin/learning' as never)}
-          onOpenSupport={() => router.push('/admin/support' as never)}
         />
       ) : (
       <>

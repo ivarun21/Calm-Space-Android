@@ -12,7 +12,7 @@ import { downloadResource, previewResource, useLibraryResources } from '@/api/Re
 import { BackButton } from '@/components/BackButton';
 import * as DocumentPicker from 'expo-document-picker';
 import { Alert } from '@/lib/appAlert';
-import { uploadLearningResource, validateResourceInput } from '@/lib/resourceUpload';
+import { ResourceUploadError, uploadLearningResource, validateResourceInput } from '@/lib/resourceUpload';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -62,7 +62,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
       return;
     }
     const checked = validateResourceInput({
-      title: uploadTitle, mimeType: uploadFile.mimeType, size: uploadFile.size,
+      title: uploadTitle, mimeType: uploadFile.mimeType, fileName: uploadFile.name, size: uploadFile.size,
     });
     if (!checked.ok) {
       Alert.alert('Check the resource', checked.error);
@@ -77,14 +77,17 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         category: uploadCategory,
         uri: uploadFile.uri,
         fileName: uploadFile.name,
-        mimeType: uploadFile.mimeType,
+        mimeType: checked.mimeType,
       });
       setUploadOpen(false);
       setUploadTitle(''); setUploadDescription(''); setUploadCategory(''); setUploadFile(null);
       await refetchResources();
       Alert.alert('Uploaded', 'Students can now see this resource.');
-    } catch {
-      Alert.alert('Upload failed', 'The resource could not be uploaded. Please try again.');
+    } catch (error) {
+      Alert.alert('Upload failed',
+        error instanceof ResourceUploadError
+          ? error.message
+          : 'The resource could not be uploaded. Please try again.');
     } finally {
       setUploading(false);
     }

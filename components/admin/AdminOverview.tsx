@@ -9,7 +9,6 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { useAuth } from '@/providers/AuthProvider';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
-import { withoutConsultationCompleted } from '@/lib/announcements';
 import {
   AdminBooking, BOOKING_STATUS_FILTERS, bookingStatusCounts,
   filterAdminBookings, isCancellableBooking, normalizeAdminBooking, todayIsoDate,
@@ -17,11 +16,8 @@ import {
 
 interface Props {
   onOpenSos: () => void;
-  onOpenAnnouncements: () => void;
-  onOpenMessages: () => void;
   onOpenReports: () => void;
   onOpenLearning?: () => void;
-  onOpenSupport?: () => void;
 }
 
 type Count = number | null;
@@ -41,20 +37,8 @@ async function headCount(
   }
 }
 
-/** Announcement ginti, consultation-completed message ginne bina. */
-async function announcementCount(): Promise<Count> {
-  try {
-    const { data, error } = await supabase
-      .from('notifications').select('title, message').limit(1000);
-    if (error) return null;
-    return withoutConsultationCompleted(data ?? []).length;
-  } catch {
-    return null;
-  }
-}
-
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, onOpenReports, onOpenLearning, onOpenSupport }: Props) {
+export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const [counts, setCounts] = useState<Record<string, Count>>({});
@@ -64,6 +48,7 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [bookingsExpanded, setBookingsExpanded] = useState(false);
 
   const load = useCallback(async () => {
     // Aakhri copy turant dikhao, taaza peeche se aayegi.
@@ -78,18 +63,15 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
     }
     const today = todayIsoDate();
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     // Ginti aur booking list ek saath — pehle ginti khatm hone ka
     // wait karke phir booking aati thi, dugna time lagta tha.
-    const [pending, todays, sos, help, reports, announcements, posts, bookingResult] =
+    const [pending, todays, sos, help, reports, bookingResult] =
       await Promise.all([
         headCount('book_request', (q) => q.eq('status', 'pending')),
         headCount('book_request', (q) => q.eq('session_date', today).in('status', ['pending', 'approved'])),
         headCount('student_locations', (q) => q.gte('created_at', dayAgo)),
         headCount('help'),
         headCount('content_reports', (q) => q.eq('status', 'pending')),
-        announcementCount(),
-        headCount('community_post', (q) => q.gte('created_at', weekAgo)),
         supabase
           .from('book_request')
           .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, notes, reason, created_at')
@@ -97,7 +79,7 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
           .limit(50)
           .then((r) => r, () => ({ data: null, error: new Error('unavailable') })),
       ]);
-    const nextCounts = { pending, todays, sos, help, reports, announcements, posts };
+    const nextCounts = { pending, todays, sos, help, reports };
     setCounts(nextCounts);
     let nextBookings: AdminBooking[] = [];
     if (bookingResult.error) {
@@ -121,6 +103,8 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
     [bookings, statusFilter, query],
   );
   const statusCounts = useMemo(() => bookingStatusCounts(bookings), [bookings]);
+  // Lambi list pehle chhoti: kuch hi booking dikhen, Show more par saari.
+  const shownBookings = bookingsExpanded ? visible : visible.slice(0, 5);
 
   const cancelBooking = async (booking: AdminBooking) => {
     if (cancellingId) return;
@@ -178,8 +162,6 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
     { key: 'sos', label: 'SOS (24 hours)', icon: 'alert-circle-outline', onPress: onOpenSos },
     { key: 'help', label: 'Help messages', icon: 'help-circle-outline', onPress: onOpenReports },
     { key: 'reports', label: 'Pending reports', icon: 'flag-outline', onPress: onOpenReports },
-    { key: 'announcements', label: 'Announcements', icon: 'megaphone-outline', onPress: onOpenAnnouncements },
-    { key: 'posts', label: 'Community posts (7 days)', icon: 'people-outline' },
   ];
 
   return (
@@ -226,28 +208,6 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
             <Text style={styles.countLabel} numberOfLines={2}>Learning Support</Text>
           </TouchableOpacity>
         )}
-        {onOpenSupport && (
-          <TouchableOpacity
-            style={styles.countCard}
-            onPress={onOpenSupport}
-            accessibilityRole="button"
-            accessibilityLabel="Open support"
-          >
-            <Ionicons name="heart-outline" size={20} color="#7452C2" />
-            <Text style={styles.countValue}>›</Text>
-            <Text style={styles.countLabel} numberOfLines={2}>Support</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity
-          style={styles.countCard}
-          onPress={onOpenMessages}
-          accessibilityRole="button"
-          accessibilityLabel="Open messages"
-        >
-          <Ionicons name="chatbubbles-outline" size={20} color="#7452C2" />
-          <Text style={styles.countValue}>›</Text>
-          <Text style={styles.countLabel} numberOfLines={2}>Messages</Text>
-        </TouchableOpacity>
       </View>
 
       <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings</Text>
@@ -284,7 +244,7 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
         <Text style={styles.note}>Bookings are not available to admin yet.</Text>
       ) : visible.length === 0 ? (
         <Text style={styles.note}>No bookings found.</Text>
-      ) : visible.map((booking) => (
+      ) : shownBookings.map((booking) => (
         <View key={booking.id} style={styles.bookingCard}>
           <Text style={styles.bookingTitle} numberOfLines={2}>
             {booking.studentName} → {booking.expertName}
@@ -311,6 +271,20 @@ export function AdminOverview({ onOpenSos, onOpenAnnouncements, onOpenMessages, 
           )}
         </View>
       ))}
+      {visible.length > 5 && (
+        <TouchableOpacity
+          style={styles.showMoreBtn}
+          onPress={() => setBookingsExpanded((v) => !v)}
+          accessibilityRole="button"
+          accessibilityLabel={bookingsExpanded ? 'Show fewer bookings' : `Show all ${visible.length} bookings`}
+          accessibilityState={{ expanded: bookingsExpanded }}
+        >
+          <Text style={styles.showMoreText}>
+            {bookingsExpanded ? 'Show less' : `Show more (${visible.length - 5} more)`}
+          </Text>
+          <Ionicons name={bookingsExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5C389E" />
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -353,4 +327,10 @@ const styles = StyleSheet.create({
     borderRadius: 22, backgroundColor: '#FBE9EE', marginTop: 10,
   },
   cancelText: { color: '#C94F6D', fontWeight: '700' },
+  showMoreBtn: {
+    minHeight: 48, flexDirection: 'row', gap: 6, justifyContent: 'center',
+    alignItems: 'center', borderRadius: 24, backgroundColor: '#EFE6FA',
+    borderWidth: 1, borderColor: '#E2D5F0', marginBottom: 12,
+  },
+  showMoreText: { color: '#5C389E', fontWeight: '700', fontSize: 15 },
 });
