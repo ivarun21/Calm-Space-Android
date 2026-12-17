@@ -17,6 +17,7 @@ import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { ContentReports } from '@/components/admin/ContentReports';
+import { AppVersionSettingsSection } from '@/components/admin/AppVersionSettingsSection';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
@@ -438,6 +439,10 @@ export default function AdminSetting() {
 
         <View style={styles.section}>
           <ContentReports />
+        </View>
+
+        <View style={styles.section}>
+          <AppVersionSettingsSection />
         </View>
 
         {/* Account Section */}

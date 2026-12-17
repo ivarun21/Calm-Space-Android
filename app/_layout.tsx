@@ -15,6 +15,7 @@ import { decideNavigationGuard, loginRedirectWaitMs } from '@/lib/navigationGuar
 import toastConfig from '@/components/CustomToast';
 import AppAlertHost from '@/components/AppAlertHost';
 import OfflineBanner from '@/components/OfflineBanner';
+import AppUpdateGate from '@/components/AppUpdateGate';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
 import * as Device from 'expo-device';
@@ -465,6 +466,7 @@ export default function RootLayout() {
                 <GuardedStack reducedMotion={!!reducedMotion} />
               </AppErrorBoundary>
               <StatusBar style="dark" />
+              <AppUpdateGate />
               <OfflineBanner />
               <Toast config={toastConfig}/>
               <AppAlertHost />
