@@ -133,18 +133,18 @@ const SupportButton = ({ label, onPress }: { label: string, onPress: () => void 
 );
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+  container: { flex: 1, backgroundColor: '#F6EAFE' },
   header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingBottom: 15, paddingHorizontal: 20 },
   backButton: { backgroundColor: Colors.white, borderRadius: 20, padding: 8, elevation: 3, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   backButtonText: { color: Colors.primary, fontWeight: 'bold' },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 20, marginRight: 44, fontWeight: 'bold', color: Colors.primary },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, marginRight: 44, fontWeight: '800', color: '#111318' },
   scrollContent: { paddingBottom: 40 },
-  card: { backgroundColor: Colors.white, borderRadius: 25, padding: 25, margin: 20, elevation: 8 },
-  cardTitle: { fontSize: 24, fontWeight: 'bold', color: Colors.primary, textAlign: 'center' },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 26, padding: 24, marginHorizontal: 20, marginBottom: 20, elevation: 4, shadowColor: '#C3A6E8', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  cardTitle: { fontSize: 22, fontWeight: '800', color: '#111318', textAlign: 'center' },
   cardSubtitle: { fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  supportBtn: { width: '45%', minHeight: 100, paddingVertical: 10, borderRadius: 25, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.white, elevation: 4 },
+  supportBtn: { width: '48%', minHeight: 118, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFE6FA' },
   supportIcon: { width: 50, height: 50, marginBottom: 8, resizeMode: 'contain' },
-  supportLabel: { color: Colors.primary, fontSize: 12, fontWeight: 'bold', textAlign: 'center' },
+  supportLabel: { color: '#35215E', fontSize: 13, fontWeight: '800', textAlign: 'center', lineHeight: 18 },
   infoText: { textAlign: 'center', color: Colors.textSecondary, marginTop: 10 }
 });
