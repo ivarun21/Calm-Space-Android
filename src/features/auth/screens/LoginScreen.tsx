@@ -1,11 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors } from '@/constants/Colors';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
-import { Image } from 'expo-image';
+import SplashLogo from '@/components/SplashLogo';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
@@ -28,7 +27,6 @@ const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function FrontPage() {
   const router = useRouter();
-  const [loginModalVisible, setLoginModalVisible] = useState(false);
   const [loginInput, setLoginInput] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -375,7 +373,6 @@ useEffect(() => {
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);
       // Success - close modal and let useEffect handle redirect
       Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 1000 });
-      setLoginModalVisible(false);
       setLoginInput('');
       setPassword('');
       setIsLoading(false);
@@ -467,122 +464,75 @@ useEffect(() => {
   }
 
   return (
-    <LinearGradient colors={['#FFFFFF', '#FFFFFF', '#F7F2FC']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.container}>
-      {/* Help Button - Top Right */}
-      <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, right: 16, zIndex: 100 }}>
-        <TouchableOpacity
-          style={{
-            backgroundColor: '#7452C2',
-            paddingVertical: 10,
-            paddingHorizontal: 16,
-            borderRadius: 25,
-            elevation: 4,
-            shadowColor: '#C3A6E8',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.3,
-            shadowRadius: 4,
-          }}
-          onPress={() => router.push('/help')}
-        >
-          <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Help</Text>
-        </TouchableOpacity>
-      </View>
+    <LinearGradient colors={['#FCFAFF', '#F6EAFE', '#F4ECFB']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
+      <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+          <View style={styles.logoWrap}><SplashLogo size={190} /></View>
+          <Text style={styles.welcomeTitle}>Welcome Back</Text>
 
-      <Image source={require('../../../../assets/images/icon.png')} style={styles.logo} />
-      <Text style={styles.mainTitle} numberOfLines={1} adjustsFontSizeToFit>Calm Space</Text>
+          <Text style={styles.inputLabel}>Email-Id</Text>
+          <TextInput style={styles.input} placeholder="e.g.@example.com" placeholderTextColor="#9AA0A6" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id" />
 
-      <View style={styles.buttonContainer}>
-        <TouchableOpacity style={styles.loginButton} onPress={() => setLoginModalVisible(true)}>
-          <Text style={styles.loginButtonText}>Login</Text>
-        </TouchableOpacity>
-        {/* Passkey button appears only when a ceremony can really run
-            on this device (see lib/passkey.ts); never a broken button. */}
-        {isPasskeyAvailable() ? (
-          <TouchableOpacity style={styles.signupButton} disabled={isLoading}
-            onPress={() => { void (async () => { const r = await signInWithPasskey(); if (!r.ok) Toast.show({ type: 'error', text1: r.error }); })(); }}
-            accessibilityRole="button" accessibilityLabel="Sign in with passkey">
-            <Text style={styles.signupButtonText}>Sign in with passkey</Text>
-          </TouchableOpacity>
-        ) : null}
-        <TouchableOpacity style={styles.signupButton} onPress={() => router.push('/student-register')}>
-          <Text style={styles.signupButtonText}>Sign up</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Modal visible={loginModalVisible} animationType="fade" transparent={true} statusBarTranslucent={true} onRequestClose={() => { if (!isLoading && !isForgotPasswordLoading) setLoginModalVisible(false); }}>
-        {/* Android window already resizes for the keyboard (adjustResize);
-            behavior="height" on top of that double-compensates and the
-            centred modal oscillates up/down. iOS needs padding. */}
-        <KeyboardAvoidingView style={styles.modalBackground} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-          <View style={styles.modalContainer}>
-            <Text style={styles.modalTitle}>Login</Text>
-
-            <Text style={styles.inputLabel}>Registration No / Email</Text>
-            <TextInput style={styles.input} placeholder="Enter registration number or email" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none"
-            maxLength={INPUT_LIMITS.loginId}
-          />
-
-            <Text style={styles.inputLabel}>Password</Text>
-            <View style={styles.passwordContainer}>
-              <TextInput style={styles.passwordInput} placeholder="Enter password" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible}
-              maxLength={INPUT_LIMITS.existingPassword}
-            />
-              <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
-                <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#7452C2" />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity 
-              onPress={handleForgotPassword} 
-              style={{ alignSelf: 'flex-end', marginBottom: 8, marginTop: -10, minHeight: 44, justifyContent: 'center', opacity: isForgotPasswordLoading || isLoading ? 0.5 : 1 }}
-              disabled={isForgotPasswordLoading || isLoading}
-            >
-              <Text style={{ color: '#7452C2', fontSize: 15, fontWeight: '600', fontFamily: 'Tinos', textDecorationLine: 'underline' }}>
-                {isForgotPasswordLoading ? 'Sending...' : 'Forgot Password?'}
-              </Text>
+          <Text style={styles.inputLabel}>Password</Text>
+          <View style={styles.passwordContainer}>
+            <TextInput style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#9AA0A6" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.existingPassword} accessibilityLabel="Password" />
+            <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
+              <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A8F98" />
             </TouchableOpacity>
-
-            <View style={styles.modalButtonsRow}>
-              <TouchableOpacity style={[styles.cancelButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.5 }]} disabled={isLoading || isForgotPasswordLoading} onPress={() => { setLoginModalVisible(false); setLoginInput(''); setPassword(''); }}>
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.confirmButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading || isForgotPasswordLoading} accessibilityState={{ disabled: isLoading || isForgotPasswordLoading, busy: isLoading }}>
-                {isLoading && <ActivityIndicator size="small" color="#FBF8FE" />}
-                <Text style={styles.confirmButtonText}>{isLoading ? 'Logging in...' : 'Login'}</Text>
-              </TouchableOpacity>
-            </View>
-            <MedicalDisclaimer />
           </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Modal>
+
+          <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotWrap} disabled={isForgotPasswordLoading || isLoading} accessibilityRole="button" accessibilityLabel="Forgot Password">
+            <Text style={styles.forgotText}>{isForgotPasswordLoading ? 'Sending...' : 'Forgot Password?'}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[styles.loginButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading || isForgotPasswordLoading} accessibilityRole="button" accessibilityLabel="Log-In" accessibilityState={{ disabled: isLoading || isForgotPasswordLoading, busy: isLoading }}>
+            {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
+            <Text style={styles.loginButtonText}>{isLoading ? 'Logging in...' : 'Log-In'}</Text>
+          </TouchableOpacity>
+
+          {isPasskeyAvailable() ? (
+            <TouchableOpacity style={styles.passkeyWrap} disabled={isLoading} onPress={() => { void (async () => { const r = await signInWithPasskey(); if (!r.ok) Toast.show({ type: 'error', text1: r.error }); })(); }} accessibilityRole="button" accessibilityLabel="Sign in with passkey">
+              <Text style={styles.passkeyText}>Sign in with passkey</Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <View style={styles.signupRow}>
+            <Text style={styles.signupText}>Create an account? </Text>
+            <TouchableOpacity onPress={() => router.push('/student-register')} accessibilityRole="button" accessibilityLabel="Sign-Up">
+              <Text style={styles.signupLink}>Sign-Up</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity onPress={() => router.push('/help')} style={styles.helpWrap} accessibilityRole="button" accessibilityLabel="Help">
+            <Text style={styles.helpText}>Help</Text>
+          </TouchableOpacity>
+          <MedicalDisclaimer />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  logo: { width: '100%', maxWidth: 400, aspectRatio: 400 / 250, maxHeight: 250, marginLeft: 5 },
-  mainTitle: { textAlign: 'center', fontSize: 80, maxWidth: '100%', paddingHorizontal: 16, fontWeight: '600', color: '#7452C2', fontFamily: 'Agbalumo', letterSpacing: -1 },
-  buttonContainer: { marginTop: 40, width: '80%', alignItems: 'center' },
-  loginButton: { backgroundColor: '#7452C2', paddingVertical: 16, paddingHorizontal: 40, borderRadius: 25, marginBottom: 16, width: '100%', alignItems: 'center', shadowColor: '#C3A6E8', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5 },
-  loginButtonText: { color: 'white', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
-  signupButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#7452C2', paddingVertical: 16, paddingHorizontal: 40, borderRadius: 25, width: '100%', alignItems: 'center' },
-  signupButtonText: { color: '#7452C2', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
-  modalBackground: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  modalScrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
-  modalContainer: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#C3A6E8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
-  modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#7452C2', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
-  inputLabel: { fontSize: 16, color: '#666', marginBottom: 8, fontFamily: 'Tinos' },
-  input: { borderWidth: 2, borderColor: '#7452C2', borderRadius: 12, padding: 12, fontSize: 16, marginBottom: 16, fontFamily: 'Tinos', color: '#35215E' },
-  passwordContainer: { position: 'relative', marginBottom: 20 },
-  passwordInput: { borderWidth: 2, borderColor: '#7452C2', borderRadius: 12, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#35215E' },
-  eyeIcon: { position: 'absolute', right: 12, top: 12, padding: 4 },
-  modalButtonsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#7452C2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45, justifyContent: 'center', minHeight: 48 },
-  cancelButtonText: { color: '#7452C2', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
-  confirmButton: { backgroundColor: '#7452C2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48 },
-  confirmButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
+  loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F6EAFE' },
+  container: { flex: 1 },
+  keyboard: { flex: 1 },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 34, paddingTop: HEADER_TOP_PADDING, paddingBottom: 28, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  logoWrap: { alignItems: 'center', marginBottom: 28 },
+  welcomeTitle: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#111111', marginBottom: 52, letterSpacing: 0.2 },
+  inputLabel: { fontSize: 15, color: '#111111', marginBottom: 8, fontWeight: '500' },
+  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  passwordContainer: { position: 'relative', marginBottom: 6 },
+  passwordInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, paddingRight: 52, fontSize: 16, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  eyeIcon: { position: 'absolute', right: 18, top: 15, padding: 4 },
+  forgotWrap: { alignSelf: 'flex-end', minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 },
+  forgotText: { color: '#5B4A7A', fontSize: 13, fontWeight: '600' },
+  loginButton: { backgroundColor: '#49556B', paddingVertical: 18, borderRadius: 32, width: '100%', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 14, minHeight: 58 },
+  loginButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  passkeyWrap: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', marginTop: 8 },
+  passkeyText: { color: '#5B4A7A', fontSize: 14, fontWeight: '600' },
+  signupRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 30 },
+  signupText: { color: '#111111', fontSize: 15 },
+  signupLink: { color: '#6B7280', fontSize: 15, fontWeight: '500' },
+  helpWrap: { alignSelf: 'center', minHeight: 36, justifyContent: 'center', marginTop: 6 },
+  helpText: { color: '#5B4A7A', fontSize: 13, fontWeight: '600' },
 });
