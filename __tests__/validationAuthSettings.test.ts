@@ -85,18 +85,15 @@ describe('auth/settings screens wire the validators in', () => {
 
   it('register validates every field locally before uniqueness checks', () => {
     const src = read('src/features/auth/screens/StudentRegisterScreen.tsx');
-    for (const fn of [
-      'validateName', 'validateEmail', 'validatePhone',
-      'validateRegistrationNumber', 'validateEnum', 'validateDateOfBirth',
-      'validateNewPassword',
-    ]) {
+    // Username/phone/faculty/DOB ab Settings mein hain, signup halka hai.
+    for (const fn of ['validateName', 'validateEmail', 'validateRegistrationNumber', 'validateNewPassword']) {
       expect(src).toContain(fn);
     }
-    // Local DOB validation must come before the network checks.
-    expect(src.indexOf('validateDateOfBirth')).toBeLessThan(src.indexOf('await checkPhoneExists'));
-    // Normalized values are what gets stored.
     expect(src).toContain('validated.email');
-    expect(src).toContain('validated.dobIso');
+    const settings = read('components/settings/AccountSettingsSection.tsx');
+    for (const fn of ['validatePhone', 'validateDateOfBirth', 'checkUsernameExists', 'checkPhoneExists']) {
+      expect(settings).toContain(fn);
+    }
   });
 
   it('account settings validates changed phone and bio centrally', () => {

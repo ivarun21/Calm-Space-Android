@@ -67,7 +67,8 @@ describe('signup registration optional + help form fields', () => {
     'src/features/admin/screens/AdminSettingsScreen.tsx', 'utf8');
 
   it('signup does not require registration number', () => {
-    expect(register).toContain('Registration No. (Optional)');
+    expect(register).toContain('Registration No.');
+    expect(register).not.toContain('Registration No. (Optional)');
     expect(register).not.toContain('!input.registrationNumber.trim()');
     expect(register).toContain('registrationValue && await checkRegistrationNumberExists');
   });

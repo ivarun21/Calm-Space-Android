@@ -1,25 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import SplashLogo from '@/components/SplashLogo';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
-import { FACULTY, facultyCourseValue } from '@/constants/courses';
-import { checkPhoneExists, checkUsernameExists, checkRegistrationNumberExists } from "@/api/Profile";
-import { dobToIso } from "@/lib/accountSettings";
-import {
-  validateDateOfBirth, validateEmail, validateEnum, validateName,
-  validatePhone, validateRegistrationNumber, validateText,
-} from '@/lib/validation';
+import { checkRegistrationNumberExists } from "@/api/Profile";
+import { validateEmail, validateName, validateRegistrationNumber } from '@/lib/validation';
 import Toast from 'react-native-toast-message';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
-import { facultyProfilePictureIndex } from '@/lib/profilePhotoStorage';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -33,18 +27,12 @@ export default function StudentRegister() {
   // nahi hoti, isliye sirf KeyboardAvoidingView kaafi nahi tha).
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
-  const [course, setCourse] = useState('');
-  const [phone, setPhone] = useState('');
-  const [dob, setDob] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
-  const [courseModalVisible, setCourseModalVisible] = useState(false);
-  const [monthModalVisible, setMonthModalVisible] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
   // Set only when Supabase rate-limits us; a normal failed attempt
   // (validation, taken username, ...) must not lock the form for 60s.
@@ -77,11 +65,6 @@ export default function StudentRegister() {
     };
   };
 
-  // for date of birth selection
-  const [selectedMonth, setSelectedMonth] = useState('');
-  const [selectedDay, setSelectedDay] = useState('');
-  const [selectedYear, setSelectedYear] = useState('');
-
   // Helper function to capitalize first letter of each word
   const capitalizeWords = (text: string) => {
     return text.replace(/\b\w/g, (char) => char.toUpperCase());
@@ -99,20 +82,6 @@ export default function StudentRegister() {
     setEmail(text.toLowerCase().trim());
   };
 
-  // Handler for phone input - only allow 10 digits
-  const handlePhoneChange = (text: string) => {
-    const numbers = text.replace(/[^0-9]/g, '');
-    if (numbers.length <= 10) {
-      setPhone(numbers);
-    }
-  };
-
-  // Handler for username - lowercase without spaces
-  const handleUsernameChange = (text: string) => {
-    const formatted = text.toLowerCase().replace(/\s/g, '');
-    setUsername(formatted);
-  };
-
   // Handler for registration number - only numbers
   const handleRegistrationChange = (text: string) => {
     const numbers = text.replace(/[^0-9]/g, '');
@@ -125,103 +94,37 @@ export default function StudentRegister() {
   // showing one plain message. Nothing raw or untrimmed is saved.
   const validateStudentData = async (input: {
     name: string;
-    username: string;
     registrationNumber: string;
-    course: string;
-    phone: string;
-    dob: string;
     email: string;
     password: string;
     confirmPassword: string;
     consentAccepted: boolean;
   }) => {
-    if (
-      !input.name.trim() || !input.username.trim() ||
-      !input.course ||
-      !input.phone.trim() || !input.dob || !input.email.trim() ||
-      !input.password || !input.confirmPassword
-    ) {
+    if (!input.name.trim() || !input.email.trim() || !input.password || !input.confirmPassword) {
       Alert.alert("Missing Fields", "All fields are required.");
       return null;
     }
-
     const nameCheck = validateName(input.name);
-    if (!nameCheck.ok) {
-      Alert.alert("Invalid Name", nameCheck.error);
-      return null;
-    }
-
+    if (!nameCheck.ok) { Alert.alert("Invalid Name", nameCheck.error); return null; }
     const emailCheck = validateEmail(input.email);
     if (!emailCheck.ok) {
       Alert.alert("Invalid Email", "Please enter a valid email address (e.g., name@example.com).");
       return null;
     }
-
-    // Indian mobile: 10 digits starting 6-9 (same rule Settings uses).
-    const phoneCheck = validatePhone(input.phone);
-    if (!phoneCheck.ok) {
-      Alert.alert("Invalid Phone Number", phoneCheck.error);
-      return null;
-    }
-
-    const usernameCheck = validateText(input.username, {
-      label: 'Username',
-      maxLength: INPUT_LIMITS.username,
-      minLength: 3,
-    });
-    if (!usernameCheck.ok || !/^[a-z0-9][a-z0-9._]*$/.test(usernameCheck.value)) {
-      Alert.alert(
-        "Invalid Username",
-        "Username must be at least 3 characters and can only contain lowercase letters, numbers, dots and underscores.",
-      );
-      return null;
-    }
-
-    // Registration number is OPTIONAL (Varun, 16 Dec 2026): khaali
-    // chhode to account ban jayega. Daale to numeric check hoga;
-    // cap the length well inside exact-integer range: a longer digit
-    // string would silently lose precision when converted.
+    // Registration number khaali chhode to bhi account ban jayega;
+    // daale to numeric check hoga. Username, phone, faculty aur
+    // date of birth Settings se baad mein bhare ja sakte hain.
     let registrationValue: string | null = null;
     if (input.registrationNumber.trim()) {
       const registrationCheck = validateRegistrationNumber(input.registrationNumber);
-      if (
-        !registrationCheck.ok ||
-        !/^\d{1,15}$/.test(registrationCheck.value) ||
-        /^0+$/.test(registrationCheck.value)
-      ) {
+      if (!registrationCheck.ok || !/^\d{1,15}$/.test(registrationCheck.value) || /^0+$/.test(registrationCheck.value)) {
         Alert.alert("Invalid Registration Number", "Registration number must contain only numbers.");
         return null;
       }
       registrationValue = registrationCheck.value;
     }
-
-    const courseCheck = validateEnum(input.course, Object.keys(FACULTY), 'Course');
-    if (!courseCheck.ok) {
-      Alert.alert("Invalid Course", "Please select your course or program.");
-      return null;
-    }
-
-    // Real calendar date, not in the future, age 16-100.
-    const dobIso = dobToIso(input.dob);
-    if (!dobIso) {
-      Alert.alert("Invalid Date", "Please enter a valid date of birth.");
-      return null;
-    }
-    if (dobIso > new Date().toISOString().slice(0, 10)) {
-      Alert.alert("Invalid Date", "Date of birth cannot be in the future.");
-      return null;
-    }
-    const dobCheck = validateDateOfBirth(dobIso);
-    if (!dobCheck.ok) {
-      Alert.alert("Invalid Date", dobCheck.error);
-      return null;
-    }
-
     const passwordCheck = validateNewPassword(input.password);
-    if (!passwordCheck.ok) {
-      Alert.alert("Invalid Password", passwordCheck.error);
-      return null;
-    }
+    if (!passwordCheck.ok) { Alert.alert("Invalid Password", passwordCheck.error); return null; }
     if (input.password !== input.confirmPassword) {
       Alert.alert("Passwords do not match", "Please re-enter the same password in both fields.");
       return null;
@@ -230,29 +133,11 @@ export default function StudentRegister() {
       Alert.alert("Consent required", "Please accept the Terms of Service and Privacy Policy to register.");
       return null;
     }
-
-    if (await checkPhoneExists(phoneCheck.value)) {
-      Alert.alert("Phone number taken", "This phone number is already registered. Try signing in instead.");
-      return null;
-    }
-    if (await checkUsernameExists(usernameCheck.value)) {
-      Alert.alert("Username taken", "Username is already taken. Try another one.");
-      return null;
-    }
     if (registrationValue && await checkRegistrationNumberExists(registrationValue)) {
       Alert.alert("Registration Number taken", "Registration number is already taken.");
       return null;
     }
-
-    return {
-      name: nameCheck.value,
-      username: usernameCheck.value,
-      registrationNumber: registrationValue,
-      course: courseCheck.value,
-      phone: phoneCheck.value,
-      dobIso: dobCheck.value,
-      email: emailCheck.value,
-    };
+    return { name: nameCheck.value, registrationNumber: registrationValue, email: emailCheck.value };
   };
 
   async function signUpWithEmail() {
@@ -273,16 +158,7 @@ export default function StudentRegister() {
       }
 
       const validated = await validateStudentData({
-        name,
-        username,
-        registrationNumber,
-        course,
-        phone,
-        dob,
-        email,
-        password,
-        confirmPassword,
-        consentAccepted
+        name, registrationNumber, email, password, confirmPassword, consentAccepted
       });
       if (!validated) return;
 
@@ -294,12 +170,8 @@ export default function StudentRegister() {
         password,
         options: {
           data: {
-            username: validated.username,
             name: validated.name,
             registration_number: validated.registrationNumber ?? undefined,
-            phone_number: validated.phone,
-            course: facultyCourseValue(validated.course),
-            date_of_birth: validated.dobIso,
             type: "STUDENT",
           },
         }
@@ -363,15 +235,14 @@ export default function StudentRegister() {
         id: authData.user.id,
         email: validated.email,
         name: validated.name,
-        username: validated.username,
+        // Trigger wala hi default username, Settings se badal sakte hain.
+        username: `u_${authData.user.id.slice(0, 8)}`,
         type: 'STUDENT',
         registration_number: validated.registrationNumber ? Number(validated.registrationNumber) : null,
-        phone_number: Number(validated.phone),
-        course: facultyCourseValue(validated.course),
-        date_of_birth: validated.dobIso,
-        // Naya profile: faculty ke hisaab se photo (Engineering -> engineer),
-        // baad mein Settings se badal sakte hain.
-        profile_picture_index: facultyProfilePictureIndex(validated.course),
+        phone_number: null,
+        course: null,
+        date_of_birth: null,
+        profile_picture_index: Math.floor(Math.random() * 20),
       };
       let profileSaved = false;
       for (let attempt = 0; attempt < 2 && !profileSaved; attempt++) {
@@ -424,16 +295,6 @@ export default function StudentRegister() {
     }
   }
 
-  useEffect(() => {
-    if (selectedMonth && selectedDay && selectedYear) {
-      const day = selectedDay.padStart(2, '0');
-      const month = selectedMonth.toString().padStart(2, '0');
-      const formatted = `${day}/${month}/${selectedYear}`;
-      setDob(formatted);
-    } else {
-      setDob(''); // clear if incomplete
-    }
-  }, [selectedMonth, selectedDay, selectedYear]);
 
 
   return (
@@ -450,36 +311,8 @@ export default function StudentRegister() {
             <Text style={styles.label}>Email-Id</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={email} onChangeText={handleEmailChange} placeholder="e.g.@example.com" placeholderTextColor="#9AA0A6" keyboardType="email-address" autoCapitalize="none" maxLength={INPUT_LIMITS.email} accessibilityLabel="Email-Id" />
 
-            <Text style={styles.label}>Registration No. (Optional)</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={registrationNumber} onChangeText={handleRegistrationChange} placeholder="@registration no." placeholderTextColor="#9AA0A6" keyboardType="numeric" maxLength={INPUT_LIMITS.registrationNumber} accessibilityLabel="Registration number, optional" />
-
-            <Text style={styles.label}>Username</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={username} onChangeText={handleUsernameChange} placeholder="Choose a username" placeholderTextColor="#9AA0A6" autoCapitalize="none" maxLength={INPUT_LIMITS.username} accessibilityLabel="Username" />
-
-            <Text style={styles.label}>Phone Number</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={phone} onChangeText={handlePhoneChange} placeholder="10-digit phone number" placeholderTextColor="#9AA0A6" keyboardType="phone-pad" maxLength={10} accessibilityLabel="Phone Number" />
-
-            <Text style={styles.label}>Faculty / Course</Text>
-            <TouchableOpacity onPress={() => setCourseModalVisible(true)} style={styles.selectButton} accessibilityRole="button" accessibilityLabel="Select faculty or course">
-              <Text style={[styles.inputText, { color: course ? '#111111' : '#9AA0A6' }]} numberOfLines={1}>{course ? (FACULTY[course as keyof typeof FACULTY] ?? course.replace(/_/g, ' ')) : 'Select your faculty'}</Text>
-              <Ionicons name="chevron-down" size={20} color="#8A8F98" />
-            </TouchableOpacity>
-
-            <Text style={styles.label}>Date of Birth</Text>
-            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 22 }}>
-              <View style={{ flex: 2 }}>
-                <TouchableOpacity onPress={() => setMonthModalVisible(true)} style={[styles.selectButton, { marginBottom: 0 }]} accessibilityRole="button" accessibilityLabel="Select birth month">
-                  <Text style={[styles.inputText, { color: selectedMonth ? '#111111' : '#9AA0A6' }]} numberOfLines={1}>{selectedMonth ? `${selectedMonth.padStart(2, '0')} - ${new Date(2000, Number(selectedMonth) - 1, 1).toLocaleString('default', { month: 'long' })}` : 'Month'}</Text>
-                  <Ionicons name="chevron-down" size={20} color="#8A8F98" />
-                </TouchableOpacity>
-              </View>
-              <View style={{ flex: 1 }}>
-                <TextInput onFocus={scrollFocusedIntoView} style={styles.dobInput} placeholder="Day" placeholderTextColor="#9AA0A6" value={selectedDay} onChangeText={(text) => setSelectedDay(text.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="numeric" maxLength={2} accessibilityLabel="Birth day" />
-              </View>
-              <View style={{ flex: 1.5 }}>
-                <TextInput onFocus={scrollFocusedIntoView} style={styles.dobInput} placeholder="Year" placeholderTextColor="#9AA0A6" value={selectedYear} onChangeText={(text) => setSelectedYear(text.replace(/[^0-9]/g, '').slice(0, 4))} keyboardType="numeric" maxLength={4} accessibilityLabel="Birth year" />
-              </View>
-            </View>
+            <Text style={styles.label}>Registration No.</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={registrationNumber} onChangeText={handleRegistrationChange} placeholder="@registration no." placeholderTextColor="#9AA0A6" keyboardType="numeric" maxLength={INPUT_LIMITS.registrationNumber} accessibilityLabel="Registration number" />
 
             <Text style={styles.label}>Password</Text>
             <View style={styles.passwordWrapper}>
@@ -519,65 +352,6 @@ export default function StudentRegister() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Course Modal */}
-      <Modal visible={courseModalVisible} transparent={true} animationType="slide" onRequestClose={() => setCourseModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Faculty</Text>
-              <TouchableOpacity onPress={() => setCourseModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close faculty selection">
-                <Ionicons name="close" size={28} color={Colors.primary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ maxHeight: '100%' }}>
-              {Object.entries(FACULTY).map(([key, facultyName], index) => (
-                <TouchableOpacity
-                  key={key}
-                  onPress={() => {
-                    setCourse(key);
-                    setCourseModalVisible(false);
-                  }}
-                  style={[styles.courseItem, course === key && { backgroundColor: Colors.accentLight }]}
-                >
-                  <Text style={[styles.courseText, course === key && { color: Colors.primary, fontWeight: 'bold' }]}>
-                    {index + 1}. {facultyName}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Month Modal */}
-      <Modal visible={monthModalVisible} transparent={true} animationType="slide" onRequestClose={() => setMonthModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Month</Text>
-              <TouchableOpacity onPress={() => setMonthModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close month selection">
-                <Ionicons name="close" size={28} color={Colors.primary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ maxHeight: '100%' }}>
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
-                <TouchableOpacity
-                  key={month}
-                  onPress={() => {
-                    setSelectedMonth(String(month));
-                    setMonthModalVisible(false);
-                  }}
-                  style={[styles.courseItem, selectedMonth === String(month) && { backgroundColor: Colors.accentLight }]}
-                >
-                  <Text style={[styles.courseText, selectedMonth === String(month) && { color: Colors.primary, fontWeight: 'bold' }]}>
-                    {String(month).padStart(2, '0')} - {new Date(2000, month - 1, 1).toLocaleString('default', { month: 'long' })}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </LinearGradient>
   );
 }

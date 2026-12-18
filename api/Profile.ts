@@ -294,24 +294,33 @@ export const checkRegistrationNumberExists = async (regNo: string): Promise<bool
 };
 
 
-/** Edit own phone with owner check and confirmed write. Course is not editable. */
+/** Edit own profile details (username/phone/faculty/DOB from Settings). */
 export const useUpdateProfileDetails = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { id: string; phoneNumber: string }) => {
+    mutationFn: async (data: {
+      id: string;
+      phoneNumber?: string;
+      username?: string;
+      course?: string;
+      dateOfBirth?: string;
+    }) => {
       const { data: identity, error: identityError } = await supabase.auth.getUser();
       if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
         throw new Error('Cannot update another account');
       }
+      const patch: Record<string, unknown> = {};
+      if (data.phoneNumber !== undefined) patch.phone_number = Number(data.phoneNumber);
+      if (data.username !== undefined) patch.username = data.username;
+      if (data.course !== undefined) patch.course = data.course;
+      if (data.dateOfBirth !== undefined) patch.date_of_birth = data.dateOfBirth;
+      if (!Object.keys(patch).length) throw new Error('Nothing to save');
       const { data: updated, error } = await supabase
-        .from("profiles")
-        .update({ phone_number: Number(data.phoneNumber) })
-        .eq("id", data.id)
-        .select()
-        .maybeSingle();
-      if (error || !updated || String(updated.phone_number) !== data.phoneNumber) {
-        throw new Error('Profile details could not be saved');
-      }
+        .from("profiles").update(patch).eq("id", data.id).select().maybeSingle();
+      if (error || !updated) throw new Error('Profile details could not be saved');
+      if (data.phoneNumber !== undefined && String(updated.phone_number) !== data.phoneNumber) throw new Error('Profile details could not be saved');
+      if (data.username !== undefined && updated.username !== data.username) throw new Error('Profile details could not be saved');
+      if (data.dateOfBirth !== undefined && String(updated.date_of_birth).slice(0, 10) !== data.dateOfBirth) throw new Error('Profile details could not be saved');
       return updated;
     },
     onSuccess: async (_, variables) => {

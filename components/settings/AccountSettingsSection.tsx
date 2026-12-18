@@ -4,7 +4,11 @@ import * as Notifications from 'expo-notifications';
 import React, { useEffect, useState } from 'react';
 import { Platform, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
-import { useUpdateBio, useUpdateProfileDetails } from '@/api/Profile';
+import { checkPhoneExists, checkUsernameExists, useUpdateBio, useUpdateProfileDetails } from '@/api/Profile';
+import { FACULTY, facultyCourseValue, facultyLabel } from '@/constants/courses';
+import { dobToIso } from '@/lib/accountSettings';
+import { validateDateOfBirth } from '@/lib/validation';
+import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { supabase } from '@/lib/supabase';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { exportMyData } from '@/lib/dataExport';
@@ -35,6 +39,10 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
   const updateBio = useUpdateBio();
   const { blockedIds, unblock } = useBlockedUsers(userId);
   const [phone, setPhone] = useState('');
+  const [username, setUsername] = useState('');
+  const [faculty, setFaculty] = useState('');
+  const [showFaculty, setShowFaculty] = useState(false);
+  const [dob, setDob] = useState('');
   const [bio, setBio] = useState('');
   const [notificationsOn, setNotificationsOn] = useState(true);
   const [reminderHour, setReminderHour] = useState<number>(18);
@@ -42,8 +50,17 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (profile) { setPhone(String(profile.phone_number ?? '')); }
-  }, [profile?.id, profile?.phone_number]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (profile) {
+      setPhone(profile.phone_number ? String(profile.phone_number) : '');
+      setUsername(profile.username ?? '');
+      const label = facultyLabel(profile.course);
+      const key = label ? Object.keys(FACULTY).find((k) => FACULTY[k as keyof typeof FACULTY] === label) : '';
+      setFaculty(key ?? '');
+      const rawDob = profile.date_of_birth ? String(profile.date_of_birth).slice(0, 10) : '';
+      const parts = rawDob.split('-');
+      setDob(parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '');
+    }
+  }, [profile?.id, profile?.phone_number, profile?.username, profile?.course, profile?.date_of_birth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (profile) { setBio(profile.bio ?? ''); }
@@ -75,73 +92,57 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
 
   const saveDetails = async () => {
     if (busy) return;
-    // Registration accepted any 10 digits, so an unchanged registered
-    // number must not be re-validated (or re-saved) here — that used to
-    // block saving the bio. Only a changed phone is validated strictly,
-    // and an invalid changed phone blocks only the phone, not the bio.
-    // Central validators: a changed phone must be a real Indian mobile
-    // (letters/symbols/short numbers rejected, +91/91 prefixes
-    // normalized to the 10 digits that get stored); the bio is capped
-    // and stripped of control characters. An empty bio is allowed --
-    // it clears the bio.
-    const phoneCheck = validatePhone(phone);
-    const existingPhone = normalizePhone(String(profile.phone_number ?? ''));
-    const phoneChanged = phoneCheck.ok
-      ? phoneCheck.value !== existingPhone
-      : normalizePhone(phone) !== existingPhone;
+    const isAdmin = String(profile.type).toUpperCase() === 'ADMIN';
     const bioCheck = validateText(bio, { label: 'Bio', maxLength: 300, required: false });
     const bioChanged = bio.trim() !== (profile.bio ?? '').trim();
-    const phoneInvalid = phoneChanged && !phoneCheck.ok;
-    const bioInvalid = bioChanged && !bioCheck.ok;
-    if (!phoneChanged && !bioChanged) {
-      Alert.alert('No changes', 'Your profile details are already up to date.');
-      return;
+    const patch: { id: string; phoneNumber?: string; username?: string; course?: string; dateOfBirth?: string } = { id: userId };
+    const problems: string[] = [];
+
+    const cleanUsername = username.trim().toLowerCase().replace(/\s/g, '');
+    if (!isAdmin && cleanUsername !== (profile.username ?? '')) {
+      if (cleanUsername.length < 3 || cleanUsername.length > INPUT_LIMITS.username || !/^[a-z0-9][a-z0-9._]*$/.test(cleanUsername)) {
+        problems.push('Username must be at least 3 characters with lowercase letters, numbers, dots or underscores.');
+      } else if (await checkUsernameExists(cleanUsername)) {
+        problems.push('Username is already taken. Try another one.');
+      } else patch.username = cleanUsername;
     }
-    if (phoneInvalid && !bioChanged) {
-      Alert.alert('Check phone', 'Phone was not saved. Enter a valid 10-digit mobile number starting with 6-9.');
-      return;
+    const existingPhone = normalizePhone(String(profile.phone_number ?? ''));
+    if (phone.trim() && normalizePhone(phone) !== existingPhone) {
+      const phoneCheck = validatePhone(phone);
+      if (!phoneCheck.ok) problems.push('Enter a valid 10-digit mobile number starting with 6-9.');
+      else if (await checkPhoneExists(phoneCheck.value)) problems.push('This phone number is already registered.');
+      else patch.phoneNumber = phoneCheck.value;
     }
-    if (bioInvalid && !phoneChanged) {
-      Alert.alert('Check bio', bioCheck.ok ? 'Bio was not saved.' : bioCheck.error);
+    const currentFacultyLabel = facultyLabel(profile.course);
+    if (faculty && FACULTY[faculty as keyof typeof FACULTY] !== currentFacultyLabel) {
+      patch.course = facultyCourseValue(faculty);
+    }
+    const rawDob = profile.date_of_birth ? String(profile.date_of_birth).slice(0, 10) : '';
+    if (dob.trim()) {
+      const iso = dobToIso(dob.trim());
+      if (!iso || iso > new Date().toISOString().slice(0, 10)) problems.push('Enter a valid date of birth as DD/MM/YYYY.');
+      else {
+        const dobCheck = validateDateOfBirth(iso);
+        if (!dobCheck.ok) problems.push(dobCheck.error);
+        else if (iso !== rawDob) patch.dateOfBirth = iso;
+      }
+    }
+    const detailsChanged = Object.keys(patch).length > 1;
+    if (!detailsChanged && !bioChanged) {
+      Alert.alert(problems.length ? 'Check details' : 'No changes', problems.join(' ') || 'Your profile details are already up to date.');
       return;
     }
     setBusy(true);
-    let phoneSaved = false;
-    let phoneFailed = false;
-    let bioSaved = false;
-    let bioFailed = false;
+    let saved = false; let bioSaved = false;
     try {
-      if (phoneChanged && !phoneInvalid) {
-        try {
-          await updateDetails.mutateAsync({ id: userId, phoneNumber: phoneCheck.ok ? phoneCheck.value : normalizePhone(phone) });
-          phoneSaved = true;
-        } catch { phoneFailed = true; }
-      }
-      if (bioChanged && !bioInvalid) {
-        try {
-          await updateBio.mutateAsync({ id: userId, bio: bioCheck.ok ? bioCheck.value : '' });
-          bioSaved = true;
-        } catch { bioFailed = true; }
-      }
+      if (detailsChanged) { await updateDetails.mutateAsync(patch); saved = true; }
+      if (bioChanged && bioCheck.ok) { await updateBio.mutateAsync({ id: userId, bio: bioCheck.value }); bioSaved = true; }
+    } catch {
+      problems.push('Some details could not be saved. Please try again.');
     } finally { setBusy(false); }
-
-    const saved = [
-      ...(phoneSaved ? ['Phone saved.'] : []),
-      ...(bioSaved ? ['Bio saved.'] : []),
-    ];
-    const notSaved = [
-      ...(phoneInvalid ? ['Phone was not saved. Enter a valid 10-digit mobile number starting with 6-9.'] : []),
-      ...(phoneFailed ? ['Phone could not be saved. Please try again.'] : []),
-      ...(bioInvalid && !bioCheck.ok ? [`Bio was not saved. ${bioCheck.error}`] : []),
-      ...(bioFailed ? ['Bio could not be saved yet. Please try again.'] : []),
-    ];
-    if (!notSaved.length) {
-      Alert.alert('Saved', saved.join(' ') || 'Your profile details were updated.');
-    } else if (saved.length) {
-      Alert.alert('Partly saved', [...saved, ...notSaved].join(' '));
-    } else {
-      Alert.alert('Save failed', notSaved.join(' '));
-    }
+    if ((saved || bioSaved) && !problems.length) Alert.alert('Saved', 'Your profile details were updated.');
+    else if (saved || bioSaved) Alert.alert('Partly saved', problems.join(' '));
+    else Alert.alert('Save failed', problems.join(' ') || 'Please try again.');
   };
 
   const toggleNotifications = async (value: boolean) => {
@@ -260,6 +261,28 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
       <Text style={labelStyle}>Phone number</Text>
       <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={15}
         accessibilityLabel="Phone number" style={inputStyle} />
+      <Text style={labelStyle}>Username</Text>
+      <TextInput value={username} onChangeText={(t) => setUsername(t.toLowerCase().replace(/\s/g, ''))}
+        editable={String(profile.type).toUpperCase() !== 'ADMIN'} autoCapitalize="none" maxLength={INPUT_LIMITS.username}
+        placeholder="Choose a username" accessibilityLabel="Username" style={inputStyle} />
+      <Text style={labelStyle}>Faculty / Course</Text>
+      <TouchableOpacity onPress={() => setShowFaculty((v) => !v)} accessibilityRole="button" accessibilityLabel="Select faculty or course"
+        style={[inputStyle, { justifyContent: 'center' }]}>
+        <Text style={{ color: faculty ? Colors.text : Colors.textSecondary }}>
+          {faculty ? FACULTY[faculty as keyof typeof FACULTY] : 'Select your faculty'}
+        </Text>
+      </TouchableOpacity>
+      {showFaculty && Object.entries(FACULTY).map(([key, label]) => (
+        <TouchableOpacity key={key} onPress={() => { setFaculty(key); setShowFaculty(false); }}
+          accessibilityRole="button" accessibilityLabel={label}
+          style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 16,
+            backgroundColor: faculty === key ? Colors.accentLight : Colors.white, borderWidth: 1, borderColor: Colors.border }}>
+          <Text style={{ color: Colors.text }}>{label}</Text>
+        </TouchableOpacity>
+      ))}
+      <Text style={labelStyle}>Date of Birth</Text>
+      <TextInput value={dob} onChangeText={setDob} keyboardType="numeric" maxLength={10}
+        placeholder="DD/MM/YYYY" accessibilityLabel="Date of Birth" style={inputStyle} />
       <TouchableOpacity onPress={() => { void saveDetails(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Save profile details" style={buttonStyle}>
         <Text style={{ color: Colors.white, fontWeight: 'bold' }}>Save details</Text>

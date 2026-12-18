@@ -40,11 +40,10 @@ describe('bright theme only, phone dark mode changes nothing', () => {
     expect(appJson.expo.plugins).toContain('./plugins/withForceLightTheme');
   });
 
-  it('registration month uses our light popup, not the native dropdown', () => {
+  it('registration uses no native dropdown (DOB moved to Settings)', () => {
     const screen = read('src/features/auth/screens/StudentRegisterScreen.tsx');
     expect(screen).not.toContain('@react-native-picker/picker');
-    expect(screen).toContain('monthModalVisible');
-    expect(screen).toContain('Select Month');
+    expect(screen).not.toContain('Date of Birth');
   });
 
   it('no screen uses the native picker or native alert', () => {

@@ -44,8 +44,9 @@ describe('profile photos', () => {
   });
 
   it('new profiles get a faculty photo at registration and repair', () => {
+    // Faculty signup se Settings mein gaya, isliye naya profile random photo leta hai.
     expect(read('src/features/auth/screens/StudentRegisterScreen.tsx'))
-      .toContain('profile_picture_index: facultyProfilePictureIndex(validated.course)');
+      .toContain('profile_picture_index: Math.floor(Math.random() * 20)');
     expect(read('lib/ensureProfile.ts'))
       .toContain('profile_picture_index: facultyProfilePictureIndex(seed.course)');
   });

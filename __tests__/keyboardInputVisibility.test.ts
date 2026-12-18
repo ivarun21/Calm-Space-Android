@@ -59,7 +59,7 @@ describe('point 2: register form (password) keyboard ke upar', () => {
   it('form ke har input par focus-scroll hai, password/confirm samet', () => {
     const inputs = register.split('<TextInput').length - 1;
     const focusHandlers = register.split('onFocus={scrollFocusedIntoView}').length - 1;
-    expect(inputs).toBeGreaterThanOrEqual(9);
+    expect(inputs).toBeGreaterThanOrEqual(5);
     expect(focusHandlers).toBe(inputs);
   });
 });
