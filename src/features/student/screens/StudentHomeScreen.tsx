@@ -17,6 +17,7 @@ import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
 import { profilePics } from '@/constants/ProfilePhotos';
+import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
@@ -31,7 +32,7 @@ const C = {
 };
 
 const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
-const TAB_SPACE = 110;
+const TAB_SPACE = 92;
 
 // Five faces in the design, mapped to existing mood values so slot
 // logic, calendar and history stay exactly as before.
@@ -56,7 +57,6 @@ export default function StudentHome() {
     if (params.tab && ['home', 'mood', 'peer'].includes(params.tab)) setActiveTab(params.tab);
   }, [params.tab]);
   const [moodModalVisible, setMoodModalVisible] = useState(false);
-  const [selectedProfilePic, setSelectedProfilePic] = useState(0);
   const [showToolkitPage, setShowToolkitPage] = useState(false);
   const [savingFace, setSavingFace] = useState<string | null>(null);
 
@@ -80,9 +80,11 @@ export default function StudentHome() {
     void (async () => { if (await checkForMoodPrompt()) setMoodModalVisible(true); })();
   }, [checkForMoodPrompt]);
 
-  useFocusEffect(useCallback(() => {
-    if (profile?.profile_picture_index !== undefined) setSelectedProfilePic(profile.profile_picture_index);
-  }, [profile]));
+  // Top-right gola: user's chosen nayi profile pic (pic1-20);
+  // faculty wali default jab tak chosen nahi hai.
+  const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
+    ? profile.profile_picture_index
+    : facultyProfilePictureIndex(profile?.course, null, profilePics.length);
 
   const handleSelectMood = async (mood: string, note?: string) => saveMood(mood, note ?? '');
 
@@ -187,7 +189,7 @@ export default function StudentHome() {
       </SmoothFadeIn>
 
       {/* Dark pill tab bar from the design */}
-      <View style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 14), backgroundColor: C.tabBar, borderRadius: 40, flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 8, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+      <View style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 14), backgroundColor: C.tabBar, borderRadius: 32, flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 8, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
         {[
           { key: 'home', label: 'Home', icon: 'home-outline' as const, onPress: () => setActiveTab('home') },
           { key: 'mood', label: 'Stats', icon: 'bar-chart' as const, onPress: () => setActiveTab('mood') },
@@ -199,8 +201,8 @@ export default function StudentHome() {
             <TouchableOpacity key={tab.key} accessibilityRole="button" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}
               onPress={tab.onPress} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
               {/* Plain icon only, no circle background (design) */}
-              <Ionicons name={tab.icon} size={23} color={active ? C.tabActive : C.tabIdle} />
-              <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? C.tabActive : C.tabIdle }}>{tab.label}</Text>
+              <Ionicons name={tab.icon} size={19} color={active ? C.tabActive : C.tabIdle} />
+              <Text style={{ fontSize: 10, fontWeight: active ? '700' : '500', color: active ? C.tabActive : C.tabIdle }}>{tab.label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -228,14 +230,17 @@ const MoodFace: React.FC<{ kind: string; stroke: string }> = ({ kind, stroke }) 
     <Circle cx="15" cy="15" r="10" fill="none" stroke={stroke} strokeWidth="2" />
     {kind === 'angry' ? (
       <>
-        <Path d="M9 11l3 3M12 11l-3 3M18 11l3 3M21 11l-3 3" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
-        <Path d="M10.5 21c1.5-1.8 7.5-1.8 9 0" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
+        {/* Gusse wali bhavein, X nahi */}
+        <Path d="M8.5 10.5l4 2M21.5 10.5l-4 2" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
+        <Circle cx="11" cy="15" r="1.4" fill={stroke} />
+        <Circle cx="19" cy="15" r="1.4" fill={stroke} />
+        <Path d="M10.5 21.5c1.5-1.8 7.5-1.8 9 0" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
       </>
     ) : (
       <>
         <Circle cx="11" cy="13" r="1.4" fill={stroke} />
         <Circle cx="19" cy="13" r="1.4" fill={stroke} />
-        <Path d={kind === 'sad' ? 'M10.5 21c1.5-1.8 7.5-1.8 9 0' : kind === 'happy' ? 'M9.5 18c1.8 3 9.2 3 11 0' : 'M11 18.5c1.5 1.8 6.5 1.8 8 0'} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
+        <Path d={kind === 'sad' ? 'M10.5 21c1.5-1.8 7.5-1.8 9 0' : kind === 'neutral' ? 'M11 19.5h8' : kind === 'happy' ? 'M9.5 17.5c1.8 3.2 9.2 3.2 11 0' : 'M11 18c1.5 2 6.5 2 8 0'} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
       </>
     )}
   </Svg>
