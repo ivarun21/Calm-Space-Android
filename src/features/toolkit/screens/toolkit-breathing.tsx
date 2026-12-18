@@ -6,6 +6,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BackButton } from '@/components/BackButton';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -236,6 +238,12 @@ export default function ToolkitBreathing() {
   const [activeExercise, setActiveExercise] = useState<string | null>(null);
   const [phase, setPhase] = useState('Inhale');
   const [isRunning, setIsRunning] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!isRunning) return;
+    const t = setInterval(() => setElapsed((e) => e + 1), 1000);
+    return () => clearInterval(t);
+  }, [isRunning]);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
 
   useFocusEffect(useCallback(() => {
@@ -455,6 +463,7 @@ export default function ToolkitBreathing() {
 
   const startExercise = (exerciseId: string) => {
     if (isRunning) return;
+    if (activeExercise !== exerciseId) setElapsed(0);
     // No delayed writes that could reactivate this screen after navigating away.
     size.setValue(100);
     ballX.setValue(-60);
@@ -464,6 +473,7 @@ export default function ToolkitBreathing() {
   };
 
   const stopExercise = () => {
+    setElapsed(0);
     setIsRunning(false);
     setActiveExercise(null);
     setPhase('Ready');
@@ -479,10 +489,57 @@ export default function ToolkitBreathing() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Breathing Exercises</Text>
+  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Breathing Exercise</Text>
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <View style={styles.heroWrap}>
+          <LinearGradient colors={['#EFE6FA', '#DDABF4']} style={styles.heroCircle}>
+            <Ionicons name="leaf-outline" size={44} color="#3D4452" />
+            {!!activeExercise && <Text style={styles.heroPhase}>{phase}</Text>}
+          </LinearGradient>
+          <View style={styles.timerRow}>
+            <View style={styles.timerCol}>
+              <Text style={styles.timerNum}>{String(Math.floor(elapsed / 60)).padStart(2, '0')}</Text>
+              <Text style={styles.timerLab}>MIN</Text>
+            </View>
+            <Text style={styles.timerColon}>:</Text>
+            <View style={styles.timerCol}>
+              <Text style={styles.timerNum}>{String(elapsed % 60).padStart(2, '0')}</Text>
+              <Text style={styles.timerLab}>SEC</Text>
+            </View>
+          </View>
+          <View style={styles.chipRow}>
+            {breathingExercises.map((ex) => (
+              <TouchableOpacity key={ex.id} disabled={isRunning}
+                onPress={() => startExercise(ex.id)}
+                style={[styles.exChip, activeExercise === ex.id && styles.exChipActive]}
+                accessibilityRole="button" accessibilityLabel={`Start ${ex.title.trim()}`}
+                accessibilityState={{ selected: activeExercise === ex.id, disabled: isRunning }}>
+                <Text style={[styles.exChipText, activeExercise === ex.id && styles.exChipTextActive]} numberOfLines={1}>
+                  {ex.id === 'box' ? 'Box Breathing' : ex.id === '478' ? '4-7-8 Relax' : 'Star Breathing'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={styles.controlsRow}>
+            <TouchableOpacity onPress={stopExercise} disabled={!activeExercise} style={styles.controlBtn}
+              accessibilityRole="button" accessibilityLabel="Restart exercise" accessibilityState={{ disabled: !activeExercise }}>
+              <Ionicons name="play-skip-back-outline" size={24} color="#111318" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => { if (isRunning) setIsRunning(false); else if (activeExercise) setIsRunning(true); else startExercise('box'); }}
+              style={styles.controlBtn}
+              accessibilityRole="button" accessibilityLabel={isRunning ? 'Pause exercise' : 'Start or resume exercise'}>
+              <Ionicons name={isRunning ? 'pause-outline' : 'play-outline'} size={28} color="#111318" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={stopExercise} disabled={!activeExercise} style={styles.controlBtn}
+              accessibilityRole="button" accessibilityLabel="Stop exercise" accessibilityState={{ disabled: !activeExercise }}>
+              <Ionicons name="stop-outline" size={24} color="#111318" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
         <Text style={styles.description}>
           Deep breathing exercises help reduce stress, anxiety, and promote relaxation. Choose an exercise below to begin.
         </Text>
@@ -625,7 +682,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#7452C2',
+    backgroundColor: '#F6EAFE',
   },
   header: {
     flexDirection: 'row',
@@ -649,8 +706,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: 'white',
-    fontSize: 24,
+    color: '#111318',
+    fontSize: 17,
     fontWeight: 'bold',
     flex: 1,
     minWidth: 0,
@@ -667,12 +724,12 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   description: {
-    color: 'white',
+    color: '#3D4452',
     fontSize: 16,
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
     padding: 15,
     borderRadius: 10,
   },
@@ -680,7 +737,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     marginBottom: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
     borderRadius: 20,
     paddingVertical: 30,
   },
@@ -843,7 +900,7 @@ const styles = StyleSheet.create({
   enhancedBreathingSection: {
     marginVertical: 20,
     padding: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
     borderRadius: 20,
   },
   sectionTitle: {
@@ -969,7 +1026,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
     borderRadius: 20,
     paddingVertical: 40,
     paddingHorizontal: 20,
@@ -1028,4 +1085,20 @@ const styles = StyleSheet.create({
     marginTop: 5,
     fontStyle: 'italic',
   },
+
+  heroWrap: { alignItems: 'center', marginBottom: 24 },
+  heroCircle: { width: 280, height: 280, borderRadius: 140, alignItems: 'center', justifyContent: 'center', shadowColor: '#C3A6E8', shadowOpacity: 0.45, shadowRadius: 30, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
+  heroPhase: { fontSize: 20, fontWeight: '800', color: '#35215E', marginTop: 12 },
+  timerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginTop: 34 },
+  timerCol: { alignItems: 'center', minWidth: 64 },
+  timerNum: { fontSize: 34, fontWeight: '800', color: '#111318' },
+  timerLab: { fontSize: 11, letterSpacing: 1.2, color: '#8A8F98', fontWeight: '700', marginTop: 2 },
+  timerColon: { fontSize: 30, fontWeight: '800', color: '#111318' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 24 },
+  exChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2D5F0' },
+  exChipActive: { backgroundColor: '#35215E', borderColor: '#35215E' },
+  exChipText: { fontSize: 13, fontWeight: '700', color: '#3D4452' },
+  exChipTextActive: { color: '#FFFFFF' },
+  controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 34, marginTop: 26 },
+  controlBtn: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
 });

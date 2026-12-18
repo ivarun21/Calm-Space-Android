@@ -6,6 +6,8 @@ import { logger } from '@/lib/logger';
 import { isSafeExternalUrl, openExternalUrl } from '@/lib/externalLinkSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -70,6 +72,12 @@ export default function MoodPlaylists() {
     }
   ];
 
+  const featured = playlists.find((pl) => pl.id === 'sleep') ?? playlists[0];
+  const categories = playlists.filter((pl) => pl.id !== featured.id);
+  const gradients: Record<string, [string, string]> = {
+    sleep: ['#1D3557', '#5B7FA6'], happy: ['#F6D67C', '#E9A5B4'], calming: ['#7FB069', '#DCE8D8'],
+    morning: ['#F2B183', '#FBEFC4'], angry: ['#8E3B46', '#E9A5B4'], stress: ['#4A90D9', '#D3E2F7'],
+  };
   const openingRef = useRef(false);
   const { width: windowWidth } = useWindowDimensions();
   // On narrow screens the icon + text + Spotify pill row squeezes the
@@ -137,48 +145,50 @@ export default function MoodPlaylists() {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Mood Playlists</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Mood Playlists</Text>
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
-        <Text style={styles.description}>
-          Choose a playlist that matches your current mood or what you need right now.
-          Each playlist is carefully curated to help you feel better! 🎶
-        </Text>
+      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
+        <Text style={styles.featuredHeading}>Featured Today</Text>
+        <LinearGradient colors={gradients[featured.id]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.featuredCard}>
+          <Text style={styles.featuredIcon}>{featured.icon}</Text>
+          <Text style={styles.featuredTitle}>{featured.title}</Text>
+          <Text style={styles.featuredDesc}>{featured.description}</Text>
+          <View style={styles.featuredRow}>
+            <Text style={styles.featuredMeta}>SPOTIFY PLAYLIST</Text>
+            <TouchableOpacity onPress={() => openPlaylist(featured)} style={styles.playPill}
+              accessibilityRole="button" accessibilityLabel={`Play ${featured.title} in Spotify`}>
+              <Ionicons name="play" size={15} color="#111318" />
+              <Text style={styles.playPillText}>Play</Text>
+            </TouchableOpacity>
+          </View>
+        </LinearGradient>
 
-        {/* Playlist Grid */}
-        <View style={styles.playlistGrid}>
-          {playlists.map((playlist) => (
-            <TouchableOpacity
-              key={playlist.id}
-              style={[styles.playlistCard, isNarrow && styles.playlistCardNarrow, { backgroundColor: playlist.color }]}
-              onPress={() => openPlaylist(playlist)}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${playlist.title} playlist in Spotify`}
-            >
-              <View style={[styles.playlistIconContainer, isNarrow && styles.playlistIconContainerNarrow]}>
-                <Text style={styles.playlistIcon}>{playlist.icon}</Text>
-              </View>
-
-              <View style={styles.playlistContent}>
-                <Text style={[styles.playlistTitle, { color: playlist.textColor }]} numberOfLines={2}>{playlist.title}</Text>
-                <Text style={[styles.playlistDescription, { color: playlist.textColor }]} numberOfLines={3}>{playlist.description}</Text>
-              </View>
-
-              <View style={[styles.spotifyIndicator, isNarrow && styles.spotifyIndicatorNarrow]}>
-                <Text style={[styles.spotifyText, { color: playlist.textColor }]} numberOfLines={1}>🎵 Spotify</Text>
+        <View style={styles.categoriesRow}>
+          <Text style={styles.categoriesHeading}>Categories</Text>
+          <Text style={styles.seeAll}>See All</Text>
+        </View>
+        <View style={styles.categoryGrid}>
+          {categories.map((playlist) => (
+            <TouchableOpacity key={playlist.id} onPress={() => openPlaylist(playlist)} activeOpacity={0.85}
+              accessibilityRole="button" accessibilityLabel={`Open ${playlist.title} playlist in Spotify`}
+              style={styles.categoryCard}>
+              <LinearGradient colors={gradients[playlist.id] ?? ['#A589E8', '#DDABF4']} style={styles.categoryArt}>
+                <Text style={styles.categoryIcon}>{playlist.icon}</Text>
+              </LinearGradient>
+              <View style={styles.categoryBody}>
+                <Text style={styles.categoryTitle} numberOfLines={2}>{playlist.title}</Text>
+                <Text style={styles.categoryDesc} numberOfLines={2}>{playlist.description}</Text>
               </View>
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* Info Section */}
         <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>💡 How to Use</Text>
+          <Text style={styles.infoTitle}>How to Use</Text>
           <Text style={styles.infoText}>• Tap any playlist card to open it in Spotify</Text>
           <Text style={styles.infoText}>• Make sure you have Spotify installed on your device</Text>
           <Text style={styles.infoText}>• Create a free Spotify account if you don't have one</Text>
@@ -186,6 +196,19 @@ export default function MoodPlaylists() {
           <Text style={styles.infoText}>• Use headphones for the best experience</Text>
         </View>
       </ScrollView>
+
+      {/* Mini player bar from the design; Play opens the featured playlist. */}
+      <View style={styles.miniPlayer}>
+        <View style={styles.miniArt}><Text style={{ fontSize: 18 }}>{featured.icon}</Text></View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.miniTitle} numberOfLines={1}>{featured.title}</Text>
+          <Text style={styles.miniSub} numberOfLines={1}>{featured.description}</Text>
+        </View>
+        <TouchableOpacity onPress={() => openPlaylist(featured)} style={styles.miniPlay}
+          accessibilityRole="button" accessibilityLabel={`Play ${featured.title} in Spotify`}>
+          <Ionicons name="play" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -193,7 +216,7 @@ export default function MoodPlaylists() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F2FC',
+    backgroundColor: '#FCFAFF',
   },
   header: {
     flexDirection: 'row',
@@ -201,7 +224,7 @@ const styles = StyleSheet.create({
     paddingTop: HEADER_TOP_PADDING,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: '#AD44A3',
+    backgroundColor: '#FCFAFF',
   },
   backButton: {
     minHeight: 44,
@@ -218,8 +241,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: 'white',
-    fontSize: 24,
+    color: '#111318',
+    fontSize: 17,
     fontWeight: 'bold',
     flex: 1,
     minWidth: 0,
@@ -386,4 +409,29 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
   },
+
+  featuredHeading: { fontSize: 24, fontWeight: '800', color: '#111318', marginBottom: 14 },
+  featuredCard: { borderRadius: 24, padding: 22, minHeight: 230, justifyContent: 'flex-end' },
+  featuredIcon: { fontSize: 40, marginBottom: 12 },
+  featuredTitle: { fontSize: 24, fontWeight: '800', color: '#FFFFFF' },
+  featuredDesc: { fontSize: 15, color: 'rgba(255,255,255,0.92)', lineHeight: 21, marginTop: 6, maxWidth: 300 },
+  featuredRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 },
+  featuredMeta: { fontSize: 11, letterSpacing: 1.2, fontWeight: '700', color: 'rgba(255,255,255,0.85)' },
+  playPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 20, minHeight: 44, justifyContent: 'center' },
+  playPillText: { fontSize: 15, fontWeight: '700', color: '#111318' },
+  categoriesRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 26, marginBottom: 14 },
+  categoriesHeading: { fontSize: 20, fontWeight: '800', color: '#111318' },
+  seeAll: { fontSize: 13, color: '#8A8F98', fontWeight: '600' },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  categoryCard: { width: '48%', backgroundColor: '#FFFFFF', borderRadius: 20, overflow: 'hidden', marginBottom: 16, shadowColor: '#C3A6E8', shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  categoryArt: { height: 110, alignItems: 'center', justifyContent: 'center' },
+  categoryIcon: { fontSize: 40 },
+  categoryBody: { padding: 14 },
+  categoryTitle: { fontSize: 16, fontWeight: '800', color: '#111318' },
+  categoryDesc: { fontSize: 13, color: '#5F4B8B', lineHeight: 18, marginTop: 4 },
+  miniPlayer: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 16, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 12, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  miniArt: { width: 48, height: 48, borderRadius: 12, backgroundColor: '#D6DDFA', alignItems: 'center', justifyContent: 'center' },
+  miniTitle: { fontSize: 15, fontWeight: '800', color: '#111318' },
+  miniSub: { fontSize: 12, color: '#8A8F98', marginTop: 2 },
+  miniPlay: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#111318', alignItems: 'center', justifyContent: 'center' },
 });

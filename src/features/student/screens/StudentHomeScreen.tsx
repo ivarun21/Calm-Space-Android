@@ -107,7 +107,7 @@ export default function StudentHome() {
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
               <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
-                <Text style={{ color: C.ink, fontSize: 30, fontWeight: '800' }} numberOfLines={2}>{getGreeting()}</Text>
+                <Text style={{ color: C.ink, fontSize: 30, fontWeight: '800' }} numberOfLines={2}>{getGreeting()}{profile?.name ? `, ${profile.name.trim().split(/\s+/)[0]}` : ''}</Text>
                 <Text style={{ color: C.sub, fontSize: 16, marginTop: 6 }}>Take a moment for yourself.</Text>
               </View>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push(settingsRoute as never)}>
@@ -143,11 +143,12 @@ export default function StudentHome() {
             </TouchableOpacity>
 
             <View style={{ flexDirection: 'row', gap: 16, marginTop: 18 }}>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Journal"
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Reflect, daily gratitude journal"
                 onPress={() => router.push('/student/journal' as never)}
                 style={{ flex: 1, backgroundColor: C.reflect, borderRadius: 32, padding: 20, minHeight: 140, justifyContent: 'flex-end' }}>
                 <View style={{ marginBottom: 12 }}><JournalIcon /></View>
-                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800' }}>Journal</Text>
+                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800' }}>Reflect</Text>
+                <Text style={{ color: C.ink, fontSize: 14, marginTop: 3 }}>Daily Gratitude</Text>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create, free canvas"
                 onPress={() => router.push('/student/doodle' as never)}

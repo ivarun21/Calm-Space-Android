@@ -8,7 +8,7 @@ import ColorPickerModal from "@/components/ColorPicker";
 import { captureRef } from "react-native-view-shot";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "@/constants/Colors";
-import { BackButton } from "@/components/BackButton";
+import { useRouter } from "expo-router";
 
 import { ReactNativeZoomableView } from "@openspacelabs/react-native-zoomable-view";
 import { Alert } from '@/lib/appAlert';
@@ -18,6 +18,7 @@ import { Alert } from '@/lib/appAlert';
 // The mandala artwork, its paths, the colour palette and the colouring
 // logic below are unchanged.
 const SampleMandala = () => {
+  const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   // Canvas fits the phone instead of a fixed 400px box overflowing it.
   const canvasSize = Math.max(240, Math.min(400, windowWidth - 64));
@@ -29,24 +30,9 @@ const SampleMandala = () => {
   const [selectedColor, setSelectedColor] = useState<string>("#FF0000");
 
   const predefinedColors = [
-    "#000000",
-    "#FF0000",
-    "#00FF00",
-    "#0000FF",
-    "#FFFF00",
-    "#FF00FF",
-    "#00FFFF",
-    "#FFA500",
-    "#800080",
-    "#FFC0CB",
-    "#A52A2A",
-    "#808080",
-    "#FF6B6B",
-    "#4ECDC4",
-    "#45B7D1",
-    "#96CEB4",
-    "#FFEAA7",
-    "#DDA0DD",
+    "#F6C6B8", "#F9DCC4", "#DCE8C8", "#BFE3D0", "#C9D6E8", "#F3C6C6",
+    "#FFC0CB", "#DDA0DD", "#FFEAA7", "#96CEB4", "#45B7D1", "#4ECDC4",
+    "#FF6B6B", "#FFA500", "#FF0000", "#800080", "#0000FF", "#000000",
   ];
 
   const handlePress = (id: number) => {
@@ -91,15 +77,27 @@ const SampleMandala = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <BackButton />
-          <View style={styles.headerText}>
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Mandala Colouring</Text>
-            <Text style={styles.subtitle} numberOfLines={2}>Pick a design, choose a colour, tap a part to fill it.</Text>
+        {/* Mandala top app bar (design): X close, pencil custom colour, check save */}
+        <View style={styles.topBar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.topCircle}
+            accessibilityRole="button" accessibilityLabel="Close mandala colouring">
+            <Ionicons name="close" size={20} color="#111318" />
+          </TouchableOpacity>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Mandala Colouring</Text>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <TouchableOpacity onPress={() => setShowColorPicker(true)} style={styles.topCircle}
+              accessibilityRole="button" accessibilityLabel="Custom colour">
+              <Ionicons name="pencil-outline" size={19} color="#111318" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => { if (selectedTemplate) void saveSvgToGallery(); }}
+              disabled={!selectedTemplate} style={[styles.topCircle, !selectedTemplate && { opacity: 0.45 }]}
+              accessibilityRole="button" accessibilityLabel="Save as image"
+              accessibilityState={{ disabled: !selectedTemplate }}>
+              <Ionicons name="checkmark" size={20} color="#111318" />
+            </TouchableOpacity>
           </View>
-          <View style={styles.sunDot} />
         </View>
+        <Text style={styles.subtitle}>Pick a design, choose a colour, tap a part to fill it.</Text>
 
         {/* Template selection */}
         <View style={styles.card}>
@@ -329,7 +327,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   card: {
-    backgroundColor: "rgba(255,255,255,0.94)",
+    backgroundColor: "#F0E4FA",
     borderRadius: 24,
     paddingVertical: 14,
     paddingHorizontal: 14,
@@ -443,7 +441,7 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
   },
   canvasCard: {
-    backgroundColor: "rgba(255,255,255,0.94)",
+    backgroundColor: "#111111",
     borderRadius: 24,
     padding: 16,
     alignItems: "center",
@@ -459,7 +457,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: "#111111",
     borderRadius: 18,
     borderWidth: 1,
     borderColor: Colors.accentLight,
@@ -473,7 +471,7 @@ const styles = StyleSheet.create({
   canvasHint: {
     marginTop: 10,
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: "#EFE6FA",
     textAlign: "center",
   },
   emptyCanvas: {
@@ -549,4 +547,7 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.45,
   },
+
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 6 },
+  topCircle: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#EFE6FA", alignItems: "center", justifyContent: "center" },
 });
