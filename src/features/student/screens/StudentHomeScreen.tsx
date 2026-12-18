@@ -172,11 +172,6 @@ export default function StudentHome() {
               <HomeButton icon={require('@/assets/images/message.png')} label="Messages" badge={unreadMessages} onPress={() => router.push(messagesRoute as never)} />
             </View>
             <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="SOS emergency" onPress={() => router.push('/student/emergency')}
-                style={{ flex: 1, backgroundColor: '#F6D5D5', borderRadius: 24, padding: 16, alignItems: 'center' }}>
-                <Ionicons name="alert-circle" size={26} color="#B3261E" />
-                <Text style={{ color: C.ink, fontWeight: '800', marginTop: 6 }}>SOS</Text>
-              </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Learning" onPress={() => router.push('/student/learning' as never)}
                 style={{ flex: 1, backgroundColor: '#DCE8D8', borderRadius: 24, padding: 16, alignItems: 'center' }}>
                 <Ionicons name="school-outline" size={26} color="#3F6B3A" />
@@ -189,6 +184,11 @@ export default function StudentHome() {
                   <Text style={{ color: C.ink, fontWeight: '800', marginTop: 6 }}>Peer</Text>
                 </TouchableOpacity>
               )}
+            </View>
+            {/* Bell + announcements: home page ke sabse neeche (Varun) */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 26, marginBottom: 4 }}>
+              <Ionicons name="notifications-outline" size={24} color={C.ink} />
+              <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>Notifications</Text>
             </View>
             <AnnouncementsCard profileType={profile?.type} />
           </ScrollView>

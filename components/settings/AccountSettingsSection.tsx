@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import React, { useEffect, useState } from 'react';
 import { Platform, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { checkPhoneExists, checkUsernameExists, useUpdateBio, useUpdateProfileDetails } from '@/api/Profile';
 import { FACULTY, facultyCourseValue, facultyLabel } from '@/constants/courses';
@@ -35,6 +37,9 @@ const buttonStyle = {
 };
 
 export function AccountSettingsSection({ profile, userId }: { profile: Profile | null; userId: string | null }) {
+  const router = useRouter();
+  // SOS Settings ke andar (Varun): helplines/location flow same route.
+  const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
   const updateDetails = useUpdateProfileDetails();
   const updateBio = useUpdateBio();
   const { blockedIds, unblock } = useBlockedUsers(userId);
@@ -318,6 +323,13 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
           </TouchableOpacity>
         </View>
       ))}
+
+      <TouchableOpacity onPress={() => router.push(sosRoute as never)}
+        accessibilityRole="button" accessibilityLabel="SOS emergency"
+        style={{ backgroundColor: '#F6D5D5', borderRadius: 16, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
+        <Ionicons name="alert-circle" size={24} color="#B3261E" />
+        <Text style={{ color: '#B3261E', fontWeight: 'bold' }}>SOS</Text>
+      </TouchableOpacity>
 
       <TouchableOpacity onPress={() => { void exportData(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Export my data" style={buttonStyle}>
