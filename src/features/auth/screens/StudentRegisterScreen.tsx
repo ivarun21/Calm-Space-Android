@@ -3,7 +3,8 @@ import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import SplashLogo from '@/components/SplashLogo';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { FACULTY, facultyCourseValue } from '@/constants/courses';
@@ -18,7 +19,6 @@ import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
 import { facultyProfilePictureIndex } from '@/lib/profilePhotoStorage';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
@@ -437,255 +437,84 @@ export default function StudentRegister() {
 
 
   return (
-    <View style={styles.container}>
-      <Svg height="100%" width="100%" style={styles.svg} viewBox="0 0 100 100">
-        <Path d="M0,20 C30,40 70,0 100,20 L100,100 L0,100 Z" fill="#EFE6FA" />
-      </Svg>
-
+    <LinearGradient colors={['#FCFAFF', '#F6EAFE', '#F4ECFB']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
       <KeyboardAvoidingView style={[styles.flex1, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {/* Header */}
-        <View style={styles.header}>
-          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-          <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit>Registration Page</Text>
-        </View>
-
         <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={[styles.scrollContainer, { paddingBottom: scrollPaddingAboveKeyboard(30, keyboardInset) }]}>
-            {/* Rate Limit Notice */}
-            <View style={styles.noticeBox}>
-              <Ionicons name="information-circle" size={20} color="#7452C2" style={styles.noticeIcon} />
-              <Text style={styles.noticeText}>
-                Please fill the form carefully. Multiple registration attempts may trigger a security cooldown.
+            <View style={styles.logoWrap}><SplashLogo size={150} /></View>
+            <Text style={styles.title}>Start Your Journey</Text>
+
+            <Text style={styles.label}>Full Name</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={name} onChangeText={handleNameChange} placeholder="e.g. Alex Smith" placeholderTextColor="#9AA0A6" autoCapitalize="words" maxLength={INPUT_LIMITS.name} accessibilityLabel="Full Name" />
+
+            <Text style={styles.label}>Email-Id</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={email} onChangeText={handleEmailChange} placeholder="e.g.@example.com" placeholderTextColor="#9AA0A6" keyboardType="email-address" autoCapitalize="none" maxLength={INPUT_LIMITS.email} accessibilityLabel="Email-Id" />
+
+            <Text style={styles.label}>Registration No. (Optional)</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={registrationNumber} onChangeText={handleRegistrationChange} placeholder="@registration no." placeholderTextColor="#9AA0A6" keyboardType="numeric" maxLength={INPUT_LIMITS.registrationNumber} accessibilityLabel="Registration number, optional" />
+
+            <Text style={styles.label}>Username</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={username} onChangeText={handleUsernameChange} placeholder="Choose a username" placeholderTextColor="#9AA0A6" autoCapitalize="none" maxLength={INPUT_LIMITS.username} accessibilityLabel="Username" />
+
+            <Text style={styles.label}>Phone Number</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={phone} onChangeText={handlePhoneChange} placeholder="10-digit phone number" placeholderTextColor="#9AA0A6" keyboardType="phone-pad" maxLength={10} accessibilityLabel="Phone Number" />
+
+            <Text style={styles.label}>Faculty / Course</Text>
+            <TouchableOpacity onPress={() => setCourseModalVisible(true)} style={styles.selectButton} accessibilityRole="button" accessibilityLabel="Select faculty or course">
+              <Text style={[styles.inputText, { color: course ? '#111111' : '#9AA0A6' }]} numberOfLines={1}>{course ? (FACULTY[course as keyof typeof FACULTY] ?? course.replace(/_/g, ' ')) : 'Select your faculty'}</Text>
+              <Ionicons name="chevron-down" size={20} color="#8A8F98" />
+            </TouchableOpacity>
+
+            <Text style={styles.label}>Date of Birth</Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 22 }}>
+              <View style={{ flex: 2 }}>
+                <TouchableOpacity onPress={() => setMonthModalVisible(true)} style={[styles.selectButton, { marginBottom: 0 }]} accessibilityRole="button" accessibilityLabel="Select birth month">
+                  <Text style={[styles.inputText, { color: selectedMonth ? '#111111' : '#9AA0A6' }]} numberOfLines={1}>{selectedMonth ? `${selectedMonth.padStart(2, '0')} - ${new Date(2000, Number(selectedMonth) - 1, 1).toLocaleString('default', { month: 'long' })}` : 'Month'}</Text>
+                  <Ionicons name="chevron-down" size={20} color="#8A8F98" />
+                </TouchableOpacity>
+              </View>
+              <View style={{ flex: 1 }}>
+                <TextInput onFocus={scrollFocusedIntoView} style={styles.dobInput} placeholder="Day" placeholderTextColor="#9AA0A6" value={selectedDay} onChangeText={(text) => setSelectedDay(text.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="numeric" maxLength={2} accessibilityLabel="Birth day" />
+              </View>
+              <View style={{ flex: 1.5 }}>
+                <TextInput onFocus={scrollFocusedIntoView} style={styles.dobInput} placeholder="Year" placeholderTextColor="#9AA0A6" value={selectedYear} onChangeText={(text) => setSelectedYear(text.replace(/[^0-9]/g, '').slice(0, 4))} keyboardType="numeric" maxLength={4} accessibilityLabel="Birth year" />
+              </View>
+            </View>
+
+            <Text style={styles.label}>Password</Text>
+            <View style={styles.passwordWrapper}>
+              <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} value={password} onChangeText={setPassword} placeholder="••••••••" placeholderTextColor="#9AA0A6" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
+              <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.passwordToggle} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
+                <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A8F98" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.label}>Confirm Password</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#9AA0A6" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
+
+            <View style={styles.consentRow}>
+              <TouchableOpacity onPress={() => setConsentAccepted((v) => !v)} accessibilityRole="checkbox" accessibilityLabel="Accept Terms and Privacy Policy" accessibilityState={{ checked: consentAccepted }} style={[styles.checkbox, consentAccepted && styles.checkboxChecked]}>
+                {consentAccepted && <Ionicons name="checkmark" size={16} color="#fff" />}
+              </TouchableOpacity>
+              <Text style={styles.consentText}>
+                I agree to the{' '}
+                <Text style={styles.consentLink} onPress={() => router.push('/term')}>Terms</Text>
+                {' '}and{' '}
+                <Text style={styles.consentLink} onPress={() => router.push('/settings/privacy')}>Privacy Policy</Text>
               </Text>
             </View>
 
-            <View style={styles.formContainer}>
-              {/* Name */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Full Name *</Text>
-                <TextInput
-                  onFocus={scrollFocusedIntoView}
-                  style={styles.input}
-                  value={name}
-                  onChangeText={handleNameChange}
-                  placeholder="Enter your full name"
-                  placeholderTextColor="#A99BD0"
-                  autoCapitalize="words"
-                  maxLength={INPUT_LIMITS.name}
-                />
+            <TouchableOpacity style={[styles.registerButton, loading && styles.registerButtonDisabled]} onPress={signUpWithEmail} disabled={loading} accessibilityRole="button" accessibilityLabel="Create Account" accessibilityState={{ disabled: loading, busy: loading }}>
+              <Text style={styles.registerButtonText}>{loading ? 'Creating account...' : 'Create Account'}</Text>
+            </TouchableOpacity>
 
-              </View>
-
-              {/* Email */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Email Address *</Text>
-                <TextInput
-                  onFocus={scrollFocusedIntoView}
-                  style={styles.input}
-                  value={email}
-                  onChangeText={handleEmailChange}
-                  placeholder="e.g., name@gmail.com"
-                  placeholderTextColor="#A99BD0"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  maxLength={INPUT_LIMITS.email}
-                />
-
-              </View>
-
-              {/* Phone */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Phone Number *</Text>
-                <TextInput
-                  onFocus={scrollFocusedIntoView}
-                  style={styles.input}
-                  value={phone}
-                  onChangeText={handlePhoneChange}
-                  placeholder="Enter 10-digit phone number"
-                  placeholderTextColor="#A99BD0"
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                />
-
-              </View>
-
-              {/* Username */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Username *</Text>
-                <TextInput
-                  onFocus={scrollFocusedIntoView}
-                  style={styles.input}
-                  value={username}
-                  onChangeText={handleUsernameChange}
-                  placeholder="Choose a username"
-                  placeholderTextColor="#A99BD0"
-                  autoCapitalize="none"
-                  maxLength={INPUT_LIMITS.username}
-                />
-
-              </View>
-
-              {/* Registration Number */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Registration Number (Optional)</Text>
-                <TextInput
-                  onFocus={scrollFocusedIntoView}
-                  style={styles.input}
-                  value={registrationNumber}
-                  onChangeText={handleRegistrationChange}
-                  placeholder="Enter if you have one"
-                  placeholderTextColor="#A99BD0"
-                  keyboardType="numeric"
-                  maxLength={INPUT_LIMITS.registrationNumber}
-                />
-
-              </View>
-
-              {/* Course */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Course/Program *</Text>
-                <TouchableOpacity onPress={() => setCourseModalVisible(true)} style={styles.selectCourseButton}>
-                  <Text style={[styles.inputText, { color: course ? '#333' : '#A99BD0' }]} numberOfLines={1}>{course ? (FACULTY[course as keyof typeof FACULTY] ?? course.replace(/_/g, ' ')) : 'Select your course or program'}</Text>
-                  <Ionicons name="chevron-down" size={20} color="#666" />
-                </TouchableOpacity>
-              </View>
-
-              {/* Date of Birth - Google Style */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Date of Birth *</Text>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-
-                  {/* Month dropdown: our own light popup, never the native
-                      Android dropdown (it turns black in phone dark mode) */}
-                  <View style={{ flex: 2 }}>
-                    <TouchableOpacity
-                      onPress={() => setMonthModalVisible(true)}
-                      style={[styles.selectCourseButton, { height: 50 }]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Select birth month"
-                    >
-                      <Text style={[styles.inputText, { color: selectedMonth ? '#35215E' : '#A99BD0' }]} numberOfLines={1}>
-                        {selectedMonth
-                          ? `${selectedMonth.padStart(2, '0')} - ${new Date(2000, Number(selectedMonth) - 1, 1).toLocaleString('default', { month: 'long' })}`
-                          : 'Month'}
-                      </Text>
-                      <Ionicons name="chevron-down" size={20} color="#666" />
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Day */}
-                  <View style={{ flex: 1 }}>
-                    <TextInput
-                  onFocus={scrollFocusedIntoView}
-                      style={styles.dobInput}
-                      placeholder="Day"
-                      value={selectedDay}
-                      onChangeText={(text) => {
-                        const num = text.replace(/[^0-9]/g, '').slice(0, 2);
-                        setSelectedDay(num);
-                      }}
-                      keyboardType="numeric"
-                      maxLength={2}
-                    />
-                  </View>
-
-                  {/* Year */}
-                  <View style={{ flex: 1.5 }}>
-                    <TextInput
-                  onFocus={scrollFocusedIntoView}
-                      style={styles.dobInput}
-                      placeholder="Year"
-                      value={selectedYear}
-                      onChangeText={(text) => {
-                        const num = text.replace(/[^0-9]/g, '').slice(0, 4);
-                        setSelectedYear(num);
-                      }}
-                      keyboardType="numeric"
-                      maxLength={4}
-                    />
-                  </View>
-                </View>
-
-                {/* Preview */}
-                {selectedMonth && selectedDay && selectedYear && (
-                  <Text style={{ fontSize: 12, color: '#666', marginTop: 5, alignSelf: 'flex-end' }}>
-                    → {selectedDay}/{selectedMonth.padStart(2, '0')}/{selectedYear}
-                  </Text>
-                )}
-              </View>
-
-
-              {/* Password */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Password *</Text>
-                <View style={styles.passwordWrapper}>
-                  <TextInput
-                  onFocus={scrollFocusedIntoView}
-                    style={[styles.input, { paddingRight: 48 }]}
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder="Create a password (min 8 characters)"
-                    placeholderTextColor="#A99BD0"
-                    secureTextEntry={!passwordVisible}
-                    maxLength={INPUT_LIMITS.newPassword}
-                  />
-                  <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.passwordToggle} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
-                    <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#666" />
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* Confirm Password */}
-              <View style={styles.inputWrapper}>
-                <Text style={styles.label}>Confirm Password *</Text>
-                <TextInput
-                  onFocus={scrollFocusedIntoView}
-                  style={styles.input}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  placeholder="Re-enter your password"
-                  placeholderTextColor="#A99BD0"
-                  secureTextEntry={!passwordVisible}
-                  maxLength={INPUT_LIMITS.newPassword}
-                  accessibilityLabel="Confirm password"
-                />
-              </View>
-
-              {/* Consent */}
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 16 }}>
-                <TouchableOpacity
-                  onPress={() => setConsentAccepted((v) => !v)}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel="Accept Terms of Service and Privacy Policy"
-                  accessibilityState={{ checked: consentAccepted }}
-                  style={{ width: 28, height: 28, borderWidth: 2, borderColor: Colors.primary, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: consentAccepted ? Colors.primary : Colors.white }}
-                >
-                  {consentAccepted && <Ionicons name="checkmark" size={18} color="#fff" />}
-                </TouchableOpacity>
-                <Text style={{ flex: 1, color: '#444', lineHeight: 20 }}>
-                  I agree to the{' '}
-                  <Text style={{ color: Colors.primary, fontWeight: 'bold' }} onPress={() => router.push('/term')}>Terms of Service</Text>
-                  {' '}and{' '}
-                  <Text style={{ color: Colors.primary, fontWeight: 'bold' }} onPress={() => router.push('/settings/privacy')}>Privacy Policy</Text>
-                  .
-                </Text>
-              </View>
-
-              {/* Register Button */}
-              <TouchableOpacity
-                style={[
-                  styles.registerButton,
-                  loading && styles.registerButtonDisabled   // ← add disabled style when loading
-                ]}
-                onPress={signUpWithEmail}
-                disabled={loading}                        // ← disable button while loading
-              >
-                <Text style={styles.registerButtonText}>
-                  {loading ? 'Creating account...' : 'Register'}
-                </Text>
+            <View style={styles.loginRow}>
+              <Text style={styles.loginText}>Already have an account? </Text>
+              <TouchableOpacity onPress={() => router.replace('/')} accessibilityRole="button" accessibilityLabel="Log In">
+                <Text style={styles.loginLink}>Log In</Text>
               </TouchableOpacity>
-              <MedicalDisclaimer />
             </View>
+            <MedicalDisclaimer />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -749,69 +578,39 @@ export default function StudentRegister() {
           </View>
         </View>
       </Modal>
-    </View>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+  container: { flex: 1 },
   flex1: { flex: 1 },
-  svg: { position: 'absolute', top: '20%' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 15, backgroundColor: 'transparent' },
-  backButton: { backgroundColor: Colors.white, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, marginRight: 15, elevation: 4, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, borderWidth: 2, borderColor: Colors.primary },
-  backButtonText: { color: Colors.primary, fontSize: 12, fontWeight: 'bold' },
-  headerText: { color: Colors.primary, fontSize: 30, flexShrink: 1, fontWeight: 'bold', flex: 1, textShadowColor: 'transparent', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0 },
-  scrollContainer: { paddingHorizontal: 20, paddingBottom: 30 },
-  formContainer: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 25, marginTop: 20, elevation: 8, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
-  inputWrapper: { marginBottom: 20 },
-  label: { fontSize: 14, fontWeight: '600', color: Colors.primary, marginBottom: 8 },
-  input: { backgroundColor: '#FBF8FE', borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: '#E6DEF2', color: '#35215E' },
-  hint: { fontSize: 11, color: '#666', marginTop: 4, fontStyle: 'italic' },
-  selectCourseButton: { backgroundColor: '#FBF8FE', borderRadius: 10, padding: 14, borderWidth: 1, borderColor: '#E6DEF2', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  scrollContainer: { paddingHorizontal: 34, paddingTop: HEADER_TOP_PADDING, paddingBottom: 28, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  logoWrap: { alignItems: 'center', marginBottom: 24 },
+  title: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#111111', marginBottom: 40, letterSpacing: 0.2 },
+  label: { fontSize: 15, color: '#111111', marginBottom: 8, fontWeight: '500' },
+  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  selectButton: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, marginBottom: 22, borderWidth: 1, borderColor: '#F0E6F7', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   inputText: { fontSize: 16, flex: 1 },
-  passwordWrapper: { position: 'relative' },
-  passwordToggle: { position: 'absolute', right: 12, top: 14, padding: 4 },
-  registerButton: { backgroundColor: Colors.primary, paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 10, elevation: 3, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4 },
-  registerButtonText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
+  dobInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 14, paddingVertical: 17, fontSize: 16, textAlign: 'center', color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  passwordWrapper: { position: 'relative', marginBottom: 22 },
+  passwordInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, paddingRight: 52, fontSize: 16, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  passwordToggle: { position: 'absolute', right: 18, top: 15, padding: 4 },
+  consentRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 22 },
+  checkbox: { width: 24, height: 24, borderWidth: 1.5, borderColor: '#D8CBE8', borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: '#FFFFFF' },
+  checkboxChecked: { backgroundColor: '#7452C2', borderColor: '#7452C2' },
+  consentText: { flex: 1, color: '#6B7280', fontSize: 14, lineHeight: 20 },
+  consentLink: { color: '#111111', textDecorationLine: 'underline' },
+  registerButton: { backgroundColor: '#49556B', paddingVertical: 18, borderRadius: 32, width: '100%', alignItems: 'center', justifyContent: 'center', minHeight: 58 },
+  registerButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  registerButtonDisabled: { opacity: 0.6 },
+  loginRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 28 },
+  loginText: { color: '#111111', fontSize: 15 },
+  loginLink: { color: '#2563EB', fontSize: 15, fontWeight: '700' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' },
   modalContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '70%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#E6DEF2' },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.primary },
   courseItem: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#FBF8FE', backgroundColor: '#FFFFFF' },
   courseText: { fontSize: 16, color: '#35215E' },
-  registerButtonDisabled: {
-    backgroundColor: '#A589E8',   // a muted version of your primary color (or use Colors.primary + opacity)
-    opacity: 0.7,
-  },
-  noticeBox: {
-    backgroundColor: '#F5EFFA',
-    borderRadius: 12,
-    padding: 15,
-    marginTop: 15,
-    marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#EFE6FA',
-  },
-  noticeIcon: {
-    marginRight: 10,
-  },
-  noticeText: {
-    fontSize: 13,
-    color: '#7452C2',
-    flex: 1,
-    lineHeight: 18,
-  },
-  dobInput: {
-    color: '#35215E',
-    backgroundColor: '#FBF8FE',
-    borderRadius: 10,
-    padding: 14,
-    fontSize: 16,
-    textAlign: 'center',
-    borderWidth: 1,
-    borderColor: '#E6DEF2',
-    height: 50,
-  },
 });
