@@ -9,7 +9,7 @@ function fixture() {
         android: { package: 'com.calmspace.helpdeskapp', versionCode: 2, allowBackup: false, permissions: [], jsEngine: 'hermes' },
         plugins: [
           'expo-router',
-          ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true } }],
+          ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, enablePngCrunchInReleaseBuilds: true } }],
           './plugins/withProguardRules',
           ['expo-location', { locationWhenInUsePermission: 'SOS only' }],
         ],
@@ -83,6 +83,15 @@ describe('local Android Studio release preflight', () => {
     const config = fixture();
     config.app.expo.plugins[1][1].android.proguardRules = '-include ./proguard-rules.pro';
     expect(verifyAndroidRelease(config).errors.join(' ')).toContain('silently ignored');
+  });
+
+  it('blocks PNG crunch off and removed unused dependencies returning', () => {
+    const config = fixture();
+    config.app.expo.plugins[1][1].android.enablePngCrunchInReleaseBuilds = false;
+    config.pkg.dependencies['@react-native-picker/picker'] = '2.11.4';
+    const errors = verifyAndroidRelease(config).errors.join(' ');
+    expect(errors).toContain('enablePngCrunchInReleaseBuilds');
+    expect(errors).toContain('@react-native-picker/picker');
   });
 
   it('warns about an invalid push project ID without blocking a local build', () => {
