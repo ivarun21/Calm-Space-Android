@@ -142,12 +142,11 @@ export default function StudentHome() {
             </TouchableOpacity>
 
             <View style={{ flexDirection: 'row', gap: 16, marginTop: 18 }}>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Reflect, daily gratitude"
-                onPress={() => router.push('/student/three-minute-gratitude' as never)}
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Journal"
+                onPress={() => router.push('/student/journal' as never)}
                 style={{ flex: 1, backgroundColor: C.reflect, borderRadius: 32, padding: 20, minHeight: 140, justifyContent: 'flex-end' }}>
                 <Ionicons name="book-outline" size={28} color={C.ink} style={{ marginBottom: 12 }} />
-                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800' }}>Reflect</Text>
-                <Text style={{ color: C.ink, fontSize: 14, marginTop: 3 }}>Daily Gratitude</Text>
+                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800' }}>Journal</Text>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create, free canvas"
                 onPress={() => router.push('/student/doodle' as never)}
@@ -166,10 +165,10 @@ export default function StudentHome() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
               <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
               <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="CALM Support" onPress={() => router.push('/student/student-calm')} />
-              <HomeButton icon={require('@/assets/images/community.png')} label="Community" onPress={() => router.push('/student/buddy-connect')} />
               <HomeButton icon={require('@/assets/images/journal.png')} label="Journal" onPress={() => router.push('/student/journal')} />
               <HomeButton icon={require('@/assets/images/supportself.png')} label="Support" onPress={() => router.push('/student/support')} />
               <HomeButton icon={require('@/assets/images/message.png')} label="Messages" badge={unreadMessages} onPress={() => router.push(messagesRoute as never)} />
+              <HomeButton icon={require('@/assets/images/community.png')} label="Community" onPress={() => router.push('/student/buddy-connect')} />
             </View>
             <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Learning" onPress={() => router.push('/student/learning' as never)}
