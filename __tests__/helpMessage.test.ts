@@ -58,7 +58,7 @@ describe('help message', () => {
   });
 });
 
-describe('signup registration optional + help form fields', () => {
+describe('signup registration compulsory + help form fields', () => {
   const fs = require('fs');
   const register = fs.readFileSync(
     'src/features/auth/screens/StudentRegisterScreen.tsx', 'utf8');
@@ -66,11 +66,11 @@ describe('signup registration optional + help form fields', () => {
   const admin = fs.readFileSync(
     'src/features/admin/screens/AdminSettingsScreen.tsx', 'utf8');
 
-  it('signup does not require registration number', () => {
+  it('signup requires registration number', () => {
     expect(register).toContain('Registration No.');
     expect(register).not.toContain('Registration No. (Optional)');
-    expect(register).not.toContain('!input.registrationNumber.trim()');
-    expect(register).toContain('registrationValue && await checkRegistrationNumberExists');
+    expect(register).toContain('!input.registrationNumber.trim()');
+    expect(register).toContain('await checkRegistrationNumberExists(registrationValue)');
   });
 
   it('help form has name, email and optional registration', () => {

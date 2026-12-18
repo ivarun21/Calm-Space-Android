@@ -100,7 +100,7 @@ export default function StudentRegister() {
     confirmPassword: string;
     consentAccepted: boolean;
   }) => {
-    if (!input.name.trim() || !input.email.trim() || !input.password || !input.confirmPassword) {
+    if (!input.name.trim() || !input.email.trim() || !input.registrationNumber.trim() || !input.password || !input.confirmPassword) {
       Alert.alert("Missing Fields", "All fields are required.");
       return null;
     }
@@ -111,18 +111,14 @@ export default function StudentRegister() {
       Alert.alert("Invalid Email", "Please enter a valid email address (e.g., name@example.com).");
       return null;
     }
-    // Registration number khaali chhode to bhi account ban jayega;
-    // daale to numeric check hoga. Username, phone, faculty aur
-    // date of birth Settings se baad mein bhare ja sakte hain.
-    let registrationValue: string | null = null;
-    if (input.registrationNumber.trim()) {
-      const registrationCheck = validateRegistrationNumber(input.registrationNumber);
-      if (!registrationCheck.ok || !/^\d{1,15}$/.test(registrationCheck.value) || /^0+$/.test(registrationCheck.value)) {
-        Alert.alert("Invalid Registration Number", "Registration number must contain only numbers.");
-        return null;
-      }
-      registrationValue = registrationCheck.value;
+    // Registration number compulsory hai. Username, phone, faculty
+    // aur date of birth Settings se baad mein bhare ja sakte hain.
+    const registrationCheck = validateRegistrationNumber(input.registrationNumber);
+    if (!registrationCheck.ok || !/^\d{1,15}$/.test(registrationCheck.value) || /^0+$/.test(registrationCheck.value)) {
+      Alert.alert("Invalid Registration Number", "Registration number must contain only numbers.");
+      return null;
     }
+    const registrationValue = registrationCheck.value;
     const passwordCheck = validateNewPassword(input.password);
     if (!passwordCheck.ok) { Alert.alert("Invalid Password", passwordCheck.error); return null; }
     if (input.password !== input.confirmPassword) {
@@ -133,7 +129,7 @@ export default function StudentRegister() {
       Alert.alert("Consent required", "Please accept the Terms of Service and Privacy Policy to register.");
       return null;
     }
-    if (registrationValue && await checkRegistrationNumberExists(registrationValue)) {
+    if (await checkRegistrationNumberExists(registrationValue)) {
       Alert.alert("Registration Number taken", "Registration number is already taken.");
       return null;
     }
@@ -171,7 +167,7 @@ export default function StudentRegister() {
         options: {
           data: {
             name: validated.name,
-            registration_number: validated.registrationNumber ?? undefined,
+            registration_number: validated.registrationNumber,
             type: "STUDENT",
           },
         }
@@ -238,7 +234,7 @@ export default function StudentRegister() {
         // Trigger wala hi default username, Settings se badal sakte hain.
         username: `u_${authData.user.id.slice(0, 8)}`,
         type: 'STUDENT',
-        registration_number: validated.registrationNumber ? Number(validated.registrationNumber) : null,
+        registration_number: Number(validated.registrationNumber),
         phone_number: null,
         course: null,
         date_of_birth: null,
