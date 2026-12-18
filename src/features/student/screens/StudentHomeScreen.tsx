@@ -159,37 +159,23 @@ export default function StudentHome() {
               </TouchableOpacity>
             </View>
 
-            {/* Existing features not in the design stay reachable below
-                until Varun decides their final place. */}
-            <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800', marginTop: 30, marginBottom: 12 }}>More</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 18 }}>
               <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
               <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="CALM Support" onPress={() => router.push('/student/student-calm')} />
-              <HomeButton icon={require('@/assets/images/journal.png')} label="Journal" onPress={() => router.push('/student/journal')} />
               <HomeButton icon={require('@/assets/images/supportself.png')} label="Support" onPress={() => router.push('/student/support')} />
               <HomeButton icon={require('@/assets/images/message.png')} label="Messages" badge={unreadMessages} onPress={() => router.push(messagesRoute as never)} />
-              <HomeButton icon={require('@/assets/images/community.png')} label="Community" onPress={() => router.push('/student/buddy-connect')} />
             </View>
-            <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Learning" onPress={() => router.push('/student/learning' as never)}
-                style={{ flex: 1, backgroundColor: '#DCE8D8', borderRadius: 24, padding: 16, alignItems: 'center' }}>
-                <Ionicons name="school-outline" size={26} color="#3F6B3A" />
-                <Text style={{ color: C.ink, fontWeight: '800', marginTop: 6 }}>Learning</Text>
+            {profile?.type === 'PEER' && (
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Peer" onPress={() => setActiveTab('peer')}
+                style={{ backgroundColor: C.create, borderRadius: 24, padding: 16, alignItems: 'center', marginTop: 4 }}>
+                <Ionicons name="people" size={26} color="#5B4A7A" />
+                <Text style={{ color: C.ink, fontWeight: '800', marginTop: 6 }}>Peer</Text>
               </TouchableOpacity>
-              {profile?.type === 'PEER' && (
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Peer" onPress={() => setActiveTab('peer')}
-                  style={{ flex: 1, backgroundColor: C.create, borderRadius: 24, padding: 16, alignItems: 'center' }}>
-                  <Ionicons name="people" size={26} color="#5B4A7A" />
-                  <Text style={{ color: C.ink, fontWeight: '800', marginTop: 6 }}>Peer</Text>
-                </TouchableOpacity>
-              )}
+            )}
+            {/* Announcements: home page ke sabse neeche (Varun) */}
+            <View style={{ marginTop: 12 }}>
+              <AnnouncementsCard profileType={profile?.type} />
             </View>
-            {/* Bell + announcements: home page ke sabse neeche (Varun) */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 26, marginBottom: 4 }}>
-              <Ionicons name="notifications-outline" size={24} color={C.ink} />
-              <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>Notifications</Text>
-            </View>
-            <AnnouncementsCard profileType={profile?.type} />
           </ScrollView>
         )}
 
