@@ -439,7 +439,7 @@ export default function RootLayout() {
     return (
       <SafeAreaProvider>
         <LinearGradient
-          colors={['#FFFFFF', '#F3E8FF']}
+          colors={['#FFFFFF', '#F6E9FD']}
           style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}
         >
           <SplashLogo size={180} />
