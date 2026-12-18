@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
 import { useProfile } from '@/api/Profile';
@@ -35,18 +36,16 @@ const TAB_SPACE = 110;
 // Five faces in the design, mapped to existing mood values so slot
 // logic, calendar and history stay exactly as before.
 const FACES = [
-  { emoji: '😡', label: 'Angry', circle: '#F6D5D5' },
-  { emoji: '😔', label: 'Sad', circle: '#F7E3D3' },
-  { emoji: '😐', label: 'Neutral', circle: '#F7F0D3' },
-  { emoji: '🙂', label: 'Good', circle: '#DCE8D8' },
-  { emoji: '😄', label: 'Happy', circle: '#D3E2F7' },
+  { emoji: '😡', label: 'Angry', circle: '#F6D5D5', stroke: '#F08A8A', kind: 'angry' },
+  { emoji: '😔', label: 'Sad', circle: '#F7E3D3', stroke: '#F2B183', kind: 'sad' },
+  { emoji: '😐', label: 'Neutral', circle: '#F7F0D3', stroke: '#EBCB6B', kind: 'neutral' },
+  { emoji: '🙂', label: 'Good', circle: '#DCE8D8', stroke: '#8FB573', kind: 'good' },
+  { emoji: '😄', label: 'Happy', circle: '#D3E2F7', stroke: '#4A90D9', kind: 'happy' },
 ];
 
-function getGreeting(userName?: string) {
+function getGreeting() {
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : hour < 21 ? 'Good Evening' : 'Good Night';
-  const first = userName?.trim().split(/\s+/)[0];
-  return first ? `${greeting}, ${first}` : greeting;
+  return hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : hour < 21 ? 'Good Evening' : 'Good Night';
 }
 
 export default function StudentHome() {
@@ -106,7 +105,7 @@ export default function StudentHome() {
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
               <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
-                <Text style={{ color: C.ink, fontSize: 30, fontWeight: '800' }} numberOfLines={2}>{getGreeting(profile?.name)}</Text>
+                <Text style={{ color: C.ink, fontSize: 30, fontWeight: '800' }} numberOfLines={2}>{getGreeting()}</Text>
                 <Text style={{ color: C.sub, fontSize: 16, marginTop: 6 }}>Take a moment for yourself.</Text>
               </View>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push(settingsRoute as never)}>
@@ -125,7 +124,7 @@ export default function StudentHome() {
                   <TouchableOpacity key={face.label} accessibilityRole="button" accessibilityLabel={`Save ${face.label} mood`}
                     disabled={!!savingFace} onPress={() => void tapFace(face)}
                     style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: face.circle, alignItems: 'center', justifyContent: 'center', opacity: savingFace && savingFace !== face.emoji ? 0.5 : 1 }}>
-                    <Text style={{ fontSize: 26 }}>{face.emoji}</Text>
+                    <MoodFace kind={face.kind} stroke={face.stroke} />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -136,7 +135,7 @@ export default function StudentHome() {
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Breathe, 4-7-8 technique, 5 minutes"
               onPress={() => router.push('/student/toolkit-breathing' as never)}
               style={{ backgroundColor: C.breathe, borderRadius: 36, padding: 24, minHeight: 150, justifyContent: 'flex-end' }}>
-              <Ionicons name="leaf-outline" size={36} color={C.ink} style={{ marginBottom: 14 }} />
+              <View style={{ marginBottom: 14 }}><BreatheIcon /></View>
               <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800' }}>Breathe</Text>
               <Text style={{ color: C.ink, fontSize: 15, marginTop: 4 }}>4-7-8 Technique • 5 min</Text>
             </TouchableOpacity>
@@ -145,14 +144,14 @@ export default function StudentHome() {
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Journal"
                 onPress={() => router.push('/student/journal' as never)}
                 style={{ flex: 1, backgroundColor: C.reflect, borderRadius: 32, padding: 20, minHeight: 140, justifyContent: 'flex-end' }}>
-                <Ionicons name="book-outline" size={28} color={C.ink} style={{ marginBottom: 12 }} />
+                <View style={{ marginBottom: 12 }}><JournalIcon /></View>
                 <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800' }}>Journal</Text>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create, free canvas"
                 onPress={() => router.push('/student/doodle' as never)}
                 style={{ flex: 1, backgroundColor: C.create, borderRadius: 32, padding: 20, minHeight: 140, justifyContent: 'flex-end' }}>
                 <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
-                  <Ionicons name="color-palette-outline" size={24} color="#5B4A7A" />
+                  <CreateIcon />
                 </View>
                 <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800' }}>Create</Text>
                 <Text style={{ color: C.ink, fontSize: 14, marginTop: 3 }}>Free Canvas</Text>
@@ -221,6 +220,51 @@ export default function StudentHome() {
     </LinearGradient>
   );
 }
+
+
+// Line icons traced in the style of Varun's screenshot.
+const MoodFace: React.FC<{ kind: string; stroke: string }> = ({ kind, stroke }) => (
+  <Svg width={30} height={30} viewBox="0 0 30 30">
+    <Circle cx="15" cy="15" r="10" fill="none" stroke={stroke} strokeWidth="2" />
+    {kind === 'angry' ? (
+      <>
+        <Path d="M9 11l3 3M12 11l-3 3M18 11l3 3M21 11l-3 3" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
+        <Path d="M10.5 21c1.5-1.8 7.5-1.8 9 0" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
+      </>
+    ) : (
+      <>
+        <Circle cx="11" cy="13" r="1.4" fill={stroke} />
+        <Circle cx="19" cy="13" r="1.4" fill={stroke} />
+        <Path d={kind === 'sad' ? 'M10.5 21c1.5-1.8 7.5-1.8 9 0' : kind === 'happy' ? 'M9.5 18c1.8 3 9.2 3 11 0' : 'M11 18.5c1.5 1.8 6.5 1.8 8 0'} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
+      </>
+    )}
+  </Svg>
+);
+
+const BreatheIcon: React.FC = () => (
+  <Svg width={42} height={42} viewBox="0 0 48 48">
+    <Path d="M4 14h7M6 19h6" stroke={C.ink} strokeWidth="2" strokeLinecap="round" />
+    <Path d="M24 6c-3 0-5 2.4-5 6v7c-4 1-7 5-7 11v5c0 3 2 5 5 5 4 0 7-3 7-8V19" fill="none" stroke={C.ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M24 6c3 0 5 2.4 5 6v7c4 1 7 5 7 11v5c0 3-2 5-5 5-4 0-7-3-7-8V19" fill="none" stroke={C.ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M24 19v13M18 31c1.5 1 3 1 4.5 0M30 31c-1.5 1-3 1-4.5 0" fill="none" stroke={C.ink} strokeWidth="1.8" strokeLinecap="round" />
+  </Svg>
+);
+
+const JournalIcon: React.FC = () => (
+  <Svg width={30} height={34} viewBox="0 0 30 34">
+    <Rect x="5" y="3" width="19" height="28" rx="3" fill="none" stroke={C.ink} strokeWidth="2" />
+    <Path d="M9 3v28M18 3v7l-2.5-2L13 10V3" fill="none" stroke={C.ink} strokeWidth="1.8" strokeLinejoin="round" />
+  </Svg>
+);
+
+const CreateIcon: React.FC = () => (
+  <Svg width={28} height={28} viewBox="0 0 32 32">
+    <Path d="M16 4a12 12 0 1 0 0 24c2 0 2.5-1.6 2.5-3s.8-2.5 3-2.5H24a5 5 0 0 0 4-6C26.5 8 22 4 16 4Z" fill="none" stroke="#5B4A7A" strokeWidth="2" strokeLinejoin="round" />
+    <Circle cx="11" cy="11" r="2" fill="#5B4A7A" />
+    <Circle cx="19" cy="9" r="2" fill="#5B4A7A" />
+    <Circle cx="10" cy="19" r="2" fill="#5B4A7A" />
+  </Svg>
+);
 
 const HomeButton: React.FC<{ icon: any; label: string; onPress: () => void; badge?: number }> = ({ icon, label, onPress, badge }) => (
   <TouchableOpacity accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} unread messages` : label}
