@@ -74,12 +74,10 @@ describe('shared BackButton is smaller with a comfortable tap area', () => {
 
 describe('home motivation line wraps instead of cutting', () => {
   const src = read('src/features/student/screens/StudentHomeScreen.tsx');
-  it('is responsive and never single-line truncated', () => {
-    expect(src).toContain('Take a slow breath. You are in a calm space.');
-    expect(src).toContain('useWindowDimensions');
-    expect(src).toContain('narrowPhone');
-    expect(src).not.toMatch(/Take a slow breath[^<]*numberOfLines=\{1\}/);
-    expect(src).toContain('numberOfLines={3}>Take a slow breath');
+  it('new home design greeting wraps instead of cutting', () => {
+    expect(src).toContain('Take a moment for yourself.');
+    expect(src).toContain('Daily Check-in');
+    expect(src).toContain('numberOfLines={2}>{getGreeting');
   });
 });
 

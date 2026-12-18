@@ -37,7 +37,6 @@ describe('glass tab bar blur overlay', () => {
 
   it('every home screen wraps content in a blur target and leaves scroll room', () => {
     for (const rel of [
-      'src/features/student/screens/StudentHomeScreen.tsx',
       'src/features/expert/screens/ExpertHomeScreen.tsx',
       'src/features/admin/screens/AdminHomeScreen.tsx',
     ]) {
@@ -46,6 +45,10 @@ describe('glass tab bar blur overlay', () => {
       expect(text).toContain('blurTarget={blurTargetRef}');
       expect(text).toContain('GLASS_TAB_BAR_SPACE');
     }
+    // Student home uses the dark pill tab bar from the 18 Dec design.
+    const student = read('src/features/student/screens/StudentHomeScreen.tsx');
+    expect(student).toContain("tabBar: '#2E3643'");
+    expect(student).toContain('TAB_SPACE');
   });
 });
 
