@@ -465,13 +465,16 @@ useEffect(() => {
 
   return (
     <LinearGradient colors={['#FCFAFF', '#F6EAFE', '#F4ECFB']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
+      <TouchableOpacity onPress={() => router.push('/help')} style={styles.helpButton} accessibilityRole="button" accessibilityLabel="Help">
+        <Text style={styles.helpButtonText}>Help</Text>
+      </TouchableOpacity>
       <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
           <View style={styles.logoWrap}><SplashLogo size={190} /></View>
           <Text style={styles.welcomeTitle}>Welcome Back</Text>
 
-          <Text style={styles.inputLabel}>Email-Id</Text>
-          <TextInput style={styles.input} placeholder="e.g.@example.com" placeholderTextColor="#9AA0A6" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id" />
+          <Text style={styles.inputLabel}>Email-Id / Registration No.</Text>
+          <TextInput style={styles.input} placeholder="Email or registration number" placeholderTextColor="#9AA0A6" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
 
           <Text style={styles.inputLabel}>Password</Text>
           <View style={styles.passwordContainer}>
@@ -499,9 +502,6 @@ useEffect(() => {
               <Text style={styles.signupLink}>Sign-Up</Text>
             </TouchableOpacity>
           </View>
-          <TouchableOpacity onPress={() => router.push('/help')} style={styles.helpWrap} accessibilityRole="button" accessibilityLabel="Help">
-            <Text style={styles.helpText}>Help</Text>
-          </TouchableOpacity>
           <MedicalDisclaimer />
         </ScrollView>
       </KeyboardAvoidingView>
@@ -530,6 +530,6 @@ const styles = StyleSheet.create({
   signupRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 30 },
   signupText: { color: '#111111', fontSize: 15 },
   signupLink: { color: '#6B7280', fontSize: 15, fontWeight: '500' },
-  helpWrap: { alignSelf: 'center', minHeight: 36, justifyContent: 'center', marginTop: 6 },
-  helpText: { color: '#5B4A7A', fontSize: 13, fontWeight: '600' },
+  helpButton: { position: 'absolute', top: HEADER_TOP_PADDING, right: 20, zIndex: 100, backgroundColor: '#49556B', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 25, minHeight: 44, justifyContent: 'center' },
+  helpButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
 });

@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import SplashLogo from '@/components/SplashLogo';
+import { BackButton } from '@/components/BackButton';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { checkRegistrationNumberExists } from "@/api/Profile";
@@ -298,8 +299,10 @@ export default function StudentRegister() {
       <KeyboardAvoidingView style={[styles.flex1, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={[styles.scrollContainer, { paddingBottom: scrollPaddingAboveKeyboard(30, keyboardInset) }]}>
+            <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
             <View style={styles.logoWrap}><SplashLogo size={150} /></View>
             <Text style={styles.title}>Start Your Journey</Text>
+            <Text style={styles.noticeText}>Please fill the form carefully. Multiple registration attempts may trigger a security cooldown.</Text>
 
             <Text style={styles.label}>Full Name</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={name} onChangeText={handleNameChange} placeholder="e.g. Alex Smith" placeholderTextColor="#9AA0A6" autoCapitalize="words" maxLength={INPUT_LIMITS.name} accessibilityLabel="Full Name" />
@@ -356,7 +359,9 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   flex1: { flex: 1 },
   scrollContainer: { paddingHorizontal: 34, paddingTop: HEADER_TOP_PADDING, paddingBottom: 28, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  backButton: { alignSelf: 'flex-start', marginBottom: 8 },
   logoWrap: { alignItems: 'center', marginBottom: 24 },
+  noticeText: { textAlign: 'center', fontSize: 13, color: '#5B4A7A', lineHeight: 18, marginTop: -24, marginBottom: 28, paddingHorizontal: 8 },
   title: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#111111', marginBottom: 40, letterSpacing: 0.2 },
   label: { fontSize: 15, color: '#111111', marginBottom: 8, fontWeight: '500' },
   input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
