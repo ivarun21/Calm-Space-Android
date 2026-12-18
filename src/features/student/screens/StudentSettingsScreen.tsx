@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Animated, Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
@@ -52,6 +52,7 @@ export default function StudentSetting() {
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
+  const [view, setView] = useState<'settings' | 'profile' | 'edit' | 'prefs'>('settings');
 
   // Prefer the server photo; use only this authenticated user's local key.
   useEffect(() => {
@@ -205,158 +206,186 @@ export default function StudentSetting() {
     ]);
   };
 
+  const row = (icon: string, label: string, onPress?: () => void, right?: React.ReactNode, sub?: string) => (
+    <TouchableOpacity key={label} onPress={onPress} disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label}
+      style={styles.designRow}>
+      <View style={styles.designRowIcon}>
+        <Ionicons name={icon as never} size={20} color="#5F4B8B" />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.designRowText} numberOfLines={1}>{label}</Text>
+        {!!sub && <Text style={styles.designRowSub} numberOfLines={1}>{sub}</Text>}
+      </View>
+      {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color="#8A8F98" /> : null)}
+    </TouchableOpacity>
+  );
+  const infoRow = (icon: string, label: string, value?: string | number | null) => (
+    <View key={label} style={styles.infoRow}>
+      <View style={styles.statIcon}><Ionicons name={icon as never} size={22} color={Colors.primary} /></View>
+      <View style={styles.statContent}>
+        <Text style={styles.infoLabel}>{label}</Text>
+        <Text style={styles.infoValue}>{value ?? '—'}</Text>
+      </View>
+    </View>
+  );
+
   return (
-    <LinearGradient
-      colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]}
-      style={styles.container}
-    >
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerSpacer} />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
-        <View style={styles.headerSpacer} />
+    <LinearGradient colors={['#FCFAFF', '#F6EAFE', '#F4ECFB']} style={styles.container}>
+      <View style={styles.designHeader}>
+        {view !== 'settings' ? (
+          <TouchableOpacity onPress={() => setView(view === 'edit' ? 'profile' : 'settings')}
+            style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Back">
+            <Ionicons name="arrow-back" size={20} color="#111318" />
+          </TouchableOpacity>
+        ) : <View style={styles.headerBtn} />}
+        <Text style={styles.designHeaderTitle} numberOfLines={1}>
+          {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : view === 'edit' ? 'Edit Profile' : 'Notifications'}
+        </Text>
+        {view === 'settings' ? (
+          <TouchableOpacity onPress={() => setView('profile')} accessibilityRole="button" accessibilityLabel="View profile">
+            <Image source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />
+          </TouchableOpacity>
+        ) : view === 'profile' ? (
+          <TouchableOpacity onPress={() => router.push('/student/student-home' as never)}
+            style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Announcements on home">
+            <Ionicons name="notifications-outline" size={21} color="#111318" />
+          </TouchableOpacity>
+        ) : <View style={styles.headerBtn} />}
       </View>
 
-      {/* Profile Section with ScrollView */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.settingContainer}>
-        <Animated.View style={[styles.profilePicContainer, { opacity: fadeAnim }]}>
-          <Image source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
-        </Animated.View>
-        <Text style={styles.welcomeText}>Welcome, {profile?.name}!</Text>
 
-        <TouchableOpacity style={styles.editPhotoBtn} onPress={() => setChoosePicModal(true)}>
-          <Text style={styles.editPhotoText}>Edit your profile photo</Text>
-        </TouchableOpacity>
+        {view === 'settings' && (<>
+          <Text style={styles.groupLab}>ACCOUNT</Text>
+          <View style={styles.groupCard}>{row('person-outline', 'Personal Info', () => setView('profile'))}</View>
 
-        {/* Student Information */}
-        <View style={styles.infoBox}>
-          <View style={styles.sectionTitleRow}>
-            <Ionicons name="person-circle" size={24} color={Colors.primary} />
-            <Text style={styles.sectionTitle}>Student Information</Text>
+          <Text style={styles.groupLab}>PREFERENCES</Text>
+          <View style={styles.groupCard}>
+            {row('notifications-outline', 'Notifications', () => setView('prefs'))}
+            {row('moon-outline', 'Dark Mode', undefined,
+              <Switch value={false} disabled accessibilityLabel="Dark Mode, forced light theme"
+                trackColor={{ false: '#D8DEE8', true: '#49556B' }} thumbColor="#FFFFFF" />)}
+            {row('language-outline', 'Language', undefined,
+              <Text style={styles.designRowSub}>English</Text>)}
           </View>
 
-          <View style={styles.infoRow}>
-            <View style={styles.statIcon}>
-              <Ionicons name="person-outline" size={22} color={Colors.primary} />
+          <Text style={styles.groupLab}>PRIVACY</Text>
+          <View style={styles.groupCard}>
+            {row('shield-checkmark-outline', 'Privacy Policy', () => router.push('/settings/privacy'))}
+            {row('document-text-outline', 'Terms of Service', () => router.push('/term'))}
+          </View>
+
+          <Text style={[styles.groupLab, { color: '#C94F6D' }]}>⚠ CRISIS SUPPORT</Text>
+          <View style={styles.groupCard}>
+            {row('call-outline', 'Helplines', () => router.push('/student/emergency' as never), undefined, '24/7 Professional Support')}
+            {row('heart-outline', 'Emergency Contacts', () => router.push('/student/emergency' as never))}
+          </View>
+
+          <Text style={styles.groupLab}>ACCOUNT SECURITY</Text>
+          <View style={styles.groupCard}>
+            {row('key-outline', 'Change Password', () => router.push('/student/change-password'))}
+          </View>
+          <View style={{ width: '100%' }}>
+            <MfaSettingsSection />
+            <PasskeySettingsSection />
+          </View>
+
+          <TouchableOpacity style={styles.logoutTextBtn} onPress={confirmLogout}
+            accessibilityRole="button" accessibilityLabel="Logout">
+            <Text style={styles.logoutText}>Log Out</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount}
+            accessibilityRole="button" accessibilityLabel="Delete Account and Data">
+            <Ionicons name="trash-outline" size={20} color={Colors.error} />
+            <Text style={styles.logoutText} numberOfLines={1}>Delete Account & Data</Text>
+          </TouchableOpacity>
+        </>)}
+
+        {view === 'prefs' && (
+          <View style={{ width: '100%' }}>
+            <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="prefs" />
+          </View>
+        )}
+
+        {view === 'profile' && (<>
+          <Animated.View style={[styles.profilePicContainer, { opacity: fadeAnim }]}>
+            <Image source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
+          </Animated.View>
+          <TouchableOpacity style={styles.editPhotoBtn} onPress={() => setChoosePicModal(true)}
+            accessibilityRole="button" accessibilityLabel="Edit your profile photo">
+            <Text style={styles.editPhotoText}>Edit your profile photo</Text>
+          </TouchableOpacity>
+          <Text style={styles.profileName}>{profile?.name}</Text>
+          <Text style={styles.profileSub}>{profile?.bio?.trim() || (profile?.username ? `@${profile.username}` : 'Finding my peace')}</Text>
+
+          <View style={styles.statRow}>
+            <View style={styles.statCard}>
+              <Text style={styles.statVal}>{profile?.registration_number ?? '—'}</Text>
+              <Text style={styles.statLab}>▦ Registration No.</Text>
             </View>
-            <View style={styles.statContent}>
-              <Text style={styles.infoLabel}>Full Name</Text>
-              <Text style={styles.infoValue}>{profile?.name}</Text>
+            <View style={styles.statCard}>
+              <Text style={styles.statVal}>{profile?.type ?? '—'}</Text>
+              <Text style={styles.statLab}>⚑ Account Type</Text>
             </View>
           </View>
 
-          {profile?.username && (
-            <View style={styles.infoRow}>
-            <View style={styles.statIcon}>
-                <Ionicons name="at-outline" size={22} color={Colors.primary} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Username</Text>
-                <Text style={styles.infoValue}>@{profile?.username}</Text>
-              </View>
-            </View>
-          )}
+          <TouchableOpacity style={styles.editProfileBtn} onPress={() => setView('edit')}
+            accessibilityRole="button" accessibilityLabel="Edit Profile">
+            <Text style={styles.editProfileText}>Edit Profile</Text>
+          </TouchableOpacity>
 
-          <View style={styles.infoRow}>
-            <View style={styles.statIcon}>
-              <Ionicons name="id-card-outline" size={22} color={Colors.primary} />
+          <View style={{ width: '100%', marginTop: 22 }}>
+            <View style={styles.groupCard}>
+              {row('book-outline', 'My Journal Archive', () => router.push('/student/journal' as never), undefined, 'Review your past reflections')}
             </View>
-            <View style={styles.statContent}>
-              <Text style={styles.infoLabel}>Registration Number</Text>
-              <Text style={styles.infoValue}>{profile?.registration_number}</Text>
+            <View style={styles.groupCard}>
+              {row('musical-notes-outline', 'Saved Playlists', () => router.push('/student/mood-playlists' as never), undefined, 'Your favourite calming tracks')}
+            </View>
+            <View style={styles.groupCard}>
+              {row('settings-outline', 'Settings', () => setView('settings'))}
             </View>
           </View>
 
-          <View style={styles.infoRow}>
-            <View style={styles.statIcon}>
-              <Ionicons name="mail-outline" size={22} color={Colors.primary} />
+          <View style={styles.infoBox}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons name="person-circle" size={24} color={Colors.primary} />
+              <Text style={styles.sectionTitle}>Student Information</Text>
             </View>
-            <View style={styles.statContent}>
-              <Text style={styles.infoLabel}>Email</Text>
-              <Text style={styles.infoValue}>{profile?.email}</Text>
-            </View>
+            {infoRow('person-outline', 'Full Name', profile?.name)}
+            {!!profile?.username && infoRow('at-outline', 'Username', `@${profile.username}`)}
+            {infoRow('id-card-outline', 'Registration Number', profile?.registration_number)}
+            {infoRow('mail-outline', 'Email', profile?.email)}
+            {infoRow('call-outline', 'Phone', profile?.phone_number)}
+            {!!facultyLabel(profile?.course) && infoRow('school-outline', 'Faculty', facultyLabel(profile?.course))}
+            {infoRow('chatbubble-ellipses-outline', 'Bio', profile?.bio?.trim() || 'No bio yet')}
           </View>
+        </>)}
 
-
-          <View style={styles.infoRow}>
-            <View style={styles.statIcon}>
-              <Ionicons name="call-outline" size={22} color={Colors.primary} />
-            </View>
-            <View style={styles.statContent}>
-              <Text style={styles.infoLabel}>Phone</Text>
-              <Text style={styles.infoValue}>{profile?.phone_number}</Text>
-            </View>
+        {view === 'edit' && (<>
+          <TouchableOpacity onPress={() => setChoosePicModal(true)} style={{ alignItems: 'center' }}
+            accessibilityRole="button" accessibilityLabel="Change Photo">
+            <Image source={profilePics[visibleProfilePhoto]} style={styles.editPic} />
+            <Text style={styles.changePhotoText}>Change{'\n'}Photo</Text>
+          </TouchableOpacity>
+          <View style={{ width: '100%', marginTop: 18 }}>
+            <Text style={styles.editLab}>Full Name</Text>
+            <View style={styles.darkPill}><Text style={styles.darkPillText} numberOfLines={1}>{profile?.name ?? '—'}</Text></View>
+            <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="edit" />
+            <Text style={styles.editLab}>Email</Text>
+            <View style={styles.darkPill}><Text style={styles.darkPillText} numberOfLines={1}>{profile?.email ?? '—'}</Text></View>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setView('profile')}
+              accessibilityRole="button" accessibilityLabel="Cancel">
+              <Text style={styles.cancelText}>Cancel</Text>
+            </TouchableOpacity>
           </View>
+        </>)}
 
-          {facultyLabel(profile?.course) && (
-            <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
-                <Ionicons name="school-outline" size={22} color={Colors.primary} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Faculty</Text>
-                <Text style={styles.infoValue}>{facultyLabel(profile?.course)}</Text>
-              </View>
-            </View>
-          )}
-
-          <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
-                <Ionicons name="chatbubble-ellipses-outline" size={22} color={Colors.primary} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Bio</Text>
-                <Text style={styles.infoValue}>{profile?.bio?.trim() || 'No bio yet'}</Text>
-            </View>
-          </View>
         </View>
-
-        <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
-        <MfaSettingsSection />
-        <PasskeySettingsSection />
-
-        {/* Legal */}
-        <Text style={styles.menuGroupTitle}>Legal</Text>
-        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/settings/privacy')} accessibilityRole="button" accessibilityLabel="Privacy Policy">
-          <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} />
-          <Text style={styles.menuText} numberOfLines={1}>Privacy Policy</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/term')} accessibilityRole="button" accessibilityLabel="Terms of Service">
-          <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
-          <Text style={styles.menuText} numberOfLines={1}>Terms of Service</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
-        </TouchableOpacity>
-
-        {/* Account */}
-        <Text style={styles.menuGroupTitle}>Account</Text>
-        <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/student/change-password')} accessibilityRole="button" accessibilityLabel="Change Password">
-          <Ionicons name="key-outline" size={20} color={Colors.primary} />
-          <Text style={styles.menuText} numberOfLines={1}>Change Password</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
-        </TouchableOpacity>
-
-        {/* Logout sits apart from the menu and asks first, so a stray
-            tap never signs the user out. */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={confirmLogout} accessibilityRole="button" accessibilityLabel="Logout">
-          <Ionicons name="log-out-outline" size={20} color={Colors.error} />
-          <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
-        </TouchableOpacity>
-
-        {/* Delete Account Button (Compliance Required) */}
-        <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount} accessibilityRole="button" accessibilityLabel="Delete Account and Data">
-          <Ionicons name="trash-outline" size={20} color={Colors.error} />
-          <Text style={styles.logoutText} numberOfLines={1}>Delete Account & Data</Text>
-        </TouchableOpacity>
-      </View>
       </ScrollView>
 
-            <DeleteAccountGate
+      <DeleteAccountGate
         visible={deleteGateVisible}
         email={session?.user.email ?? safeProfile?.email}
         onClose={() => setDeleteGateVisible(false)}
@@ -644,4 +673,31 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
+
+  designHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 10 },
+  designHeaderTitle: { flex: 1, textAlign: 'center', fontSize: 24, fontWeight: '800', color: '#111318' },
+  headerBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerAvatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#E9A5B4' },
+  groupLab: { alignSelf: 'flex-start', fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#8A8F98', marginTop: 22, marginBottom: 10 },
+  groupCard: { width: '100%', backgroundColor: '#FFFFFF', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 6, marginBottom: 6, shadowColor: '#C3A6E8', shadowOpacity: 0.15, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  designRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 8 },
+  designRowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EAF3EC', alignItems: 'center', justifyContent: 'center' },
+  designRowText: { fontSize: 16, fontWeight: '600', color: '#111318' },
+  designRowSub: { fontSize: 13, color: '#8A8F98', marginTop: 2 },
+  logoutTextBtn: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 26 },
+  profileName: { fontSize: 26, fontWeight: '800', color: '#111318', textAlign: 'center' },
+  profileSub: { fontSize: 15, color: '#8A8F98', textAlign: 'center', marginTop: 6, marginBottom: 22, paddingHorizontal: 16 },
+  statRow: { flexDirection: 'row', gap: 14, width: '100%', marginBottom: 20 },
+  statCard: { flex: 1, backgroundColor: '#DCE6FA', borderRadius: 24, padding: 20, alignItems: 'center', minHeight: 104, justifyContent: 'center' },
+  statVal: { fontSize: 24, fontWeight: '800', color: '#111318' },
+  statLab: { fontSize: 13, color: '#5F6B7A', marginTop: 6, textAlign: 'center' },
+  editProfileBtn: { width: '100%', minHeight: 58, borderRadius: 29, backgroundColor: '#49556B', alignItems: 'center', justifyContent: 'center' },
+  editProfileText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  editPic: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: '#111318' },
+  changePhotoText: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: '#111318', marginTop: 10, lineHeight: 19 },
+  editLab: { fontSize: 13, fontWeight: '600', color: '#3D4452', marginBottom: 6 },
+  darkPill: { backgroundColor: '#49556B', borderRadius: 26, minHeight: 56, justifyContent: 'center', paddingHorizontal: 22, marginBottom: 14 },
+  darkPillText: { color: '#FFFFFF', fontSize: 15 },
+  cancelBtn: { minHeight: 54, borderRadius: 27, borderWidth: 1.5, borderColor: '#C9D6E8', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  cancelText: { fontSize: 15, fontWeight: '700', color: '#3D4452' },
 });

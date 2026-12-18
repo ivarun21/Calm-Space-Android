@@ -36,7 +36,7 @@ const buttonStyle = {
   alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 16, paddingHorizontal: 12,
 };
 
-export function AccountSettingsSection({ profile, userId }: { profile: Profile | null; userId: string | null }) {
+export function AccountSettingsSection({ profile, userId, section = 'all' }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs' }) {
   const router = useRouter();
   // SOS Settings ke andar (Varun): helplines/location flow same route.
   const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
@@ -256,24 +256,30 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
     finally { setBusy(false); }
   };
 
+  const dark = section === 'edit';
+  const inStyle = dark
+    ? { ...inputStyle, backgroundColor: '#49556B', borderColor: '#49556B', color: '#FFFFFF', borderRadius: 26, paddingHorizontal: 22 }
+    : inputStyle;
+  const labStyle = dark ? { ...labelStyle, color: '#3D4452', fontSize: 13 } : labelStyle;
   return (
     <View style={{ width: '100%', marginTop: 8 }}>
-      <Text style={{ fontSize: 17, fontWeight: 'bold', color: Colors.primary, marginBottom: 10 }}>Profile & Preferences</Text>
-      <Text style={labelStyle}>Bio</Text>
+      {section !== 'edit' && <Text style={{ fontSize: 17, fontWeight: 'bold', color: Colors.primary, marginBottom: 10 }}>Profile & Preferences</Text>}
+      {section !== 'prefs' && (<>
+      <Text style={labStyle}>Bio</Text>
       <TextInput value={bio} onChangeText={setBio} multiline maxLength={300}
-        placeholder="Write a short bio about yourself"
-        accessibilityLabel="Bio" style={[inputStyle, { minHeight: 84, paddingTop: 14, textAlignVertical: 'top' }]} />
-      <Text style={labelStyle}>Phone number</Text>
+        placeholder="Write a short bio about yourself" placeholderTextColor={dark ? '#C9D6E8' : undefined}
+        accessibilityLabel="Bio" style={[inStyle, { minHeight: 96, paddingTop: 16, textAlignVertical: 'top', borderRadius: 24 }]} />
+      <Text style={labStyle}>Phone number</Text>
       <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={15}
-        accessibilityLabel="Phone number" style={inputStyle} />
-      <Text style={labelStyle}>Username</Text>
+        accessibilityLabel="Phone number" style={inStyle} placeholderTextColor={dark ? '#C9D6E8' : undefined} />
+      <Text style={labStyle}>Username</Text>
       <TextInput value={username} onChangeText={(t) => setUsername(t.toLowerCase().replace(/\s/g, ''))}
         editable={String(profile.type).toUpperCase() !== 'ADMIN'} autoCapitalize="none" maxLength={INPUT_LIMITS.username}
-        placeholder="Choose a username" accessibilityLabel="Username" style={inputStyle} />
-      <Text style={labelStyle}>Faculty / Course</Text>
+        placeholder="Choose a username" placeholderTextColor={dark ? '#C9D6E8' : undefined} accessibilityLabel="Username" style={inStyle} />
+      <Text style={labStyle}>Faculty / Course</Text>
       <TouchableOpacity onPress={() => setShowFaculty((v) => !v)} accessibilityRole="button" accessibilityLabel="Select faculty or course"
-        style={[inputStyle, { justifyContent: 'center' }]}>
-        <Text style={{ color: faculty ? Colors.text : Colors.textSecondary }}>
+        style={[inStyle, { justifyContent: 'center' }]}>
+        <Text style={{ color: dark ? '#FFFFFF' : faculty ? Colors.text : Colors.textSecondary }}>
           {faculty ? FACULTY[faculty as keyof typeof FACULTY] : 'Select your faculty'}
         </Text>
       </TouchableOpacity>
@@ -285,14 +291,16 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
           <Text style={{ color: Colors.text }}>{label}</Text>
         </TouchableOpacity>
       ))}
-      <Text style={labelStyle}>Date of Birth</Text>
+      <Text style={labStyle}>Date of Birth</Text>
       <TextInput value={dob} onChangeText={setDob} keyboardType="numeric" maxLength={10}
-        placeholder="DD/MM/YYYY" accessibilityLabel="Date of Birth" style={inputStyle} />
+        placeholder="DD/MM/YYYY" placeholderTextColor={dark ? '#C9D6E8' : undefined} accessibilityLabel="Date of Birth" style={inStyle} />
       <TouchableOpacity onPress={() => { void saveDetails(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Save profile details" style={buttonStyle}>
-        <Text style={{ color: Colors.white, fontWeight: 'bold' }}>Save details</Text>
+        <Text style={{ color: Colors.white, fontWeight: 'bold' }}>{dark ? 'Save Changes' : 'Save details'}</Text>
       </TouchableOpacity>
 
+      </>)}
+      {section !== 'edit' && (<>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginBottom: 8 }}>
         <Text style={{ color: Colors.text, fontWeight: '600', flex: 1 }}>Notifications</Text>
         <Switch value={notificationsOn} onValueChange={(v) => { void toggleNotifications(v); }}
@@ -335,6 +343,7 @@ export function AccountSettingsSection({ profile, userId }: { profile: Profile |
         accessibilityRole="button" accessibilityLabel="Export my data" style={buttonStyle}>
         <Text style={{ color: Colors.white, fontWeight: 'bold' }}>Export my data</Text>
       </TouchableOpacity>
+      </>)}
     </View>
   );
 }
