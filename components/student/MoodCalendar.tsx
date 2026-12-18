@@ -129,6 +129,9 @@ export const MoodCalendar = ({
         </View>
       </View>
 
+      <Text style={{ fontSize: 13, color: '#7452C2', fontWeight: '600', marginBottom: 14 }}>
+        {recommendation.title} — {recommendation.thought}
+      </Text>
       <View style={{ flexDirection: 'row', width: '100%', marginBottom: 8 }}>
         {['S','M','T','W','T','F','S'].map((d, i) => (
           <Text key={i} style={{ width: '14.28%', textAlign: 'center', fontSize: 12, color: '#8A8F98', fontWeight: '600' }}>{d}</Text>

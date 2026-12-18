@@ -512,6 +512,11 @@ export default function Journal() {
             </TouchableOpacity>
           );
         })}
+        {filter !== 'reflections' && gratitudeEntries.length > 0 && (
+          <Text style={{ fontSize: 17, fontWeight: '800', color: '#111318', marginTop: 8, marginBottom: 12 }}>
+            💛 Saved Gratitude Entries
+          </Text>
+        )}
         {filter !== 'reflections' && [...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date))
           .filter((e) => !searchQuery.trim() || e.items.join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()))
           .map((entry) => (

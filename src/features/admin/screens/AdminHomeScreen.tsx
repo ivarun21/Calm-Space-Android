@@ -313,7 +313,7 @@ export default function AdminHome() {
   const renderHomeContent = () => (
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
-        <Ionicons name="menu-outline" size={26} color="#111318" />
+        <Ionicons name="menu-outline" size={26} color="#1B2430" />
         <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
           {homeSection === 'users' ? 'Safety Log' : 'C.A.L.M Admin'}
         </Text>
@@ -478,7 +478,7 @@ export default function AdminHome() {
       <View style={styles.communityHeader}>
         <TouchableOpacity onPress={() => setActiveTab('home')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           accessibilityRole="button" accessibilityLabel="Back to admin dashboard">
-          <Ionicons name="arrow-back" size={21} color="#111318" />
+          <Ionicons name="arrow-back" size={21} color="#1B2430" />
         </TouchableOpacity>
         <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Moderation</Text>
         <TouchableOpacity onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
@@ -670,7 +670,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#EAF2FC' },
   content: { flex: 1 },
   scrollContent: { flex: 1, padding: 16 },
-  title: { color: '#111318', fontSize: 19, fontWeight: '800', textAlign: 'center' },
+  title: { color: '#1B2430', fontSize: 19, fontWeight: '800', textAlign: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   bellBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#E2D5F0' },
   bellBadge: { position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' },
@@ -686,13 +686,13 @@ const styles = StyleSheet.create({
   sectionText: { color: '#5C389E', fontWeight: '700', fontSize: 16 },
   sectionTextActive: { color: '#FFFFFF' },
   searchContainer: { marginBottom: 16 },
-  searchInput: { backgroundColor: '#FFFFFF', color: '#111318', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D6EAFB' },
+  searchInput: { backgroundColor: '#FFFFFF', color: '#1B2430', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D6EAFB' },
   clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#C94F6D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   clearBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
   infoText: { color: '#8B7BB5', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#111318', textAlign: 'center' },
+  communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#1B2430', textAlign: 'center' },
 
   safetyTabs: { flexDirection: 'row', marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#D6EAFB' },
   safetyTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
@@ -701,7 +701,7 @@ const styles = StyleSheet.create({
   safetyTabTextActive: { color: '#2E9BE6' },
   escalationCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, marginBottom: 14 },
   escalationAvatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  escalationTitle: { fontSize: 16, fontWeight: '800', color: '#111318' },
+  escalationTitle: { fontSize: 16, fontWeight: '800', color: '#1B2430' },
   escalationSub: { fontSize: 13, color: '#8A8F98', marginTop: 3, lineHeight: 18 },
   statusPill: { borderRadius: 16, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center' },
   statusPillText: { fontSize: 12, fontWeight: '800' },
@@ -712,6 +712,6 @@ const styles = StyleSheet.create({
   modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E9BE6' },
   modTabText: { fontSize: 14, fontWeight: '700', color: '#8A8F98' },
   modTabTextActive: { color: '#2E9BE6' },
-  modHeading: { fontSize: 19, fontWeight: '800', color: '#111318', marginTop: 14, marginBottom: 6 },
+  modHeading: { fontSize: 19, fontWeight: '800', color: '#1B2430', marginTop: 14, marginBottom: 6 },
   expertSignupCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#3D546E', borderRadius: 22, padding: 18, marginTop: 14 },
 });

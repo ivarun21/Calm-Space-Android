@@ -9,6 +9,7 @@ import { captureRef } from "react-native-view-shot";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "@/constants/Colors";
 import { useRouter } from "expo-router";
+import { BackButton } from "@/components/BackButton";
 
 import { ReactNativeZoomableView } from "@openspacelabs/react-native-zoomable-view";
 import { Alert } from '@/lib/appAlert';
@@ -33,6 +34,7 @@ const SampleMandala = () => {
     "#F6C6B8", "#F9DCC4", "#DCE8C8", "#BFE3D0", "#C9D6E8", "#F3C6C6",
     "#FFC0CB", "#DDA0DD", "#FFEAA7", "#96CEB4", "#45B7D1", "#4ECDC4",
     "#FF6B6B", "#FFA500", "#FF0000", "#800080", "#0000FF", "#000000",
+    "#00FF00", "#FFFF00", "#FF00FF", "#00FFFF", "#A52A2A", "#808080",
   ];
 
   const handlePress = (id: number) => {
@@ -98,6 +100,7 @@ const SampleMandala = () => {
           </View>
         </View>
         <Text style={styles.subtitle}>Pick a design, choose a colour, tap a part to fill it.</Text>
+        <BackButton />
 
         {/* Template selection */}
         <View style={styles.card}>
