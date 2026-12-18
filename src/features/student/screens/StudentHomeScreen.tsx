@@ -26,7 +26,7 @@ import showAppAlert from '@/lib/appAlert';
 const C = {
   bgTop: '#FCFAFF', bgBottom: '#F4ECFB', ink: '#111318', sub: '#3D4452',
   checkin: '#D6DDFA', breathe: '#DDABF4', reflect: '#E9A5B4',
-  create: '#D4C7E3', tabBar: '#2E3643', tabActive: '#4A90D9', tabIdle: '#8B95A5',
+  create: '#D4C7E3', tabBar: '#2E3643', tabActive: '#3B82C4', tabIdle: '#7C8798',
 };
 
 const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
@@ -206,7 +206,7 @@ export default function StudentHome() {
       <View style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 14), backgroundColor: C.tabBar, borderRadius: 40, flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 8, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
         {[
           { key: 'home', label: 'Home', icon: 'home-outline' as const, onPress: () => setActiveTab('home') },
-          { key: 'mood', label: 'Stats', icon: 'stats-chart' as const, onPress: () => setActiveTab('mood') },
+          { key: 'mood', label: 'Stats', icon: 'bar-chart' as const, onPress: () => setActiveTab('mood') },
           { key: 'community', label: 'Community', icon: 'people' as const, onPress: () => router.push('/student/buddy-connect') },
           { key: 'setting', label: 'Settings', icon: 'settings-outline' as const, onPress: () => router.push(settingsRoute as never) },
         ].map((tab) => {
@@ -214,7 +214,8 @@ export default function StudentHome() {
           return (
             <TouchableOpacity key={tab.key} accessibilityRole="button" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}
               onPress={tab.onPress} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
-              <Ionicons name={tab.icon} size={24} color={active ? C.tabActive : C.tabIdle} />
+              {/* Plain icon only, no circle background (design) */}
+              <Ionicons name={tab.icon} size={23} color={active ? C.tabActive : C.tabIdle} />
               <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? C.tabActive : C.tabIdle }}>{tab.label}</Text>
             </TouchableOpacity>
           );
