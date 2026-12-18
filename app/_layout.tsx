@@ -4,6 +4,8 @@ import { router, Stack, useRootNavigationState, useRouter, useSegments } from 'e
 import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import SplashLogo from '@/components/SplashLogo';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -436,9 +438,13 @@ export default function RootLayout() {
   if (!isReady || !isSecurityCheckPassed) {
     return (
       <SafeAreaProvider>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24 }}>
-          <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Loading Calm Space" />
-        </View>
+        <LinearGradient
+          colors={['#FFFFFF', '#F3E8FF']}
+          style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}
+        >
+          <SplashLogo size={180} />
+          <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Loading Calm Space" style={{ marginTop: 24 }} />
+        </LinearGradient>
       </SafeAreaProvider>
     );
   }

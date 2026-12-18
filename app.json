@@ -115,10 +115,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/logo2.png",
+          "image": "./assets/images/logo-transparent.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#F3E8FF"
         }
       ],
       [
@@ -160,9 +160,9 @@
       "typedRoutes": true
     },
     "splash": {
-      "image": "./assets/images/logo2.png",
+      "image": "./assets/images/logo-transparent.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
+      "backgroundColor": "#F3E8FF"
     },
     "extra": {
       "router": {},
