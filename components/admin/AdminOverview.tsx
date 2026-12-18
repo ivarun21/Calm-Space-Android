@@ -18,6 +18,10 @@ interface Props {
   onOpenSos: () => void;
   onOpenReports: () => void;
   onOpenLearning?: () => void;
+  onOpenUsers?: () => void;
+  onOpenModeration?: () => void;
+  onAnnounce?: () => void;
+  onOpenSettings?: () => void;
   // Send Announcement yahin Overview mein, Recent Bookings ke upar.
   announcementSender?: React.ReactNode;
 }
@@ -40,7 +44,7 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announcementSender }: Props) {
+export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpenUsers, onOpenModeration, onAnnounce, onOpenSettings, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const [counts, setCounts] = useState<Record<string, Count>>({});
@@ -166,48 +170,123 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announ
     { key: 'reports', label: 'Pending reports', icon: 'flag-outline', onPress: onOpenReports },
   ];
 
+  const weekBars = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (6 - i));
+    const key = d.toISOString().slice(0, 10);
+    return { label: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()],
+      count: bookings.filter((b) => String(b.createdAt ?? '').slice(0, 10) === key).length };
+  });
+  const maxBar = Math.max(1, ...weekBars.map((b) => b.count));
+  const val = (k: string) => loading && counts[k] === undefined ? '…' : counts[k] ?? '—';
+
   return (
     <View>
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>Overview</Text>
-        <TouchableOpacity
-          onPress={() => { void load(); }}
-          style={styles.refreshBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh overview"
-        >
-          <Ionicons name="refresh" size={18} color="#5C389E" />
-          <Text style={styles.refreshText}>Refresh</Text>
+        <Text style={styles.heading}>System Health</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={styles.operationalPill}>
+            <Text style={styles.operationalText}>◎ {loading ? 'Loading' : 'Operational'}</Text>
+          </View>
+          <TouchableOpacity onPress={() => { void load(); }} style={styles.refreshBtn}
+            accessibilityRole="button" accessibilityLabel="Refresh overview">
+            <Ionicons name="refresh" size={18} color="#5C389E" />
+            <Text style={styles.refreshText}>Refresh</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={styles.darkRow}>
+        <TouchableOpacity style={styles.darkCard} onPress={() => setStatusFilter('pending')}
+          accessibilityRole="button" accessibilityLabel={`Pending bookings: ${counts.pending ?? 'not available'}`}>
+          <Text style={styles.darkLab}>Pending Bookings</Text>
+          <Text style={styles.darkVal}>{val('pending')}</Text>
+          <Text style={styles.darkSub}>Tap to filter below</Text>
+        </TouchableOpacity>
+        <View style={styles.darkCard} accessible accessibilityLabel={`Today's sessions: ${counts.todays ?? 'not available'}`}>
+          <Text style={styles.darkLab}>Today's Sessions</Text>
+          <Text style={styles.darkVal}>{val('todays')}</Text>
+          <Text style={styles.darkSub}>Pending + approved</Text>
+        </View>
+      </View>
+
+      <View style={styles.emergencyCard}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.emergencyLab}>Emergency Alerts</Text>
+          <Text style={styles.emergencyVal}>{val('sos')} Active</Text>
+          <Text style={styles.note}>SOS shared in last 24 hours</Text>
+        </View>
+        <TouchableOpacity onPress={onOpenSos} style={styles.reviewBtn}
+          accessibilityRole="button" accessibilityLabel="Review SOS locations">
+          <Text style={styles.reviewText}>Review</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.cardGrid}>
-        {cards.map((card) => (
-          <TouchableOpacity
-            key={card.key}
-            style={styles.countCard}
-            disabled={!card.onPress}
-            onPress={card.onPress}
-            accessibilityRole={card.onPress ? 'button' : undefined}
-            accessibilityLabel={`${card.label}: ${counts[card.key] ?? 'not available'}`}
-          >
-            <Ionicons name={card.icon as never} size={20} color="#7452C2" />
-            <Text style={styles.countValue}>
-              {loading && counts[card.key] === undefined ? '…' : counts[card.key] ?? '—'}
+      <Text style={[styles.heading, { marginTop: 24 }]}>Key Metrics</Text>
+      <View style={styles.metricCard}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View>
+            <Text style={styles.metricLab}>Bookings (7d)</Text>
+            <Text style={styles.metricVal}>{weekBars.reduce((a, b) => a + b.count, 0)}</Text>
+          </View>
+          <Ionicons name="people-outline" size={22} color="#7FB3D9" />
+        </View>
+        <View style={styles.barRow}>
+          {weekBars.map((b, i) => (
+            <View key={i} style={styles.barCol}>
+              <Text style={styles.barCount}>{b.count}</Text>
+              <View style={[styles.bar, { height: 14 + (b.count / maxBar) * 74 }]} />
+              <Text style={styles.barLab}>{b.label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.metricCard}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View>
+            <Text style={styles.metricLab}>Help + Reports</Text>
+            <Text style={styles.metricVal}>
+              {(counts.help ?? 0) + (counts.reports ?? 0)}
             </Text>
-            <Text style={styles.countLabel} numberOfLines={2}>{card.label}</Text>
+            <Text style={styles.metricSub}>Help {val('help')} · Pending reports {val('reports')}</Text>
+          </View>
+          <Ionicons name="heart-outline" size={22} color="#E8A33D" />
+        </View>
+        <TouchableOpacity onPress={onOpenReports} style={styles.metricBtn}
+          accessibilityRole="button" accessibilityLabel="Open help messages and reports">
+          <Text style={styles.metricBtnText}>Review in Settings ›</Text>
+        </TouchableOpacity>
+      </View>
+
+      <TouchableOpacity onPress={onOpenReports} style={styles.engagementRow}
+        accessibilityRole="button" accessibilityLabel={`Help messages: ${counts.help ?? 'not available'}`}>
+        <View style={styles.engagementIcon}><Ionicons name="chatbubbles-outline" size={20} color="#C3A6E8" /></View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.engagementLab}>Help Messages</Text>
+          <Text style={styles.engagementVal}>{val('help')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color="#8A8F98" />
+      </TouchableOpacity>
+
+      <Text style={[styles.heading, { marginTop: 24 }]}>Quick Actions</Text>
+      <View style={styles.quickGrid}>
+        {([
+          ['people-outline', 'User Mgmt', onOpenUsers],
+          ['shield-checkmark-outline', 'Moderation', onOpenModeration],
+          ['megaphone-outline', 'Announce', onAnnounce],
+          ['settings-outline', 'Settings', onOpenSettings],
+        ] as const).map(([icon, label, onPress]) => (
+          <TouchableOpacity key={label} onPress={onPress} disabled={!onPress} style={styles.quickBtn}
+            accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !onPress }}>
+            <Ionicons name={icon} size={24} color="#7FB3D9" />
+            <Text style={styles.quickText}>{label}</Text>
           </TouchableOpacity>
         ))}
         {onOpenLearning && (
-          <TouchableOpacity
-            style={styles.countCard}
-            onPress={onOpenLearning}
-            accessibilityRole="button"
-            accessibilityLabel="Open learning support and resource upload"
-          >
-            <Ionicons name="book-outline" size={20} color="#7452C2" />
-            <Text style={styles.countValue}>›</Text>
-            <Text style={styles.countLabel} numberOfLines={2}>Learning Support</Text>
+          <TouchableOpacity onPress={onOpenLearning} style={styles.quickBtn}
+            accessibilityRole="button" accessibilityLabel="Open learning support and resource upload">
+            <Ionicons name="book-outline" size={24} color="#7FB3D9" />
+            <Text style={styles.quickText}>Learning Support</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -295,7 +374,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announ
 
 const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { fontSize: 20, fontWeight: '700', color: '#35215E', marginBottom: 12 },
+  heading: { fontSize: 21, fontWeight: '800', color: '#111318', marginBottom: 14 },
   refreshBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44,
     paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#EFE6FA',
@@ -337,4 +416,35 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E2D5F0', marginBottom: 12,
   },
   showMoreText: { color: '#5C389E', fontWeight: '700', fontSize: 15 },
+
+  operationalPill: { backgroundColor: '#DCE8D8', borderRadius: 18, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
+  operationalText: { fontSize: 13, fontWeight: '700', color: '#2E6B3E' },
+  darkRow: { flexDirection: 'row', gap: 14, marginBottom: 14 },
+  darkCard: { flex: 1, backgroundColor: '#16283F', borderRadius: 22, padding: 20, minHeight: 118, justifyContent: 'center' },
+  darkLab: { fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
+  darkVal: { fontSize: 34, fontWeight: '800', color: '#FFFFFF', marginTop: 8 },
+  darkSub: { fontSize: 12, color: '#7FB069', marginTop: 6, fontWeight: '600' },
+  emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FDECEC', borderRadius: 22, padding: 20, borderWidth: 1, borderColor: '#F3C6C6' },
+  emergencyLab: { fontSize: 15, fontWeight: '700', color: '#C94F6D' },
+  emergencyVal: { fontSize: 26, fontWeight: '800', color: '#C94F6D', marginTop: 4 },
+  reviewBtn: { backgroundColor: '#B3261E', borderRadius: 20, paddingHorizontal: 20, minHeight: 46, justifyContent: 'center' },
+  reviewText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  metricCard: { backgroundColor: '#2E4356', borderRadius: 24, padding: 22, marginBottom: 16 },
+  metricLab: { fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
+  metricVal: { fontSize: 32, fontWeight: '800', color: '#FFFFFF', marginTop: 6 },
+  metricSub: { fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 6 },
+  metricBtn: { minHeight: 46, justifyContent: 'center', marginTop: 10 },
+  metricBtnText: { color: '#7FB3D9', fontWeight: '700', fontSize: 15 },
+  barRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 20 },
+  barCol: { flex: 1, alignItems: 'center', gap: 6 },
+  bar: { width: 26, borderRadius: 6, backgroundColor: '#2E9BE6' },
+  barCount: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+  barLab: { fontSize: 11, color: 'rgba(255,255,255,0.75)' },
+  engagementRow: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#2E4356', borderRadius: 22, padding: 18, minHeight: 76 },
+  engagementIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(195,166,232,0.25)', alignItems: 'center', justifyContent: 'center' },
+  engagementLab: { fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
+  engagementVal: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', marginTop: 2 },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  quickBtn: { width: '48%', minHeight: 96, borderRadius: 22, backgroundColor: '#3D546E', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 10 },
+  quickText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
 });

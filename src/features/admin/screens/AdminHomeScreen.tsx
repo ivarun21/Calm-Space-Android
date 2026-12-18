@@ -36,6 +36,7 @@ import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { BlurTargetView } from 'expo-blur';
 import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
+import { ContentReports } from '@/components/admin/ContentReports';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
@@ -80,6 +81,8 @@ export default function AdminHome() {
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }, [tabParam]);
   const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
+  const [safetyTab, setSafetyTab] = useState<'users' | 'escalations'>('users');
+  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts'>('reports');
   const [searchQuery, setSearchQuery] = useState('');
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const { data: myAnnouncements = [] } = useNotificationsByExpertId(hasAdminAccess ? session?.user.id : undefined);
@@ -310,7 +313,10 @@ export default function AdminHome() {
   const renderHomeContent = () => (
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
-        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>Admin Home</Text>
+        <Ionicons name="menu-outline" size={26} color="#111318" />
+        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
+          {homeSection === 'users' ? 'Safety Log' : 'C.A.L.M Admin'}
+        </Text>
         <TouchableOpacity
           onPress={() => setAnnouncementsOpen(true)}
           accessibilityRole="button"
@@ -358,17 +364,64 @@ export default function AdminHome() {
           onOpenSos={() => router.push('/admin/location')}
           onOpenReports={() => router.push('/admin/admin-setting')}
           onOpenLearning={() => router.push('/admin/learning' as never)}
+          onOpenUsers={() => setHomeSection('users')}
+          onOpenModeration={() => { setModerationTab('reports'); setActiveTab('BuddyConnect'); }}
+          onAnnounce={() => setAnnouncementsOpen(true)}
+          onOpenSettings={() => router.push('/admin/admin-setting')}
           announcementSender={(
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
           )}
         />
       ) : (
       <>
+      <View style={styles.safetyTabs}>
+        {([['users', 'All Users'], ['escalations', 'Emergency Escalations']] as const).map(([key, label]) => (
+          <TouchableOpacity key={key} onPress={() => setSafetyTab(key)}
+            style={[styles.safetyTab, safetyTab === key && styles.safetyTabActive]}
+            accessibilityRole="button" accessibilityLabel={label}
+            accessibilityState={{ selected: safetyTab === key }}>
+            <Text style={[styles.safetyTabText, safetyTab === key && styles.safetyTabTextActive]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {safetyTab === 'escalations' ? (<>
+        <TouchableOpacity style={styles.escalationCard} onPress={() => router.push('/admin/location')}
+          accessibilityRole="button" accessibilityLabel="Review SOS locations">
+          <View style={[styles.escalationAvatar, { backgroundColor: '#7FB069' }]}>
+            <Ionicons name="location-outline" size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.escalationTitle}>SOS Locations</Text>
+            <Text style={styles.escalationSub}>Students who shared their location for help</Text>
+          </View>
+          <View style={[styles.statusPill, { backgroundColor: '#F3C6C6' }]}>
+            <Text style={[styles.statusPillText, { color: '#B3261E' }]}>Critical</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.escalationCard} onPress={() => router.push('/admin/admin-setting')}
+          accessibilityRole="button" accessibilityLabel="Review help messages and user reports">
+          <View style={[styles.escalationAvatar, { backgroundColor: '#E8A33D' }]}>
+            <Ionicons name="flag-outline" size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.escalationTitle}>Help Messages & Reports</Text>
+            <Text style={styles.escalationSub}>Flagged content and help requests</Text>
+          </View>
+          <View style={[styles.statusPill, { backgroundColor: '#FBE3C2' }]}>
+            <Text style={[styles.statusPillText, { color: '#8A5A00' }]}>Warning</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.escalationBtn, { backgroundColor: '#2E9BE6' }]}
+          onPress={() => setActiveTab('logs')}
+          accessibilityRole="button" accessibilityLabel="Open activity and safety logs">
+          <Text style={styles.escalationBtnText}>Account Review</Text>
+        </TouchableOpacity>
+      </>) : (<>
       <View style={styles.searchContainer}>
         <TextInput
           value={searchQuery}
           onChangeText={(text) => setSearchQuery(stripSearchControlChars(text))}
-          placeholder="Search users..."
+          placeholder="Search users or ID"
           placeholderTextColor="#8B7BB5"
           style={[styles.searchInput, searchQuery.length > 0 && { paddingRight: 88 }]}
           maxLength={INPUT_LIMITS.search}
@@ -414,6 +467,7 @@ export default function AdminHome() {
           <Text style={styles.infoText}>Load more users ({filteredUsers.length - visibleUserCount} remaining)</Text>
         </TouchableOpacity>
       )}
+      </>)}
       </>
       )}
     </ScrollView>
@@ -422,12 +476,47 @@ export default function AdminHome() {
   const renderCommunityContent = () => (
     <View style={{ flex: 1 }}>
       <View style={styles.communityHeader}>
-        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Community</Text>
+        <TouchableOpacity onPress={() => setActiveTab('home')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          accessibilityRole="button" accessibilityLabel="Back to admin dashboard">
+          <Ionicons name="arrow-back" size={21} color="#111318" />
+        </TouchableOpacity>
+        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Moderation</Text>
         <TouchableOpacity onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#7452C2" />
         </TouchableOpacity>
       </View>
 
+      <View style={styles.modTabs}>
+        {([['reports', 'Reported Posts'], ['posts', 'Community Posts'], ['experts', 'Experts']] as const).map(([key, label]) => (
+          <TouchableOpacity key={key} onPress={() => setModerationTab(key)}
+            style={[styles.modTab, moderationTab === key && styles.modTabActive]}
+            accessibilityRole="button" accessibilityLabel={label}
+            accessibilityState={{ selected: moderationTab === key }}>
+            <Text style={[styles.modTabText, moderationTab === key && styles.modTabTextActive]} numberOfLines={1}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {moderationTab === 'reports' ? (
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+          <Text style={styles.modHeading}>High Priority Reports</Text>
+          <ContentReports />
+        </ScrollView>
+      ) : moderationTab === 'experts' ? (
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}>
+          <View style={styles.expertSignupCard}>
+            <Ionicons name="person-add-outline" size={24} color="#7FB3D9" />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.escalationTitle, { color: '#FFFFFF' }]}>{stats.expertCount} Experts</Text>
+              <Text style={[styles.escalationSub, { color: 'rgba(255,255,255,0.85)' }]}>Manage expert accounts in User Management</Text>
+            </View>
+            <TouchableOpacity onPress={() => { setUserTypeFilter('EXPERT'); setHomeSection('users'); setActiveTab('home'); }}
+              accessibilityRole="button" accessibilityLabel="Review experts"
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
+              <Text style={{ color: '#2E9BE6', fontWeight: '800' }}>Review</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      ) : (
       <FlatList
         data={posts}
         keyExtractor={item => item.id}
@@ -452,6 +541,7 @@ export default function AdminHome() {
           <Text style={styles.infoText}>{loadingPosts ? 'Loading posts...' : 'No posts yet'}</Text>
         )}
       />
+      )}
     </View>
   );
 
@@ -483,9 +573,9 @@ export default function AdminHome() {
       <GlassTabBar
         blurTarget={blurTargetRef}
         items={[
-          { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
-          { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
-          { key: 'logs', label: 'Logs', icon: 'list', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
+          { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => setActiveTab('home') },
+          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
+          { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
         ]}
@@ -577,10 +667,10 @@ export default function AdminHome() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F2FC' },
+  container: { flex: 1, backgroundColor: '#EAF2FC' },
   content: { flex: 1 },
   scrollContent: { flex: 1, padding: 16 },
-  title: { color: '#7452C2', fontSize: 28, fontWeight: 'bold', textAlign: 'center' },
+  title: { color: '#111318', fontSize: 19, fontWeight: '800', textAlign: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   bellBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#E2D5F0' },
   bellBadge: { position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' },
@@ -596,11 +686,32 @@ const styles = StyleSheet.create({
   sectionText: { color: '#5C389E', fontWeight: '700', fontSize: 16 },
   sectionTextActive: { color: '#FFFFFF' },
   searchContainer: { marginBottom: 16 },
-  searchInput: { backgroundColor: '#FFFFFF', color: '#35215E', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E2D5F0' },
+  searchInput: { backgroundColor: '#FFFFFF', color: '#111318', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D6EAFB' },
   clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#C94F6D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   clearBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
   infoText: { color: '#8B7BB5', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  communityTitle: { flex: 1, minWidth: 0, fontSize: 24, fontWeight: 'bold', color: '#7452C2' },
+  communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#111318', textAlign: 'center' },
+
+  safetyTabs: { flexDirection: 'row', marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#D6EAFB' },
+  safetyTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  safetyTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E9BE6' },
+  safetyTabText: { fontSize: 15, fontWeight: '700', color: '#5F6B7A', textAlign: 'center' },
+  safetyTabTextActive: { color: '#2E9BE6' },
+  escalationCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, marginBottom: 14 },
+  escalationAvatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  escalationTitle: { fontSize: 16, fontWeight: '800', color: '#111318' },
+  escalationSub: { fontSize: 13, color: '#8A8F98', marginTop: 3, lineHeight: 18 },
+  statusPill: { borderRadius: 16, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center' },
+  statusPillText: { fontSize: 12, fontWeight: '800' },
+  escalationBtn: { minHeight: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: 16 },
+  escalationBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  modTabs: { flexDirection: 'row', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#D6EAFB', marginBottom: 8 },
+  modTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E9BE6' },
+  modTabText: { fontSize: 14, fontWeight: '700', color: '#8A8F98' },
+  modTabTextActive: { color: '#2E9BE6' },
+  modHeading: { fontSize: 19, fontWeight: '800', color: '#111318', marginTop: 14, marginBottom: 6 },
+  expertSignupCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#3D546E', borderRadius: 22, padding: 18, marginTop: 14 },
 });

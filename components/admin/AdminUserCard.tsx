@@ -36,8 +36,12 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
   return (
     <View style={[styles.card, { borderLeftColor: user.request_status ? getStatusColor(user.request_status) : getTypeColor(user.type) }]}>
       <View style={styles.header}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{(user.name || 'U').charAt(0).toUpperCase()}</Text>
+        </View>
         <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
           <Text style={styles.userName} numberOfLines={2}>{user.name}</Text>
+          <Text style={styles.userSub} numberOfLines={1}>User #{user.reg_no || '—'}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <View style={[styles.badge, { backgroundColor: getTypeColor(user.type) }]}>
@@ -123,7 +127,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 22,
     padding: 16,
     marginBottom: 12,
     borderLeftWidth: 4,
@@ -167,8 +171,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   detailsSection: {
-    backgroundColor: '#F7F2FC',
-    borderRadius: 10,
+    backgroundColor: '#EAF2FC',
+    borderRadius: 18,
     padding: 14,
   },
   sectionTitle: {
@@ -197,7 +201,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   changeTypeButton: {
-    backgroundColor: '#7452C2',
+    backgroundColor: '#2E9BE6',
     minHeight: 48,
     flexWrap: 'wrap',
     rowGap: 6,
@@ -261,4 +265,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
   },
+
+  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#BFE3D0', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  avatarText: { fontSize: 20, fontWeight: '800', color: '#2E6B3E' },
+  userSub: { fontSize: 13, color: '#8A8F98', marginTop: 2 },
 });

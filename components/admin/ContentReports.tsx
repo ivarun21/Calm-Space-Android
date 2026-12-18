@@ -121,9 +121,25 @@ export function ContentReports() {
         </Text>
       ) : rows.map((row) => (
         <View key={row.id} style={styles.card}>
-          <Text style={styles.title}>
-            {row.target_type} report — {row.reason}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{(names[row.reported_user_id ?? ''] ?? names[row.reporter_id] ?? 'U').charAt(0).toUpperCase()}</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.title} numberOfLines={2}>
+                {names[row.reported_user_id ?? ''] ?? 'Reported content'}
+              </Text>
+              <Text style={styles.note} numberOfLines={1}>
+                {row.target_type} • {formatDateTime(row.created_at)}
+              </Text>
+            </View>
+            <View style={[styles.statusPill, row.status === 'pending' ? styles.statusPending : styles.statusDone]}>
+              <Text style={styles.statusPillText}>{row.status}</Text>
+            </View>
+          </View>
+          <View style={styles.quote}>
+            <Text style={styles.quoteText}>{row.reason}</Text>
+          </View>
           <Text style={styles.note}>
             Reported by {names[row.reporter_id] ?? 'User'}
             {row.reported_user_id
@@ -152,18 +168,27 @@ export function ContentReports() {
 
 const styles = StyleSheet.create({
   container: { marginTop: 16 },
-  heading: { fontSize: 18, fontWeight: '700', color: Colors.text, marginBottom: 8 },
+  heading: { fontSize: 17, fontWeight: '800', color: '#111318', marginBottom: 12 },
   note: { fontSize: 14, color: Colors.textSecondary },
   card: {
-    backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, marginBottom: 12,
-    borderWidth: 1, borderColor: '#E2D5F0',
+    backgroundColor: '#FFFFFF', borderRadius: 22, padding: 18, marginBottom: 16,
+    borderWidth: 1, borderColor: '#EAF2FC', shadowColor: '#7FB3D9', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2,
   },
   title: { fontSize: 15, fontWeight: '700', color: Colors.text, textTransform: 'capitalize' },
   status: { fontSize: 14, color: Colors.primary, marginTop: 6, textTransform: 'capitalize' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   button: {
-    minHeight: 44, justifyContent: 'center', paddingHorizontal: 16,
-    borderRadius: 20, backgroundColor: '#EFE6FA',
+    flex: 1, minHeight: 50, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12,
+    borderRadius: 16, backgroundColor: '#2E3643',
   },
-  buttonText: { color: '#5C389E', fontWeight: '600', textTransform: 'capitalize' },
+  buttonText: { color: '#FFFFFF', fontWeight: '700', textTransform: 'capitalize' },
+
+  avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#FBE3C2', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 19, fontWeight: '800', color: '#8A5A00' },
+  statusPill: { borderRadius: 16, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center' },
+  statusPending: { backgroundColor: '#F3C6C6' },
+  statusDone: { backgroundColor: '#DCE8D8' },
+  statusPillText: { fontSize: 12, fontWeight: '800', color: '#3D4452', textTransform: 'capitalize' },
+  quote: { borderLeftWidth: 3, borderLeftColor: '#D6EAFB', paddingLeft: 14, marginTop: 14 },
+  quoteText: { fontSize: 15, color: '#3D4452', lineHeight: 22 },
 });
