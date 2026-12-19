@@ -19,13 +19,31 @@ describe('activity logs per-user redesign', () => {
     expect(logs).toContain('setSelectedId(user.id)');
   });
 
-  it('delete options hain aur ek-mahina rule UI mein hai', () => {
-    expect(logs).toContain('Pichhle 7 din delete');
-    expect(logs).toContain('Date range delete');
+  it('delete options in English, one-month rule in UI', () => {
+    expect(logs).toContain('Delete last 7 days');
+    expect(logs).toContain('Delete all older than one month');
+    expect(logs).toContain('Delete date range');
     expect(logs).toContain('Custom delete');
-    expect(logs).toContain('Ek mahine se nayi activity delete nahi ho sakti');
+    expect(logs).toContain('Activity newer than one month cannot be deleted');
     expect(logs).toContain('admin_delete_old_activity_logs');
     expect(logs).toContain('days < 31');
+  });
+
+  it('logs screen text is English only, no Hindi/Hinglish', () => {
+    for (const hindi of ['Purani', 'Pichhle', 'mahine', 'karein', 'nahi ho sakta',
+      'Ho gaya', 'Date sahi likho', 'Jaise 60', 'Chuni hui']) {
+      expect(logs).not.toContain(hindi);
+    }
+  });
+
+  it('delete outside is for all users, inside only that user', () => {
+    expect(logs).toContain('Delete Old Activity (All Users)');
+    expect(logs).toContain("Delete This User's Old Activity");
+    expect(logs).toContain('renderDeleteSection(null, null)');
+    expect(logs).toContain('renderDeleteSection(selected.id, selected.name)');
+    expect(logs).toContain('p_user_id: userId');
+    expect(logs).toContain('This deletes activity for all users');
+    expect(logs).toContain("only ${userName ?? 'this user'}'s activity");
   });
 
   it('DB migration auto-delete band karti hai aur rule lagati hai', () => {
@@ -34,6 +52,8 @@ describe('activity logs per-user redesign', () => {
     expect(sql).toContain('drop function if exists public.purge_old_activity_logs()');
     expect(sql).toContain("created_at < now() - interval '1 month'");
     expect(sql).toContain('Only an admin can delete activity logs');
+    expect(sql).toContain('p_user_id uuid default null');
+    expect(sql).toContain('p_user_id is null or actor_id = p_user_id');
     // log_activity ke naye version mein delete nahi hai
     const logger = sql.slice(sql.indexOf('create or replace function public.log_activity'),
       sql.indexOf('revoke all on function public.log_activity'));

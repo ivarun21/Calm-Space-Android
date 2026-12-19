@@ -58,12 +58,13 @@ const toUser = (p: Record<string, unknown>): LogUser => ({
 
 /**
  * Admin activity logs, per user.
- * List: har user ka ek box, sirf naam aur email.
- * Box click: upar do section — user details, aur us user ki activity
- * (kaun sa action/button use hua, messages mein kis se baat hui).
- * Privacy: message, journal, mood ya post ka content yahan kabhi
- * query hi nahi hota; sirf action ka naam, samay aur dusre user ka
- * naam/role dikhta hai. Rows ek mahine baad delete ho jaati hain.
+ * List: one square per user, name and email only.
+ * Tap a square: user details on top, then that user's activity
+ * (which action was used, and for messages, who it was with).
+ * Privacy: message, journal, mood and post content is never queried
+ * here; only the action name, the time, and the other user's
+ * name/role are shown. Activity is never auto-deleted; an admin can
+ * delete it manually, but only activity older than one month.
  */
 export function ActivityLogs() {
   const { session } = useAuth();
@@ -129,7 +130,7 @@ export function ActivityLogs() {
         user.name.toLowerCase().includes(q) || user.email.toLowerCase().includes(q))
     : data.users;
 
-  // Ek activity line ka safe varnan: content kabhi nahi.
+  // Safe description of one activity row: never any content.
   const describe = (row: ActivityRow): string | null => {
     if (row.action === 'message.send') {
       const partner = row.target_id ? userById.get(row.target_id) : undefined;
@@ -145,8 +146,10 @@ export function ActivityLogs() {
   };
 
 
-  // Delete rule: ek mahine se nayi activity kabhi delete nahi hogi.
-  // Ye guard UI mein hai aur database function mein bhi hai.
+  // Delete rule: activity newer than one month can never be deleted.
+  // This guard is in the UI and in the database function as well.
+  // userId null deletes for all users; a userId deletes only that
+  // user's activity.
   const oneMonthAgo = () => {
     const d = new Date();
     d.setMonth(d.getMonth() - 1);
@@ -160,16 +163,16 @@ export function ActivityLogs() {
     return Number.isNaN(date.getTime()) ? null : date;
   };
 
-  const runDelete = async (from: Date | null, to: Date | null, label: string) => {
+  const runDelete = async (from: Date | null, to: Date | null, label: string, userId: string | null) => {
     const cutoff = oneMonthAgo();
     if (to && to > cutoff) to = cutoff;
     if (from && from > cutoff) {
-      Alert.alert('Delete nahi ho sakta',
-        'Ek mahine se nayi activity delete nahi ho sakti. Sirf ek mahine se purani activity delete hoti hai.');
+      Alert.alert('Cannot delete',
+        'Activity newer than one month cannot be deleted. Only activity older than one month can be deleted.');
       return;
     }
-    Alert.alert('Activity delete karein?',
-      `${label} — sirf ek mahine se purani activity delete hogi. Ye wapas nahi aayegi.`,
+    Alert.alert('Delete activity?',
+      `${label} — only activity older than one month will be deleted. This cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -183,14 +186,15 @@ export function ActivityLogs() {
                   {
                     p_from: from ? from.toISOString() : null,
                     p_to: to ? to.toISOString() : null,
+                    p_user_id: userId,
                   },
                 );
                 if (error) throw error;
-                Alert.alert('Ho gaya', `${Number(deleted ?? 0)} purani activity delete ho gayi.`);
+                Alert.alert('Done', `${Number(deleted ?? 0)} old activity entries were deleted.`);
                 await load();
               } catch {
-                Alert.alert('Delete nahi hua',
-                  'Delete wala system abhi database mein on nahi hai, ya connection mein dikkat hai. Kuch delete nahi hua.');
+                Alert.alert('Delete failed',
+                  'The delete system is not switched on in the database yet, or there is a connection problem. Nothing was deleted.');
               } finally {
                 setDeleting(false);
               }
@@ -198,6 +202,121 @@ export function ActivityLogs() {
           },
         },
       ]);
+  };
+
+  // Shared delete section. Outside (user list) it deletes activity for
+  // ALL users; inside a user's page it deletes only that user's
+  // activity. Same options and same one-month rule in both places.
+  const renderDeleteSection = (userId: string | null, userName: string | null) => {
+    const heading = userId
+      ? "Delete This User's Old Activity"
+      : 'Delete Old Activity (All Users)';
+    const note = userId
+      ? `This deletes only ${userName ?? 'this user'}'s activity. Activity newer than one month cannot be deleted; only activity older than one month will be deleted.`
+      : 'This deletes activity for all users. Activity newer than one month cannot be deleted; only activity older than one month will be deleted.';
+    const scopeLabel = (label: string) => (userId
+      ? `${label} for ${userName ?? 'this user'} only`
+      : `${label} for all users`);
+    return (
+      <>
+      <Text style={styles.heading}>{heading}</Text>
+      <Text style={styles.note}>{note}</Text>
+      <TouchableOpacity
+        style={styles.deleteButton}
+        disabled={deleting}
+        onPress={() => {
+          const from = new Date();
+          from.setDate(from.getDate() - 7);
+          void runDelete(from, new Date(), scopeLabel('Last 7 days'), userId);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Delete last 7 days activity"
+      >
+        <Text style={styles.deleteButtonText}>Delete last 7 days</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.deleteButton}
+        disabled={deleting}
+        onPress={() => void runDelete(null, null, scopeLabel('All activity older than one month'), userId)}
+        accessibilityRole="button"
+        accessibilityLabel="Delete all activity older than one month"
+      >
+        <Text style={styles.deleteButtonText}>Delete all older than one month</Text>
+      </TouchableOpacity>
+
+      <Text style={styles.deleteLabel}>Delete by date range (DD/MM/YYYY)</Text>
+      <View style={styles.deleteRow}>
+        <TextInput
+          value={deleteFrom}
+          onChangeText={(text) => setDeleteFrom(stripSearchControlChars(text))}
+          placeholder="From"
+          placeholderTextColor={Colors.textSecondary}
+          style={styles.deleteInput}
+          maxLength={10}
+          accessibilityLabel="Delete from date"
+        />
+        <TextInput
+          value={deleteTo}
+          onChangeText={(text) => setDeleteTo(stripSearchControlChars(text))}
+          placeholder="To"
+          placeholderTextColor={Colors.textSecondary}
+          style={styles.deleteInput}
+          maxLength={10}
+          accessibilityLabel="Delete to date"
+        />
+      </View>
+      <TouchableOpacity
+        style={styles.deleteButton}
+        disabled={deleting}
+        onPress={() => {
+          const from = parseDay(deleteFrom);
+          const to = parseDay(deleteTo);
+          if (!from || !to || from > to) {
+            Alert.alert('Check the dates', 'Enter the From and To dates as DD/MM/YYYY, with From earlier than To.');
+            return;
+          }
+          const end = new Date(to);
+          end.setHours(23, 59, 59, 999);
+          void runDelete(from, end, scopeLabel('Selected date range'), userId);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Delete activity in date range"
+      >
+        <Text style={styles.deleteButtonText}>Delete date range</Text>
+      </TouchableOpacity>
+
+      <Text style={styles.deleteLabel}>Custom: delete activity older than how many days?</Text>
+      <TextInput
+        value={customDays}
+        onChangeText={(text) => setCustomDays(text.replace(/[^0-9]/g, ''))}
+        placeholder="For example, 60"
+        placeholderTextColor={Colors.textSecondary}
+        style={styles.deleteInputFull}
+        maxLength={4}
+        keyboardType="number-pad"
+        accessibilityLabel="Custom delete older than days"
+      />
+      <TouchableOpacity
+        style={styles.deleteButton}
+        disabled={deleting}
+        onPress={() => {
+          const days = Number(customDays);
+          if (!days || days < 31) {
+            Alert.alert('Cannot delete',
+              'Activity newer than one month cannot be deleted. Enter 31 days or more.');
+            return;
+          }
+          const to = new Date();
+          to.setDate(to.getDate() - days);
+          void runDelete(null, to, scopeLabel(`Activity older than ${days} days`), userId);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Custom delete old activity"
+      >
+        <Text style={styles.deleteButtonText}>Custom delete</Text>
+      </TouchableOpacity>
+      </>
+    );
   };
 
   if (selected) {
@@ -234,8 +353,8 @@ export function ActivityLogs() {
 
         <Text style={styles.heading}>Activity</Text>
         <Text style={styles.note}>
-          Sirf action aur samay dikhta hai. Message, journal ya mood ka
-          content yahan kabhi nahi dikhta.
+          Only the action and time are shown. Message, journal and mood
+          content is never shown here.
         </Text>
         {selectedRows.length === 0 ? (
           <Text style={styles.empty}>No activity recorded for this user yet.</Text>
@@ -249,6 +368,8 @@ export function ActivityLogs() {
             </View>
           );
         })}
+
+        {renderDeleteSection(selected.id, selected.name)}
       </View>
     );
   }
@@ -257,9 +378,9 @@ export function ActivityLogs() {
     <View style={styles.container}>
       <Text style={styles.heading}>Activity Logs</Text>
       <Text style={styles.note}>
-        Har user ka square hai. Tap karo to uski details aur activity
-        dikhegi. Activity apne aap delete nahi hoti; ek mahine se purani
-        activity admin neeche se delete kar sakta hai.
+        Each square is one user. Tap a square to see that user's details
+        and activity. Activity is never deleted automatically; an admin
+        can delete activity older than one month below.
       </Text>
       <TextInput
         value={query}
@@ -309,105 +430,7 @@ export function ActivityLogs() {
         </View>
       )}
 
-      <Text style={styles.heading}>Purani Activity Delete</Text>
-      <Text style={styles.note}>
-        Ek mahine se nayi activity delete nahi ho sakti. Sirf ek mahine
-        se purani activity hi delete hogi.
-      </Text>
-      <TouchableOpacity
-        style={styles.deleteButton}
-        disabled={deleting}
-        onPress={() => {
-          const from = new Date();
-          from.setDate(from.getDate() - 7);
-          void runDelete(from, new Date(), 'Pichhle 7 din');
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Delete last 7 days activity"
-      >
-        <Text style={styles.deleteButtonText}>Pichhle 7 din delete</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.deleteButton}
-        disabled={deleting}
-        onPress={() => void runDelete(null, null, 'Ek mahine se purani saari activity')}
-        accessibilityRole="button"
-        accessibilityLabel="Delete all activity older than one month"
-      >
-        <Text style={styles.deleteButtonText}>Ek mahine se purani saari delete</Text>
-      </TouchableOpacity>
-
-      <Text style={styles.deleteLabel}>Date range se delete (DD/MM/YYYY)</Text>
-      <View style={styles.deleteRow}>
-        <TextInput
-          value={deleteFrom}
-          onChangeText={(text) => setDeleteFrom(stripSearchControlChars(text))}
-          placeholder="From"
-          placeholderTextColor={Colors.textSecondary}
-          style={styles.deleteInput}
-          maxLength={10}
-          accessibilityLabel="Delete from date"
-        />
-        <TextInput
-          value={deleteTo}
-          onChangeText={(text) => setDeleteTo(stripSearchControlChars(text))}
-          placeholder="To"
-          placeholderTextColor={Colors.textSecondary}
-          style={styles.deleteInput}
-          maxLength={10}
-          accessibilityLabel="Delete to date"
-        />
-      </View>
-      <TouchableOpacity
-        style={styles.deleteButton}
-        disabled={deleting}
-        onPress={() => {
-          const from = parseDay(deleteFrom);
-          const to = parseDay(deleteTo);
-          if (!from || !to || from > to) {
-            Alert.alert('Date sahi likho', 'From aur To date DD/MM/YYYY mein likho, From pehle wali date ho.');
-            return;
-          }
-          const end = new Date(to);
-          end.setHours(23, 59, 59, 999);
-          void runDelete(from, end, 'Chuni hui date range');
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Delete activity in date range"
-      >
-        <Text style={styles.deleteButtonText}>Date range delete</Text>
-      </TouchableOpacity>
-
-      <Text style={styles.deleteLabel}>Custom: kitne din se purani delete karein?</Text>
-      <TextInput
-        value={customDays}
-        onChangeText={(text) => setCustomDays(text.replace(/[^0-9]/g, ''))}
-        placeholder="Jaise 60"
-        placeholderTextColor={Colors.textSecondary}
-        style={styles.deleteInputFull}
-        maxLength={4}
-        keyboardType="number-pad"
-        accessibilityLabel="Custom delete older than days"
-      />
-      <TouchableOpacity
-        style={styles.deleteButton}
-        disabled={deleting}
-        onPress={() => {
-          const days = Number(customDays);
-          if (!days || days < 31) {
-            Alert.alert('Delete nahi ho sakta',
-              'Ek mahine se nayi activity delete nahi ho sakti. 31 ya usse zyada din likho.');
-            return;
-          }
-          const to = new Date();
-          to.setDate(to.getDate() - days);
-          void runDelete(null, to, `${days} din se purani activity`);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Custom delete old activity"
-      >
-        <Text style={styles.deleteButtonText}>Custom delete</Text>
-      </TouchableOpacity>
+      {renderDeleteSection(null, null)}
     </View>
   );
 }

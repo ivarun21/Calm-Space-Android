@@ -1,13 +1,14 @@
--- Activity logs: auto-delete band, manual delete sirf ek mahine se purani.
--- Varun ka rule (19 Dec 2026): activity ek mahina save rahe, apne aap
--- delete na ho. Admin delete kar sakta hai, lekin ek mahine se nayi
--- activity kabhi delete nahi hogi — ye rule yahan database mein bhi hai.
--- YE FILE ABHI LIVE APPLY NAHI HUI. Varun ki haan ke baad hi chalegi.
+-- Activity logs: no auto-delete; manual delete only for activity
+-- older than one month. Rule (19 Dec 2026): activity stays saved,
+-- never deletes itself. An admin can delete it, but activity newer
+-- than one month can never be deleted; that rule lives here in the
+-- database as well.
+-- THIS FILE HAS NOT BEEN APPLIED LIVE. It runs only after approval.
 
 begin;
 
--- 1. log_activity() se auto-delete hatao: ab har nayi activity par
---    30 din purani rows apne aap delete nahi hongi.
+-- 1. Remove auto-delete from log_activity(): new activity no longer
+--    deletes rows older than 30 days by itself.
 create or replace function public.log_activity(
   p_action text, p_target_type text, p_target_id text,
   p_details jsonb default '{}'::jsonb
@@ -29,7 +30,7 @@ $$;
 revoke all on function public.log_activity(text, text, text, jsonb)
   from public, anon, authenticated;
 
--- 2. Roz wala auto-purge cron band karo (agar laga hua hai).
+-- 2. Stop the daily auto-purge cron (if it is scheduled).
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
@@ -39,15 +40,19 @@ exception when others then
   null;
 end $$;
 
--- 3. Purana purge function hatao, taaki koi aur raasta auto-delete ka na rahe.
+-- 3. Drop the old purge function so no auto-delete path remains.
 drop function if exists public.purge_old_activity_logs();
 
--- 4. Admin manual delete: sirf ek mahine se purani activity.
---    p_from/p_to date range hai; range jo bhi ho, ek mahine se nayi
---    row is function se delete ho hi nahi sakti.
+-- 4. Admin manual delete: only activity older than one month.
+--    p_from/p_to is the date range; whatever the range, a row newer
+--    than one month cannot be deleted through this function.
+--    p_user_id null deletes for all users; a user id deletes only
+--    that user's activity.
+drop function if exists public.admin_delete_old_activity_logs(timestamptz, timestamptz);
 create or replace function public.admin_delete_old_activity_logs(
   p_from timestamptz default null,
-  p_to timestamptz default null
+  p_to timestamptz default null,
+  p_user_id uuid default null
 ) returns integer language plpgsql security definer
 set search_path = public, pg_temp as $$
 declare v_deleted integer;
@@ -58,17 +63,19 @@ begin
   delete from public.audit_log
    where created_at < now() - interval '1 month'
      and (p_from is null or created_at >= p_from)
-     and (p_to is null or created_at <= p_to);
+     and (p_to is null or created_at <= p_to)
+     and (p_user_id is null or actor_id = p_user_id);
   get diagnostics v_deleted = row_count;
   return v_deleted;
 end;
 $$;
-revoke all on function public.admin_delete_old_activity_logs(timestamptz, timestamptz)
+revoke all on function public.admin_delete_old_activity_logs(timestamptz, timestamptz, uuid)
   from public, anon;
-grant execute on function public.admin_delete_old_activity_logs(timestamptz, timestamptz)
+grant execute on function public.admin_delete_old_activity_logs(timestamptz, timestamptz, uuid)
   to authenticated;
 
--- 5. Table par seedha DELETE policy ab bhi nahi hai: delete ka ek hi
---    raasta upar wala function hai, jo ek-mahina rule khud lagata hai.
+-- 5. There is still no direct DELETE policy on the table: the only
+--    delete path is the function above, which enforces the
+--    one-month rule itself.
 
 commit;
