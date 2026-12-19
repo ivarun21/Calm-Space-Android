@@ -9,6 +9,7 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useAuth } from '@/providers/AuthProvider';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { fetchAdminProfileList } from '@/lib/publicProfiles';
+import { Alert } from '@/lib/appAlert';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
@@ -72,6 +73,10 @@ export function ActivityLogs() {
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [deleteFrom, setDeleteFrom] = useState('');
+  const [deleteTo, setDeleteTo] = useState('');
+  const [customDays, setCustomDays] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     const cached = accountId
@@ -139,6 +144,62 @@ export function ActivityLogs() {
     return null;
   };
 
+
+  // Delete rule: ek mahine se nayi activity kabhi delete nahi hogi.
+  // Ye guard UI mein hai aur database function mein bhi hai.
+  const oneMonthAgo = () => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 1);
+    return d;
+  };
+
+  const parseDay = (text: string): Date | null => {
+    const match = text.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!match) return null;
+    const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+    return Number.isNaN(date.getTime()) ? null : date;
+  };
+
+  const runDelete = async (from: Date | null, to: Date | null, label: string) => {
+    const cutoff = oneMonthAgo();
+    if (to && to > cutoff) to = cutoff;
+    if (from && from > cutoff) {
+      Alert.alert('Delete nahi ho sakta',
+        'Ek mahine se nayi activity delete nahi ho sakti. Sirf ek mahine se purani activity delete hoti hai.');
+      return;
+    }
+    Alert.alert('Activity delete karein?',
+      `${label} — sirf ek mahine se purani activity delete hogi. Ye wapas nahi aayegi.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete', style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setDeleting(true);
+              try {
+                const { data: deleted, error } = await supabase.rpc(
+                  'admin_delete_old_activity_logs',
+                  {
+                    p_from: from ? from.toISOString() : null,
+                    p_to: to ? to.toISOString() : null,
+                  },
+                );
+                if (error) throw error;
+                Alert.alert('Ho gaya', `${Number(deleted ?? 0)} purani activity delete ho gayi.`);
+                await load();
+              } catch {
+                Alert.alert('Delete nahi hua',
+                  'Delete wala system abhi database mein on nahi hai, ya connection mein dikkat hai. Kuch delete nahi hua.');
+              } finally {
+                setDeleting(false);
+              }
+            })();
+          },
+        },
+      ]);
+  };
+
   if (selected) {
     const details: [string, string | null][] = [
       ['Name', selected.name],
@@ -196,8 +257,9 @@ export function ActivityLogs() {
     <View style={styles.container}>
       <Text style={styles.heading}>Activity Logs</Text>
       <Text style={styles.note}>
-        Har user ka box hai. Box par tap karo to uski details aur activity
-        dikhegi. Activity ek mahine baad delete ho jaati hai.
+        Har user ka square hai. Tap karo to uski details aur activity
+        dikhegi. Activity apne aap delete nahi hoti; ek mahine se purani
+        activity admin neeche se delete kar sakta hai.
       </Text>
       <TextInput
         value={query}
@@ -225,21 +287,127 @@ export function ActivityLogs() {
         </View>
       ) : shownUsers.length === 0 ? (
         <Text style={styles.empty}>{q ? 'No user matches your search.' : 'No users yet.'}</Text>
-      ) : shownUsers.map((user) => (
-        <TouchableOpacity
-          key={user.id}
-          style={styles.userBox}
-          onPress={() => setSelectedId(user.id)}
-          accessibilityRole="button"
-          accessibilityLabel={`View activity of ${user.name}`}
-        >
-          <View style={styles.userText}>
-            <Text style={styles.userName} numberOfLines={1}>{user.name}</Text>
-            <Text style={styles.userEmail} numberOfLines={1}>{user.email}</Text>
-          </View>
-          <Text style={styles.chevron}>›</Text>
-        </TouchableOpacity>
-      ))}
+      ) : (
+        <View style={styles.grid}>
+          {shownUsers.map((user) => (
+            <TouchableOpacity
+              key={user.id}
+              style={styles.square}
+              onPress={() => setSelectedId(user.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`View activity of ${user.name}`}
+            >
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {user.name.trim().charAt(0).toUpperCase() || 'U'}
+                </Text>
+              </View>
+              <Text style={styles.squareName} numberOfLines={2}>{user.name}</Text>
+              <Text style={styles.squareEmail} numberOfLines={2}>{user.email}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      <Text style={styles.heading}>Purani Activity Delete</Text>
+      <Text style={styles.note}>
+        Ek mahine se nayi activity delete nahi ho sakti. Sirf ek mahine
+        se purani activity hi delete hogi.
+      </Text>
+      <TouchableOpacity
+        style={styles.deleteButton}
+        disabled={deleting}
+        onPress={() => {
+          const from = new Date();
+          from.setDate(from.getDate() - 7);
+          void runDelete(from, new Date(), 'Pichhle 7 din');
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Delete last 7 days activity"
+      >
+        <Text style={styles.deleteButtonText}>Pichhle 7 din delete</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.deleteButton}
+        disabled={deleting}
+        onPress={() => void runDelete(null, null, 'Ek mahine se purani saari activity')}
+        accessibilityRole="button"
+        accessibilityLabel="Delete all activity older than one month"
+      >
+        <Text style={styles.deleteButtonText}>Ek mahine se purani saari delete</Text>
+      </TouchableOpacity>
+
+      <Text style={styles.deleteLabel}>Date range se delete (DD/MM/YYYY)</Text>
+      <View style={styles.deleteRow}>
+        <TextInput
+          value={deleteFrom}
+          onChangeText={(text) => setDeleteFrom(stripSearchControlChars(text))}
+          placeholder="From"
+          placeholderTextColor={Colors.textSecondary}
+          style={styles.deleteInput}
+          maxLength={10}
+          accessibilityLabel="Delete from date"
+        />
+        <TextInput
+          value={deleteTo}
+          onChangeText={(text) => setDeleteTo(stripSearchControlChars(text))}
+          placeholder="To"
+          placeholderTextColor={Colors.textSecondary}
+          style={styles.deleteInput}
+          maxLength={10}
+          accessibilityLabel="Delete to date"
+        />
+      </View>
+      <TouchableOpacity
+        style={styles.deleteButton}
+        disabled={deleting}
+        onPress={() => {
+          const from = parseDay(deleteFrom);
+          const to = parseDay(deleteTo);
+          if (!from || !to || from > to) {
+            Alert.alert('Date sahi likho', 'From aur To date DD/MM/YYYY mein likho, From pehle wali date ho.');
+            return;
+          }
+          const end = new Date(to);
+          end.setHours(23, 59, 59, 999);
+          void runDelete(from, end, 'Chuni hui date range');
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Delete activity in date range"
+      >
+        <Text style={styles.deleteButtonText}>Date range delete</Text>
+      </TouchableOpacity>
+
+      <Text style={styles.deleteLabel}>Custom: kitne din se purani delete karein?</Text>
+      <TextInput
+        value={customDays}
+        onChangeText={(text) => setCustomDays(text.replace(/[^0-9]/g, ''))}
+        placeholder="Jaise 60"
+        placeholderTextColor={Colors.textSecondary}
+        style={styles.deleteInputFull}
+        maxLength={4}
+        keyboardType="number-pad"
+        accessibilityLabel="Custom delete older than days"
+      />
+      <TouchableOpacity
+        style={styles.deleteButton}
+        disabled={deleting}
+        onPress={() => {
+          const days = Number(customDays);
+          if (!days || days < 31) {
+            Alert.alert('Delete nahi ho sakta',
+              'Ek mahine se nayi activity delete nahi ho sakti. 31 ya usse zyada din likho.');
+            return;
+          }
+          const to = new Date();
+          to.setDate(to.getDate() - days);
+          void runDelete(null, to, `${days} din se purani activity`);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Custom delete old activity"
+      >
+        <Text style={styles.deleteButtonText}>Custom delete</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -258,15 +426,37 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary, borderRadius: 10, marginTop: 8,
   },
   retryText: { color: '#fff', fontWeight: 'bold' },
-  userBox: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#fff', borderRadius: 12, borderWidth: 1,
-    borderColor: Colors.border, padding: 14, marginBottom: 10, minHeight: 56,
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  square: {
+    width: '31.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#fff', borderRadius: 14, borderWidth: 1,
+    borderColor: Colors.border, padding: 8, marginBottom: 10,
   },
-  userText: { flex: 1 },
-  userName: { fontWeight: 'bold', color: Colors.text, fontSize: 15 },
-  userEmail: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
-  chevron: { color: Colors.textSecondary, fontSize: 22, marginLeft: 8 },
+  avatar: {
+    width: 40, height: 40, borderRadius: 20, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: Colors.primary, marginBottom: 6,
+  },
+  avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 17 },
+  squareName: { fontWeight: 'bold', color: Colors.text, fontSize: 12, textAlign: 'center' },
+  squareEmail: { color: Colors.textSecondary, fontSize: 10, textAlign: 'center', marginTop: 2 },
+  deleteButton: {
+    minHeight: 48, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#fff', borderRadius: 12, borderWidth: 1,
+    borderColor: '#E5A3A3', marginBottom: 10, paddingHorizontal: 10,
+  },
+  deleteButtonText: { color: '#B3261E', fontWeight: 'bold', fontSize: 14, textAlign: 'center' },
+  deleteLabel: { color: Colors.text, fontWeight: '600', fontSize: 13, marginTop: 6, marginBottom: 6 },
+  deleteRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  deleteInput: {
+    width: '48%', backgroundColor: '#fff', color: Colors.text, borderRadius: 12,
+    padding: 12, minHeight: 48, fontSize: 15, borderWidth: 1,
+    borderColor: Colors.border, marginBottom: 10,
+  },
+  deleteInputFull: {
+    backgroundColor: '#fff', color: Colors.text, borderRadius: 12,
+    padding: 12, minHeight: 48, fontSize: 15, borderWidth: 1,
+    borderColor: Colors.border, marginBottom: 10,
+  },
   back: { minHeight: 44, justifyContent: 'center', marginBottom: 4 },
   backText: { color: Colors.primary, fontWeight: 'bold', fontSize: 15 },
   card: {

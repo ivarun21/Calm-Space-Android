@@ -10,11 +10,34 @@ const read = (rel: string) => fs.readFileSync(path.join(__dirname, '..', rel), '
 describe('activity logs per-user redesign', () => {
   const logs = read('components/admin/ActivityLogs.tsx');
 
-  it('list mein har user ka box, sirf naam aur email', () => {
-    expect(logs).toContain('userBox');
+  it('list mein 3 column square grid, sirf naam aur email', () => {
+    expect(logs).toContain('styles.grid');
+    expect(logs).toContain("width: '31.5%'");
+    expect(logs).toContain('aspectRatio: 1');
     expect(logs).toContain('{user.name}');
     expect(logs).toContain('{user.email}');
     expect(logs).toContain('setSelectedId(user.id)');
+  });
+
+  it('delete options hain aur ek-mahina rule UI mein hai', () => {
+    expect(logs).toContain('Pichhle 7 din delete');
+    expect(logs).toContain('Date range delete');
+    expect(logs).toContain('Custom delete');
+    expect(logs).toContain('Ek mahine se nayi activity delete nahi ho sakti');
+    expect(logs).toContain('admin_delete_old_activity_logs');
+    expect(logs).toContain('days < 31');
+  });
+
+  it('DB migration auto-delete band karti hai aur rule lagati hai', () => {
+    const sql = read('supabase/migrations/20261219_activity_logs_manual_delete.sql');
+    expect(sql).toContain('cron.unschedule');
+    expect(sql).toContain('drop function if exists public.purge_old_activity_logs()');
+    expect(sql).toContain("created_at < now() - interval '1 month'");
+    expect(sql).toContain('Only an admin can delete activity logs');
+    // log_activity ke naye version mein delete nahi hai
+    const logger = sql.slice(sql.indexOf('create or replace function public.log_activity'),
+      sql.indexOf('revoke all on function public.log_activity'));
+    expect(logger).not.toContain('delete from public.audit_log');
   });
 
   it('click par do section: User Details aur Activity', () => {
