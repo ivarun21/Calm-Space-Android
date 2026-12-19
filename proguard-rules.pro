@@ -26,7 +26,7 @@
 -keep,allowoptimization class expo.modules.securestore.** { *; }
 
 # --- React Native SVG ---
--keep,allowoptimization class com.horcrux.svg.** { *; }
+-keepclasseswithmembernames class com.horcrux.svg.** { native <methods>; }
 
 # --- React Native View Shot ---
 -keep,allowoptimization class fr.greweb.reactnativeviewshot.** { *; }
@@ -64,8 +64,8 @@
 -dontwarn com.google.firebase.**
 
 # --- React Native community / native libraries in dependencies ---
--keep,allowoptimization class com.reactnativecommunity.asyncstorage.** { *; }
--keep,allowoptimization class com.reactnativecommunity.slider.** { *; }
+-keepclasseswithmembernames class com.reactnativecommunity.asyncstorage.** { native <methods>; }
+-keepclasseswithmembernames class com.reactnativecommunity.slider.** { native <methods>; }
 -keep,allowoptimization class com.swmansion.gesturehandler.** { *; }
 -keep,allowoptimization class com.swmansion.rnscreens.** { *; }
 -keep,allowoptimization class com.swmansion.worklets.** { *; }
@@ -78,3 +78,11 @@
 -dontwarn okhttp3.**
 -dontwarn retrofit2.**
 -dontwarn kotlinx.coroutines.**
+
+# --- R8 optimization aur behtar (19 Dec 2026) ---
+# Access modification allow karne se R8 zyada inlining kar pata hai.
+-allowaccessmodification
+# Source file / line number strip: mapping file AAB mein rehti hai,
+# isliye crash deobfuscation phir bhi hota hai.
+-renamesourcefileattribute SourceFile
+-keepattributes SourceFile,LineNumberTable

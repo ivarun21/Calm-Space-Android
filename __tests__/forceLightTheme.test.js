@@ -25,8 +25,8 @@ describe('bright theme only, phone dark mode changes nothing', () => {
     expect(items['android:windowLightStatusBar']).toBe('true');
     expect(items['android:windowLightNavigationBar']).toBe('true');
     expect(items['android:windowBackground']).toBe('#FFFFFF');
-    expect(items['android:statusBarColor']).toBe('#FFFFFF');
-    expect(items['android:navigationBarColor']).toBe('#FFFFFF');
+    expect(items['android:statusBarColor']).toBeUndefined();
+    expect(items['android:navigationBarColor']).toBeUndefined();
   });
 
   it('creates AppTheme when the template has none', () => {
