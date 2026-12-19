@@ -26,6 +26,7 @@ const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { recordAudit } from '@/lib/integrity';
 import { Ionicons } from '@expo/vector-icons';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -45,6 +46,7 @@ export default function Journal() {
   const [loadRetryNonce, setLoadRetryNonce] = useState(0);
   const journalWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const journalSyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const journalLoggedRef = useRef(false);
   const gratitudeSaveInFlight = useRef(false);
   const [journalText, setJournalText] = useState('');
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
@@ -194,6 +196,11 @@ export default function Journal() {
   const saveJournalText = (rawText: string) => {
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
     const text = stripControlChars(rawText).slice(0, INPUT_LIMITS.journalEntry);
+    // Activity log: ek session mein ek baar, sirf entry save hui; text kabhi nahi.
+    if (text.trim() && !journalLoggedRef.current) {
+      journalLoggedRef.current = true;
+      void recordAudit('journal.save', 'journal_entries', null, {});
+    }
     setJournalText(text);
     const next = upsertJournalEntry(journalEntries, selectedDate, text);
     setJournalEntries(next);

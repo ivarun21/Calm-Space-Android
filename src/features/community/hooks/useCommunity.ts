@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 
 import { supabase } from '@/lib/supabase';
+import { recordAudit } from '@/lib/integrity';
 import { useAuth } from '@/providers/AuthProvider';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { mergePages, nextPageParam, pageRange } from '@/lib/pagination';
@@ -198,6 +199,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
           ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
         }),
       );
+      void recordAudit('community.post', 'community_post', String(data.id), {});
       return true;
     } catch (error) {
       queryClient.setQueryData<CommunityPages>(

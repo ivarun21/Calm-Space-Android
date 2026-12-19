@@ -110,7 +110,12 @@ export type AuditAction =
   | 'user.block'
   | 'user.unblock'
   | 'mfa.enroll'
-  | 'mfa.unenroll';
+  | 'mfa.unenroll'
+  | 'message.send'
+  | 'booking.create'
+  | 'community.post'
+  | 'mood.save'
+  | 'journal.save';
 
 /** Plain label for the admin activity-log page. */
 export function activityLabel(action: string): string {
@@ -128,6 +133,11 @@ export function activityLabel(action: string): string {
     'user.unblock': 'User unblocked',
     'mfa.enroll': 'Authenticator switched on',
     'mfa.unenroll': 'Authenticator switched off',
+    'message.send': 'Message sent',
+    'booking.create': 'Session booked',
+    'community.post': 'Community post shared',
+    'mood.save': 'Mood saved',
+    'journal.save': 'Journal entry saved',
   };
   return labels[action] ?? action;
 }

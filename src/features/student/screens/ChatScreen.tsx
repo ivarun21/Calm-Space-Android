@@ -23,6 +23,7 @@ import {
 import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
+import { recordAudit } from '@/lib/integrity';
 import { fetchPublicProfileByRegistration, fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
@@ -490,7 +491,11 @@ export default function Chat() {
         setParticipantLastSeen(null);
         if (onlineTimeoutRef.current) clearTimeout(onlineTimeoutRef.current);
         onlineTimeoutRef.current = setTimeout(() => {
-          if (activeChatKeyRef.current !== key) return;
+          // Activity log: sirf kis se baat hui, message ka text kabhi nahi.
+      void recordAudit('message.send', 'profiles', contact, {
+        partner_name: participantName || null,
+      });
+      if (activeChatKeyRef.current !== key) return;
           setParticipantOnline(false);
           setParticipantLastSeen(formatTime(data.created_at));
         }, 90 * 1000);

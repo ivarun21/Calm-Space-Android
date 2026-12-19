@@ -1,5 +1,6 @@
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { logger } from '@/lib/logger';
+import { recordAudit } from '@/lib/integrity';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { presenceLabel, withDateSeparators, type ChatListItem } from '@/lib/chatDates';
@@ -312,6 +313,8 @@ export default function ExpertChatPage() {
                 }
                 return;
             }
+            // Activity log: sirf kis se baat hui, message ka text kabhi nahi.
+            void recordAudit('message.send', 'profiles', studentId, {});
             if (activeChatRef.current !== chatKey) return;
 
             if (data) {

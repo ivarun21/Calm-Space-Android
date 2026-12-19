@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { logger } from '@/lib/logger';
+import { recordAudit } from '@/lib/integrity';
 import {
   completedMoodScheduleKeys,
   countCompletedMoodSlots,
@@ -318,6 +319,8 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         logger.warn('Mood entry saved; refreshing history failed');
       }
       setCurrentPromptInfo(null);
+      // Activity log: sirf mood save hua; mood ki value/notes kabhi nahi.
+      void recordAudit('mood.save', 'mood_entries', savedId ? String(savedId) : null, {});
       return inserted?.id ?? true;
     } catch {
       logger.warn('Unexpected failure while saving mood');

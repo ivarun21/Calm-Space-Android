@@ -7,6 +7,7 @@ import { mapApiError } from '@/lib/errorHandler';
 import { filterBookableSlots, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isBookingRpcMissing, resolveSlotOwner } from '@/lib/bookingAttempt';
 import { requestEventPush } from '@/lib/notificationService';
+import { recordAudit } from '@/lib/integrity';
 
 export const useStudentBooking = (profile: Profile | null | undefined) => {
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -167,6 +168,7 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
         }
       }
       if (bookingId) void requestEventPush('booking', bookingId);
+      void recordAudit('booking.create', 'book_request', bookingId, {});
       return true;
     } catch (error) {
       logger.error('Error booking session', error);
