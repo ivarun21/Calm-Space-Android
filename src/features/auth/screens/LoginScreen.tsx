@@ -14,6 +14,7 @@ import { validateEmail, validateRegistrationNumber } from '@/lib/validation';
 import { resolveLoginEmail } from '@/lib/loginEmail';
 import { ensureOwnProfile } from '@/lib/ensureProfile';
 import { recordAudit } from '@/lib/integrity';
+import { migratePlainBookingReasons, unlockPrivateData } from '@/lib/privateData';
 import { checkLoginBlock, loginBlockMessage, recordLoginAttempt } from '@/lib/loginGuard';
 import { isPasskeyAvailable, signInWithPasskey } from '@/lib/passkey';
 import { Alert } from '@/lib/appAlert';
@@ -368,6 +369,13 @@ useEffect(() => {
         setIsLoading(false);
         Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
         return;
+      }
+      // Password se private key banti hai: dusre phone par wahi login
+      // se messages/journal khul jate hain. Purane booking reason
+      // plain hain to encrypt migration bhi yahin se chalta hai.
+      if (signInData.user?.id) {
+        await unlockPrivateData(signInData.user.id, email, password);
+        void migratePlainBookingReasons(signInData.user.id);
       }
       void recordLoginAttempt(email, true);
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);

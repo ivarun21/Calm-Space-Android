@@ -129,7 +129,7 @@ describe('instant chat load', () => {
   });
 
   it('bheja message usi jagah pakka hota hai, hilta nahi', () => {
-    expect(student).toContain('item.id === tempId ? data : item');
-    expect(expert).toContain('item.id === tempId || item.id === data.id ? data : item');
+    expect(student).toContain('item.id === tempId ? displayRow : item');
+    expect(expert).toContain('item.id === tempId || item.id === data.id ? displayRow : item');
   });
 });

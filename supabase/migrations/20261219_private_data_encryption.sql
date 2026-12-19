@@ -1,8 +1,10 @@
 -- Private data encryption + role lock (19 Dec 2026, Varun)
 -- NOT applied live. Varun ki alag haan ke baad hi chalana hai.
 --
--- 1. profiles.public_key: har user ki public key. Private key sirf
---    phone mein rehti hai, database mein kabhi nahi aati.
+-- 1. profiles.public_key: har user ki public key. Keypair account
+--    password + email se banta hai, isliye dusre phone par wahi
+--    login se wahi key ban jati hai aur data sync hokar khul jata
+--    hai. Private key database mein kabhi nahi aati.
 -- 2. Messages / journal / gratitude / booking reason ka text app
 --    encrypt karke bhejta hai (csenc1. prefix wala ciphertext usi
 --    purane text column mein jata hai), isliye un tables mein
@@ -21,7 +23,7 @@ alter table public.profiles
   add column if not exists public_key text;
 
 comment on column public.profiles.public_key is
-  'NaCl box public key (base64). Private key device par hi rehti hai.';
+  'NaCl box public key (base64), password-derived. Private key database mein nahi aati.';
 
 create or replace function public.guard_profile_type()
 returns trigger

@@ -5,6 +5,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, Scro
 import { Colors } from '@/constants/Colors';
 import { facultyLabel } from '@/constants/courses';
 import { supabase } from '@/lib/supabase';
+import { decryptBookingRows } from '@/lib/privateData';
 import { canDecideBooking } from '@/lib/integrity';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -148,7 +149,8 @@ export default function ExpertClientPage() {
         }
         // Keep the previous list on a failed refresh instead of blanking it.
       } else if (sessionsData) {
-        const transformedSessions: SessionRequest[] = sessionsData.map(session => ({
+        const decryptedSessions = await decryptBookingRows(sessionsData, expertId);
+        const transformedSessions: SessionRequest[] = decryptedSessions.map(session => ({
   id: session.id,
   student_id: session.student_id,
   expert_id: session.expert_id,

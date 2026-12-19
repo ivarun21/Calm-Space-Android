@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { decryptMessageRows } from '@/lib/privateData';
 import { ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -199,7 +200,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         const cutoffs = await loadClearCutoffs(profile.id);
         if (profile.id !== activeAccountRef.current) return;
         // Locally hidden conversations stay hidden until a newer message.
-        const visibleMessages = messages.filter(msg => {
+        const decryptedMessages = await decryptMessageRows(messages, profile.id);
+        const visibleMessages = decryptedMessages.filter(msg => {
           const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
           return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
         });

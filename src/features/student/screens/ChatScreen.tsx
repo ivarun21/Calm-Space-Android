@@ -24,6 +24,12 @@ import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
 import { recordAudit } from '@/lib/integrity';
+import {
+  decryptMessageRows,
+  decryptWithUser,
+  encryptForUser,
+  migratePlainSentMessages,
+} from '@/lib/privateData';
 import { fetchPublicProfileByRegistration, fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
@@ -581,9 +587,15 @@ export default function Chat() {
       if (error) throw new Error('Chat unavailable');
       if (activeAccountRef.current !== owner || activeChatKeyRef.current !== key ||
           request !== latestChatRequest.current || clearInFlightRef.current === key) return;
-      const conversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
+      const rawConversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
         isConversationMessage(msg, owner, contact) &&
         isMessageVisibleAfterClear(msg, cutoff));
+      // Database mein ciphertext hai; screen ke liye yahin decrypt.
+      // Mere purane plain messages encrypt karke badal bhi do.
+      void migratePlainSentMessages(rawConversation, owner);
+      const conversation = await decryptMessageRows(rawConversation, owner);
+      if (activeAccountRef.current !== owner || activeChatKeyRef.current !== key ||
+          request !== latestChatRequest.current) return;
       clearCutoffRef.current = { key, cutoff };
       const firstLoad = displayedChatKeyRef.current !== key;
       // Poll merge: optimistic/realtime messages survive the snapshot.
@@ -626,8 +638,12 @@ export default function Chat() {
     // Postgres Changes supports a single-column filter per subscription.
     // Use two filters so both incoming and outgoing messages (other device)
     // are delivered; the shared callback validates both chat participants.
-    const onMessageInserted = (payload: { new: Record<string, unknown> }) => {
-          const newMessage = payload.new as unknown as ChatMessage;
+    const onMessageInserted = async (payload: { new: Record<string, unknown> }) => {
+          const rawMessage = payload.new as unknown as ChatMessage;
+          const newMessage = {
+            ...rawMessage,
+            message: await decryptWithUser(owner, contact, rawMessage.message),
+          };
           if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner ||
               activeContactRef.current !== contact || clearInFlightRef.current === key ||
               clearCutoffRef.current?.key !== key ||
@@ -694,6 +710,8 @@ export default function Chat() {
     if (!validateChatMessage(text).ok) return;
 
     try {
+      // Plain kabhi database mein nahi: pehle encrypt, phir insert.
+      const cipherText = await encryptForUser(owner, contact, text);
       const { outcome, data, errorCode } = await sendChatMessage(
         async (payload) => {
           const { data: saved, error } = await supabase.from('messages')
@@ -707,7 +725,7 @@ export default function Chat() {
           receiverId: contact,
           senderName: profile?.name,
           senderType: profile?.type,
-          message: text,
+          message: cipherText,
           id: tempId,
           replyTo: replySnapshot?.id ?? null,
         },
@@ -728,9 +746,10 @@ export default function Chat() {
         // Optimistic copy usi jagah pakki hoti hai: message idhar-udhar
         // nahi hilta, isliye bheja message turant aur sthir dikhta hai.
         setChatMessages(prev => {
+          const displayRow = { ...data, message: text };
           const next = prev.some(item => item.id === data.id)
-            ? prev.map(item => item.id === data.id ? data : item)
-            : prev.map(item => item.id === tempId ? data : item);
+            ? prev.map(item => item.id === data.id ? displayRow : item)
+            : prev.map(item => item.id === tempId ? displayRow : item);
           saveCachedMessages(owner, contact, next);
           return next;
         });

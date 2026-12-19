@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { ChatMessage } from '@/types/Message';
+import { decryptMessageRows, encryptForUser } from '@/lib/privateData';
 import { isConversationMessage } from '@/lib/chatConversationSafety';
 import {
   isAuthenticatedMessageAccount,
@@ -39,7 +40,8 @@ export const useMessagesByUserId = (userId: string | null | undefined) => {
       if (!isAuthenticatedMessageAccount(userId, await authenticatedAccountId())) {
         throw new Error('Account changed while loading messages');
       }
-      return [...(data ?? [])].reverse().filter((row) => isMessageForAccount(row, userId)) as ChatMessage[];
+      const rows = [...(data ?? [])].reverse().filter((row) => isMessageForAccount(row, userId)) as ChatMessage[];
+      return decryptMessageRows(rows, userId);
     },
     enabled: !!userId,
   });
@@ -55,11 +57,15 @@ export const useInsertMessage = () => {
           !newMessage.receiver_id || newMessage.receiver_id === newMessage.sender_id) {
         throw new Error('Cannot send a message on behalf of another account');
       }
+      const cipherText = await encryptForUser(
+        newMessage.sender_id, newMessage.receiver_id, newMessage.message,
+      );
       const { data, error } = await supabase
         .from("messages")
         .insert([
           {
             ...newMessage,
+            message: cipherText,
             created_at: new Date().toISOString(),
           },
         ])
@@ -138,7 +144,9 @@ export const useChatMessages = (expertId: string | null | undefined, studentId: 
       if (!isAuthenticatedChatParticipant(await authenticatedAccountId(), expertId, studentId)) {
         throw new Error('Account changed while loading conversation');
       }
-      return [...(data ?? [])].reverse().filter((row) => isConversationMessage(row, expertId, studentId)) as ChatMessage[];
+      const rows = [...(data ?? [])].reverse().filter((row) => isConversationMessage(row, expertId, studentId)) as ChatMessage[];
+      const accountId = await authenticatedAccountId();
+      return accountId ? decryptMessageRows(rows, accountId) : rows;
     },
     enabled: !!expertId && !!studentId,
   });

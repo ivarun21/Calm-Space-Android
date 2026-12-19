@@ -9,6 +9,12 @@ import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/c
 import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
 import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import {
+    decryptMessageRows,
+    decryptWithUser,
+    encryptForUser,
+    migratePlainSentMessages,
+} from '@/lib/privateData';
 import { validateChatMessage } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -172,8 +178,11 @@ export default function ExpertChatPage() {
                     return;
                 }
 
-                const conversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((message: ChatMessage) =>
+                const rawConversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((message: ChatMessage) =>
                     isConversationMessage(message, expertId, studentId));
+                void migratePlainSentMessages(rawConversation, expertId);
+                const conversation = await decryptMessageRows(rawConversation, expertId);
+                if (!stillActive() || request !== requestNumber) return;
                 const firstLoad = initialLoad;
                 // Poll merge keeps realtime/just-sent messages; a failed
                 // poll above returns early and keeps the loaded history.
@@ -202,9 +211,13 @@ export default function ExpertChatPage() {
             }
         };
 
-        const onMessageInserted = (payload: { new: Record<string, unknown> }) => {
+        const onMessageInserted = async (payload: { new: Record<string, unknown> }) => {
             if (!stillActive()) return;
-            const incoming = payload.new as unknown as ChatMessage;
+            const rawIncoming = payload.new as unknown as ChatMessage;
+            const incoming = {
+                ...rawIncoming,
+                message: await decryptWithUser(expertId, studentId, rawIncoming.message),
+            };
             // Realtime filters match one column; verify BOTH participants
             // before putting any payload in this conversation.
             if (!isConversationMessage(incoming, expertId, studentId)) return;
@@ -283,6 +296,7 @@ export default function ExpertChatPage() {
         try {
             // Auth check ka alag network roundtrip message late karta tha;
             // session local hai aur RLS server par final rok hai.
+            const cipherText = await encryptForUser(expertId, studentId, text);
             const { outcome, data, errorCode } = await sendChatMessage(
                 async (payload) => {
                     const { data: saved, error } = await supabase
@@ -297,7 +311,7 @@ export default function ExpertChatPage() {
                     receiverId: studentId,
                     senderName: profile?.name || 'Expert',
                     senderType: 'EXPERT',
-                    message: text,
+                    message: cipherText,
                     id: tempId,
                     replyTo: replySnapshot?.id ?? null,
                 },
@@ -320,8 +334,9 @@ export default function ExpertChatPage() {
             if (data) {
                 // Optimistic copy usi jagah pakki hoti hai, message hilta nahi.
                 setMessages(previous => {
+                    const displayRow = { ...data, message: text };
                     const next = previous.map(item =>
-                        item.id === tempId || item.id === data.id ? data : item);
+                        item.id === tempId || item.id === data.id ? displayRow : item);
                     saveCachedMessages(expertId, studentId, next);
                     return next;
                 });

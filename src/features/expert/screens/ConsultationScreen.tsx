@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { decryptMessageRows } from '@/lib/privateData';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { ChatMessage, GroupedConversation } from '@/types/Message';
@@ -262,8 +263,9 @@ export default function ConsultationPage() {
 
             setLoadError(false);
             setSettledAccountId(profile.id);
-            setMessages(messagesData);
-            setGroupedConversations(groupMessagesBySender(messagesData));
+            const decryptedMessages = await decryptMessageRows(messagesData, profile.id);
+            setMessages(decryptedMessages);
+            setGroupedConversations(groupMessagesBySender(decryptedMessages));
         } catch (error) {
             logger.error('Error loading messages:', error);
             setLoadError(true);

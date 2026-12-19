@@ -4,6 +4,11 @@
 // database and follows the account to a new phone. Rows are
 // private: RLS lets only the owner read or write them.
 import { supabase } from '@/lib/supabase';
+import {
+  decryptForSelfUser,
+  encryptForSelfUser,
+  isEncrypted,
+} from '@/lib/privateData';
 import { logger } from '@/lib/logger';
 import {
   mergeGratitudeEntries,
@@ -103,14 +108,35 @@ export async function fetchRemoteJournal(
   ]);
   if (journal.error) throw journal.error;
   if (gratitude.error) throw gratitude.error;
-  return {
-    journal: (journal.data ?? [])
-      .map((r: Partial<JournalRow>) => fromJournalRow(r))
-      .filter((e): e is JournalEntry => !!e),
-    gratitude: (gratitude.data ?? [])
-      .map((r: Partial<GratitudeRow>) => fromGratitudeRow(r))
-      .filter((e): e is GratitudeEntry => !!e),
-  };
+  const journalEntries = (journal.data ?? [])
+    .map((r: Partial<JournalRow>) => fromJournalRow(r))
+    .filter((e): e is JournalEntry => !!e);
+  const gratitudeEntries = (gratitude.data ?? [])
+    .map((r: Partial<GratitudeRow>) => fromGratitudeRow(r))
+    .filter((e): e is GratitudeEntry => !!e);
+  // Database mein sirf ciphertext: aate hue decrypt, purana plain
+  // mile to use encrypt karke wapas bhej do (login migration).
+  const plainJournal = journalEntries.filter((e) => !isEncrypted(e.text));
+  const plainGratitude = gratitudeEntries.filter(
+    (e) => e.items.some((i) => !isEncrypted(i)),
+  );
+  const decryptedJournal = await Promise.all(journalEntries.map(async (e) => ({
+    ...e,
+    text: await decryptForSelfUser(userId, e.text),
+  })));
+  const decryptedGratitude = await Promise.all(gratitudeEntries.map(async (e) => ({
+    ...e,
+    items: await Promise.all(e.items.map((i) => decryptForSelfUser(userId, i))),
+  })));
+  if (plainJournal.length || plainGratitude.length) {
+    void pushJournalEntries(
+      userId,
+      decryptedJournal.filter((e) => plainJournal.some((p) => p.date === e.date)),
+      decryptedGratitude.filter((e) => plainGratitude.some((p) => p.date === e.date)),
+      client,
+    );
+  }
+  return { journal: decryptedJournal, gratitude: decryptedGratitude };
 }
 
 /** Push every local entry up (first sync uploads the device copy). */
@@ -122,8 +148,12 @@ export async function pushJournalEntries(
 ): Promise<void> {
   try {
     if (journal.length) {
+      const rows = await Promise.all(journal.map(async (e) => toJournalRow(userId, {
+        ...e,
+        text: isEncrypted(e.text) ? e.text : await encryptForSelfUser(userId, e.text),
+      })));
       const { error } = await client.from('journal_entries').upsert(
-        journal.map((e) => toJournalRow(userId, e)),
+        rows,
         { onConflict: 'user_id,entry_date' },
       );
       if (error) logger.warn('Journal sync failed', error.code ?? 'unknown');
@@ -131,8 +161,14 @@ export async function pushJournalEntries(
     // Never push a blank entry: it would wipe that day on the server.
     const nonEmptyGratitude = gratitude.filter((e) => e.items.some((i) => i.trim()));
     if (nonEmptyGratitude.length) {
+      const rows = await Promise.all(nonEmptyGratitude.map(async (e) => toGratitudeRow(userId, {
+        ...e,
+        items: await Promise.all(e.items.map(async (i) => (
+          isEncrypted(i) ? i : encryptForSelfUser(userId, i)
+        ))),
+      })));
       const { error } = await client.from('gratitude_entries').upsert(
-        nonEmptyGratitude.map((e) => toGratitudeRow(userId, e)),
+        rows,
         { onConflict: 'user_id,entry_date' },
       );
       if (error) logger.warn('Gratitude sync failed', error.code ?? 'unknown');
@@ -155,8 +191,9 @@ export async function syncJournalDay(
         .eq('user_id', userId).eq('entry_date', date);
       return;
     }
+    const cipher = isEncrypted(text) ? text : await encryptForSelfUser(userId, text);
     const { error } = await client.from('journal_entries').upsert(
-      [toJournalRow(userId, { date, text, updatedAt: new Date().toISOString() })],
+      [toJournalRow(userId, { date, text: cipher, updatedAt: new Date().toISOString() })],
       { onConflict: 'user_id,entry_date' },
     );
     if (error) logger.warn('Journal sync failed', error.code ?? 'unknown');
@@ -173,8 +210,14 @@ export async function syncGratitudeDay(
   // A blank save must never wipe today's existing server entry.
   if (!entry.items.some((i) => i.trim())) return;
   try {
+    const encryptedEntry = {
+      ...entry,
+      items: await Promise.all(entry.items.map(async (i) => (
+        isEncrypted(i) ? i : encryptForSelfUser(userId, i)
+      ))),
+    };
     const { error } = await client.from('gratitude_entries').upsert(
-      [toGratitudeRow(userId, entry)],
+      [toGratitudeRow(userId, encryptedEntry)],
       { onConflict: 'user_id,entry_date' },
     );
     if (error) logger.warn('Gratitude sync failed', error.code ?? 'unknown');

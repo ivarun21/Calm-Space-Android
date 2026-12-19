@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
+import { decryptBookingRows } from '@/lib/privateData';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
@@ -142,7 +143,8 @@ export default function PeerClientsPage() {
           setClients([]);
         }
       } else if (data) {
-        const transformedClients: ClientSession[] = data.map(session => ({
+        const decryptedData = profile?.id ? await decryptBookingRows(data, profile.id) : data;
+        const transformedClients: ClientSession[] = decryptedData.map(session => ({
           id: session.id?.toString() || `session_${Math.random()}`,
           studentId: session.student_id || '',
           studentName: session.user_name || session.student_name || 'Unknown Student',

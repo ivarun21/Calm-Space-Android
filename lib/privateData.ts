@@ -1,0 +1,413 @@
+// Password-derived private data encryption.
+//
+// Keypair account password + email se banta hai (PBKDF2-HMAC-SHA512),
+// isliye dusre phone par wahi email/password se login karne par wahi
+// keypair ban jata hai aur saara encrypted data wahan bhi khul jata
+// hai, sync ke saath. Database mein sirf ciphertext (csenc1.) jata
+// hai — database kholne wala messages/journal/gratitude/booking
+// reason padh nahi sakta. Mood, help messages aur SOS location is
+// file ke dayre mein nahi hain, woh visible rehte hain.
+//
+// Password reset karne par nayi key banegi aur purana encrypted data
+// nahi khulega — ye is design ki jaani hui seema hai.
+
+import nacl from 'tweetnacl';
+import * as Crypto from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
+
+import { logger } from './logger';
+import {
+  base64ToBytes,
+  bytesToBase64,
+  decryptFrom,
+  encryptFor,
+  isEncrypted,
+  setPrivateDataRandomSource,
+  type KeyPair,
+} from './privateDataCrypto';
+import { supabase } from './supabase';
+
+setPrivateDataRandomSource((length) => Crypto.getRandomBytes(length));
+
+export const LOCKED_TEXT = '🔒 Private';
+const KDF_ITERATIONS = 30000;
+
+const utf8 = (text: string): Uint8Array => {
+  const encoded = unescape(encodeURIComponent(text));
+  const bytes = new Uint8Array(encoded.length);
+  for (let i = 0; i < encoded.length; i += 1) bytes[i] = encoded.charCodeAt(i);
+  return bytes;
+};
+
+// HMAC-SHA512 (tweetnacl mein sirf SHA-512 hash hai).
+function hmacSha512(key: Uint8Array, message: Uint8Array): Uint8Array {
+  const blockSize = 128;
+  const keyBlock = new Uint8Array(blockSize);
+  keyBlock.set(key.length > blockSize ? (nacl as unknown as { hash: (m: Uint8Array) => Uint8Array }).hash(key) : key);
+  const inner = new Uint8Array(blockSize + message.length);
+  const outerPad = new Uint8Array(blockSize);
+  for (let i = 0; i < blockSize; i += 1) {
+    inner[i] = keyBlock[i] ^ 0x36;
+    outerPad[i] = keyBlock[i] ^ 0x5c;
+  }
+  inner.set(message, blockSize);
+  const innerHash = (nacl as unknown as { hash: (m: Uint8Array) => Uint8Array }).hash(inner);
+  const outer = new Uint8Array(blockSize + innerHash.length);
+  outer.set(outerPad);
+  outer.set(innerHash, blockSize);
+  return (nacl as unknown as { hash: (m: Uint8Array) => Uint8Array }).hash(outer);
+}
+
+/** Password + email se wahi keypair har phone par. */
+export function deriveKeyPair(email: string, password: string): KeyPair {
+  const salt = utf8(`calm-space-private-v1:${email.trim().toLowerCase()}`);
+  const passwordBytes = utf8(password);
+  const first = new Uint8Array(salt.length + 4);
+  first.set(salt);
+  first[first.length - 1] = 1;
+  let u = hmacSha512(passwordBytes, first);
+  const derived = new Uint8Array(u);
+  for (let i = 1; i < KDF_ITERATIONS; i += 1) {
+    u = hmacSha512(passwordBytes, u);
+    for (let j = 0; j < derived.length; j += 1) derived[j] ^= u[j];
+  }
+  const pair = (nacl.box.keyPair as unknown as { fromSecretKey: (s: Uint8Array) => KeyPair }).fromSecretKey(derived.subarray(0, 32));
+  return { publicKey: pair.publicKey, secretKey: pair.secretKey };
+}
+
+const storageKey = (userId: string) => `calm.privateKey.${userId}`;
+const ownCache = new Map<string, KeyPair>();
+const publicKeyCache = new Map<string, string | null>();
+
+async function storeKeyPair(userId: string, pair: KeyPair): Promise<void> {
+  ownCache.set(userId, pair);
+  try {
+    await SecureStore.setItemAsync(storageKey(userId), JSON.stringify({
+      publicKey: bytesToBase64(pair.publicKey),
+      secretKey: bytesToBase64(pair.secretKey),
+    }));
+  } catch {
+    logger.warn('Private key save failed');
+  }
+}
+
+/** Login/signup par bulao: key banao, phone mein rakho, public publish. */
+export async function unlockPrivateData(
+  userId: string,
+  email: string,
+  password: string,
+): Promise<KeyPair> {
+  const pair = deriveKeyPair(email, password);
+  await storeKeyPair(userId, pair);
+  publicKeyCache.set(userId, bytesToBase64(pair.publicKey));
+  try {
+    await supabase.from('profiles')
+      .update({ public_key: bytesToBase64(pair.publicKey) })
+      .eq('id', userId);
+  } catch {
+    // public_key column migration se pehle publish fail hoga; login
+    // par har baar phir try hota hai.
+  }
+  return pair;
+}
+
+/** Is phone par unlock ki hui apni key. Na ho to null (re-login chahiye). */
+export async function getOwnKeyPair(userId: string): Promise<KeyPair | null> {
+  const cached = ownCache.get(userId);
+  if (cached) return cached;
+  try {
+    const stored = await SecureStore.getItemAsync(storageKey(userId));
+    if (!stored) return null;
+    const parsed = JSON.parse(stored) as { publicKey?: string; secretKey?: string };
+    const publicKey = parsed.publicKey ? base64ToBytes(parsed.publicKey) : null;
+    const secretKey = parsed.secretKey ? base64ToBytes(parsed.secretKey) : null;
+    if (publicKey?.length === 32 && secretKey?.length === 32) {
+      const pair = { publicKey, secretKey };
+      ownCache.set(userId, pair);
+      return pair;
+    }
+  } catch {
+    logger.warn('Private key read failed');
+  }
+  return null;
+}
+
+export async function fetchPublicKey(userId: string): Promise<string | null> {
+  if (publicKeyCache.has(userId)) return publicKeyCache.get(userId) ?? null;
+  try {
+    const { data, error } = await supabase
+      .from('profiles').select('public_key').eq('id', userId).maybeSingle();
+    const key = !error && typeof data?.public_key === 'string' && data.public_key
+      ? data.public_key : null;
+    publicKeyCache.set(userId, key);
+    return key;
+  } catch {
+    return null;
+  }
+}
+
+export class PrivateDataLockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PrivateDataLockedError';
+  }
+}
+
+/**
+ * Dusre user ke liye encrypt (message, booking reason). Plain kabhi
+ * nahi bhejte: apni key na ho ya dusre ki public key na mile to
+ * error, taaki database mein plain text ja hi na sake.
+ */
+export async function encryptForUser(
+  currentUserId: string,
+  otherUserId: string,
+  plainText: string,
+): Promise<string> {
+  const own = await getOwnKeyPair(currentUserId);
+  if (!own) {
+    throw new PrivateDataLockedError(
+      'Please sign out and sign in again to unlock private messages.',
+    );
+  }
+  const otherPublic = otherUserId === currentUserId
+    ? bytesToBase64(own.publicKey)
+    : await fetchPublicKey(otherUserId);
+  if (!otherPublic) {
+    throw new PrivateDataLockedError(
+      'This person has not opened the updated app yet, so a private message cannot be sent to them right now.',
+    );
+  }
+  const cipher = encryptFor(plainText, otherPublic, own.secretKey);
+  if (!cipher) throw new PrivateDataLockedError('Message could not be locked. Please try again.');
+  return cipher;
+}
+
+/** Apne liye encrypt (journal, gratitude). */
+export async function encryptForSelfUser(
+  currentUserId: string,
+  plainText: string,
+): Promise<string> {
+  return encryptForUser(currentUserId, currentUserId, plainText);
+}
+
+/**
+ * Dusre user ke saath wala text kholo. Purana plain waisa hi dikhta
+ * hai (migration tak). Ciphertext na khule to lock wala text —
+ * ciphertext kabhi screen par nahi.
+ */
+export async function decryptWithUser(
+  currentUserId: string,
+  otherUserId: string,
+  value: string | null | undefined,
+): Promise<string> {
+  if (!value) return '';
+  if (!isEncrypted(value)) return value;
+  const own = await getOwnKeyPair(currentUserId);
+  if (!own) return LOCKED_TEXT;
+  const otherPublic = otherUserId === currentUserId
+    ? bytesToBase64(own.publicKey)
+    : await fetchPublicKey(otherUserId);
+  if (!otherPublic) return LOCKED_TEXT;
+  return decryptFrom(value, otherPublic, own.secretKey) ?? LOCKED_TEXT;
+}
+
+export async function decryptForSelfUser(
+  currentUserId: string,
+  value: string | null | undefined,
+): Promise<string> {
+  return decryptWithUser(currentUserId, currentUserId, value);
+}
+
+interface MessageLike {
+  id?: string;
+  sender_id: string;
+  receiver_id: string;
+  message: string;
+}
+
+/** Message rows ko display ke liye decrypt karo (plain purane bhi). */
+export async function decryptMessageRows<T extends MessageLike>(
+  rows: readonly T[],
+  currentUserId: string,
+): Promise<T[]> {
+  return Promise.all(rows.map(async (row) => {
+    const otherId = row.sender_id === currentUserId ? row.receiver_id : row.sender_id;
+    return { ...row, message: await decryptWithUser(currentUserId, otherId, row.message) };
+  }));
+}
+
+/**
+ * Purane plain messages jo maine bheje the, unhe encrypt karke
+ * database mein badal do. Dusre ke bheje plain uske login/chat par
+ * usi ke haath encrypt honge.
+ */
+export async function migratePlainSentMessages(
+  rows: readonly MessageLike[],
+  currentUserId: string,
+): Promise<number> {
+  let migrated = 0;
+  for (const row of rows) {
+    if (!row.id || row.sender_id !== currentUserId || !row.message
+      || isEncrypted(row.message)) continue;
+    try {
+      const cipher = await encryptForUser(currentUserId, row.receiver_id, row.message);
+      const { error } = await supabase.from('messages')
+        .update({ message: cipher }).eq('id', row.id).eq('sender_id', currentUserId);
+      if (!error) migrated += 1;
+    } catch {
+      // Dusre ki key abhi nahi hai; agle login par phir try hoga.
+    }
+  }
+  return migrated;
+}
+
+/**
+ * Mere purane booking reasons plain hain to provider ki key se
+ * encrypt karke badal do. Login ke baad ek baar chalana kaafi hai.
+ */
+export async function migratePlainBookingReasons(studentId: string): Promise<number> {
+  let migrated = 0;
+  try {
+    const { data, error } = await supabase.from('book_request')
+      .select('id, expert_id, notes, reason')
+      .eq('student_id', studentId).limit(200);
+    if (error || !data) return 0;
+    for (const row of data as Array<Record<string, unknown>>) {
+      const plain = typeof row.reason === 'string' && row.reason
+        ? row.reason
+        : (typeof row.notes === 'string' ? row.notes : '');
+      const providerId = typeof row.expert_id === 'string' ? row.expert_id : '';
+      if (!plain || isEncrypted(plain) || !providerId || !row.id) continue;
+      try {
+        const cipher = await encryptForUser(studentId, providerId, plain);
+        const { error: updateError } = await supabase.from('book_request')
+          .update({ notes: cipher, reason: cipher })
+          .eq('id', row.id).eq('student_id', studentId);
+        if (!updateError) migrated += 1;
+      } catch {
+        // Provider ki key abhi nahi; agle login par phir try.
+      }
+    }
+  } catch {
+    logger.warn('Booking reason migration failed');
+  }
+  return migrated;
+}
+
+export { isEncrypted };
+
+/**
+ * Password change par purana encrypted data nayi key se dobara
+ * encrypt karo, warna woh hamesha ke liye band ho jayega. Auth
+ * password badalne ke baad bulao; purana password yahan sirf purani
+ * key banane ke kaam aata hai.
+ */
+export async function reencryptPrivateDataForNewPassword(
+  userId: string,
+  email: string,
+  oldPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const oldPair = deriveKeyPair(email, oldPassword);
+  await storeKeyPair(userId, oldPair);
+  publicKeyCache.set(userId, bytesToBase64(oldPair.publicKey));
+
+  const [journal, gratitude, messages, bookings] = await Promise.all([
+    supabase.from('journal_entries').select('entry_date, text, content, updated_at')
+      .eq('user_id', userId).limit(1000),
+    supabase.from('gratitude_entries').select('entry_date, items, updated_at')
+      .eq('user_id', userId).limit(1000),
+    supabase.from('messages').select('id, sender_id, receiver_id, message')
+      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`).limit(1000),
+    supabase.from('book_request').select('id, student_id, expert_id, notes, reason')
+      .or(`student_id.eq.${userId},expert_id.eq.${userId}`).limit(500),
+  ]);
+
+  const plainJournal = await Promise.all(((journal.data ?? []) as Array<Record<string, unknown>>)
+    .map(async (row) => ({
+      entry_date: row.entry_date as string,
+      updated_at: row.updated_at as string,
+      text: await decryptForSelfUser(userId, String(row.text ?? row.content ?? '')),
+    })));
+  const plainGratitude = await Promise.all(((gratitude.data ?? []) as Array<Record<string, unknown>>)
+    .map(async (row) => ({
+      entry_date: row.entry_date as string,
+      updated_at: row.updated_at as string,
+      items: await Promise.all(((row.items as string[]) ?? [])
+        .map((item) => decryptForSelfUser(userId, item))),
+    })));
+  const plainMessages = await decryptMessageRows(
+    (messages.data ?? []) as MessageLike[], userId,
+  );
+  const plainBookings = await Promise.all(((bookings.data ?? []) as Array<Record<string, unknown>>)
+    .map(async (row) => {
+      const otherId = row.student_id === userId
+        ? String(row.expert_id ?? '') : String(row.student_id ?? '');
+      return {
+        id: row.id,
+        otherId,
+        text: await decryptWithUser(userId, otherId, String(row.reason ?? row.notes ?? '')),
+      };
+    }));
+
+  // Nayi key unlock + publish, phir sab dobara encrypt karke save.
+  await unlockPrivateData(userId, email, newPassword);
+
+  for (const entry of plainJournal) {
+    if (!entry.text || entry.text === LOCKED_TEXT) continue;
+    const cipher = await encryptForSelfUser(userId, entry.text);
+    await supabase.from('journal_entries')
+      .upsert([{
+        user_id: userId, entry_date: entry.entry_date,
+        text: cipher, content: cipher, updated_at: entry.updated_at,
+      }], { onConflict: 'user_id,entry_date' });
+  }
+  for (const entry of plainGratitude) {
+    const items = await Promise.all(entry.items
+      .filter((item) => item && item !== LOCKED_TEXT)
+      .map((item) => encryptForSelfUser(userId, item)));
+    if (!items.length) continue;
+    await supabase.from('gratitude_entries')
+      .upsert([{
+        user_id: userId, entry_date: entry.entry_date,
+        items, updated_at: entry.updated_at,
+      }], { onConflict: 'user_id,entry_date' });
+  }
+  for (const row of plainMessages) {
+    if (!row.id || !row.message || row.message === LOCKED_TEXT) continue;
+    const otherId = row.sender_id === userId ? row.receiver_id : row.sender_id;
+    try {
+      const cipher = await encryptForUser(userId, otherId, row.message);
+      await supabase.from('messages').update({ message: cipher }).eq('id', row.id);
+    } catch {
+      // Dusre ki key na mile to woh row purani key par hi rahegi.
+    }
+  }
+  for (const row of plainBookings) {
+    if (!row.id || !row.text || row.text === LOCKED_TEXT || !row.otherId) continue;
+    try {
+      const cipher = await encryptForUser(userId, row.otherId, row.text);
+      await supabase.from('book_request')
+        .update({ notes: cipher, reason: cipher }).eq('id', row.id);
+    } catch {
+      // Upar wala hi kaaran.
+    }
+  }
+}
+
+/** Booking rows ke notes/reason display ke liye decrypt karo. */
+export async function decryptBookingRows<T extends Record<string, unknown>>(
+  rows: readonly T[],
+  currentUserId: string,
+): Promise<T[]> {
+  return Promise.all(rows.map(async (row) => {
+    const studentId = typeof row.student_id === 'string' ? row.student_id : '';
+    const expertId = typeof row.expert_id === 'string' ? row.expert_id : '';
+    const otherId = studentId === currentUserId ? expertId : studentId;
+    const notes = typeof row.notes === 'string'
+      ? await decryptWithUser(currentUserId, otherId, row.notes) : row.notes;
+    const reason = typeof row.reason === 'string'
+      ? await decryptWithUser(currentUserId, otherId, row.reason) : row.reason;
+    return { ...row, notes, reason };
+  }));
+}

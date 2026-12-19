@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
+import { decryptBookingRows } from '@/lib/privateData';
 import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
@@ -91,7 +92,8 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
     if (bookingResult.error) {
       setBookingsUnavailable(true);
     } else {
-      nextBookings = (bookingResult.data ?? []).map((row: any) => normalizeAdminBooking(row));
+      const decryptedRows = accountId ? await decryptBookingRows(bookingResult.data ?? [], accountId) : (bookingResult.data ?? []);
+      nextBookings = decryptedRows.map((row: any) => normalizeAdminBooking(row));
       setBookings(nextBookings);
       setBookingsUnavailable(false);
       if (accountId) {

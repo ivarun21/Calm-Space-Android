@@ -8,6 +8,7 @@ import { filterBookableSlots, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isBookingRpcMissing, resolveSlotOwner } from '@/lib/bookingAttempt';
 import { requestEventPush } from '@/lib/notificationService';
 import { recordAudit } from '@/lib/integrity';
+import { encryptForUser } from '@/lib/privateData';
 
 export const useStudentBooking = (profile: Profile | null | undefined) => {
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -154,8 +155,19 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
       bookingKeys.current.delete(bookingKey);
       // Optional reason lands in notes/reason so the expert/peer
       // sees it; best-effort, never fails a made booking.
-      const reason = params.reason?.trim().slice(0, 500);
-      if (bookingId && reason) {
+      const plainReason = params.reason?.trim().slice(0, 500);
+      if (bookingId && plainReason) {
+        // Reason database mein ciphertext hi jayega. Provider ki key
+        // na mile to reason save hi nahi hoga, plain kabhi nahi.
+        let reason: string;
+        try {
+          reason = await encryptForUser(profile.id, payload.expertId, plainReason);
+        } catch {
+          logger.warn('Booking reason not saved: private key unavailable');
+          void requestEventPush('booking', bookingId);
+          void recordAudit('booking.create', 'book_request', bookingId, {});
+          return true;
+        }
         const { error: reasonError } = await supabase
           .from('book_request')
           .update({ notes: reason, reason })

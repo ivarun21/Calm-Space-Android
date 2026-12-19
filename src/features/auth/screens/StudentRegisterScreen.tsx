@@ -15,6 +15,7 @@ import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
+import { unlockPrivateData } from '@/lib/privateData';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -262,6 +263,10 @@ export default function StudentRegister() {
           await new Promise(resolve => setTimeout(resolve, 500));
         }
       }
+
+      // Naye account ki private key password se banti hai aur public
+      // key publish hoti hai, taaki pehla message bhi encrypted jaye.
+      await unlockPrivateData(authData.user.id, validated.email, password);
 
       if (!profileSaved) {
         Alert.alert(

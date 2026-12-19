@@ -1,6 +1,7 @@
 import { requestEventPush } from '@/lib/notificationService';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { decryptBookingRows } from '@/lib/privateData';
 import { logger } from '@/lib/logger';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
@@ -32,7 +33,7 @@ export const useSessionHistory = (profileId: string | undefined) => {
         .limit(100);
 
       if (error) throw error;
-      setSessionHistory(visibleSessionHistory(data || []));
+      setSessionHistory(visibleSessionHistory(await decryptBookingRows(data || [], profileId)));
     } catch (error) {
       logger.error('Error loading session history', error);
       setSessionHistory([]);

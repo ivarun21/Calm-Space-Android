@@ -14,6 +14,7 @@ import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { changePasswordWithCurrent } from '@/lib/changePassword';
+import { reencryptPrivateDataForNewPassword } from '@/lib/privateData';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 
@@ -71,6 +72,14 @@ export default function AdminChangePassword() {
       if (updateError) {
         Alert.alert('Update Failed', friendlyErrorMessage(updateError, 'Your password could not be updated. Please try again.'));
         return;
+      }
+
+      // Purana private data nayi password-key se dobara encrypt,
+      // warna password badalte hi woh band ho jata.
+      if (session?.user?.id && email) {
+        await reencryptPrivateDataForNewPassword(
+          session.user.id, email, password, newPassword,
+        ).catch(() => undefined);
       }
 
       Toast.show({

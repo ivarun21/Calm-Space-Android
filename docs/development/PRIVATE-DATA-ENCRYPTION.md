@@ -8,8 +8,16 @@ sakega. Mood, help messages aur SOS location visible rahenge.
 
 - `lib/privateDataCrypto.ts` — NaCl box encrypt/decrypt, purana
   plain text padhne ki suvidha ke saath.
-- `lib/privateKeys.ts` — har user ka keypair, private key sirf
-  phone ke SecureStore mein, public key profile mein publish.
+- `lib/privateData.ts` — password + email se keypair (PBKDF2),
+  dusre phone par wahi login se wahi key, data sync hokar khulta
+  hai. Login/signup par unlock + public key publish, password
+  change par purana data nayi key se re-encrypt.
+- Wiring ho gayi hai: messages (student/expert chat, inbox,
+  consultation, API), journal + gratitude sync, booking reason
+  (student encrypt, expert/peer/admin/student decrypt display).
+  Plain kabhi nahi bheja jata — dusre ki public key na mile to
+  send rukta hai. Purana plain padha jata hai aur login/chat par
+  encrypt migration chalta hai.
 - `supabase/migrations/20261219_private_data_encryption.sql` —
   public_key column + role lock. **Live nahi chalaya gaya.**
 
@@ -34,10 +42,10 @@ sakega. Mood, help messages aur SOS location visible rahenge.
    aur agle version mein phir try ho.
 7. Web app ko bhi wahi encryption lagao, warna web se bheja gaya
    message plain jayega aur app mein plain dikhega.
-8. Key backup/recovery ka faisla lo: phone badalne par private
-   key saath nahi jati, purana encrypted journal naye phone par
-   nahi khulega. Recovery code ya password-wrapped key backup
-   iske bina encryption aadha hai.
+8. Password bhool kar reset karne par purana encrypted data nahi
+   khulega (key purane password se bani thi). Password yaad hote
+   hue change karne par app purana data nayi key se re-encrypt
+   kar deta hai.
 9. Sab users ke naye version par aane ke baad plain bhejna band
    karo aur check karo ki database mein csenc1. ke bina private
    text bacha to nahi.
