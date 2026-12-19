@@ -1,0 +1,193 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Modal, Pressable, StyleSheet, Text, TouchableOpacity, View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '@/constants/Colors';
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const WEEK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+interface DatePickerModalProps {
+  visible: boolean;
+  title: string;
+  /** Date shown selected when the calendar opens; null opens on today. */
+  value: Date | null;
+  onPick: (date: Date) => void;
+  onClose: () => void;
+}
+
+/**
+ * Small calendar date picker, same month-grid pattern as the mood
+ * calendar. Future dates cannot be picked. English only, bright
+ * surfaces like the rest of the app.
+ */
+export function DatePickerModal({
+  visible, title, value, onPick, onClose,
+}: DatePickerModalProps) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const [month, setMonth] = useState(today.getMonth());
+  const [year, setYear] = useState(today.getFullYear());
+
+  // Open on the month of the already picked date, else this month.
+  useEffect(() => {
+    if (!visible) return;
+    const start = value ?? new Date();
+    setMonth(start.getMonth());
+    setYear(start.getFullYear());
+  }, [visible, value]);
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDay = new Date(year, month, 1).getDay();
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < firstDay; i++) cells.push(null);
+  for (let day = 1; day <= daysInMonth; day++) cells.push(day);
+
+  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
+
+  const goToPreviousMonth = () => {
+    if (month === 0) { setMonth(11); setYear((y) => y - 1); }
+    else setMonth((m) => m - 1);
+  };
+  const goToNextMonth = () => {
+    if (isCurrentMonth) return;
+    if (month === 11) { setMonth(0); setYear((y) => y + 1); }
+    else setMonth((m) => m + 1);
+  };
+
+  const isSelected = (day: number) => !!value
+    && value.getFullYear() === year
+    && value.getMonth() === month
+    && value.getDate() === day;
+  const isToday = (day: number) => today.getFullYear() === year
+    && today.getMonth() === month
+    && today.getDate() === day;
+  const isFuture = (day: number) => new Date(year, month, day) > today;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel="Close calendar">
+        <Pressable style={styles.sheet} onPress={() => {}}>
+          <Text style={styles.title}>{title}</Text>
+
+          <View style={styles.monthRow}>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={goToPreviousMonth}
+              accessibilityRole="button"
+              accessibilityLabel="Previous month"
+            >
+              <Ionicons name="chevron-back" size={20} color={Colors.primaryDeep} />
+            </TouchableOpacity>
+            <Text style={styles.monthLabel}>{MONTH_NAMES[month]} {year}</Text>
+            <TouchableOpacity
+              style={[styles.navButton, isCurrentMonth && styles.navDisabled]}
+              onPress={goToNextMonth}
+              disabled={isCurrentMonth}
+              accessibilityRole="button"
+              accessibilityLabel="Next month"
+            >
+              <Ionicons
+                name="chevron-forward"
+                size={20}
+                color={isCurrentMonth ? Colors.border : Colors.primaryDeep}
+              />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.weekRow}>
+            {WEEK_DAYS.map((label) => (
+              <Text key={label} style={styles.weekLabel}>{label}</Text>
+            ))}
+          </View>
+
+          <View style={styles.grid}>
+            {cells.map((day, index) => {
+              if (day === null) return <View key={`empty-${index}`} style={styles.cell} />;
+              const future = isFuture(day);
+              const selected = isSelected(day);
+              return (
+                <TouchableOpacity
+                  key={day}
+                  style={styles.cell}
+                  disabled={future}
+                  onPress={() => onPick(new Date(year, month, day))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${day} ${MONTH_NAMES[month]} ${year}`}
+                  accessibilityState={{ selected, disabled: future }}
+                >
+                  <View style={[
+                    styles.dayCircle,
+                    selected && styles.daySelected,
+                    !selected && isToday(day) && styles.dayToday,
+                  ]}>
+                    <Text style={[
+                      styles.dayText,
+                      selected && styles.dayTextSelected,
+                      future && styles.dayTextFuture,
+                    ]}>
+                      {day}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <TouchableOpacity
+            style={styles.cancel}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel date selection"
+          >
+            <Text style={styles.cancelText}>Cancel</Text>
+          </TouchableOpacity>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1, backgroundColor: 'rgba(53, 33, 94, 0.45)',
+    alignItems: 'center', justifyContent: 'center', padding: 20,
+  },
+  sheet: {
+    width: '100%', maxWidth: 400, backgroundColor: '#fff',
+    borderRadius: 20, padding: 18,
+  },
+  title: { fontSize: 16, fontWeight: 'bold', color: Colors.primaryDeep, marginBottom: 10 },
+  monthRow: {
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', marginBottom: 8,
+  },
+  monthLabel: { fontSize: 15, fontWeight: 'bold', color: Colors.text },
+  navButton: {
+    width: 40, height: 40, borderRadius: 20, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: Colors.background,
+  },
+  navDisabled: { opacity: 0.5 },
+  weekRow: { flexDirection: 'row', marginBottom: 4 },
+  weekLabel: {
+    width: '14.28%', textAlign: 'center', fontSize: 12,
+    fontWeight: '600', color: Colors.textSecondary,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
+  dayCircle: {
+    width: 38, height: 38, borderRadius: 19,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  daySelected: { backgroundColor: Colors.primary },
+  dayToday: { borderWidth: 1, borderColor: Colors.primary },
+  dayText: { fontSize: 14, color: Colors.text },
+  dayTextSelected: { color: '#fff', fontWeight: 'bold' },
+  dayTextFuture: { color: Colors.border },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  cancelText: { color: Colors.primary, fontWeight: 'bold', fontSize: 15 },
+});

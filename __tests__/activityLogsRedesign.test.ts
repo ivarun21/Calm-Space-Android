@@ -107,4 +107,22 @@ describe('activity logs per-user redesign', () => {
       expect(integrity).toContain(label);
     }
   });
+
+  it('From/To par click se calendar khulta hai, typing nahi', () => {
+    expect(logs).toContain("setPickerTarget('from')");
+    expect(logs).toContain("setPickerTarget('to')");
+    expect(logs).toContain('DatePickerModal');
+    expect(logs).toContain('Select From date');
+    expect(logs).toContain('Select To date');
+    expect(logs).not.toContain('parseDay');
+    expect(logs).not.toContain('placeholder="From"');
+    expect(logs).not.toContain('placeholder="To"');
+    const picker = read('components/DatePickerModal.tsx');
+    expect(picker).toContain('Previous month');
+    expect(picker).toContain('Next month');
+    expect(picker).toContain('onPick(new Date(year, month, day))');
+    // Future dates pick nahi hoti, text English only.
+    expect(picker).toContain('disabled={future}');
+    expect(picker).toContain('Cancel');
+  });
 });

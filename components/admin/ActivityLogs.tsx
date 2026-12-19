@@ -10,6 +10,8 @@ import { useAuth } from '@/providers/AuthProvider';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { Alert } from '@/lib/appAlert';
+import { Ionicons } from '@expo/vector-icons';
+import { DatePickerModal } from '@/components/DatePickerModal';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
@@ -74,8 +76,9 @@ export function ActivityLogs() {
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [deleteFrom, setDeleteFrom] = useState('');
-  const [deleteTo, setDeleteTo] = useState('');
+  const [deleteFrom, setDeleteFrom] = useState<Date | null>(null);
+  const [deleteTo, setDeleteTo] = useState<Date | null>(null);
+  const [pickerTarget, setPickerTarget] = useState<'from' | 'to' | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
@@ -155,12 +158,9 @@ export function ActivityLogs() {
     return d;
   };
 
-  const parseDay = (text: string): Date | null => {
-    const match = text.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (!match) return null;
-    const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
-    return Number.isNaN(date.getTime()) ? null : date;
-  };
+  const formatDay = (date: Date | null): string => (date
+    ? `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`
+    : '');
 
   const runDelete = async (from: Date | null, to: Date | null, label: string, userId: string | null) => {
     const cutoff = oneMonthAgo();
@@ -230,40 +230,42 @@ export function ActivityLogs() {
         <Text style={styles.deleteButtonText}>Delete all older than one month</Text>
       </TouchableOpacity>
 
-      <Text style={styles.deleteLabel}>Delete by date range (DD/MM/YYYY)</Text>
+      <Text style={styles.deleteLabel}>Delete by date range</Text>
       <View style={styles.deleteRow}>
-        <TextInput
-          value={deleteFrom}
-          onChangeText={(text) => setDeleteFrom(stripSearchControlChars(text))}
-          placeholder="From"
-          placeholderTextColor={Colors.textSecondary}
-          style={styles.deleteInput}
-          maxLength={10}
-          accessibilityLabel="Delete from date"
-        />
-        <TextInput
-          value={deleteTo}
-          onChangeText={(text) => setDeleteTo(stripSearchControlChars(text))}
-          placeholder="To"
-          placeholderTextColor={Colors.textSecondary}
-          style={styles.deleteInput}
-          maxLength={10}
-          accessibilityLabel="Delete to date"
-        />
+        <TouchableOpacity
+          style={styles.dateField}
+          onPress={() => setPickerTarget('from')}
+          accessibilityRole="button"
+          accessibilityLabel="Select From date"
+        >
+          <Text style={deleteFrom ? styles.dateText : styles.datePlaceholder}>
+            {deleteFrom ? formatDay(deleteFrom) : 'From'}
+          </Text>
+          <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.dateField}
+          onPress={() => setPickerTarget('to')}
+          accessibilityRole="button"
+          accessibilityLabel="Select To date"
+        >
+          <Text style={deleteTo ? styles.dateText : styles.datePlaceholder}>
+            {deleteTo ? formatDay(deleteTo) : 'To'}
+          </Text>
+          <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
+        </TouchableOpacity>
       </View>
       <TouchableOpacity
         style={styles.deleteButton}
         disabled={deleting}
         onPress={() => {
-          const from = parseDay(deleteFrom);
-          const to = parseDay(deleteTo);
-          if (!from || !to || from > to) {
-            Alert.alert('Check the dates', 'Enter the From and To dates as DD/MM/YYYY, with From earlier than To.');
+          if (!deleteFrom || !deleteTo || deleteFrom > deleteTo) {
+            Alert.alert('Check the dates', 'Select the From and To dates from the calendar, with From earlier than To.');
             return;
           }
-          const end = new Date(to);
+          const end = new Date(deleteTo);
           end.setHours(23, 59, 59, 999);
-          void runDelete(from, end, scopeLabel('Selected date range'), userId);
+          void runDelete(deleteFrom, end, scopeLabel('Selected date range'), userId);
         }}
         accessibilityRole="button"
         accessibilityLabel="Delete activity in date range"
@@ -274,6 +276,20 @@ export function ActivityLogs() {
       </>
     );
   };
+
+  const datePicker = (
+    <DatePickerModal
+      visible={pickerTarget !== null}
+      title={pickerTarget === 'to' ? 'Select To date' : 'Select From date'}
+      value={pickerTarget === 'to' ? deleteTo : deleteFrom}
+      onPick={(date) => {
+        if (pickerTarget === 'to') setDeleteTo(date);
+        else setDeleteFrom(date);
+        setPickerTarget(null);
+      }}
+      onClose={() => setPickerTarget(null)}
+    />
+  );
 
   if (selected) {
     const details: [string, string | null][] = [
@@ -326,6 +342,7 @@ export function ActivityLogs() {
         })}
 
         {renderDeleteSection(selected.id, selected.name)}
+        {datePicker}
       </View>
     );
   }
@@ -387,6 +404,7 @@ export function ActivityLogs() {
       )}
 
       {renderDeleteSection(null, null)}
+      {datePicker}
     </View>
   );
 }
@@ -426,11 +444,14 @@ const styles = StyleSheet.create({
   deleteButtonText: { color: '#B3261E', fontWeight: 'bold', fontSize: 14, textAlign: 'center' },
   deleteLabel: { color: Colors.text, fontWeight: '600', fontSize: 13, marginTop: 6, marginBottom: 6 },
   deleteRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  deleteInput: {
-    width: '48%', backgroundColor: '#fff', color: Colors.text, borderRadius: 12,
-    padding: 12, minHeight: 48, fontSize: 15, borderWidth: 1,
+  dateField: {
+    width: '48%', backgroundColor: '#fff', borderRadius: 12,
+    paddingHorizontal: 12, minHeight: 48, borderWidth: 1,
     borderColor: Colors.border, marginBottom: 10,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
+  dateText: { color: Colors.text, fontSize: 15 },
+  datePlaceholder: { color: Colors.textSecondary, fontSize: 15 },
   back: { minHeight: 44, justifyContent: 'center', marginBottom: 4 },
   backText: { color: Colors.primary, fontWeight: 'bold', fontSize: 15 },
   card: {
