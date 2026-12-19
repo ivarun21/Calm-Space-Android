@@ -339,6 +339,13 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         <Text style={{ color: '#B3261E', fontWeight: 'bold' }}>SOS</Text>
       </TouchableOpacity>
 
+      <TouchableOpacity onPress={() => router.push('/help' as never)}
+        accessibilityRole="button" accessibilityLabel="Need Help"
+        style={{ backgroundColor: Colors.accentLight, borderRadius: 16, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
+        <Ionicons name="help-circle-outline" size={24} color={Colors.primary} />
+        <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Need Help</Text>
+      </TouchableOpacity>
+
       <TouchableOpacity onPress={() => { void exportData(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Export my data" style={buttonStyle}>
         <Text style={{ color: Colors.white, fontWeight: 'bold' }}>Export my data</Text>
