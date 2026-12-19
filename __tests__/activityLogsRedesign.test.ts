@@ -19,14 +19,14 @@ describe('activity logs per-user redesign', () => {
     expect(logs).toContain('setSelectedId(user.id)');
   });
 
-  it('delete options in English, one-month rule in UI', () => {
-    expect(logs).toContain('Delete last 7 days');
+  it('only two delete options in English, one-month rule in UI', () => {
     expect(logs).toContain('Delete all older than one month');
     expect(logs).toContain('Delete date range');
-    expect(logs).toContain('Custom delete');
+    expect(logs).not.toContain('Delete last 7 days');
+    expect(logs).not.toContain('Custom delete');
+    expect(logs).not.toContain('customDays');
     expect(logs).toContain('Activity newer than one month cannot be deleted');
     expect(logs).toContain('admin_delete_old_activity_logs');
-    expect(logs).toContain('days < 31');
   });
 
   it('logs screen text is English only, no Hindi/Hinglish', () => {

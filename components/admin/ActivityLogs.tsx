@@ -76,7 +76,6 @@ export function ActivityLogs() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [deleteFrom, setDeleteFrom] = useState('');
   const [deleteTo, setDeleteTo] = useState('');
-  const [customDays, setCustomDays] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
@@ -224,19 +223,6 @@ export function ActivityLogs() {
       <TouchableOpacity
         style={styles.deleteButton}
         disabled={deleting}
-        onPress={() => {
-          const from = new Date();
-          from.setDate(from.getDate() - 7);
-          void runDelete(from, new Date(), scopeLabel('Last 7 days'), userId);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Delete last 7 days activity"
-      >
-        <Text style={styles.deleteButtonText}>Delete last 7 days</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.deleteButton}
-        disabled={deleting}
         onPress={() => void runDelete(null, null, scopeLabel('All activity older than one month'), userId)}
         accessibilityRole="button"
         accessibilityLabel="Delete all activity older than one month"
@@ -285,36 +271,6 @@ export function ActivityLogs() {
         <Text style={styles.deleteButtonText}>Delete date range</Text>
       </TouchableOpacity>
 
-      <Text style={styles.deleteLabel}>Custom: delete activity older than how many days?</Text>
-      <TextInput
-        value={customDays}
-        onChangeText={(text) => setCustomDays(text.replace(/[^0-9]/g, ''))}
-        placeholder="For example, 60"
-        placeholderTextColor={Colors.textSecondary}
-        style={styles.deleteInputFull}
-        maxLength={4}
-        keyboardType="number-pad"
-        accessibilityLabel="Custom delete older than days"
-      />
-      <TouchableOpacity
-        style={styles.deleteButton}
-        disabled={deleting}
-        onPress={() => {
-          const days = Number(customDays);
-          if (!days || days < 31) {
-            Alert.alert('Cannot delete',
-              'Activity newer than one month cannot be deleted. Enter 31 days or more.');
-            return;
-          }
-          const to = new Date();
-          to.setDate(to.getDate() - days);
-          void runDelete(null, to, scopeLabel(`Activity older than ${days} days`), userId);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Custom delete old activity"
-      >
-        <Text style={styles.deleteButtonText}>Custom delete</Text>
-      </TouchableOpacity>
       </>
     );
   };
@@ -472,11 +428,6 @@ const styles = StyleSheet.create({
   deleteRow: { flexDirection: 'row', justifyContent: 'space-between' },
   deleteInput: {
     width: '48%', backgroundColor: '#fff', color: Colors.text, borderRadius: 12,
-    padding: 12, minHeight: 48, fontSize: 15, borderWidth: 1,
-    borderColor: Colors.border, marginBottom: 10,
-  },
-  deleteInputFull: {
-    backgroundColor: '#fff', color: Colors.text, borderRadius: 12,
     padding: 12, minHeight: 48, fontSize: 15, borderWidth: 1,
     borderColor: Colors.border, marginBottom: 10,
   },
