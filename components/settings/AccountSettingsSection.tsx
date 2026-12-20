@@ -25,6 +25,7 @@ import {
 import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
 import { RecoveryPinSettings } from '@/components/settings/RecoveryPinSettings';
+import { isAdminAccountEmail, panelRouteForRole, switchAdminAccountRole, type SwitchableRole } from '@/lib/adminRoleSwitch';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
@@ -104,7 +105,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
     saveInFlight.current = true;
     setBusy(true);
     try {
-      const isAdmin = String(profile.type).toUpperCase() === 'ADMIN';
+      const isAdmin = isAdminAccountEmail(profile.email);
       const bioCheck = validateText(bio, { label: 'Bio', maxLength: 300, required: false });
       const bioChanged = bio.trim() !== (profile.bio ?? '').trim();
       const patch: { id: string; phoneNumber?: string; username?: string; course?: string; dateOfBirth?: string } = { id: userId };
@@ -306,7 +307,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         accessibilityLabel="Phone number" style={inStyle} placeholderTextColor={dark ? '#8A84A3' : undefined} />
       <Text style={labStyle}>Username</Text>
       <TextInput value={username} onChangeText={(t) => setUsername(t.toLowerCase().replace(/\s/g, ''))}
-        editable={String(profile.type).toUpperCase() !== 'ADMIN'} autoCapitalize="none" maxLength={INPUT_LIMITS.username}
+        editable={!isAdminAccountEmail(profile.email)} autoCapitalize="none" maxLength={INPUT_LIMITS.username}
         placeholder="Choose a username" placeholderTextColor={dark ? '#8A84A3' : undefined} accessibilityLabel="Username" style={inStyle} />
       <Text style={labStyle}>Faculty / Course</Text>
       <TouchableOpacity onPress={() => setShowFaculty((v) => !v)} accessibilityRole="button" accessibilityLabel="Select faculty or course"
@@ -377,6 +378,42 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         <Ionicons name="help-circle-outline" size={24} color={'#5B4BC4'} />
         <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Need Help</Text>
       </TouchableOpacity>
+
+
+      {isAdminAccountEmail(profile.email) && (<>
+      <Text style={labelStyle}>Switch my role</Text>
+      <Text style={{ color: '#4B4560', marginBottom: 10 }}>
+        Only this admin account can switch its own role to check another panel, and switch back to Admin any time.
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
+        {(['ADMIN', 'EXPERT', 'PEER', 'STUDENT'] as SwitchableRole[]).map((role) => {
+          const current = String(profile.type).toUpperCase() === role;
+          return (
+            <TouchableOpacity key={role} disabled={busy || current}
+              onPress={() => Alert.alert('Switch role', `Switch this account to ${role}?`, [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Switch', onPress: () => { void (async () => {
+                  setBusy(true);
+                  const result = await switchAdminAccountRole(role);
+                  setBusy(false);
+                  if (!result.ok) { Alert.alert('Role not changed', result.error ?? 'Please try again.'); return; }
+                  router.replace(panelRouteForRole(role) as never);
+                })(); } },
+              ])}
+              accessibilityRole="button" accessibilityLabel={`Switch my role to ${role}`}
+              accessibilityState={{ selected: current }}
+              style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 999, minHeight: 48,
+                paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center',
+                marginRight: 8, marginBottom: 8,
+                backgroundColor: current ? '#5B4BC4' : '#FFFFFF' }}>
+              <Text style={{ color: current ? '#FFFFFF' : '#5B4BC4', fontWeight: 'bold' }}>
+                {role === 'ADMIN' ? 'Admin' : role === 'EXPERT' ? 'Expert' : role === 'PEER' ? 'Peer' : 'Student'}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      </>)}
 
       <RecoveryPinSettings userId={userId} />
 
