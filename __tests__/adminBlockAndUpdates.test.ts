@@ -31,49 +31,18 @@ describe('admin role change (point 9)', () => {
       .resolves.toMatchObject({ ok: false });
   });
 
-  it('migration baaki ho to seedha update, purane type ki eq shart ke bina', async () => {
-    const eqCalls: unknown[] = [];
+  it('RPC na mile to seedha profiles update kabhi nahi, saaf fail', async () => {
+    let directTried = false;
     const client = {
       rpc: async () => ({
         data: null,
         error: { code: 'PGRST202', message: 'Could not find the function' },
       }),
-      from: () => ({
-        update: () => ({
-          eq: (col: string, val: string) => {
-            eqCalls.push([col, val]);
-            return {
-              select: () => ({
-                maybeSingle: async () => ({ data: { id: USER, type: 'EXPERT' }, error: null }),
-              }),
-            };
-          },
-        }),
-      }),
+      from: () => { directTried = true; throw new Error('no'); },
     };
-    await expect(changeUserRole(ADMIN, USER, 'EXPERT', client))
-      .resolves.toEqual({ ok: true, via: 'direct' });
-    // Sirf id par eq — purana type list mein galat ho tab bhi chalega.
-    expect(eqCalls).toEqual([['id', USER]]);
-  });
-
-  it('0 row par dobara padhta hai: role pehle se wahi ho to safal, warna saaf fail', async () => {
-    const makeClient = (savedType: string) => ({
-      rpc: async () => ({ data: null, error: { code: '42883', message: 'function does not exist' } }),
-      from: () => ({
-        update: () => ({
-          eq: () => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
-        }),
-        select: () => ({
-          eq: () => ({ maybeSingle: async () => ({ data: { id: USER, type: savedType }, error: null }) }),
-        }),
-      }),
-    });
-    await expect(changeUserRole(ADMIN, USER, 'PEER', makeClient('PEER')))
-      .resolves.toEqual({ ok: true, via: 'direct' });
-    const failed = await changeUserRole(ADMIN, USER, 'PEER', makeClient('STUDENT'));
-    expect(failed.ok).toBe(false);
-    if (!failed.ok) expect(failed.error).not.toMatch(/PGRST|42883|rpc|function/i);
+    const result = await changeUserRole(ADMIN, USER, 'EXPERT', client);
+    expect(result.ok).toBe(false);
+    expect(directTried).toBe(false);
   });
 
   it('asli RPC error par fallback nahi chalta aur raw error nahi dikhta', async () => {

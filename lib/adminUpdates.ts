@@ -87,35 +87,9 @@ export async function changeUserRole(
     return { ok: false, error: ROLE_FAILED };
   }
 
-  // Fallback (migration baaki): purane type ki eq() shart nahi — list
-  // purani ho tab bhi sahi row badlegi. 0 row aaye to dobara padho:
-  // ho sakta hai role pehle hi wahi ho (tab ye safal hai), ya RLS ne
-  // chup-chaap roka ho (tab saaf fail, jhooti safalta nahi).
-  try {
-    const { data, error } = await client
-      .from('profiles')
-      .update({ type: newType })
-      .eq('id', targetId)
-      .select('id, type')
-      .maybeSingle();
-    if (!error && data?.id === targetId &&
-        String(data.type).toUpperCase() === newType) {
-      return { ok: true, via: 'direct' };
-    }
-    if (error) return { ok: false, error: ROLE_FAILED };
-    const reread = await client
-      .from('profiles')
-      .select('id, type')
-      .eq('id', targetId)
-      .maybeSingle();
-    if (!reread.error && reread.data?.id === targetId &&
-        String(reread.data.type).toUpperCase() === newType) {
-      return { ok: true, via: 'direct' };
-    }
-    return { ok: false, error: ROLE_FAILED };
-  } catch {
-    return { ok: false, error: ROLE_FAILED };
-  }
+  // Role sirf RPC se badlega (20 Dec lock): seedha profiles UPDATE
+  // band hai, personal details admin kabhi nahi chhooyega.
+  return { ok: false, error: ROLE_FAILED };
 }
 
 export type SetAdminBlockResult =
