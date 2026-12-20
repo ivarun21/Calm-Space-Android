@@ -8,7 +8,7 @@ import {
   setRecoveryPin,
 } from '@/lib/recoveryPin';
 
-// Optional 4-digit recovery PIN. With it, a password reset does not
+// Optional 6-digit recovery PIN. With it, a password reset does not
 // lose older encrypted journal entries and private messages.
 export function RecoveryPinSettings({ userId }: { userId: string | null }) {
   const [pin, setPin] = useState('');
@@ -27,7 +27,7 @@ export function RecoveryPinSettings({ userId }: { userId: string | null }) {
   const save = async () => {
     if (!userId || busy) return;
     if (!isValidRecoveryPin(pin) || pin !== confirmPin) {
-      Alert.alert('Recovery PIN', 'Enter the same 4-digit PIN twice.');
+      Alert.alert('Recovery PIN', 'Enter the same 6-digit PIN twice.');
       return;
     }
     setBusy(true);
@@ -56,7 +56,7 @@ export function RecoveryPinSettings({ userId }: { userId: string | null }) {
       <Text style={{ color: '#4B4560', marginBottom: 10, lineHeight: 20 }}>
         {alreadySet
           ? 'A recovery PIN is set. You can change it below.'
-          : 'Set a 4-digit PIN so a forgotten password does not lock your older encrypted journal entries and private messages. Forgot the PIN too? Sign out, use Forgot Password, then Forgot PIN with an email code and your details. Your private data comes back and nothing is deleted.'}
+          : 'Set a 6-digit PIN so a forgotten password does not lock your older encrypted journal entries and private messages. Forgot the PIN too? Sign out, use Forgot Password, then Forgot PIN with an email code and your details. Your private data comes back and nothing is deleted.'}
       </Text>
       <TextInput
         style={{
@@ -64,13 +64,13 @@ export function RecoveryPinSettings({ userId }: { userId: string | null }) {
           paddingHorizontal: 16, minHeight: 56, color: '#171233',
           backgroundColor: '#F7F0FE', marginBottom: 10,
         }}
-        placeholder="4-digit PIN"
+        placeholder="6-digit PIN"
         placeholderTextColor="#8A84A3"
         value={pin}
         onChangeText={setPin}
         keyboardType="number-pad"
         secureTextEntry
-        maxLength={4}
+        maxLength={6}
         accessibilityLabel="Recovery PIN"
       />
       <TextInput
@@ -85,7 +85,7 @@ export function RecoveryPinSettings({ userId }: { userId: string | null }) {
         onChangeText={setConfirmPin}
         keyboardType="number-pad"
         secureTextEntry
-        maxLength={4}
+        maxLength={6}
         accessibilityLabel="Confirm Recovery PIN"
       />
       <TouchableOpacity

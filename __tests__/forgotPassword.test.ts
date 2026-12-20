@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
+  maskEmail,
   requestPasswordReset,
   validateForgotPasswordDetails,
 } from '@/lib/forgotPassword';
@@ -70,5 +71,14 @@ describe('forgot password', () => {
     expect(migration).toContain('v_recent >= 5');
     expect(migration).toContain('date_of_birth');
     expect(migration).toContain('phone_number');
+  });
+});
+
+
+describe('masked email', () => {
+  it('shows first letter, XXX and domain only', () => {
+    expect(maskEmail('varunking@gmail.com')).toBe('vXXX@gmail.com');
+    expect(maskEmail('a@sgtuniversity.org')).toBe('aXXX@sgtuniversity.org');
+    expect(maskEmail('not-an-email')).toBe('your email');
   });
 });

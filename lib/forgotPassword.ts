@@ -135,3 +135,12 @@ export async function verifyResetDetails(
   )) as { data: unknown; error: unknown };
   return !error && data === true;
 }
+
+// Screen par poori email kabhi nahi: pehla akshar, teen X, domain.
+// varunking@gmail.com -> vXXX@gmail.com, guess karna mushkil.
+export function maskEmail(email: string): string {
+  const trimmed = email.trim().toLowerCase();
+  const at = trimmed.lastIndexOf('@');
+  if (at <= 0 || at === trimmed.length - 1) return 'your email';
+  return `${trimmed[0]}XXX@${trimmed.slice(at + 1)}`;
+}

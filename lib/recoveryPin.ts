@@ -14,13 +14,13 @@ import {
   storeRestoredKeyPair,
 } from '@/lib/privateData';
 
-// 4-digit recovery PIN: a wrapped copy of the private key is kept in
+// 6-digit recovery PIN: a wrapped copy of the private key is kept in
 // the database, locked with a key derived from email + PIN. The
 // server also checks the PIN (hashed) with an attempt limit before
 // handing the wrapped copy back, so guessing is rate limited online
 // and the wrapped copy alone does not open without the PIN.
 export function isValidRecoveryPin(pin: string): boolean {
-  return /^\d{4}$/.test(pin);
+  return /^\d{6}$/.test(pin);
 }
 
 export async function wrapKeyPairWithPin(
@@ -96,7 +96,8 @@ export async function restoreKeyPairWithPin(
   pin: string,
   client: any = supabase,
 ): Promise<boolean> {
-  if (!isValidRecoveryPin(pin)) return false;
+  // Purana 4-digit PIN set kiya ho to woh bhi khule, naya PIN hamesha 6 digit.
+  if (!/^\d{6}$/.test(pin) && !/^\d{4}$/.test(pin)) return false;
   const { data: wrapped, error } = (await withNetworkTimeout(
     client.rpc('get_recovery_wrap', { p_pin: pin }),
     AUTH_TIMEOUTS.lookupMs,

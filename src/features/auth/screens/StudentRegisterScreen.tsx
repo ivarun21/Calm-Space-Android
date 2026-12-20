@@ -132,7 +132,7 @@ export default function StudentRegister() {
       return null;
     }
     if (!isValidRecoveryPin(recoveryPin) || recoveryPin !== confirmRecoveryPin) {
-      Alert.alert("Recovery PIN", "Set the same 4-digit recovery PIN twice. It brings your private data back if you forget your password.");
+      Alert.alert("Recovery PIN", "Set the same 6-digit recovery PIN twice. It brings your private data back if you forget your password.");
       return null;
     }
     if (!input.consentAccepted) {
@@ -396,9 +396,9 @@ export default function StudentRegister() {
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#8A84A3" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
 
             <Text style={styles.label}>Recovery PIN</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={recoveryPin} onChangeText={(v) => setRecoveryPinValue(v.replace(/\D/g, '').slice(0, 4))} placeholder="4-digit PIN" placeholderTextColor="#8A84A3" keyboardType="number-pad" secureTextEntry maxLength={4} accessibilityLabel="Recovery PIN" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={recoveryPin} onChangeText={(v) => setRecoveryPinValue(v.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit PIN" placeholderTextColor="#8A84A3" keyboardType="number-pad" secureTextEntry maxLength={6} accessibilityLabel="Recovery PIN" />
             <Text style={styles.label}>Confirm Recovery PIN</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmRecoveryPin} onChangeText={(v) => setConfirmRecoveryPin(v.replace(/\D/g, '').slice(0, 4))} placeholder="Enter the same PIN again" placeholderTextColor="#8A84A3" keyboardType="number-pad" secureTextEntry maxLength={4} accessibilityLabel="Confirm Recovery PIN" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmRecoveryPin} onChangeText={(v) => setConfirmRecoveryPin(v.replace(/\D/g, '').slice(0, 6))} placeholder="Enter the same PIN again" placeholderTextColor="#8A84A3" keyboardType="number-pad" secureTextEntry maxLength={6} accessibilityLabel="Confirm Recovery PIN" />
             <Text style={styles.noticeText}>Keep this PIN safe. If you forget your password, this PIN brings your private journal entries and messages back.</Text>
 
             <View style={styles.consentRow}>

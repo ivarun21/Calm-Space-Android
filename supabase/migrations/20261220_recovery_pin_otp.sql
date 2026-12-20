@@ -42,7 +42,7 @@ returns boolean
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
-  if auth.uid() is null or p_pin !~ '^\d{4}$'
+  if auth.uid() is null or p_pin !~ '^\d{6}$'
      or p_wrap is null or length(p_wrap) < 20 then
     return false;
   end if;
@@ -77,7 +77,7 @@ declare
   v_wrap text;
   v_recent integer;
 begin
-  if auth.uid() is null or p_pin !~ '^\d{4}$' then
+  if auth.uid() is null or p_pin !~ '^(\d{6}|\d{4})$' then
     return null;
   end if;
   delete from public.recovery_pin_attempts

@@ -14,7 +14,7 @@ import {
   restoreKeyPairWithDetails, restoreKeyPairWithPin, setRecoveryPin,
 } from '@/lib/recoveryPin';
 import {
-  sendResetOtp, validateForgotPasswordDetails, verifyResetDetails,
+  maskEmail, sendResetOtp, validateForgotPasswordDetails, verifyResetDetails,
   verifyResetOtp,
 } from '@/lib/forgotPassword';
 
@@ -89,7 +89,7 @@ export default function RecoveryPinGate({ userId, email }: {
 
   const submitSet = () => run(async () => {
     if (!isValidRecoveryPin(pin) || pin !== confirmPin) {
-      setError('Enter the same 4-digit PIN twice.');
+      setError('Enter the same 6-digit PIN twice.');
       return;
     }
     const ok = await setRecoveryPin(userId, email, pin);
@@ -101,8 +101,8 @@ export default function RecoveryPinGate({ userId, email }: {
   });
 
   const submitRestore = () => run(async () => {
-    if (!isValidRecoveryPin(pin)) {
-      setError('Enter your 4-digit recovery PIN.');
+    if (!isValidRecoveryPin(pin) && !/^\d{4}$/.test(pin)) {
+      setError('Enter your 6-digit recovery PIN.');
       return;
     }
     const ok = await restoreKeyPairWithPin(userId, email, pin).catch(() => false);
@@ -186,7 +186,7 @@ export default function RecoveryPinGate({ userId, email }: {
 
   const pinBoxes = (value: string) => (
     <View style={styles.boxes}>
-      {[0, 1, 2, 3].map((i) => (
+      {[0, 1, 2, 3, 4, 5].map((i) => (
         <View key={i} style={[styles.box, value.length === i && styles.boxActive]}>
           <Text style={styles.boxText}>{value[i] ? '●' : ''}</Text>
         </View>
@@ -248,16 +248,16 @@ export default function RecoveryPinGate({ userId, email }: {
                   {mode === 'set' ? 'Set Your Recovery PIN' : 'Set a New Recovery PIN'}
                 </Text>
                 <Text style={styles.subtitle}>
-                  This 4-digit PIN protects your private journal entries,
+                  This 6-digit PIN protects your private journal entries,
                   gratitude notes and messages. If you ever forget your
                   password, this PIN brings your private data back.
                   Keep it safe and do not share it.
                 </Text>
                 {pinBoxes(pin)}
-                {field('Recovery PIN', pin, (v) => setPin(v.replace(/\D/g, '').slice(0, 4)),
-                  '4-digit PIN', { keyboardType: 'number-pad', maxLength: 4, secureTextEntry: true })}
-                {field('Confirm PIN', confirmPin, (v) => setConfirmPin(v.replace(/\D/g, '').slice(0, 4)),
-                  'Enter the same PIN again', { keyboardType: 'number-pad', maxLength: 4, secureTextEntry: true })}
+                {field('Recovery PIN', pin, (v) => setPin(v.replace(/\D/g, '').slice(0, 6)),
+                  '6-digit PIN', { keyboardType: 'number-pad', maxLength: 6, secureTextEntry: true })}
+                {field('Confirm PIN', confirmPin, (v) => setConfirmPin(v.replace(/\D/g, '').slice(0, 6)),
+                  'Enter the same PIN again', { keyboardType: 'number-pad', maxLength: 6, secureTextEntry: true })}
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Save PIN and Continue', submitSet)}
               </>
@@ -267,13 +267,13 @@ export default function RecoveryPinGate({ userId, email }: {
               <>
                 <Text style={styles.title}>Enter Your Recovery PIN</Text>
                 <Text style={styles.subtitle}>
-                  You signed in with a new password. Enter the 4-digit
+                  You signed in with a new password. Enter the 6-digit
                   recovery PIN you set earlier to open your older private
                   journal entries, gratitude notes and messages again.
                 </Text>
                 {pinBoxes(pin)}
-                {field('Recovery PIN', pin, (v) => setPin(v.replace(/\D/g, '').slice(0, 4)),
-                  '4-digit PIN', { keyboardType: 'number-pad', maxLength: 4, secureTextEntry: true })}
+                {field('Recovery PIN', pin, (v) => setPin(v.replace(/\D/g, '').slice(0, 6)),
+                  '6-digit PIN', { keyboardType: 'number-pad', maxLength: 6, secureTextEntry: true })}
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Restore My Data', submitRestore)}
                 {link('Forgot PIN?', startForgotPin)}
@@ -284,7 +284,7 @@ export default function RecoveryPinGate({ userId, email }: {
               <>
                 <Text style={styles.title}>Forgot PIN</Text>
                 <Text style={styles.subtitle}>
-                  We sent a 6-digit code to your email. Enter it here.
+                  We sent a 6-digit code to {maskEmail(email)}. Enter it here.
                   The code works for 5 minutes and only once. You can
                   ask for a new code any time.
                 </Text>
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   },
   boxes: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginBottom: 18 },
   box: {
-    width: 52, height: 60, borderRadius: 16, backgroundColor: '#FFFFFF',
+    width: 44, height: 56, borderRadius: 16, backgroundColor: '#FFFFFF',
     borderWidth: 1, borderColor: '#E7E0F5', alignItems: 'center',
     justifyContent: 'center',
   },

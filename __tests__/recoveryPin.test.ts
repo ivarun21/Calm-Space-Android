@@ -10,23 +10,24 @@ import {
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
 
 describe('recovery PIN', () => {
-  it('only accepts 4 digits', () => {
-    expect(isValidRecoveryPin('1234')).toBe(true);
+  it('only accepts 6 digits', () => {
+    expect(isValidRecoveryPin('123456')).toBe(true);
+    expect(isValidRecoveryPin('1234')).toBe(false);
     expect(isValidRecoveryPin('123')).toBe(false);
     expect(isValidRecoveryPin('12a4')).toBe(false);
   });
 
   it('PIN wraps the key, wrong PIN does not open it', async () => {
     const pair = deriveKeyPair('student@example.com', 'old-password-1');
-    const wrapped = await wrapKeyPairWithPin('student@example.com', '4321', pair);
+    const wrapped = await wrapKeyPairWithPin('student@example.com', '432156', pair);
     expect(wrapped).toBeTruthy();
     const restored = await unwrapKeyPairWithPin(
-      'student@example.com', '4321', wrapped as string,
+      'student@example.com', '432156', wrapped as string,
     );
     expect(restored?.secretKey).toEqual(pair.secretKey);
     expect(restored?.publicKey).toEqual(pair.publicKey);
     await expect(unwrapKeyPairWithPin(
-      'student@example.com', '9999', wrapped as string,
+      'student@example.com', '999999', wrapped as string,
     )).resolves.toBeNull();
   }, 60000);
 

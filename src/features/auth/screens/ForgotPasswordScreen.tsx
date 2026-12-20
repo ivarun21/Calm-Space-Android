@@ -10,6 +10,7 @@ import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { supabase } from '@/lib/supabase';
 import {
+  maskEmail,
   sendResetOtp,
   validateForgotPasswordDetails,
   verifyResetDetails,
@@ -105,8 +106,8 @@ export default function ForgotPasswordScreen() {
   });
 
   const submitPin = () => run(async () => {
-    if (!isValidRecoveryPin(pin)) {
-      Toast.show({ type: 'error', text1: 'Enter your 4-digit recovery PIN.' });
+    if (!isValidRecoveryPin(pin) && !/^\d{4}$/.test(pin)) {
+      Toast.show({ type: 'error', text1: 'Enter your 6-digit recovery PIN.' });
       return;
     }
     const { data } = await supabase.auth.getUser();
@@ -209,7 +210,7 @@ export default function ForgotPasswordScreen() {
           {step === 'otp' && (
             <>
               <Text style={styles.subtitle}>
-                If an account exists for that email, a code has been sent.
+                If an account exists, a code has been sent to {maskEmail(email)}.
                 Enter it here. The code works for 5 minutes and only once. You can ask for a new code any time.
               </Text>
               <View style={styles.boxes}>
@@ -271,12 +272,12 @@ export default function ForgotPasswordScreen() {
           {step === 'pin' && (
             <>
               <Text style={styles.subtitle}>
-                Your password is updated. Enter your 4-digit recovery PIN
+                Your password is updated. Enter your 6-digit recovery PIN
                 to open your older encrypted journal entries and private
                 messages again.
               </Text>
-              {field('Recovery PIN', pin, setPin, '4-digit PIN', {
-                keyboardType: 'number-pad', maxLength: 4, secureTextEntry: true,
+              {field('Recovery PIN', pin, setPin, '6-digit PIN', {
+                keyboardType: 'number-pad', maxLength: 6, secureTextEntry: true,
               })}
               {button('Restore My Data', submitPin)}
               <TouchableOpacity
