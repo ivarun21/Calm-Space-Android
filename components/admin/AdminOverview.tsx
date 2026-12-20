@@ -17,11 +17,6 @@ import {
 interface Props {
   onOpenSos: () => void;
   onOpenReports: () => void;
-  onOpenLearning?: () => void;
-  onOpenUsers?: () => void;
-  onOpenModeration?: () => void;
-  onAnnounce?: () => void;
-  onOpenSettings?: () => void;
   // Send Announcement yahin Overview mein, Recent Bookings ke upar.
   announcementSender?: React.ReactNode;
 }
@@ -44,7 +39,7 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpenUsers, onOpenModeration, onAnnounce, onOpenSettings, announcementSender }: Props) {
+export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const [counts, setCounts] = useState<Record<string, Count>>({});
@@ -287,29 +282,6 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
         <Ionicons name="chevron-forward" size={18} color="#6E6A85" />
       </TouchableOpacity>
 
-      <Text style={[styles.heading, { marginTop: 24 }]}>Quick Actions</Text>
-      <View style={styles.quickGrid}>
-        {([
-          ['people-outline', 'User Mgmt', onOpenUsers],
-          ['shield-checkmark-outline', 'Moderation', onOpenModeration],
-          ['megaphone-outline', 'Announce', onAnnounce],
-          ['settings-outline', 'Settings', onOpenSettings],
-        ] as const).map(([icon, label, onPress]) => (
-          <TouchableOpacity activeOpacity={0.85} key={label} onPress={onPress} disabled={!onPress} style={styles.quickBtn}
-            accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !onPress }}>
-            <Ionicons name={icon} size={24} color="#2E6BD8" />
-            <Text style={styles.quickText}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-        {onOpenLearning && (
-          <TouchableOpacity activeOpacity={0.85} onPress={onOpenLearning} style={styles.quickBtn}
-            accessibilityRole="button" accessibilityLabel="Open learning support and resource upload">
-            <Ionicons name="book-outline" size={24} color="#2E6BD8" />
-            <Text style={styles.quickText}>Learning Support</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
       {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
 
       <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings</Text>
@@ -462,7 +434,4 @@ const styles = StyleSheet.create({
   engagementIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' },
   engagementLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
   engagementVal: { fontSize: 22, fontWeight: '800', color: '#171233', marginTop: 2 },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  quickBtn: { width: '48%', minHeight: 96, borderRadius: 26, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
-  quickText: { fontSize: 15, fontWeight: '700', color: '#171233', textAlign: 'center' },
 });

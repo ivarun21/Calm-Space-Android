@@ -458,7 +458,7 @@ export default function ExpertChatPage() {
 
     return (
         <KeyboardAvoidingView
-            style={[styles.container, { paddingBottom: keyboardInset }]}
+            style={[styles.container, { paddingBottom: keyboardInset, backgroundColor: '#F7F0FE' }]}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={0}
         >
@@ -843,7 +843,7 @@ const styles = StyleSheet.create({
     },
     inputContainer: {
         flexDirection: 'row',
-        backgroundColor: 'transparent',
+        backgroundColor: '#F7F0FE',
         paddingHorizontal: 16,
         paddingTop: 10,
         borderTopWidth: 1,

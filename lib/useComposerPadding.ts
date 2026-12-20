@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated, Dimensions, Keyboard, Platform, UIManager, useWindowDimensions,
+  Dimensions, Keyboard, Platform, UIManager, useWindowDimensions,
   type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -85,7 +85,13 @@ export function useKeyboardComposerInset(): number {
   const keyboardVisibleRef = useRef(false);
 
   useEffect(() => {
-    if (keyboardHeight === 0) baselineRef.current = windowHeight;
+    // Baseline sirf sabse badi window height rakho. Keyboard khulne par
+    // resize mode window chhoti kar deta hai; woh chhoti height baseline
+    // ban jaaye to inset poori keyboard height jitna ho jaata tha aur
+    // input kabhi zyada upar, kabhi neeche reh jaata tha (Varun, 20 Dec).
+    if (keyboardHeight === 0 && windowHeight > baselineRef.current) {
+      baselineRef.current = windowHeight;
+    }
   }, [keyboardHeight, windowHeight]);
 
   useEffect(() => {
@@ -101,8 +107,12 @@ export function useKeyboardComposerInset(): number {
     const changeFrame = Keyboard.addListener('keyboardDidChangeFrame', (event) => {
       if (!keyboardVisibleRef.current) return;
       const height = event.endCoordinates?.height ?? 0;
-      if (height > 0) setKeyboardHeight(height);
-      else {
+      if (height > 0) {
+        // Keyboard khulte samay beech ki heights baar-baar aati hain;
+        // har chhota badlav lene se input jhatke khaata tha aur poori
+        // chat screen baar-baar render hoti thi. Sirf saaf farq lo.
+        setKeyboardHeight((prev) => (Math.abs(prev - height) > 24 ? height : prev));
+      } else {
         keyboardVisibleRef.current = false;
         setKeyboardHeight(0);
       }
@@ -125,46 +135,12 @@ export function useKeyboardComposerInset(): number {
   });
   const targetInset = rawInset > 0 ? rawInset + KEYBOARD_COMPOSER_LIFT : 0;
 
-  // Keyboard band hone par inset ekdum 0 par girne ke bajaye smooth
-  // animation se wapas aaye, taaki input jhatke se neeche na gire aur
-  // asal jagah par hi ruke. Khulne par turant lagao: keyboard pehle
-  // hi khul chuka hota hai, der karne par input peeche chhupega.
-  const [displayInset, setDisplayInset] = useState(0);
-  const displayRef = useRef(0);
-  const animRef = useRef(new Animated.Value(0));
-
-  useEffect(() => {
-    const anim = animRef.current;
-    if (targetInset > 0) {
-      anim.stopAnimation();
-      anim.setValue(targetInset);
-      displayRef.current = targetInset;
-      setDisplayInset(targetInset);
-      return;
-    }
-    if (displayRef.current <= 0) return;
-    anim.setValue(displayRef.current);
-    const listenerId = anim.addListener(({ value }) => {
-      const next = Math.max(0, Math.round(value));
-      displayRef.current = next;
-      setDisplayInset(next);
-    });
-    Animated.timing(anim, {
-      toValue: 0,
-      duration: 220,
-      useNativeDriver: false,
-    }).start(() => {
-      anim.removeListener(listenerId);
-      displayRef.current = 0;
-      setDisplayInset(0);
-    });
-    return () => {
-      anim.stopAnimation();
-      anim.removeListener(listenerId);
-    };
-  }, [targetInset]);
-
-  return displayInset;
+  // Inset seedha lagao, animation nahi: pehle band hone par JS
+  // animation har frame state badalta tha, poori chat screen baar-baar
+  // render hokar slow lagti thi aur input kabhi neeche kabhi upar
+  // rukta tha. Keyboard events khulne/band hone ke baad aate hain,
+  // isliye seedha inset hi keyboard ke saath sahi jagah deta hai.
+  return targetInset;
 }
 
 /** Scroll content ke neeche kitni jagah chhodo taaki aakhri field bhi

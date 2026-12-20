@@ -381,7 +381,6 @@ export default function AdminHome() {
   const renderHomeContent = () => (
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
-        <Ionicons name="menu-outline" size={26} color="#171233" />
         <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
           {homeSection === 'users' ? 'Safety Log' : 'C.A.L.M Admin'}
         </Text>
@@ -431,11 +430,6 @@ export default function AdminHome() {
         <AdminOverview
           onOpenSos={() => router.push('/admin/location')}
           onOpenReports={() => router.push('/admin/admin-setting')}
-          onOpenLearning={() => router.push('/admin/learning' as never)}
-          onOpenUsers={() => setHomeSection('users')}
-          onOpenModeration={() => { setModerationTab('reports'); setActiveTab('BuddyConnect'); }}
-          onAnnounce={() => setAnnouncementsOpen(true)}
-          onOpenSettings={() => router.push('/admin/admin-setting')}
           announcementSender={(
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
           )}

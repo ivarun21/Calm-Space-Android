@@ -947,7 +947,7 @@ export default function Chat() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, paddingBottom: keyboardInset }}
+      style={{ flex: 1, paddingBottom: keyboardInset, backgroundColor: '#F7F0FE' }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       enabled={true}

@@ -460,6 +460,23 @@ export default function AdminSetting() {
           <DataCleanupSection />
         </View>
 
+        {/* Learning Support: yahin se resource edit/delete hota hai. */}
+        <View style={styles.section}>
+          <TouchableOpacity
+            style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
+            onPress={() => router.push('/admin/learning' as never)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Open learning support and resource upload"
+          >
+            <View style={styles.actionIconContainer}>
+              <Ionicons name="book-outline" size={32} color="#5B4BC4" />
+            </View>
+            <Text style={styles.actionTitle} numberOfLines={2}>Learning Support</Text>
+            <Text style={styles.actionSubtitle} numberOfLines={2}>Add, edit or delete resources</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
