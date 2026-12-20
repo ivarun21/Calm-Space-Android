@@ -225,8 +225,14 @@ export async function fetchPublicKey(userId: string): Promise<string | null> {
   const cached = publicKeyCache.get(userId);
   if (cached && Date.now() - cached.at < PUBLIC_KEY_CACHE_TTL_MS) return cached.key;
   try {
-    const { data, error } = await supabase
-      .from('profiles').select('public_key').eq('id', userId).maybeSingle();
+    // public_profiles view first: profiles SELECT is own-or-admin
+    // only (20 Dec 2026), the view carries public_key for everyone.
+    let { data, error } = await supabase
+      .from('public_profiles').select('public_key').eq('id', userId).maybeSingle();
+    if (error) {
+      ({ data, error } = await supabase
+        .from('profiles').select('public_key').eq('id', userId).maybeSingle());
+    }
     if (error) {
       logger.warn('Public key fetch failed', error.code ?? 'unknown');
       return null;

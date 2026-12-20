@@ -59,6 +59,15 @@ export async function fetchAuthorDetails(
 ): Promise<AuthorDetails | null> {
   if (!authorId) return null;
   try {
+    // Expert/admin RPC first: profiles SELECT is own-or-admin only
+    // (20 Dec 2026), so an expert cannot read the author row direct.
+    if (typeof client.rpc === 'function') {
+      const rpc = await client.rpc('get_author_details', { author_id: authorId });
+      if (!rpc.error && Array.isArray(rpc.data) && rpc.data.length > 0) {
+        return rpc.data[0] as AuthorDetails;
+      }
+      if (!rpc.error) return null;
+    }
     const { data, error } = await client
       .from('profiles')
       .select(AUTHOR_DETAIL_COLUMNS)
