@@ -3,14 +3,18 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 // Har digit ka alag box, OTP jaisa. Tap karne par keyboard khulta hai,
 // digit bharta jata hai, box mein band gola dikhta hai.
-export default function PinBoxes({ value, onChange, label, autoFocus, onFocus }: {
+export default function PinBoxes({ value, onChange, label, autoFocus, onFocus, showDigits, inputRef: outerRef }: {
   value: string;
   onChange: (v: string) => void;
   label: string;
   autoFocus?: boolean;
   onFocus?: (event: { target?: unknown }) => void;
+  // Email/authenticator code mein digit dikhta hai, PIN mein band gola.
+  showDigits?: boolean;
+  inputRef?: React.RefObject<TextInput | null>;
 }) {
-  const inputRef = useRef<TextInput>(null);
+  const ownRef = useRef<TextInput>(null);
+  const inputRef = outerRef ?? ownRef;
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
@@ -22,7 +26,7 @@ export default function PinBoxes({ value, onChange, label, autoFocus, onFocus }:
       >
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <View key={i} style={[styles.box, value.length === i && styles.boxActive]}>
-            <Text style={styles.boxText}>{value[i] ? '●' : ''}</Text>
+            <Text style={styles.boxText}>{value[i] ? (showDigits ? value[i] : '●') : ''}</Text>
           </View>
         ))}
       </Pressable>
@@ -32,7 +36,9 @@ export default function PinBoxes({ value, onChange, label, autoFocus, onFocus }:
         value={value}
         onChangeText={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))}
         keyboardType="number-pad"
-        secureTextEntry
+        secureTextEntry={!showDigits}
+        textContentType="oneTimeCode"
+        autoComplete="one-time-code"
         maxLength={6}
         autoFocus={autoFocus}
         onFocus={onFocus}
@@ -56,3 +62,4 @@ const styles = StyleSheet.create({
   boxText: { fontSize: 20, color: '#171233' },
   hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
 });
+

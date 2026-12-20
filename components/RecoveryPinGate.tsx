@@ -135,10 +135,16 @@ export default function RecoveryPinGate({ userId, email }: {
     setMode('clear');
   });
 
-  const startForgotPin = () => run(async () => {
-    try { await sendResetOtp(email); } catch { /* generic screen */ }
+  const startForgotPin = () => {
+    // Background mein bhejo, screen turant boxes par jaye.
     setMode('forgot-otp');
-  });
+    setError('Sending your code...');
+    void sendResetOtp(email).then((sent) => {
+      setError(sent
+        ? 'Code sent. Check your email.'
+        : 'The code could not be sent. Wait a moment and tap Send a New Code.');
+    });
+  };
 
   const submitForgotOtp = () => run(async () => {
     const ok = await verifyResetOtp(email, otp).catch(() => false);
@@ -149,10 +155,14 @@ export default function RecoveryPinGate({ userId, email }: {
     setMode('forgot-details');
   });
 
-  const resendOtp = () => run(async () => {
-    try { await sendResetOtp(email); } catch { /* generic */ }
-    setError('A new code has been sent to your email.');
-  });
+  const resendOtp = () => {
+    setError('Sending a new code...');
+    void sendResetOtp(email).then((sent) => {
+      setError(sent
+        ? 'Code sent. Check your email.'
+        : 'The code could not be sent. Wait a moment and tap Send a New Code.');
+    });
+  };
 
   const submitForgotDetails = () => run(async () => {
     const checked = validateForgotPasswordDetails({
@@ -295,8 +305,7 @@ export default function RecoveryPinGate({ userId, email }: {
                   The code works for 5 minutes and only once. You can
                   ask for a new code any time.
                 </Text>
-                {field('Email Code', otp, (v) => setOtp(v.replace(/\D/g, '').slice(0, 6)),
-                  '6-digit code', { keyboardType: 'number-pad', maxLength: 6 })}
+                <PinBoxes label="Email Code" value={otp} onChange={setOtp} autoFocus showDigits />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Verify Code', submitForgotOtp)}
                 {link('Send a New Code', resendOtp)}

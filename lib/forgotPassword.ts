@@ -80,14 +80,22 @@ export async function requestPasswordReset(
 export async function sendResetOtp(
   email: string,
   client: any = supabase,
-): Promise<void> {
-  await withNetworkTimeout(
-    client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      redirectTo: 'calmspace://reset-password',
-    }),
-    AUTH_TIMEOUTS.authMs,
-    'Password reset email',
-  );
+): Promise<boolean> {
+  // Sach batao: email bhejne wala raasta latke ya error de to false.
+  // Pehle error chhup jata tha aur screen jhootha "code bhej diya"
+  // bolti thi, jabki code gaya hi nahi hota tha.
+  try {
+    const { error } = (await withNetworkTimeout(
+      client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: 'calmspace://reset-password',
+      }),
+      AUTH_TIMEOUTS.authMs,
+      'Password reset email',
+    )) as { error: unknown };
+    return !error;
+  } catch {
+    return false;
+  }
 }
 
 export async function verifyResetOtp(
@@ -144,3 +152,4 @@ export function maskEmail(email: string): string {
   if (at <= 0 || at === trimmed.length - 1) return 'your email';
   return `${trimmed[0]}XXX@${trimmed.slice(at + 1)}`;
 }
+

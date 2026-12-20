@@ -3,6 +3,7 @@ import { join } from 'path';
 import {
   maskEmail,
   requestPasswordReset,
+  sendResetOtp,
   validateForgotPasswordDetails,
 } from '@/lib/forgotPassword';
 
@@ -74,6 +75,35 @@ describe('forgot password', () => {
   });
 });
 
+
+describe('email code send and boxes', () => {
+  it('sendResetOtp sach batata hai, error par false', async () => {
+    const okClient = { auth: { resetPasswordForEmail: async () => ({ error: null }) } };
+    await expect(sendResetOtp('Student@Example.com', okClient)).resolves.toBe(true);
+    const errClient = {
+      auth: { resetPasswordForEmail: async () => ({ error: new Error('smtp') }) },
+    };
+    await expect(sendResetOtp('student@example.com', errClient)).resolves.toBe(false);
+  });
+
+  it('har 6-digit jagah sirf boxes, dusra input box nahi', () => {
+    for (const file of [
+      'src/features/auth/screens/ForgotPasswordScreen.tsx',
+      'components/RecoveryPinGate.tsx',
+      'components/settings/MfaSettingsSection.tsx',
+      'app/_layout.tsx',
+    ]) {
+      const src = read(file);
+      expect(src).toContain('PinBoxes');
+      expect(src).not.toContain('placeholder="6-digit code"');
+      expect(src).not.toContain("'6-digit code', {");
+    }
+    const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
+    // Code bhejna background mein, Please Wait atke nahi.
+    expect(screen).toContain('sendCodeInBackground');
+    expect(screen).not.toContain('await sendResetOtp');
+  });
+});
 
 describe('masked email', () => {
   it('shows first letter, XXX and domain only', () => {

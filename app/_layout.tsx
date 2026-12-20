@@ -31,6 +31,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
 import RecoveryPinGate from '@/components/RecoveryPinGate';
+import PinBoxes from '@/components/PinBoxes';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
@@ -329,23 +330,16 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           <Text style={{ color: '#4B4560', fontSize: 15, textAlign: 'center', marginBottom: 20 }}>
             Enter the 6-digit code from your authenticator app to continue.
           </Text>
-          <TextInput
-            ref={mfaInputRef}
-            autoFocus
-            showSoftInputOnFocus
-            selectTextOnFocus
-            value={mfaCode}
-            onChangeText={(t) => setMfaCode(t.replace(/\D/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            textContentType="oneTimeCode"
-            autoComplete="one-time-code"
-            cursorColor="#5B4BC4"
-            maxLength={6}
-            placeholder="6-digit code"
-            placeholderTextColor="#8A84A3"
-            accessibilityLabel="Authenticator code"
-            style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 16, padding: 14, fontSize: 20, letterSpacing: 6, textAlign: 'center', color: '#171233', backgroundColor: '#F7F0FE', width: '100%', maxWidth: 320, marginBottom: 12 }}
-          />
+          <View style={{ width: '100%', maxWidth: 340 }}>
+            <PinBoxes
+              label="Authenticator Code"
+              value={mfaCode}
+              onChange={setMfaCode}
+              autoFocus
+              showDigits
+              inputRef={mfaInputRef}
+            />
+          </View>
           {mfaError ? (
             <Text style={{ color: '#B3261E', textAlign: 'center', marginBottom: 12 }}>{mfaError}</Text>
           ) : null}

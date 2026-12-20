@@ -41,6 +41,7 @@ export default function ForgotPasswordScreen() {
   const [pin, setPin] = useState('');
   const [pinAvailable, setPinAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
   const inFlight = useRef(false);
 
   const run = async (work: () => Promise<void>) => {
@@ -57,14 +58,35 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  const submitEmail = () => run(async () => {
+  // Code bhejna background mein: email wala raasta slow ho to bhi
+  // screen turant OTP boxes par jati hai, Please Wait atakta nahi.
+  // Bhejna fail ho to sach wala message aata hai, jhootha nahi.
+  const sendCodeInBackground = (isResend: boolean) => {
+    if (sendingCode) return;
+    setSendingCode(true);
+    Toast.show({
+      type: 'info',
+      text1: isResend ? 'Sending a new code...' : 'Sending your code...',
+    });
+    void sendResetOtp(email).then((sent) => {
+      setSendingCode(false);
+      Toast.show(sent
+        ? { type: 'success', text1: 'Code sent. Check your email.' }
+        : {
+          type: 'error',
+          text1: 'The code could not be sent. Wait a moment and tap Send a New Code.',
+        });
+    });
+  };
+
+  const submitEmail = () => {
     if (!email.includes('@')) {
       Toast.show({ type: 'error', text1: 'Enter a valid email address.' });
       return;
     }
-    try { await sendResetOtp(email); } catch { /* generic below */ }
     setStep('otp');
-  });
+    sendCodeInBackground(false);
+  };
 
   const submitOtp = () => run(async () => {
     const ok = await verifyResetOtp(email, otp).catch(() => false);
@@ -136,10 +158,7 @@ export default function ForgotPasswordScreen() {
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     router.replace('/');
   };
-  const resendOtp = () => run(async () => {
-    try { await sendResetOtp(email); } catch { /* generic */ }
-    Toast.show({ type: 'success', text1: 'A new code has been sent to your email.' });
-  });
+  const resendOtp = () => sendCodeInBackground(true);
 
   const field = (
     label: string, value: string, set: (v: string) => void,
@@ -221,25 +240,25 @@ export default function ForgotPasswordScreen() {
                 If an account exists, a code has been sent to {maskEmail(email)}.
                 Enter it here. The code works for 5 minutes and only once. You can ask for a new code any time.
               </Text>
-              <View style={styles.boxes}>
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <View key={i} style={[styles.box, otp.length === i && styles.boxActive]}>
-                    <Text style={styles.boxText}>{otp[i] ?? ''}</Text>
-                  </View>
-                ))}
-              </View>
-              {field('Email Code', otp, (v) => setOtp(v.replace(/\D/g, '').slice(0, 6)), '6-digit code', {
-                keyboardType: 'number-pad', maxLength: 6,
-              })}
+              <PinBoxes
+                label="Email Code"
+                value={otp}
+                onChange={setOtp}
+                autoFocus
+                showDigits
+                onFocus={scrollFocusedIntoView}
+              />
               {button('Verify Code', submitOtp)}
               <TouchableOpacity
                 style={styles.backWrap}
                 onPress={resendOtp}
-                disabled={isLoading}
+                disabled={sendingCode}
                 accessibilityRole="button"
                 accessibilityLabel="Send a New Code"
               >
-                <Text style={styles.backText}>Send a New Code</Text>
+                <Text style={styles.backText}>
+                  {sendingCode ? 'Sending...' : 'Send a New Code'}
+                </Text>
               </TouchableOpacity>
             </>
           )}

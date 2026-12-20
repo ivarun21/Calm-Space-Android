@@ -14,6 +14,7 @@ import {
 import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { scheduleAutoFocus, useAutoFocusInput } from '@/lib/useAutoFocusInput';
+import PinBoxes from '@/components/PinBoxes';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
@@ -180,22 +181,13 @@ export function MfaSettingsSection() {
                 maxLength={INPUT_LIMITS.existingPassword}
                 accessibilityLabel="Password to turn off authenticator"
               />
-              <TextInput
-                ref={disableCodeRef}
-                showSoftInputOnFocus
-                selectTextOnFocus
-                onFocus={() => setDisableFocusTarget('code')}
-                cursorColor={'#5B4BC4'}
-                textContentType="oneTimeCode"
-                autoComplete="one-time-code"
-                style={inputStyle}
-                placeholder="6-digit code"
-                placeholderTextColor={'#8A84A3'}
+              <PinBoxes
+                label="Authenticator Code"
                 value={disableCode}
-                onChangeText={(t) => setDisableCode(t.replace(/\D/g, '').slice(0, 6))}
-                keyboardType="number-pad"
-                maxLength={6}
-                accessibilityLabel="Authenticator code to turn off authenticator"
+                onChange={setDisableCode}
+                showDigits
+                inputRef={disableCodeRef}
+                onFocus={() => setDisableFocusTarget('code')}
               />
               <TouchableOpacity style={buttonStyle} disabled={busy || !password.trim() || disableCode.length !== 6}
                 onPress={() => void confirmDisable()}
@@ -233,22 +225,13 @@ export function MfaSettingsSection() {
               {enrollment.secret}
             </Text>
           </TouchableOpacity>
-          <TextInput
-            ref={enrollCodeRef}
-            autoFocus
-            showSoftInputOnFocus
-            selectTextOnFocus
-            cursorColor={'#5B4BC4'}
-            textContentType="oneTimeCode"
-            autoComplete="one-time-code"
-            style={inputStyle}
-            placeholder="6-digit code"
-            placeholderTextColor={'#8A84A3'}
+          <PinBoxes
+            label="Authenticator Code"
             value={code}
-            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            maxLength={6}
-            accessibilityLabel="Authenticator code"
+            onChange={setCode}
+            autoFocus
+            showDigits
+            inputRef={enrollCodeRef}
           />
           <TouchableOpacity style={buttonStyle} disabled={busy || code.length !== 6}
             onPress={() => void confirmEnroll()}
