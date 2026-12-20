@@ -4,7 +4,6 @@ import { ActivityIndicator, Image, View, Text, TextInput, TouchableOpacity, Moda
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { profilePics } from '@/constants/ProfilePhotos';
-import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { Profile } from '@/types/Profile';
 import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
@@ -476,7 +475,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <Text style={styles.backHomeText}>Back to Home</Text>
               </TouchableOpacity>
             </>)}
-            <MedicalDisclaimer />
           </ScrollView>
         </View>
         </AppErrorBoundary>

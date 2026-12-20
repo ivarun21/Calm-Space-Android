@@ -1,7 +1,6 @@
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {  ActivityIndicator,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StatusBar,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
@@ -471,7 +470,6 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         </View>
       </Modal>
 
-      <MedicalDisclaimer />
       {/* Footer */}
       <View style={styles.footer}>
         <Text style={styles.footerText} numberOfLines={1}>

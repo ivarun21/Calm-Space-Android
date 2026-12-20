@@ -24,12 +24,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ADMIN_BLOCKED_MESSAGE, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus,
 } from '@/lib/adminUpdates';
+import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function FrontPage() {
   const router = useRouter();
+  // Keyboard khulte hi screen upar khiske: edge-to-edge Android par
+  // window resize nahi hoti, isliye manual keyboard inset se poora
+  // form keyboard ke upar rehta hai aur focus wala box (email ya
+  // password) scroll hokar saaf dikhta hai, Log-In button ke saath.
+  const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const [loginInput, setLoginInput] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -507,17 +513,17 @@ useEffect(() => {
       <TouchableOpacity onPress={() => router.push('/help')} style={styles.helpButton} accessibilityRole="button" accessibilityLabel="Help">
         <Text style={styles.helpButtonText}>Help</Text>
       </TouchableOpacity>
-      <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+      <KeyboardAvoidingView style={[styles.keyboard, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
           <View style={styles.logoWrap}><SplashLogo size={190} /></View>
           <Text style={styles.welcomeTitle}>Welcome Back</Text>
 
           <Text style={styles.inputLabel}>Email-Id / Registration No.</Text>
-          <TextInput style={styles.input} placeholder="Email or registration number" placeholderTextColor="#8A84A3" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
+          <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#8A84A3" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
 
           <Text style={styles.inputLabel}>Password</Text>
           <View style={styles.passwordContainer}>
-            <TextInput style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#8A84A3" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#8A84A3" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
             <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
               <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A84A3" />
             </TouchableOpacity>

@@ -10,6 +10,7 @@ import { Alert } from '@/lib/appAlert';
 import { FIELD_LIMITS, validateText } from '@/lib/validation';
 import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
 const BACK_TOP = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -235,6 +236,7 @@ export default function Help() {
               <Text style={styles.helpInfoText}>• Technical difficulties</Text>
               <Text style={styles.helpInfoText}>• Feature requests</Text>
             </View>
+            <MedicalDisclaimer />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

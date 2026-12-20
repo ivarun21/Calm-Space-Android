@@ -4,7 +4,6 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { AppIcon } from '@/components/AppIcon';
-import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
@@ -100,7 +99,6 @@ const PeerScreen = () => {
                     As a peer listener, you can help fellow students by providing support and guidance.
                 </Text>
             </View>
-            <MedicalDisclaimer />
         </LinearGradient>
     );
 };

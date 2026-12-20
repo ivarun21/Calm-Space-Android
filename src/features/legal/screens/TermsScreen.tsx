@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, StatusBar, Text, View } from 'react-nati
 import { Colors } from '@/constants/Colors';
 import { globalStyles } from '@/constants/GlobalStyles';
 import { BackButton } from '@/components/BackButton';
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 
 // Keep the back button clear of taller status bars/notches.
 const BACK_TOP = Math.max(12, (StatusBar.currentHeight ?? 0) + 12);
@@ -80,6 +81,7 @@ export default function TermsPage() {
             Thank you for using our app!
           </Text>
         </View>
+        <MedicalDisclaimer />
       </ScrollView>
     </View>
   );

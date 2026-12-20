@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
-import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
@@ -422,7 +421,6 @@ export default function StudentRegister() {
                 <Text style={styles.loginLink}>Log In</Text>
               </TouchableOpacity>
             </View>
-            <MedicalDisclaimer />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
