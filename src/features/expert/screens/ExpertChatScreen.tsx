@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -563,7 +564,7 @@ export default function ExpertChatPage() {
                     </View>
                 ) : visibleMessages.length === 0 ? (
                     <View style={styles.emptyContainer}>
-                        <Text style={styles.emptyIcon}>💬</Text>
+                        <Ionicons name="chatbubbles-outline" size={44} color="#8B7AC8" />
                         <Text style={styles.emptyTitle}>Start Conversation</Text>
                         <Text style={styles.emptyText}>
                             No messages yet with {visibleStudentProfile?.name}.

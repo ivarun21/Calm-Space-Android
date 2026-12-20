@@ -307,11 +307,11 @@ export default function ConsultationPage() {
             // Limited public columns only; search never matches email.
             const { data: searchResults, error } = await searchPublicProfiles(term);
 
-            logger.debug('🔍 Search results:', searchResults?.length || 0);
+            logger.debug('Search results:', searchResults?.length || 0);
             if (queuedSearchTerm.current && queuedSearchTerm.current !== term) return;
 
             if (error) {
-                logger.error('❌ Error searching users:', error);
+                logger.error('Error searching users:', error);
                 Alert.alert('Search Error', friendlyErrorMessage(error, 'Search could not be completed. Please try again.'));
                 return;
             }
@@ -327,7 +327,7 @@ export default function ConsultationPage() {
                         profile_picture_index: result.profile_picture_index,
                     }));
 
-                logger.debug('✅ Found users:', foundStudents);
+                logger.debug('Found users:', foundStudents);
                 setStudents(foundStudents);
                 setFilteredStudents(foundStudents);
 
@@ -339,7 +339,7 @@ export default function ConsultationPage() {
             }
         } catch (error: any) {
             if (queuedSearchTerm.current && queuedSearchTerm.current !== term) return;
-            logger.error('❌ Error during search:', error);
+            logger.error('Error during search:', error);
             if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
                 Alert.alert('Network Error', 'Unable to search. Please check your internet connection and try again.');
             } else {
@@ -366,9 +366,9 @@ export default function ConsultationPage() {
 
     const senderTypeIcon = (type?: string | null) => {
         const t = (type ?? '').toUpperCase();
-        if (t === 'EXPERT') return '🩺';
-        if (t === 'PEER' || t === 'PEER_LISTENER') return '👥';
-        return '💬';
+        if (t === 'EXPERT') return 'medkit-outline' as const;
+        if (t === 'PEER' || t === 'PEER_LISTENER') return 'people-outline' as const;
+        return 'chatbubbles-outline' as const;
     };
 
     // Student Messages jaisi hi row: photo, naam, role.
@@ -384,7 +384,7 @@ export default function ConsultationPage() {
                 <View style={styles.profileContainer}>
                     <ChatAvatar name={item.name} pictureIndex={item.profile_picture_index} size={50} />
                     <View style={styles.senderTypeIndicator}>
-                        <Text style={styles.senderTypeIcon}>{senderTypeIcon(item.type)}</Text>
+                        <Ionicons name={senderTypeIcon(item.type)} size={13} color="#5B4BC4" />
                     </View>
                 </View>
                 <View style={styles.messageContent}>

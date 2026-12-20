@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 interface SessionHistoryItemProps {
   session: any;
@@ -27,7 +28,7 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
         <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
           <Text style={styles.expertName} numberOfLines={2}>{session.expert_name || 'Unknown Expert'}</Text>
           <Text style={styles.type} numberOfLines={2}>
-            {session.session_type === 'peer_listener' ? '👥 Peer Listener Session' : '🩺 Expert Consultation'}
+            <Ionicons name={session.session_type === 'peer_listener' ? 'people-outline' : 'medkit-outline'} size={14} color="#5B4BC4" /> {session.session_type === 'peer_listener' ? 'Peer Listener Session' : 'Expert Consultation'}
           </Text>
           <Text style={styles.detail}>Date: {dateLabel}</Text>
           <Text style={styles.detail} numberOfLines={2}>Time: {session.session_time || 'Unknown time'}</Text>

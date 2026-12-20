@@ -51,7 +51,7 @@ export const MoodCalendar = ({
       // Time order, and progress counts distinct slots, not raw rows.
       const sortedEntries = [...dayEntries].sort((a: any, b: any) =>
         String(a.time ?? '').localeCompare(String(b.time ?? '')));
-      let entriesText = `📊 Mood check-ins for this day (${countCompletedMoodSlots(sortedEntries)}/6):\n\n`;
+      let entriesText = `Mood check-ins for this day (${countCompletedMoodSlots(sortedEntries)}/6):\n\n`;
       sortedEntries.forEach((entry: any, index: number) => {
         entriesText += `${index + 1}. ${entry.label} at ${entry.time}${entry.notes ? ` — ${entry.notes}` : ''}\n`;
       });
@@ -71,9 +71,9 @@ export const MoodCalendar = ({
           ]);
         } });
       }
-      Alert.alert(`📅 ${dateKey}`, entriesText, buttons);
+      Alert.alert(`${dateKey}`, entriesText, buttons);
     } else {
-      Alert.alert(`📅 ${dateKey}`, "No mood entries found for this date.");
+      Alert.alert(`${dateKey}`, "No mood entries found for this date.");
     }
   };
 

@@ -22,6 +22,7 @@ import {
   decryptFrom,
   encryptFor,
   isEncrypted,
+  isLockedText,
   LOCKED_TEXT,
   setPrivateDataRandomSource,
   type KeyPair,
@@ -31,7 +32,7 @@ import { AUTH_TIMEOUTS, withNetworkTimeout } from './networkTimeout';
 
 setPrivateDataRandomSource((length) => Crypto.getRandomBytes(length));
 
-export { LOCKED_TEXT };
+export { isLockedText, LOCKED_TEXT };
 const KDF_ITERATIONS = 30000;
 
 const utf8 = (text: string): Uint8Array => {
@@ -576,7 +577,7 @@ export async function reencryptPrivateDataForNewPassword(
 
   for (const entry of plainJournal) {
     if (!entry.text) continue;
-    if (entry.text === LOCKED_TEXT) { noteFailure('journal'); continue; }
+    if (isLockedText(entry.text)) { noteFailure('journal'); continue; }
     try {
       const cipher = await encryptForSelfUser(userId, entry.text);
       const { error } = await supabase.from('journal_entries')
@@ -594,7 +595,7 @@ export async function reencryptPrivateDataForNewPassword(
     // A locked item must never be filtered out and the rest saved:
     // that would delete the locked item from the server row. Skip
     // the whole entry and report it instead.
-    if (entry.items.some((item) => item === LOCKED_TEXT)) {
+    if (entry.items.some((item) => isLockedText(item))) {
       noteFailure('gratitude');
       continue;
     }
@@ -614,7 +615,7 @@ export async function reencryptPrivateDataForNewPassword(
   }
   for (const row of plainMessages) {
     if (!row.message) continue;
-    if (!row.id || row.message === LOCKED_TEXT) { noteFailure('messages'); continue; }
+    if (!row.id || isLockedText(row.message)) { noteFailure('messages'); continue; }
     const otherId = row.sender_id === userId ? row.receiver_id : row.sender_id;
     try {
       const cipher = await encryptForUser(userId, otherId, row.message);
@@ -629,7 +630,7 @@ export async function reencryptPrivateDataForNewPassword(
   }
   for (const row of plainBookings) {
     if (!row.text) continue;
-    if (!row.id || row.text === LOCKED_TEXT || !row.otherId) {
+    if (!row.id || isLockedText(row.text) || !row.otherId) {
       noteFailure('bookings');
       continue;
     }

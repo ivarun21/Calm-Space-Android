@@ -260,7 +260,7 @@ export default function StudentSetting() {
             {row('document-text-outline', 'Terms of Service', () => router.push('/term'))}
           </View>
 
-          <Text style={[styles.groupLab, { color: '#9D174D' }]}>⚠ CRISIS SUPPORT</Text>
+          <Text style={[styles.groupLab, { color: '#9D174D' }]}><Ionicons name="warning-outline" size={14} color="#9D174D" /> CRISIS SUPPORT</Text>
           <View style={styles.groupCard}>
             {row('call-outline', 'Helplines', () => router.push('/student/emergency' as never), undefined, '24/7 Professional Support')}
             {row('help-circle-outline', 'Need Help', () => router.push('/help' as never), undefined, 'Message our support team')}
@@ -310,11 +310,11 @@ export default function StudentSetting() {
           <View style={styles.statRow}>
             <View style={styles.statCard}>
               <Text style={styles.statVal}>{profile?.registration_number ?? '—'}</Text>
-              <Text style={styles.statLab}>▦ Registration No.</Text>
+              <Text style={styles.statLab}><Ionicons name="id-card-outline" size={14} color="#4B4560" /> Registration No.</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#FBDCE6' }]}>
               <Text style={[styles.statVal, { color: '#9D174D' }]}>{profile?.type ?? '—'}</Text>
-              <Text style={styles.statLab}>⚑ Account Type</Text>
+              <Text style={styles.statLab}><Ionicons name="flag-outline" size={14} color="#4B4560" /> Account Type</Text>
             </View>
           </View>
 

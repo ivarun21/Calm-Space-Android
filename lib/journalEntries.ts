@@ -1,5 +1,5 @@
 // Dated journal + unified gratitude entries (device-only, per account).
-import { LOCKED_TEXT } from './privateDataCrypto';
+import { isLockedText } from './privateDataCrypto';
 export interface JournalEntry { date: string; text: string; updatedAt: string }
 export interface GratitudeEntry { id: string; date: string; items: string[]; timestamp: string }
 
@@ -82,7 +82,7 @@ export function mergeGratitudeEntries(
   const real = [...a, ...b]
     .map((entry) => ({
       ...entry,
-      items: entry.items.filter((item) => item.trim() !== LOCKED_TEXT),
+      items: entry.items.filter((item) => !isLockedText(item)),
     }))
     .filter((entry) => entry.items.some((item) => item.trim()));
   for (const entry of real) {

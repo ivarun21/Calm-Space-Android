@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -181,7 +182,7 @@ export default function Emergency() {
           accessibilityLabel={isSharing ? 'Sharing your location' : 'Share my location'}
           accessibilityState={{ disabled: isSharing, busy: isSharing }}
         >
-          <Text style={styles.shareLocationButtonIcon}>📍</Text>
+          <Ionicons name="location-outline" size={20} color="#FFFFFF" />
           <Text style={styles.shareLocationButtonText}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
           <Text style={styles.buttonDescription}>{isSharing ? 'Getting your location, please wait' : 'Send your location to the support team'}</Text>
         </TouchableOpacity>
@@ -191,7 +192,7 @@ export default function Emergency() {
           onPress={() => void callHelpline('tel:102')}
           style={styles.hotlineButton}
         >
-          <Text style={styles.hotlineButtonIcon}>📞</Text>
+          <Ionicons name="call-outline" size={20} color="#FFFFFF" />
           <Text style={styles.hotlineButtonText}>Ambulance: 102</Text>
           <Text style={styles.buttonDescription}>24/7 ambulance service</Text>
         </TouchableOpacity>

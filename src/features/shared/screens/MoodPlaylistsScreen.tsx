@@ -23,7 +23,7 @@ export default function MoodPlaylists() {
       description: 'Upbeat songs to boost your mood and energy',
       color: '#E7E4FB',
       textColor: '#171233',
-      icon: '😊',
+      icon: 'happy-outline' as const,
       url: 'https://open.spotify.com/playlist/6JBDXA9ZwgtUkDqUxYXqLG?si=pKA8acIHSgmEqXMiCGkK_Q'
     },
     {
@@ -32,7 +32,7 @@ export default function MoodPlaylists() {
       description: 'Peaceful melodies for relaxation and mindfulness',
       color: '#AA90E2',
       textColor: '#171233',
-      icon: '🧘',
+      icon: 'leaf-outline' as const,
       url: 'https://open.spotify.com/playlist/68FXxPnSiuIvoBPf7PWDPK?si=MH8qZ3fDT6CgDT-bPd390Q'
     },
     {
@@ -41,7 +41,7 @@ export default function MoodPlaylists() {
       description: 'Fresh tunes to start your day with positivity',
       color: '#C99536',
       textColor: '#171233',
-      icon: '🌅',
+      icon: 'sunny-outline' as const,
       url: 'https://open.spotify.com/playlist/2nMnQYNZcWdiWtRiij9hq4?si=nCyGyLmOTZios868K5oHJg'
     },
     {
@@ -50,7 +50,7 @@ export default function MoodPlaylists() {
       description: 'Soothing sounds for better sleep and dreams',
       color: '#C234C3',
       textColor: '#FFFFFF',
-      icon: '😴',
+      icon: 'moon-outline' as const,
       url: 'https://open.spotify.com/playlist/2K0YlYKMWw9i5114pkJ2B1?si=ylFex2TWSES4kbLCWg1AnA'
     },
     {
@@ -59,7 +59,7 @@ export default function MoodPlaylists() {
       description: 'Music to help process and release anger',
       color: '#BE324E',
       textColor: '#FFFFFF',
-      icon: '😤',
+      icon: 'flame-outline' as const,
       url: 'https://open.spotify.com/playlist/6r2A8KNMlCF1BaRZsvDej5?si=wiGDGOu4QxykjW7vMOnlUQ'
     },
     {
@@ -68,7 +68,7 @@ export default function MoodPlaylists() {
       description: 'Therapeutic sounds to melt away stress',
       color: '#36C936',
       textColor: '#171233',
-      icon: '💆',
+      icon: 'flower-outline' as const,
       url: 'https://open.spotify.com/playlist/3EXiSSiEH5Zld8N6qH94ez?si=1JQyxsqpQ-q5Tv-KLeCBXQ'
     }
   ];
@@ -156,7 +156,7 @@ export default function MoodPlaylists() {
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
         <Text style={styles.featuredHeading}>Featured Today</Text>
         <LinearGradient colors={gradients[featured.id]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.featuredCard}>
-          <Text style={styles.featuredIcon}>{featured.icon}</Text>
+          <Ionicons name={featured.icon} size={44} color="#FFFFFF" />
           <Text style={styles.featuredTitle}>{featured.title}</Text>
           <Text style={styles.featuredDesc}>{featured.description}</Text>
           <View style={styles.featuredRow}>
@@ -178,7 +178,7 @@ export default function MoodPlaylists() {
               accessibilityRole="button" accessibilityLabel={`Open ${playlist.title} playlist in Spotify`}
               style={styles.categoryCard}>
               <LinearGradient colors={gradients[playlist.id] ?? ['#B3A6E6', '#D9CFF5']} style={styles.categoryArt}>
-                <Text style={styles.categoryIcon}>{playlist.icon}</Text>
+                <Ionicons name={playlist.icon} size={36} color="#FFFFFF" />
               </LinearGradient>
               <View style={styles.categoryBody}>
                 <Text style={styles.categoryTitle} numberOfLines={2}>{playlist.title}</Text>
@@ -200,7 +200,7 @@ export default function MoodPlaylists() {
 
       {/* Mini player bar from the design; Play opens the featured playlist. */}
       <View style={styles.miniPlayer}>
-        <View style={styles.miniArt}><Text style={{ fontSize: 18 }}>{featured.icon}</Text></View>
+        <View style={styles.miniArt}><Ionicons name={featured.icon} size={20} color="#FFFFFF" /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.miniTitle} numberOfLines={1}>{featured.title}</Text>
           <Text style={styles.miniSub} numberOfLines={1}>{featured.description}</Text>

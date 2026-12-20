@@ -198,7 +198,7 @@ export default function AdminHome() {
     if (!selectedUser || selectedUser.type === type) return;
     const user = selectedUser;
     const warning = user.type === 'ADMIN'
-      ? `\n\n⚠️ ${user.name} will lose full admin access.`
+      ? `\n\n${user.name} will lose full admin access.`
       : '';
     Alert.alert(
       'Change user type?',
@@ -271,7 +271,7 @@ export default function AdminHome() {
       return;
     }
     const reviewerWarning = isReviewerAccount(user)
-      ? '\n\n⚠️ WARNING: This is the Play reviewer account (Test One). Deleting it will break Play review sign-in. Delete only if you are fully sure.'
+      ? '\n\nWARNING: This is the Play reviewer account (Test One). Deleting it will break Play review sign-in. Delete only if you are fully sure.'
       : '';
     Alert.alert(
       'Delete this user?',

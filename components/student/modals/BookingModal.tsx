@@ -304,12 +304,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <Text style={styles.statVal} numberOfLines={2}>{selectedExpert.course?.trim() || '—'}</Text>
                 </View>
               </View>
-              <Text style={styles.aboutTitle}>👤 About Me</Text>
+              <Text style={styles.aboutTitle}><Ionicons name="person-outline" size={16} color="#171233" /> About Me</Text>
               <Text style={styles.aboutText}>
                 {selectedExpert.bio?.trim() || 'No bio added yet. You can message them or book a session below.'}
               </Text>
               {!!selectedExpert.course?.trim() && (<>
-                <Text style={styles.aboutTitle}>◎ Specialties</Text>
+                <Text style={styles.aboutTitle}><Ionicons name="locate-outline" size={16} color="#171233" /> Specialties</Text>
                 <View style={styles.chipRow}>
                   <View style={[styles.chip, { backgroundColor: '#DCE8D8' }]}>
                     <Text style={styles.chipText}>{selectedExpert.course.trim()}</Text>
@@ -373,7 +373,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               ) : slotGroups.map((group) => (
                 <View key={group.label}>
                   <Text style={styles.slotGroupLab}>
-                    {group.label === 'Morning' ? '☀ ' : group.label === 'Afternoon' ? '◐ ' : '☾ '}{group.label.toUpperCase()}
+                    <Ionicons name={group.label === 'Morning' ? 'sunny-outline' : group.label === 'Afternoon' ? 'partly-sunny-outline' : 'moon-outline'} size={13} color="#5B4BC4" />{' '}{group.label.toUpperCase()}
                   </Text>
                   <View style={styles.optionsWrap}>
                     {group.slots.map((slot) => {
@@ -455,13 +455,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </View>
                 <View style={styles.summaryRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.summaryLab}>📅 DATE</Text>
+                    <Text style={styles.summaryLab}><Ionicons name="calendar-outline" size={13} color="#5B4BC4" /> DATE</Text>
                     <Text style={styles.summaryVal}>
                       {selectedDate ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : '—'}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.summaryLab}>🕐 TIME</Text>
+                    <Text style={styles.summaryLab}><Ionicons name="time-outline" size={13} color="#5B4BC4" /> TIME</Text>
                     <Text style={styles.summaryVal}>{selectedTime ? formatSlotTime(selectedTime) : '—'}{bookingMode ? ` • ${bookingMode === 'online' ? 'Online' : 'In person'}` : ''}</Text>
                   </View>
                 </View>

@@ -400,7 +400,7 @@ export default function RootLayout() {
   // Resilient Font Handling: Continue if fonts fail or take too long
   useEffect(() => {
     if (fontError) {
-      logger.warn('⚠️ Font loading failed, falling back to system fonts:', fontError);
+      logger.warn('Font loading failed, falling back to system fonts:', fontError);
     }
   }, [fontError]);
 
@@ -421,7 +421,7 @@ export default function RootLayout() {
     const checkSecurity = async () => {
       // In development mode, we skip strict security checks to allow testing
       if (__DEV__) {
-        logger.debug('🛠️ Development mode detected: Skipping hardware security checks');
+        logger.debug('Development mode detected: Skipping hardware security checks');
         setIsSecurityCheckPassed(true);
         return;
       }
@@ -444,7 +444,7 @@ export default function RootLayout() {
 
         // High risk: Emulators in production (optional blocking)
         if (isEmulator) {
-          logger.warn('⚠️ Emulator detected in non-dev build');
+          logger.warn('Emulator detected in non-dev build');
           // For now we allow emulators but could block them here if needed for strict production
           setIsSecurityCheckPassed(true);
         } else {

@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
@@ -241,7 +242,7 @@ export default function AdminLocation() {
       {/* Header */}
       <View style={{ backgroundColor: '#EFE9FB', borderWidth: 1, borderColor: '#D9CFF5', padding: 18, borderRadius: 26, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
         <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
-          📍 Student Locations
+          <Ionicons name="location-outline" size={20} color="#171233" /> Student Locations
         </Text>
         <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginTop: 4 }}>
           Live location sharing from students
@@ -341,7 +342,7 @@ export default function AdminLocation() {
                   accessibilityLabel={`Open ${location.student_name}'s location in maps`}
                 >
                   <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
-                    🗺️ Open Maps
+                    <Ionicons name="map-outline" size={15} color="#FFFFFF" /> Open Maps
                   </Text>
                 </TouchableOpacity>
 
@@ -371,7 +372,7 @@ export default function AdminLocation() {
                   accessibilityState={{ disabled: inactiveInFlightIds.has(location.id), busy: inactiveInFlightIds.has(location.id) }}
                 >
                   <Text style={{ color: '#9D174D', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
-                    {inactiveInFlightIds.has(location.id) ? 'Marking...' : '❌ Mark Inactive'}
+                    {inactiveInFlightIds.has(location.id) ? 'Marking...' : <><Ionicons name="close-circle-outline" size={15} color="#C2436B" /> Mark Inactive</>}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -380,7 +381,7 @@ export default function AdminLocation() {
         ) : (
           <View style={{ backgroundColor: '#F7F0FE', padding: 20, borderRadius: 24, alignItems: 'center' }}>
             <Text style={{ fontSize: 18, color: '#171233', fontWeight: '800', marginBottom: 8 }}>
-              📍 No Active Locations
+              <Ionicons name="location-outline" size={18} color="#171233" /> No Active Locations
             </Text>
             <Text style={{ fontSize: 14, color: '#4B4560', textAlign: 'center' }}>
               Student locations will appear here when they share their location from the student app.

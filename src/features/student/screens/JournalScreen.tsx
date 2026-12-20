@@ -370,10 +370,10 @@ export default function Journal() {
       'Background Options',
       'Choose a background option:',
       [
-        { text: 'Nature 🌿', onPress: () => setCustomBackground('nature') },
-        { text: 'Ocean 🌊', onPress: () => setCustomBackground('ocean') },
-        { text: 'Sunset 🌅', onPress: () => setCustomBackground('sunset') },
-        { text: 'Space 🌌', onPress: () => setCustomBackground('space') },
+        { text: 'Nature', onPress: () => setCustomBackground('nature') },
+        { text: 'Ocean', onPress: () => setCustomBackground('ocean') },
+        { text: 'Sunset', onPress: () => setCustomBackground('sunset') },
+        { text: 'Space', onPress: () => setCustomBackground('space') },
         { text: 'Default', onPress: () => setCustomBackground(null) },
         { text: 'Cancel', style: 'cancel' },
       ]
@@ -535,7 +535,7 @@ export default function Journal() {
                 borderLeftWidth: 5, borderLeftColor: ['#7FB069', '#E8A33D', '#2E6BD8', '#E9A5B4'][i % 4],
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
               <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }} numberOfLines={1}>
-                {entry.date === getLocalDateKey() ? '☀ ' : '🌙 '}{title}
+                <Ionicons name={entry.date === getLocalDateKey() ? 'sunny-outline' : 'moon-outline'} size={15} color="#5B4BC4" /> {title}
               </Text>
               <Text style={{ fontSize: 13, color: '#6E6A85', marginTop: 4 }}>
                 {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{entry.date === getLocalDateKey() ? ' • Today' : ''}
@@ -547,7 +547,7 @@ export default function Journal() {
         })}
         {filteredGratitude.length > 0 && (
           <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233', marginTop: 8, marginBottom: 12 }}>
-            💛 Saved Gratitude Entries
+            <Ionicons name="heart" size={17} color="#C99536" /> Saved Gratitude Entries
           </Text>
         )}
         {filteredGratitude.slice(0, visibleCount).map((entry) => (
@@ -556,7 +556,7 @@ export default function Journal() {
               style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
                 borderLeftWidth: 5, borderLeftColor: '#E8A33D',
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}>💛 Gratitude</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}><Ionicons name="heart" size={17} color="#C99536" /> Gratitude</Text>
               <Text style={{ fontSize: 13, color: '#6E6A85', marginTop: 4 }}>{entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
               {entry.items.map((item, i) => (
                 <Text key={i} style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 6 }}>• {item}</Text>
@@ -678,7 +678,7 @@ export default function Journal() {
           <TouchableOpacity onPress={() => openGratitudeModal()}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#DCE8D8', borderRadius: 26, paddingHorizontal: 16, minHeight: 46, justifyContent: 'center' }}
             accessibilityRole="button" accessibilityLabel="Feeling grateful, open gratitude">
-            <Text style={{ fontSize: 15 }}>😊</Text>
+            <Ionicons name="happy-outline" size={17} color="#5E9C76" />
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#4B4560' }}>Feeling Grateful</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => openGratitudeModal()}
@@ -701,7 +701,7 @@ export default function Journal() {
         {selectedDate !== getLocalDateKey() && (
           <TouchableOpacity onPress={openToday} style={{ minHeight: 48, justifyContent: 'center' }}
             accessibilityRole="button" accessibilityLabel="Write today's entry">
-            <Text style={{ color: '#5B4BC4', fontWeight: '700' }}>✏️ Write today's entry ({getLocalDateKey()})</Text>
+            <Text style={{ color: '#5B4BC4', fontWeight: '700' }}><Ionicons name="create-outline" size={15} color="#5B4BC4" /> Write today's entry ({getLocalDateKey()})</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -776,7 +776,7 @@ export default function Journal() {
                     borderColor: !isDarkMode ? '#FDEBD7' : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>☀️ Soft Lavender</Text>
+                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}><Ionicons name="sunny-outline" size={15} color="#C99536" /> Soft Lavender</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -798,7 +798,7 @@ export default function Journal() {
                     borderColor: isDarkMode ? '#5B4BC4' : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>💜 Deep Lavender</Text>
+                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}><Ionicons name="heart" size={15} color="#5B4BC4" /> Deep Lavender</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -821,7 +821,7 @@ export default function Journal() {
                 }}
               >
                 <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>
-                  📁 Choose Background ({backgroundImage || 'Default'})
+                  <Ionicons name="folder-outline" size={15} color="#171233" /> Choose Background ({backgroundImage || 'Default'})
                 </Text>
               </TouchableOpacity>
             </View>
@@ -915,7 +915,7 @@ export default function Journal() {
               accessibilityState={{ disabled: gratitudeInputs.every(i => !i.trim()) || gratitudeSaved }}
             >
               <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 18 }}>
-                {gratitudeSaved ? '✅ Saved!' : '💾 Save Entry'}
+                <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color="#FFFFFF" /> {gratitudeSaved ? 'Saved!' : 'Save Entry'}
               </Text>
             </TouchableOpacity>
 
@@ -954,7 +954,7 @@ export default function Journal() {
                     elevation: 2,
                   }}>
                     <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15, marginBottom: 6 }}>
-                      📅 {entry.date}
+                      <Ionicons name="calendar-outline" size={14} color="#4B4560" /> {entry.date}
                     </Text>
                     {entry.items.map((item, i) => (
                       <Text key={i} style={{ color: colors.text, fontSize: 14, marginBottom: 3, lineHeight: 20, opacity: 0.9 }}>

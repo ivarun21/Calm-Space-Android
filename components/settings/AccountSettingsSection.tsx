@@ -254,7 +254,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         // Schedule the replacement before cancelling the old reminder, so
         // a scheduling failure never leaves the user with no reminder.
         const id = await Notifications.scheduleNotificationAsync({
-          content: { title: '😊 Mood check-in', body: 'How are you feeling right now?', data: { type: 'mood_reminder' }, sound: true },
+          content: { title: 'Mood check-in', body: 'How are you feeling right now?', data: { type: 'mood_reminder' }, sound: true },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute: 0, channelId: 'reminders' },
         });
         const oldId = await AsyncStorage.getItem(reminderNotificationIdKey(userId));

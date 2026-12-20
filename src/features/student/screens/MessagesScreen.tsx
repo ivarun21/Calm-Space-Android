@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -441,9 +442,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
   const getSenderTypeIcon = (senderType: string) => {
     switch (normalizeSenderType(senderType)) {
-      case 'expert': return '🩺';
-      case 'peer': return '👥';
-      default: return '💬';
+      case 'expert': return 'medkit-outline' as const;
+      case 'peer': return 'people-outline' as const;
+      default: return 'chatbubbles-outline' as const;
     }
   };
 
@@ -531,14 +532,14 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         {isSelectMode && (
           <View style={styles.selectionCheckbox}>
             <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
-              {isSelected && <Text style={styles.checkmark}>✓</Text>}
+              {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
             </View>
           </View>
         )}
 
         {isChatDeleteMode && (
           <View style={styles.deleteIndicator}>
-            <Text style={styles.deleteIcon}>🗑️</Text>
+            <Ionicons name="trash-outline" size={18} color="#C2436B" />
           </View>
         )}
 
@@ -546,7 +547,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           <View style={styles.profileContainer}>
             <ChatAvatar name={aliases[item.sender_id] || item.sender_name} pictureIndex={item.profilePic} size={50} />
             <View style={styles.senderTypeIndicator}>
-              <Text style={styles.senderTypeIcon}>{getSenderTypeIcon(item.sender_type)}</Text>
+              <Ionicons name={getSenderTypeIcon(item.sender_type)} size={13} color="#5B4BC4" />
             </View>
           </View>
 
@@ -597,7 +598,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       {/* Search Box */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBox}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <Ionicons name="search-outline" size={18} color="#8B7AC8" />
           <TextInput
             style={styles.searchInput}
             placeholder="Search people or conversations..."
@@ -616,7 +617,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               accessibilityRole="button"
               accessibilityLabel="Clear search"
             >
-              <Text style={styles.clearButtonText}>✕</Text>
+              <Ionicons name="close" size={16} color="#4B4560" />
             </TouchableOpacity>
           )}
         </View>
@@ -678,7 +679,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         {isChatDeleteMode && filteredMessages.length > 0 && (
           <View style={[styles.footer, { backgroundColor: '#FDEBD7' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
-              💡 Tap on any message to delete all conversations with that contact
+              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Tap on any message to delete all conversations with that contact
             </Text>
           </View>
         )}
@@ -695,7 +696,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
             <View style={styles.emptyContainer}>
               {loadError && searchText.length === 0 ? (
                 <>
-                  <Text style={styles.emptyIcon}>📡</Text>
+                  <Ionicons name="wifi-outline" size={44} color="#8B7AC8" />
                   <Text style={styles.emptyTitle}>Could Not Load Conversations</Text>
                   <Text style={styles.emptyText}>
                     Check your connection and try again.
@@ -711,7 +712,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                 </>
               ) : searchText.length > 0 ? (
                 <>
-                  <Text style={styles.emptyIcon}>🔍</Text>
+                  <Ionicons name="search-outline" size={44} color="#8B7AC8" />
                   <Text style={styles.emptyTitle}>No Conversations Found</Text>
                   <Text style={styles.emptyText}>
                     No older conversations for "{searchText}". People matching your search appear above.
@@ -719,7 +720,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                 </>
               ) : (
                 <>
-                  <Text style={styles.emptyIcon}>📨</Text>
+                  <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
                   <Text style={styles.emptyTitle}>No Conversations Yet</Text>
                   <Text style={styles.emptyText}>
                     You haven't started any conversations yet.

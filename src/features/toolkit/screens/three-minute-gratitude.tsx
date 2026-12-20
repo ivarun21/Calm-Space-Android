@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -431,7 +432,7 @@ export default function ThreeMinuteGratitude() {
             accessibilityState={{ disabled: !canSave, busy: isSaving }}
           >
             <Text style={[styles.saveButtonText, !canSave && styles.disabledButtonText]}>
-              {gratitudeSaved ? '✅ Saved!' : isSaving ? 'Saving...' : 'Save Entry'}
+              <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color="#FFFFFF" /> {gratitudeSaved ? 'Saved!' : isSaving ? 'Saving...' : 'Save Entry'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -439,7 +440,7 @@ export default function ThreeMinuteGratitude() {
         {/* Previous Entries */}
         {gratitudeEntries.length > 0 && (
           <View style={styles.historyCard}>
-            <Text style={styles.historyTitle}>📖 Your Gratitude Journey</Text>
+            <Text style={styles.historyTitle}><Ionicons name="book-outline" size={18} color="#171233" /> Your Gratitude Journey</Text>
             {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry, index) => (
               <View key={entry.id} style={styles.historyEntry}>
                 <Text style={styles.historyDate}>
@@ -463,7 +464,7 @@ export default function ThreeMinuteGratitude() {
 
         {/* Tips */}
         <View style={styles.tipsCard}>
-          <Text style={styles.tipsTitle}>💡 Gratitude Tips</Text>
+          <Text style={styles.tipsTitle}><Ionicons name="bulb-outline" size={17} color="#C99536" /> Gratitude Tips</Text>
           <Text style={styles.tipText}>• Be specific about what you're grateful for</Text>
           <Text style={styles.tipText}>• Focus on people, experiences, or small moments</Text>
           <Text style={styles.tipText}>• Try to feel the emotion, not just list items</Text>

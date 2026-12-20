@@ -110,7 +110,7 @@ export default function Help() {
         Alert.alert('Error', helpSendErrorMessage(error));
       } else {
         logger.debug('Help message sent successfully');
-        Alert.alert('✅ Success', 'Your help request has been sent successfully!\n\nOur support team will review it shortly.');
+        Alert.alert('Success', 'Your help request has been sent successfully!\n\nOur support team will review it shortly.');
         setMessage('');
       }
     };

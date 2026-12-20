@@ -849,7 +849,7 @@ export default function ExpertSchedulePage() {
                           styles.slotStatusText,
                           { color: slot.is_available ? '#7FB894' : '#7A68C8' }
                         ]}>
-                          {slot.is_available ? '✓ Available' : '✗ Booked'}
+                          <Ionicons name={slot.is_available ? 'checkmark' : 'close'} size={13} color={slot.is_available ? '#5E9C76' : '#C2436B'} /> {slot.is_available ? 'Available' : 'Booked'}
                         </Text>
                       </View>
                     </View>

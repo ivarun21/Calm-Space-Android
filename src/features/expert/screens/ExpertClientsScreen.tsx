@@ -291,7 +291,7 @@ export default function ExpertClientPage() {
 
               void requestEventPush('booking', session.id);
               Alert.alert(
-                slotConfirmed ? '✅ Success' : 'Approved with a warning',
+                slotConfirmed ? 'Success' : 'Approved with a warning',
                 slotConfirmed
                   ? 'Session approved and booked successfully!'
                   : 'Session approved, but the schedule slot could not be confirmed. Please check your schedule.',
@@ -510,11 +510,11 @@ export default function ExpertClientPage() {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'pending': return '⏳';
-      case 'approved': return '✅';
-      case 'rejected': return '❌';
-      case 'complete': return '✔️';
-      default: return '📋';
+      case 'pending': return 'hourglass-outline' as const;
+      case 'approved': return 'checkmark-circle-outline' as const;
+      case 'rejected': return 'close-circle-outline' as const;
+      case 'complete': return 'checkmark-done-outline' as const;
+      default: return 'clipboard-outline' as const;
     }
   };
 
@@ -550,7 +550,7 @@ export default function ExpertClientPage() {
       {/* Status Badge and Chat Button */}
       <View style={styles.sessionHeader}>
         <View style={[styles.sessionStatusBadge, { backgroundColor: getStatusColor(session.status) + '20' }]}>
-          <Text style={styles.sessionStatusIcon}>{getStatusIcon(session.status)}</Text>
+          <Ionicons name={getStatusIcon(session.status)} size={15} color={getStatusColor(session.status)} />
           <Text style={[styles.sessionStatusText, { color: getStatusColor(session.status) }]}>
             {session.status.charAt(0).toUpperCase() + session.status.slice(1)}
           </Text>
@@ -606,14 +606,14 @@ export default function ExpertClientPage() {
         <Text style={styles.sectionLabel}>Session Details</Text>
         <View style={styles.sessionDetails}>
           <View style={styles.detailRow}>
-            <Text style={styles.detailIcon}>📅</Text>
+            <Ionicons name="calendar-outline" size={18} color="#5B4BC4" />
             <View style={styles.detailContent}>
               <Text style={styles.detailLabel}>Date</Text>
               <Text style={styles.detailValue}>{formatDate(session.session_date)}</Text>
             </View>
           </View>
           <View style={styles.detailRow}>
-            <Text style={styles.detailIcon}>⏰</Text>
+            <Ionicons name="time-outline" size={18} color="#5B4BC4" />
             <View style={styles.detailContent}>
               <Text style={styles.detailLabel}>Time</Text>
               <Text style={styles.detailValue}>{session.session_time || 'Not specified'}</Text>
@@ -621,7 +621,7 @@ export default function ExpertClientPage() {
           </View>
           {!!session.booking_mode && (
             <View style={styles.detailRow}>
-              <Text style={styles.detailIcon}>{session.booking_mode === 'online' ? '🌐' : '🏢'}</Text>
+              <Ionicons name={session.booking_mode === 'online' ? 'globe-outline' : 'business-outline'} size={18} color="#5B4BC4" />
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Mode</Text>
                 <Text style={styles.detailValue}>
@@ -632,7 +632,7 @@ export default function ExpertClientPage() {
           )}
           {!!session.notes && (
             <View style={styles.detailRow}>
-              <Text style={styles.detailIcon}>📝</Text>
+              <Ionicons name="document-text-outline" size={18} color="#5B4BC4" />
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Notes</Text>
                 <Text style={styles.detailValue}>{session.notes}</Text>

@@ -49,13 +49,13 @@ describe('journal background + gratitude history', () => {
   it('theme buttons share the row evenly inside a capped scroll popup', () => {
     expect(src).toContain("flexDirection: 'row', gap: 10");
     expect(src).toContain("maxHeight: '88%'");
-    expect(src).toContain('💜 Deep Lavender');
+    expect(src).toContain('Deep Lavender');
     // Both theme buttons flex inside the box instead of overflowing it.
     expect(src.match(/flex: 1,\s*\n\s*minWidth: 0,\s*\n\s*minHeight: 52/g)?.length).toBe(2);
   });
 
   it('saved gratitude entries show on the journal screen and in the modal', () => {
-    expect(src).toContain('💛 Saved Gratitude Entries');
+    expect(src).toContain('Saved Gratitude Entries');
     expect(src).toContain('Saved Entries');
     expect(src).not.toContain('gratitudeEntries.slice(0, 7)');
     // Saving no longer auto-closes the modal before history is seen.

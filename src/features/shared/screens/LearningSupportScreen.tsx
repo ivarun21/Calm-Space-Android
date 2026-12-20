@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -223,7 +224,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     <View style={styles.resourceCard}>
       <View style={styles.resourceHeader}>
         <View style={styles.resourceIcon}>
-          <Text style={styles.resourceIconText}>📄</Text>
+          <Ionicons name="document-text-outline" size={24} color="#5B4BC4" />
         </View>
         <View style={styles.resourceInfo}>
           <Text style={styles.resourceTitle} numberOfLines={2}>{item.resource_title}</Text>
@@ -234,7 +235,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
       </View>
 
       <View style={styles.resourceMeta}>
-        <Text style={styles.resourceMetaText} numberOfLines={1}>📁 {item.category}</Text>
+        <Text style={styles.resourceMetaText} numberOfLines={1}><Ionicons name="folder-outline" size={13} color="#4B4560" /> {item.category}</Text>
       </View>
 
       <View style={styles.resourceActions}>
@@ -245,7 +246,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           accessibilityRole="button"
           accessibilityLabel={`Preview ${item.resource_title}`}
         >
-          <Text style={styles.previewButtonText} numberOfLines={1}>👁️ Preview</Text>
+          <Text style={styles.previewButtonText} numberOfLines={1}><Ionicons name="eye-outline" size={15} color="#5B4BC4" /> Preview</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -257,7 +258,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           accessibilityLabel={`Download ${item.resource_title}`}
           accessibilityState={{ disabled: downloadingId !== null, busy: downloadingId === item.id }}
         >
-          <Text style={styles.downloadButtonText} numberOfLines={1}>{downloadingId === item.id ? '⬇️ Opening...' : '⬇️ Download'}</Text>
+          <Text style={styles.downloadButtonText} numberOfLines={1}><Ionicons name="download-outline" size={15} color="#FFFFFF" /> {downloadingId === item.id ? 'Opening...' : 'Download'}</Text>
         </TouchableOpacity>
 
         {canDelete && (
@@ -270,7 +271,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
             accessibilityLabel={`Delete ${item.resource_title}`}
             accessibilityState={{ disabled: deletingId !== null, busy: deletingId === item.id }}
           >
-            <Text style={styles.downloadButtonText} numberOfLines={1}>{deletingId === item.id ? 'Deleting...' : '🗑️ Delete'}</Text>
+            <Text style={styles.downloadButtonText} numberOfLines={1}><Ionicons name="trash-outline" size={15} color="#C2436B" /> {deletingId === item.id ? 'Deleting...' : 'Delete'}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -305,11 +306,11 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         {isLoading || !session?.user.id ? (
   <View style={styles.loadingContainer}>
     <ActivityIndicator size="large" color="#8B7AC8" />
-    <Text style={styles.loadingText}>📚 Loading resources...</Text>
+    <Text style={styles.loadingText}><Ionicons name="library-outline" size={16} color="#4B4560" /> Loading resources...</Text>
   </View>
 ) : isError ? (
   <View style={styles.emptyContainer}>
-    <Text style={styles.emptyIcon}>⚠️</Text>
+    <Ionicons name="warning-outline" size={44} color="#C2436B" />
     <Text style={styles.emptyTitle}>Could Not Load Resources</Text>
     <Text style={styles.emptyText}>
       Something went wrong while loading learning resources.
@@ -325,7 +326,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   </View>
 ) : visibleResources.length === 0 ? (
   <View style={styles.emptyContainer}>
-    <Text style={styles.emptyIcon}>📭</Text>
+    <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
     <Text style={styles.emptyTitle}>No Resources Found</Text>
     <Text style={styles.emptyText}>
       No learning resources have been uploaded yet.
@@ -369,7 +370,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                 accessibilityRole="button"
                 accessibilityLabel="Close preview"
               >
-                <Text style={styles.modalCloseText}>✕</Text>
+                <Ionicons name="close" size={20} color="#171233" />
               </TouchableOpacity>
             </View>
 
@@ -384,7 +385,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                 {selectedResource.file_type?.startsWith('image/') && (
                   <View style={styles.previewContainer}>
                     {previewImageError ? (
-                      <Text style={styles.previewFallbackText}>🖼️ Preview image could not be loaded.</Text>
+                      <Text style={styles.previewFallbackText}><Ionicons name="image-outline" size={16} color="#4B4560" /> Preview image could not be loaded.</Text>
                     ) : (
                       <>
                         <Image
@@ -406,10 +407,10 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 
                 <View style={styles.modalResourceDetails}>
                   <Text style={styles.modalDetailText}>
-                    📁 Category: {selectedResource.category}
+                    <Ionicons name="folder-outline" size={15} color="#171233" /> Category: {selectedResource.category}
                   </Text>
                   <Text style={styles.modalDetailText}>
-                    📄 Type: {selectedResource.file_type}
+                    <Ionicons name="document-text-outline" size={15} color="#171233" /> Type: {selectedResource.file_type}
                   </Text>
                 </View>
 
@@ -427,7 +428,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                       accessibilityRole="button"
                       accessibilityLabel={`Download ${selectedResource.resource_title}`}
                     >
-                      <Text style={styles.modalDownloadButtonText} numberOfLines={1}>⬇️ Download to Device</Text>
+                      <Text style={styles.modalDownloadButtonText} numberOfLines={1}><Ionicons name="download-outline" size={16} color="#FFFFFF" /> Download to Device</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -443,7 +444,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle} numberOfLines={1}>Upload Resource</Text>
               <TouchableOpacity onPress={() => setUploadOpen(false)} style={styles.modalCloseButton} accessibilityRole="button" accessibilityLabel="Close upload">
-                <Text style={styles.modalCloseText}>✕</Text>
+                <Ionicons name="close" size={20} color="#171233" />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled">

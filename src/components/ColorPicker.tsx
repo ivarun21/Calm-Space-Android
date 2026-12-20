@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, FC } from "react";
 import { Modal, View, Text, TouchableOpacity, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import Slider from "@react-native-community/slider";
@@ -51,7 +52,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
             >
                 <View style={styles.modalContainer}>
                   <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                    <Text style={styles.title} numberOfLines={2}>🎨 Custom Color Picker</Text>
+                    <Text style={styles.title} numberOfLines={2}><Ionicons name="color-palette-outline" size={18} color="#171233" /> Custom Color Picker</Text>
 
                     {/* Color Preview */}
                     <View style={styles.previewContainer}>

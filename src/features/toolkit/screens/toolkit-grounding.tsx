@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -181,7 +182,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#EFE9FB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShow54321(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>🔢 5-4-3-2-1 Technique</Text>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit><Ionicons name="list-outline" size={22} color="#171233" /> 5-4-3-2-1 Technique</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Use your 5 senses to ground yourself in the present moment</Text>
           </TouchableOpacity>
 
@@ -304,7 +305,7 @@ export default function ToolkitGrounding() {
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
             <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
-                🌍 Describe Your World
+                <Ionicons name="globe-outline" size={20} color="#171233" /> Describe Your World
               </Text>
 
               <ScrollView ref={describeWorldScroll.scrollRef} onScroll={describeWorldScroll.onScroll} scrollEventThrottle={16} style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
@@ -405,7 +406,7 @@ export default function ToolkitGrounding() {
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
-              💪 Progressive Muscle Relaxation
+              <Ionicons name="fitness-outline" size={20} color="#171233" /> Progressive Muscle Relaxation
             </Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 

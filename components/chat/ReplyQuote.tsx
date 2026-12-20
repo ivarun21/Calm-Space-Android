@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useRef } from 'react';
 import {
   Animated,
@@ -68,7 +69,7 @@ export function ReplyBar({
         style={styles.barClose}
         activeOpacity={0.6}
       >
-        <Text style={styles.barCloseText}>✕</Text>
+        <Ionicons name="close" size={16} color="#4B4560" />
       </TouchableOpacity>
     </View>
   );

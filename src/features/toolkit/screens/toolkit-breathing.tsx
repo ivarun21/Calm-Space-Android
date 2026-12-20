@@ -617,7 +617,7 @@ export default function ToolkitBreathing() {
               <View style={styles.starContainer}>
                 {/* Static star background */}
                 <View style={styles.starWrapper}>
-                  <Text style={styles.staticStar}>⭐</Text>
+                  <Ionicons name="star" size={22} color="#C99536" />
 
                   {/* Animated ball moving around star peaks */}
                   <Animated.View style={[

@@ -17,7 +17,12 @@ export const ENCRYPTED_PREFIX = 'csenc1.';
 /** Placeholder shown when ciphertext cannot be opened on this device.
  *  It is display-only: never save, merge or push it back over the
  *  real ciphertext. */
-export const LOCKED_TEXT = '🔒 Private';
+export const LOCKED_TEXT = 'Private';
+// Purane cached entries mein yahi placeholder emoji ke saath tha;
+// use bhi locked hi maano, warna woh asli text bankar sync ho jayega.
+export const LOCKED_TEXT_LEGACY = '🔒 Private';
+export const isLockedText = (value: string) =>
+  value.trim() === LOCKED_TEXT || value.trim() === LOCKED_TEXT_LEGACY;
 
 export interface KeyPair {
   publicKey: Uint8Array;

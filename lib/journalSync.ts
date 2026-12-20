@@ -8,7 +8,7 @@ import {
   decryptForSelfUser,
   encryptForSelfUser,
   isEncrypted,
-  LOCKED_TEXT,
+  isLockedText,
 } from '@/lib/privateData';
 import { logger } from '@/lib/logger';
 import {
@@ -23,9 +23,9 @@ import {
 // overwrite the real ciphertext on the server with the placeholder
 // and destroy the entry for good.
 const isLockedJournal = (entry: JournalEntry): boolean =>
-  entry.text.trim() === LOCKED_TEXT;
+  isLockedText(entry.text);
 const hasLockedItem = (entry: GratitudeEntry): boolean =>
-  entry.items.some((item) => item.trim() === LOCKED_TEXT);
+  entry.items.some((item) => isLockedText(item));
 
 export interface JournalRow {
   user_id: string;
@@ -120,7 +120,7 @@ export function mergeGratitudeEntries(
     entries
       .map((entry) => ({
         ...entry,
-        items: entry.items.filter((item) => item.trim() !== LOCKED_TEXT),
+        items: entry.items.filter((item) => !isLockedText(item)),
       }))
       .filter((entry) => entry.items.some((item) => item.trim()));
   return mergeGratitudeEntriesRaw(stripLocked(a), stripLocked(b));
@@ -233,7 +233,7 @@ export async function syncJournalDay(
 ): Promise<void> {
   // Saving the locked placeholder would overwrite the real
   // ciphertext; leave the server row exactly as it is.
-  if (text.trim() === LOCKED_TEXT) return;
+  if (isLockedText(text)) return;
   try {
     if (!text.trim()) {
       await client.from('journal_entries').delete()

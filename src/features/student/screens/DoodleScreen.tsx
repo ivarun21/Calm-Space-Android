@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -269,7 +270,7 @@ export default function EnhancedDoodle() {
         <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
         <View style={{ backgroundColor: Colors.cardLavender, borderRadius: 24, borderWidth: 1, borderColor: '#E2D5F0', padding: 24, alignItems: 'center', maxWidth: 420 }}>
         <Text style={{ fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center', color: '#171233' }}>
-          🎨 Doodle Feature
+          <Ionicons name="color-palette-outline" size={22} color="#171233" /> Doodle Feature
         </Text>
         <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#4B4560' }}>
           The doodle feature requires a development build to work properly. It's not available in Expo Go.
@@ -523,7 +524,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Text style={{ fontSize: 20 }}>🗑️</Text><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' }}>Clear</Text>
+          <Ionicons name="trash-outline" size={20} color="#C2436B" /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' }}>Clear</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -542,7 +543,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Text style={{ fontSize: 20 }}>📤</Text><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' }}>Share</Text>
+          <Ionicons name="share-outline" size={20} color="#5B4BC4" /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' }}>Share</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleUndo}
@@ -602,7 +603,7 @@ export default function EnhancedDoodle() {
               textAlign: 'center',
               marginBottom: 20,
             }}>
-              🎨 Custom Color Picker
+              <Ionicons name="color-palette-outline" size={20} color="#171233" /> Custom Color Picker
             </Text>
 
             {/* Color Preview */}

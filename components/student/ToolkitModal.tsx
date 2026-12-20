@@ -24,7 +24,7 @@ export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalPro
   // Absolute URLs remain valid after reorganizing Expo Router route groups.
   const toolkitItems = [
     { name: 'Grounding', icon: 'grounding' as AppIconName, route: '/student/toolkit-grounding' },
-    { name: 'Breathing', icon: 'breathing' as AppIconName, route: '/student/toolkit-breathing' },
+    // Breathing yahan nahi: Home screen par uska button pehle se hai.
     { name: 'Mandala', icon: 'mandala' as AppIconName, route: '/student/mandala-editor' },
     { name: 'Movement', icon: 'movement' as AppIconName, route: '/student/toolkit-movement' },
     { name: 'Focus', icon: 'focus' as AppIconName, route: '/student/toolkit-focus' },

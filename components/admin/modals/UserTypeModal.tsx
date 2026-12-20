@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { AdminUser } from '@/types/Admin';
+import { Ionicons } from '@expo/vector-icons';
 
 interface UserTypeModalProps {
   visible: boolean;
@@ -32,7 +33,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
       <View style={styles.overlay}>
         <View style={styles.container}>
           <ScrollView showsVerticalScrollIndicator={false}>
-          <Text style={styles.title} numberOfLines={2}>🔄 Change User Type</Text>
+          <Text style={styles.title} numberOfLines={2}><Ionicons name="swap-horizontal-outline" size={20} color="#171233" /> Change User Type</Text>
 
           <Text style={styles.subtitle}>
             Change type for: <Text style={styles.highlight}>{user.name}</Text>
@@ -56,12 +57,12 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
               >
                 <View style={styles.optionRow}>
                   <Text style={styles.optionEmoji}>
-                    {type === 'STUDENT' ? '🎓' : type === 'PEER' ? '👥' : type === 'EXPERT' ? '🩺' : '👑'}
+                    <Ionicons name={type === 'STUDENT' ? 'school-outline' : type === 'PEER' ? 'people-outline' : type === 'EXPERT' ? 'medkit-outline' : 'shield-outline'} size={22} color="#5B4BC4" />
                   </Text>
                   <Text style={styles.optionText}>{type}</Text>
                 </View>
                 {user.type === type && (
-                  <Text style={styles.currentLabel}>✓ Current</Text>
+                  <Text style={styles.currentLabel}><Ionicons name="checkmark" size={14} color="#5E9C76" /> Current</Text>
                 )}
               </TouchableOpacity>
             ))}
