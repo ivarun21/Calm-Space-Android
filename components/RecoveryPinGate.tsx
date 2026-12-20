@@ -13,6 +13,7 @@ import {
   ensureAccountRecoveryWrap, hasRecoveryPin, isValidRecoveryPin,
   restoreKeyPairWithDetails, restoreKeyPairWithPin, setRecoveryPin,
 } from '@/lib/recoveryPin';
+import PinBoxes from '@/components/PinBoxes';
 import {
   maskEmail, sendResetOtp, validateForgotPasswordDetails, verifyResetDetails,
   verifyResetOtp,
@@ -184,16 +185,6 @@ export default function RecoveryPinGate({ userId, email }: {
     </>
   );
 
-  const pinBoxes = (value: string) => (
-    <View style={styles.boxes}>
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <View key={i} style={[styles.box, value.length === i && styles.boxActive]}>
-          <Text style={styles.boxText}>{value[i] ? '●' : ''}</Text>
-        </View>
-      ))}
-    </View>
-  );
-
   const button = (label: string, onPress: () => void) => (
     <TouchableOpacity
       style={[styles.button, busy && { opacity: 0.6 }]}
@@ -253,11 +244,8 @@ export default function RecoveryPinGate({ userId, email }: {
                   password, this PIN brings your private data back.
                   Keep it safe and do not share it.
                 </Text>
-                {pinBoxes(pin)}
-                {field('Recovery PIN', pin, (v) => setPin(v.replace(/\D/g, '').slice(0, 6)),
-                  '6-digit PIN', { keyboardType: 'number-pad', maxLength: 6, secureTextEntry: true })}
-                {field('Confirm PIN', confirmPin, (v) => setConfirmPin(v.replace(/\D/g, '').slice(0, 6)),
-                  'Enter the same PIN again', { keyboardType: 'number-pad', maxLength: 6, secureTextEntry: true })}
+                <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus />
+                <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Save PIN and Continue', submitSet)}
               </>
@@ -271,9 +259,7 @@ export default function RecoveryPinGate({ userId, email }: {
                   recovery PIN you set earlier to open your older private
                   journal entries, gratitude notes and messages again.
                 </Text>
-                {pinBoxes(pin)}
-                {field('Recovery PIN', pin, (v) => setPin(v.replace(/\D/g, '').slice(0, 6)),
-                  '6-digit PIN', { keyboardType: 'number-pad', maxLength: 6, secureTextEntry: true })}
+                <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Restore My Data', submitRestore)}
                 {link('Forgot PIN?', startForgotPin)}

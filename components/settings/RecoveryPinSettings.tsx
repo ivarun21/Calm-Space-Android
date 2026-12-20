@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
+import PinBoxes from '@/components/PinBoxes';
 import { supabase } from '@/lib/supabase';
 import {
   hasRecoveryPin,
@@ -58,36 +59,8 @@ export function RecoveryPinSettings({ userId }: { userId: string | null }) {
           ? 'A recovery PIN is set. You can change it below.'
           : 'Set a 6-digit PIN so a forgotten password does not lock your older encrypted journal entries and private messages. Forgot the PIN too? Sign out, use Forgot Password, then Forgot PIN with an email code and your details. Your private data comes back and nothing is deleted.'}
       </Text>
-      <TextInput
-        style={{
-          borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28,
-          paddingHorizontal: 16, minHeight: 56, color: '#171233',
-          backgroundColor: '#F7F0FE', marginBottom: 10,
-        }}
-        placeholder="6-digit PIN"
-        placeholderTextColor="#8A84A3"
-        value={pin}
-        onChangeText={setPin}
-        keyboardType="number-pad"
-        secureTextEntry
-        maxLength={6}
-        accessibilityLabel="Recovery PIN"
-      />
-      <TextInput
-        style={{
-          borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28,
-          paddingHorizontal: 16, minHeight: 56, color: '#171233',
-          backgroundColor: '#F7F0FE', marginBottom: 10,
-        }}
-        placeholder="Confirm PIN"
-        placeholderTextColor="#8A84A3"
-        value={confirmPin}
-        onChangeText={setConfirmPin}
-        keyboardType="number-pad"
-        secureTextEntry
-        maxLength={6}
-        accessibilityLabel="Confirm Recovery PIN"
-      />
+      <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} />
+      <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} />
       <TouchableOpacity
         onPress={() => { void save(); }}
         disabled={busy}

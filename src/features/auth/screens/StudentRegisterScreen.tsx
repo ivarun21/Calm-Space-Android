@@ -17,6 +17,7 @@ import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
 import { unlockPrivateData } from '@/lib/privateData';
 import { isValidRecoveryPin, setRecoveryPin } from '@/lib/recoveryPin';
+import PinBoxes from '@/components/PinBoxes';
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
@@ -395,10 +396,8 @@ export default function StudentRegister() {
             <Text style={styles.label}>Confirm Password</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#8A84A3" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
 
-            <Text style={styles.label}>Recovery PIN</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={recoveryPin} onChangeText={(v) => setRecoveryPinValue(v.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit PIN" placeholderTextColor="#8A84A3" keyboardType="number-pad" secureTextEntry maxLength={6} accessibilityLabel="Recovery PIN" />
-            <Text style={styles.label}>Confirm Recovery PIN</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmRecoveryPin} onChangeText={(v) => setConfirmRecoveryPin(v.replace(/\D/g, '').slice(0, 6))} placeholder="Enter the same PIN again" placeholderTextColor="#8A84A3" keyboardType="number-pad" secureTextEntry maxLength={6} accessibilityLabel="Confirm Recovery PIN" />
+            <PinBoxes label="Recovery PIN" value={recoveryPin} onChange={setRecoveryPinValue} />
+            <PinBoxes label="Confirm Recovery PIN" value={confirmRecoveryPin} onChange={setConfirmRecoveryPin} />
             <Text style={styles.noticeText}>Keep this PIN safe. If you forget your password, this PIN brings your private journal entries and messages back.</Text>
 
             <View style={styles.consentRow}>

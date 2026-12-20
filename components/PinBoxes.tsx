@@ -1,0 +1,56 @@
+import { useRef } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+// Har digit ka alag box, OTP jaisa. Tap karne par keyboard khulta hai,
+// digit bharta jata hai, box mein band gola dikhta hai.
+export default function PinBoxes({ value, onChange, label, autoFocus }: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  autoFocus?: boolean;
+}) {
+  const inputRef = useRef<TextInput>(null);
+  return (
+    <View style={styles.wrap}>
+      <Text style={styles.label}>{label}</Text>
+      <Pressable
+        style={styles.boxes}
+        onPress={() => inputRef.current?.focus()}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <View key={i} style={[styles.box, value.length === i && styles.boxActive]}>
+            <Text style={styles.boxText}>{value[i] ? '●' : ''}</Text>
+          </View>
+        ))}
+      </Pressable>
+      <TextInput
+        ref={inputRef}
+        style={styles.hidden}
+        value={value}
+        onChangeText={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))}
+        keyboardType="number-pad"
+        secureTextEntry
+        maxLength={6}
+        autoFocus={autoFocus}
+        accessibilityLabel={label}
+        caretHidden
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { marginBottom: 18 },
+  label: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
+  boxes: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  box: {
+    width: 46, height: 58, borderRadius: 16, backgroundColor: '#F7F0FE',
+    borderWidth: 1, borderColor: '#E7E0F5', alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxActive: { borderColor: '#5B4BC4', borderWidth: 2 },
+  boxText: { fontSize: 20, color: '#171233' },
+  hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
+});

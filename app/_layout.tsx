@@ -453,7 +453,6 @@ export default function RootLayout() {
           style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}
         >
           <SplashLogo size={180} />
-          <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Loading Calm Space" style={{ marginTop: 24 }} />
         </LinearGradient>
       </SafeAreaProvider>
     );

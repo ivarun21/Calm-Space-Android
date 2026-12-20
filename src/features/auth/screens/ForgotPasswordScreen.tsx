@@ -16,6 +16,7 @@ import {
   verifyResetDetails,
   verifyResetOtp,
 } from '@/lib/forgotPassword';
+import PinBoxes from '@/components/PinBoxes';
 import { hasRecoveryPin, isValidRecoveryPin, restoreKeyPairWithPin } from '@/lib/recoveryPin';
 
 type Step = 'email' | 'otp' | 'details' | 'password' | 'pin' | 'done';
@@ -276,9 +277,7 @@ export default function ForgotPasswordScreen() {
                 to open your older locked journal entries and private
                 messages again.
               </Text>
-              {field('Recovery PIN', pin, setPin, '6-digit PIN', {
-                keyboardType: 'number-pad', maxLength: 6, secureTextEntry: true,
-              })}
+              <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus />
               {button('Restore My Data', submitPin)}
               <TouchableOpacity
                 style={styles.backWrap}
