@@ -1,9 +1,15 @@
 // Play Store update check (Varun, 17 Dec 2026): app khulte hi
 // Supabase ki app_version setting se pata chalta hai ki naya version
-// aaya hai ya nahi. Naya ho to banner, aur version bahut purana ho
-// (min_supported se neeche, matlab 2-3 update peeche) to force
-// update screen. Table na ho, network fail ho ya setting galat ho
-// to app hamesha normal chalega — galti se koi block nahi hoga.
+// aaya hai ya nahi. Naya ho to banner, aur version minimum se
+// neeche ho to Update Now wali force screen, app aage nahi badhega.
+// Agla Play version (code 21) security update hai: latest aur
+// minimum dono 21 rakhne par purana app rukega, uske baad sirf
+// latest badhane se normal banner aayega, aur app zyada purana ho
+// jaye to minimum phir badha kar Update Now wapas aa jayega.
+// Setting ek baar mil jaye to phone mein save rehti hai, taaki
+// network na ho tab bhi purana app aage na badhe. Setting kabhi
+// mili hi na ho ya galat ho to app normal chalega, galti se koi
+// block nahi hoga.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
@@ -18,8 +24,8 @@ export const PLAY_STORE_WEB_URL =
 
 // Abhi ka release. Constants se asal version na mile to yehi maana
 // jata hai taaki purani setting se koi galti se block na ho.
-export const CURRENT_VERSION_FALLBACK_CODE = 20;
-export const CURRENT_VERSION_FALLBACK_NAME = '2.0.0';
+export const CURRENT_VERSION_FALLBACK_CODE = 21;
+export const CURRENT_VERSION_FALLBACK_NAME = '2.0.1';
 
 export interface AppVersionConfig {
   latestVersionCode: number;
@@ -84,9 +90,41 @@ export function currentAppVersion(): { code: number; name: string } {
 
 const FETCH_TIMEOUT_MS = 4000;
 
+// Aakhri sahi setting phone mein save rehti hai. Ek baar purane app
+// ko pata chal jaye ki update compulsory hai, to network band karke
+// ya der lagne par bhi woh aage nahi badhega. Nayi setting milte hi
+// save wali badal jati hai.
+const CONFIG_CACHE_KEY = 'calm-space:app-version-config';
+
+export async function readCachedAppVersionConfig(): Promise<AppVersionConfig | null> {
+  try {
+    const raw = await AsyncStorage.getItem(CONFIG_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return parseAppVersionConfig({
+      latest_version_code: parsed.latestVersionCode,
+      min_supported_version_code: parsed.minSupportedVersionCode,
+      update_message: parsed.updateMessage,
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function cacheAppVersionConfig(
+  config: AppVersionConfig,
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(config));
+  } catch {
+    // Save na ho to agli baar setting phir network se aayegi, bas.
+  }
+}
+
 /**
- * Remote setting padho. Table na ho (migration baaki), network fail
- * ho ya der lage to null — app bina ruke normal chalega.
+ * Remote setting padho aur save karo. Network fail ho ya der lage
+ * to save wali aakhri setting chalegi; woh bhi na ho to null, app
+ * bina ruke normal chalega.
  */
 export async function fetchAppVersionConfig(): Promise<AppVersionConfig | null> {
   try {
@@ -99,11 +137,14 @@ export async function fetchAppVersionConfig(): Promise<AppVersionConfig | null> 
       setTimeout(() => resolve(null), FETCH_TIMEOUT_MS);
     });
     const result = await Promise.race([query, timeout]);
-    if (!result || result.error) return null;
-    return parseAppVersionConfig(result.data);
+    if (!result || result.error) return readCachedAppVersionConfig();
+    const config = parseAppVersionConfig(result.data);
+    if (!config) return readCachedAppVersionConfig();
+    await cacheAppVersionConfig(config);
+    return config;
   } catch (error) {
-    logger.warn('App version check failed, continuing normally', error);
-    return null;
+    logger.warn('App version check failed, using saved setting', error);
+    return readCachedAppVersionConfig();
   }
 }
 

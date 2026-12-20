@@ -23,7 +23,7 @@ import {
 export function AppVersionSettingsSection() {
   const current = currentAppVersion();
   const [latest, setLatest] = useState(String(current.code));
-  const [minimum, setMinimum] = useState('16');
+  const [minimum, setMinimum] = useState(String(current.code));
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -80,9 +80,10 @@ export function AppVersionSettingsSection() {
       <Text style={styles.title}>App Update Setting</Text>
       <Text style={styles.help}>
         This phone is on version {current.name} (code {current.code}). After a new version
-        reaches the Play Store, raise the latest code here and older apps will see an update
-        banner. Apps older than the minimum code will stop and only ask for an update, so
-        raise the minimum only after 2-3 updates.
+        reaches the Play Store, set the latest and minimum codes both to the new code to make
+        the update compulsory: older apps will stop and only show Update Now. Later, raise
+        only the latest code for a normal update banner, and raise the minimum again when an
+        old version must stop.
       </Text>
       {loading ? (
         <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading app update setting" />
@@ -99,7 +100,7 @@ export function AppVersionSettingsSection() {
             value={latest}
             onChangeText={(text) => setLatest(text.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad"
-            placeholder="20"
+            placeholder="21"
             accessibilityLabel="Latest version code"
             style={styles.input}
           />
@@ -108,7 +109,7 @@ export function AppVersionSettingsSection() {
             value={minimum}
             onChangeText={(text) => setMinimum(text.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad"
-            placeholder="16"
+            placeholder="21"
             accessibilityLabel="Minimum version code"
             style={styles.input}
           />

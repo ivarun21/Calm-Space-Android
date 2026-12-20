@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +20,7 @@ import {
   isUpdateSnoozed,
   openPlayStore,
   PLAY_STORE_WEB_URL,
+  readCachedAppVersionConfig,
   readUpdateSnooze,
   snoozeUpdate,
   type AppUpdateDecision,
@@ -40,6 +42,14 @@ export default function AppUpdateGate() {
     if (checkingRef.current) return;
     checkingRef.current = true;
     try {
+      // Save wali setting pehle lagao, taaki compulsory update wala
+      // purana app network ka wait kiye bina turant ruk jaye. Phir
+      // taaza setting aakar use badal degi.
+      const cached = await readCachedAppVersionConfig();
+      if (cached) {
+        const cachedDecision = decideAppUpdate(currentAppVersion().code, cached);
+        if (cachedDecision.kind === 'force') setDecision(cachedDecision);
+      }
       const config = await fetchAppVersionConfig();
       const next = decideAppUpdate(currentAppVersion().code, config);
       if (next.kind === 'optional') {
@@ -63,6 +73,13 @@ export default function AppUpdateGate() {
     });
     return () => sub.remove();
   }, [check]);
+
+  // Compulsory update par back button se bhi app aage nahi badhega.
+  useEffect(() => {
+    if (decision.kind !== 'force') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [decision.kind]);
 
   if (decision.kind === 'none' || dismissed) return null;
   const { config } = decision;
@@ -130,8 +147,8 @@ export default function AppUpdateGate() {
     );
   }
 
-  // Force update: app aage nahi badhega, sirf Update button aur
-  // emergency helpline. Koi Later nahi.
+  // Force update: app aage nahi badhega, sirf Update Now button aur
+  // emergency helpline. Koi Later nahi, back button bhi band hai.
   return (
     <View style={styles.forceWrap} accessibilityRole="alert" accessibilityLabel="Please update Calm Space">
       <ScrollView
@@ -159,7 +176,7 @@ export default function AppUpdateGate() {
             style={styles.updateButton}
           >
             <Ionicons name="logo-google-playstore" size={20} color="#FFFFFF" />
-            <Text style={styles.updateButtonText}>Update on Play Store</Text>
+            <Text style={styles.updateButtonText}>Update Now</Text>
           </TouchableOpacity>
           <Text style={styles.storeLinkText}>
             If the store does not open, visit:{'\n'}{PLAY_STORE_WEB_URL}

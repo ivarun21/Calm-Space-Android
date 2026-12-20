@@ -1,18 +1,25 @@
+const mockStorage = new Map<string, string>();
 jest.mock('@react-native-async-storage/async-storage', () => ({
-  getItem: jest.fn(async () => null),
-  setItem: jest.fn(async () => undefined),
+  getItem: jest.fn(async (key: string) => mockStorage.get(key) ?? null),
+  setItem: jest.fn(async (key: string, value: string) => {
+    mockStorage.set(key, value);
+  }),
 }));
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 
 import * as fs from 'fs';
 import * as path from 'path';
 import {
+  CURRENT_VERSION_FALLBACK_CODE,
+  CURRENT_VERSION_FALLBACK_NAME,
   PLAY_STORE_MARKET_URL,
   PLAY_STORE_WEB_URL,
   UPDATE_SNOOZE_MS,
+  cacheAppVersionConfig,
   decideAppUpdate,
   isUpdateSnoozed,
   parseAppVersionConfig,
+  readCachedAppVersionConfig,
   validateAppVersionInput,
 } from '@/lib/appUpdate';
 
@@ -68,6 +75,50 @@ describe('app update check', () => {
     expect(decideAppUpdate(16, seed).kind).toBe('optional');
   });
 
+  it('agla security update compulsory, phir normal, zyada purana phir force', () => {
+    // Agla Play version code 21: latest aur minimum dono 21.
+    const compulsory = {
+      latestVersionCode: 21, minSupportedVersionCode: 21, updateMessage: null,
+    };
+    expect(decideAppUpdate(20, compulsory).kind).toBe('force');
+    expect(decideAppUpdate(16, compulsory).kind).toBe('force');
+    expect(decideAppUpdate(21, compulsory)).toEqual({ kind: 'none' });
+    // Uske baad sirf latest badha: normal banner, Later chalega.
+    const normal = {
+      latestVersionCode: 24, minSupportedVersionCode: 21, updateMessage: null,
+    };
+    expect(decideAppUpdate(21, normal).kind).toBe('optional');
+    expect(decideAppUpdate(23, normal).kind).toBe('optional');
+    expect(decideAppUpdate(24, normal)).toEqual({ kind: 'none' });
+    // App zyada purana ho jaye to minimum phir badha: Update Now.
+    const tooOld = {
+      latestVersionCode: 24, minSupportedVersionCode: 24, updateMessage: null,
+    };
+    expect(decideAppUpdate(23, tooOld).kind).toBe('force');
+    expect(decideAppUpdate(24, tooOld)).toEqual({ kind: 'none' });
+  });
+
+  it('setting phone mein save rehti hai, network na ho tab bhi force', async () => {
+    mockStorage.clear();
+    expect(await readCachedAppVersionConfig()).toBeNull();
+    const compulsory = {
+      latestVersionCode: 21, minSupportedVersionCode: 21, updateMessage: null,
+    };
+    await cacheAppVersionConfig(compulsory);
+    const cached = await readCachedAppVersionConfig();
+    expect(cached).toEqual(compulsory);
+    expect(decideAppUpdate(20, cached).kind).toBe('force');
+  });
+
+  it('agla version code 21 hai aur fallback usi se mila hai', () => {
+    const appJson = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8'),
+    ) as { expo: { version: string; android: { versionCode: number } } };
+    expect(appJson.expo.android.versionCode).toBe(21);
+    expect(CURRENT_VERSION_FALLBACK_CODE).toBe(appJson.expo.android.versionCode);
+    expect(CURRENT_VERSION_FALLBACK_NAME).toBe(appJson.expo.version);
+  });
+
   it('Later dabane par wahi update ek din chup, naya version phir dikhega', () => {
     const now = 1_000_000_000;
     expect(isUpdateSnoozed({ versionCode: 23, at: now }, 23, now + 1000)).toBe(true);
@@ -114,7 +165,9 @@ describe('app update check', () => {
     expect(layout).toContain('<AppUpdateGate />');
     expect(gate).toContain('Please update Calm Space');
     expect(gate).toContain('CRISIS_HELPLINES');
-    expect(gate).toContain('Update on Play Store');
+    expect(gate).toContain('Update Now');
+    expect(gate).toContain('BackHandler');
+    expect(gate).toContain('readCachedAppVersionConfig');
     expect(gate).toContain('Later');
     expect(adminSettings).toContain('<AppVersionSettingsSection />');
   });
