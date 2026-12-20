@@ -160,6 +160,20 @@ export async function unlockPrivateData(
   options?: { requirePublish?: boolean },
 ): Promise<KeyPair> {
   const pair = await deriveKeyPairAsync(email, password);
+  // Password reset ke baad nayi password se alag key banti hai. Agar
+  // is phone par PIN se wapas laayi hui purani key rakhi hai aur woh
+  // profile ki public key se milti hai, to use mat badlo, warna
+  // purana encrypted data phir band ho jayega.
+  const stored = await getOwnKeyPair(userId);
+  if (stored && bytesToBase64(stored.publicKey) !== bytesToBase64(pair.publicKey)) {
+    const { data: profile } = await supabase
+      .from('profiles').select('public_key').eq('id', userId).maybeSingle();
+    if (profile?.public_key === bytesToBase64(stored.publicKey)) {
+      ownCache.set(userId, stored);
+      cachePublicKey(userId, bytesToBase64(stored.publicKey));
+      return stored;
+    }
+  }
   await storeKeyPair(userId, pair);
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
   const published = await publishPublicKey(userId, bytesToBase64(pair.publicKey));
@@ -585,4 +599,14 @@ export async function decryptBookingRows<T extends Record<string, unknown>>(
       ? await decryptWithUser(currentUserId, otherId, row.reason) : row.reason;
     return { ...row, notes, reason };
   }));
+}
+
+/** PIN se wapas laayi key rakho aur wahi public key publish karo. */
+export async function storeRestoredKeyPair(
+  userId: string,
+  pair: KeyPair,
+): Promise<void> {
+  await storeKeyPair(userId, pair);
+  cachePublicKey(userId, bytesToBase64(pair.publicKey));
+  await publishPublicKey(userId, bytesToBase64(pair.publicKey));
 }

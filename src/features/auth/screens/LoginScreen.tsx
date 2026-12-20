@@ -523,7 +523,9 @@ useEffect(() => {
             </TouchableOpacity>
           </View>
 
-          {/* Forgot Password entry hidden for now; reset logic kept for later. */}
+          <TouchableOpacity style={styles.forgotWrap} onPress={() => router.push('/forgot-password')} accessibilityRole="button" accessibilityLabel="Forgot Password">
+            <Text style={styles.forgotText}>Forgot Password?</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={[styles.loginButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading || isForgotPasswordLoading} accessibilityRole="button" accessibilityLabel="Log-In" accessibilityState={{ disabled: isLoading || isForgotPasswordLoading, busy: isLoading }}>
             {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
             <Text style={styles.loginButtonText}>{isLoading ? 'Logging in...' : 'Log-In'}</Text>

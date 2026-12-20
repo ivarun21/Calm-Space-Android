@@ -24,6 +24,7 @@ import {
 } from '@/lib/notificationService';
 import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
+import { RecoveryPinSettings } from '@/components/settings/RecoveryPinSettings';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
@@ -376,6 +377,8 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         <Ionicons name="help-circle-outline" size={24} color={'#5B4BC4'} />
         <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Need Help</Text>
       </TouchableOpacity>
+
+      <RecoveryPinSettings userId={userId} />
 
       <TouchableOpacity onPress={() => { void exportData(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Export my data" style={buttonStyle}>
