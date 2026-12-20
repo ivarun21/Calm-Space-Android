@@ -99,15 +99,38 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
 
   const handleChangeUserType = async (userId: string, userName: string, newType: string): Promise<boolean> => {
     const viewer = accountId;
-    if (!isAllowedAdminRoleChange(viewer, userId, newType) || changingTypeNow.current) {
+    // Koi bhi rok chup-chaap nahi: wajah hamesha dikhegi, warna
+    // Admin ko lagta hai button kaam hi nahi kar raha (20 Dec scan).
+    if (changingTypeNow.current) {
+      Toast.show({ type: 'info', text1: 'Please wait', text2: 'One role change is already in progress.' });
+      return false;
+    }
+    if (!isAllowedAdminRoleChange(viewer, userId, newType)) {
+      Toast.show({
+        type: 'error',
+        text1: 'Role change failed',
+        text2: viewer === userId
+          ? 'You cannot change your own role from here.'
+          : 'This role cannot be changed from here.',
+      });
       return false;
     }
     // Clark-Wilson separation of duties: never your own role.
-    if (!canChangeUserRole({ actorId: viewer, actorRole: 'ADMIN', targetId: userId, newRole: newType }).ok) {
+    const roleCheck = canChangeUserRole({ actorId: viewer, actorRole: 'ADMIN', targetId: userId, newRole: newType });
+    if (!roleCheck.ok) {
+      Toast.show({ type: 'error', text1: 'Role change failed', text2: roleCheck.error });
       return false;
     }
     const currentUser = visibleUsers.find(user => user.id === userId);
-    if (!currentUser || currentUser.type === newType) return false;
+    if (!currentUser) {
+      Toast.show({ type: 'error', text1: 'Role change failed', text2: 'This user was not found. Refresh the list and try again.' });
+      void fetchUsers();
+      return false;
+    }
+    if (currentUser.type === newType) {
+      Toast.show({ type: 'info', text1: 'No change', text2: `${userName} is already ${newType}.` });
+      return false;
+    }
 
     changingTypeNow.current = true;
     setChangingType(true);
@@ -121,7 +144,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     });
     try {
       if (!await verifyActiveAdminAccount(viewer)) {
-        throw new Error('Admin session could not be verified');
+        throw new Error('This account does not have permission to change roles. Sign in with the Admin account and try again.');
       }
       // Pakka raasta RPC hai; migration baaki ho to seedha update
       // fallback hai (purane type ki eq() shart ke bina — wahi
@@ -131,7 +154,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       void recordAudit('role.change', 'profiles', userId, { from: previousType, to: newType });
       Toast.show({ type: 'success', text1: 'User type updated', text2: `${userName} is now ${newType}` });
       return true;
-    } catch {
+    } catch (error) {
       setUsers(previous => {
         const next = previous.map(user =>
           user.id === userId
@@ -140,7 +163,16 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
         if (viewer) saveScreenCache(viewer, 'admin-users', next);
         return next;
       });
-      Toast.show({ type: 'error', text1: 'Role change failed', text2: 'Refresh and try again.' });
+      // Asli wajah dikhao (permission, internet, timeout), raw
+      // technical error kabhi nahi — woh upar saaf English ban
+      // chuka hota hai.
+      Toast.show({
+        type: 'error',
+        text1: 'Role change failed',
+        text2: error instanceof Error && error.message
+          ? error.message
+          : 'Refresh and try again.',
+      });
       return false;
     } finally {
       changingTypeNow.current = false;

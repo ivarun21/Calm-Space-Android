@@ -55,6 +55,38 @@ export type ChangeUserRoleResult =
 const ROLE_FAILED = 'Role could not be changed right now. Please try again.';
 
 /**
+ * Server ki rok ko aam English mein batao, raw error kabhi nahi.
+ * Pehle har wajah par ek hi "try again" aata tha, isliye Admin ko
+ * pata hi nahi chalta tha ki rok kahan lagi (20 Dec deep scan).
+ */
+export function roleChangeErrorMessage(
+  error: AdminUpdateError | null | undefined,
+): string {
+  const message = (error?.message ?? '').toLowerCase();
+  if (message.includes('only admin can change') ||
+      message.includes('only an admin can change') ||
+      error?.code === '42501') {
+    return 'This account does not have permission to change roles. Sign in with the Admin account and try again.';
+  }
+  if (message.includes('own role')) {
+    return 'You cannot change your own role from here.';
+  }
+  if (message.includes('admin account role cannot be changed')) {
+    return 'The Admin account role cannot be changed from here.';
+  }
+  if (message.includes('user not found')) {
+    return 'This user was not found. Refresh the list and try again.';
+  }
+  if (message.includes('timed out') || message.includes('timeout')) {
+    return 'The change took too long. Check your internet and try again.';
+  }
+  if (message.includes('network') || message.includes('fetch')) {
+    return 'No internet connection. Check your internet and try again.';
+  }
+  return ROLE_FAILED;
+}
+
+/**
  * Admin dusre user ka role badle. Khud ka aur ADMIN ka role yahan se
  * kabhi nahi badalta; naya signup hamesha STUDENT hi rehta hai.
  */
@@ -68,10 +100,16 @@ export async function changeUserRole(
     return { ok: false, error: 'This role cannot be changed from here.' };
   }
   try {
-    const rpc = await client.rpc('admin_set_user_role', {
-      target_user_id: targetId,
-      new_type: newType,
-    });
+    // Timeout pakka: pehle ye request latak jaaye to modal ke button
+    // hamesha band rehte the aur dobara try bhi nahi hota tha.
+    const rpc = await withNetworkTimeout<{ data: unknown; error: AdminUpdateError | null }>(
+      client.rpc('admin_set_user_role', {
+        target_user_id: targetId,
+        new_type: newType,
+      }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Role change',
+    );
     if (!rpc.error) {
       // RPC ne row/type wapas diya to wahi pakka saboot hai; sirf
       // boolean aaya to bhi server ne kaam kiya hai.
@@ -81,10 +119,15 @@ export async function changeUserRole(
       return { ok: true, via: 'rpc' };
     }
     if (!isMissingRpcError(rpc.error)) {
-      return { ok: false, error: ROLE_FAILED };
+      return { ok: false, error: roleChangeErrorMessage(rpc.error) };
     }
-  } catch {
-    return { ok: false, error: ROLE_FAILED };
+  } catch (error) {
+    return {
+      ok: false,
+      error: roleChangeErrorMessage(
+        error instanceof Error ? { message: error.message } : null,
+      ),
+    };
   }
 
   // Role sirf RPC se badlega (20 Dec lock): seedha profiles UPDATE

@@ -3,6 +3,7 @@ import { join } from 'path';
 import {
   changeUserRole, setAdminBlock, fetchAuthenticatorUserIds,
   fetchAdminBlockedStatus, updateAnnouncement, isMissingRpcError,
+  roleChangeErrorMessage,
 } from '@/lib/adminUpdates';
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
@@ -55,6 +56,35 @@ describe('admin role change (point 9)', () => {
     expect(result.ok).toBe(false);
     expect(directTried).toBe(false);
     if (!result.ok) expect(result.error).not.toMatch(/42501|permission denied raw/i);
+  });
+
+  it('server ki rok saaf English wajah ban kar aati hai (20 Dec deep scan)', async () => {
+    const client = {
+      rpc: async () => ({
+        data: null,
+        error: { code: 'P0001', message: 'Only admin can change user roles' },
+      }),
+    };
+    const result = await changeUserRole(ADMIN, USER, 'PEER', client);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/does not have permission/i);
+    expect(roleChangeErrorMessage({ message: 'User not found' }))
+      .toMatch(/not found/i);
+    expect(roleChangeErrorMessage({ message: 'Role change timed out after 15 seconds' }))
+      .toMatch(/internet/i);
+    expect(roleChangeErrorMessage(null)).toMatch(/try again/i);
+  });
+
+  it('role change request latke nahi, timeout hai aur panel chup nahi rukta', () => {
+    const updates = read('lib/adminUpdates.ts');
+    expect(updates).toContain("client.rpc('admin_set_user_role'");
+    expect(updates).toContain('withNetworkTimeout');
+    const safety = read('lib/adminAccountSafety.ts');
+    expect(safety).toContain('withNetworkTimeout(supabase.auth.getUser()');
+    const hook = read('src/features/admin/hooks/useAdminUsers.ts');
+    expect(hook).toContain('One role change is already in progress.');
+    expect(hook).toContain('This user was not found. Refresh the list and try again.');
+    expect(hook).not.toContain("text2: 'Refresh and try again.' });\n      return false;\n    } finally");
   });
 });
 

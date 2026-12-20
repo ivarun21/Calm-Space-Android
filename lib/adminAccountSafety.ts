@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { ADMIN_ACCOUNT_EMAIL } from '@/lib/adminUserManage';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 
 const emailIsAdminAccount = (email: unknown): boolean =>
   typeof email === 'string' &&
@@ -60,9 +61,15 @@ export function verifyActiveAdminAccount(expectedId: string | null | undefined):
   if (inFlight?.id === expectedId) return inFlight.promise;
   const promise = (async (): Promise<boolean> => {
     try {
+      // Timeout pakka: ye jaanch latke to role change ka button
+      // hamesha band rehta tha, dobara try bhi nahi hota tha.
       const [identity, profile] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase.from('profiles').select('id, type, email').eq('id', expectedId).maybeSingle(),
+        withNetworkTimeout(supabase.auth.getUser(), AUTH_TIMEOUTS.guardMs, 'Admin check'),
+        withNetworkTimeout(
+          supabase.from('profiles').select('id, type, email').eq('id', expectedId).maybeSingle(),
+          AUTH_TIMEOUTS.guardMs,
+          'Admin check',
+        ),
       ]);
       const ok = !identity.error && !profile.error &&
         isVerifiedAdminAccount(
