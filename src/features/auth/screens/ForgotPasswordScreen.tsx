@@ -17,15 +17,19 @@ import {
   verifyResetOtp,
 } from '@/lib/forgotPassword';
 import PinBoxes from '@/components/PinBoxes';
+import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { hasRecoveryPin, isValidRecoveryPin, restoreKeyPairWithPin } from '@/lib/recoveryPin';
 
 type Step = 'email' | 'otp' | 'details' | 'password' | 'pin' | 'done';
 
 // Forgot Password: email -> OTP (5 minute, ek baar) -> security
 // details (registration, DOB, phone) -> new password -> recovery
-// PIN hai to purana encrypted data wapas.
+// PIN hai to purana locked data wapas.
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  // Email box aur Send Code keyboard ke upar rahen: manual inset +
+  // focus-scroll, Login/Register wala hi pattern.
+  const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -152,6 +156,7 @@ export default function ForgotPasswordScreen() {
         autoCapitalize="none"
         autoCorrect={false}
         accessibilityLabel={label}
+        onFocus={scrollFocusedIntoView}
         {...extra}
       />
     </>
@@ -180,13 +185,21 @@ export default function ForgotPasswordScreen() {
       style={styles.container}
     >
       <KeyboardAvoidingView
-        style={styles.keyboard}
+        style={[styles.keyboard, { paddingBottom: keyboardInset }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: scrollPaddingAboveKeyboard(28, keyboardInset) },
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
         >
           <Text style={styles.title}>Forgot Password</Text>
 
@@ -194,12 +207,6 @@ export default function ForgotPasswordScreen() {
             <>
               <Text style={styles.subtitle}>
                 Enter your email. We will send a 6-digit code to it.
-              </Text>
-              <Text style={styles.warningText}>
-                If you set a recovery PIN, your older encrypted journal
-                entries and private messages can be opened again after
-                the reset. Without a PIN, that older private data cannot
-                be opened with the new password.
               </Text>
               {field('Email-Id', email, setEmail, 'Your email address', {
                 keyboardType: 'email-address', maxLength: INPUT_LIMITS.loginId,
@@ -277,7 +284,7 @@ export default function ForgotPasswordScreen() {
                 to open your older locked journal entries and private
                 messages again.
               </Text>
-              <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus />
+              <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
               {button('Restore My Data', submitPin)}
               <TouchableOpacity
                 style={styles.backWrap}
@@ -310,6 +317,18 @@ export default function ForgotPasswordScreen() {
           >
             <Text style={styles.backText}>Back to Log-In</Text>
           </TouchableOpacity>
+
+          {step === 'email' && (
+            <View style={styles.noteCard}>
+              <Text style={styles.noteTitle}>A small note</Text>
+              <Text style={styles.noteText}>
+                If you set a recovery PIN, your older locked journal
+                entries and private messages can be opened again after
+                the reset. Without a PIN, that older private data
+                cannot be opened with the new password.
+              </Text>
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </LinearGradient>
@@ -332,10 +351,14 @@ const styles = StyleSheet.create({
     textAlign: 'center', fontSize: 15, color: '#4B4560',
     lineHeight: 21, marginBottom: 18,
   },
-  warningText: {
-    fontSize: 14, color: '#8A5A00', backgroundColor: '#FFF4D6',
-    borderRadius: 20, padding: 12, marginBottom: 22, lineHeight: 20,
+  noteCard: {
+    backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18,
+    borderWidth: 1, borderColor: '#E7E0F5', marginTop: 10,
   },
+  noteTitle: {
+    fontSize: 15, fontWeight: '700', color: '#171233', marginBottom: 6,
+  },
+  noteText: { fontSize: 14, color: '#4B4560', lineHeight: 20 },
   inputLabel: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
   input: {
     backgroundColor: '#F7F0FE', borderRadius: 28, paddingHorizontal: 22,

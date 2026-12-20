@@ -38,6 +38,9 @@ export default function StudentRegister() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [recoveryPin, setRecoveryPinValue] = useState('');
   const [confirmRecoveryPin, setConfirmRecoveryPin] = useState('');
+  // Account banne ke baad PIN screen: form mein PIN nahi poochhte.
+  const [pinSetup, setPinSetup] = useState<{ userId: string; email: string; profileSaved: boolean } | null>(null);
+  const [pinSaving, setPinSaving] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
   // Set only when Supabase rate-limits us; a normal failed attempt
@@ -129,10 +132,6 @@ export default function StudentRegister() {
     if (!passwordCheck.ok) { Alert.alert("Invalid Password", passwordCheck.error); return null; }
     if (input.password !== input.confirmPassword) {
       Alert.alert("Passwords do not match", "Please re-enter the same password in both fields.");
-      return null;
-    }
-    if (!isValidRecoveryPin(recoveryPin) || recoveryPin !== confirmRecoveryPin) {
-      Alert.alert("Recovery PIN", "Set the same 6-digit recovery PIN twice. It brings your private data back if you forget your password.");
       return null;
     }
     if (!input.consentAccepted) {
@@ -311,33 +310,8 @@ export default function StudentRegister() {
       } catch {
         logger.warn('Private key setup deferred to next login');
       }
-      // Registration par set PIN yahin band ho jata hai. Fail ho to
-      // login wala gate pehle PIN set karwayega, data safe rahega.
-      try {
-        await setRecoveryPin(authData.user.id, validated.email, recoveryPin);
-      } catch {
-        logger.warn('Recovery PIN setup deferred to first login');
-      }
-
-      if (!profileSaved) {
-        Alert.alert(
-          'Account created',
-          'Your account was created, but your profile details could not be saved yet. Please check them in Settings after signing in, and contact support if any details are missing.',
-          [{ text: 'Continue', onPress: () => router.replace('/student/student-home') }],
-        );
-        return;
-      }
-
-      Toast.show({
-        type: 'success',
-        text1: 'Registration successful!',
-        text2: 'Welcome to CALM Space',
-        position: 'top',
-        visibilityTime: 2000,
-      });
-
-      // Navigate to home - AuthProvider will also handle this via session change
-      router.replace('/student/student-home');
+      // Account ban gaya, ab PIN set karne ki screen aayegi.
+      setPinSetup({ userId: authData.user.id, email: validated.email, profileSaved });
 
     } catch (err: any) {
       logger.error('Registration logic exception', err);
@@ -364,11 +338,65 @@ export default function StudentRegister() {
   }
 
 
+  const submitRecoveryPin = async () => {
+    if (!pinSetup || pinSaving) return;
+    if (!isValidRecoveryPin(recoveryPin) || recoveryPin !== confirmRecoveryPin) {
+      Alert.alert("Recovery PIN", "Set the same 6-digit recovery PIN twice. It brings your private data back if you forget your password.");
+      return;
+    }
+    setPinSaving(true);
+    try {
+      const ok = await setRecoveryPin(pinSetup.userId, pinSetup.email, recoveryPin);
+      if (!ok) throw new Error('pin');
+    } catch {
+      setPinSaving(false);
+      Alert.alert("Recovery PIN", "Your PIN could not be saved. Please try again.");
+      return;
+    }
+    setPinSaving(false);
+    if (!pinSetup.profileSaved) {
+      Alert.alert(
+        'Account created',
+        'Your account was created, but your profile details could not be saved yet. Please check them in Settings after signing in, and contact support if any details are missing.',
+        [{ text: 'Continue', onPress: () => router.replace('/student/student-home') }],
+      );
+      return;
+    }
+    Toast.show({
+      type: 'success',
+      text1: 'Registration successful!',
+      text2: 'Welcome to CALM Space',
+      position: 'top',
+      visibilityTime: 2000,
+    });
+    router.replace('/student/student-home');
+  };
+
+  if (pinSetup) {
+    return (
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
+        <KeyboardAvoidingView style={[styles.flex1, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never">
+            <View style={[styles.scrollContainer, { paddingBottom: scrollPaddingAboveKeyboard(30, keyboardInset) }]}>
+              <View style={styles.logoWrap}><SplashLogo size={150} /></View>
+              <Text style={styles.title}>Set Your Recovery PIN</Text>
+              <Text style={styles.noticeText}>Your account is ready. Keep this PIN safe. If you forget your password, this PIN brings your private journal entries and messages back.</Text>
+              <PinBoxes label="Recovery PIN" value={recoveryPin} onChange={setRecoveryPinValue} onFocus={scrollFocusedIntoView} />
+              <PinBoxes label="Confirm Recovery PIN" value={confirmRecoveryPin} onChange={setConfirmRecoveryPin} onFocus={scrollFocusedIntoView} />
+              <TouchableOpacity style={[styles.registerButton, pinSaving && styles.registerButtonDisabled]} onPress={submitRecoveryPin} disabled={pinSaving} accessibilityRole="button" accessibilityLabel="Save PIN and Continue" accessibilityState={{ disabled: pinSaving, busy: pinSaving }}>
+                <Text style={styles.registerButtonText}>{pinSaving ? 'Saving...' : 'Save PIN and Continue'}</Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </LinearGradient>
+    );
+  }
 
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
       <KeyboardAvoidingView style={[styles.flex1, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never">
           <View style={[styles.scrollContainer, { paddingBottom: scrollPaddingAboveKeyboard(30, keyboardInset) }]}>
             <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
             <View style={styles.logoWrap}><SplashLogo size={150} /></View>
@@ -394,10 +422,6 @@ export default function StudentRegister() {
 
             <Text style={styles.label}>Confirm Password</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#8A84A3" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
-
-            <PinBoxes label="Recovery PIN" value={recoveryPin} onChange={setRecoveryPinValue} />
-            <PinBoxes label="Confirm Recovery PIN" value={confirmRecoveryPin} onChange={setConfirmRecoveryPin} />
-            <Text style={styles.noticeText}>Keep this PIN safe. If you forget your password, this PIN brings your private journal entries and messages back.</Text>
 
             <View style={styles.consentRow}>
               <TouchableOpacity onPress={() => setConsentAccepted((v) => !v)} accessibilityRole="checkbox" accessibilityLabel="Accept Terms and Privacy Policy" accessibilityState={{ checked: consentAccepted }} style={[styles.checkbox, consentAccepted && styles.checkboxChecked]}>

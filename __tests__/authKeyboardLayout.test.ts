@@ -12,6 +12,7 @@ const AUTH_SCREENS = [
   'src/features/auth/screens/LoginScreen.tsx',
   'src/features/auth/screens/StudentRegisterScreen.tsx',
   'src/features/auth/screens/ResetPasswordScreen.tsx',
+  'src/features/auth/screens/ForgotPasswordScreen.tsx',
 ];
 
 describe('auth keyboard layout', () => {
@@ -29,6 +30,27 @@ describe('auth keyboard layout', () => {
     expect(login).toContain('useKeyboardSafeScroll');
     expect(login).toContain('paddingBottom: keyboardInset');
     expect(login.match(/onFocus=\{scrollFocusedIntoView\}/g)).toHaveLength(2);
+  });
+
+  it('forgot password and register stay above the keyboard', () => {
+    const forgot = fs.readFileSync(
+      path.join(root, 'src/features/auth/screens/ForgotPasswordScreen.tsx'), 'utf8');
+    expect(forgot).toContain('useKeyboardSafeScroll');
+    expect(forgot).toContain('paddingBottom: keyboardInset');
+    expect(forgot).toContain('scrollPaddingAboveKeyboard(28, keyboardInset)');
+    expect(forgot).toContain('onFocus={scrollFocusedIntoView}');
+    // Note peela nahi, Back to Log-In ke neeche, saade shabd.
+    expect(forgot).not.toContain('#FFF4D6');
+    expect(forgot).not.toContain('encrypted');
+    expect(forgot.indexOf('Back to Log-In'))
+      .toBeLessThan(forgot.indexOf('A small note'));
+    const register = fs.readFileSync(
+      path.join(root, 'src/features/auth/screens/StudentRegisterScreen.tsx'), 'utf8');
+    expect(register).toContain('paddingBottom: keyboardInset');
+    expect(register.match(/onFocus=\{scrollFocusedIntoView\}/g)).toHaveLength(7);
+    // PIN register form mein nahi, account banne ke baad screen par.
+    expect(register).toContain('Set Your Recovery PIN');
+    expect(register).toContain('setPinSetup({ userId: authData.user.id');
   });
 
   it('medical disclaimer only on Login, Terms and Help', () => {

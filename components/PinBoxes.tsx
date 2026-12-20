@@ -3,11 +3,12 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 // Har digit ka alag box, OTP jaisa. Tap karne par keyboard khulta hai,
 // digit bharta jata hai, box mein band gola dikhta hai.
-export default function PinBoxes({ value, onChange, label, autoFocus }: {
+export default function PinBoxes({ value, onChange, label, autoFocus, onFocus }: {
   value: string;
   onChange: (v: string) => void;
   label: string;
   autoFocus?: boolean;
+  onFocus?: (event: { target?: unknown }) => void;
 }) {
   const inputRef = useRef<TextInput>(null);
   return (
@@ -34,6 +35,7 @@ export default function PinBoxes({ value, onChange, label, autoFocus }: {
         secureTextEntry
         maxLength={6}
         autoFocus={autoFocus}
+        onFocus={onFocus}
         accessibilityLabel={label}
         caretHidden
       />
