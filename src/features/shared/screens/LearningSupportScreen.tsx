@@ -653,7 +653,7 @@ const styles = StyleSheet.create({
   },
   resourceMetaText: {
     fontSize: 12,
-    color: '#6E6A85',
+    color: '#4B4560',
   },
   resourceActions: {
     flexDirection: 'row',
@@ -759,7 +759,7 @@ const styles = StyleSheet.create({
   },
   modalDetailText: {
     fontSize: 14,
-    color: '#6E6A85',
+    color: '#4B4560',
     marginBottom: 8,
   },
   modalActions: {
@@ -825,7 +825,7 @@ const styles = StyleSheet.create({
   downloadingText: {
     marginLeft: 10,
     fontSize: 16,
-    color: '#8B7AC8',
+    color: '#4B4560',
     fontWeight: '600',
   },
   footer: {
@@ -837,7 +837,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 12,
-    color: '#6E6A85',
+    color: '#4B4560',
     textAlign: 'center',
   },
 });

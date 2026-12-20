@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   commentTime: {
-    color: '#6E6A85',
+    color: '#4B4560',
     fontSize: 11,
   },
   trashBtn: {

@@ -523,7 +523,7 @@ export default function Journal() {
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#6E6A85', marginTop: 16, marginBottom: 12 }}>RECENT</Text>
+        <Text style={{ fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#4B4560', marginTop: 16, marginBottom: 12 }}>RECENT</Text>
         {filteredJournal.slice(0, visibleCount).map((entry, i) => {
           const d = new Date(`${entry.date}T00:00:00`);
           const title = entry.text.trim().split('\n')[0]?.slice(0, 42) || 'Journal entry';
@@ -537,7 +537,7 @@ export default function Journal() {
               <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }} numberOfLines={1}>
                 <Ionicons name={entry.date === getLocalDateKey() ? 'sunny-outline' : 'moon-outline'} size={15} color="#5B4BC4" /> {title}
               </Text>
-              <Text style={{ fontSize: 13, color: '#6E6A85', marginTop: 4 }}>
+              <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>
                 {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{entry.date === getLocalDateKey() ? ' • Today' : ''}
               </Text>
               <Text style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 10 }} numberOfLines={3}>{entry.text}</Text>
@@ -557,7 +557,7 @@ export default function Journal() {
                 borderLeftWidth: 5, borderLeftColor: '#E8A33D',
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
               <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}><Ionicons name="heart" size={17} color="#C99536" /> Gratitude</Text>
-              <Text style={{ fontSize: 13, color: '#6E6A85', marginTop: 4 }}>{entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
+              <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>{entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
               {entry.items.map((item, i) => (
                 <Text key={i} style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 6 }}>• {item}</Text>
               ))}
@@ -565,12 +565,12 @@ export default function Journal() {
             </TouchableOpacity>
           ))}
         {searchQuery.trim() && filteredJournal.length === 0 && filteredGratitude.length === 0 && (
-          <Text style={{ fontSize: 15, color: '#6E6A85', textAlign: 'center', marginTop: 30 }}>
+          <Text style={{ fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 30 }}>
             No entries match "{searchQuery.trim()}". Try a different search.
           </Text>
         )}
         {!searchQuery.trim() && journalEntries.length === 0 && gratitudeEntries.length === 0 && (
-          <Text style={{ fontSize: 15, color: '#6E6A85', textAlign: 'center', marginTop: 30 }}>
+          <Text style={{ fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 30 }}>
             No entries yet. Tap + to write today's entry.
           </Text>
         )}
@@ -645,7 +645,7 @@ export default function Journal() {
         </View>
         <View style={{ flexDirection: 'row', marginBottom: 8 }}>
           {['S','M','T','W','T','F','S'].map((d, i) => (
-            <Text key={i} style={{ width: '14.28%', textAlign: 'center', fontSize: 13, color: '#6E6A85', fontWeight: '600' }}>{d}</Text>
+            <Text key={i} style={{ width: '14.28%', textAlign: 'center', fontSize: 13, color: '#4B4560', fontWeight: '600' }}>{d}</Text>
           ))}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 18 }}>

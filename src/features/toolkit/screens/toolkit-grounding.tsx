@@ -484,7 +484,7 @@ export default function ToolkitGrounding() {
             </Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
-            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#8B7AC8' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#4B4560' }}>
               {walkingSteps[walkingStep]?.title}
             </Text>
 

@@ -1103,12 +1103,12 @@ const styles = StyleSheet.create({
   emptySlotsText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#6E6A85',
+    color: '#4B4560',
     marginTop: 15,
   },
   emptySlotsHint: {
     fontSize: 14,
-    color: '#6E6A85',
+    color: '#4B4560',
     marginTop: 5,
     textAlign: 'center',
   },

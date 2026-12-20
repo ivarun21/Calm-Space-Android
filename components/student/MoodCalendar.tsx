@@ -146,7 +146,7 @@ export const MoodCalendar = ({
       </Text>
       <View style={{ flexDirection: 'row', width: '100%', marginBottom: 8 }}>
         {['S','M','T','W','T','F','S'].map((d, i) => (
-          <Text key={i} style={{ width: '14.28%', textAlign: 'center', fontSize: 12, color: '#6E6A85', fontWeight: '600' }}>{d}</Text>
+          <Text key={i} style={{ width: '14.28%', textAlign: 'center', fontSize: 12, color: '#4B4560', fontWeight: '600' }}>{d}</Text>
         ))}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '100%' }}>
@@ -180,7 +180,7 @@ export const MoodCalendar = ({
 
       <View accessible accessibilityLabel={`${recommendation.title}. ${recommendation.thought} ${recommendation.suggestion}`}
         style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
-        <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#6E6A85', fontWeight: '700' }}>DAILY REFLECTION</Text>
+        <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#4B4560', fontWeight: '700' }}>DAILY REFLECTION</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 }}>
           <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', flex: 1 }} numberOfLines={1}>{monthNames[currentMonth]} {clampedSelectedDay}</Text>
           {!!selectedMood && <Text style={{ fontSize: 13, color: '#4B4560' }}>{selectedMood} {selectedEntries[selectedEntries.length - 1]?.label ?? ''}</Text>}
@@ -196,7 +196,7 @@ export const MoodCalendar = ({
       <View style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' }}>Weekly Trend</Text>
-          <Text style={{ fontSize: 12, color: '#6E6A85' }}>{weekDays[6].score ? 'Today' : 'Last 7 days'}</Text>
+          <Text style={{ fontSize: 12, color: '#4B4560' }}>{weekDays[6].score ? 'Today' : 'Last 7 days'}</Text>
         </View>
         {trendPoints ? (
           <Svg width="100%" height={92} viewBox="0 0 300 92">
@@ -205,9 +205,9 @@ export const MoodCalendar = ({
               <SvgCircle key={i} cx={20 + i * 43} cy={78 - d.score * 13} r={4} fill="#FFFFFF" stroke="#2E6BD8" strokeWidth={2} />
             ))}
           </Svg>
-        ) : <Text style={{ fontSize: 14, color: '#6E6A85', marginTop: 14 }}>Check in this week to see your trend.</Text>}
+        ) : <Text style={{ fontSize: 14, color: '#4B4560', marginTop: 14 }}>Check in this week to see your trend.</Text>}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          {weekDays.map((d, i) => <Text key={i} style={{ fontSize: 11, color: '#6E6A85', width: 36, textAlign: 'center' }}>{d.label}</Text>)}
+          {weekDays.map((d, i) => <Text key={i} style={{ fontSize: 11, color: '#4B4560', width: 36, textAlign: 'center' }}>{d.label}</Text>)}
         </View>
       </View>
       <Modal visible={!!changeTarget} transparent animationType="fade" onRequestClose={() => setChangeTarget(null)}>

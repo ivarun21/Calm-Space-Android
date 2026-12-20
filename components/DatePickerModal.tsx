@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   dayToday: { borderWidth: 1, borderColor: '#2E6BD8' },
   dayText: { fontSize: 14, color: '#171233' },
   dayTextSelected: { color: '#fff', fontWeight: 'bold' },
-  dayTextFuture: { color: '#B9B3CC' },
+  dayTextFuture: { color: '#4B4560' },
   cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   cancelText: { color: '#5B4BC4', fontWeight: 'bold', fontSize: 15 },
 });

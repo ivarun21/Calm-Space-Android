@@ -1,7 +1,7 @@
 // Lavender Sunset Dream theme: a calm purple family from pale mist to
 // deep violet, with the faintest warm sun-yellow used only as a tiny
 // glow so the app still reads as purple. Bright surfaces only; text
-// stays deep violet so it is readable everywhere.
+// stays black/dark so it is readable everywhere (Varun, 20 Dec 2026).
 export const Colors = {
   primary: '#7452C2',
   primaryDeep: '#5C389E',
@@ -34,9 +34,9 @@ export const Colors = {
   cardPink: '#FBDCE6',
   cardBlue: '#E3EAFB',
   cardCream: '#F6EAD2',
-  text: '#35215E',
-  textSecondary: '#5F4B8B',
-  textLight: '#8B7BB5',
+  text: '#171233',
+  textSecondary: '#4B4560',
+  textLight: '#4B4560',
   buttonPrimary: '#7452C2',
   buttonSecondary: '#8A72D6',
   buttonDisabled: '#E2D5F0',
@@ -46,7 +46,7 @@ export const Colors = {
   error: '#C94F6D',
   warning: '#D9A441',
   white: '#FFFFFF',
-  black: '#35215E',
+  black: '#171233',
   transparent: 'transparent',
   border: '#E2D5F0',
   shadow: '#C3A6E8',

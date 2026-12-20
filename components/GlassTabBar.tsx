@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     fontWeight: '500',
-    color: '#6E6A85',
+    color: '#4B4560',
     marginTop: 3,
   },
   labelActive: {

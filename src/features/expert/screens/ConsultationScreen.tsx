@@ -732,7 +732,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
     },
     clearSearchText: {
-        color: '#7A68C8',
+        color: '#4B4560',
         fontSize: 14,
         fontWeight: 'bold',
     },
@@ -779,7 +779,7 @@ const styles = StyleSheet.create({
     },
     senderTypeLabel: {
         fontSize: 12,
-        color: '#7A68C8',
+        color: '#4B4560',
         fontWeight: '600',
         marginTop: 4,
     },
@@ -804,7 +804,7 @@ const styles = StyleSheet.create({
     },
     footerText: {
         fontSize: 14,
-        color: '#6E6A85',
+        color: '#4B4560',
         textAlign: 'center',
     },
     expertMessage: {
@@ -830,7 +830,7 @@ const styles = StyleSheet.create({
     },
     timestamp: {
         fontSize: 12,
-        color: '#6E6A85',
+        color: '#4B4560',
     },
     messageText: {
         fontSize: 16,
@@ -913,7 +913,7 @@ const styles = StyleSheet.create({
     userTypeBadge: {
         fontSize: 12,
         fontWeight: 'normal',
-        color: '#7A68C8',
+        color: '#4B4560',
         fontStyle: 'italic',
     },
     studentDetails: {
@@ -1038,7 +1038,7 @@ const styles = StyleSheet.create({
     userDetailLabel: {
         fontSize: 13,
         fontWeight: '600',
-        color: '#7A68C8',
+        color: '#4B4560',
         flexBasis: 110,
         flexShrink: 1,
     },
@@ -1071,7 +1071,7 @@ const styles = StyleSheet.create({
     },
     emptySubtext: {
         fontSize: 14,
-        color: '#6E6A85',
+        color: '#4B4560',
         textAlign: 'center',
         marginTop: 10,
         fontStyle: 'italic',
@@ -1104,10 +1104,10 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: 'bold',
         textAlign: 'center',
-        color: '#6E6A85',
+        color: '#4B4560',
     },
     activeTabText: {
-        color: '#7A68C8',
+        color: '#4B4560',
     },
     // Message List Item Styles
     messageListItem: {
@@ -1135,7 +1135,7 @@ const styles = StyleSheet.create({
     },
     messageTime: {
         fontSize: 12,
-        color: '#6E6A85',
+        color: '#4B4560',
     },
     messagePreview: {
         fontSize: 14,
@@ -1144,7 +1144,7 @@ const styles = StyleSheet.create({
     },
     messageId: {
         fontSize: 12,
-        color: '#6E6A85',
+        color: '#4B4560',
         fontStyle: 'italic',
     },
     conversationItemWrapper: {

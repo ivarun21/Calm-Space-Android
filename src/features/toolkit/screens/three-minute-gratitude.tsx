@@ -414,7 +414,7 @@ export default function ThreeMinuteGratitude() {
                   setGratitudeInputs(newInputs);
                 }}
                 placeholder={`Something you're grateful for...`}
-                placeholderTextColor="#EFE9FB"
+                placeholderTextColor="#4B4560"
                 style={styles.textInput}
                 onFocus={scrollFocusedIntoView}
                 multiline
@@ -541,12 +541,12 @@ const styles = StyleSheet.create({
   timerText: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#5B4BC4',
+    color: '#171233',
     marginBottom: 10,
   },
   timerLabel: {
     fontSize: 16,
-    color: '#5B4BC4',
+    color: '#171233',
     marginBottom: 15,
   },
   startTimerButton: {
@@ -582,7 +582,7 @@ const styles = StyleSheet.create({
   },
   inputSubtitle: {
     fontSize: 16,
-    color: '#5B4BC4',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
@@ -596,7 +596,7 @@ const styles = StyleSheet.create({
     minWidth: 24,
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#5B4BC4',
+    color: '#171233',
     marginRight: 10,
     marginTop: 10,
   },
@@ -631,7 +631,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   disabledButtonText: {
-    color: '#5B4BC4',
+    color: '#171233',
   },
   historyCard: {
     backgroundColor: 'rgba(247, 240, 254, 0.95)',
@@ -662,7 +662,7 @@ const styles = StyleSheet.create({
   historyDate: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#5B4BC4',
+    color: '#171233',
     marginBottom: 8,
   },
   historyItem: {
@@ -690,7 +690,7 @@ const styles = StyleSheet.create({
   },
   tipText: {
     fontSize: 14,
-    color: '#5B4BC4',
+    color: '#171233',
     marginBottom: 8,
     lineHeight: 20,
   },

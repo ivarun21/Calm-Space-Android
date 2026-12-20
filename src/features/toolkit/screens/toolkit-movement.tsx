@@ -209,17 +209,17 @@ export default function ToolkitMovement() {
 
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
               <View style={{ marginBottom: 20, backgroundColor: '#F7F0FE', padding: 16, borderRadius: 16 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 1</Text>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#171233' }}>Movement Exercise 1</Text>
                 <Text style={{ color: '#171233' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in "Shake It Out" for structure.</Text>
               </View>
 
               <View style={{ marginBottom: 20, backgroundColor: '#F7F0FE', padding: 16, borderRadius: 16 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 2</Text>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#171233' }}>Movement Exercise 2</Text>
                 <Text style={{ color: '#171233' }}>Creative movement prompt: Put on your favorite song and move freely for 2–3 minutes. Focus on how your body feels as you explore different shapes and levels.</Text>
               </View>
 
               <View style={{ marginBottom: 20, backgroundColor: '#F7F0FE', padding: 16, borderRadius: 16 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 3</Text>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#171233' }}>Movement Exercise 3</Text>
                 <Text style={{ color: '#171233' }}>Cool down: Slow your movements, take three deep breaths, and notice any changes in your energy or mood.</Text>
               </View>
             </ScrollView>

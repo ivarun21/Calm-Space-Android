@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   },
   detailLabel: { color: '#4B4560', fontSize: 13, flex: 1 },
   detailValue: { color: '#171233', fontSize: 13, fontWeight: '600', flex: 1, textAlign: 'right' },
-  privacyNote: { color: '#6E6A85', fontSize: 12, lineHeight: 16, marginTop: 8 },
+  privacyNote: { color: '#4B4560', fontSize: 12, lineHeight: 16, marginTop: 8 },
   resetButton: {
     backgroundColor: '#E3EAFB', minHeight: 48, paddingVertical: 12,
     paddingHorizontal: 16, borderRadius: 999, marginTop: 10,
@@ -392,5 +392,5 @@ const styles = StyleSheet.create({
   deleteUserText: { color: '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
   avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#CDEED3', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   avatarText: { fontSize: 20, fontWeight: '800', color: '#2E6B3E' },
-  userSub: { fontSize: 13, color: '#6E6A85', marginTop: 2 },
+  userSub: { fontSize: 13, color: '#4B4560', marginTop: 2 },
 });

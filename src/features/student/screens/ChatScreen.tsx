@@ -1079,7 +1079,7 @@ export default function Chat() {
           onChangeText={setNewMessage}
           editable={Boolean(chatKey) && displayedChatKey === chatKey && !isContactBlocked}
           placeholder="Type a message..."
-          placeholderTextColor="#666"
+          placeholderTextColor="#4B4560"
           multiline
           maxLength={FIELD_LIMITS.chatMessage}
           returnKeyType="send"
@@ -1366,11 +1366,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   myMessageTime: {
-    color: '#6E6A85',
+    color: '#4B4560',
     textAlign: 'right',
   },
   theirMessageTime: {
-    color: '#6E6A85',
+    color: '#4B4560',
   },
   inputContainer: {
     flexDirection: 'row',

@@ -726,7 +726,7 @@ const styles = StyleSheet.create({
     studentInfoTitle: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#7A68C8',
+        color: '#4B4560',
         marginBottom: 10,
     },
     infoRow: {
@@ -835,7 +835,7 @@ const styles = StyleSheet.create({
     },
     timestamp: {
         fontSize: 12,
-        color: '#6E6A85',
+        color: '#4B4560',
     },
     messageText: {
         fontSize: 16,

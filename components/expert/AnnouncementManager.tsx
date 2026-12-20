@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#F7F0FE', borderRadius: 24, padding: 16, marginBottom: 10, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10, elevation: 2 },
   title: { fontWeight: 'bold', color: '#171233' },
   message: { color: '#4B4560', marginTop: 2 },
-  meta: { color: '#6E6A85', fontSize: 12, marginTop: 4 },
+  meta: { color: '#4B4560', fontSize: 12, marginTop: 4 },
   input: { color: '#171233', backgroundColor: '#F7F0FE', borderRadius: 20, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: '#D9CFF5', minHeight: 48, fontSize: 16 },
   messageInput: { minHeight: 80, maxHeight: 180, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 10, marginTop: 10 },

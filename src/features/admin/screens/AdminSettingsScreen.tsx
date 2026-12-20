@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
   },
   timestamp: {
     fontSize: 12,
-    color: '#8A84A3',
+    color: '#4B4560',
     marginLeft: 8,
   },
   senderContact: {
@@ -753,7 +753,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#8A84A3',
+    color: '#4B4560',
     marginTop: 16,
   },
   emptySubtitle: {
@@ -799,6 +799,6 @@ const styles = StyleSheet.create({
   },
   logoutSubtext: {
     fontSize: 13,
-    color: '#8A84A3',
+    color: '#4B4560',
   },
 });

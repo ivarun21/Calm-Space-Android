@@ -145,7 +145,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                                 }
                             }}
                             placeholder="#FF0000"
-                            placeholderTextColor="#888888"
+                            placeholderTextColor="#4B4560"
                             maxLength={7}
                             autoCapitalize="characters"
                             autoCorrect={false}

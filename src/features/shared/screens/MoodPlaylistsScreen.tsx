@@ -430,6 +430,6 @@ const styles = StyleSheet.create({
   miniPlayer: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 16, backgroundColor: '#F7F0FE', borderRadius: 24, padding: 12, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   miniArt: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#D6DDFA', alignItems: 'center', justifyContent: 'center' },
   miniTitle: { fontSize: 15, fontWeight: '800', color: '#171233' },
-  miniSub: { fontSize: 12, color: '#6E6A85', marginTop: 2 },
+  miniSub: { fontSize: 12, color: '#4B4560', marginTop: 2 },
   miniPlay: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#171233', alignItems: 'center', justifyContent: 'center' },
 });

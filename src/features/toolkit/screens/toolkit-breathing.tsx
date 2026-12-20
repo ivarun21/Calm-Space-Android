@@ -1101,7 +1101,7 @@ const styles = StyleSheet.create({
   timerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginTop: 34 },
   timerCol: { alignItems: 'center', minWidth: 64 },
   timerNum: { fontSize: 34, fontWeight: '800', color: '#171233' },
-  timerLab: { fontSize: 11, letterSpacing: 1.2, color: '#6E6A85', fontWeight: '700', marginTop: 2 },
+  timerLab: { fontSize: 11, letterSpacing: 1.2, color: '#4B4560', fontWeight: '700', marginTop: 2 },
   timerColon: { fontSize: 30, fontWeight: '800', color: '#171233' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 24 },
   exChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB' },

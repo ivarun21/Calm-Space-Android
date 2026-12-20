@@ -275,7 +275,7 @@ export default function EnhancedDoodle() {
         <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#4B4560' }}>
           The doodle feature requires a development build to work properly. It's not available in Expo Go.
         </Text>
-        <Text style={{ fontSize: 14, marginBottom: 30, textAlign: 'center', color: '#6E6A85' }}>
+        <Text style={{ fontSize: 14, marginBottom: 30, textAlign: 'center', color: '#4B4560' }}>
           To use this feature, please create a development build or use a physical device build.
         </Text>
         <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />

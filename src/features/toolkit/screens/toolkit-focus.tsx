@@ -80,11 +80,11 @@ export default function ToolkitFocus() {
     { challenge: "Name all the RED things around you", color: "#C2436B", icon: "ellipse" as const },
     { challenge: "Name all the BLUE things around you", color: "#5B4BC4", icon: "ellipse" as const },
     { challenge: "Name all the GREEN things around you", color: "#5E9C76", icon: "ellipse" as const },
-    { challenge: "Name all the ROUND things around you", color: "#8B7AC8", icon: "ellipse-outline" as const },
+    { challenge: "Name all the ROUND things around you", color: "#4B4560", icon: "ellipse-outline" as const },
     { challenge: "Name all the SQUARE things around you", color: "#B3A6E6", icon: "square-outline" as const },
-    { challenge: "Name all the SOFT things around you", color: "#8B7AC8", icon: "heart-outline" as const },
+    { challenge: "Name all the SOFT things around you", color: "#4B4560", icon: "heart-outline" as const },
     { challenge: "Name all the SHINY things around you", color: "#E7E4FB", icon: "sparkles-outline" as const },
-    { challenge: "Name all the WOODEN things around you", color: "#8B7AC8", icon: "leaf-outline" as const }
+    { challenge: "Name all the WOODEN things around you", color: "#4B4560", icon: "leaf-outline" as const }
   ];
 
   // Concrete flip the script examples (Q = negative thought, A = constructive reframe)
@@ -687,7 +687,7 @@ const styles = StyleSheet.create({
   answerLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#D9CFF5',
+    color: '#4B4560',
     marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.8,

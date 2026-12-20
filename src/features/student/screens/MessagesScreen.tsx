@@ -865,7 +865,7 @@ const styles = StyleSheet.create({
   },
   clearButtonText: {
     fontSize: 16,
-    color: '#6E6A85',
+    color: '#4B4560',
     fontWeight: 'bold',
   },
   messagesArea: {
@@ -925,7 +925,7 @@ const styles = StyleSheet.create({
   },
   timestamp: {
     fontSize: 12,
-    color: '#6E6A85',
+    color: '#4B4560',
   },
   lastMessage: {
     fontSize: 14,
@@ -978,7 +978,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
-    color: '#6E6A85',
+    color: '#4B4560',
     textAlign: 'center',
   },
   openChatButton: {
@@ -1009,7 +1009,7 @@ const styles = StyleSheet.create({
   },
   senderTypeLabel: {
     fontSize: 12,
-    color: '#8B7AC8',
+    color: '#4B4560',
     fontWeight: '600',
     marginTop: 4,
   },
@@ -1167,7 +1167,7 @@ const styles = StyleSheet.create({
   chatDeleteButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#8B7AC8',
+    color: '#4B4560',
   },
   chatDeleteButtonTextActive: {
     color: '#FFFFFF',

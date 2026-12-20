@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#6E6A85',
+    color: '#4B4560',
     marginTop: 15,
   },
   emptyText: {
@@ -1199,7 +1199,7 @@ const styles = StyleSheet.create({
   },
   sessionRequestedAt: {
     fontSize: 12,
-    color: '#6E6A85',
+    color: '#4B4560',
     fontStyle: 'italic',
   },
   studentSection: {
@@ -1217,7 +1217,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#6E6A85',
+    color: '#4B4560',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 12,
@@ -1251,7 +1251,7 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 13,
-    color: '#6E6A85',
+    color: '#4B4560',
     marginBottom: 2,
   },
   detailValue: {
@@ -1264,7 +1264,7 @@ const styles = StyleSheet.create({
   },
   requestedAt: {
     fontSize: 13,
-    color: '#6E6A85',
+    color: '#4B4560',
     fontStyle: 'italic',
   },
   actionButton: {
