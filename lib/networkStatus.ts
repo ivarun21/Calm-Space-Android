@@ -35,6 +35,13 @@ function ensureSubscription() {
   }).catch(() => undefined);
 }
 
+/** Last known connectivity, for submit-time guards that must
+ * answer immediately instead of awaiting a network round-trip. */
+export function isOnlineNow(): boolean {
+  ensureSubscription();
+  return currentOnline;
+}
+
 export function subscribeOnline(listener: (online: boolean) => void): () => void {
   ensureSubscription();
   listeners.add(listener);

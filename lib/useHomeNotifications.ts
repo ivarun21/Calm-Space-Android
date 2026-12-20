@@ -21,6 +21,7 @@ import {
 import { logger } from '@/lib/logger';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationsPrefKey } from '@/lib/accountSettings';
+import { syncSessionReminders } from '@/lib/sessionReminders';
 import {
   startUnreadMessageWatcher,
   stopUnreadMessageWatcher,
@@ -100,6 +101,7 @@ export function useHomeNotifications({
       } else if (status === 'granted' && userId) {
         void registerForPushNotificationsAsync(userId).catch(() => undefined);
         void ensureDailyMoodReminder(userId).catch(() => undefined);
+        void syncSessionReminders(userId).catch(() => undefined);
       } else {
         logger.debug('Notification permission not granted');
       }
@@ -129,6 +131,7 @@ export function useHomeNotifications({
     if (granted && callbacksRef.current.userId) {
       void registerForPushNotificationsAsync(callbacksRef.current.userId).catch(() => undefined);
       void ensureDailyMoodReminder(callbacksRef.current.userId).catch(() => undefined);
+      void syncSessionReminders(callbacksRef.current.userId).catch(() => undefined);
     }
   }, [requestPermission]);
 

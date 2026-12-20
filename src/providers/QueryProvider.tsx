@@ -1,5 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { PropsWithChildren, useMemo } from 'react';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
+import { PropsWithChildren, useEffect, useMemo } from 'react';
+import { AppState } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function QueryProvider({ children }: PropsWithChildren) {
@@ -9,7 +10,35 @@ export default function QueryProvider({ children }: PropsWithChildren) {
   // Give each signed-in identity a fresh query cache. Previously a global
   // QueryClient could display another account's cached profile/messages after
   // logout or account switching.
-  const client = useMemo(() => new QueryClient(), [userId]);
+  const client = useMemo(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            // One retry, not the default three: on a poor connection
+            // the error state (with its retry button) should arrive
+            // in seconds, not after a long backoff chain.
+            retry: 1,
+            // Tab switches reuse fresh data instead of refetching
+            // every time; pull-to-refresh and invalidation still
+            // force an update.
+            staleTime: 15_000,
+            gcTime: 5 * 60_000,
+          },
+        },
+      }),
+    [userId],
+  );
+
+  // React Native has no window focus: tell React Query the app is
+  // "focused" again when it returns to the foreground, so stale
+  // screens refresh instead of showing old data.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      focusManager.setFocused(state === 'active');
+    });
+    return () => sub.remove();
+  }, []);
 
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }

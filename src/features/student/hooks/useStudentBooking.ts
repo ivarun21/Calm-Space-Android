@@ -9,6 +9,7 @@ import { isBookingRpcMissing, resolveSlotOwner } from '@/lib/bookingAttempt';
 import { requestEventPush } from '@/lib/notificationService';
 import { recordAudit } from '@/lib/integrity';
 import { encryptForUser } from '@/lib/privateData';
+import { isOnlineNow } from '@/lib/networkStatus';
 
 export const useStudentBooking = (profile: Profile | null | undefined) => {
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -81,6 +82,9 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     type: 'EXPERT' | 'PEER';
   }) => {
     if (!profile) throw new Error('Please sign in again before booking.');
+    if (!isOnlineNow()) {
+      throw new Error('No internet connection. Check your connection and try again.');
+    }
     if (params.expertId && params.expertId === profile.id) {
       throw new Error('You cannot book a session with yourself.');
     }
