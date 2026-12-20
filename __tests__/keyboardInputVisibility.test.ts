@@ -115,12 +115,13 @@ describe('point 12: chat composer har phone par poora dikhe', () => {
     // Keyboard band: safe area ya kam se kam 14
     expect(composerBottomPadding(0, false)).toBe(14);
     expect(composerBottomPadding(34, false)).toBe(34);
-    // Keyboard khula: kam se kam 14, gesture inset ka hissa cap 20 tak
-    expect(composerBottomPadding(0, true)).toBe(14);
-    expect(composerBottomPadding(16, true)).toBe(16);
-    expect(composerBottomPadding(48, true)).toBe(20);
+    // Keyboard khula: Varun 20 Dec phone test ke baad kam se kam 18,
+    // gesture inset ka hissa cap 24 tak, taaki input/send clear dikhe
+    expect(composerBottomPadding(0, true)).toBe(18);
+    expect(composerBottomPadding(16, true)).toBe(18);
+    expect(composerBottomPadding(48, true)).toBe(24);
     // Kharab value par bhi safe gap
-    expect(composerBottomPadding(NaN, true)).toBe(14);
+    expect(composerBottomPadding(NaN, true)).toBe(18);
   });
 
   it('keyboard unchai badalne (emoji panel) par inset update hota hai', () => {
@@ -169,5 +170,30 @@ describe('community comments sheet keyboard (19 Dec video bug)', () => {
     expect(buddy).toContain('paddingBottom: commentsKeyboardInset');
     const admin = read('components/admin/modals/CommentsModal.tsx');
     expect(admin).toContain('paddingBottom: keyboardInset');
+  });
+});
+
+describe('Varun 20 Dec phone test: comments input wapas, messages composer upar', () => {
+  const lib = read('lib/useComposerPadding.ts');
+
+  it('keyboard band hone ke baad changeFrame inset zinda nahi karta', () => {
+    // Band hone ke baad aane wala chhota changeFrame comments input ko
+    // halka sa upar chhod deta tha; visible guard use rokta hai aur
+    // hide par inset pakka 0 hota hai.
+    expect(lib).toContain('keyboardVisibleRef');
+    expect(lib).toContain('if (!keyboardVisibleRef.current) return;');
+    expect(lib).toContain('keyboardVisibleRef.current = false;');
+    expect(lib).toContain('setKeyboardHeight(0);');
+  });
+
+  it('inset smooth animation se 0 par wapas aata hai', () => {
+    expect(lib).toContain('Animated.timing(anim');
+    expect(lib).toContain('toValue: 0');
+    expect(lib).toContain('duration: 220');
+  });
+
+  it('keyboard ke upar extra lift hai taaki messages box clear dikhe', () => {
+    expect(lib).toContain('KEYBOARD_COMPOSER_LIFT = 8');
+    expect(lib).toContain('rawInset + KEYBOARD_COMPOSER_LIFT');
   });
 });

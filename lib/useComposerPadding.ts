@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Dimensions, Keyboard, Platform, UIManager, useWindowDimensions,
+  Animated, Dimensions, Keyboard, Platform, UIManager, useWindowDimensions,
   type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +21,9 @@ export function composerBottomPadding(insetsBottom: number, keyboardVisible: boo
     // (gesture bar wale phone), lekin poora inset nahi: 3-button nav
     // wale phone par keyboard nav bar ke upar baithta hai, poora inset
     // composer ko keyboard se bahut upar tairta chhod dega.
-    return Math.max(COMPOSER_MIN_BOTTOM_GAP, Math.min(safeInset, 20));
+    // Varun (20 Dec, nayi APK phone test): input/send box keyboard ke
+    // neeche aa raha tha, thoda aur upar chahiye taaki clear dikhe.
+    return Math.max(18, Math.min(safeInset, 24));
   }
   return Math.max(safeInset, COMPOSER_MIN_BOTTOM_GAP);
 }
@@ -63,6 +65,12 @@ export function keyboardComposerInset(input: {
   return Math.max(0, Math.round(keyboardHeight - alreadyResized));
 }
 
+// Keyboard ki reported unchai kuch phone par suggestion strip jitni
+// kam aati hai, composer ka neeche wala hissa keyboard ke peeche reh
+// jaata tha (Varun, 20 Dec phone test). Itna extra lift har jagah
+// input ko keyboard ke upar saaf dikhata hai.
+export const KEYBOARD_COMPOSER_LIFT = 8;
+
 /** Android par composer ko keyboard ke theek upar rakho; keyboard
  *  band hote hi wapas neeche. iOS par KeyboardAvoidingView padding
  *  ye kaam karta hai, isliye wahan 0. */
@@ -70,6 +78,11 @@ export function useKeyboardComposerInset(): number {
   const { height: windowHeight } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const baselineRef = useRef(windowHeight);
+  // Keyboard band hone ke baad bhi kuch phone par changeFrame event
+  // chhoti unchai ke saath baad mein aata hai; bina is guard ke woh
+  // inset ko phir se chhota sa upar kar deta tha aur comments input
+  // apni asal jagah par wapas nahi aata tha (Varun, 20 Dec).
+  const keyboardVisibleRef = useRef(false);
 
   useEffect(() => {
     if (keyboardHeight === 0) baselineRef.current = windowHeight;
@@ -78,15 +91,24 @@ export function useKeyboardComposerInset(): number {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const show = Keyboard.addListener('keyboardDidShow', (event) => {
+      keyboardVisibleRef.current = true;
       setKeyboardHeight(event.endCoordinates?.height ?? 0);
     });
     // Emoji panel / suggestion bar khulne se keyboard ki unchai badal
     // jaati hai; bina iske composer nayi unchai ke peeche chhup jaata tha.
+    // Sirf tab jab keyboard khula ho: band hone ke baad aane wala
+    // changeFrame inset ko zinda nahi karega.
     const changeFrame = Keyboard.addListener('keyboardDidChangeFrame', (event) => {
+      if (!keyboardVisibleRef.current) return;
       const height = event.endCoordinates?.height ?? 0;
       if (height > 0) setKeyboardHeight(height);
+      else {
+        keyboardVisibleRef.current = false;
+        setKeyboardHeight(0);
+      }
     });
     const hide = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardVisibleRef.current = false;
       setKeyboardHeight(0);
     });
     return () => {
@@ -96,12 +118,53 @@ export function useKeyboardComposerInset(): number {
     };
   }, []);
 
-  if (Platform.OS !== 'android') return 0;
-  return keyboardComposerInset({
+  const rawInset = Platform.OS !== 'android' ? 0 : keyboardComposerInset({
     keyboardHeight,
     baselineHeight: baselineRef.current,
     currentHeight: windowHeight,
   });
+  const targetInset = rawInset > 0 ? rawInset + KEYBOARD_COMPOSER_LIFT : 0;
+
+  // Keyboard band hone par inset ekdum 0 par girne ke bajaye smooth
+  // animation se wapas aaye, taaki input jhatke se neeche na gire aur
+  // asal jagah par hi ruke. Khulne par turant lagao: keyboard pehle
+  // hi khul chuka hota hai, der karne par input peeche chhupega.
+  const [displayInset, setDisplayInset] = useState(0);
+  const displayRef = useRef(0);
+  const animRef = useRef(new Animated.Value(0));
+
+  useEffect(() => {
+    const anim = animRef.current;
+    if (targetInset > 0) {
+      anim.stopAnimation();
+      anim.setValue(targetInset);
+      displayRef.current = targetInset;
+      setDisplayInset(targetInset);
+      return;
+    }
+    if (displayRef.current <= 0) return;
+    anim.setValue(displayRef.current);
+    const listenerId = anim.addListener(({ value }) => {
+      const next = Math.max(0, Math.round(value));
+      displayRef.current = next;
+      setDisplayInset(next);
+    });
+    Animated.timing(anim, {
+      toValue: 0,
+      duration: 220,
+      useNativeDriver: false,
+    }).start(() => {
+      anim.removeListener(listenerId);
+      displayRef.current = 0;
+      setDisplayInset(0);
+    });
+    return () => {
+      anim.stopAnimation();
+      anim.removeListener(listenerId);
+    };
+  }, [targetInset]);
+
+  return displayInset;
 }
 
 /** Scroll content ke neeche kitni jagah chhodo taaki aakhri field bhi
@@ -136,18 +199,27 @@ export function useKeyboardSafeScroll() {
   const insetRef = useRef(keyboardInset);
   insetRef.current = keyboardInset;
   const keyboardHeightRef = useRef(0);
+  const keyboardVisibleRef = useRef(false);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const show = Keyboard.addListener(showEvent, (event) => {
+      keyboardVisibleRef.current = true;
       keyboardHeightRef.current = event.endCoordinates?.height ?? 0;
     });
     const changeFrame = Keyboard.addListener('keyboardDidChangeFrame', (event) => {
+      // Band hone ke baad aane wala changeFrame unchai zinda na kare.
+      if (!keyboardVisibleRef.current) return;
       const height = event.endCoordinates?.height ?? 0;
       if (height > 0) keyboardHeightRef.current = height;
+      else {
+        keyboardVisibleRef.current = false;
+        keyboardHeightRef.current = 0;
+      }
     });
     const hide = Keyboard.addListener(hideEvent, () => {
+      keyboardVisibleRef.current = false;
       keyboardHeightRef.current = 0;
     });
     return () => {
