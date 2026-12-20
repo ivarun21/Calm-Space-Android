@@ -1,6 +1,7 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
-  canDeleteUser, canSendPasswordReset, deleteUserAsAdmin,
-  isReviewerAccount, sendPasswordResetLink,
+  canDeleteUser, deleteUserAsAdmin, isReviewerAccount,
 } from '@/lib/adminUserManage';
 
 const admin = 'admin-1';
@@ -65,18 +66,16 @@ describe('admin delete user guards', () => {
   });
 });
 
-describe('admin password reset link', () => {
-  it('needs a real email', () => {
-    expect(canSendPasswordReset(admin, student)).toBe(true);
-    expect(canSendPasswordReset(admin, { ...student, email: 'N/A' })).toBe(false);
-    expect(canSendPasswordReset(admin, { ...student, email: null })).toBe(false);
-  });
-
-  it('sends the link to the user email only', async () => {
-    const resetPasswordForEmail = jest.fn(async () => ({ error: null }));
-    const client = { auth: { resetPasswordForEmail } };
-    await expect(sendPasswordResetLink(admin, student, client))
-      .resolves.toEqual({ ok: true });
-    expect(resetPasswordForEmail).toHaveBeenCalledWith('asha@example.com');
+describe('admin cannot change passwords', () => {
+  it('no reset link button or helper anywhere in admin panel', () => {
+    const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
+    for (const f of [
+      'components/admin/AdminUserCard.tsx',
+      'src/features/admin/screens/AdminHomeScreen.tsx',
+      'lib/adminUserManage.ts',
+    ]) {
+      expect(read(f)).not.toContain('Send Password Reset Link');
+      expect(read(f)).not.toContain('sendPasswordResetLink');
+    }
   });
 });

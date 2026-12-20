@@ -100,44 +100,7 @@ export async function deleteUserAsAdmin(
   }
 }
 
-/** A real email is needed before a reset link can be sent. */
-export function canSendPasswordReset(
-  adminId: string | null | undefined,
-  target: ManageableUser | null | undefined,
-): boolean {
-  if (!adminId || !target?.id) return false;
-  const email = emailOf(target);
-  return email.includes('@') && email !== 'n/a';
-}
-
-export type PasswordResetResult =
-  | { ok: true }
-  | { ok: false; error: string };
-
-/**
- * Send the user a password-reset link on their own email. Uses the
- * public Supabase Auth endpoint, so it works with existing
- * permissions — no migration needed. The admin never sees or sets
- * the user's password.
- */
-export async function sendPasswordResetLink(
-  adminId: string | null | undefined,
-  target: ManageableUser | null | undefined,
-  client: any = supabase,
-): Promise<PasswordResetResult> {
-  if (!canSendPasswordReset(adminId, target) || !target) {
-    return { ok: false, error: 'No email is saved for this user, so a reset link cannot be sent.' };
-  }
-  try {
-    const { error } = await client.auth.resetPasswordForEmail(emailOf(target));
-    if (error) {
-      return { ok: false, error: 'Reset link could not be sent right now. Please try again.' };
-    }
-    return { ok: true };
-  } catch {
-    return { ok: false, error: 'Reset link could not be sent right now. Please try again.' };
-  }
-}
+// Admin panel se kisi ka password change/reset nahi hota (20 Dec 2026).
 
 export interface UserMetadataCounts {
   activityCount: number | null;

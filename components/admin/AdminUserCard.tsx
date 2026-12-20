@@ -20,14 +20,11 @@ interface AdminUserCardProps {
   /** Delete this user from the database (confirm handled by parent). */
   onDeleteUserPress?: (user: AdminUser) => void;
   deletingUser?: boolean;
-  /** Email the user a password-reset link (confirm handled by parent). */
-  onSendPasswordResetPress?: (user: AdminUser) => void;
-  sendingPasswordReset?: boolean;
 }
 
 export const AdminUserCard: React.FC<AdminUserCardProps> = ({
   user, currentUserId, onChangeTypePress, onRemoveAuthenticatorPress, removingAuthenticator, hasAuthenticator, blocked, onToggleBlockPress,
-  onDeleteUserPress, deletingUser, onSendPasswordResetPress, sendingPasswordReset,
+  onDeleteUserPress, deletingUser,
 }) => {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [counts, setCounts] = useState<UserMetadataCounts | null>(null);
@@ -183,20 +180,6 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           </View>
         )}
 
-        {onSendPasswordResetPress && user.type !== 'ADMIN' && !isSelf && (
-          <TouchableOpacity activeOpacity={0.85}
-            style={[styles.resetButton, sendingPasswordReset && { opacity: 0.6 }]}
-            onPress={() => onSendPasswordResetPress(user)}
-            disabled={sendingPasswordReset}
-            accessibilityRole="button"
-            accessibilityLabel={`Send password reset link to ${user.name}`}
-            accessibilityState={{ disabled: Boolean(sendingPasswordReset), busy: Boolean(sendingPasswordReset) }}
-          >
-            <Text style={styles.resetText}>
-              {sendingPasswordReset ? 'Sending...' : 'Send Password Reset Link'}
-            </Text>
-          </TouchableOpacity>
-        )}
 
         {onDeleteUserPress && user.type !== 'ADMIN' && !isSelf && (
           <TouchableOpacity activeOpacity={0.85}

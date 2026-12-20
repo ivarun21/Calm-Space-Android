@@ -25,8 +25,7 @@ import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { canRemoveAuthenticator, removeUserAuthenticator } from '@/lib/adminAuthenticatorReset';
 import {
-  canDeleteUser, canSendPasswordReset, deleteUserAsAdmin,
-  isReviewerAccount, sendPasswordResetLink,
+  canDeleteUser, deleteUserAsAdmin, isReviewerAccount,
 } from '@/lib/adminUserManage';
 import { filterAdminUsers } from '@/lib/adminUserSearch';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
@@ -258,37 +257,7 @@ export default function AdminHome() {
   };
 
 
-  // Password reset link: user ke apne email par jaata hai, admin
-  // password kabhi nahi dekhta. Confirm pehle, galti se tap na ho.
-  const [sendingResetId, setSendingResetId] = useState<string | null>(null);
-  const handleSendPasswordReset = (user: AdminUser) => {
-    const adminId = session?.user.id;
-    if (!hasAdminAccess || !adminId || sendingResetId) return;
-    if (!canSendPasswordReset(adminId, user)) {
-      Alert.alert('Cannot send', 'No email is saved for this user, so a reset link cannot be sent.');
-      return;
-    }
-    Alert.alert(
-      'Send password reset link?',
-      `A password reset link will be emailed to ${user.email}. ${user.name} can set a new password from that link.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Send link',
-          onPress: async () => {
-            setSendingResetId(user.id);
-            try {
-              const result = await sendPasswordResetLink(adminId, user);
-              if (!result.ok) Alert.alert('Could not send', result.error);
-              else Alert.alert('Done', `Password reset link sent to ${user.email}.`);
-            } finally {
-              setSendingResetId(null);
-            }
-          },
-        },
-      ],
-    );
-  };
+  // Admin panel se password change/reset nahi hota (20 Dec 2026).
 
   // Delete user: sabse khatarnak action — do baar confirm, reviewer
   // account par extra warning. Khud ko aur ADMIN ko delete kabhi
@@ -560,8 +529,6 @@ export default function AdminHome() {
             removingAuthenticator={removingAuthenticatorId === user.id}
             onDeleteUserPress={handleDeleteUser}
             deletingUser={deletingUserId === user.id}
-            onSendPasswordResetPress={handleSendPasswordReset}
-            sendingPasswordReset={sendingResetId === user.id}
             hasAuthenticator={authenticatorIds?.has(user.id) ?? false}
           />
         ))
