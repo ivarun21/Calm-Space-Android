@@ -1,13 +1,13 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
-  createResetOtpRow,
-  revealResetOtp,
+  abandonPasswordReset,
   maskEmail,
   requestPasswordReset,
-  resetPasswordWithOtp,
+  sendResetOtp,
+  updatePasswordAfterOtp,
   validateForgotPasswordDetails,
-  verifyTableResetOtp,
+  verifyResetOtp,
 } from '@/lib/forgotPassword';
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
@@ -66,7 +66,7 @@ describe('forgot password', () => {
     expect(login).toContain('Forgot Password?');
     const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
     expect(screen).toContain('cannot be opened with the');
-    expect(screen).toContain('verifyTableResetOtp');
+    expect(screen).toContain('verifyResetOtp');
     expect(screen).toContain('5 minutes and only once');
     const migration = read(
       'supabase/migrations/20261220_forgot_password_details.sql',
@@ -79,40 +79,68 @@ describe('forgot password', () => {
 });
 
 
-describe('OTP table flow and boxes', () => {
-  it('row pehle banti hai, sawal sahi hon tabhi code dikhta hai, match par password badalta hai', async () => {
-    const checked = validateForgotPasswordDetails(good);
-    if (!checked.ok) throw new Error('setup');
-    const calls: string[] = [];
+describe('OTP email par, app mein nahi', () => {
+  it('code email se jata hai, galat code par kuch nahi badalta', async () => {
+    const sent: string[] = [];
     const client = {
-      rpc: async (name: string) => {
-        calls.push(name);
-        if (name === 'create_password_reset_otp') return { data: true, error: null };
-        if (name === 'reveal_password_reset_otp') return { data: '452321', error: null };
-        return { data: true, error: null };
+      auth: {
+        resetPasswordForEmail: async (email: string) => {
+          sent.push(email);
+          return { error: null };
+        },
+        verifyOtp: async ({ token }: { token: string }) => (
+          token === '452321'
+            ? { data: { session: { access_token: 'x' } }, error: null }
+            : { data: { session: null }, error: new Error('bad') }
+        ),
+        updateUser: async () => ({ error: null }),
+        signOut: async () => ({ error: null }),
+      },
+      rpc: async () => ({ data: true, error: null }),
+    };
+    await expect(sendResetOtp(good.email, client)).resolves.toBe(true);
+    expect(sent).toEqual(['student@example.com']);
+    await expect(verifyResetOtp(good.email, '000000', client)).resolves.toBe(false);
+    await expect(verifyResetOtp(good.email, '452321', client)).resolves.toBe(true);
+
+    const broken = {
+      auth: {
+        resetPasswordForEmail: async () => ({ error: new Error('smtp') }),
       },
     };
-    await expect(createResetOtpRow(good.email, client)).resolves.toBe(true);
-    await expect(revealResetOtp(checked.value, client)).resolves.toBe('452321');
-    await expect(verifyTableResetOtp(good.email, '452321', client)).resolves.toBe(true);
-    await expect(resetPasswordWithOtp(good.email, '452321', 'NewPass123', client))
-      .resolves.toBe(true);
-    expect(calls).toEqual([
-      'create_password_reset_otp',
-      'reveal_password_reset_otp',
-      'verify_password_reset_otp',
-      'reset_password_with_otp',
-    ]);
-
-    const noMatch = { rpc: async () => ({ data: null, error: null }) };
-    await expect(revealResetOtp(checked.value, noMatch)).resolves.toBeNull();
-    const wrong = { rpc: async () => ({ data: false, error: null }) };
-    await expect(verifyTableResetOtp(good.email, '000000', wrong)).resolves.toBe(false);
-    await expect(resetPasswordWithOtp(good.email, '000000', 'NewPass123', wrong))
-      .resolves.toBe(false);
+    await expect(sendResetOtp(good.email, broken)).resolves.toBe(false);
   });
 
-  it('har 6-digit jagah sirf boxes, dusra input box nahi', () => {
+  it('password sirf New screen poori karne par badalta hai, back par nahi', async () => {
+    const calls: string[] = [];
+    const client = {
+      auth: {
+        updateUser: async ({ password }: { password: string }) => {
+          calls.push(`update:${password}`);
+          return { error: null };
+        },
+        signOut: async () => {
+          calls.push('signOut');
+          return { error: null };
+        },
+      },
+    };
+    // Back wala raasta: sirf session band, password update kabhi nahi.
+    await abandonPasswordReset(client);
+    expect(calls).toEqual(['signOut']);
+    await expect(updatePasswordAfterOtp('NewPass123', client)).resolves.toBe(true);
+    expect(calls).toEqual(['signOut', 'update:NewPass123']);
+
+    const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
+    const submit = screen.indexOf('const submitPassword');
+    const update = screen.indexOf('updatePasswordAfterOtp(newPassword)');
+    expect(update).toBeGreaterThan(submit);
+    expect(screen).toContain('abandonPasswordReset');
+    expect(screen).toContain('hardwareBackPress');
+    expect(screen).not.toContain('resetPasswordWithOtp');
+  });
+
+  it('har 6-digit jagah sirf boxes, code app mein kahin nahi dikhta', () => {
     for (const file of [
       'src/features/auth/screens/ForgotPasswordScreen.tsx',
       'components/RecoveryPinGate.tsx',
@@ -124,28 +152,28 @@ describe('OTP table flow and boxes', () => {
       expect(src).not.toContain('placeholder="6-digit code"');
       expect(src).not.toContain("'6-digit code', {");
     }
-    const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
-    // Row pehle, sawal baad mein, code tabhi dikhe jab sawal sahi.
-    expect(screen).toContain('createResetOtpRow');
-    expect(screen).toContain('revealResetOtp');
-    expect(screen).toContain('shownCode');
-    expect(screen).not.toContain('sendResetOtp');
-    expect(screen).not.toContain('resetPasswordForEmail');
+    for (const file of [
+      'src/features/auth/screens/ForgotPasswordScreen.tsx',
+      'components/RecoveryPinGate.tsx',
+    ]) {
+      const src = read(file);
+      expect(src).toContain('sendResetOtp');
+      expect(src).toContain('verifyResetOtp');
+      expect(src).toContain('sent to');
+      expect(src).not.toContain('shownCode');
+      expect(src).not.toContain('revealResetOtp');
+      expect(src).not.toContain('createResetOtpRow');
+      expect(src).not.toContain('codeCard');
+    }
   });
 
-  it('migration mein OTP table, random, lock aur same-day niyam hai', () => {
+  it('migration purani table wali raah band karti hai', () => {
     const migration = read(
-      'supabase/migrations/20261220_otp_table_forgot_password.sql',
+      'supabase/migrations/20261220_otp_email_only.sql',
     );
-    expect(migration).toContain('create table if not exists public.password_reset_otps');
-    expect(migration).toContain('random()');
-    expect(migration).toContain("interval '30 minutes'");
-    expect(migration).toContain('v_recent >= 5');
-    expect(migration).toContain('Asia/Kolkata');
-    expect(migration).toContain("interval '5 minutes'");
-    expect(migration).toContain('used_at');
-    expect(migration).toContain('reset_password_with_otp');
-    expect(migration).toContain('reveal_password_reset_otp');
+    expect(migration).toContain('revoke all on function public.reveal_password_reset_otp');
+    expect(migration).toContain('revoke all on function public.reset_password_with_otp');
+    expect(migration).toContain('from public, anon, authenticated');
   });
 
   it('settings change password ka kram current, new, confirm hai', () => {

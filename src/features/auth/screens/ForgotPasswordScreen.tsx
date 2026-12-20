@@ -1,21 +1,22 @@
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
+  ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { supabase } from '@/lib/supabase';
 import {
-  createResetOtpRow,
-  revealResetOtp,
+  abandonPasswordReset,
   maskEmail,
-  resetPasswordWithOtp,
+  sendResetOtp,
+  updatePasswordAfterOtp,
   validateForgotPasswordDetails,
-  verifyTableResetOtp,
+  verifyResetDetails,
+  verifyResetOtp,
 } from '@/lib/forgotPassword';
 import PinBoxes from '@/components/PinBoxes';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
@@ -23,12 +24,13 @@ import { hasRecoveryPin, isValidRecoveryPin, restoreKeyPairWithPin } from '@/lib
 
 type Step = 'email' | 'details' | 'otp' | 'password' | 'pin' | 'done';
 
-// Forgot Password kram: email -> Send Code dabate hi OTP table
-// mein nayi row -> security details (registration, DOB, phone)
-// ke sawal -> sawal sahi hon tabhi code app mein email jaisa
-// dikhta hai masked email ke saath (5 minute, ek baar) -> code
-// match -> new password -> recovery PIN hai to purana locked
-// data wapas.
+// Forgot Password kram: email -> security details (registration,
+// DOB, phone) ke sawal -> sawal sahi hon tabhi 6-digit code email
+// par jata hai, app mein code kabhi nahi dikhta -> user email app
+// mein code dekh kar yahan daalta hai -> code match -> new
+// password screen poori karne par hi password badalta hai, back
+// karne par purana password hi rehta hai -> recovery PIN hai to
+// purana locked data wapas.
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   // Email box aur Send Code keyboard ke upar rahen: manual inset +
@@ -45,7 +47,6 @@ export default function ForgotPasswordScreen() {
   const [pin, setPin] = useState('');
   const [pinAvailable, setPinAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [shownCode, setShownCode] = useState('');
   const inFlight = useRef(false);
 
   const run = async (work: () => Promise<void>) => {
@@ -62,25 +63,16 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  // Send Code dabate hi OTP row ban jati hai, sawal uske baad.
+  // Pehle email, phir security sawal. Code email par tabhi jayega
+  // jab sawal sahi honge, app mein code kabhi nahi dikhega.
   const submitEmail = () => run(async () => {
     if (!email.includes('@')) {
       Toast.show({ type: 'error', text1: 'Enter a valid email address.' });
       return;
     }
-    const made = await createResetOtpRow(email);
-    if (!made) {
-      Toast.show({
-        type: 'error',
-        text1: 'Too many codes were asked for. Please wait a while and try again.',
-      });
-      return;
-    }
     setStep('details');
   });
 
-  // Security sawal sahi hon tabhi code dikhta hai, email jaisa
-  // card mein, masked email ke saath.
   const submitDetails = () => run(async () => {
     const checked = validateForgotPasswordDetails({
       email, registrationNumber, dateOfBirth, phoneNumber,
@@ -89,40 +81,41 @@ export default function ForgotPasswordScreen() {
       Toast.show({ type: 'error', text1: checked.error });
       return;
     }
-    const code = await revealResetOtp(checked.value);
-    if (!code) {
+    const matched = await verifyResetDetails(checked.value).catch(() => false);
+    if (!matched) {
       Toast.show({
         type: 'error',
-        text1: 'Those details do not match, or too many codes were asked for. Please check, wait a while, and try again.',
+        text1: 'Those details do not match. Please check and try again.',
       });
       return;
     }
-    setShownCode(code);
+    const sent = await sendResetOtp(email).catch(() => false);
+    if (!sent) {
+      Toast.show({
+        type: 'error',
+        text1: 'The code could not be sent to your email. Please wait a moment and try again.',
+      });
+      return;
+    }
     setOtp('');
     setStep('otp');
   });
 
   const resendOtp = () => run(async () => {
-    const checked = validateForgotPasswordDetails({
-      email, registrationNumber, dateOfBirth, phoneNumber,
-    });
-    if (!checked.ok) return;
-    const made = await createResetOtpRow(email);
-    const code = made ? await revealResetOtp(checked.value) : null;
-    if (!code) {
+    const sent = await sendResetOtp(email).catch(() => false);
+    if (!sent) {
       Toast.show({
         type: 'error',
-        text1: 'A new code could not be made. Please wait a while and try again.',
+        text1: 'A new code could not be sent to your email. Please wait a moment and try again.',
       });
       return;
     }
-    setShownCode(code);
     setOtp('');
-    Toast.show({ type: 'success', text1: 'A new code is ready.' });
+    Toast.show({ type: 'success', text1: 'A new code has been sent to your email.' });
   });
 
   const submitOtp = () => run(async () => {
-    const ok = await verifyTableResetOtp(email, otp).catch(() => false);
+    const ok = await verifyResetOtp(email, otp).catch(() => false);
     if (!ok) {
       Toast.show({ type: 'error', text1: 'That code is not valid. Check the code and try again.' });
       return;
@@ -140,19 +133,15 @@ export default function ForgotPasswordScreen() {
       Toast.show({ type: 'error', text1: 'Passwords do not match' });
       return;
     }
-    const ok = await resetPasswordWithOtp(email, otp, newPassword);
+    // Password sirf yahan badalta hai, New Password screen poori
+    // karke Update dabane par. Isse pehle back karne par purana
+    // password hi rehta hai.
+    const ok = await updatePasswordAfterOtp(newPassword);
     if (!ok) {
-      Toast.show({ type: 'error', text1: 'That code is not valid any more. Please ask for a new code and try again.' });
-      setStep('otp');
+      Toast.show({ type: 'error', text1: 'Your password could not be updated. Please try again.' });
       return;
     }
-    // Naye password se login karke session lo, taaki recovery PIN
-    // se purana locked data wapas khul sake.
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password: newPassword,
-    });
-    const hasPin = !signInError && (await hasRecoveryPin()) === true;
+    const hasPin = (await hasRecoveryPin()) === true;
     setPinAvailable(hasPin);
     setStep(hasPin ? 'pin' : 'done');
   });
@@ -180,9 +169,23 @@ export default function ForgotPasswordScreen() {
   // gate wahan phir poochhega agar yahan skip kiya tha.
   const goToAccount = () => router.replace('/');
   const finish = async () => {
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    // Back karne par password nahi badalta, sirf recovery session
+    // band hota hai aur purana password hi rehta hai.
+    await abandonPasswordReset();
     router.replace('/');
   };
+
+  // Phone ka back button bhi wahi kare: New Password screen se
+  // back matlab password change nahi hua.
+  useEffect(() => {
+    if (step !== 'otp' && step !== 'password') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      void finish();
+      return true;
+    });
+    return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
 
   const field = (
     label: string, value: string, set: (v: string) => void,
@@ -249,7 +252,7 @@ export default function ForgotPasswordScreen() {
           {step === 'email' && (
             <>
               <Text style={styles.subtitle}>
-                Enter your email and tap Send Code. Then answer a few security questions to see your 6-digit code.
+                Enter your email and tap Send Code. Then answer a few security questions, and your 6-digit code will be sent to your email.
               </Text>
               {field('Email-Id', email, setEmail, 'Your email address', {
                 keyboardType: 'email-address', maxLength: INPUT_LIMITS.loginId,
@@ -261,13 +264,11 @@ export default function ForgotPasswordScreen() {
           {step === 'otp' && (
             <>
               <Text style={styles.subtitle}>
-                Your details matched. Here is your code for {maskEmail(email)}.
-                Enter it below. The code works for 5 minutes and only once.
+                Your details matched. A 6-digit code has been sent to
+                your email {maskEmail(email)}. Open your email app,
+                see the code there and enter it below. The code works
+                for 5 minutes and only once.
               </Text>
-              <View style={styles.codeCard}>
-                <Text style={styles.codeCardLabel}>Code for {maskEmail(email)}</Text>
-                <Text style={styles.codeCardCode}>{shownCode}</Text>
-              </View>
               <PinBoxes
                 label="Email Code"
                 value={otp}
@@ -294,7 +295,7 @@ export default function ForgotPasswordScreen() {
           {step === 'details' && (
             <>
               <Text style={styles.subtitle}>
-                Answer these security questions. Your code is shown only after these match.
+                Answer these security questions. Your code will be sent to your email only after these match.
               </Text>
               {field('Registration No.', registrationNumber, setRegistrationNumber,
                 'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
@@ -431,15 +432,6 @@ const styles = StyleSheet.create({
   },
   boxActive: { borderColor: '#5B4BC4', borderWidth: 2 },
   boxText: { fontSize: 20, fontWeight: '700', color: '#171233' },
-  codeCard: {
-    backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18,
-    borderWidth: 1, borderColor: '#E7E0F5', marginBottom: 18,
-    alignItems: 'center',
-  },
-  codeCardLabel: { fontSize: 14, color: '#4B4560', marginBottom: 6 },
-  codeCardCode: {
-    fontSize: 34, fontWeight: '800', color: '#171233', letterSpacing: 6,
-  },
   backWrap: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 18 },
   backText: { color: '#2E6BD8', fontSize: 15, fontWeight: '600' },
 });
