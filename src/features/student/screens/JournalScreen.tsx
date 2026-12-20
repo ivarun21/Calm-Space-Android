@@ -68,8 +68,6 @@ export default function Journal() {
   const [backgroundModal, setBackgroundModal] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [backgroundImage, setBackgroundImage] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'entry'>('list');
-  const [filter, setFilter] = useState<'all' | 'reflections' | 'gratitude'>('all');
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Keep old account content out of memory while a new account's data loads.
@@ -246,13 +244,11 @@ export default function Journal() {
   const openEntry = (entry: JournalEntry) => {
     setSelectedDate(entry.date);
     setJournalText(entry.text);
-    setView('entry');
   };
   const openToday = () => {
     const today = getLocalDateKey();
     setSelectedDate(today);
     setJournalText(journalEntries.find((e) => e.date === today)?.text ?? '');
-    setView('entry');
   };
 
   const openGratitudeModal = (date: string = getLocalDateKey()) => {
@@ -413,8 +409,8 @@ export default function Journal() {
     }
   };
 
-  const filteredJournal = filter === 'gratitude' ? [] : searchJournalEntries(journalEntries, searchQuery);
-  const filteredGratitude = filter === 'reflections' ? [] : [...gratitudeEntries]
+  const filteredJournal = searchJournalEntries(journalEntries, searchQuery);
+  const filteredGratitude = [...gratitudeEntries]
     .sort((a, b) => b.date.localeCompare(a.date))
     .filter((e) => !searchQuery.trim() || e.items.join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const hasMoreEntries = filteredJournal.length > visibleCount || filteredGratitude.length > visibleCount;
@@ -488,7 +484,8 @@ export default function Journal() {
         ...getBackgroundStyle(),
       }} />
 
-      {view === 'list' ? (<>
+      {/* My Journal seedha likhne wala page hai: upar tabs nahi,
+          pehle likha hua calendar aur neeche ki entries mein dikhta hai. */}
       <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
@@ -505,121 +502,10 @@ export default function Journal() {
         {searchOpen && (
           <TextInput value={searchQuery}
             onChangeText={(text) => { setSearchQuery(stripSearchControlChars(text)); setVisibleCount(30); }}
-            placeholder="Search past entries…" placeholderTextColor="#6E6A85"
+            placeholder="Search past entries…" placeholderTextColor="#4B4560"
             accessibilityLabel="Search journal entries" maxLength={INPUT_LIMITS.search} autoFocus
             style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 24, paddingHorizontal: 18, minHeight: 52, color: '#171233', backgroundColor: '#F7F0FE', marginTop: 14 }} />
         )}
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-          {([['all', 'All Entries'], ['reflections', 'Reflections'], ['gratitude', 'Gratitude']] as const).map(([key, label]) => (
-            <TouchableOpacity key={key} onPress={() => { setFilter(key); setVisibleCount(30); }}
-              style={{ minHeight: 46, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 23,
-                backgroundColor: filter === key ? '#2E6BD8' : '#FFFFFF', borderWidth: 1, borderColor: filter === key ? '#2E6BD8' : '#E7E4FB' }}
-              accessibilityRole="button" accessibilityLabel={label}
-              accessibilityState={{ selected: filter === key }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: filter === key ? '#FFFFFF' : '#4B4560' }}>{label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#4B4560', marginTop: 16, marginBottom: 12 }}>RECENT</Text>
-        {filteredJournal.slice(0, visibleCount).map((entry, i) => {
-          const d = new Date(`${entry.date}T00:00:00`);
-          const title = entry.text.trim().split('\n')[0]?.slice(0, 42) || 'Journal entry';
-          return (
-            <TouchableOpacity key={entry.date} onPress={() => openEntry(entry)}
-              accessibilityRole="button" accessibilityLabel={`Open journal entry ${entry.date}`}
-              accessibilityState={{ selected: selectedDate === entry.date }}
-              style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
-                borderLeftWidth: 5, borderLeftColor: ['#7FB069', '#E8A33D', '#2E6BD8', '#E9A5B4'][i % 4],
-                shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }} numberOfLines={1}>
-                <Ionicons name={entry.date === getLocalDateKey() ? 'sunny-outline' : 'moon-outline'} size={15} color="#5B4BC4" /> {title}
-              </Text>
-              <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>
-                {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{entry.date === getLocalDateKey() ? ' • Today' : ''}
-              </Text>
-              <Text style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 10 }} numberOfLines={3}>{entry.text}</Text>
-              <Text style={{ fontSize: 11, letterSpacing: 1, fontWeight: '800', color: '#2E6BD8', marginTop: 12 }}>REFLECTION</Text>
-            </TouchableOpacity>
-          );
-        })}
-        {filteredGratitude.length > 0 && (
-          <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233', marginTop: 8, marginBottom: 12 }}>
-            <Ionicons name="heart" size={17} color="#C99536" /> Saved Gratitude Entries
-          </Text>
-        )}
-        {filteredGratitude.slice(0, visibleCount).map((entry) => (
-            <TouchableOpacity key={entry.id || entry.date} onPress={() => openGratitudeModal(entry.date)}
-              accessibilityRole="button" accessibilityLabel={`Open gratitude entry ${entry.date}`}
-              style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
-                borderLeftWidth: 5, borderLeftColor: '#E8A33D',
-                shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}><Ionicons name="heart" size={17} color="#C99536" /> Gratitude</Text>
-              <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>{entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
-              {entry.items.map((item, i) => (
-                <Text key={i} style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 6 }}>• {item}</Text>
-              ))}
-              <Text style={{ fontSize: 11, letterSpacing: 1, fontWeight: '800', color: '#E8A33D', marginTop: 12 }}>GRATITUDE</Text>
-            </TouchableOpacity>
-          ))}
-        {searchQuery.trim() && filteredJournal.length === 0 && filteredGratitude.length === 0 && (
-          <Text style={{ fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 30 }}>
-            No entries match "{searchQuery.trim()}". Try a different search.
-          </Text>
-        )}
-        {!searchQuery.trim() && journalEntries.length === 0 && gratitudeEntries.length === 0 && (
-          <Text style={{ fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 30 }}>
-            No entries yet. Tap + to write today's entry.
-          </Text>
-        )}
-        {hasMoreEntries && (
-          <TouchableOpacity onPress={() => setVisibleCount((count) => count + 30)}
-            style={{ minHeight: 52, borderRadius: 26, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}
-            accessibilityRole="button" accessibilityLabel="Load more entries">
-            <Text style={{ fontSize: 15, fontWeight: '700', color: '#171233' }}>Load more entries</Text>
-          </TouchableOpacity>
-        )}
-        <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
-          <TouchableOpacity onPress={() => router.push('/student/doodle')}
-            style={{ flex: 1, minHeight: 52, borderRadius: 26, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB', alignItems: 'center', justifyContent: 'center' }}
-            accessibilityRole="button" accessibilityLabel="Doodle">
-            <Text style={{ fontSize: 15, fontWeight: '700', color: '#171233' }}>Doodle</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => openGratitudeModal()}
-            style={{ flex: 1, minHeight: 52, borderRadius: 26, backgroundColor: '#FDEBD7', alignItems: 'center', justifyContent: 'center' }}
-            accessibilityRole="button" accessibilityLabel="Gratitude">
-            <Text style={{ fontSize: 15, fontWeight: '700', color: '#171233' }}>Gratitude</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setBackgroundModal(true)}
-            style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' }}
-            accessibilityRole="button" accessibilityLabel="Customize journal background">
-            <Ionicons name="color-palette-outline" size={22} color="#5B4BC4" />
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.85} onPress={exportJournal}
-            style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' }}
-            accessibilityRole="button" accessibilityLabel="Export journal">
-            <Ionicons name="share-outline" size={22} color="#5B4BC4" />
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-      <TouchableOpacity onPress={openToday}
-        style={{ position: 'absolute', right: 24, bottom: 28, width: 64, height: 64, borderRadius: 32, backgroundColor: '#2E6BD8', alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
-        accessibilityRole="button" accessibilityLabel="Write today's entry">
-        <Ionicons name="add" size={32} color="#FFFFFF" />
-      </TouchableOpacity>
-      </>) : (<>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#EFE9FB', backgroundColor: '#F7F0FE' }}>
-        <TouchableOpacity onPress={() => setView('list')} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
-          accessibilityRole="button" accessibilityLabel="Close journal entry">
-          <Ionicons name="close" size={24} color="#171233" />
-        </TouchableOpacity>
-        <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}>Journal Entry</Text>
-        <TouchableOpacity onPress={() => setView('list')} style={{ minWidth: 64, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
-          accessibilityRole="button" accessibilityLabel="Save journal entry">
-          <Text style={{ fontSize: 16, fontWeight: '700', color: '#171233' }}>Save</Text>
-        </TouchableOpacity>
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -674,20 +560,6 @@ export default function Journal() {
           })()}
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 20 }}>
-          <TouchableOpacity onPress={() => openGratitudeModal()}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#DCE8D8', borderRadius: 26, paddingHorizontal: 16, minHeight: 46, justifyContent: 'center' }}
-            accessibilityRole="button" accessibilityLabel="Feeling grateful, open gratitude">
-            <Ionicons name="happy-outline" size={17} color="#5E9C76" />
-            <Text style={{ fontSize: 14, fontWeight: '700', color: '#4B4560' }}>Feeling Grateful</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => openGratitudeModal()}
-            style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' }}
-            accessibilityRole="button" accessibilityLabel="Add gratitude">
-            <Ionicons name="add" size={20} color="#4B4560" />
-          </TouchableOpacity>
-        </View>
-
         <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', marginBottom: 12 }}>
           {selectedDate === getLocalDateKey()
             ? "Today's Reflection"
@@ -696,7 +568,7 @@ export default function Journal() {
         <TextInput
           style={{ backgroundColor: '#F7F0FE', borderRadius: 26, padding: 20, fontSize: 16, lineHeight: 25, color: '#171233', textAlignVertical: 'top', minHeight: 260, borderWidth: 1, borderColor: '#EFE9FB' }}
           multiline placeholder={selectedDate === getLocalDateKey() ? "What's on your mind today?..." : "What's on your mind?..."}
-          placeholderTextColor="#6E6A85" value={journalText} onChangeText={saveJournalText}
+          placeholderTextColor="#4B4560" value={journalText} onChangeText={saveJournalText}
           maxLength={INPUT_LIMITS.journalEntry} accessibilityLabel="Journal entry text" />
         {selectedDate !== getLocalDateKey() && (
           <TouchableOpacity onPress={openToday} style={{ minHeight: 48, justifyContent: 'center' }}
@@ -704,14 +576,61 @@ export default function Journal() {
             <Text style={{ color: '#5B4BC4', fontWeight: '700' }}><Ionicons name="create-outline" size={15} color="#5B4BC4" /> Write today's entry ({getLocalDateKey()})</Text>
           </TouchableOpacity>
         )}
+
+        <Text style={{ fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#4B4560', marginTop: 24, marginBottom: 12 }}>RECENT</Text>
+        {filteredJournal.slice(0, visibleCount).map((entry, i) => {
+          const d = new Date(`${entry.date}T00:00:00`);
+          const title = entry.text.trim().split('\n')[0]?.slice(0, 42) || 'Journal entry';
+          return (
+            <TouchableOpacity key={entry.date} onPress={() => openEntry(entry)}
+              accessibilityRole="button" accessibilityLabel={`Open journal entry ${entry.date}`}
+              accessibilityState={{ selected: selectedDate === entry.date }}
+              style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
+                borderLeftWidth: 5, borderLeftColor: ['#7FB069', '#E8A33D', '#2E6BD8', '#E9A5B4'][i % 4],
+                shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }} numberOfLines={1}>
+                <Ionicons name={entry.date === getLocalDateKey() ? 'sunny-outline' : 'moon-outline'} size={15} color="#5B4BC4" /> {title}
+              </Text>
+              <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>
+                {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{entry.date === getLocalDateKey() ? ' • Today' : ''}
+              </Text>
+              <Text style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 10 }} numberOfLines={3}>{entry.text}</Text>
+            </TouchableOpacity>
+          );
+        })}
+        {filteredGratitude.length > 0 && (
+          <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233', marginTop: 8, marginBottom: 12 }}>
+            <Ionicons name="heart" size={17} color="#C99536" /> Saved Gratitude Entries
+          </Text>
+        )}
+        {filteredGratitude.slice(0, visibleCount).map((entry) => (
+            <TouchableOpacity key={entry.id || entry.date} onPress={() => openGratitudeModal(entry.date)}
+              accessibilityRole="button" accessibilityLabel={`Open gratitude entry ${entry.date}`}
+              style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
+                borderLeftWidth: 5, borderLeftColor: '#E8A33D',
+                shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}><Ionicons name="heart" size={17} color="#C99536" /> Gratitude</Text>
+              <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>{entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
+              {entry.items.map((item, i) => (
+                <Text key={i} style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 6 }}>• {item}</Text>
+              ))}
+            </TouchableOpacity>
+          ))}
+        {searchQuery.trim() && filteredJournal.length === 0 && filteredGratitude.length === 0 && (
+          <Text style={{ fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 30 }}>
+            No entries match "{searchQuery.trim()}". Try a different search.
+          </Text>
+        )}
+        {hasMoreEntries && (
+          <TouchableOpacity onPress={() => setVisibleCount((count) => count + 30)}
+            style={{ minHeight: 52, borderRadius: 26, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}
+            accessibilityRole="button" accessibilityLabel="Load more entries">
+            <Text style={{ fontSize: 15, fontWeight: '700', color: '#171233' }}>Load more entries</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 14, backgroundColor: '#F7F0FE', borderTopWidth: 1, borderTopColor: '#EFE9FB' }}>
-        <TouchableOpacity onPress={() => router.push('/student/doodle')}
-          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
-          accessibilityRole="button" accessibilityLabel="Doodle">
-          <Ionicons name="image-outline" size={23} color="#4B4560" />
-        </TouchableOpacity>
         <TouchableOpacity onPress={() => setBackgroundModal(true)}
           style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
           accessibilityRole="button" accessibilityLabel="Customize journal background">
@@ -723,7 +642,7 @@ export default function Journal() {
           <Ionicons name="lock-closed-outline" size={22} color="#4B4560" />
         </TouchableOpacity>
         <View style={{ flex: 1 }} />
-        <TouchableOpacity onPress={() => setView('list')}
+        <TouchableOpacity onPress={() => router.replace('/student/student-home')}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#171233', borderRadius: 28, paddingHorizontal: 26, minHeight: 56, justifyContent: 'center' }}
           accessibilityRole="button" accessibilityLabel="Save Entry">
           <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>Save Entry</Text>
@@ -731,7 +650,12 @@ export default function Journal() {
         </TouchableOpacity>
       </View>
       </KeyboardAvoidingView>
-      </>)}
+      {/* Neeche plus sirf Gratitude ke liye hai. */}
+      <TouchableOpacity onPress={() => openGratitudeModal()}
+        style={{ position: 'absolute', right: 24, bottom: 104, width: 64, height: 64, borderRadius: 32, backgroundColor: '#E8A33D', alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
+        accessibilityRole="button" accessibilityLabel="Add gratitude">
+        <Ionicons name="add" size={32} color="#FFFFFF" />
+      </TouchableOpacity>
 
       {/* Background Customization Modal */}
       <Modal visible={backgroundModal} transparent animationType="slide" onRequestClose={() => setBackgroundModal(false)}>

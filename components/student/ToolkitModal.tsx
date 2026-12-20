@@ -80,21 +80,6 @@ export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalPro
               </View>
             </View>
 
-            <View style={styles.doodleCard}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.cardTitle}>Free Doodling</Text>
-                <Text style={styles.cardSub}>Express your emotions on a blank canvas</Text>
-                <TouchableOpacity onPress={() => openToolkit('/student/doodle')} style={styles.openCanvasBtn}
-                  accessibilityRole="button" accessibilityLabel="Open canvas">
-                  <Ionicons name="brush-outline" size={16} color="#4B4560" />
-                  <Text style={styles.openCanvasText}>Open Canvas</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.doodleArt}>
-                <Ionicons name="color-palette-outline" size={44} color="#5B4BC4" />
-              </View>
-            </View>
-
             <Text style={styles.sectionTitle}>Self-help Toolkit</Text>
             <View style={styles.grid}>
               {others.map((item) => (
@@ -136,8 +121,4 @@ const styles = StyleSheet.create({
   cardSub: { fontSize: 13, color: '#4B4560', lineHeight: 18, marginTop: 3 },
   startBtn: { backgroundColor: '#2E6BD8', borderRadius: 26, paddingHorizontal: 26, minHeight: 46, justifyContent: 'center' },
   startBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
-  doodleCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 24, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  doodleArt: { width: 84, height: 84, borderRadius: 42, backgroundColor: '#FDEBD7', alignItems: 'center', justifyContent: 'center' },
-  openCanvasBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: '#EFE9FB', borderRadius: 24, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', marginTop: 12 },
-  openCanvasText: { fontSize: 14, fontWeight: '700', color: '#4B4560' },
 });
