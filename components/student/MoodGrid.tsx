@@ -4,6 +4,7 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { MOOD_EMOJIS } from '@/hooks/useMoodTracking';
+import { MoodIcon, moodKindForLabel } from '@/components/student/MoodIcon';
 
 export type MoodOption = (typeof MOOD_EMOJIS)[number];
 
@@ -55,7 +56,7 @@ export function MoodGrid({ selectedEmoji, disabled, onSelect }: MoodGridProps) {
                 accessibilityRole="button"
                 accessibilityLabel={`Select ${mood.label} mood`}
               >
-                <Text style={{ fontSize: 34 }}>{mood.emoji}</Text>
+                <MoodIcon kind={moodKindForLabel(mood.label)} size={40} />
                 <Text style={{ fontSize: 12, textAlign: 'center', marginTop: 4, color: '#171233', fontWeight: '600' }} numberOfLines={1}>
                   {mood.label}
                 </Text>

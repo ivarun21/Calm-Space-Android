@@ -1,13 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Text, TextInput, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { ActivityIndicator, Modal, Text, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { MoodGrid } from '@/components/student/MoodGrid';
-import { FIELD_LIMITS } from '@/lib/validation';
 
-// Pasted control characters never belong in a stored note (newlines/tabs ok).
-const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 import { Alert } from '@/lib/appAlert';
-import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 interface MoodCheckInModalProps {
   visible: boolean;
@@ -38,15 +34,12 @@ export const MoodCheckInModal = ({
   missedPromptsQueue,
 }: MoodCheckInModalProps) => {
   const reducedMotion = useReducedMotion();
-  const keyboardInset = useKeyboardComposerInset();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selected, setSelected] = useState<{ emoji: string; label: string } | null>(null);
-  const [note, setNote] = useState('');
-  const submissionInFlight = useRef(false);
+    const submissionInFlight = useRef(false);
 
   const resetAndClose = () => {
     setSelected(null);
-    setNote('');
     onClose();
   };
 
@@ -65,7 +58,7 @@ export const MoodCheckInModal = ({
     submissionInFlight.current = true;
     setIsSubmitting(true);
     try {
-      const result = await onSelectMood(mood.emoji, note.trim());
+      const result = await onSelectMood(mood.emoji, '');
       if (result === false) { setSelected(null); return; }
       resetAndClose();
     } catch {
@@ -79,7 +72,7 @@ export const MoodCheckInModal = ({
 
   return (
     <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) skipAndClose(); }}>
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', paddingBottom: keyboardInset }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', }}>
         <Pressable
           style={StyleSheet.absoluteFillObject}
           onPress={() => { if (!isSubmitting) skipAndClose(); }}
@@ -112,7 +105,7 @@ export const MoodCheckInModal = ({
               showsVerticalScrollIndicator={false}
             >
             <Text style={{ fontSize: 24, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }} numberOfLines={2}>
-              🌟 Mood Check-In
+              Mood Check-In
             </Text>
 
             {currentPromptInfo && (
@@ -147,7 +140,7 @@ export const MoodCheckInModal = ({
                 </Text>
                 {missedPromptsQueue.length > 1 && (
                   <Text style={{ fontSize: 11, color: '#C98E36', textAlign: 'center', marginTop: 5 }}>
-                    ⏰ {missedPromptsQueue.length} pending check-ins
+                    {missedPromptsQueue.length} pending check-ins
                   </Text>
                 )}
               </View>
@@ -164,21 +157,9 @@ export const MoodCheckInModal = ({
                 onSelect={(mood) => { void submitMood(mood); }}
               />
             </View>
-            <View style={{ width: '100%' }}>
-              <TextInput
-                value={note}
-                onChangeText={(text) => { setNote(stripControlChars(text)); }}
-                placeholder="Add a note first (optional)"
-                placeholderTextColor={'#6E6A85'}
-                maxLength={FIELD_LIMITS.moodNote}
-                multiline
-                accessibilityLabel="Mood note"
-                style={{ borderWidth: 1, borderColor: '#E7E4FB', borderRadius: 20, padding: 12, minHeight: 48, color: '#171233', backgroundColor: '#F7F0FE', marginBottom: 12 }}
-              />
-              <Text style={{ color: '#4B4560', textAlign: 'center', marginBottom: 8 }}>
-                Tap a mood — it saves and closes by itself.
-              </Text>
-            </View>
+            <Text style={{ color: '#4B4560', textAlign: 'center', marginBottom: 8 }}>
+              Tap a mood — it saves and closes by itself.
+            </Text>
             {isSubmitting && <ActivityIndicator size="small" color={'#5B4BC4'} accessibilityLabel="Saving mood" />}
             </ScrollView>
         </KeyboardAvoidingView>

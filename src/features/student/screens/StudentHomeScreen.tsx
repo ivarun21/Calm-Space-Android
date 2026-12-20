@@ -14,6 +14,7 @@ import PeerScreen from './PeerScreen';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
+import { MoodIcon, moodKindForLabel } from '@/components/student/MoodIcon';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
 import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
@@ -191,7 +192,7 @@ export default function StudentHome() {
                     disabled={!!savingFace} onPress={() => void tapFace(face)}
                     style={{ alignItems: 'center', width: 56, opacity: savingFace && savingFace !== face.emoji ? 0.5 : 1 }}>
                     <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: face.circle, alignItems: 'center', justifyContent: 'center', borderWidth: isSaved ? 3 : 0, borderColor: face.stroke }}>
-                      <MoodFace kind={face.kind} stroke={face.stroke} />
+                      <MoodIcon kind={moodKindForLabel(face.label)} size={38} />
                     </View>
                     <Text style={{ color: isSaved ? face.stroke : C.sub, fontSize: 11, fontWeight: isSaved ? '800' : '600', marginTop: 6 }}>{face.label}</Text>
                   </TouchableOpacity>
@@ -319,27 +320,6 @@ export default function StudentHome() {
 }
 
 
-// Line icons traced in the style of Varun's screenshot.
-const MoodFace: React.FC<{ kind: string; stroke: string }> = ({ kind, stroke }) => (
-  <Svg width={30} height={30} viewBox="0 0 30 30">
-    <Circle cx="15" cy="15" r="10" fill="none" stroke={stroke} strokeWidth="2" />
-    {kind === 'angry' ? (
-      <>
-        {/* Gusse wali bhavein, X nahi */}
-        <Path d="M8.5 10.5l4 2M21.5 10.5l-4 2" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
-        <Circle cx="11" cy="15" r="1.4" fill={stroke} />
-        <Circle cx="19" cy="15" r="1.4" fill={stroke} />
-        <Path d="M10.5 21.5c1.5-1.8 7.5-1.8 9 0" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
-      </>
-    ) : (
-      <>
-        <Circle cx="11" cy="13" r="1.4" fill={stroke} />
-        <Circle cx="19" cy="13" r="1.4" fill={stroke} />
-        <Path d={kind === 'sad' ? 'M10.5 21c1.5-1.8 7.5-1.8 9 0' : kind === 'neutral' ? 'M11 19.5h8' : kind === 'happy' ? 'M9.5 17.5c1.8 3.2 9.2 3.2 11 0' : 'M11 18c1.5 2 6.5 2 8 0'} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
-      </>
-    )}
-  </Svg>
-);
 
 const WindIcon: React.FC = () => (
   <Svg width={44} height={34} viewBox="0 0 48 36">

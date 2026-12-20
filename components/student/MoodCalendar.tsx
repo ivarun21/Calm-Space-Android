@@ -53,7 +53,7 @@ export const MoodCalendar = ({
         String(a.time ?? '').localeCompare(String(b.time ?? '')));
       let entriesText = `📊 Mood check-ins for this day (${countCompletedMoodSlots(sortedEntries)}/6):\n\n`;
       sortedEntries.forEach((entry: any, index: number) => {
-        entriesText += `${index + 1}. ${entry.emoji} ${entry.label} at ${entry.time}${entry.notes ? ` — ${entry.notes}` : ''}\n`;
+        entriesText += `${index + 1}. ${entry.label} at ${entry.time}${entry.notes ? ` — ${entry.notes}` : ''}\n`;
       });
 
       const last = sortedEntries[sortedEntries.length - 1];
@@ -187,7 +187,7 @@ export const MoodCalendar = ({
         </View>
         <Text style={{ fontSize: 14, color: '#4B4560', lineHeight: 20, marginTop: 8 }}>
           {selectedEntries.length
-            ? selectedEntries.map((e: any) => `${e.emoji} ${e.label} at ${e.time}${e.notes ? ` — ${e.notes}` : ''}`).join('\n')
+            ? selectedEntries.map((e: any) => `${e.label} at ${e.time}${e.notes ? ` — ${e.notes}` : ''}`).join('\n')
             : 'No mood entries for this day yet.'}
         </Text>
         <Text style={{ fontSize: 13, color: '#5B4BC4', lineHeight: 19, marginTop: 10 }}>{recommendation.title} — {recommendation.suggestion}</Text>
