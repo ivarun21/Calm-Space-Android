@@ -12,6 +12,7 @@ import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profileP
 import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
 import { handleLogout } from '@/api/OtherMethods';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
@@ -263,6 +264,10 @@ export default function StudentSetting() {
           <View style={styles.groupCard}>
             {row('call-outline', 'Helplines', () => router.push('/student/emergency' as never), undefined, '24/7 Professional Support')}
             {row('help-circle-outline', 'Need Help', () => router.push('/help' as never), undefined, 'Message our support team')}
+          </View>
+
+          <View style={{ width: '100%' }}>
+            <AdminRoleSwitchSection profile={safeProfile} userId={currentUserId} />
           </View>
 
           <Text style={styles.groupLab}>ACCOUNT SECURITY</Text>

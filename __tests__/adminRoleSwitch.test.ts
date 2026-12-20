@@ -49,6 +49,35 @@ describe('admin account role switch', () => {
     expect(seen).toEqual(['EXPERT']);
   });
 
+  it('option Student ke main Settings mein bhi, login email se pehchan', () => {
+    // Admin account Student bana ho to main Settings se hi wapas
+    // Admin bane; option sirf Notifications ke andar chhupa tha,
+    // isliye gayab lagta tha.
+    const student = readFileSync(
+      join(process.cwd(), 'src/features/student/screens/StudentSettingsScreen.tsx'),
+      'utf8',
+    );
+    const mainView = student.slice(
+      student.indexOf("view === 'settings' &&"),
+      student.indexOf("view === 'prefs'"),
+    );
+    expect(mainView).toContain('AdminRoleSwitchSection');
+    const section = readFileSync(
+      join(process.cwd(), 'components/settings/AdminRoleSwitchSection.tsx'),
+      'utf8',
+    );
+    // Pehchan profile email + login email dono se, taaki kisi
+    // panel mein profile email na aaye to bhi option rahe.
+    expect(section).toContain('isAdminAccountEmail(profile?.email)');
+    expect(section).toContain('isAdminAccountEmail(authEmail)');
+    expect(section).toContain('supabase.auth.getSession()');
+    const account = readFileSync(
+      join(process.cwd(), 'components/settings/AccountSettingsSection.tsx'),
+      'utf8',
+    );
+    expect(account).toContain('AdminRoleSwitchSection');
+  });
+
   it('database: dusra Admin band, khud ka role sirf admin account', () => {
     expect(sql).toContain('set_admin_account_role');
     expect(sql).toContain('Only the Calm Space admin account can be ADMIN');

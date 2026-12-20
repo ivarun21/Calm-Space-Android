@@ -26,7 +26,8 @@ import {
 import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
 import { RecoveryPinSettings } from '@/components/settings/RecoveryPinSettings';
-import { isAdminAccountEmail, panelRouteForRole, switchAdminAccountRole, type SwitchableRole } from '@/lib/adminRoleSwitch';
+import { isAdminAccountEmail } from '@/lib/adminRoleSwitch';
+import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
@@ -382,44 +383,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
       </TouchableOpacity>
 
 
-      {isAdminAccountEmail(profile.email) && (<>
-      <Text style={labelStyle}>Switch my role</Text>
-      <Text style={{ color: '#4B4560', marginBottom: 10 }}>
-        Only this admin account can switch its own role to check another panel, and switch back to Admin any time.
-      </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
-        {(['ADMIN', 'EXPERT', 'PEER', 'STUDENT'] as SwitchableRole[]).map((role) => {
-          const current = String(profile.type).toUpperCase() === role;
-          return (
-            <TouchableOpacity key={role} disabled={busy || current}
-              onPress={() => Alert.alert('Switch role', `Switch this account to ${role}?`, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Switch', onPress: () => { void (async () => {
-                  setBusy(true);
-                  const result = await switchAdminAccountRole(role);
-                  setBusy(false);
-                  if (!result.ok) { Alert.alert('Role not changed', result.error ?? 'Please try again.'); return; }
-                  // Purana profile cache naye panel mein purana
-                  // role na dikhaye; guard ko switch function pehle
-                  // hi naya type bata chuka hai.
-                  await queryClient.invalidateQueries({ queryKey: ['profile', userId] });
-                  router.replace(panelRouteForRole(role) as never);
-                })(); } },
-              ])}
-              accessibilityRole="button" accessibilityLabel={`Switch my role to ${role}`}
-              accessibilityState={{ selected: current }}
-              style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 999, minHeight: 48,
-                paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center',
-                marginRight: 8, marginBottom: 8,
-                backgroundColor: current ? '#5B4BC4' : '#FFFFFF' }}>
-              <Text style={{ color: current ? '#FFFFFF' : '#5B4BC4', fontWeight: 'bold' }}>
-                {role === 'ADMIN' ? 'Admin' : role === 'EXPERT' ? 'Expert' : role === 'PEER' ? 'Peer' : 'Student'}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-      </>)}
+      <AdminRoleSwitchSection profile={profile} userId={userId} />
 
       <RecoveryPinSettings userId={userId} />
 
