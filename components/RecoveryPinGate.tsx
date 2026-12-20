@@ -16,8 +16,9 @@ import {
 } from '@/lib/recoveryPin';
 import PinBoxes from '@/components/PinBoxes';
 import {
-  maskEmail, sendResetOtp, validateForgotPasswordDetails, verifyResetDetails,
-  verifyResetOtp,
+  createResetOtpRow, maskEmail, revealResetOtp,
+  validateForgotPasswordDetails,
+  verifyTableResetOtp,
 } from '@/lib/forgotPassword';
 
 type Mode =
@@ -28,8 +29,9 @@ type Mode =
 // - PIN set nahi hai (purane user) to pehle PIN set karo, phir aage.
 // - Password reset ke baad purani key band hai to recovery PIN daalo,
 //   sahi PIN par purana encrypted data wapas khul jata hai.
-// - PIN bhool gaye to email OTP + security details se naya PIN banta
-//   hai aur band copy se data wapas aata hai. Data delete kabhi nahi.
+// - PIN bhool gaye to security details confirm karke OTP table ka
+//   code milta hai, code match par naya PIN banta hai aur band copy
+//   se data wapas aata hai. Data delete kabhi nahi.
 // Network/migration pending ho to gate user ko rokta nahi.
 export default function RecoveryPinGate({ userId, email }: {
   userId: string;
@@ -39,6 +41,7 @@ export default function RecoveryPinGate({ userId, email }: {
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [otp, setOtp] = useState('');
+  const [shownCode, setShownCode] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -60,7 +63,11 @@ export default function RecoveryPinGate({ userId, email }: {
         );
         if (!alive) return;
         if (hasPin === null) { setMode('clear'); return; }
-        if (recoveryNeeded) { setMode(hasPin ? 'restore' : 'forgot-otp'); return; }
+        if (recoveryNeeded) { if (hasPin) { setMode('restore'); } else {
+          // Send Code wala kram: pehle OTP row, phir sawal.
+          void createResetOtpRow(email);
+          setMode('forgot-details');
+        } return; }
         if (!hasPin) {
           // Key is phone par khuli ho tabhi PIN band sakta hai. Key na
           // ho (purana session) to rokna galat hoga, agli login par
@@ -135,45 +142,59 @@ export default function RecoveryPinGate({ userId, email }: {
     setMode('clear');
   });
 
-  const startForgotPin = () => {
-    // Background mein bhejo, screen turant boxes par jaye.
-    setMode('forgot-otp');
-    setError('Sending your code...');
-    void sendResetOtp(email).then((sent) => {
-      setError(sent
-        ? 'Code sent. Check your email.'
-        : 'The code could not be sent. Wait a moment and tap Send a New Code.');
-    });
-  };
-
-  const submitForgotOtp = () => run(async () => {
-    const ok = await verifyResetOtp(email, otp).catch(() => false);
-    if (!ok) {
-      setError('That code is not valid. Check the email, or send a new code.');
+  const startForgotPin = () => run(async () => {
+    // Pehle OTP row banti hai, security sawal uske baad.
+    const made = await createResetOtpRow(email);
+    if (!made) {
+      setError('Too many codes were asked for. Please wait a while and try again.');
       return;
     }
     setMode('forgot-details');
   });
 
-  const resendOtp = () => {
-    setError('Sending a new code...');
-    void sendResetOtp(email).then((sent) => {
-      setError(sent
-        ? 'Code sent. Check your email.'
-        : 'The code could not be sent. Wait a moment and tap Send a New Code.');
-    });
-  };
-
+  // Security sawal sahi hon tabhi code dikhta hai, email jaisa
+  // card mein, masked email ke saath.
   const submitForgotDetails = () => run(async () => {
     const checked = validateForgotPasswordDetails({
       email, registrationNumber, dateOfBirth, phoneNumber,
     });
     if (!checked.ok) { setError(checked.error); return; }
-    const ok = await verifyResetDetails(checked.value).catch(() => false);
-    if (!ok) {
-      setError('Those details do not match. Please check and try again.');
+    const code = await revealResetOtp(checked.value);
+    if (!code) {
+      setError('Those details do not match, or too many codes were asked for. Please check, wait a while, and try again.');
       return;
     }
+    setShownCode(code);
+    setOtp('');
+    setMode('forgot-otp');
+  });
+
+  const resendOtp = () => run(async () => {
+    const checked = validateForgotPasswordDetails({
+      email, registrationNumber, dateOfBirth, phoneNumber,
+    });
+    if (!checked.ok) return;
+    const made = await createResetOtpRow(email);
+    const code = made ? await revealResetOtp(checked.value) : null;
+    if (!code) {
+      setError('A new code could not be made. Please wait a while and try again.');
+      return;
+    }
+    setShownCode(code);
+    setOtp('');
+    setError(null);
+  });
+
+  const submitForgotOtp = () => run(async () => {
+    const ok = await verifyTableResetOtp(email, otp).catch(() => false);
+    if (!ok) {
+      setError('That code is not valid. Check the code, or ask for a new code.');
+      return;
+    }
+    const checked = validateForgotPasswordDetails({
+      email, registrationNumber, dateOfBirth, phoneNumber,
+    });
+    if (!checked.ok) { setError(checked.error); return; }
     // Data is phone par khula hai to nayi PIN wahi key band karegi.
     // Band hai to dusri band copy se key wapas laakar phir PIN set hoga.
     const open = await ownKeyMatchesPublished(userId)
@@ -301,10 +322,13 @@ export default function RecoveryPinGate({ userId, email }: {
               <>
                 <Text style={styles.title}>Forgot PIN</Text>
                 <Text style={styles.subtitle}>
-                  We sent a 6-digit code to {maskEmail(email)}. Enter it here.
-                  The code works for 5 minutes and only once. You can
-                  ask for a new code any time.
+                  Your details matched. Here is your code for {maskEmail(email)}.
+                  Enter it below. The code works for 5 minutes and only once.
                 </Text>
+                <View style={styles.codeCard}>
+                  <Text style={styles.codeCardLabel}>Code for {maskEmail(email)}</Text>
+                  <Text style={styles.codeCardCode}>{shownCode}</Text>
+                </View>
                 <PinBoxes label="Email Code" value={otp} onChange={setOtp} autoFocus showDigits />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Verify Code', submitForgotOtp)}
@@ -316,9 +340,9 @@ export default function RecoveryPinGate({ userId, email }: {
               <>
                 <Text style={styles.title}>Confirm Your Details</Text>
                 <Text style={styles.subtitle}>
-                  Now confirm the details saved in your profile. After
-                  this you can set a new PIN and your private data
-                  comes back. Nothing is deleted.
+                  Answer these security questions. Your code is shown
+                  only after these match. Then you can set a new PIN
+                  and your private data comes back. Nothing is deleted.
                 </Text>
                 {field('Registration No.', registrationNumber, setRegistrationNumber,
                   'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
@@ -379,6 +403,15 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
   error: { color: '#B3261E', fontSize: 14, lineHeight: 20, marginBottom: 14, textAlign: 'center' },
+  codeCard: {
+    backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18,
+    borderWidth: 1, borderColor: '#E7E0F5', marginBottom: 18,
+    alignItems: 'center',
+  },
+  codeCardLabel: { fontSize: 14, color: '#4B4560', marginBottom: 6 },
+  codeCardCode: {
+    fontSize: 34, fontWeight: '800', color: '#171233', letterSpacing: 6,
+  },
   linkWrap: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 14 },
   linkText: { color: '#2E6BD8', fontSize: 15, fontWeight: '600' },
 });

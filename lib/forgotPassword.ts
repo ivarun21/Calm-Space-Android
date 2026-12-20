@@ -153,3 +153,99 @@ export function maskEmail(email: string): string {
   return `${trimmed[0]}XXX@${trimmed.slice(at + 1)}`;
 }
 
+
+// OTP table flow (20 Dec 2026, Varun ka order): email server galat
+// hai, isliye code email se nahi jata. Kram: pehle email, Send
+// Code dabate hi database ki OTP table mein nayi row banti hai,
+// uske baad security details (registration, date of birth, phone)
+// poochhi jati hain. Code tabhi dikhta hai jab sawal sahi hon,
+// app mein email jaisa, masked email ke saath. Har code ek baar,
+// 5 minute valid, jitne banein sab kaam aayein. Ek user ko 5 code
+// ke baad aadhe ghante ka lock, usi din wahi code dobara nahi,
+// code bilkul random 6-digit.
+export async function createResetOtpRow(
+  email: string,
+  client: any = supabase,
+): Promise<boolean> {
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('create_password_reset_otp', {
+        p_email: email.trim().toLowerCase(),
+      }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password reset code',
+    )) as { data: unknown; error: unknown };
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+// Security sawal sahi hon tabhi code dikhta hai.
+export async function revealResetOtp(
+  details: ForgotPasswordDetails,
+  client: any = supabase,
+): Promise<string | null> {
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('reveal_password_reset_otp', {
+        p_email: details.email,
+        p_registration_number: Number(details.registrationNumber),
+        p_date_of_birth: details.dateOfBirth,
+        p_phone_number: details.phoneNumber,
+      }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password reset code',
+    )) as { data: unknown; error: unknown };
+    if (error || typeof data !== 'string' || !/^\d{6}$/.test(data)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyTableResetOtp(
+  email: string,
+  otp: string,
+  client: any = supabase,
+): Promise<boolean> {
+  if (!/^\d{6}$/.test(otp.trim())) return false;
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('verify_password_reset_otp', {
+        p_email: email.trim().toLowerCase(),
+        p_otp: otp.trim(),
+      }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password reset code check',
+    )) as { data: unknown; error: unknown };
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+// Code match ho tabhi password badalta hai, code ek baar use hokar
+// band ho jata hai. Match na ho to aage kuch nahi badalta.
+export async function resetPasswordWithOtp(
+  email: string,
+  otp: string,
+  newPassword: string,
+  client: any = supabase,
+): Promise<boolean> {
+  if (!/^\d{6}$/.test(otp.trim())) return false;
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('reset_password_with_otp', {
+        p_email: email.trim().toLowerCase(),
+        p_otp: otp.trim(),
+        p_new_password: newPassword,
+      }),
+      AUTH_TIMEOUTS.authMs,
+      'Password reset',
+    )) as { data: unknown; error: unknown };
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}

@@ -10,21 +10,25 @@ import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { supabase } from '@/lib/supabase';
 import {
+  createResetOtpRow,
+  revealResetOtp,
   maskEmail,
-  sendResetOtp,
+  resetPasswordWithOtp,
   validateForgotPasswordDetails,
-  verifyResetDetails,
-  verifyResetOtp,
+  verifyTableResetOtp,
 } from '@/lib/forgotPassword';
 import PinBoxes from '@/components/PinBoxes';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { hasRecoveryPin, isValidRecoveryPin, restoreKeyPairWithPin } from '@/lib/recoveryPin';
 
-type Step = 'email' | 'otp' | 'details' | 'password' | 'pin' | 'done';
+type Step = 'email' | 'details' | 'otp' | 'password' | 'pin' | 'done';
 
-// Forgot Password: email -> OTP (5 minute, ek baar) -> security
-// details (registration, DOB, phone) -> new password -> recovery
-// PIN hai to purana locked data wapas.
+// Forgot Password kram: email -> Send Code dabate hi OTP table
+// mein nayi row -> security details (registration, DOB, phone)
+// ke sawal -> sawal sahi hon tabhi code app mein email jaisa
+// dikhta hai masked email ke saath (5 minute, ek baar) -> code
+// match -> new password -> recovery PIN hai to purana locked
+// data wapas.
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   // Email box aur Send Code keyboard ke upar rahen: manual inset +
@@ -41,7 +45,7 @@ export default function ForgotPasswordScreen() {
   const [pin, setPin] = useState('');
   const [pinAvailable, setPinAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [sendingCode, setSendingCode] = useState(false);
+  const [shownCode, setShownCode] = useState('');
   const inFlight = useRef(false);
 
   const run = async (work: () => Promise<void>) => {
@@ -58,45 +62,25 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  // Code bhejna background mein: email wala raasta slow ho to bhi
-  // screen turant OTP boxes par jati hai, Please Wait atakta nahi.
-  // Bhejna fail ho to sach wala message aata hai, jhootha nahi.
-  const sendCodeInBackground = (isResend: boolean) => {
-    if (sendingCode) return;
-    setSendingCode(true);
-    Toast.show({
-      type: 'info',
-      text1: isResend ? 'Sending a new code...' : 'Sending your code...',
-    });
-    void sendResetOtp(email).then((sent) => {
-      setSendingCode(false);
-      Toast.show(sent
-        ? { type: 'success', text1: 'Code sent. Check your email.' }
-        : {
-          type: 'error',
-          text1: 'The code could not be sent. Wait a moment and tap Send a New Code.',
-        });
-    });
-  };
-
-  const submitEmail = () => {
+  // Send Code dabate hi OTP row ban jati hai, sawal uske baad.
+  const submitEmail = () => run(async () => {
     if (!email.includes('@')) {
       Toast.show({ type: 'error', text1: 'Enter a valid email address.' });
       return;
     }
-    setStep('otp');
-    sendCodeInBackground(false);
-  };
-
-  const submitOtp = () => run(async () => {
-    const ok = await verifyResetOtp(email, otp).catch(() => false);
-    if (!ok) {
-      Toast.show({ type: 'error', text1: 'That code is not valid. Check the email and try again.' });
+    const made = await createResetOtpRow(email);
+    if (!made) {
+      Toast.show({
+        type: 'error',
+        text1: 'Too many codes were asked for. Please wait a while and try again.',
+      });
       return;
     }
     setStep('details');
   });
 
+  // Security sawal sahi hon tabhi code dikhta hai, email jaisa
+  // card mein, masked email ke saath.
   const submitDetails = () => run(async () => {
     const checked = validateForgotPasswordDetails({
       email, registrationNumber, dateOfBirth, phoneNumber,
@@ -105,12 +89,44 @@ export default function ForgotPasswordScreen() {
       Toast.show({ type: 'error', text1: checked.error });
       return;
     }
-    const ok = await verifyResetDetails(checked.value).catch(() => false);
-    if (!ok) {
-      Toast.show({ type: 'error', text1: 'Those details do not match. Please check and try again.' });
+    const code = await revealResetOtp(checked.value);
+    if (!code) {
+      Toast.show({
+        type: 'error',
+        text1: 'Those details do not match, or too many codes were asked for. Please check, wait a while, and try again.',
+      });
       return;
     }
-    setPinAvailable((await hasRecoveryPin()) === true);
+    setShownCode(code);
+    setOtp('');
+    setStep('otp');
+  });
+
+  const resendOtp = () => run(async () => {
+    const checked = validateForgotPasswordDetails({
+      email, registrationNumber, dateOfBirth, phoneNumber,
+    });
+    if (!checked.ok) return;
+    const made = await createResetOtpRow(email);
+    const code = made ? await revealResetOtp(checked.value) : null;
+    if (!code) {
+      Toast.show({
+        type: 'error',
+        text1: 'A new code could not be made. Please wait a while and try again.',
+      });
+      return;
+    }
+    setShownCode(code);
+    setOtp('');
+    Toast.show({ type: 'success', text1: 'A new code is ready.' });
+  });
+
+  const submitOtp = () => run(async () => {
+    const ok = await verifyTableResetOtp(email, otp).catch(() => false);
+    if (!ok) {
+      Toast.show({ type: 'error', text1: 'That code is not valid. Check the code and try again.' });
+      return;
+    }
     setStep('password');
   });
 
@@ -124,12 +140,21 @@ export default function ForgotPasswordScreen() {
       Toast.show({ type: 'error', text1: 'Passwords do not match' });
       return;
     }
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) {
-      Toast.show({ type: 'error', text1: 'Unable to update password. Please try again.' });
+    const ok = await resetPasswordWithOtp(email, otp, newPassword);
+    if (!ok) {
+      Toast.show({ type: 'error', text1: 'That code is not valid any more. Please ask for a new code and try again.' });
+      setStep('otp');
       return;
     }
-    setStep(pinAvailable ? 'pin' : 'done');
+    // Naye password se login karke session lo, taaki recovery PIN
+    // se purana locked data wapas khul sake.
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password: newPassword,
+    });
+    const hasPin = !signInError && (await hasRecoveryPin()) === true;
+    setPinAvailable(hasPin);
+    setStep(hasPin ? 'pin' : 'done');
   });
 
   const submitPin = () => run(async () => {
@@ -158,7 +183,6 @@ export default function ForgotPasswordScreen() {
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     router.replace('/');
   };
-  const resendOtp = () => sendCodeInBackground(true);
 
   const field = (
     label: string, value: string, set: (v: string) => void,
@@ -225,7 +249,7 @@ export default function ForgotPasswordScreen() {
           {step === 'email' && (
             <>
               <Text style={styles.subtitle}>
-                Enter your email. We will send a 6-digit code to it.
+                Enter your email and tap Send Code. Then answer a few security questions to see your 6-digit code.
               </Text>
               {field('Email-Id', email, setEmail, 'Your email address', {
                 keyboardType: 'email-address', maxLength: INPUT_LIMITS.loginId,
@@ -237,9 +261,13 @@ export default function ForgotPasswordScreen() {
           {step === 'otp' && (
             <>
               <Text style={styles.subtitle}>
-                If an account exists, a code has been sent to {maskEmail(email)}.
-                Enter it here. The code works for 5 minutes and only once. You can ask for a new code any time.
+                Your details matched. Here is your code for {maskEmail(email)}.
+                Enter it below. The code works for 5 minutes and only once.
               </Text>
+              <View style={styles.codeCard}>
+                <Text style={styles.codeCardLabel}>Code for {maskEmail(email)}</Text>
+                <Text style={styles.codeCardCode}>{shownCode}</Text>
+              </View>
               <PinBoxes
                 label="Email Code"
                 value={otp}
@@ -252,12 +280,12 @@ export default function ForgotPasswordScreen() {
               <TouchableOpacity
                 style={styles.backWrap}
                 onPress={resendOtp}
-                disabled={sendingCode}
+                disabled={isLoading}
                 accessibilityRole="button"
                 accessibilityLabel="Send a New Code"
               >
                 <Text style={styles.backText}>
-                  {sendingCode ? 'Sending...' : 'Send a New Code'}
+                  Send a New Code
                 </Text>
               </TouchableOpacity>
             </>
@@ -266,7 +294,7 @@ export default function ForgotPasswordScreen() {
           {step === 'details' && (
             <>
               <Text style={styles.subtitle}>
-                Now confirm the details saved in your profile.
+                Answer these security questions. Your code is shown only after these match.
               </Text>
               {field('Registration No.', registrationNumber, setRegistrationNumber,
                 'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
@@ -403,6 +431,15 @@ const styles = StyleSheet.create({
   },
   boxActive: { borderColor: '#5B4BC4', borderWidth: 2 },
   boxText: { fontSize: 20, fontWeight: '700', color: '#171233' },
+  codeCard: {
+    backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18,
+    borderWidth: 1, borderColor: '#E7E0F5', marginBottom: 18,
+    alignItems: 'center',
+  },
+  codeCardLabel: { fontSize: 14, color: '#4B4560', marginBottom: 6 },
+  codeCardCode: {
+    fontSize: 34, fontWeight: '800', color: '#171233', letterSpacing: 6,
+  },
   backWrap: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 18 },
   backText: { color: '#2E6BD8', fontSize: 15, fontWeight: '600' },
 });
