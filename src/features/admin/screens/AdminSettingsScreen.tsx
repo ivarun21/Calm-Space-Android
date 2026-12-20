@@ -35,7 +35,7 @@ export default function AdminSetting() {
   const router = useRouter();
   const { session } = useAuth();
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
-  const adminId = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile)
+  const adminId = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email)
     ? session!.user.id : null;
   const currentAdminId = useRef<string | null>(adminId);
   currentAdminId.current = adminId;

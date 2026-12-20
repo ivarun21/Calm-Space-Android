@@ -15,6 +15,7 @@ import QueryProvider from '@/providers/QueryProvider';
 import AuthProvider, { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { decideNavigationGuard, loginRedirectWaitMs } from '@/lib/navigationGuard';
+import { subscribeProfileTypeChange } from '@/lib/adminRoleSwitch';
 import toastConfig from '@/components/CustomToast';
 import AppAlertHost from '@/components/AppAlertHost';
 import OfflineBanner from '@/components/OfflineBanner';
@@ -220,6 +221,17 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     setProfileType(undefined);
     void fetchRole(userId, false);
   }, [userId, accessToken, roleRetryNonce, foregroundNonce, fetchRole]);
+
+  // Admin account apna role switch kare to guard ka cache usi pal
+  // naya type le le. Warna purana type naye panel ko galat area
+  // samajhta hai aur screen login-panel ke beech bounce hoti hai.
+  useEffect(() => subscribeProfileTypeChange((type) => {
+    if (!userId) return;
+    roleCacheRef.current = { userId, type };
+    loginRedirectRef.current = null;
+    setRoleFetchFailed(false);
+    setProfileType(type);
+  }), [userId]);
 
   const decision = decideNavigationGuard({
     segments,

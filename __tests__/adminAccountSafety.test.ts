@@ -13,6 +13,18 @@ describe('admin identity and role change safeguards', () => {
     expect(isVerifiedAdminAccount('a', 'a', { id: 'b', type: 'ADMIN' })).toBe(false);
     expect(isVerifiedAdminAccount(null, null, { id: 'a', type: 'ADMIN' })).toBe(false);
   });
+  it('admin account role switch ke baad bhi email se pehchana jata hai', () => {
+    const admin = 'calmspaces.admin@sgtuniversity.org';
+    // Panel check ke liye type Student karne ke baad bhi Admin
+    // panel se dusro ka role badalna chahiye (server is_admin()
+    // bhi yahi pehchan use karta hai).
+    expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'STUDENT', email: admin }, admin)).toBe(true);
+    expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'EXPERT', email: admin }, admin)).toBe(true);
+    // Sirf profile email ya sirf auth email kaafi nahi.
+    expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'STUDENT', email: admin }, 'x@sgtuniversity.org')).toBe(false);
+    expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'STUDENT', email: 'x@sgtuniversity.org' }, admin)).toBe(false);
+    expect(isVerifiedAdminAccount('a', 'b', { id: 'a', type: 'STUDENT', email: admin }, admin)).toBe(false);
+  });
   it('rejects self-demotion and invalid target roles', () => {
     expect(isAllowedAdminRoleChange('a', 'b', 'PEER')).toBe(true);
     expect(isAllowedAdminRoleChange('a', 'b', 'EXPERT')).toBe(true);

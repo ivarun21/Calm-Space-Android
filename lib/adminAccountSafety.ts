@@ -1,12 +1,29 @@
 import { supabase } from '@/lib/supabase';
+import { ADMIN_ACCOUNT_EMAIL } from '@/lib/adminUserManage';
+
+const emailIsAdminAccount = (email: unknown): boolean =>
+  typeof email === 'string' &&
+  email.trim().toLowerCase() === ADMIN_ACCOUNT_EMAIL;
 
 export function isVerifiedAdminAccount(
   requestedId: string | null | undefined,
   authenticatedId: string | null | undefined,
-  profile: { id?: unknown; type?: unknown } | null | undefined,
+  profile: { id?: unknown; type?: unknown; email?: unknown } | null | undefined,
+  authenticatedEmail?: string | null,
 ): boolean {
-  return Boolean(requestedId && requestedId === authenticatedId &&
-    profile?.id === requestedId && profile?.type === 'ADMIN');
+  if (!requestedId || requestedId !== authenticatedId ||
+      profile?.id !== requestedId) {
+    return false;
+  }
+  if (profile?.type === 'ADMIN') return true;
+  // Server ka is_admin() Admin account ko email se bhi pehchanta
+  // hai (auth email + profile email dono wahi hon), taaki panel
+  // check ke liye role Student/Expert/Peer karne ke baad bhi woh
+  // dusro ka role badal sake. Client pehle sirf type dekhta tha,
+  // isliye switch ke baad Admin panel mein role change ruk jata
+  // tha. Dusra koi account isse Admin nahi banta.
+  return emailIsAdminAccount(profile?.email) &&
+    emailIsAdminAccount(authenticatedEmail);
 }
 
 export function isAllowedAdminRoleChange(
@@ -45,10 +62,13 @@ export function verifyActiveAdminAccount(expectedId: string | null | undefined):
     try {
       const [identity, profile] = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from('profiles').select('id, type').eq('id', expectedId).maybeSingle(),
+        supabase.from('profiles').select('id, type, email').eq('id', expectedId).maybeSingle(),
       ]);
       const ok = !identity.error && !profile.error &&
-        isVerifiedAdminAccount(expectedId, identity.data.user?.id, profile.data);
+        isVerifiedAdminAccount(
+          expectedId, identity.data.user?.id, profile.data,
+          identity.data.user?.email,
+        );
       if (ok) verified = { id: expectedId, at: Date.now() };
       else if (verified?.id === expectedId) verified = null;
       return ok;

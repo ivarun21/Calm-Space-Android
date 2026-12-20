@@ -66,7 +66,7 @@ export default function AdminHome() {
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
-  const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile);
+  const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email);
   const { isRationaleVisible, confirmRationale, cancelRationale } =
     useHomeNotifications({
       userId: hasAdminAccess ? session?.user.id : null,

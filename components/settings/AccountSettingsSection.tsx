@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { checkPhoneExists, checkUsernameExists, useUpdateBio, useUpdateProfileDetails } from '@/api/Profile';
 import { FACULTY, facultyCourseValue, facultyLabel } from '@/constants/courses';
@@ -39,6 +40,7 @@ const buttonStyle = {
 
 export function AccountSettingsSection({ profile, userId, section = 'all' }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs' }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   // SOS Settings ke andar (Varun): helplines/location flow same route.
   const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
   const updateDetails = useUpdateProfileDetails();
@@ -397,6 +399,10 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
                   const result = await switchAdminAccountRole(role);
                   setBusy(false);
                   if (!result.ok) { Alert.alert('Role not changed', result.error ?? 'Please try again.'); return; }
+                  // Purana profile cache naye panel mein purana
+                  // role na dikhaye; guard ko switch function pehle
+                  // hi naya type bata chuka hai.
+                  await queryClient.invalidateQueries({ queryKey: ['profile', userId] });
                   router.replace(panelRouteForRole(role) as never);
                 })(); } },
               ])}
