@@ -68,14 +68,13 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
       }
     }
     const today = todayIsoDate();
-    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     // Ginti aur booking list ek saath — pehle ginti khatm hone ka
     // wait karke phir booking aati thi, dugna time lagta tha.
     const [pending, todays, sos, help, reports, bookingResult] =
       await Promise.all([
         headCount('book_request', (q) => q.eq('status', 'pending')),
         headCount('book_request', (q) => q.eq('session_date', today).in('status', ['pending', 'approved'])),
-        headCount('student_locations', (q) => q.gte('created_at', dayAgo)),
+        headCount('student_locations', (q) => q.eq('status', 'active').eq('is_emergency', true)),
         headCount('help'),
         headCount('content_reports', (q) => q.eq('status', 'pending')),
         supabase
@@ -219,11 +218,19 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
         </View>
       </View>
 
-      <View style={styles.emergencyCard}>
+      <View style={[styles.emergencyCard,
+        !(typeof counts.sos === 'number' && counts.sos > 0) && styles.emergencyCardCalm]}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.emergencyLab}>Emergency Alerts</Text>
-          <Text style={styles.emergencyVal}>{val('sos')} Active</Text>
-          <Text style={styles.note}>SOS shared in last 24 hours</Text>
+          <Text style={[styles.emergencyLab,
+            !(typeof counts.sos === 'number' && counts.sos > 0) && styles.emergencyTextCalm]}>
+            Emergency Alerts</Text>
+          <Text style={[styles.emergencyVal,
+            !(typeof counts.sos === 'number' && counts.sos > 0) && styles.emergencyTextCalm]}>
+            {typeof counts.sos === 'number' && counts.sos > 0
+              ? `${counts.sos} Active` : val('sos') === 0 ? 'No active SOS' : `${val('sos')} Active`}</Text>
+          <Text style={styles.note}>
+            {typeof counts.sos === 'number' && counts.sos > 0
+              ? 'A student needs help right now' : 'All clear right now'}</Text>
         </View>
         <TouchableOpacity activeOpacity={0.85} onPress={onOpenSos} style={styles.reviewBtn}
           accessibilityRole="button" accessibilityLabel="Review SOS locations">
@@ -434,6 +441,8 @@ const styles = StyleSheet.create({
   darkVal: { fontSize: 34, fontWeight: '800', color: '#171233', marginTop: 8 },
   darkSub: { fontSize: 12, color: '#5B4BC4', marginTop: 6, fontWeight: '600' },
   emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FBDCE6', borderRadius: 26, padding: 20, borderWidth: 1, borderColor: '#F0B8CC' },
+  emergencyCardCalm: { backgroundColor: '#EAF6EC', borderColor: '#BFE3C6' },
+  emergencyTextCalm: { color: '#1E6B34' },
   emergencyLab: { fontSize: 15, fontWeight: '700', color: '#9D174D' },
   emergencyVal: { fontSize: 26, fontWeight: '800', color: '#9D174D', marginTop: 4 },
   reviewBtn: { backgroundColor: '#B3261E', borderRadius: 999, paddingHorizontal: 20, minHeight: 46, justifyContent: 'center' },
