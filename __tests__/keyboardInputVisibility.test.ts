@@ -143,7 +143,6 @@ describe('community comments sheet keyboard (19 Dec video bug)', () => {
     'components/admin/modals/CommentsModal.tsx',
     'components/admin/modals/PostModal.tsx',
     'components/settings/DeleteAccountGate.tsx',
-    'components/student/MoodCheckInModal.tsx',
     'components/student/modals/BookingModal.tsx',
     'src/components/ColorPicker.tsx',
     'src/features/admin/screens/AdminHomeScreen.tsx',

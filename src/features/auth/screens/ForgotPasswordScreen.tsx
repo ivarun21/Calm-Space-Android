@@ -273,7 +273,7 @@ export default function ForgotPasswordScreen() {
             <>
               <Text style={styles.subtitle}>
                 Your password is updated. Enter your 6-digit recovery PIN
-                to open your older encrypted journal entries and private
+                to open your older locked journal entries and private
                 messages again.
               </Text>
               {field('Recovery PIN', pin, setPin, '6-digit PIN', {
@@ -297,7 +297,7 @@ export default function ForgotPasswordScreen() {
               <Text style={styles.doneText}>
                 {pinAvailable
                   ? 'Go to your account. If you skipped the PIN, the app will ask for it there. Forgot the PIN too? Use Forgot PIN there with an email code and your details, your private data comes back and nothing is deleted.'
-                  : 'You had no recovery PIN, so older encrypted journal entries and private messages cannot be opened with the new password yet. They are safe and have not been deleted. The app will ask you to set a recovery PIN to protect your data.'}
+                  : 'You had no recovery PIN, so older locked journal entries and private messages cannot be opened with the new password yet. They are safe and have not been deleted. The app will ask you to set a recovery PIN to protect your data.'}
               </Text>
               {button('Go to My Account', goToAccount)}
             </View>
@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
   },
   inputLabel: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
   input: {
-    backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22,
+    backgroundColor: '#F7F0FE', borderRadius: 28, paddingHorizontal: 22,
     paddingVertical: 17, fontSize: 16, marginBottom: 20, color: '#171233',
     borderWidth: 1, borderColor: '#E7E0F5',
   },
@@ -350,13 +350,13 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
   doneCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 24, padding: 20,
+    backgroundColor: '#F7F0FE', borderRadius: 24, padding: 20,
     borderWidth: 1, borderColor: '#E7E0F5',
   },
   doneText: { fontSize: 15, color: '#171233', lineHeight: 22, marginBottom: 8 },
   boxes: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 18 },
   box: {
-    width: 44, height: 54, borderRadius: 14, backgroundColor: '#FFFFFF',
+    width: 44, height: 54, borderRadius: 14, backgroundColor: '#F7F0FE',
     borderWidth: 1, borderColor: '#E7E0F5', alignItems: 'center',
     justifyContent: 'center',
   },

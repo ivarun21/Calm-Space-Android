@@ -344,13 +344,13 @@ const styles = StyleSheet.create({
   },
   label: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
   input: {
-    backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22,
+    backgroundColor: '#F7F0FE', borderRadius: 28, paddingHorizontal: 22,
     paddingVertical: 17, fontSize: 16, marginBottom: 20, color: '#171233',
     borderWidth: 1, borderColor: '#E7E0F5',
   },
   boxes: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginBottom: 18 },
   box: {
-    width: 44, height: 56, borderRadius: 16, backgroundColor: '#FFFFFF',
+    width: 44, height: 56, borderRadius: 16, backgroundColor: '#F7F0FE',
     borderWidth: 1, borderColor: '#E7E0F5', alignItems: 'center',
     justifyContent: 'center',
   },

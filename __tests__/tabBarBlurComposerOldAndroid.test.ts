@@ -28,8 +28,8 @@ describe('glass tab bar blur overlay', () => {
     // Evening Calm glass: #F6F4FD at ~0.88 alpha so the real blur
     // shows on Android 12+ and old phones keep a light translucent
     // fallback; blue active tab, soft shadow (elevation 8).
-    expect(bar).toContain('rgba(246,244,253,0.88)');
-    expect(bar).toContain('rgba(241,231,250,0.82)');
+    expect(bar).toContain('rgba(246,244,253,0.55)');
+    expect(bar).toContain('rgba(233,223,248,0.45)');
     expect(bar).toContain("'#2E6BD8'");
     expect(bar).toContain('elevation: 8');
     expect(bar).not.toContain('elevation: 50');
@@ -65,9 +65,9 @@ describe('chat composer touches the bottom', () => {
     // 20) bhi rehta hai, poora 3-button-nav inset nahi.
     expect(composerBottomPadding(0, false)).toBe(14);
     expect(composerBottomPadding(24, false)).toBe(24);
-    expect(composerBottomPadding(24, true)).toBe(20);
-    expect(composerBottomPadding(16, true)).toBe(16);
-    expect(composerBottomPadding(0, true)).toBe(14);
+    expect(composerBottomPadding(24, true)).toBe(24);
+    expect(composerBottomPadding(16, true)).toBe(18);
+    expect(composerBottomPadding(0, true)).toBe(18);
   });
 
   it('student/admin and expert composers use it, with no strip under the input', () => {
