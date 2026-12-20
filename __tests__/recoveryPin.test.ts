@@ -46,7 +46,11 @@ describe('recovery PIN', () => {
     const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
     expect(screen).toContain('verifyResetOtp');
     expect(screen).toContain('verifyResetDetails');
-    expect(screen).toContain('restoreKeyPairWithPin');
+    // PIN Forgot Password ke andar nahi, app entry wale gate par hai.
+    expect(screen).not.toContain('restoreKeyPairWithPin');
+    const gate = read('components/RecoveryPinGate.tsx');
+    expect(gate).toContain('restoreKeyPairWithPin');
+    expect(gate).toContain('sendResetOtp(email)');
   });
 });
 

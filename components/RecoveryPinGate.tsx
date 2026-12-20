@@ -26,7 +26,10 @@ type Mode =
   | 'checking' | 'clear' | 'set' | 'restore'
   | 'forgot-otp' | 'forgot-details' | 'forgot-newpin';
 
-// Login ke baad ka gate (20 Dec 2026):
+// App entry ka gate (20 Dec 2026, Varun ki safai):
+// Forgot Password ke andar PIN nahi maanga jata. Password ho
+// jane ke baad account mein entry par yahi gate security PIN
+// maangta hai.
 // - PIN set nahi hai (purane user) to pehle PIN set karo, phir aage.
 // - Password reset ke baad purani key band hai to recovery PIN daalo,
 //   sahi PIN par purana encrypted data wapas khul jata hai.

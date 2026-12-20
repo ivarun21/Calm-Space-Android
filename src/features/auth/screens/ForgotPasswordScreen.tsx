@@ -8,7 +8,6 @@ import {
 } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
-import { supabase } from '@/lib/supabase';
 import {
   abandonPasswordReset,
   maskEmail,
@@ -20,24 +19,19 @@ import {
 } from '@/lib/forgotPassword';
 import PinBoxes from '@/components/PinBoxes';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
-import {
-  hasRecoveryPin, isValidRecoveryPin, restoreKeyPairWithDetails,
-  restoreKeyPairWithPin, setRecoveryPin,
-} from '@/lib/recoveryPin';
 
-type Step =
-  | 'email' | 'details' | 'otp' | 'password' | 'pin'
-  | 'forgot-pin-details' | 'new-pin' | 'done';
+type Step = 'email' | 'details' | 'otp' | 'password' | 'done';
 
 // Forgot Password kram: email -> security details (registration,
 // DOB, phone) ke sawal -> sawal sahi hon tabhi 6-digit code email
 // par jata hai, app mein code kabhi nahi dikhta -> user email app
 // mein code dekh kar yahan daalta hai -> code match -> new
 // password screen poori karne par hi password badalta hai, back
-// karne par purana password hi rehta hai -> recovery PIN hai to
-// purana locked data wapas. Forgot PIN ka option pehle nahi
-// dikhta: PIN ek baar galat daale tabhi dikhta hai, phir security
-// sawal sahi hon to naya PIN aur Confirm aata hai (Varun).
+// karne par purana password hi rehta hai. PIN yahan nahi
+// maanga jata (Varun, 20 Dec 2026): password ho jane ke baad
+// account mein entry par app security PIN maangta hai, aur PIN
+// bhool jaye to wahi Forgot PIN aata hai — security sawal aur
+// email code ke baad naya PIN banta hai. Data delete kabhi nahi.
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   // Email box aur Send Code keyboard ke upar rahen: manual inset +
@@ -51,11 +45,6 @@ export default function ForgotPasswordScreen() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [pin, setPin] = useState('');
-  const [pinWrong, setPinWrong] = useState(false);
-  const [newPin, setNewPin] = useState('');
-  const [confirmNewPin, setConfirmNewPin] = useState('');
-  const [pinAvailable, setPinAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const inFlight = useRef(false);
 
@@ -151,101 +140,15 @@ export default function ForgotPasswordScreen() {
       Toast.show({ type: 'error', text1: 'Your password could not be updated. Please try again.' });
       return;
     }
-    const hasPin = (await hasRecoveryPin()) === true;
-    setPinAvailable(hasPin);
-    setStep(hasPin ? 'pin' : 'done');
-  });
-
-  const submitPin = () => run(async () => {
-    if (!isValidRecoveryPin(pin) && !/^\d{4}$/.test(pin)) {
-      Toast.show({ type: 'error', text1: 'Enter your 6-digit recovery PIN.' });
-      return;
-    }
-    const { data } = await supabase.auth.getUser();
-    const userId = data.user?.id;
-    const ok = userId
-      ? await restoreKeyPairWithPin(userId, email, pin).catch(() => false)
-      : false;
-    if (!ok) {
-      // Forgot PIN ka option sirf ek baar galat PIN daalne ke baad
-      // dikhta hai, usse pehle nahi.
-      setPinWrong(true);
-      Toast.show({ type: 'error', text1: 'That PIN did not open your saved data. Try again, or use Forgot PIN below.' });
-      return;
-    }
-    Toast.show({ type: 'success', text1: 'Your saved private data is back.' });
-    setStep('done');
-  });
-
-  // Forgot PIN: security sawal dobara poochhe jate hain. Sahi hon
-  // to band copy se data wapas aata hai aur naya PIN banta hai.
-  // Data delete kabhi nahi hota.
-  const startForgotPin = () => {
-    setRegistrationNumber('');
-    setDateOfBirth('');
-    setPhoneNumber('');
-    setStep('forgot-pin-details');
-  };
-
-  const submitForgotPinDetails = () => run(async () => {
-    const checked = validateForgotPasswordDetails({
-      email, registrationNumber, dateOfBirth, phoneNumber,
-    });
-    if (!checked.ok) {
-      Toast.show({ type: 'error', text1: checked.error });
-      return;
-    }
-    const matched = await verifyResetDetails(checked.value).catch(() => false);
-    if (!matched) {
-      Toast.show({
-        type: 'error',
-        text1: 'Those details do not match. Please check and try again.',
-      });
-      return;
-    }
-    const { data } = await supabase.auth.getUser();
-    const userId = data.user?.id;
-    const restored = userId
-      ? await restoreKeyPairWithDetails(userId, {
-        registrationNumber: checked.value.registrationNumber,
-        dateOfBirth: checked.value.dateOfBirth,
-        phoneNumber: checked.value.phoneNumber,
-      }).catch(() => false)
-      : false;
-    if (!restored) {
-      Toast.show({
-        type: 'error',
-        text1: 'Your older private data could not be opened yet. It is safe and has not been deleted. Please contact the university help desk.',
-      });
-      return;
-    }
-    setNewPin('');
-    setConfirmNewPin('');
-    setStep('new-pin');
-  });
-
-  const submitNewPin = () => run(async () => {
-    if (!isValidRecoveryPin(newPin) || newPin !== confirmNewPin) {
-      Toast.show({ type: 'error', text1: 'Enter the same 6-digit PIN twice.' });
-      return;
-    }
-    const { data } = await supabase.auth.getUser();
-    const userId = data.user?.id;
-    const ok = userId
-      ? await setRecoveryPin(userId, email, newPin).catch(() => false)
-      : false;
-    if (!ok) {
-      Toast.show({ type: 'error', text1: 'The PIN could not be saved. Please try again.' });
-      return;
-    }
-    setPinAvailable(true);
-    Toast.show({ type: 'success', text1: 'Your new recovery PIN is saved and your private data is back.' });
+    // PIN yahan nahi: account mein entry par app khud security
+    // PIN maangega (RecoveryPinGate).
     setStep('done');
   });
 
   // Password badal gaya aur session chalu hai to seedha account par
-  // jao, login screen role ke hisaab se home bhej degi. PIN wala
-  // gate wahan phir poochhega agar yahan skip kiya tha.
+  // jao, login screen role ke hisaab se home bhej degi. Entry par
+  // app security PIN maangega; PIN bhool jaye to wahi Forgot PIN
+  // milega, yahan nahi.
   const goToAccount = () => router.replace('/');
   const finish = async () => {
     // Back karne par password nahi badalta, sirf recovery session
@@ -404,76 +307,17 @@ export default function ForgotPasswordScreen() {
             </>
           )}
 
-          {step === 'pin' && (
-            <>
-              <Text style={styles.subtitle}>
-                Your password is updated. Enter your 6-digit recovery PIN
-                to open your older locked journal entries and private
-                messages again.
-              </Text>
-              <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
-              {button('Restore My Data', submitPin)}
-              {pinWrong && (
-                <TouchableOpacity
-                  style={styles.backWrap}
-                  onPress={startForgotPin}
-                  disabled={isLoading}
-                  accessibilityRole="button"
-                  accessibilityLabel="Forgot PIN"
-                >
-                  <Text style={styles.backText}>Forgot PIN?</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                style={styles.backWrap}
-                onPress={() => setStep('done')}
-                accessibilityRole="button"
-                accessibilityLabel="Skip for now"
-              >
-                <Text style={styles.backText}>Skip for now</Text>
-              </TouchableOpacity>
-            </>
-          )}
-
-          {step === 'forgot-pin-details' && (
-            <>
-              <Text style={styles.subtitle}>
-                Answer these security questions. If they match, you
-                can set a new recovery PIN and your private data
-                comes back. Nothing is deleted.
-              </Text>
-              {field('Registration No.', registrationNumber, setRegistrationNumber,
-                'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
-              {field('Date of Birth', dateOfBirth, setDateOfBirth, 'YYYY-MM-DD', {
-                keyboardType: 'numbers-and-punctuation', maxLength: 10,
-              })}
-              {field('Phone Number', phoneNumber, setPhoneNumber,
-                'Phone number saved in your profile', {
-                  keyboardType: 'phone-pad', maxLength: 15,
-                })}
-              {button('Confirm Details', submitForgotPinDetails)}
-            </>
-          )}
-
-          {step === 'new-pin' && (
-            <>
-              <Text style={styles.subtitle}>
-                Your details matched and your private data is back.
-                Set a new 6-digit recovery PIN and confirm it.
-              </Text>
-              <PinBoxes label="New Recovery PIN" value={newPin} onChange={setNewPin} autoFocus onFocus={scrollFocusedIntoView} />
-              <PinBoxes label="Confirm PIN" value={confirmNewPin} onChange={setConfirmNewPin} onFocus={scrollFocusedIntoView} />
-              {button('Save PIN and Continue', submitNewPin)}
-            </>
-          )}
-
           {step === 'done' && (
             <View style={styles.doneCard}>
               <Text style={styles.doneText}>Your password has been updated.</Text>
               <Text style={styles.doneText}>
-                {pinAvailable
-                  ? 'Go to your account. If you skipped the PIN, the app will ask for it there. Forgot the PIN too? Enter it once, and if it is wrong the Forgot PIN option will appear there. Your private data comes back and nothing is deleted.'
-                  : 'You had no recovery PIN, so older locked journal entries and private messages cannot be opened with the new password yet. They are safe and have not been deleted. The app will ask you to set a recovery PIN to protect your data.'}
+                Go to your account. The app will ask for your security
+                PIN there to open your older locked journal entries and
+                private messages. Forgot the PIN too? Enter it once,
+                and if it is wrong the Forgot PIN option will appear
+                there. Answer the security questions, enter the code
+                sent to your email, and set a new PIN. Your private
+                data comes back and nothing is deleted.
               </Text>
               {button('Go to My Account', goToAccount)}
             </View>
@@ -492,10 +336,11 @@ export default function ForgotPasswordScreen() {
             <View style={styles.noteCard}>
               <Text style={styles.noteTitle}>A small note</Text>
               <Text style={styles.noteText}>
-                If you set a recovery PIN, your older locked journal
-                entries and private messages can be opened again after
-                the reset. Without a PIN, that older private data
-                cannot be opened with the new password.
+                After the reset, the app will ask for your security PIN
+                when you enter your account, so your older locked
+                journal entries and private messages open again. Forgot
+                the PIN too? The Forgot PIN option appears there after
+                a wrong PIN.
               </Text>
             </View>
           )}
