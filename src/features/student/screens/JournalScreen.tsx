@@ -537,21 +537,27 @@ export default function Journal() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 18 }}>
           {(() => {
             const base = new Date(`${selectedDate}T00:00:00`);
+            // Days with a journal entry get a green circle, so the
+            // writing streak is visible at a glance.
+            const entryDates = new Set(
+              journalEntries.filter((e) => e.text?.trim()).map((e) => e.date),
+            );
             const first = new Date(base.getFullYear(), base.getMonth(), 1).getDay();
             const days = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
             return [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)].map((day, i) => {
               const key = day ? `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}` : '';
               const selected = key === selectedDate;
+              const hasEntry = entryDates.has(key);
               return (
                 <View key={i} style={{ width: '14.28%', alignItems: 'center', marginBottom: 6 }}>
                   {day ? (
                     <TouchableOpacity
                       disabled={key > getLocalDateKey()}
                       onPress={() => { setSelectedDate(key); setJournalText(journalEntries.find((e) => e.date === key)?.text ?? ''); }}
-                      style={{ width: 44, height: 44, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? '#171233' : 'transparent', opacity: key > getLocalDateKey() ? 0.3 : 1 }}
-                      accessibilityRole="button" accessibilityLabel={`Journal date ${key}`}
+                      style={{ width: 44, height: 44, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? '#171233' : hasEntry ? '#DDF0E2' : 'transparent', borderWidth: hasEntry ? 2.5 : 0, borderColor: '#2E7D52', opacity: key > getLocalDateKey() ? 0.3 : 1 }}
+                      accessibilityRole="button" accessibilityLabel={`Journal date ${key}${hasEntry ? ', has entry' : ''}`}
                       accessibilityState={{ selected, disabled: key > getLocalDateKey() }}>
-                      <Text style={{ fontSize: 15, fontWeight: selected ? '800' : '500', color: selected ? '#FFFFFF' : '#4B4560' }}>{day}</Text>
+                      <Text style={{ fontSize: 15, fontWeight: selected || hasEntry ? '800' : '500', color: selected ? '#FFFFFF' : hasEntry ? '#1E5B3A' : '#4B4560' }}>{day}</Text>
                     </TouchableOpacity>
                   ) : <View style={{ width: 44, height: 44 }} />}
                 </View>
