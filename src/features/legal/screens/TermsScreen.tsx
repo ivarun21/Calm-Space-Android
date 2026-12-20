@@ -20,7 +20,7 @@ export default function TermsPage() {
   // and fall back to the default font if the bundled font fails.
   if (!fontsLoaded && !fontError) {
     return (
-      <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <View style={{ flex: 1, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
         <ActivityIndicator size="large" color={Colors.primary} />
         <Text style={{ marginTop: 12, color: Colors.text }}>Loading terms...</Text>
       </View>
@@ -28,7 +28,7 @@ export default function TermsPage() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.background }}>
+    <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       {/* Back Button - Top Left */}
       <View style={{ position: 'absolute', top: BACK_TOP, left: 16, zIndex: 100 }}>
         <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />

@@ -1,6 +1,7 @@
 import { useEffect, useState, FC } from "react";
 import { Modal, View, Text, TouchableOpacity, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import Slider from "@react-native-community/slider";
+import { useKeyboardComposerInset } from "@/lib/useComposerPadding";
 
 // Type definitions for props
 interface ColorPickerProps {
@@ -17,6 +18,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
     onClose,
 }) => {
     // Internal state
+    const keyboardInset = useKeyboardComposerInset();
     const [customColor, setCustomColor] = useState(initialColor);
     const [hue, setHue] = useState(0);
     const [saturation, setSaturation] = useState(100);
@@ -44,8 +46,8 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
             <KeyboardAvoidingView
-                style={styles.overlay}
-                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={[styles.overlay, { paddingBottom: 16 + keyboardInset }]}
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
             >
                 <View style={styles.modalContainer}>
                   <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { countCompletedMoodSlots } from '@/lib/moodSafety';
 import { getTodayKey } from '@/hooks/useMoodTracking';
 import { MoodGrid } from '@/components/student/MoodGrid';
@@ -65,7 +64,12 @@ export const MoodCalendar = ({
         buttons.push({ text: 'Edit last', onPress: () => setChangeTarget({ id: last.id, notes: last.notes ?? '' }) });
       }
       if (last?.id && onDeleteEntry) {
-        buttons.push({ text: 'Delete last', style: 'destructive', onPress: () => { void onDeleteEntry(last.id); } });
+        buttons.push({ text: 'Delete last', style: 'destructive', onPress: () => {
+          Alert.alert('Delete this entry?', 'This mood entry will be removed. This cannot be undone.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Delete', style: 'destructive', onPress: () => { void onDeleteEntry(last.id); } },
+          ]);
+        } });
       }
       Alert.alert(`📅 ${dateKey}`, entriesText, buttons);
     } else {
@@ -86,23 +90,31 @@ export const MoodCalendar = ({
   const latestToday = todayEntries[todayEntries.length - 1];
   const recommendation = moodRecommendation(latestToday?.label || latestToday?.emoji || moodHistory[getTodayKey()]);
 
-  const goToPreviousMonth = () => {
-    if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear(prev => prev - 1); }
-    else setCurrentMonth(prev => prev - 1);
+  const now = new Date();
+  const isCurrentMonth = currentYear === now.getFullYear() && currentMonth === now.getMonth();
+  // Month change clamps the selected day into the new month (Jan 31
+  // -> Feb 28/29, never "February 31") and never lands in the future.
+  const changeMonth = (delta: number) => {
+    const target = new Date(currentYear, currentMonth + delta, 1);
+    if (target > new Date(now.getFullYear(), now.getMonth(), 1)) return;
+    const daysInTarget = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    const inCurrentMonth = target.getFullYear() === now.getFullYear() && target.getMonth() === now.getMonth();
+    setCurrentMonth(target.getMonth());
+    setCurrentYear(target.getFullYear());
+    setSelectedDay((day) => Math.min(day, daysInTarget, inCurrentMonth ? now.getDate() : daysInTarget));
   };
-  const goToNextMonth = () => {
-    if (currentMonth === 11) { setCurrentMonth(0); setCurrentYear(prev => prev + 1); }
-    else setCurrentMonth(prev => prev + 1);
-  };
+  const goToPreviousMonth = () => changeMonth(-1);
+  const goToNextMonth = () => changeMonth(1);
 
   // Design pastel circles per mood; score only for the real weekly trend.
   const MOOD_STYLE: Record<string, { bg: string; score: number }> = {
     '😄': { bg: '#D3E2F7', score: 5 }, '🙂': { bg: '#DCE8D8', score: 4 },
-    '😐': { bg: '#F7F0D3', score: 3 }, '🥱': { bg: '#EFE6FA', score: 3 },
+    '😐': { bg: '#F7F0D3', score: 3 }, '🥱': { bg: '#EFE9FB', score: 3 },
     '😔': { bg: '#F7E3D3', score: 2 }, '😰': { bg: '#F6D5D5', score: 2 },
     '😖': { bg: '#F6D5D5', score: 1 }, '😡': { bg: '#F3C6C6', score: 1 },
   };
-  const selectedKey = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
+  const clampedSelectedDay = Math.min(selectedDay, new Date(currentYear, currentMonth + 1, 0).getDate());
+  const selectedKey = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(clampedSelectedDay).padStart(2, '0')}`;
   const selectedEntries = [...(dailyMoodEntries[selectedKey] ?? [])]
     .sort((a: any, b: any) => String(a.time ?? '').localeCompare(String(b.time ?? '')));
   const selectedMood = moodHistory[selectedKey] || selectedEntries[selectedEntries.length - 1]?.emoji || '';
@@ -115,47 +127,49 @@ export const MoodCalendar = ({
   const trendPoints = weekDays.map((d, i) => d.score === null ? null : `${20 + i * 43},${78 - d.score * 13}`).filter(Boolean).join(' ');
 
   return (
-    <View style={{ backgroundColor: '#FCFAFF', borderRadius: 28, paddingVertical: 20, paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+    <View style={{ backgroundColor: '#FFFFFF', borderRadius: 28, paddingVertical: 20, paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-        <Text style={{ color: '#111318', fontSize: 17, fontWeight: '800', flex: 1 }} numberOfLines={1}>Mood History Calendar</Text>
+        <Text style={{ color: '#171233', fontSize: 17, fontWeight: '800', flex: 1 }} numberOfLines={1}>Mood History Calendar</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
           <TouchableOpacity onPress={goToPreviousMonth} style={{ minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Previous month">
-            <Ionicons name="chevron-back" size={18} color="#111318" />
+            <Ionicons name="chevron-back" size={18} color="#171233" />
           </TouchableOpacity>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: '#111318' }} numberOfLines={1}>{monthNames[currentMonth].slice(0, 3)} {currentYear}</Text>
-          <TouchableOpacity onPress={goToNextMonth} style={{ minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Next month">
-            <Ionicons name="chevron-down" size={16} color="#111318" />
+          <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233' }} numberOfLines={1}>{monthNames[currentMonth].slice(0, 3)} {currentYear}</Text>
+          <TouchableOpacity onPress={goToNextMonth} disabled={isCurrentMonth} style={{ minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: isCurrentMonth ? 0.3 : 1 }} accessibilityRole="button" accessibilityLabel="Next month" accessibilityState={{ disabled: isCurrentMonth }}>
+            <Ionicons name="chevron-forward" size={18} color="#171233" />
           </TouchableOpacity>
         </View>
       </View>
 
-      <Text style={{ fontSize: 13, color: '#7452C2', fontWeight: '600', marginBottom: 14 }}>
+      <Text style={{ fontSize: 13, color: '#5B4BC4', fontWeight: '600', marginBottom: 14 }}>
         {recommendation.title} — {recommendation.thought}
       </Text>
       <View style={{ flexDirection: 'row', width: '100%', marginBottom: 8 }}>
         {['S','M','T','W','T','F','S'].map((d, i) => (
-          <Text key={i} style={{ width: '14.28%', textAlign: 'center', fontSize: 12, color: '#8A8F98', fontWeight: '600' }}>{d}</Text>
+          <Text key={i} style={{ width: '14.28%', textAlign: 'center', fontSize: 12, color: '#6E6A85', fontWeight: '600' }}>{d}</Text>
         ))}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '100%' }}>
         {calendar.map((day, index) => {
           const dateKey = day ? `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}` : '';
           const isToday = !!day && dateKey === getTodayKey();
+          const isFuture = !!day && dateKey > getTodayKey();
           const mood = day ? getMoodForDate(day) : '';
-          const selected = day === selectedDay;
+          const selected = day === clampedSelectedDay;
           return (
             <View key={index} style={{ width: '14.28%', alignItems: 'center', marginBottom: 8 }}>
               {day ? (
-                <TouchableOpacity
-                  style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: selected ? '#4A90D9' : (MOOD_STYLE[mood]?.bg ?? '#F1EAF9'),
-                    borderWidth: isToday && !selected ? 2 : 0, borderColor: '#4A90D9' }}
+                <TouchableOpacity activeOpacity={0.85}
+                  disabled={isFuture}
+                  style={{ width: 44, height: 44, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: selected ? '#2E6BD8' : (MOOD_STYLE[mood]?.bg ?? '#F1EAF9'),
+                    borderWidth: isToday && !selected ? 2 : 0, borderColor: '#2E6BD8', opacity: isFuture ? 0.35 : 1 }}
                   onPress={() => { setSelectedDay(day); handleCalendarPress(day); }}
                   accessibilityRole="button"
                   accessibilityLabel={`${day} ${monthNames[currentMonth]} ${currentYear}${mood ? `, mood ${mood}` : ', no mood recorded'}${isToday ? ', today' : ''}`}
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ selected, disabled: isFuture }}
                 >
-                  <Text style={{ fontSize: 15, fontWeight: selected ? '800' : '600', color: selected ? '#FFFFFF' : '#3D4452' }}>{day}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: selected ? '800' : '600', color: selected ? '#FFFFFF' : '#4B4560' }}>{day}</Text>
                   {!!mood && <Text style={{ fontSize: 9, lineHeight: 10 }}>{mood}</Text>}
                 </TouchableOpacity>
               ) : <View style={{ width: 44, height: 44 }} />}
@@ -165,43 +179,43 @@ export const MoodCalendar = ({
       </View>
 
       <View accessible accessibilityLabel={`${recommendation.title}. ${recommendation.thought} ${recommendation.suggestion}`}
-        style={{ width: '100%', backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, marginTop: 10, shadowColor: '#C3A6E8', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
-        <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#8A8F98', fontWeight: '700' }}>DAILY REFLECTION</Text>
+        style={{ width: '100%', backgroundColor: '#FFFFFF', borderRadius: 24, padding: 18, marginTop: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+        <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#6E6A85', fontWeight: '700' }}>DAILY REFLECTION</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 }}>
-          <Text style={{ fontSize: 19, fontWeight: '800', color: '#111318', flex: 1 }} numberOfLines={1}>{monthNames[currentMonth]} {selectedDay}</Text>
-          {!!selectedMood && <Text style={{ fontSize: 13, color: '#3D4452' }}>{selectedMood} {selectedEntries[selectedEntries.length - 1]?.label ?? ''}</Text>}
+          <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', flex: 1 }} numberOfLines={1}>{monthNames[currentMonth]} {clampedSelectedDay}</Text>
+          {!!selectedMood && <Text style={{ fontSize: 13, color: '#4B4560' }}>{selectedMood} {selectedEntries[selectedEntries.length - 1]?.label ?? ''}</Text>}
         </View>
-        <Text style={{ fontSize: 14, color: '#3D4452', lineHeight: 20, marginTop: 8 }}>
+        <Text style={{ fontSize: 14, color: '#4B4560', lineHeight: 20, marginTop: 8 }}>
           {selectedEntries.length
             ? selectedEntries.map((e: any) => `${e.emoji} ${e.label} at ${e.time}${e.notes ? ` — ${e.notes}` : ''}`).join('\n')
             : 'No mood entries for this day yet.'}
         </Text>
-        <Text style={{ fontSize: 13, color: '#7452C2', lineHeight: 19, marginTop: 10 }}>{recommendation.title} — {recommendation.suggestion}</Text>
+        <Text style={{ fontSize: 13, color: '#5B4BC4', lineHeight: 19, marginTop: 10 }}>{recommendation.title} — {recommendation.suggestion}</Text>
       </View>
 
-      <View style={{ width: '100%', backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, marginTop: 16, shadowColor: '#C3A6E8', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+      <View style={{ width: '100%', backgroundColor: '#FFFFFF', borderRadius: 24, padding: 18, marginTop: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontSize: 16, fontWeight: '800', color: '#111318' }}>Weekly Trend</Text>
-          <Text style={{ fontSize: 12, color: '#8A8F98' }}>{weekDays[6].score ? 'Today' : 'Last 7 days'}</Text>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' }}>Weekly Trend</Text>
+          <Text style={{ fontSize: 12, color: '#6E6A85' }}>{weekDays[6].score ? 'Today' : 'Last 7 days'}</Text>
         </View>
         {trendPoints ? (
           <Svg width="100%" height={92} viewBox="0 0 300 92">
             <Polyline points={trendPoints} fill="none" stroke="#E8A33D" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
             {weekDays.map((d, i) => d.score === null ? null : (
-              <SvgCircle key={i} cx={20 + i * 43} cy={78 - d.score * 13} r={4} fill="#FFFFFF" stroke="#4A90D9" strokeWidth={2} />
+              <SvgCircle key={i} cx={20 + i * 43} cy={78 - d.score * 13} r={4} fill="#FFFFFF" stroke="#2E6BD8" strokeWidth={2} />
             ))}
           </Svg>
-        ) : <Text style={{ fontSize: 14, color: '#8A8F98', marginTop: 14 }}>Check in this week to see your trend.</Text>}
+        ) : <Text style={{ fontSize: 14, color: '#6E6A85', marginTop: 14 }}>Check in this week to see your trend.</Text>}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          {weekDays.map((d, i) => <Text key={i} style={{ fontSize: 11, color: '#8A8F98', width: 36, textAlign: 'center' }}>{d.label}</Text>)}
+          {weekDays.map((d, i) => <Text key={i} style={{ fontSize: 11, color: '#6E6A85', width: 36, textAlign: 'center' }}>{d.label}</Text>)}
         </View>
       </View>
       <Modal visible={!!changeTarget} transparent animationType="fade" onRequestClose={() => setChangeTarget(null)}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay, padding: 20 }}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', padding: 20 }}>
           <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Close change mood" />
-          <View style={{ backgroundColor: Colors.white, borderRadius: 25, padding: 18, width: '100%', maxWidth: 360, maxHeight: '88%', borderWidth: 2, borderColor: Colors.accent }}>
-            <Text style={{ fontSize: 20, fontWeight: 'bold', color: Colors.text, textAlign: 'center', marginBottom: 4 }}>Change mood</Text>
-            <Text style={{ fontSize: 13, color: Colors.textSecondary, textAlign: 'center', marginBottom: 14 }}>Pick the corrected mood.</Text>
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 25, padding: 18, width: '100%', maxWidth: 360, maxHeight: '88%', borderWidth: 1, borderColor: '#E7E4FB' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#171233', textAlign: 'center', marginBottom: 4 }}>Change mood</Text>
+            <Text style={{ fontSize: 13, color: '#4B4560', textAlign: 'center', marginBottom: 14 }}>Pick the corrected mood.</Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
             <MoodGrid onSelect={(mood) => {
               const target = changeTarget;
@@ -210,7 +224,7 @@ export const MoodCalendar = ({
             }} />
             </ScrollView>
             <TouchableOpacity onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Cancel" style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}>
-              <Text style={{ color: Colors.primary, fontWeight: 'bold', textAlign: 'center' }}>Cancel</Text>
+              <Text style={{ color: '#5B4BC4', fontWeight: 'bold', textAlign: 'center' }}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>

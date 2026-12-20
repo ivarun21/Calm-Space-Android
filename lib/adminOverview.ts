@@ -33,8 +33,10 @@ export function normalizeAdminBooking(row: Record<string, unknown>): AdminBookin
   };
 }
 
+// Booking rows store the finished status as 'complete' (not
+// 'completed'), so the filter chip must use that exact value.
 export const BOOKING_STATUS_FILTERS = [
-  'all', 'pending', 'approved', 'rejected', 'cancelled', 'completed',
+  'all', 'pending', 'approved', 'rejected', 'cancelled', 'complete',
 ] as const;
 
 export function filterAdminBookings(

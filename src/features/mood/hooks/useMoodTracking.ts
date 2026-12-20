@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from 'react';
 
 import { supabase } from '@/lib/supabase';
-import { sendLocalNotification } from '@/lib/notificationService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { logger } from '@/lib/logger';
 import { recordAudit } from '@/lib/integrity';
@@ -45,8 +44,6 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
   const saveGate = React.useRef(createMoodSaveGate());
   const [currentPromptInfo, setCurrentPromptInfo] = useState<{ timeLabel: string, scheduleKey: string } | null>(null);
   const [missedPromptsQueue, setMissedPromptsQueue] = useState<{ label: string, scheduleKey: string }[]>([]);
-  const [sentNotificationsToday, setSentNotificationsToday] = useState<Set<string>>(new Set());
-  const [lastNotificationDate, setLastNotificationDate] = useState<string>('');
 
   const { data: moodData = [], isLoading: isLoadingMoods, isError: isMoodQueryError, refetch: loadMoodData } = useQuery({
     queryKey: ['mood_entries', userId],
@@ -132,11 +129,6 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     const now = new Date();
     const today = getTodayKey();
 
-    if (lastNotificationDate !== today) {
-      setSentNotificationsToday(new Set());
-      setLastNotificationDate(today);
-    }
-
     // Only the current window can prompt; expired windows are gone.
     if (!currentMoodSlot(now)) {
       setCurrentPromptInfo(null);
@@ -176,10 +168,11 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         return false;
       }
 
-      if (!sentNotificationsToday.has(slot.scheduleKey)) {
-        await sendLocalNotification('😊 Time for Mood Check-in', `${slot.label} - How are you feeling right now?`, { type: 'mood_reminder' });
-        setSentNotificationsToday(prev => new Set(prev).add(slot.scheduleKey));
-      }
+      // No local notification here: this check runs in-app on every
+      // cold start, so notifying from it repeated the same prompt
+      // notification on each launch. The scheduled daily reminder in
+      // notificationService is the closed-app reminder; in-app, the
+      // check-in modal itself is the prompt.
       setCurrentPromptInfo({ timeLabel: slot.label, scheduleKey: slot.scheduleKey });
       setMissedPromptsQueue([{ label: slot.label, scheduleKey: slot.scheduleKey }]);
       return true;
@@ -189,7 +182,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       setMissedPromptsQueue([]);
     }
     return false;
-  }, [userId, lastNotificationDate, sentNotificationsToday]);
+  }, [userId]);
 
   const saveMood = async (mood: string, notes: string = '') => {
     if (!userId) {
@@ -251,19 +244,29 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       };
 
       // One slot, one entry: saving again in the same slot updates the
-      // existing row instead of inserting a duplicate.
+      // existing row instead of inserting a duplicate. The same holds
+      // for unscheduled saves (home face tap outside check-in hours):
+      // they update today's latest unscheduled row. A blank note (face
+      // tap passes none) must never wipe a note already saved.
       let savedId: string | null = null;
       let saveError: unknown = null;
       const updateExistingSlotEntry = async (): Promise<boolean> => {
-        const { data: existing } = await supabase
+        let query = supabase
           .from('mood_entries')
-          .select('id')
+          .select('id, notes, entry_time')
           .eq('user_id', userId)
-          .eq('entry_date', entryDate)
-          .eq('schedule_key', finalScheduleKey)
+          .eq('entry_date', entryDate);
+        query = finalScheduleKey
+          ? query.eq('schedule_key', finalScheduleKey)
+          : query.or('schedule_key.eq.,schedule_key.is.null');
+        const { data: rows } = await query
           .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
+          .limit(finalScheduleKey ? 1 : 10);
+        // Unscheduled: only reuse a row that was itself saved outside
+        // the check-in windows, never a legacy in-window row.
+        const existing = (rows ?? []).find(
+          (row: any) => finalScheduleKey || !moodSlotForEntryTime(row.entry_time),
+        );
         if (!existing?.id) return false;
         const { error } = await supabase
           .from('mood_entries')
@@ -272,7 +275,8 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
             mood_label: moodEntry.mood_label,
             entry_time: moodEntry.entry_time,
             scheduled_label: moodEntry.scheduled_label,
-            notes: moodEntry.notes,
+            // Keep the old note when this save carries no note text.
+            notes: moodEntry.notes ?? existing.notes ?? null,
           })
           .eq('id', existing.id)
           .eq('user_id', userId);
@@ -281,7 +285,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         return true;
       };
 
-      if (!finalScheduleKey || !(await updateExistingSlotEntry())) {
+      if (!(await updateExistingSlotEntry())) {
         if (!saveError) {
           const { data: inserted, error } = await supabase
             .from('mood_entries')

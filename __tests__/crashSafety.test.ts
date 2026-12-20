@@ -84,8 +84,8 @@ describe('crash/hang safety', () => {
 
   it('peer screens null registration par channel nahi kholte', () => {
     expect(read('src/features/student/screens/PeerClientsScreen.tsx'))
-      .toContain('if (!profile?.registration_number) return;');
+      .toContain('if (!isPeer || !profile?.registration_number) return;');
     expect(read('src/features/student/screens/PeerScheduleScreen.tsx'))
-      .toContain('if (profile?.registration_number) {');
+      .toContain('if (isPeer && profile?.registration_number) {');
   });
 });

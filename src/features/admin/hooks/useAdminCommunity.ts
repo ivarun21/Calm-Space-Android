@@ -39,6 +39,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   const selectedPostId = useRef<string | null>(null);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [postsOwner, setPostsOwner] = useState<string | null>(null);
+  const postsOwnerRef = useRef<string | null>(null);
+  postsOwnerRef.current = postsOwner;
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [postsPage, setPostsPage] = useState(0);
   const [hasMorePosts, setHasMorePosts] = useState(false);
@@ -109,7 +111,9 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       setHasMorePosts(nextPosts.length >= PAGE_SIZE);
       setPostsOwner(viewer);
     } catch {
-      if (activeFor(viewer)) {
+      // A failed refresh keeps the list already on screen; only a
+      // first load (nothing loaded for this account yet) clears.
+      if (activeFor(viewer) && postsOwnerRef.current !== viewer) {
         setPosts([]);
         setPostsOwner(null);
       }

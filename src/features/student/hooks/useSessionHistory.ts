@@ -5,6 +5,7 @@ import { decryptBookingRows } from '@/lib/privateData';
 import { logger } from '@/lib/logger';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { Alert } from '@/lib/appAlert';
 import {
   isMissingDeleteRpc,
   planBookingRemoval,
@@ -106,13 +107,23 @@ export const useSessionHistory = (profileId: string | undefined) => {
       if (plan.freeSlot) {
         const table = plan.isPeer ? 'student_schedule' : 'expert_schedule';
         const ownerCol = plan.isPeer ? 'peer_id' : 'expert_id';
-        await supabase.from(table)
+        const { data: freed, error: slotError } = await supabase.from(table)
           .update({ is_available: true, is_booked: false, booked_by: null })
           .eq(ownerCol, sessionData.expert_id)
           .eq('date', sessionData.session_date)
           .eq('start_time', normalizeSessionTime(sessionData.session_time) ?? sessionData.session_time)
-          .eq('booked_by', sessionData.student_id);
+          .eq('booked_by', sessionData.student_id)
+          .select('id');
         void requestEventPush('booking', sessionId);
+        if (slotError || !freed?.length) {
+          // The session is deleted, but say plainly that freeing its
+          // slot could not be confirmed instead of implying it was.
+          if (slotError) logger.error('Error freeing slot after delete:', slotError);
+          Alert.alert(
+            'Session deleted',
+            'Your session was deleted, but its slot could not be confirmed as freed. The other person may still see that time as booked.',
+          );
+        }
       }
       return true;
     } catch (error) {

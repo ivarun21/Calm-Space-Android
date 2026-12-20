@@ -5,9 +5,11 @@ import type { Profile } from '@/types/Profile';
 
 export type EmergencyLocationShareResult =
   | { success: true }
-  | { success: false; reason: 'ACCOUNT_CHANGED' | 'PERMISSION_DENIED' | 'INVALID_LOCATION' | 'LOCATION_UNAVAILABLE' | 'SAVE_FAILED' };
+  | { success: false; reason: 'ACCOUNT_CHANGED' | 'PERMISSION_DENIED' | 'INVALID_LOCATION' | 'LOCATION_UNAVAILABLE' | 'SAVE_FAILED' | 'TIMEOUT' };
 
 export const EMERGENCY_LOCATION_TIMEOUT_MS = 10000;
+// Whole share flow (permission + GPS + geocode + save) budget per attempt.
+export const EMERGENCY_SHARE_TIMEOUT_MS = 15000;
 export const EMERGENCY_LAST_KNOWN_MAX_AGE_MS = 5 * 60 * 1000;
 // A fix worse than this is only used when nothing better is available.
 export const EMERGENCY_POOR_ACCURACY_METERS = 1000;
@@ -120,7 +122,7 @@ export function withEmergencyTimeout<T>(promise: Promise<T>, timeoutMs: number):
 /** Only an explicit user action should call this function. Never track in the background.
  * Backend RLS must still enforce authenticated ownership and admin-only reads.
  */
-export async function shareEmergencyLocation(
+async function shareEmergencyLocationOnce(
   profile: Profile | null | undefined,
   sessionUserId: string | null | undefined,
 ): Promise<EmergencyLocationShareResult> {
@@ -203,14 +205,27 @@ export async function shareEmergencyLocation(
       logger.warn('Emergency location confirmed save failed, retrying plain insert', {
         code: saveError?.code ?? 'NO_ROW_RETURNED',
       });
+      const fallbackSharedAt = new Date().toISOString();
       const { error: retryError } = await supabase
         .from('student_locations')
         .insert([buildEmergencyLocationRow(
-          profile, coords, address, new Date().toISOString(),
+          profile, coords, address, fallbackSharedAt,
         )]);
       if (retryError) {
         logger.warn('Emergency location save failed', { code: retryError.code });
         return { success: false, reason: 'SAVE_FAILED' };
+      }
+      // Same supersede step as the confirmed path: older active rows
+      // go inactive so the admin sees one current SOS row. The new
+      // row's id is unknown here, so older = shared before it.
+      const { error: fallbackDeactivateError } = await supabase
+        .from('student_locations')
+        .update({ status: 'inactive' })
+        .eq('student_reg', profile.registration_number)
+        .eq('status', 'active')
+        .lt('shared_at', fallbackSharedAt);
+      if (fallbackDeactivateError) {
+        logger.warn('Previous emergency locations could not be deactivated');
       }
       return { success: true };
     }
@@ -234,4 +249,35 @@ export async function shareEmergencyLocation(
     // Do not log database error objects, exact coordinates or profile details.
     return { success: false, reason: 'SAVE_FAILED' };
   }
+}
+
+/**
+ * Share with a whole-flow timeout and one automatic retry. A hung
+ * permission/GPS/network step must never leave the SOS spinner
+ * running forever. The retry runs only after a completed failed
+ * attempt (save/location failure), never while an attempt may still
+ * be in flight after a timeout, so it cannot duplicate the share;
+ * after a timeout the caller offers a manual retry.
+ */
+export async function shareEmergencyLocation(
+  profile: Profile | null | undefined,
+  sessionUserId: string | null | undefined,
+): Promise<EmergencyLocationShareResult> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let result: EmergencyLocationShareResult;
+    try {
+      result = await withEmergencyTimeout(
+        shareEmergencyLocationOnce(profile, sessionUserId),
+        EMERGENCY_SHARE_TIMEOUT_MS,
+      );
+    } catch {
+      return { success: false, reason: 'TIMEOUT' };
+    }
+    if (result.success ||
+        (result.reason !== 'SAVE_FAILED' && result.reason !== 'LOCATION_UNAVAILABLE')) {
+      return result;
+    }
+    if (attempt === 1) return result;
+  }
+  return { success: false, reason: 'SAVE_FAILED' };
 }

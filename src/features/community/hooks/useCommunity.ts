@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-import { supabase } from '@/lib/supabase';
+import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { recordAudit } from '@/lib/integrity';
 import { useAuth } from '@/providers/AuthProvider';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import {
   isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostDelete,
   isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert,
   isValidCommunityPostText, isValidCommunityText,
-  normalizeJoinedProfile,
+  getOwnedCommunityMediaPath, normalizeJoinedProfile,
 } from '@/lib/communitySafety';
 import {
   friendlyCommunityMediaError,
@@ -48,7 +48,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
       activeAccount.current === expectedId;
   };
 
-  const { data: postPages, isLoading: loadingPosts, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+  const { data: postPages, isLoading: loadingPosts, isError: postsError, refetch: refetchPosts, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['community_posts', viewerId],
     enabled: Boolean(viewerId),
     initialPageParam: 0,
@@ -175,11 +175,13 @@ export const useCommunity = (userRegNo: string | undefined) => {
       ['community_posts', owner],
       (data) => prependOptimisticPost(data, optimistic),
     );
+    let uploadedMediaUrl: string | null = null;
     try {
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
       const mediaUrl = media
         ? await uploadCommunityMedia(media.uri, media.type, owner, verifiedViewer, media)
         : null;
+      uploadedMediaUrl = mediaUrl;
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
       const createdAt = new Date().toISOString();
       const { data, error } = await supabase.from('community_post').insert([{
@@ -202,6 +204,14 @@ export const useCommunity = (userRegNo: string | undefined) => {
       void recordAudit('community.post', 'community_post', String(data.id), {});
       return true;
     } catch (error) {
+      // The post did not save: remove the uploaded file so it does
+      // not stay behind as an orphan in storage.
+      if (uploadedMediaUrl) {
+        const mediaPath = getOwnedCommunityMediaPath(uploadedMediaUrl, owner, SUPABASE_URL);
+        if (mediaPath) {
+          await supabase.storage.from('media').remove([mediaPath]).catch(() => undefined);
+        }
+      }
       queryClient.setQueryData<CommunityPages>(
         ['community_posts', owner],
         (data) => removeOptimisticPost(data, tempId),
@@ -320,7 +330,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
 
   return {
     posts: viewerId ? filterBlockedContent(posts, blockedIds, viewerId) : [],
-    loadingPosts,
+    loadingPosts, postsError, refetchPosts,
     fetchNextPage, hasNextPage: Boolean(hasNextPage), isFetchingNextPage,
     deletePost,
     createPost,

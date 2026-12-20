@@ -6,7 +6,6 @@ import { Image, ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIn
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
-import { Colors } from '@/constants/Colors';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { formatDateTime } from '@/lib/utils';
@@ -44,12 +43,18 @@ export default function AdminSetting() {
   const [helpSender, setHelpSender] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
   const [helpSenderDetails, setHelpSenderDetails] = useState<AuthorDetails | null>(null);
   const [helpSenderLoading, setHelpSenderLoading] = useState(false);
+  // Only the latest help fetch / sender tap may publish.
+  const helpFetchSeq = useRef(0);
+  const helpSenderSeq = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const { blockedIds, toggleBlock } = useAdminBlockToggle(adminId);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchHelpMessages = useCallback(async (isRefresh = false) => {
     const viewerId = adminId;
+    const requestSeq = ++helpFetchSeq.current;
+    const isCurrent = () =>
+      currentAdminId.current === viewerId && helpFetchSeq.current === requestSeq;
     if (!viewerId || currentAdminId.current !== viewerId) {
       setHelpMessages([]);
       return;
@@ -63,7 +68,7 @@ export default function AdminSetting() {
     }
     try {
       if (!await verifyActiveAdminAccount(viewerId)) {
-        if (currentAdminId.current === viewerId) setHelpMessages([]);
+        if (isCurrent()) setHelpMessages([]);
         return;
       }
       let { data, error } = await supabase
@@ -80,7 +85,7 @@ export default function AdminSetting() {
           .limit(100) as typeof data extends never ? never : { data: typeof data; error: typeof error });
       }
       if (error) throw new Error('Help messages are unavailable');
-      if (currentAdminId.current !== viewerId) return;
+      if (!isCurrent()) return;
       setHelpMessages(data || []);
       saveScreenCache(viewerId, 'admin-help', data || []);
       // Sender photos for the help cards; tapping one opens details.
@@ -91,19 +96,19 @@ export default function AdminSetting() {
           .from('profiles')
           .select('id, profile_picture_index')
           .in('id', senderIds);
-        if (currentAdminId.current === viewerId && picRows) {
+        if (isCurrent() && picRows) {
           setSenderPics(Object.fromEntries(picRows.map(row => [
             row.id, row.profile_picture_index ?? 0,
           ])));
         }
       }
     } catch {
-      if (currentAdminId.current === viewerId && !cached) {
+      if (isCurrent() && !cached) {
         setHelpMessages([]);
         Alert.alert('Help messages unavailable', 'Check your connection or admin permissions and try again.');
       }
     } finally {
-      if (currentAdminId.current === viewerId) {
+      if (isCurrent()) {
         setIsLoading(false);
         setRefreshing(false);
       }
@@ -182,10 +187,12 @@ export default function AdminSetting() {
       type: messageObj.sender_type || 'STUDENT',
       pic: senderPics[messageObj.sender_id] ?? 0,
     };
+    const requestSeq = ++helpSenderSeq.current;
     setHelpSender(sender);
     setHelpSenderDetails(null);
     setHelpSenderLoading(true);
     void fetchAuthorDetails(sender.id).then(details => {
+      if (helpSenderSeq.current !== requestSeq) return;
       setHelpSenderDetails(details);
       setHelpSenderLoading(false);
     });
@@ -254,20 +261,20 @@ export default function AdminSetting() {
   const getSenderColor = (senderType?: string) => {
     switch (senderType?.toUpperCase()) {
       case 'STUDENT':
-        return '#8A72D6';
+        return '#5B4BC4';
       case 'EXPERT':
-        return '#D35959';
+        return '#9D174D';
       case 'PEER':
-        return '#50C878';
+        return '#2E7D5B';
       default:
-        return '#B659AD';
+        return '#7C4DBD';
     }
   };
 
   if (!adminId) {
     return (
       <View style={[styles.container, { justifyContent: 'center', padding: 24 }]}>
-        <Text style={{ textAlign: 'center', color: '#35215E' }}>
+        <Text style={{ textAlign: 'center', color: '#171233' }}>
           {session?.user.id && checkingAdmin ? 'Checking admin access...' : 'Admin access required.'}
         </Text>
       </View>
@@ -276,11 +283,11 @@ export default function AdminSetting() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       
       {/* Header with Gradient */}
       <LinearGradient
-        colors={[Colors.primary, Colors.secondary]}
+        colors={['#E7E4FB', '#FBDCE6']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
@@ -289,7 +296,7 @@ export default function AdminSetting() {
           <View style={{ width: 44 }} />
           
           <View style={styles.headerTitleContainer}>
-            <Ionicons name="settings-outline" size={28} color="white" />
+            <Ionicons name="settings-outline" size={28} color="#5B4BC4" />
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
           </View>
           
@@ -301,7 +308,7 @@ export default function AdminSetting() {
         style={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} progressBackgroundColor="#FFFFFF" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
         }
       >
         {/* Quick Actions Section */}
@@ -310,26 +317,26 @@ export default function AdminSetting() {
           
           <View style={styles.actionGrid}>
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#7452C2' }]}
+              style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
               onPress={() => router.push('/admin/location')}
               activeOpacity={0.8}
             >
               <View style={styles.actionIconContainer}>
-                <Ionicons name="location" size={32} color="white" />
+                <Ionicons name="location" size={32} color="#5B4BC4" />
               </View>
               <Text style={styles.actionTitle} numberOfLines={2}>Manage Location</Text>
               <Text style={styles.actionSubtitle} numberOfLines={2}>View & update locations</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#8A72D6' }, refreshing && { opacity: 0.6 }]}
+              style={[styles.actionCard, { backgroundColor: '#E3EAFB' }, refreshing && { opacity: 0.6 }]}
               onPress={onRefresh}
               activeOpacity={0.8}
               disabled={refreshing}
               accessibilityState={{ disabled: refreshing, busy: refreshing }}
             >
               <View style={styles.actionIconContainer}>
-                <Ionicons name="refresh" size={32} color="white" />
+                <Ionicons name="refresh" size={32} color="#2E6BD8" />
               </View>
               <Text style={styles.actionTitle} numberOfLines={2}>{refreshing ? 'Refreshing...' : 'Refresh'}</Text>
               <Text style={styles.actionSubtitle} numberOfLines={2}>Update help messages</Text>
@@ -341,7 +348,7 @@ export default function AdminSetting() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
-              <Ionicons name="chatbubbles-outline" size={24} color={Colors.primary} />
+              <Ionicons name="chatbubbles-outline" size={24} color={'#5B4BC4'} />
               <Text style={styles.sectionTitle} numberOfLines={1}>Help Messages</Text>
             </View>
             <View style={styles.badge}>
@@ -351,7 +358,7 @@ export default function AdminSetting() {
 
           {isLoading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={Colors.primary} />
+              <ActivityIndicator size="large" color={'#5B4BC4'} />
               <Text style={styles.loadingText}>Loading messages...</Text>
             </View>
           ) : helpMessages.length > 0 ? (
@@ -421,7 +428,7 @@ export default function AdminSetting() {
                     accessibilityLabel="Delete this help message"
                     style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}
                   >
-                    <Text style={{ color: '#C94F6D', fontWeight: 'bold' }}>
+                    <Text style={{ color: '#9D174D', fontWeight: 'bold' }}>
                       {deletingHelpId === messageObj.id ? 'Deleting...' : 'Delete'}
                     </Text>
                   </TouchableOpacity>
@@ -431,7 +438,7 @@ export default function AdminSetting() {
             </View>
           ) : (
             <View style={styles.emptyContainer}>
-              <Ionicons name="chatbubbles-outline" size={64} color="#C3A6E8" />
+              <Ionicons name="chatbubbles-outline" size={64} color="#B7A8E8" />
               <Text style={styles.emptyTitle}>No Help Messages</Text>
               <Text style={styles.emptySubtitle}>Messages from users will appear here</Text>
             </View>
@@ -449,8 +456,8 @@ export default function AdminSetting() {
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
-          <Text style={{ color: Colors.text, fontWeight: '600', marginBottom: 4 }}>Bio</Text>
-          <Text style={{ color: Colors.text, marginBottom: 12 }}>
+          <Text style={{ color: '#171233', fontWeight: '600', marginBottom: 4 }}>Bio</Text>
+          <Text style={{ color: '#171233', marginBottom: 12 }}>
             {adminProfile?.id === adminId ? (adminProfile?.bio?.trim() || 'No bio yet') : 'No bio yet'}
           </Text>
           <AccountSettingsSection
@@ -465,13 +472,13 @@ export default function AdminSetting() {
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
-                <Ionicons name="log-out-outline" size={24} color="#E08A8A" />
+                <Ionicons name="log-out-outline" size={24} color="#D64570" />
               </View>
               <View style={styles.logoutTextContainer}>
                 <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
                 <Text style={styles.logoutSubtext} numberOfLines={2}>Change your account password</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#8B7BB5" />
+              <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
 
@@ -482,13 +489,13 @@ export default function AdminSetting() {
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
-                <Ionicons name="log-out-outline" size={24} color="#E08A8A" />
+                <Ionicons name="log-out-outline" size={24} color="#D64570" />
               </View>
               <View style={styles.logoutTextContainer}>
                 <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
                 <Text style={styles.logoutSubtext} numberOfLines={2}>Sign out of your account</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#8B7BB5" />
+              <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
         </View>
@@ -503,7 +510,7 @@ export default function AdminSetting() {
         fallbackPic={helpSender?.pic ?? 0}
         details={helpSenderDetails}
         loading={helpSenderLoading}
-        onClose={() => setHelpSender(null)}
+        onClose={() => { helpSenderSeq.current += 1; setHelpSender(null); }}
         onMessage={messageHelpSender}
         blocked={helpSender ? blockedIds.has(helpSender.id) : false}
         onToggleBlock={helpSender && helpSender.id !== adminId
@@ -518,7 +525,7 @@ export default function AdminSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: 'transparent',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -526,9 +533,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 8,
   },
@@ -541,7 +548,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.65)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -558,7 +565,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 28,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
   },
   content: {
     flex: 1,
@@ -584,13 +591,13 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 20,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
   },
   badge: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   badgeText: {
     color: 'white',
@@ -606,9 +613,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 140,
     minHeight: 44,
-    borderRadius: 20,
+    borderRadius: 28,
     padding: 20,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -618,7 +625,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -626,12 +633,12 @@ const styles = StyleSheet.create({
   actionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
     marginBottom: 4,
   },
   actionSubtitle: {
     fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: '#4B4560',
   },
   loadingContainer: {
     alignItems: 'center',
@@ -641,16 +648,16 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   messageList: {
     gap: 12,
   },
   messageCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 24,
     padding: 16,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -672,7 +679,7 @@ const styles = StyleSheet.create({
   senderIconContainer: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -687,7 +694,7 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: '#5B4BC4',
   },
   senderType: {
     flexShrink: 1,
@@ -696,22 +703,22 @@ const styles = StyleSheet.create({
   },
   timestamp: {
     fontSize: 12,
-    color: '#8B7BB5',
+    color: '#8A84A3',
     marginLeft: 8,
   },
   senderContact: {
     fontSize: 13,
-    color: '#5F4B8B',
+    color: '#4B4560',
     marginBottom: 8,
   },
   messageText: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#171233',
     lineHeight: 22,
   },
   messageDivider: {
     height: 1,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#F8F1FC',
     marginTop: 12,
   },
   emptyContainer: {
@@ -722,20 +729,20 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#8B7BB5',
+    color: '#8A84A3',
     marginTop: 16,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: '#C3A6E8',
+    color: '#4B4560',
     marginTop: 8,
   },
   logoutButton: {
     minHeight: 44,
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 24,
     overflow: 'hidden',
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -751,7 +758,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#F7F2FC',
+    backgroundColor: '#FBDCE6',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
@@ -763,11 +770,11 @@ const styles = StyleSheet.create({
   logoutText: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 2,
   },
   logoutSubtext: {
     fontSize: 13,
-    color: '#8B7BB5',
+    color: '#8A84A3',
   },
 });

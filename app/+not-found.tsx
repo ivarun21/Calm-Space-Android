@@ -23,7 +23,7 @@ export default function NotFoundScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.background, padding: 24 },
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', padding: 24 },
   title: { color: Colors.primary, fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 12 },
   message: { color: Colors.text, fontSize: 16, textAlign: 'center', marginBottom: 24 },
   button: { backgroundColor: Colors.primary, paddingVertical: 14, paddingHorizontal: 36, borderRadius: 25, minHeight: 48, justifyContent: 'center' },

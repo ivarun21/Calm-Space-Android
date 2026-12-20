@@ -1,4 +1,6 @@
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
@@ -354,7 +356,7 @@ export default function ThreeMinuteGratitude() {
           onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
           accessibilityRole="button"
           accessibilityLabel="Retry loading gratitude entries"
-          style={{ backgroundColor: '#C3A6E8', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+          style={{ backgroundColor: '#E7E4FB', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
         >
           <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
         </TouchableOpacity>
@@ -372,7 +374,7 @@ export default function ThreeMinuteGratitude() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.gradientBackground} />
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.gradientBackground} />
 
       {/* Header */}
       <View style={styles.header}>
@@ -398,7 +400,7 @@ export default function ThreeMinuteGratitude() {
         {/* Gratitude Input */}
         <View style={styles.inputCard}>
           <Text style={styles.inputTitle}>What are you grateful for today?</Text>
-          <Text style={styles.inputSubtitle}>Write down 3 things that bring you joy or peace</Text>
+          <Text style={styles.inputSubtitle}>Write up to 3 things that bring you joy or peace — even one counts</Text>
 
           {gratitudeInputs.map((value, index) => (
             <View key={index} style={styles.inputContainer}>
@@ -411,7 +413,7 @@ export default function ThreeMinuteGratitude() {
                   setGratitudeInputs(newInputs);
                 }}
                 placeholder={`Something you're grateful for...`}
-                placeholderTextColor="#EFE6FA"
+                placeholderTextColor="#EFE9FB"
                 style={styles.textInput}
                 onFocus={scrollFocusedIntoView}
                 multiline
@@ -483,8 +485,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#C3A6E8',
-  },
+      },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -495,19 +496,19 @@ const styles = StyleSheet.create({
   backButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 24,
     marginRight: 15,
   },
   backButtonText: {
-    color: 'white',
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: 'white',
+    color: '#171233',
     fontSize: 24,
     fontWeight: 'bold',
     flex: 1,
@@ -526,34 +527,34 @@ const styles = StyleSheet.create({
   },
   timerCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 25,
     marginBottom: 20,
     alignItems: 'center',
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
   },
   timerText: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#C3A6E8',
+    color: '#5B4BC4',
     marginBottom: 10,
   },
   timerLabel: {
     fontSize: 16,
-    color: '#7452C2',
+    color: '#5B4BC4',
     marginBottom: 15,
   },
   startTimerButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#C3A6E8',
+    backgroundColor: '#5B4BC4',
     paddingHorizontal: 25,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: 24,
   },
   startTimerText: {
     color: 'white',
@@ -562,25 +563,25 @@ const styles = StyleSheet.create({
   },
   inputCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 25,
     marginBottom: 20,
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
   },
   inputTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 8,
   },
   inputSubtitle: {
     fontSize: 16,
-    color: '#7452C2',
+    color: '#5B4BC4',
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
@@ -594,26 +595,26 @@ const styles = StyleSheet.create({
     minWidth: 24,
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#C3A6E8',
+    color: '#5B4BC4',
     marginRight: 10,
     marginTop: 10,
   },
   textInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#F7F2FC',
-    borderRadius: 10,
+    borderColor: '#FDF7FF',
+    borderRadius: 16,
     padding: 12,
     fontSize: 16,
-    color: '#35215E',
-    backgroundColor: '#FBF8FE',
+    color: '#171233',
+    backgroundColor: '#FFFFFF',
     minHeight: 50,
     textAlignVertical: 'top',
   },
   saveButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#C3A6E8',
+    backgroundColor: '#5B4BC4',
     paddingVertical: 15,
     paddingHorizontal: 25,
     borderRadius: 25,
@@ -621,7 +622,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   disabledButton: {
-    backgroundColor: '#EFE6FA',
+    backgroundColor: '#EFE9FB',
   },
   saveButtonText: {
     color: 'white',
@@ -629,66 +630,66 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   disabledButtonText: {
-    color: '#7452C2',
+    color: '#5B4BC4',
   },
   historyCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 25,
     marginBottom: 20,
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
   },
   historyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 20,
   },
   historyEntry: {
-    backgroundColor: '#FBF8FE',
-    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     padding: 15,
     marginBottom: 15,
     borderLeftWidth: 4,
-    borderLeftColor: '#C3A6E8',
+    borderLeftColor: '#D9CFF5',
   },
   historyDate: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#C3A6E8',
+    color: '#5B4BC4',
     marginBottom: 8,
   },
   historyItem: {
     fontSize: 14,
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 4,
     lineHeight: 20,
   },
   tipsCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 25,
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
   },
   tipsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 15,
   },
   tipText: {
     fontSize: 14,
-    color: '#7452C2',
+    color: '#5B4BC4',
     marginBottom: 8,
     lineHeight: 20,
   },

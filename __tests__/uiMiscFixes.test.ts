@@ -18,14 +18,21 @@ describe('mandala surrounding UI (artwork untouched)', () => {
       expect(src).toContain(`"${hex}"`);
     }
     expect(src).toContain('viewBox="5 5 500 500"');
-    expect(src).toContain('onPressIn={() => handlePress(p.id)}');
+    // Memoised path: tap handler is stable, only tapped path re-renders.
+    expect(src).toContain('const MandalaPath = memo(');
+    expect(src).toContain('onPressIn={() => onPress(id)}');
+    expect(src).toContain('onPress={handlePress}');
     expect(src).toContain('fill={pathColors[p.id] || p.defaultFill}');
     expect(src).toContain('strokeWidth={selectedTemplate.strokeWidth}');
   });
 
   it('has a themed header, cards, colour tray and responsive canvas', () => {
-    expect(src).toContain('<BackButton />');
-    expect(src).toContain('Mandala Colouring');
+    // Design top bar: X close left, custom colour + check save right,
+    // no duplicate back button or centred title.
+    expect(src).toContain('accessibilityLabel="Close mandala colouring"');
+    expect(src).toContain('accessibilityLabel="Custom colour"');
+    expect(src).toContain('accessibilityLabel="Share image"');
+    expect(src).not.toContain('<BackButton />');
     expect(src).toContain('Colors.sunGlowSoft');
     expect(src).toContain('Colors.buttonPrimary');
     expect(src).toContain('useWindowDimensions');
@@ -75,7 +82,7 @@ describe('shared BackButton is smaller with a comfortable tap area', () => {
 describe('home motivation line wraps instead of cutting', () => {
   const src = read('src/features/student/screens/StudentHomeScreen.tsx');
   it('new home design greeting wraps instead of cutting', () => {
-    expect(src).toContain('Take a moment for yourself.');
+    expect(src).toContain('Take a gentle breath and check in with yourself.');
     expect(src).toContain('Daily Check-in');
     expect(src).toContain('numberOfLines={2}>{getGreeting');
   });

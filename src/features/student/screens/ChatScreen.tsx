@@ -1,10 +1,12 @@
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { validateChatMessage, validateText } from '@/lib/validation';
+import { FIELD_LIMITS, validateChatMessage, validateText } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -29,6 +31,7 @@ import {
   decryptWithUser,
   encryptForUser,
   migratePlainSentMessages,
+  PrivateDataLockedError,
 } from '@/lib/privateData';
 import { fetchPublicProfileByRegistration, fetchPublicProfilesByIds } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
@@ -497,11 +500,7 @@ export default function Chat() {
         setParticipantLastSeen(null);
         if (onlineTimeoutRef.current) clearTimeout(onlineTimeoutRef.current);
         onlineTimeoutRef.current = setTimeout(() => {
-          // Activity log: sirf kis se baat hui, message ka text kabhi nahi.
-      void recordAudit('message.send', 'profiles', contact, {
-        partner_name: participantName || null,
-      });
-      if (activeChatKeyRef.current !== key) return;
+          if (activeChatKeyRef.current !== key) return;
           setParticipantOnline(false);
           setParticipantLastSeen(formatTime(data.created_at));
         }, 90 * 1000);
@@ -734,6 +733,11 @@ export default function Chat() {
         logger.warn('Message insert failed', { code: errorCode });
         throw new Error('Message could not be sent');
       }
+      // Activity log on the real send success only: who was messaged,
+      // never the message text.
+      void recordAudit('message.send', 'profiles', contact, {
+        partner_name: participantName || null,
+      });
       if (activeChatKeyRef.current !== key) return;
 
       if (outcome === 'sent-unreturned') {
@@ -762,7 +766,7 @@ export default function Chat() {
           }
         }, 100);
       }
-    } catch {
+    } catch (error) {
       if (activeChatKeyRef.current === key) {
         if (tempId) setChatMessages(prev => prev.filter(item => item.id !== tempId));
         // If the user has not begun another draft, restore the failed message.
@@ -770,7 +774,12 @@ export default function Chat() {
         if (replySnapshot) {
           setReplyTarget(current => current ?? replySnapshot);
         }
-        Alert.alert('Message not sent', 'Your message could not be sent. Please try again.');
+        Alert.alert(
+          'Message not sent',
+          error instanceof PrivateDataLockedError
+            ? error.message
+            : 'Your message could not be sent. Please try again.',
+        );
       }
     }
   };
@@ -895,8 +904,8 @@ export default function Chat() {
   const renderMessage = useCallback(({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
     if (listItem.kind === 'separator') {
       return (
-        <View style={{ alignSelf: 'center', backgroundColor: '#E2D5F0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
-          <Text style={{ color: '#7452C2', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+        <View style={{ alignSelf: 'center', backgroundColor: '#E7E4FB', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
+          <Text style={{ color: '#5B4BC4', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
         </View>
       );
     }
@@ -930,7 +939,7 @@ export default function Chat() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ fontSize: 16, color: '#666' }}>Loading chat...</Text>
+          <Text style={{ fontSize: 16, color: '#4B4560' }}>Loading chat...</Text>
         </View>
       </SafeAreaView>
     );
@@ -944,6 +953,7 @@ export default function Chat() {
       enabled={true}
     >
       <SafeAreaView style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={handleBackPress} style={styles.backButton} accessibilityLabel="Go back" />
@@ -1028,11 +1038,11 @@ export default function Chat() {
               <ChatLoadingSkeleton />
             ) : chatBodyState === 'error' ? (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
-                <Text style={{ fontSize: 16, color: '#666', textAlign: 'center' }}>Could not load messages. Pull down to try again.</Text>
+                <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>Could not load messages. Pull down to try again.</Text>
               </View>
             ) : (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
-                <Text style={{ fontSize: 16, color: '#666', textAlign: 'center' }}>No messages yet. Say hello to start the conversation.</Text>
+                <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>No messages yet. Say hello to start the conversation.</Text>
               </View>
             )
           }
@@ -1040,8 +1050,8 @@ export default function Chat() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#7736C9"
-              colors={['#7736C9']}
+              tintColor="#5B4BC4"
+              colors={['#5B4BC4']}
             />
           }
         />
@@ -1050,7 +1060,7 @@ export default function Chat() {
 
       {isContactBlocked && (
         <View style={{ paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center' }}>
-          <Text style={{ color: '#666', fontSize: 14, textAlign: 'center' }}>
+          <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>
             You blocked this user. Their old messages stay visible, and you cannot
             send new messages until you unblock them from the chat options menu.
           </Text>
@@ -1071,7 +1081,7 @@ export default function Chat() {
           placeholder="Type a message..."
           placeholderTextColor="#666"
           multiline
-          maxLength={500}
+          maxLength={FIELD_LIMITS.chatMessage}
           returnKeyType="send"
           blurOnSubmit={false}
           onSubmitEditing={handleSendMessage}
@@ -1145,10 +1155,20 @@ export default function Chat() {
                     resolvedParticipantId,
                     participantName || participantPublic?.name || 'this user');
                 } else if (isContactBlocked) {
-                  void unblock(resolvedParticipantId);
+                  void unblock(resolvedParticipantId).then((ok) => Alert.alert(
+                    ok ? 'User unblocked' : 'Unblock not fully saved',
+                    ok
+                      ? 'You can send them messages again.'
+                      : 'The unblock could not be saved to your account. It may only apply on this device; please try again later.',
+                  ));
                 } else {
                   promptBlock(participantName || 'this user', () => {
-                    void block(resolvedParticipantId);
+                    void block(resolvedParticipantId).then((ok) => Alert.alert(
+                      ok ? 'User blocked' : 'Block not fully saved',
+                      ok
+                        ? 'You will not be able to send them new messages until you unblock them.'
+                        : 'The block could not be saved to your account. It may only apply on this device; please try again later.',
+                    ));
                   });
                 }
               }}
@@ -1178,7 +1198,7 @@ export default function Chat() {
         onRequestClose={handleChangeNameClose}
         hardwareAccelerated={true}
       >
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.modalContent, { padding: 16, width: '85%', maxWidth: 400, maxHeight: '88%' }]}>
             <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={[styles.modalOptionText, { fontWeight: '700', marginBottom: 8 }]}>Change Display Name</Text>
@@ -1186,13 +1206,13 @@ export default function Chat() {
               value={tempAlias}
               onChangeText={setTempAlias}
               placeholder="Enter name"
-              placeholderTextColor="#999"
+              placeholderTextColor="#6E6A85"
               style={{
                 backgroundColor: '#fff',
-                color: '#35215E',
+                color: '#171233',
                 paddingHorizontal: 12,
                 paddingVertical: 8,
-                borderRadius: 8,
+                borderRadius: 12,
                 marginBottom: 12,
               }}
               autoFocus={true}
@@ -1231,7 +1251,6 @@ export default function Chat() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
   },
   header: {
     flexDirection: 'row',
@@ -1240,9 +1259,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   paddingVertical: 12,
   marginTop: HEADER_TOP_PADDING,
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#ccc',
+    borderBottomColor: '#EFE9FB',
   },
   backButton: {
     padding: 8,
@@ -1253,7 +1271,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 24,
-    color: '#35215E',
+    color: '#171233',
   },
   headerCenter: {
     flexDirection: 'row',
@@ -1266,12 +1284,12 @@ const styles = StyleSheet.create({
   },
   headerBio: {
     fontSize: 12,
-    color: '#7452C2',
+    color: '#5B4BC4',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
   },
   menuButton: {
     padding: 8,
@@ -1282,12 +1300,11 @@ const styles = StyleSheet.create({
   },
   menuButtonText: {
     fontSize: 24,
-    color: '#35215E',
+    color: '#171233',
     fontWeight: 'bold',
   },
   messagesList: {
     flex: 1,
-    backgroundColor: '#fff',
   },
   messagesContainer: {
     paddingVertical: 16,
@@ -1310,23 +1327,28 @@ const styles = StyleSheet.create({
   messageBubble: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: 24,
     marginHorizontal: 4,
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 1,
   },
   myMessageBubble: {
-    backgroundColor: '#7452C2',
+    backgroundColor: '#E7E4FB',
     borderBottomRightRadius: 6,
   },
   theirMessageBubble: {
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFE6FA',
+    borderColor: '#EFE9FB',
     borderBottomLeftRadius: 6,
   },
   senderName: {
     fontSize: 12,
     fontWeight: 'bold',
-    color: '#7452C2',
+    color: '#5B4BC4',
     marginBottom: 4,
   },
   messageText: {
@@ -1334,21 +1356,21 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   myMessageText: {
-    color: '#fff',
+    color: '#171233',
   },
   theirMessageText: {
-    color: '#35215E',
+    color: '#171233',
   },
   messageTime: {
     fontSize: 11,
     marginTop: 4,
   },
   myMessageTime: {
-    color: '#ccc',
+    color: '#6E6A85',
     textAlign: 'right',
   },
   theirMessageTime: {
-    color: '#8B7BB5',
+    color: '#6E6A85',
   },
   inputContainer: {
     flexDirection: 'row',
@@ -1357,7 +1379,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     backgroundColor: '#fff',
     borderTopWidth: 1,
-    borderTopColor: '#E6DEF2',
+    borderTopColor: '#EFE9FB',
     minHeight: 60,
     position: 'relative',
     zIndex: 1000,
@@ -1366,18 +1388,18 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     borderWidth: 1,
-    borderColor: '#E6DEF2',
-    borderRadius: 20,
+    borderColor: '#EFE9FB',
+    borderRadius: 24,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 16,
-    color: '#35215E',
-    backgroundColor: '#FBF8FE',
+    color: '#171233',
+    backgroundColor: '#FDF7FF',
     maxHeight: 100,
     marginRight: 12,
   },
   sendButton: {
-    backgroundColor: '#7452C2',
+    backgroundColor: '#5B4BC4',
     minHeight: 48,
     paddingHorizontal: 24,
     paddingVertical: 14,
@@ -1386,9 +1408,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 2,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 2,
   },
   sendButtonText: {
@@ -1398,13 +1420,13 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(23, 18, 51, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modalContent: {
-    backgroundColor: '#000',
-    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     paddingVertical: 8,
     minWidth: 160,
     width: '85%',
@@ -1418,7 +1440,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   modalOptionText: {
-    color: '#fff',
+    color: '#171233',
     fontSize: 16,
     textAlign: 'center',
   },
@@ -1431,6 +1453,6 @@ const styles = StyleSheet.create({
   },
   headerStatus: {
     fontSize: 12,
-    color: '#666',
+    color: '#4B4560',
   },
 });

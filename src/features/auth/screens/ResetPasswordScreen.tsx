@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
@@ -68,6 +68,19 @@ export default function ResetPassword() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Hardware back and unmount must end the recovery session too,
+  // not just Cancel/success: a recovery session left signed in is a
+  // general login anyone holding the phone could walk into.
+  const recoveryEstablished = useRef(false);
+  useEffect(() => {
+    if (isRecoverySession) recoveryEstablished.current = true;
+  }, [isRecoverySession]);
+  useEffect(() => () => {
+    if (recoveryEstablished.current) {
+      void supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    }
+  }, []);
+
   // Leaving this screen (cancel or success) ends the recovery session so
   // it cannot be reused as a general login.
   const leaveWithSignOut = async () => {
@@ -78,6 +91,16 @@ export default function ResetPassword() {
     }
     router.replace('/');
   };
+
+  const leaveRef = useRef(leaveWithSignOut);
+  leaveRef.current = leaveWithSignOut;
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      void leaveRef.current();
+      return true;
+    });
+    return () => subscription.remove();
+  }, []);
 
   const handleResetPassword = async () => {
     if (resetInFlight.current || !isRecoverySession) return;
@@ -112,7 +135,7 @@ export default function ResetPassword() {
   if (isChecking) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color="#7452C2" />
+        <ActivityIndicator size="large" color="#5B4BC4" />
       </View>
     );
   }
@@ -122,6 +145,12 @@ export default function ResetPassword() {
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.modalContainer}>
         <Text style={styles.modalTitle}>Reset Password</Text>
+        <Text style={styles.warningText}>
+          Please note: after a password reset, your older encrypted journal
+          entries and private messages cannot be opened with the new
+          password. If you still remember your old password, sign in with
+          it and change your password from Settings instead.
+        </Text>
 
         <Text style={styles.inputLabel}>New Password</Text>
         <View style={styles.passwordContainer}>
@@ -135,7 +164,7 @@ export default function ResetPassword() {
             maxLength={INPUT_LIMITS.newPassword}
           />
           <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide new password' : 'Show new password'}>
-            <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#7452C2" />
+            <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#5B4BC4" />
           </TouchableOpacity>
         </View>
 
@@ -151,7 +180,7 @@ export default function ResetPassword() {
             maxLength={INPUT_LIMITS.newPassword}
           />
           <TouchableOpacity onPress={() => setConfirmVisible(!confirmVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={confirmVisible ? 'Hide confirm password' : 'Show confirm password'}>
-            <Ionicons name={confirmVisible ? 'eye-off' : 'eye'} size={24} color="#7452C2" />
+            <Ionicons name={confirmVisible ? 'eye-off' : 'eye'} size={24} color="#5B4BC4" />
           </TouchableOpacity>
         </View>
 
@@ -172,17 +201,18 @@ export default function ResetPassword() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   scrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
-  modalContainer: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#C3A6E8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
-  modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#7452C2', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
-  inputLabel: { fontSize: 16, color: '#666', marginBottom: 8, fontFamily: 'Tinos' },
+  modalContainer: { backgroundColor: '#FFFFFF', borderRadius: 28, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 10 },
+  modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#5B4BC4', textAlign: 'center', marginBottom: 12, fontFamily: 'Tinos' },
+  warningText: { fontSize: 14, color: '#8A5A00', backgroundColor: '#FFF4D6', borderRadius: 20, padding: 12, marginBottom: 20, lineHeight: 20, fontFamily: 'Tinos' },
+  inputLabel: { fontSize: 16, color: '#4B4560', marginBottom: 8, fontFamily: 'Tinos' },
   passwordContainer: { position: 'relative', marginBottom: 20 },
-  passwordInput: { borderWidth: 2, borderColor: '#7452C2', borderRadius: 12, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#35215E' },
+  passwordInput: { borderWidth: 1, borderColor: '#E7E0F5', backgroundColor: '#FFFFFF', borderRadius: 24, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#171233' },
   eyeIcon: { position: 'absolute', right: 12, top: 12, padding: 4 },
   modalButtonsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#7452C2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },
-  cancelButtonText: { color: '#7452C2', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
-  confirmButton: { backgroundColor: '#7452C2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45 },
+  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 28, flex: 0.45 },
+  cancelButtonText: { color: '#5B4BC4', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
+  confirmButton: { backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 28, flex: 0.45 },
   confirmButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
 });

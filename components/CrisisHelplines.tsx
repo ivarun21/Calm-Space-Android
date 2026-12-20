@@ -1,5 +1,4 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { CRISIS_HELPLINES, crisisHelplineTelUrl } from '@/lib/crisisHelplines';
 import { callHelpline } from '@/lib/callHelpline';
 
@@ -37,7 +36,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   heading: {
-    color: Colors.primary,
+    color: '#171233',
     fontSize: 20,
     fontWeight: 'bold',
     textAlign: 'center',
@@ -48,33 +47,33 @@ const styles = StyleSheet.create({
     minHeight: 56,
     marginBottom: 12,
     padding: 16,
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     alignItems: 'center',
     elevation: 3,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 3,
-    borderWidth: 2,
-    borderColor: Colors.error,
+    borderWidth: 1,
+    borderColor: '#F3C6D8',
   },
   name: {
-    color: Colors.primary,
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
     marginBottom: 2,
     textAlign: 'center',
   },
   number: {
-    color: Colors.primary,
+    color: '#9D174D',
     fontSize: 22,
     fontWeight: 'bold',
     marginBottom: 2,
     textAlign: 'center',
   },
   description: {
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 13,
     textAlign: 'center',
   },

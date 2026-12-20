@@ -119,7 +119,7 @@
           "image": "./assets/images/logo-transparent.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#F6E9FD"
+          "backgroundColor": "#F0E7FA"
         }
       ],
       [
@@ -163,7 +163,7 @@
     "splash": {
       "image": "./assets/images/logo-transparent.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F6E9FD"
+      "backgroundColor": "#F0E7FA"
     },
     "extra": {
       "router": {},

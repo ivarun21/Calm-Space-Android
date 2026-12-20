@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
@@ -11,15 +11,17 @@ import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
-import { changePasswordWithCurrent } from '@/lib/changePassword';
+import { changePasswordWithCurrent, REENCRYPT_FAILURE_WARNING } from '@/lib/changePassword';
 import { reencryptPrivateDataForNewPassword } from '@/lib/privateData';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ChangePasswordScreen() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { session } = useAuth();
   const { data: profile, isLoading } = useProfile(session?.user.id);
@@ -74,23 +76,37 @@ export default function ChangePasswordScreen() {
 
       // Purana private data nayi password-key se dobara encrypt,
       // warna password badalte hi woh band ho jata.
+      let reencryptFailed = false;
       if (session?.user?.id && email) {
-        await reencryptPrivateDataForNewPassword(
-          session.user.id, email, password, newPassword,
-        ).catch(() => undefined);
+        try {
+          await reencryptPrivateDataForNewPassword(
+            session.user.id, email, password, newPassword,
+          );
+        } catch {
+          reencryptFailed = true;
+        }
+      } else {
+        reencryptFailed = true;
       }
-
-      Toast.show({
-        type: 'success',
-        text1: 'Password updated successfully!',
-        position: 'bottom',
-        visibilityTime: 2000,
-      });
 
       setPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      handleLogout();
+      if (reencryptFailed) {
+        // The password is already changed; warn plainly and log out
+        // only after the user has read it.
+        Alert.alert('Password changed', REENCRYPT_FAILURE_WARNING, [
+          { text: 'OK', onPress: () => { void handleLogout(); } },
+        ]);
+      } else {
+        Toast.show({
+          type: 'success',
+          text1: 'Password updated successfully!',
+          position: 'bottom',
+          visibilityTime: 2000,
+        });
+        handleLogout();
+      }
     } finally {
       submitInFlight.current = false;
       setIsSubmitting(false);
@@ -99,7 +115,7 @@ export default function ChangePasswordScreen() {
 
   if (isLoading) {
     return (
-      <LinearGradient colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]} style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
         <View style={styles.loadingContainer}>
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
@@ -108,7 +124,7 @@ export default function ChangePasswordScreen() {
   }
 
   return (
-    <LinearGradient colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]} style={styles.container}>
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
@@ -117,7 +133,7 @@ export default function ChangePasswordScreen() {
       </View>
 
       {/* Main Content */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.welcomeText}>Hello, {profile?.name}!</Text>
 
@@ -131,7 +147,7 @@ export default function ChangePasswordScreen() {
               value={password}
               onChangeText={setPassword}
               placeholder="Enter current password"
-              placeholderTextColor={Colors.textSecondary}
+              placeholderTextColor={'#4B4560'}
               maxLength={INPUT_LIMITS.existingPassword}
             />
             <TouchableOpacity
@@ -144,7 +160,7 @@ export default function ChangePasswordScreen() {
               <Ionicons
                 name={showCurrentPassword ? "eye-off-outline" : "eye-outline"}
                 size={24}
-                color={Colors.primary}
+                color={'#5B4BC4'}
               />
             </TouchableOpacity>
           </View>
@@ -160,7 +176,7 @@ export default function ChangePasswordScreen() {
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="Enter new password"
-              placeholderTextColor={Colors.textSecondary}
+              placeholderTextColor={'#4B4560'}
               maxLength={INPUT_LIMITS.newPassword}
             />
             <TouchableOpacity
@@ -173,7 +189,7 @@ export default function ChangePasswordScreen() {
               <Ionicons
                 name={showNewPassword ? "eye-off-outline" : "eye-outline"}
                 size={24}
-                color={Colors.primary}
+                color={'#5B4BC4'}
               />
             </TouchableOpacity>
           </View>
@@ -189,7 +205,7 @@ export default function ChangePasswordScreen() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Confirm new password"
-              placeholderTextColor={Colors.textSecondary}
+              placeholderTextColor={'#4B4560'}
               maxLength={INPUT_LIMITS.newPassword}
             />
             <TouchableOpacity
@@ -202,7 +218,7 @@ export default function ChangePasswordScreen() {
               <Ionicons
                 name={showConfirmPassword ? "eye-off-outline" : "eye-outline"}
                 size={24}
-                color={Colors.primary}
+                color={'#5B4BC4'}
               />
             </TouchableOpacity>
           </View>
@@ -210,7 +226,7 @@ export default function ChangePasswordScreen() {
 
         {/* Change Password Button */}
         <TouchableOpacity style={[styles.changePasswordBtn, isSubmitting && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isSubmitting} accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}>
-          <Ionicons name="key-outline" size={20} color={Colors.white} />
+          <Ionicons name="key-outline" size={20} color={'#FFFFFF'} />
           <Text style={styles.changePasswordText}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -228,10 +244,10 @@ const styles = StyleSheet.create({
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 16,
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    shadowColor: Colors.shadow,
+    borderBottomColor: '#E7E0F5',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -244,37 +260,37 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    backgroundColor: Colors.white,
-    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
     borderWidth: 2,
-    borderColor: Colors.primary,
-    shadowColor: Colors.shadow,
+    borderColor: '#5B4BC4',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
     elevation: 3,
   },
-  backButtonText: { color: Colors.primary, fontSize: 16, fontWeight: 'bold' },
-  headerTitle: { color: Colors.text, fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' },
+  backButtonText: { color: '#5B4BC4', fontSize: 16, fontWeight: 'bold' },
+  headerTitle: { color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' },
   headerSpacer: { width: 80 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 40, paddingBottom: 24, alignItems: 'center' },
-  welcomeText: { color: Colors.primary, fontSize: 22, fontWeight: 'bold', marginBottom: 40, textAlign: 'center' },
+  welcomeText: { color: '#171233', fontSize: 22, fontWeight: 'bold', marginBottom: 40, textAlign: 'center' },
 
   inputContainer: { width: '100%', marginBottom: 24 },
-  inputLabel: { color: Colors.text, fontSize: 16, fontWeight: '600', marginBottom: 8 },
+  inputLabel: { color: '#171233', fontSize: 16, fontWeight: '600', marginBottom: 8 },
 
   passwordWrapper: {
     position: 'relative',
   },
   textInput: {
-    backgroundColor: Colors.white,
-    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     paddingVertical: 14,
     paddingHorizontal: 16,
     fontSize: 16,
     borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: Colors.shadow,
+    borderColor: '#E7E0F5',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -293,19 +309,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: Colors.primary,
-    borderRadius: 25,
+    backgroundColor: '#5B4BC4',
+    borderRadius: 28,
     paddingVertical: 14,
     paddingHorizontal: 40,
     marginTop: 30,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 6,
     elevation: 8,
   },
-  changePasswordText: { color: Colors.white, fontSize: 16, fontWeight: 'bold' },
+  changePasswordText: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
 
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { color: Colors.text, fontSize: 18, fontWeight: '500' },
+  loadingText: { color: '#171233', fontSize: 18, fontWeight: '500' },
 });

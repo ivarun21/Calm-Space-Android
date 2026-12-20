@@ -1,15 +1,17 @@
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useRef } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { formatSlotTime, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
 import { validateTimeOfDay } from '@/lib/validation';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
@@ -54,6 +56,7 @@ const formatDateToLocalString = localDateString;
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertSchedulePage() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const {session} = useAuth();
   const {data: profile} = useProfile(session?.user.id);
@@ -64,6 +67,11 @@ export default function ExpertSchedulePage() {
   const [loading, setLoading] = useState(false);
   // A ref locks writes synchronously, before React can commit loading state.
   const slotMutationInFlight = useRef(false);
+  // Only the latest month/date load may publish (peer pattern): a
+  // slow response for a previously viewed month/date must not
+  // overwrite the current one.
+  const scheduleLoadSeq = useRef(0);
+  const slotLoadSeq = useRef(0);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [allSchedules, setAllSchedules] = useState<Map<string, TimeSlot[]>>(new Map());
 
@@ -104,6 +112,7 @@ export default function ExpertSchedulePage() {
   }, [profile, currentMonth]);
 
   const loadAllSchedules = async () => {
+    const requestSeq = ++scheduleLoadSeq.current;
     try {
       const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
       const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
@@ -115,6 +124,7 @@ export default function ExpertSchedulePage() {
         .gte('date', formatDateToLocalString(startOfMonth))
         .lte('date', formatDateToLocalString(endOfMonth));
 
+      if (scheduleLoadSeq.current !== requestSeq) return;
       if (error) {
         logger.error('Error loading schedules:', error);
       } else if (data) {
@@ -134,6 +144,7 @@ export default function ExpertSchedulePage() {
   };
 
   const loadSlotsForDate = async (date: Date) => {
+    const requestSeq = ++slotLoadSeq.current;
     setLoading(true);
     try {
       const dateString = formatDateToLocalString(date);
@@ -144,6 +155,7 @@ export default function ExpertSchedulePage() {
         .eq('date', dateString)
         .order('start_time', { ascending: true });
 
+      if (slotLoadSeq.current !== requestSeq) return;
       if (error) {
         logger.error('Error loading slots:', error);
         setSlots([]);
@@ -151,10 +163,11 @@ export default function ExpertSchedulePage() {
         setSlots(data || []);
       }
     } catch (error) {
+      if (slotLoadSeq.current !== requestSeq) return;
       logger.error('Error loading slots:', error);
       setSlots([]);
     } finally {
-      setLoading(false);
+      if (slotLoadSeq.current === requestSeq) setLoading(false);
     }
   };
 
@@ -302,7 +315,15 @@ export default function ExpertSchedulePage() {
                 .eq('date', dateString);
               if (fetchError) throw fetchError;
 
+              const now = Date.now();
               const slotsToAdd = DEFAULT_SLOTS
+                // Past date, or a time today that has already
+                // passed, never gets a default slot.
+                .filter(defaultSlot => {
+                  const [hour, minute] = defaultSlot.start.split(':').map(Number);
+                  return new Date(selectedDate.getFullYear(), selectedDate.getMonth(),
+                    selectedDate.getDate(), hour ?? 0, minute ?? 0).getTime() > now;
+                })
                 .filter(defaultSlot => !overlapsExistingSlot(
                   defaultSlot.start, defaultSlot.end, existingSlots || []))
                 .map(slot => ({
@@ -316,7 +337,7 @@ export default function ExpertSchedulePage() {
                 }));
 
               if (slotsToAdd.length === 0) {
-                Alert.alert('Info', 'All default slots already exist or overlap existing slots for this date.');
+                Alert.alert('Info', 'No default slots can be added for this date. They may already exist, overlap existing slots, or the time may have passed.');
                 return;
               }
 
@@ -379,7 +400,7 @@ export default function ExpertSchedulePage() {
                 .from('expert_schedule')
                 .delete()
                 .eq('id', slotId)
-                .eq('is_booked', false)
+                .not('is_booked', 'is', true)
                 .is('booked_by', null)
                 .select('id');
 
@@ -446,7 +467,7 @@ export default function ExpertSchedulePage() {
                 .delete()
                 .eq('expert_id', profile?.id)
                 .eq('date', dateString)
-                .eq('is_booked', false)
+                .not('is_booked', 'is', true)
                 .is('booked_by', null)
                 .select('id');
 
@@ -528,7 +549,7 @@ export default function ExpertSchedulePage() {
             accessibilityRole="button"
             accessibilityLabel="Previous month"
           >
-            <Ionicons name="chevron-back" size={24} color={Colors.primary} />
+            <Ionicons name="chevron-back" size={24} color={'#5B4BC4'} />
           </TouchableOpacity>
           <Text style={styles.monthText} numberOfLines={1} adjustsFontSizeToFit>
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
@@ -539,7 +560,7 @@ export default function ExpertSchedulePage() {
             accessibilityRole="button"
             accessibilityLabel="Next month"
           >
-            <Ionicons name="chevron-forward" size={24} color={Colors.primary} />
+            <Ionicons name="chevron-forward" size={24} color={'#5B4BC4'} />
           </TouchableOpacity>
         </View>
 
@@ -595,12 +616,12 @@ export default function ExpertSchedulePage() {
       transparent={true}
       onRequestClose={() => setCustomSlotModalVisible(false)}
     >
-      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.customSlotModal}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>Add Custom Time Slot</Text>
             <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={28} color="#35215E" />
+              <Ionicons name="close" size={28} color="#171233" />
             </TouchableOpacity>
           </View>
 
@@ -707,6 +728,7 @@ export default function ExpertSchedulePage() {
 
   return (
     <View style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
@@ -720,7 +742,7 @@ export default function ExpertSchedulePage() {
       <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         {/* Info Card */}
         <View style={styles.infoCard}>
-          <Ionicons name="information-circle" size={24} color={Colors.primary} />
+          <Ionicons name="information-circle" size={24} color={'#5B4BC4'} />
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
@@ -736,7 +758,7 @@ export default function ExpertSchedulePage() {
         <View style={styles.legend}>
           <View style={styles.legendItems}>
             <View style={styles.legendItem}>
-              <View style={[styles.legendBox, { backgroundColor: Colors.primary + '20' }]} />
+              <View style={[styles.legendBox, { backgroundColor: '#5B4BC4' + '20' }]} />
               <Text style={styles.legendText}>Today</Text>
             </View>
             <View style={styles.legendItem}>
@@ -799,12 +821,12 @@ export default function ExpertSchedulePage() {
             {/* Slots List */}
             {loading ? (
               <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={Colors.primary} />
+                <ActivityIndicator size="large" color={'#5B4BC4'} />
                 <Text style={styles.loadingText}>Loading slots...</Text>
               </View>
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>
-                <Ionicons name="calendar-outline" size={50} color="#C3A6E8" />
+                <Ionicons name="calendar-outline" size={50} color="#D9CFF5" />
                 <Text style={styles.emptySlotsText}>No time slots scheduled</Text>
                 <Text style={styles.emptySlotsHint}>Add default slots or create a custom time slot</Text>
               </View>
@@ -814,18 +836,18 @@ export default function ExpertSchedulePage() {
                   <View key={slot.id || index} style={styles.slotCard}>
                     <View style={styles.slotInfo}>
                       <View style={styles.slotTimeContainer}>
-                        <Ionicons name="time-outline" size={20} color={Colors.primary} />
+                        <Ionicons name="time-outline" size={20} color={'#5B4BC4'} />
                         <Text style={styles.slotTime} numberOfLines={1}>
                           {formatTime(slot.start_time)} - {formatTime(slot.end_time)}
                         </Text>
                       </View>
                       <View style={[
                         styles.slotStatus,
-                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#F7F2FC' }
+                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#F1E7FA' }
                       ]}>
                         <Text style={[
                           styles.slotStatusText,
-                          { color: slot.is_available ? '#7FB894' : '#8A72D6' }
+                          { color: slot.is_available ? '#7FB894' : '#7A68C8' }
                         ]}>
                           {slot.is_available ? '✓ Available' : '✗ Booked'}
                         </Text>
@@ -839,7 +861,7 @@ export default function ExpertSchedulePage() {
                       accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
                       accessibilityState={{ disabled: loading }}
                     >
-                      <Ionicons name="trash-outline" size={22} color="#8A72D6" />
+                      <Ionicons name="trash-outline" size={22} color="#7A68C8" />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -858,19 +880,19 @@ export default function ExpertSchedulePage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#FDF7FF',
   },
   header: {
-    backgroundColor: Colors.primary,
+    backgroundColor: 'transparent',
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    elevation: 4,
-    shadowColor: '#C3A6E8',
+    elevation: 0,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0,
     shadowRadius: 3.84,
   },
   backButton: {
@@ -879,6 +901,8 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
   },
   closeButton: {
     width: 44,
@@ -894,12 +918,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#fff',
+    color: '#171233',
     marginBottom: 2,
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#fff',
+    color: '#4B4560',
     opacity: 0.9,
   },
   content: {
@@ -908,13 +932,13 @@ const styles = StyleSheet.create({
   },
   infoCard: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 20,
     padding: 15,
     marginBottom: 20,
     flexDirection: 'row',
     alignItems: 'flex-start',
     elevation: 2,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -926,21 +950,21 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 4,
   },
   infoText: {
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
     lineHeight: 20,
   },
   calendar: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 20,
     padding: 15,
     marginBottom: 20,
     elevation: 2,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -963,7 +987,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
   },
   weekDays: {
     flexDirection: 'row',
@@ -977,7 +1001,7 @@ const styles = StyleSheet.create({
   weekDayText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   daysGrid: {
     flexDirection: 'row',
@@ -996,19 +1020,19 @@ const styles = StyleSheet.create({
     opacity: 0,
   },
   todayCell: {
-    backgroundColor: Colors.primary + '20',
-    borderRadius: 8,
+    backgroundColor: '#5B4BC4' + '20',
+    borderRadius: 16,
   },
   scheduledCell: {
     backgroundColor: '#D4ECD5',
-    borderRadius: 8,
+    borderRadius: 16,
   },
   dayText: {
     fontSize: 16,
-    color: '#35215E',
+    color: '#171233',
   },
   todayText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontWeight: 'bold',
   },
   scheduledText: {
@@ -1025,14 +1049,14 @@ const styles = StyleSheet.create({
   },
   legend: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 20,
     padding: 15,
     marginBottom: 20,
   },
   legendTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 10,
   },
   legendItems: {
@@ -1048,21 +1072,21 @@ const styles = StyleSheet.create({
   legendBox: {
     width: 24,
     height: 24,
-    borderRadius: 6,
+    borderRadius: 10,
   },
   legendText: {
     fontSize: 13,
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(23,18,51,0.45)',
     justifyContent: 'flex-end',
   },
   modalContent: {
     backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
@@ -1075,12 +1099,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#FBF8FE',
+    borderBottomColor: '#E7E4FB',
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     flex: 1,
   },
   modalActions: {
@@ -1097,14 +1121,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 20,
     gap: 8,
   },
   addBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
   },
   deleteAllBtn: {
-    backgroundColor: '#8A72D6',
+    backgroundColor: '#7A68C8',
   },
   actionBtnText: {
     flexShrink: 1,
@@ -1127,18 +1151,18 @@ const styles = StyleSheet.create({
   emptySlotsText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#8B7BB5',
+    color: '#6E6A85',
     marginTop: 15,
   },
   emptySlotsHint: {
     fontSize: 14,
-    color: '#8B7BB5',
+    color: '#6E6A85',
     marginTop: 5,
     textAlign: 'center',
   },
   slotCard: {
-    backgroundColor: '#FBF8FE',
-    borderRadius: 12,
+    backgroundColor: '#EFE9FB',
+    borderRadius: 20,
     padding: 15,
     marginBottom: 10,
     flexDirection: 'row',
@@ -1159,13 +1183,13 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 16,
     fontWeight: '600',
-    color: '#35215E',
+    color: '#171233',
   },
   slotStatus: {
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 20,
   },
   slotStatusText: {
     fontSize: 12,
@@ -1181,7 +1205,7 @@ const styles = StyleSheet.create({
   // Schedule section styles (inline slot display)
   scheduleSection: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 20,
     padding: 15,
     marginTop: 20,
   },
@@ -1191,12 +1215,12 @@ const styles = StyleSheet.create({
   scheduleSectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 4,
   },
   scheduleSectionSubtitle: {
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   actionButtonsRow: {
     flexDirection: 'row',
@@ -1205,22 +1229,22 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   addDefaultBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
   },
   addCustomBtn: {
-    backgroundColor: '#A589E8',
+    backgroundColor: '#8B7AC8',
   },
   loadingText: {
     textAlign: 'center',
-    color: '#5F4B8B',
+    color: '#4B4560',
     fontSize: 14,
     padding: 20,
   },
   // Custom slot modal styles
   customSlotModal: {
     backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     maxHeight: '85%',
     width: '100%',
     maxWidth: 560,
@@ -1232,7 +1256,7 @@ const styles = StyleSheet.create({
   formLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 10,
     marginTop: 15,
   },
@@ -1247,8 +1271,8 @@ const styles = StyleSheet.create({
   },
   timeInput: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
-    borderRadius: 10,
+    backgroundColor: '#EFE9FB',
+    borderRadius: 20,
     paddingVertical: 12,
     paddingHorizontal: 12,
     fontSize: 20,
@@ -1258,25 +1282,25 @@ const styles = StyleSheet.create({
     maxWidth: 110,
     minHeight: 52,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#D9CFF5',
   },
   timeSeparator: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
   },
   timePreview: {
     textAlign: 'center',
     fontSize: 16,
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontWeight: '600',
     marginTop: 20,
     marginBottom: 10,
   },
   addCustomSlotButton: {
     minHeight: 44,
-    backgroundColor: Colors.primary,
-    borderRadius: 10,
+    backgroundColor: '#5B4BC4',
+    borderRadius: 20,
     padding: 15,
     flexDirection: 'row',
     alignItems: 'center',

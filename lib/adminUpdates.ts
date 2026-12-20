@@ -15,6 +15,7 @@
 // kabhi nahi dikhta.
 
 import { supabase } from './supabase';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from './networkTimeout';
 
 export interface AdminUpdateError {
   code?: string;
@@ -210,18 +211,22 @@ export async function fetchAdminBlockedStatus(
 ): Promise<boolean> {
   if (!userId) return false;
   try {
-    const rpc = await client.rpc('am_i_admin_blocked');
+    const rpc = await withNetworkTimeout<{ data: unknown; error: unknown }>(
+      client.rpc('am_i_admin_blocked'),
+      AUTH_TIMEOUTS.guardMs,
+      'Account status check',
+    );
     if (!rpc.error && typeof rpc.data === 'boolean') return rpc.data;
     if (!rpc.error && rpc.data != null) return rpc.data === true;
   } catch {
     // Column wala raasta neeche hai.
   }
   try {
-    const { data, error } = await client
-      .from('profiles')
-      .select('is_admin_blocked')
-      .eq('id', userId)
-      .maybeSingle();
+    const { data, error } = await withNetworkTimeout<{ data: { is_admin_blocked?: unknown } | null; error: unknown }>(
+      client.from('profiles').select('is_admin_blocked').eq('id', userId).maybeSingle(),
+      AUTH_TIMEOUTS.guardMs,
+      'Account status check',
+    );
     if (error || !data) return false;
     return data.is_admin_blocked === true;
   } catch {

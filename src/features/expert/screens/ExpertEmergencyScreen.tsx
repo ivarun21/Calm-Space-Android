@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { usePermissions } from '@/lib/useAppPermissions';
@@ -102,6 +103,7 @@ export default function Emergency() {
 
   return (
     <View style={styles.container}>
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
     <ScrollView style={styles.scroll} contentContainerStyle={styles.contentContainer}>
 
       {/* Title */}
@@ -348,7 +350,7 @@ export default function Emergency() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#FDF7FF',
   },
   scroll: {
     flex: 1,
@@ -369,23 +371,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     elevation: 4,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
     borderWidth: 2,
-    borderColor: Colors.primary,
+    borderColor: '#D9CFF5',
   },
   backButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 16,
     fontWeight: 'bold',
   },
   title: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 32,
     fontWeight: 'bold',
     textAlign: 'center',
@@ -395,7 +397,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
   },
   subtitle: {
-    color: '#7A68A8',
+    color: '#4B4560',
     fontSize: 18,
     textAlign: 'center',
     marginBottom: 40,
@@ -403,26 +405,26 @@ const styles = StyleSheet.create({
   shareLocationButton: {
     marginBottom: 20,
     padding: 20,
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     borderRadius: 25,
     alignItems: 'center',
     width: '90%',
     maxWidth: 560,
     minHeight: 44,
     elevation: 4,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.12,
     shadowRadius: 5,
     borderWidth: 2,
-    borderColor: Colors.primary,
+    borderColor: '#D9CFF5',
   },
   shareLocationButtonIcon: {
     fontSize: 32,
     marginBottom: 8,
   },
   shareLocationButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 4,
@@ -430,37 +432,37 @@ const styles = StyleSheet.create({
   hotlineButton: {
     marginBottom: 20,
     padding: 20,
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     borderRadius: 25,
     alignItems: 'center',
     width: '90%',
     maxWidth: 560,
     minHeight: 44,
     elevation: 4,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.12,
     shadowRadius: 5,
     borderWidth: 2,
-    borderColor: Colors.primary,
+    borderColor: '#D9CFF5',
   },
   hotlineButtonIcon: {
     fontSize: 32,
     marginBottom: 8,
   },
   hotlineButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   buttonDescription: {
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 14,
     textAlign: 'center',
   },
   sectionTitle: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 24,
     fontWeight: 'bold',
     textAlign: 'center',
@@ -473,35 +475,35 @@ const styles = StyleSheet.create({
   helplineButton: {
     marginBottom: 15,
     padding: 15,
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     width: '90%',
     maxWidth: 560,
     minHeight: 44,
     elevation: 3,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 3,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: '#D9CFF5',
   },
   helplineButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 16,
     fontWeight: 'bold',
     marginBottom: 4,
     textAlign: 'center',
   },
   helplineNumber: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 2,
     textAlign: 'center',
   },
   helplineTime: {
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 12,
     textAlign: 'center',
     marginBottom: 2,

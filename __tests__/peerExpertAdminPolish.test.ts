@@ -73,7 +73,7 @@ describe('peer panel audit', () => {
   it('schedule delete sirf apna slot, stale load guard ke saath', () => {
     const schedule = read('src/features/student/screens/PeerScheduleScreen.tsx');
     expect(schedule).toContain(
-      ".eq('peer_registration_number', profile?.registration_number)\n                .eq('is_available', true)",
+      ".eq('peer_registration_number', profile?.registration_number)\n                .not('is_booked', 'is', true)\n                .is('booked_by', null)",
     );
     expect(schedule).toContain('scheduleLoadSeq');
     expect(schedule).toContain('slotLoadSeq');

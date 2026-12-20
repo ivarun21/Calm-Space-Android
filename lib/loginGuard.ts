@@ -9,6 +9,7 @@
 // every student out of the app.
 
 import { supabase } from './supabase';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from './networkTimeout';
 
 export const LOGIN_BLOCK_SECONDS = 60;
 export const LOGIN_MAX_FAILURES = 5;
@@ -42,9 +43,11 @@ function normalizeEmail(email: string): string {
 /** Ask the server whether this account/IP is inside the 1-minute pause. */
 export async function checkLoginBlock(email: string): Promise<LoginBlockState> {
   try {
-    const { data, error } = await supabase.rpc('login_block_status', {
-      p_email: normalizeEmail(email),
-    });
+    const { data, error } = await withNetworkTimeout(
+      supabase.rpc('login_block_status', { p_email: normalizeEmail(email) }),
+      AUTH_TIMEOUTS.guardMs,
+      'Login guard check',
+    );
     if (error || !data) return { blocked: false };
     const secondsLeft = blockSecondsLeft(
       (data as { blocked_until?: string | null }).blocked_until,
@@ -66,10 +69,14 @@ export async function recordLoginAttempt(
   success: boolean,
 ): Promise<LoginBlockState> {
   try {
-    const { data, error } = await supabase.rpc('record_login_attempt', {
-      p_email: normalizeEmail(email),
-      p_success: success,
-    });
+    const { data, error } = await withNetworkTimeout(
+      supabase.rpc('record_login_attempt', {
+        p_email: normalizeEmail(email),
+        p_success: success,
+      }),
+      AUTH_TIMEOUTS.guardMs,
+      'Login attempt record',
+    );
     if (error || !data) return { blocked: false };
     const secondsLeft = blockSecondsLeft(
       (data as { blocked_until?: string | null }).blocked_until,

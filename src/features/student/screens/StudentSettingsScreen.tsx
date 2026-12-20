@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '@/constants/Colors';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View, StatusBar } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -19,10 +19,8 @@ import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
 import { exportMyData } from '@/lib/dataExport';
 import { logger } from '@/lib/logger';
 import { friendlyErrorMessage } from '@/lib/userError';
-import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
-import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
-import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
-import { chatClearKeysForUser } from '@/lib/chatClearStorage';
+import { legacyToolkitGratitudeKey } from '@/lib/journalStorage';
+import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
@@ -146,16 +144,10 @@ export default function StudentSetting() {
             // Server deletion confirmed: remove every local trace of the
             // account BEFORE reporting success.
             try {
-              const savedKeys = await AsyncStorage.getAllKeys();
-              await AsyncStorage.multiRemove([
-                ...journalStorageKeys(deletedUserId),
-                toolkitGratitudeKey(deletedUserId),
-                ...chatAliasKeysForUser(deletedUserId, savedKeys),
-                ...chatClearKeysForUser(deletedUserId, savedKeys),
-                ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
-                ...accountDeletionExtraKeys(deletedUserId, savedKeys),
-                profilePhotoStorageKey(deletedUserId),
-              ]);
+              await clearLocalAccountData(
+                deletedUserId,
+                legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : [],
+              );
             } catch {
               logger.error('Local cleanup after account deletion was not completed');
             } finally {
@@ -188,7 +180,7 @@ export default function StudentSetting() {
   if (isLoading) {
     return (
       <LinearGradient
-        colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]}
+        colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
         style={styles.container}
       >
         <View style={styles.loadingContainer}>
@@ -211,18 +203,18 @@ export default function StudentSetting() {
       accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label}
       style={styles.designRow}>
       <View style={styles.designRowIcon}>
-        <Ionicons name={icon as never} size={20} color="#5F4B8B" />
+        <Ionicons name={icon as never} size={20} color="#4B4560" />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.designRowText} numberOfLines={1}>{label}</Text>
         {!!sub && <Text style={styles.designRowSub} numberOfLines={1}>{sub}</Text>}
       </View>
-      {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color="#8A8F98" /> : null)}
+      {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color="#8A84A3" /> : null)}
     </TouchableOpacity>
   );
   const infoRow = (icon: string, label: string, value?: string | number | null) => (
     <View key={label} style={styles.infoRow}>
-      <View style={styles.statIcon}><Ionicons name={icon as never} size={22} color={Colors.primary} /></View>
+      <View style={styles.statIcon}><Ionicons name={icon as never} size={22} color={'#5B4BC4'} /></View>
       <View style={styles.statContent}>
         <Text style={styles.infoLabel}>{label}</Text>
         <Text style={styles.infoValue}>{value ?? '—'}</Text>
@@ -231,12 +223,12 @@ export default function StudentSetting() {
   );
 
   return (
-    <LinearGradient colors={['#FCFAFF', '#F6EAFE', '#F4ECFB']} style={styles.container}>
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       <View style={styles.designHeader}>
         {view !== 'settings' ? (
           <TouchableOpacity onPress={() => setView(view === 'edit' ? 'profile' : 'settings')}
             style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Back">
-            <Ionicons name="arrow-back" size={20} color="#111318" />
+            <Ionicons name="arrow-back" size={20} color="#171233" />
           </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
         <Text style={styles.designHeaderTitle} numberOfLines={1}>
@@ -249,7 +241,7 @@ export default function StudentSetting() {
         ) : view === 'profile' ? (
           <TouchableOpacity onPress={() => router.push('/student/student-home' as never)}
             style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Announcements on home">
-            <Ionicons name="notifications-outline" size={21} color="#111318" />
+            <Ionicons name="notifications-outline" size={21} color="#171233" />
           </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
       </View>
@@ -266,7 +258,7 @@ export default function StudentSetting() {
             {row('notifications-outline', 'Notifications', () => setView('prefs'))}
             {row('moon-outline', 'Dark Mode', undefined,
               <Switch value={false} disabled accessibilityLabel="Dark Mode, forced light theme"
-                trackColor={{ false: '#D8DEE8', true: '#49556B' }} thumbColor="#FFFFFF" />)}
+                trackColor={{ false: '#E7E4FB', true: '#5B4BC4' }} thumbColor="#FFFFFF" />)}
             {row('language-outline', 'Language', undefined,
               <Text style={styles.designRowSub}>English</Text>)}
           </View>
@@ -277,7 +269,7 @@ export default function StudentSetting() {
             {row('document-text-outline', 'Terms of Service', () => router.push('/term'))}
           </View>
 
-          <Text style={[styles.groupLab, { color: '#C94F6D' }]}>⚠ CRISIS SUPPORT</Text>
+          <Text style={[styles.groupLab, { color: '#9D174D' }]}>⚠ CRISIS SUPPORT</Text>
           <View style={styles.groupCard}>
             {row('call-outline', 'Helplines', () => router.push('/student/emergency' as never), undefined, '24/7 Professional Support')}
             {row('heart-outline', 'Emergency Contacts', () => router.push('/student/emergency' as never))}
@@ -298,7 +290,7 @@ export default function StudentSetting() {
           </TouchableOpacity>
           <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount}
             accessibilityRole="button" accessibilityLabel="Delete Account and Data">
-            <Ionicons name="trash-outline" size={20} color={Colors.error} />
+            <Ionicons name="trash-outline" size={20} color={'#B3261E'} />
             <Text style={styles.logoutText} numberOfLines={1}>Delete Account & Data</Text>
           </TouchableOpacity>
         </>)}
@@ -325,8 +317,8 @@ export default function StudentSetting() {
               <Text style={styles.statVal}>{profile?.registration_number ?? '—'}</Text>
               <Text style={styles.statLab}>▦ Registration No.</Text>
             </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statVal}>{profile?.type ?? '—'}</Text>
+            <View style={[styles.statCard, { backgroundColor: '#FBDCE6' }]}>
+              <Text style={[styles.statVal, { color: '#9D174D' }]}>{profile?.type ?? '—'}</Text>
               <Text style={styles.statLab}>⚑ Account Type</Text>
             </View>
           </View>
@@ -350,7 +342,7 @@ export default function StudentSetting() {
 
           <View style={styles.infoBox}>
             <View style={styles.sectionTitleRow}>
-              <Ionicons name="person-circle" size={24} color={Colors.primary} />
+              <Ionicons name="person-circle" size={24} color={'#5B4BC4'} />
               <Text style={styles.sectionTitle}>Student Information</Text>
             </View>
             {infoRow('person-outline', 'Full Name', profile?.name)}
@@ -406,7 +398,7 @@ export default function StudentSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F6EEFC',
   },
   scrollView: {
     flex: 1,
@@ -422,10 +414,10 @@ const styles = StyleSheet.create({
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 16,
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    shadowColor: Colors.shadow,
+    borderBottomColor: '#E7E0F5',
+    shadowColor: '#8B7AC8',
     shadowOffset: {
       width: 0,
       height: 2,
@@ -441,26 +433,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    backgroundColor: Colors.white,
-    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
     borderWidth: 2,
-    borderColor: Colors.primary,
-    shadowColor: Colors.shadow,
+    borderColor: '#5B4BC4',
+    shadowColor: '#8B7AC8',
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
     elevation: 3,
   },
   backButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 16,
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: Colors.text,
+    color: '#171233',
     fontSize: 24,
     fontWeight: 'bold',
     flex: 1,
@@ -487,13 +479,13 @@ const styles = StyleSheet.create({
     height: 130,
     marginBottom: 16,
     borderWidth: 4,
-    borderColor: Colors.accent,
-    shadowColor: Colors.shadow,
+    borderColor: '#9B8CE0',
+    shadowColor: '#8B7AC8',
     shadowOffset: {
       width: 0,
       height: 6,
     },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 8,
   },
@@ -506,7 +498,7 @@ const styles = StyleSheet.create({
   welcomeText: {
     textAlign: 'center',
     alignSelf: 'stretch',
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 22,
     fontWeight: 'bold',
     marginBottom: 16,
@@ -515,53 +507,53 @@ const styles = StyleSheet.create({
     textShadowRadius: 1,
   },
   editPhotoBtn: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     minHeight: 44,
     justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 20,
     marginBottom: 30,
     borderWidth: 2,
-    borderColor: Colors.primary,
-    shadowColor: Colors.shadow,
+    borderColor: '#5B4BC4',
+    shadowColor: '#8B7AC8',
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.12,
     shadowRadius: 3.84,
     elevation: 5,
   },
   editPhotoText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 14,
     fontWeight: '600',
   },
   infoBox: {
-    backgroundColor: Colors.white,
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     padding: 20,
     width: '100%',
     marginBottom: 20,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: {
       width: 0,
       height: 3,
     },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
     elevation: 6,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E7E0F5',
   },
   infoLabel: {
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 14,
     fontWeight: '500',
   },
   infoValue: {
-    color: Colors.text,
+    color: '#171233',
     fontSize: 18,
     fontWeight: 'bold',
   },
@@ -571,11 +563,11 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#E7E0F5',
   },
   menuGroupTitle: {
     alignSelf: 'flex-start',
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 1,
@@ -589,16 +581,16 @@ const styles = StyleSheet.create({
     gap: 12,
     width: '100%',
     minHeight: 56,
-    backgroundColor: Colors.white,
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E7E0F5',
     paddingHorizontal: 16,
     marginBottom: 10,
   },
   menuText: {
     flex: 1,
-    color: Colors.text,
+    color: '#171233',
     fontSize: 16,
     fontWeight: '600',
   },
@@ -609,10 +601,10 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
     minHeight: 56,
-    backgroundColor: Colors.white,
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: Colors.error,
+    borderColor: '#B3261E',
     paddingHorizontal: 16,
     marginTop: 28,
     marginBottom: 10,
@@ -624,15 +616,15 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
     minHeight: 56,
-    backgroundColor: '#F7F2FC',
-    borderRadius: 16,
+    backgroundColor: '#FBDCE6',
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: Colors.error,
+    borderColor: '#B3261E',
     paddingHorizontal: 16,
     marginBottom: 10,
   },
   logoutText: {
-    color: Colors.error,
+    color: '#B3261E',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -640,7 +632,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     marginLeft: 8,
-    color: Colors.primary,
+    color: '#5B4BC4',
     textShadowColor: 'rgba(0, 0, 0, 0.1)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 1,
@@ -651,7 +643,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    color: Colors.text,
+    color: '#171233',
     fontSize: 18,
     fontWeight: '500',
   },
@@ -664,7 +656,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -675,29 +667,29 @@ const styles = StyleSheet.create({
   },
 
   designHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 10 },
-  designHeaderTitle: { flex: 1, textAlign: 'center', fontSize: 24, fontWeight: '800', color: '#111318' },
+  designHeaderTitle: { flex: 1, textAlign: 'center', fontSize: 24, fontWeight: '800', color: '#171233' },
   headerBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerAvatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#E9A5B4' },
-  groupLab: { alignSelf: 'flex-start', fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#8A8F98', marginTop: 22, marginBottom: 10 },
-  groupCard: { width: '100%', backgroundColor: '#FFFFFF', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 6, marginBottom: 6, shadowColor: '#C3A6E8', shadowOpacity: 0.15, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  headerAvatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#F3B8CD' },
+  groupLab: { alignSelf: 'flex-start', fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#8A84A3', marginTop: 22, marginBottom: 10 },
+  groupCard: { width: '100%', backgroundColor: '#FFFFFF', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 6, marginBottom: 6, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   designRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 8 },
-  designRowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EAF3EC', alignItems: 'center', justifyContent: 'center' },
-  designRowText: { fontSize: 16, fontWeight: '600', color: '#111318' },
-  designRowSub: { fontSize: 13, color: '#8A8F98', marginTop: 2 },
+  designRowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' },
+  designRowText: { fontSize: 16, fontWeight: '600', color: '#171233' },
+  designRowSub: { fontSize: 13, color: '#8A84A3', marginTop: 2 },
   logoutTextBtn: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 26 },
-  profileName: { fontSize: 26, fontWeight: '800', color: '#111318', textAlign: 'center' },
-  profileSub: { fontSize: 15, color: '#8A8F98', textAlign: 'center', marginTop: 6, marginBottom: 22, paddingHorizontal: 16 },
+  profileName: { fontSize: 26, fontWeight: '800', color: '#171233', textAlign: 'center' },
+  profileSub: { fontSize: 15, color: '#8A84A3', textAlign: 'center', marginTop: 6, marginBottom: 22, paddingHorizontal: 16 },
   statRow: { flexDirection: 'row', gap: 14, width: '100%', marginBottom: 20 },
-  statCard: { flex: 1, backgroundColor: '#DCE6FA', borderRadius: 24, padding: 20, alignItems: 'center', minHeight: 104, justifyContent: 'center' },
-  statVal: { fontSize: 24, fontWeight: '800', color: '#111318' },
-  statLab: { fontSize: 13, color: '#5F6B7A', marginTop: 6, textAlign: 'center' },
-  editProfileBtn: { width: '100%', minHeight: 58, borderRadius: 29, backgroundColor: '#49556B', alignItems: 'center', justifyContent: 'center' },
+  statCard: { flex: 1, backgroundColor: '#E3EAFB', borderRadius: 24, padding: 20, alignItems: 'center', minHeight: 104, justifyContent: 'center' },
+  statVal: { fontSize: 24, fontWeight: '800', color: '#171233' },
+  statLab: { fontSize: 13, color: '#4B4560', marginTop: 6, textAlign: 'center' },
+  editProfileBtn: { width: '100%', minHeight: 58, borderRadius: 29, backgroundColor: '#5B4BC4', alignItems: 'center', justifyContent: 'center' },
   editProfileText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  editPic: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: '#111318' },
-  changePhotoText: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: '#111318', marginTop: 10, lineHeight: 19 },
-  editLab: { fontSize: 13, fontWeight: '600', color: '#3D4452', marginBottom: 6 },
-  darkPill: { backgroundColor: '#49556B', borderRadius: 26, minHeight: 56, justifyContent: 'center', paddingHorizontal: 22, marginBottom: 14 },
-  darkPillText: { color: '#FFFFFF', fontSize: 15 },
-  cancelBtn: { minHeight: 54, borderRadius: 27, borderWidth: 1.5, borderColor: '#C9D6E8', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  cancelText: { fontSize: 15, fontWeight: '700', color: '#3D4452' },
+  editPic: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: '#171233' },
+  changePhotoText: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: '#171233', marginTop: 10, lineHeight: 19 },
+  editLab: { fontSize: 13, fontWeight: '600', color: '#4B4560', marginBottom: 6 },
+  darkPill: { backgroundColor: '#EFE9FB', borderRadius: 26, borderWidth: 1, borderColor: '#E7E0F5', minHeight: 56, justifyContent: 'center', paddingHorizontal: 22, marginBottom: 14 },
+  darkPillText: { color: '#171233', fontSize: 15 },
+  cancelBtn: { minHeight: 54, borderRadius: 27, borderWidth: 1.5, borderColor: '#D5DEF5', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  cancelText: { fontSize: 15, fontWeight: '700', color: '#4B4560' },
 });

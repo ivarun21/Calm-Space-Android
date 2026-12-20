@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { remainingMs, remainingSeconds } from '@/lib/toolkitLogic';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppState, Modal, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
@@ -119,63 +121,64 @@ export default function ToolkitMovement() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F7F2FC' }}>
+    <View style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20, backgroundColor: '#C3A6E8' }}>
+      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
         <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-        <Text style={{ color: '#fff', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Movement Exercise</Text>
-        <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Connect with your body through movement</Text>
+        <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Movement Exercise</Text>
+        <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Connect with your body through movement</Text>
       </View>
 
       {/* Content */}
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <View style={{ paddingVertical: 20 }}>
           {/* Dance and Movement Art */}
-          <TouchableOpacity
-            style={{ backgroundColor: '#A589E8', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
+          <TouchableOpacity activeOpacity={0.85}
+            style={{ backgroundColor: '#EFE9FB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowDanceArt(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Dance and Movement Art</Text>
-            <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Express yourself through creative movement</Text>
+            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Dance and Movement Art</Text>
+            <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Express yourself through creative movement</Text>
           </TouchableOpacity>
 
           {/* Shake It Out */}
-          <TouchableOpacity
-            style={{ backgroundColor: '#C94F6D', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
+          <TouchableOpacity activeOpacity={0.85}
+            style={{ backgroundColor: '#FBDCE6', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowShakeOut(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Shake It Out!</Text>
-            <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>60 seconds of energizing movement</Text>
+            <Text style={{ color: '#9D174D', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Shake It Out!</Text>
+            <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>60 seconds of energizing movement</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
 
       {/* Shake It Out Modal */}
       <Modal visible={showShakeOut} animationType="slide" transparent={true} onRequestClose={() => { setShowShakeOut(false); setIsShaking(false); resetStates(); }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>Shake It Out!</Text>
+        <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>Shake It Out!</Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
-            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C94F6D' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C2436B' }}>
               {shakeSteps[shakeStep]?.name}
             </Text>
 
-            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 20, color: '#35215E', lineHeight: 24 }}>
+            <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 20, color: '#171233', lineHeight: 24 }}>
               {shakeSteps[shakeStep]?.instruction}
             </Text>
 
             {(isShaking || shakeStarted) && (
               <View style={{ alignItems: 'center', marginBottom: 20 }}>
-                <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#C94F6D' }}>{shakeTimer}</Text>
-                <Text style={{ fontSize: 16, color: '#35215E' }}>seconds remaining</Text>
+                <Text style={{ fontSize: 48, fontWeight: 'bold', color: '#C2436B' }}>{shakeTimer}</Text>
+                <Text style={{ fontSize: 16, color: '#171233' }}>seconds remaining</Text>
               </View>
             )}
 
             </ScrollView>
             <View style={{ flexDirection: 'row', justifyContent: 'space-around', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
               <TouchableOpacity
-                style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                style={{ backgroundColor: '#6E6A85', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => {
                   setShowShakeOut(false);
                   setIsShaking(false);
@@ -186,7 +189,7 @@ export default function ToolkitMovement() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={{ backgroundColor: isShaking ? '#C94F6D' : '#8A72D6', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                style={{ backgroundColor: isShaking ? '#C2436B' : '#8B7AC8', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                 onPress={toggleShake}
                 accessibilityRole="button"
                 accessibilityLabel={isShaking ? 'Pause shaking' : shakeStarted ? 'Resume shaking' : 'Start shaking'}
@@ -200,30 +203,30 @@ export default function ToolkitMovement() {
 
       {/* Dance and Movement Art Modal */}
       <Modal visible={showDanceArt} animationType="slide" transparent={true} onRequestClose={() => setShowDanceArt(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>Dance and Movement Art</Text>
+        <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>Dance and Movement Art</Text>
 
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
-              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#A589E8' }}>Movement Exercise 1</Text>
-                <Text style={{ color: '#35215E' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in "Shake It Out" for structure.</Text>
+              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 16 }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 1</Text>
+                <Text style={{ color: '#171233' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in "Shake It Out" for structure.</Text>
               </View>
 
-              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#A589E8' }}>Movement Exercise 2</Text>
-                <Text style={{ color: '#35215E' }}>Creative movement prompt: Put on your favorite song and move freely for 2–3 minutes. Focus on how your body feels as you explore different shapes and levels.</Text>
+              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 16 }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 2</Text>
+                <Text style={{ color: '#171233' }}>Creative movement prompt: Put on your favorite song and move freely for 2–3 minutes. Focus on how your body feels as you explore different shapes and levels.</Text>
               </View>
 
-              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 10 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#A589E8' }}>Movement Exercise 3</Text>
-                <Text style={{ color: '#35215E' }}>Cool down: Slow your movements, take three deep breaths, and notice any changes in your energy or mood.</Text>
+              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 16 }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 3</Text>
+                <Text style={{ color: '#171233' }}>Cool down: Slow your movements, take three deep breaths, and notice any changes in your energy or mood.</Text>
               </View>
             </ScrollView>
 
             <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 20 }}>
               <TouchableOpacity
-                style={{ backgroundColor: '#8B7BB5', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 10, minHeight: 44, justifyContent: 'center' }}
+                style={{ backgroundColor: '#6E6A85', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => {
                   setShowDanceArt(false);
                 }}

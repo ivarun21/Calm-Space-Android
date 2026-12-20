@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { View, Text, ScrollView, TouchableOpacity, Image, StyleSheet, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useGetProfileList } from '@/api/Profile';
 import { useSessionHistory } from '@/hooks/student/useSessionHistory';
@@ -55,6 +56,7 @@ export default function StudentCalm() {
 
   return (
     <View style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Student Support</Text>
@@ -133,18 +135,18 @@ const SupportButton = ({ label, onPress }: { label: string, onPress: () => void 
 );
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6EAFE' },
+  container: { flex: 1,  },
   header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingBottom: 15, paddingHorizontal: 20 },
-  backButton: { backgroundColor: Colors.white, borderRadius: 20, padding: 8, elevation: 3, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  backButtonText: { color: Colors.primary, fontWeight: 'bold' },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, marginRight: 44, fontWeight: '800', color: '#111318' },
+  backButton: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 8, elevation: 3, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  backButtonText: { color: '#5B4BC4', fontWeight: 'bold' },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, marginRight: 44, fontWeight: '800', color: '#171233' },
   scrollContent: { paddingBottom: 40 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 26, padding: 24, marginHorizontal: 20, marginBottom: 20, elevation: 4, shadowColor: '#C3A6E8', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
-  cardTitle: { fontSize: 22, fontWeight: '800', color: '#111318', textAlign: 'center' },
-  cardSubtitle: { fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 26, padding: 24, marginHorizontal: 20, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  cardTitle: { fontSize: 22, fontWeight: '800', color: '#171233', textAlign: 'center' },
+  cardSubtitle: { fontSize: 16, color: '#4B4560', textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  supportBtn: { width: '48%', minHeight: 118, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFE6FA' },
+  supportBtn: { width: '48%', minHeight: 118, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFE9FB' },
   supportIcon: { width: 50, height: 50, marginBottom: 8, resizeMode: 'contain' },
-  supportLabel: { color: '#35215E', fontSize: 13, fontWeight: '800', textAlign: 'center', lineHeight: 18 },
-  infoText: { textAlign: 'center', color: Colors.textSecondary, marginTop: 10 }
+  supportLabel: { color: '#171233', fontSize: 13, fontWeight: '800', textAlign: 'center', lineHeight: 18 },
+  infoText: { textAlign: 'center', color: '#4B4560', marginTop: 10 }
 });

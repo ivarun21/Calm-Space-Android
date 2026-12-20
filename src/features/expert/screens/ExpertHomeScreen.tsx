@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import Toast from 'react-native-toast-message';
@@ -28,6 +29,7 @@ import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
 import { PostModal } from '@/components/admin/modals/PostModal';
 import { CommentsModal } from '@/components/admin/modals/CommentsModal';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
@@ -45,6 +47,7 @@ import SmoothFadeIn from '@/components/SmoothFadeIn';
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertHome() {
+  const keyboardInset = useKeyboardComposerInset();
   const blurTargetRef = useRef<View>(null);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>('home');
@@ -73,7 +76,7 @@ export default function ExpertHome() {
   } = useMoodTracking(session?.user.id, 'EXPERT');
 
   const {
-    posts, loadingPosts, fetchNextPage, hasNextPage, deletePost, createPost,
+    posts, loadingPosts, postsError, refetchPosts, fetchNextPage, hasNextPage, deletePost, createPost,
     fetchComments, addComment, deleteOwnComment,
   } = useCommunity(profile?.registration_number?.toString());
   const { block } = useBlockedUsers(session?.user.id ?? null);
@@ -231,6 +234,14 @@ export default function ExpertHome() {
           if (await checkForMoodPrompt()) setMoodModalVisible(true);
         })();
       },
+      onEventTap: (type) => {
+        if (type === 'booking') {
+          router.push('/expert/expert-client');
+        } else {
+          setActiveTab('home');
+          setAnnouncementsOpen(true);
+        }
+      },
     });
 
   useEffect(() => {
@@ -276,23 +287,28 @@ export default function ExpertHome() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.background }}>
+    <View style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {activeTab === 'home' && <AnimatedBackground />}
 
       <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
         <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
         {activeTab === 'home' && (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: HEADER_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-            <View style={{ alignItems: 'center', marginBottom: 20 }}>
-              <Text style={{ fontSize: 24, fontWeight: 'bold', color: Colors.primary, maxWidth: '100%', paddingHorizontal: 56 }} numberOfLines={1} adjustsFontSizeToFit>Expert Dashboard</Text>
-              <Text style={{ fontSize: 16, color: Colors.textSecondary, maxWidth: '100%' }} numberOfLines={1}>Welcome, {profile?.name}</Text>
+            <View style={{ marginBottom: 20, paddingRight: 56 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="moon" size={16} color="#6E6A85" />
+                <Text style={{ color: '#4B4560', fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+              </View>
+              <Text style={{ fontSize: 32, fontWeight: '800', color: '#171233', maxWidth: '100%', marginTop: 10 }} numberOfLines={1} adjustsFontSizeToFit>Expert Dashboard</Text>
+              <Text style={{ fontSize: 15, color: '#4B4560', maxWidth: '100%', marginTop: 6 }} numberOfLines={1}>Welcome, {profile?.name}</Text>
               <TouchableOpacity
                 onPress={() => setAnnouncementsOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel={announcements.length ? `Announcements, ${announcements.length}` : 'Announcements'}
-                style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: Colors.accentLight }}
+                style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#EFE9FB' }}
               >
-                <Ionicons name="notifications-outline" size={24} color={Colors.primary} />
+                <Ionicons name="notifications-outline" size={24} color={'#5B4BC4'} />
                 {announcements.length > 0 && (
                   <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' }}>
                     <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>{announcements.length > 99 ? '99+' : announcements.length}</Text>
@@ -304,10 +320,10 @@ export default function ExpertHome() {
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <ActionButton icon="people" label="My Clients" onPress={() => router.push('/expert/expert-client')} />
-              <ActionButton icon="chatbubbles" label="Consultations" badge={unreadMessages} onPress={() => router.push(`/expert/consultation`)} />
-              <ActionButton icon="calendar" label="Schedule" onPress={() => router.push("/expert/schedule")} />
-              <ActionButton icon="book" label="Support" onPress={() => router.push(`/expert/support`)} />
+              <ActionButton icon="people" label="My Clients" tint="#EFE9FB" ink="#5B4BC4" onPress={() => router.push('/expert/expert-client')} />
+              <ActionButton icon="chatbubbles" label="Consultations" tint="#FBDCE6" ink="#9D174D" badge={unreadMessages} onPress={() => router.push(`/expert/consultation`)} />
+              <ActionButton icon="calendar" label="Schedule" tint="#E3EAFB" ink="#2E6BD8" onPress={() => router.push("/expert/schedule")} />
+              <ActionButton icon="book" label="Support" tint="#FFFFFF" ink="#5B4BC4" onPress={() => router.push(`/expert/support`)} />
             </View>
           </ScrollView>
         )}
@@ -320,9 +336,16 @@ export default function ExpertHome() {
           <ExpertCommunityTab
             posts={posts}
             loadingPosts={loadingPosts}
+            postsError={postsError}
+            onRetryPosts={() => { void refetchPosts(); }}
             currentUserId={session?.user.id ?? null}
             onAddPost={() => setPostModalVisible(true)}
-            onDeletePost={(post) => { void deletePost(post.id); }}
+            onDeletePost={(post) => {
+              Alert.alert('Delete Post', 'Are you sure you want to delete this post?', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Delete', style: 'destructive', onPress: () => { void deletePost(post.id); } },
+              ]);
+            }}
             onOpenComments={handleOpenComments}
             onOpenPostMenu={handleOpenPostMenu}
             onOpenAuthor={handleOpenAuthor}
@@ -365,7 +388,6 @@ export default function ExpertHome() {
         comments={comments}
         newComment={newComment}
         currentUserId={session?.user.id ?? null}
-        anonymous
         onClose={() => {
           commentsRequest.current++;
           setCommentsModalVisible(false);
@@ -396,30 +418,36 @@ export default function ExpertHome() {
           {
             key: 'block', label: 'Block author', icon: 'ban-outline', destructive: true,
             onPress: () => promptBlock('this user', () => {
-              void block(menuPost.author_id);
+              void block(menuPost.author_id).then((ok) => Toast.show({
+                type: ok ? 'success' : 'error',
+                text1: ok ? 'User blocked' : 'Block not fully saved',
+                text2: ok
+                  ? 'You will not be able to send them new messages until you unblock them.'
+                  : 'It may only apply on this device; please try again later.',
+              }));
             }),
           },
         ] : []}
       />
       <Modal visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
         <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(60,40,90,0.35)', justifyContent: 'flex-end' }}
+          style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'flex-end', paddingBottom: keyboardInset }}
           onPress={() => setAnnouncementsOpen(false)}
           accessibilityLabel="Close announcements"
         >
           <Pressable
             onPress={() => {}}
-            style={{ backgroundColor: Colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' }}
+            style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, maxHeight: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.primary }}>Announcements</Text>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233' }}>Announcements</Text>
               <TouchableOpacity
                 onPress={() => setAnnouncementsOpen(false)}
                 accessibilityRole="button"
                 accessibilityLabel="Close announcements"
                 style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Ionicons name="close" size={26} color={Colors.primary} />
+                <Ionicons name="close" size={26} color={'#5B4BC4'} />
               </TouchableOpacity>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -455,18 +483,18 @@ export default function ExpertHome() {
   );
 }
 
-const ActionButton = ({ icon, label, onPress, badge }: any) => (
+const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5B4BC4' }: any) => (
   <TouchableOpacity
-    style={{ width: 148, maxWidth: '43%', minHeight: 128, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 30, justifyContent: 'center', alignItems: 'center', margin: 8, paddingHorizontal: 8, paddingVertical: 14, borderWidth: 1, borderColor: Colors.accentLight, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 12, elevation: 4 }}
+    style={{ width: 148, maxWidth: '43%', minHeight: 128, backgroundColor: tint, borderRadius: 28, justifyContent: 'center', alignItems: 'center', margin: 8, paddingHorizontal: 8, paddingVertical: 14, borderWidth: 1, borderColor: '#D9CFF5', shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 4 }}
     onPress={onPress}
     accessibilityRole="button"
     accessibilityLabel={badge ? `${label}, ${badge} unread messages` : label}
   >
-    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
-      <Ionicons name={icon} size={34} color={Colors.primary} />
+    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
+      <Ionicons name={icon} size={34} color={ink} />
       <UnreadBadge count={badge ?? 0} />
     </View>
-    <Text style={{ color: Colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
+    <Text style={{ color: ink === '#FFFFFF' ? '#171233' : ink, fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
   </TouchableOpacity>
 );
 

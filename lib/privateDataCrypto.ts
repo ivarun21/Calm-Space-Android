@@ -14,6 +14,11 @@ import nacl from 'tweetnacl';
 
 export const ENCRYPTED_PREFIX = 'csenc1.';
 
+/** Placeholder shown when ciphertext cannot be opened on this device.
+ *  It is display-only: never save, merge or push it back over the
+ *  real ciphertext. */
+export const LOCKED_TEXT = '🔒 Private';
+
 export interface KeyPair {
   publicKey: Uint8Array;
   secretKey: Uint8Array;
@@ -87,8 +92,22 @@ export function generateKeyPair(): KeyPair {
   return { publicKey: pair.publicKey, secretKey: pair.secretKey };
 }
 
+/**
+ * True only for a well-formed ciphertext (csenc1.<24-byte nonce>.
+ * <cipher>), not for any user text that merely starts with the
+ * prefix. A journal entry beginning "csenc1.hello" is plain text and
+ * must be encrypted like any other, never mistaken for ciphertext
+ * that then fails to open and shows as locked.
+ */
 export function isEncrypted(value: string | null | undefined): boolean {
-  return typeof value === 'string' && value.startsWith(ENCRYPTED_PREFIX);
+  if (typeof value !== 'string' || !value.startsWith(ENCRYPTED_PREFIX)) return false;
+  const parts = value.slice(ENCRYPTED_PREFIX.length).split('.');
+  if (parts.length !== 2) return false;
+  const nonce = base64ToBytes(parts[0]);
+  const cipher = base64ToBytes(parts[1]);
+  // NaCl box: 24-byte nonce, ciphertext is plaintext + 16-byte tag.
+  return nonce?.length === nacl.box.nonceLength
+    && cipher !== null && cipher.length >= 16;
 }
 
 /** Receiver ki public key se encrypt. Galat key par null. */

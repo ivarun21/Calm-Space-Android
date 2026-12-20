@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import SplashLogo from '@/components/SplashLogo';
+import AppBackground from '@/components/AppBackground';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -28,6 +29,7 @@ import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
+import { clearLocalAccountData } from '@/lib/sessionLogout';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -240,21 +242,22 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // depends on, and the overlay keeps protected screens from flashing.
   return (
     <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 240, gestureEnabled: true }} />
+      <AppBackground />
+      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 240, gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }} />
       {decision.action !== 'allow' && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', padding: 24 }}>
           {decision.action === 'role-error' ? (
             <>
-              <Text style={{ color: Colors.text, fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
+              <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
                 We could not verify your account type. Please check your connection and try again.
               </Text>
               <TouchableOpacity
                 onPress={() => setRoleRetryNonce((nonce) => nonce + 1)}
                 accessibilityRole="button"
                 accessibilityLabel="Retry account check"
-                style={{ backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+                style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
               >
-                <Text style={{ color: '#FBF8FE', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => router.replace('/')}
@@ -262,56 +265,56 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
                 accessibilityLabel="Go to login"
                 style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
               >
-                <Text style={{ color: Colors.primary, fontSize: 16, fontWeight: 'bold' }}>Go to Login</Text>
+                <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: 'bold' }}>Go to Login</Text>
               </TouchableOpacity>
             </>
           ) : (
-            <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Checking your session" />
+            <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking your session" />
           )}
         </View>
       )}
       {userId && mfaStatus !== 'clear' && decision.action === 'allow' && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF8FE', padding: 24, paddingBottom: 24 + mfaKeyboardInset }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', padding: 24, paddingBottom: 24 + mfaKeyboardInset }}>
           {mfaStatus === 'checking' ? (
             <>
-              <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Checking authenticator status" />
+              <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking authenticator status" />
               <TouchableOpacity
-                onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
+                onPress={() => { void (async () => { if (userId) await clearLocalAccountData(userId).catch(() => undefined); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined); })(); }}
                 accessibilityRole="button"
                 accessibilityLabel="Sign out instead"
                 style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 16 }}
               >
-                <Text style={{ color: Colors.primary, fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
+                <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
               </TouchableOpacity>
             </>
           ) : mfaStatus === 'error' ? (
             <>
-              <Text style={{ color: Colors.text, fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
+              <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
                 We could not verify your authenticator status. Please check your connection and try again.
               </Text>
               <TouchableOpacity
                 onPress={() => setMfaRetryNonce((nonce) => nonce + 1)}
                 accessibilityRole="button"
                 accessibilityLabel="Retry authenticator check"
-                style={{ backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
+                style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
               >
-                <Text style={{ color: '#FBF8FE', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
+                onPress={() => { void (async () => { if (userId) await clearLocalAccountData(userId).catch(() => undefined); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined); })(); }}
                 accessibilityRole="button"
                 accessibilityLabel="Sign out instead"
                 style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
               >
-                <Text style={{ color: Colors.primary, fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
+                <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
               </TouchableOpacity>
             </>
           ) : (
           <>
-          <Text style={{ color: Colors.text, fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
+          <Text style={{ color: '#171233', fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
             Authenticator code
           </Text>
-          <Text style={{ color: Colors.textSecondary, fontSize: 15, textAlign: 'center', marginBottom: 20 }}>
+          <Text style={{ color: '#4B4560', fontSize: 15, textAlign: 'center', marginBottom: 20 }}>
             Enter the 6-digit code from your authenticator app to continue.
           </Text>
           <TextInput
@@ -324,32 +327,32 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             keyboardType="number-pad"
             textContentType="oneTimeCode"
             autoComplete="one-time-code"
-            cursorColor={Colors.primary}
+            cursorColor="#5B4BC4"
             maxLength={6}
             placeholder="6-digit code"
-            placeholderTextColor={Colors.textLight}
+            placeholderTextColor="#8A84A3"
             accessibilityLabel="Authenticator code"
-            style={{ borderWidth: 2, borderColor: Colors.primary, borderRadius: 16, padding: 14, fontSize: 20, letterSpacing: 6, textAlign: 'center', color: Colors.text, backgroundColor: Colors.white, width: '100%', maxWidth: 320, marginBottom: 12 }}
+            style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 16, padding: 14, fontSize: 20, letterSpacing: 6, textAlign: 'center', color: '#171233', backgroundColor: '#FFFFFF', width: '100%', maxWidth: 320, marginBottom: 12 }}
           />
           {mfaError ? (
-            <Text style={{ color: Colors.error, textAlign: 'center', marginBottom: 12 }}>{mfaError}</Text>
+            <Text style={{ color: '#B3261E', textAlign: 'center', marginBottom: 12 }}>{mfaError}</Text>
           ) : null}
           <TouchableOpacity
             onPress={() => void submitMfaCode()}
             disabled={mfaBusy || mfaCode.length !== 6}
             accessibilityRole="button"
             accessibilityLabel="Verify authenticator code"
-            style={{ backgroundColor: Colors.primary, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, minHeight: 48, justifyContent: 'center', opacity: mfaBusy || mfaCode.length !== 6 ? 0.6 : 1 }}
+            style={{ backgroundColor: '#5B4BC4', paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, minHeight: 48, justifyContent: 'center', opacity: mfaBusy || mfaCode.length !== 6 ? 0.6 : 1 }}
           >
-            <Text style={{ color: '#FBF8FE', fontSize: 16, fontWeight: 'bold' }}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
+            onPress={() => { void (async () => { if (userId) await clearLocalAccountData(userId).catch(() => undefined); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined); })(); }}
             accessibilityRole="button"
             accessibilityLabel="Sign out instead"
             style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
           >
-            <Text style={{ color: Colors.primary, fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
+            <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
           </TouchableOpacity>
           </>
           )}
@@ -363,11 +366,13 @@ export default function RootLayout() {
   const reducedMotion = useReducedMotion();
   const [isSecurityCheckPassed, setIsSecurityCheckPassed] = useState(false);
 
+  // Only Tinos is used anywhere in the app (every fontFamily in the
+  // codebase is 'Tinos'); gating splash on the other three fonts
+  // (2.2 MB total, Agbalumo alone 1.7 MB) just delayed first paint on
+  // old phones. Font files stay in assets, they are simply not
+  // loaded until something actually uses them.
   const [fontLoaded, fontError] = useFonts({
     Tinos: require('../assets/fonts/Tinos-Regular.ttf'),
-    IrishGrover: require('../assets/fonts/IrishGrover-Regular.ttf'),
-    Roboto: require('../assets/fonts/Roboto.ttf'),
-    Agbalumo: require('../assets/fonts/Agbalumo-Regular.ttf'),
   });
 
   // Resilient Font Handling: Continue if fonts fail or take too long
@@ -439,11 +444,11 @@ export default function RootLayout() {
     return (
       <SafeAreaProvider>
         <LinearGradient
-          colors={['#FFFFFF', '#F6E9FD']}
+          colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
           style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}
         >
           <SplashLogo size={180} />
-          <ActivityIndicator size="large" color={Colors.primary} accessibilityLabel="Loading Calm Space" style={{ marginTop: 24 }} />
+          <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Loading Calm Space" style={{ marginTop: 24 }} />
         </LinearGradient>
       </SafeAreaProvider>
     );

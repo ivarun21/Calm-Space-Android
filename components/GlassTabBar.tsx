@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '@/constants/Colors';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 
 export interface GlassTabItem {
@@ -22,7 +21,8 @@ export interface GlassTabItem {
 export const GLASS_TAB_BAR_SPACE = 104;
 
 /**
- * Floating bright white-lavender glass pill tab bar, identical for student, expert
+ * Floating light pastel glass pill tab bar (#F6F4FD, blue active)
+ * matching the student-home design bar, identical for student, expert
  * and admin. It overlays the screen (absolute) so content scrolls
  * behind it, and the pill blurs whatever passes underneath instead
  * of sitting in its own separate section.
@@ -65,20 +65,21 @@ export function GlassTabBar({
     >
       <View style={styles.shadow}>
         <BlurView
-          intensity={40}
+          intensity={50}
           tint="light"
           blurMethod="dimezisBlurViewSdk31Plus"
           blurTarget={blurTarget}
           style={styles.bar}
         >
           <LinearGradient
-            colors={['rgba(255,255,255,0.94)', 'rgba(243,238,255,0.9)', 'rgba(226,213,240,0.88)']}
+            colors={['rgba(246,244,253,0.88)', 'rgba(241,231,250,0.82)']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradient}
           >
             {items.map((item) => (
               <TouchableOpacity
+                activeOpacity={0.7}
                 key={item.key}
                 onPress={item.onPress}
                 accessibilityRole="tab"
@@ -89,8 +90,8 @@ export function GlassTabBar({
                 <View style={styles.iconWrap}>
                   <Ionicons
                     name={item.icon}
-                    size={24}
-                    color={item.active ? Colors.brandViolet : Colors.textSecondary}
+                    size={22}
+                    color={item.active ? '#2E6BD8' : '#6E6A85'}
                   />
                   <UnreadBadge count={item.badge ?? 0} />
                 </View>
@@ -115,37 +116,37 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: 6,
     zIndex: 50,
-    elevation: 50,
+    elevation: 8,
   },
   shadow: {
     alignSelf: 'center',
     width: '100%',
     maxWidth: 560,
-    borderRadius: 999,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    elevation: 10,
+    borderRadius: 32,
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 8,
   },
   bar: {
-    borderRadius: 999,
+    borderRadius: 32,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(195,166,232,0.55)',
+    borderColor: 'rgba(217,207,245,0.8)',
   },
   gradient: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
   },
   item: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 44,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
@@ -155,18 +156,15 @@ const styles = StyleSheet.create({
   iconWrap: {
     position: 'relative',
   },
-  itemActive: {
-    backgroundColor: 'rgba(195,166,232,0.32)',
-    borderWidth: 1,
-    borderColor: 'rgba(165,137,232,0.65)',
-  },
+  itemActive: {},
   label: {
     fontSize: 11,
-    color: Colors.textSecondary,
-    marginTop: 2,
+    fontWeight: '500',
+    color: '#6E6A85',
+    marginTop: 3,
   },
   labelActive: {
-    color: Colors.brandViolet,
-    fontWeight: 'bold',
+    color: '#2E6BD8',
+    fontWeight: '700',
   },
 });

@@ -148,11 +148,20 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     }
   };
 
+  // Users load once per account and stay loaded across tab/section
+  // changes: clearing on every tab change made the Moderation
+  // "Experts" count fall back to 0, and the list was never fetched
+  // at all when the admin landed on another tab first. The account
+  // guard (loadedFor) still hides a previous account's list, and
+  // fetchUsers itself verifies the active admin account.
+  // activeTab/enabled are kept in the signature for callers.
+  void activeTab;
+  void enabled;
   useEffect(() => {
-    setUsers([]);
-    setLoadedFor(null);
-    setAuthenticatorIds(null);
-    if (activeTab !== 'home' || !enabled || !accountId) {
+    if (!accountId) {
+      setUsers([]);
+      setLoadedFor(null);
+      setAuthenticatorIds(null);
       setLoadingUsers(false);
       return;
     }
@@ -170,7 +179,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
-  }, [activeTab, enabled, accountId, fetchUsers]);
+  }, [accountId, fetchUsers]);
 
   const markAuthenticatorRemoved = useCallback((userId: string) => {
     setAuthenticatorIds(previous => {

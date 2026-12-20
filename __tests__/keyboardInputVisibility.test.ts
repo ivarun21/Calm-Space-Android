@@ -135,3 +135,39 @@ describe('point 12: chat composer har phone par poora dikhe', () => {
     expect(scrollPaddingAboveKeyboard(30, NaN)).toBe(30);
   });
 });
+
+describe('community comments sheet keyboard (19 Dec video bug)', () => {
+  it.each([
+    'src/features/student/screens/BuddyConnectScreen.tsx',
+    'components/admin/modals/CommentsModal.tsx',
+    'components/admin/modals/PostModal.tsx',
+    'components/settings/DeleteAccountGate.tsx',
+    'components/student/MoodCheckInModal.tsx',
+    'components/student/modals/BookingModal.tsx',
+    'src/components/ColorPicker.tsx',
+    'src/features/admin/screens/AdminHomeScreen.tsx',
+    'src/features/expert/screens/ExpertHomeScreen.tsx',
+    'src/features/expert/screens/ExpertScheduleScreen.tsx',
+    'src/features/public/screens/HelpScreen.tsx',
+    'src/features/shared/screens/LearningSupportScreen.tsx',
+    'src/features/student/screens/DoodleScreen.tsx',
+    'src/features/student/screens/JournalScreen.tsx',
+    'src/features/student/screens/PeerScheduleScreen.tsx',
+    'src/features/admin/screens/AdminChangePasswordScreen.tsx',
+    'src/features/expert/screens/ConsultationScreen.tsx',
+    'src/features/expert/screens/ExpertChangePasswordScreen.tsx',
+    'src/features/expert/screens/ExpertClientsScreen.tsx',
+    'src/features/student/screens/StudentChangePasswordScreen.tsx',
+  ])('%s manual keyboard inset use karta hai, Android height behavior nahi', (rel) => {
+    const source = read(rel);
+    expect(source).toContain('useKeyboardComposerInset');
+    expect(source).not.toContain("Platform.OS === 'ios' ? 'padding' : 'height'");
+  });
+
+  it('student comments sheet inset ko container paddingBottom mein lagati hai', () => {
+    const buddy = read('src/features/student/screens/BuddyConnectScreen.tsx');
+    expect(buddy).toContain('paddingBottom: commentsKeyboardInset');
+    const admin = read('components/admin/modals/CommentsModal.tsx');
+    expect(admin).toContain('paddingBottom: keyboardInset');
+  });
+});

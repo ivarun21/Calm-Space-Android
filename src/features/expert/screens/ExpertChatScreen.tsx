@@ -1,4 +1,6 @@
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { logger } from '@/lib/logger';
 import { recordAudit } from '@/lib/integrity';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -14,8 +16,15 @@ import {
     decryptWithUser,
     encryptForUser,
     migratePlainSentMessages,
+    PrivateDataLockedError,
 } from '@/lib/privateData';
-import { validateChatMessage } from '@/lib/validation';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+    chatClearStorageKey,
+    isMessageVisibleAfterClear,
+    parseChatClearCutoff,
+} from '@/lib/chatClearStorage';
+import { FIELD_LIMITS, validateChatMessage } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { ChatMessage } from '@/types/Message';
@@ -83,6 +92,7 @@ export default function ExpertChatPage() {
     const flatListRef = useRef<FlatList>(null);
     const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const sendInFlightRef = useRef(false);
+    const clearCutoffRef = useRef<number | null>(null);
     const isNearBottomRef = useRef(true);
 
     // Immediately mask the old conversation during sign-out or account switches.
@@ -146,8 +156,18 @@ export default function ExpertChatPage() {
 
         const loadMessages = async () => {
             const request = ++requestNumber;
+            // Local clear/hide cutoff (set from Consultations) applies
+            // here too: cleared history must not reappear in this chat.
+            let cutoff = clearCutoffRef.current;
+            try {
+                cutoff = parseChatClearCutoff(
+                    await AsyncStorage.getItem(chatClearStorageKey(expertId, studentId)));
+                clearCutoffRef.current = cutoff;
+            } catch { /* keep the last known cutoff */ }
+            if (!stillActive() || request !== requestNumber) return;
             // Cache turant dikhao, server peeche se taaza laata hai.
-            const cached = peekCachedMessages(expertId, studentId);
+            const cached = peekCachedMessages(expertId, studentId)
+                .filter(message => isMessageVisibleAfterClear(message, cutoff));
             if (cached.length > 0 && initialLoad) {
                 setMessages(cached);
                 setDisplayedChatKey(chatKey);
@@ -155,9 +175,11 @@ export default function ExpertChatPage() {
                 scrollToLatest(false);
             } else if (initialLoad) {
                 void loadCachedMessages(expertId, studentId).then(stored => {
-                    if (stillActive() && stored.length > 0) {
+                    const visibleStored = stored.filter(message =>
+                        isMessageVisibleAfterClear(message, cutoff));
+                    if (stillActive() && visibleStored.length > 0) {
                         setMessages(previous =>
-                            previous.length > 0 ? previous : stored);
+                            previous.length > 0 ? previous : visibleStored);
                         setDisplayedChatKey(chatKey);
                         setLoading(false);
                         scrollToLatest(false);
@@ -181,13 +203,15 @@ export default function ExpertChatPage() {
                 const rawConversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((message: ChatMessage) =>
                     isConversationMessage(message, expertId, studentId));
                 void migratePlainSentMessages(rawConversation, expertId);
-                const conversation = await decryptMessageRows(rawConversation, expertId);
+                const conversation = (await decryptMessageRows(rawConversation, expertId))
+                    .filter(message => isMessageVisibleAfterClear(message, cutoff));
                 if (!stillActive() || request !== requestNumber) return;
                 const firstLoad = initialLoad;
                 // Poll merge keeps realtime/just-sent messages; a failed
                 // poll above returns early and keeps the loaded history.
                 setMessages(previous => {
-                    const merged = mergeChatMessages(conversation, previous);
+                    const merged = mergeChatMessages(conversation, previous)
+                        .filter(message => isMessageVisibleAfterClear(message, cutoff));
                     saveCachedMessages(expertId, studentId, merged);
                     return merged;
                 });
@@ -221,6 +245,7 @@ export default function ExpertChatPage() {
             // Realtime filters match one column; verify BOTH participants
             // before putting any payload in this conversation.
             if (!isConversationMessage(incoming, expertId, studentId)) return;
+            if (!isMessageVisibleAfterClear(incoming, clearCutoffRef.current)) return;
 
             setMessages(previous => previous.some(item => item.id === incoming.id)
                 ? previous : [...previous, incoming]);
@@ -291,6 +316,7 @@ export default function ExpertChatPage() {
             message: text, created_at: new Date().toISOString(), is_read: false,
             reply_to: replySnapshot?.id ?? null,
         } as ChatMessage]);
+        setNewMessage('');
         scrollToLatest(true);
 
         try {
@@ -319,6 +345,7 @@ export default function ExpertChatPage() {
             if (outcome === 'failed') {
                 logger.warn('Message insert failed', { code: errorCode });
                 setMessages(previous => previous.filter(item => item.id !== tempId));
+                setNewMessage(current => current || text);
                 if (replySnapshot) {
                     setReplyTarget(current => current ?? replySnapshot);
                 }
@@ -346,14 +373,19 @@ export default function ExpertChatPage() {
             }
             setDisplayedChatKey(chatKey);
             scrollToLatest(true);
-            setNewMessage(current => current === text ? '' : current);
-        } catch {
+        } catch (error) {
             setMessages(previous => previous.filter(item => item.id !== tempId));
+            setNewMessage(current => current || text);
             if (replySnapshot) {
                 setReplyTarget(current => current ?? replySnapshot);
             }
             if (activeChatRef.current === chatKey) {
-                Alert.alert('Error', 'Failed to send message. Please try again.');
+                Alert.alert(
+                    'Message not sent',
+                    error instanceof PrivateDataLockedError
+                        ? error.message
+                        : 'Your message could not be sent. Please try again.',
+                );
             }
         } finally {
             sendInFlightRef.current = false;
@@ -379,8 +411,8 @@ export default function ExpertChatPage() {
     const renderMessageItem = ({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
         if (listItem.kind === 'separator') {
             return (
-                <View style={{ alignSelf: 'center', backgroundColor: '#E2D5F0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
-                    <Text style={{ color: '#7452C2', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+                <View style={{ alignSelf: 'center', backgroundColor: '#E7E4FB', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
+                    <Text style={{ color: '#5B4BC4', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
                 </View>
             );
         }
@@ -430,6 +462,7 @@ export default function ExpertChatPage() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={0}
         >
+            <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             {/* Header */}
             <View style={styles.header}>
                 <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
@@ -575,18 +608,18 @@ export default function ExpertChatPage() {
                 <TextInput
                     style={styles.messageInput}
                     placeholder="Type your message..."
-                    placeholderTextColor="#8B7BB5"
+                    placeholderTextColor="#6E6A85"
                     value={newMessage}
                     onChangeText={setNewMessage}
                     multiline
-                    maxLength={500}
+                    maxLength={FIELD_LIMITS.chatMessage}
                     accessibilityLabel="Type your message"
                 />
                 <TouchableOpacity
-                    style={[styles.sendButton, isSending && { opacity: 0.6 }]}
+                    style={[styles.sendButton, (isSending || newMessage.trim() === '') && { opacity: 0.6 }]}
                     onPress={sendMessage}
-                    disabled={isSending}
-                    accessibilityState={{ disabled: isSending, busy: isSending }}
+                    disabled={isSending || newMessage.trim() === ''}
+                    accessibilityState={{ disabled: isSending || newMessage.trim() === '', busy: isSending }}
                 >
                     <Text style={styles.sendButtonText} numberOfLines={1}>{isSending ? 'Sending...' : 'Send'}</Text>
                 </TouchableOpacity>
@@ -599,24 +632,24 @@ export default function ExpertChatPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FDF7FF',
     },
     header: {
-        backgroundColor: '#8A72D6',
+        backgroundColor: 'transparent',
         paddingTop: HEADER_TOP_PADDING,
         paddingBottom: 20,
         paddingHorizontal: 20,
-        elevation: 4,
-        shadowColor: '#C3A6E8',
+        elevation: 0,
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
+        shadowOpacity: 0,
         shadowRadius: 4,
     },
     backButton: {
         minWidth: 44,
         minHeight: 44,
         justifyContent: 'center',
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        backgroundColor: '#FFFFFF',
         paddingVertical: 8,
         paddingHorizontal: 20,
         borderRadius: 25,
@@ -624,7 +657,7 @@ const styles = StyleSheet.create({
         marginBottom: 15,
     },
     backButtonText: {
-        color: '#FBF8FE',
+        color: '#171233',
         fontSize: 16,
         fontWeight: 'bold',
     },
@@ -644,19 +677,19 @@ const styles = StyleSheet.create({
         marginRight: 8,
     },
     headerTitle: {
-        color: '#FBF8FE',
+        color: '#171233',
         fontSize: 24,
         fontWeight: 'bold',
         textAlign: 'center',
         marginBottom: 5,
     },
     headerSubtitle: {
-        color: '#E2D5F0',
+        color: '#4B4560',
         fontSize: 16,
         textAlign: 'center',
     },
     headerBio: {
-        color: '#E2D5F0',
+        color: '#4B4560',
         fontSize: 13,
         textAlign: 'center',
         marginTop: 2,
@@ -675,16 +708,16 @@ const styles = StyleSheet.create({
         marginRight: 6,
     },
     presenceText: {
-        color: '#E2D5F0',
+        color: '#4B4560',
         fontSize: 13,
     },
     studentInfoCard: {
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FFFFFF',
         margin: 20,
         padding: 15,
-        borderRadius: 15,
+        borderRadius: 24,
         elevation: 2,
-        shadowColor: '#C3A6E8',
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
@@ -692,7 +725,7 @@ const styles = StyleSheet.create({
     studentInfoTitle: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#8A72D6',
+        color: '#7A68C8',
         marginBottom: 10,
     },
     infoRow: {
@@ -703,7 +736,7 @@ const styles = StyleSheet.create({
     },
     infoLabel: {
         fontSize: 14,
-        color: '#5F4B8B',
+        color: '#4B4560',
         fontWeight: '500',
         flex: 1,
         minWidth: 0,
@@ -711,7 +744,7 @@ const styles = StyleSheet.create({
     },
     infoValue: {
         fontSize: 14,
-        color: '#35215E',
+        color: '#171233',
         fontWeight: 'bold',
         flex: 2,
         minWidth: 0,
@@ -719,14 +752,14 @@ const styles = StyleSheet.create({
     },
     messagesArea: {
         flex: 1,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
         marginHorizontal: 20,
         marginBottom: 10,
-        borderRadius: 15,
-        elevation: 1,
-        shadowColor: '#C3A6E8',
+        borderRadius: 24,
+        elevation: 0,
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0,
         shadowRadius: 2,
     },
     loadingContainer: {
@@ -737,7 +770,7 @@ const styles = StyleSheet.create({
     },
     loadingText: {
         fontSize: 16,
-        color: '#5F4B8B',
+        color: '#4B4560',
         fontStyle: 'italic',
     },
     emptyContainer: {
@@ -753,13 +786,13 @@ const styles = StyleSheet.create({
     emptyTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
         marginBottom: 10,
         textAlign: 'center',
     },
     emptyText: {
         fontSize: 16,
-        color: '#5F4B8B',
+        color: '#4B4560',
         textAlign: 'center',
         lineHeight: 24,
     },
@@ -772,16 +805,16 @@ const styles = StyleSheet.create({
     messageItem: {
         marginVertical: 8,
         padding: 15,
-        borderRadius: 15,
+        borderRadius: 24,
         maxWidth: '80%',
     },
     expertMessage: {
-        backgroundColor: '#F3ECFB',
+        backgroundColor: '#EFE9FB',
         alignSelf: 'flex-end',
         borderBottomRightRadius: 5,
     },
     studentMessage: {
-        backgroundColor: '#F5FAF0',
+        backgroundColor: '#FFFFFF',
         alignSelf: 'flex-start',
         borderBottomLeftRadius: 5,
     },
@@ -797,24 +830,24 @@ const styles = StyleSheet.create({
         marginRight: 8,
         fontSize: 14,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
     },
     timestamp: {
         fontSize: 12,
-        color: '#8B7BB5',
+        color: '#6E6A85',
     },
     messageText: {
         fontSize: 16,
-        color: '#35215E',
+        color: '#171233',
         lineHeight: 22,
     },
     inputContainer: {
         flexDirection: 'row',
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
         paddingHorizontal: 16,
         paddingTop: 10,
         borderTopWidth: 1,
-        borderTopColor: '#E6DEF2',
+        borderTopColor: '#EFE9FB',
         alignItems: 'flex-end',
     },
     messageInput: {
@@ -822,25 +855,25 @@ const styles = StyleSheet.create({
         minWidth: 0,
         minHeight: 48,
         borderWidth: 1,
-        borderColor: '#E6DEF2',
-        borderRadius: 20,
+        borderColor: '#EFE9FB',
+        borderRadius: 24,
         paddingHorizontal: 15,
         paddingVertical: 10,
         fontSize: 16,
         maxHeight: 100,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FFFFFF',
     },
     sendButton: {
         minHeight: 48,
         justifyContent: 'center',
-        backgroundColor: '#8A72D6',
+        backgroundColor: '#7A68C8',
         paddingHorizontal: 20,
         paddingVertical: 12,
-        borderRadius: 20,
+        borderRadius: 24,
         marginLeft: 10,
     },
     sendButtonText: {
-        color: '#FBF8FE',
+        color: '#FDF7FF',
         fontSize: 16,
         fontWeight: 'bold',
     },

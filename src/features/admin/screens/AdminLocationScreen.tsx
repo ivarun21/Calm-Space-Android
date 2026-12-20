@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
+import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -33,6 +34,12 @@ export default function AdminLocation() {
   const adminId = isAuthorizedAdminLocationViewer(session?.user.id, adminProfile) ? session!.user.id : null;
   const activeAdminId = useRef<string | null>(null);
   const inactiveRequests = useRef(new Set<string>());
+  // Fetch sequence + realtime changes seen while a fetch is running:
+  // a slow fetch must neither overwrite a newer fetch nor drop a
+  // realtime SOS that arrived after the fetch started (or resurrect
+  // one that was marked inactive in the meantime).
+  const fetchSeq = useRef(0);
+  const realtimeChanges = useRef(new Map<string, { row: StudentLocation | null; at: number }>());
   const [studentLocations, setStudentLocations] = useState<StudentLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,10 +49,14 @@ export default function AdminLocation() {
   // independently restrict location access to authorized ADMIN accounts.
   const fetchStudentLocations = async (viewerId: string, refresh = false) => {
     if (activeAdminId.current !== viewerId) return;
+    const requestSeq = ++fetchSeq.current;
+    const startedAt = Date.now();
+    const isCurrent = () =>
+      activeAdminId.current === viewerId && fetchSeq.current === requestSeq;
     try {
-      // Aakhri copy turant dikhao; profile pehle se verify hai aur
-      // asli rok server RLS hai, isliye fetch se pehle alag identity
-      // roundtrip nahi lagta.
+      // Show the last copy at once; the profile is already verified
+      // and server RLS is the real guard, so no extra identity
+      // roundtrip is needed before fetching.
       const cached = peekScreenCache<StudentLocation[]>(viewerId, 'admin-locations');
       if (cached) {
         setStudentLocations(cached);
@@ -59,27 +70,37 @@ export default function AdminLocation() {
         .eq('status', 'active')
         .order('shared_at', { ascending: false })
         .limit(100);
-      if (activeAdminId.current !== viewerId) return;
+      if (!isCurrent()) return;
       if (error) {
         if (!cached) {
           setStudentLocations([]);
           Alert.alert('Location unavailable', 'Unable to load locations. Check your connection or admin permissions.');
         }
       } else {
-        const rows = (data ?? [])
+        const fetched = (data ?? [])
           .map(normalizeStudentLocation)
           .filter((row): row is StudentLocation => row?.status === 'active');
+        // Merge realtime changes that landed after this fetch
+        // started on top of the fetched snapshot.
+        const merged = new Map(fetched.map((row) => [row.id, row]));
+        realtimeChanges.current.forEach((change, id) => {
+          if (change.at < startedAt) return;
+          if (change.row) merged.set(id, change.row);
+          else merged.delete(id);
+        });
+        const rows = [...merged.values()].sort(
+          (a, b) => String(b.shared_at).localeCompare(String(a.shared_at)));
         setStudentLocations(rows);
         saveScreenCache(viewerId, 'admin-locations', rows);
       }
     } catch {
-      if (activeAdminId.current === viewerId &&
+      if (isCurrent() &&
           !peekScreenCache(viewerId, 'admin-locations')) {
         setStudentLocations([]);
         Alert.alert('Location unavailable', 'Unable to load locations. Please try again.');
       }
     } finally {
-      if (activeAdminId.current === viewerId) {
+      if (isCurrent()) {
         setIsLoading(false);
         setRefreshing(false);
       }
@@ -89,6 +110,8 @@ export default function AdminLocation() {
   useEffect(() => {
     activeAdminId.current = adminId;
     inactiveRequests.current.clear();
+    realtimeChanges.current.clear();
+    fetchSeq.current += 1;
     setStudentLocations([]);
     if (!adminId) {
       setIsLoading(false);
@@ -101,6 +124,10 @@ export default function AdminLocation() {
     const applyLocation = (rawRow: unknown) => {
       const row = normalizeStudentLocation(rawRow);
       if (!active || activeAdminId.current !== adminId || !row) return;
+      realtimeChanges.current.set(row.id, {
+        row: row.status === 'active' ? row : null,
+        at: Date.now(),
+      });
       setStudentLocations((previous) => {
         const otherLocations = previous.filter((item) => item.id !== row.id);
         const next = row.status === 'active' ? [row, ...otherLocations] : otherLocations;
@@ -176,6 +203,7 @@ export default function AdminLocation() {
         Alert.alert('Update failed', 'Location could not be marked inactive. Refresh and try again.');
         return;
       }
+      realtimeChanges.current.set(locationId, { row: null, at: Date.now() });
       setStudentLocations((previous) => {
         const next = previous.filter((row) => row.id !== locationId);
         saveScreenCache(adminId, 'admin-locations', next);
@@ -198,31 +226,31 @@ export default function AdminLocation() {
 
   if (!adminId) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#EFE6FA', padding: 24, justifyContent: 'center' }}>
-        <Text style={{ color: '#35215E', textAlign: 'center', fontSize: 16 }}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
+        <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16 }}>
           {session?.user.id && profileLoading ? 'Checking admin access...' : 'Admin access required.'}
         </Text>
-      </View>
+      </LinearGradient>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#EFE6FA', padding: 24 }}>
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24 }}>
       <View style={{ marginTop: BACK_TOP_MARGIN }} />
 
       {/* Header */}
-      <View style={{ backgroundColor: '#8A72D6', padding: 16, borderRadius: 8, marginBottom: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={{ color: 'white', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
+      <View style={{ backgroundColor: '#EFE9FB', borderWidth: 1, borderColor: '#D9CFF5', padding: 18, borderRadius: 26, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+        <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           📍 Student Locations
         </Text>
-        <Text style={{ color: 'white', fontSize: 14, textAlign: 'center', marginTop: 4 }}>
+        <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginTop: 4 }}>
           Live location sharing from students
         </Text>
       </View>
 
       {/* Location Count */}
-      <View style={{ backgroundColor: '#FFFFFF', padding: 12, borderRadius: 8, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={{ color: '#8A72D6', fontSize: 16, fontWeight: 'bold', textAlign: 'center' }}>
+      <View style={{ backgroundColor: '#FFFFFF', padding: 14, borderRadius: 24, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 }}>
+        <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: '800', textAlign: 'center' }}>
           Active Locations: {studentLocations.length}
         </Text>
       </View>
@@ -232,77 +260,77 @@ export default function AdminLocation() {
         style={{ flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} progressBackgroundColor="#FFFFFF" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
         }
       >
         {isLoading ? (
-          <View style={{ backgroundColor: '#FFFFFF', padding: 20, borderRadius: 8, alignItems: 'center' }}>
-            <Text style={{ fontSize: 16, color: '#5F4B8B' }}>Loading student locations...</Text>
+          <View style={{ backgroundColor: '#FFFFFF', padding: 20, borderRadius: 24, alignItems: 'center' }}>
+            <Text style={{ fontSize: 16, color: '#4B4560' }}>Loading student locations...</Text>
           </View>
         ) : studentLocations.length > 0 ? (
           studentLocations.map((location, index) => (
             <View key={`location-${location.id}-${index}`} style={{
               backgroundColor: '#FFFFFF',
               padding: 16,
-              borderRadius: 12,
+              borderRadius: 26,
               marginBottom: 12,
               borderLeftWidth: 4,
-              borderLeftColor: location.is_emergency ? '#A589E8' : '#8A72D6',
-              elevation: 2,
-              shadowColor: '#C3A6E8',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.1,
-              shadowRadius: 4,
+              borderLeftColor: location.is_emergency ? '#9D174D' : '#5B4BC4',
+              elevation: 3,
+              shadowColor: '#8B7AC8',
+              shadowOffset: { width: 0, height: 5 },
+              shadowOpacity: 0.12,
+              shadowRadius: 14,
             }}>
               {/* Header */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#8A72D6', marginBottom: 4 }} numberOfLines={1}>
+                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233', marginBottom: 4 }} numberOfLines={1}>
                     {location.student_name}
                   </Text>
-                  <Text style={{ fontSize: 14, color: '#5F4B8B' }} numberOfLines={1}>
+                  <Text style={{ fontSize: 14, color: '#4B4560' }} numberOfLines={1}>
                     ID: {location.student_reg}
                   </Text>
                 </View>
                 {location.is_emergency && (
-                  <View style={{ backgroundColor: '#A589E8', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginLeft: 8 }}>
-                    <Text style={{ color: 'white', fontSize: 12, fontWeight: 'bold' }} numberOfLines={1}>EMERGENCY</Text>
+                  <View style={{ backgroundColor: '#FBDCE6', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, marginLeft: 8 }}>
+                    <Text style={{ color: '#9D174D', fontSize: 12, fontWeight: '800' }} numberOfLines={1}>EMERGENCY</Text>
                   </View>
                 )}
               </View>
 
               {/* Location Details */}
-              <View style={{ backgroundColor: '#FBF8FE', padding: 12, borderRadius: 8, marginBottom: 12 }}>
-                <Text style={{ fontSize: 14, color: '#5F4B8B', marginBottom: 4 }}>COORDINATES</Text>
-                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#35215E', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
+              <View style={{ backgroundColor: '#EFE9FB', padding: 14, borderRadius: 18, marginBottom: 12 }}>
+                <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>COORDINATES</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
                   {isValidLocationCoordinates(location.latitude, location.longitude)
                     ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
                     : 'Unavailable'}
                 </Text>
 
-                {location.address && (
+                {!!location.address && (
                   <>
-                    <Text style={{ fontSize: 14, color: '#5F4B8B', marginBottom: 4 }}>ADDRESS</Text>
-                    <Text style={{ fontSize: 14, color: '#35215E', marginBottom: 8 }}>
+                    <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>ADDRESS</Text>
+                    <Text style={{ fontSize: 14, color: '#171233', marginBottom: 8 }}>
                       {location.address}
                     </Text>
                   </>
                 )}
 
-                <Text style={{ fontSize: 14, color: '#5F4B8B', marginBottom: 4 }}>SHARED AT</Text>
-                <Text style={{ fontSize: 14, color: '#35215E' }}>
+                <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>SHARED AT</Text>
+                <Text style={{ fontSize: 14, color: '#171233' }}>
                   {formatDateTime(location.shared_at)}
                 </Text>
               </View>
 
               {/* Action Buttons */}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-                <TouchableOpacity
+                <TouchableOpacity activeOpacity={0.85}
                   style={{
-                    backgroundColor: '#7FB894',
+                    backgroundColor: '#2E6BD8',
                     paddingVertical: 10,
                     paddingHorizontal: 16,
-                    borderRadius: 8,
+                    borderRadius: 999,
                     flex: 1,
                     minWidth: 140,
                     minHeight: 44,
@@ -317,25 +345,32 @@ export default function AdminLocation() {
                   </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
+                <TouchableOpacity activeOpacity={0.85}
                   style={{
-                    backgroundColor: '#C94F6D',
+                    backgroundColor: '#FBDCE6',
                     paddingVertical: 10,
                     paddingHorizontal: 16,
-                    borderRadius: 8,
+                    borderRadius: 999,
                     flex: 1,
                     minWidth: 140,
                     minHeight: 44,
                     justifyContent: 'center',
                     opacity: inactiveInFlightIds.has(location.id) ? 0.6 : 1
                   }}
-                  onPress={() => markAsInactive(location.id)}
+                  onPress={() => Alert.alert(
+                    'Mark location inactive?',
+                    `${location.student_name}'s shared location will be removed from the active list.`,
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Mark Inactive', style: 'destructive', onPress: () => { void markAsInactive(location.id); } },
+                    ],
+                  )}
                   disabled={inactiveInFlightIds.has(location.id)}
                   accessibilityRole="button"
                   accessibilityLabel={`Mark ${location.student_name}'s location inactive`}
                   accessibilityState={{ disabled: inactiveInFlightIds.has(location.id), busy: inactiveInFlightIds.has(location.id) }}
                 >
-                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
+                  <Text style={{ color: '#9D174D', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
                     {inactiveInFlightIds.has(location.id) ? 'Marking...' : '❌ Mark Inactive'}
                   </Text>
                 </TouchableOpacity>
@@ -343,17 +378,17 @@ export default function AdminLocation() {
             </View>
           ))
         ) : (
-          <View style={{ backgroundColor: '#FFFFFF', padding: 20, borderRadius: 8, alignItems: 'center' }}>
-            <Text style={{ fontSize: 18, color: '#8A72D6', fontWeight: 'bold', marginBottom: 8 }}>
+          <View style={{ backgroundColor: '#FFFFFF', padding: 20, borderRadius: 24, alignItems: 'center' }}>
+            <Text style={{ fontSize: 18, color: '#171233', fontWeight: '800', marginBottom: 8 }}>
               📍 No Active Locations
             </Text>
-            <Text style={{ fontSize: 14, color: '#5F4B8B', textAlign: 'center' }}>
+            <Text style={{ fontSize: 14, color: '#4B4560', textAlign: 'center' }}>
               Student locations will appear here when they share their location from the student app.
             </Text>
           </View>
         )}
       </ScrollView>
       <PanelTabBar panel="admin" active="sos" />
-    </View>
+    </LinearGradient>
   );
 }

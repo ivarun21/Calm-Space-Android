@@ -1,4 +1,6 @@
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNativeZoomableView } from '@openspacelabs/react-native-zoomable-view';
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
@@ -9,6 +11,7 @@ import { captureRef } from 'react-native-view-shot';
 import { doodlePathForCommit } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -27,6 +30,7 @@ try {
 
 
 export default function EnhancedDoodle() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const [isSaving, setIsSaving] = useState(false);
@@ -138,6 +142,14 @@ export default function EnhancedDoodle() {
   };
 
 
+  const handleClose = () => {
+    if (paths.length === 0 && !currentPathRef.current) { router.back(); return; }
+    Alert.alert('Discard doodle?', 'Your drawing will be lost.', [
+      { text: 'Keep drawing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => router.back() },
+    ]);
+  };
+
   const handleClear = () => {
     if (paths.length === 0 && !currentPath) return;
     Alert.alert('Clear Doodle', 'Remove the whole drawing? This cannot be undone.', [
@@ -233,7 +245,7 @@ export default function EnhancedDoodle() {
         if (isAvailable) {
           await Sharing.shareAsync(uri, {
             mimeType: 'image/png',
-            dialogTitle: 'Save Doodle',
+            dialogTitle: 'Share Doodle',
             UTI: 'public.png',
           });
         } else {
@@ -241,8 +253,8 @@ export default function EnhancedDoodle() {
         }
       }
     } catch (error) {
-      logger.error('Error saving doodle:', error);
-      Alert.alert('Error', 'Failed to save your doodle. Please try again.');
+      logger.warn('Doodle share failed');
+      Alert.alert('Error', 'Failed to share your doodle. Please try again.');
     } finally {
       savingRef.current = false;
       setIsSaving(false);
@@ -252,14 +264,14 @@ export default function EnhancedDoodle() {
   // Show fallback UI if Skia is not available (e.g., in Expo Go)
   if (!Canvas || !Path) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F5F5F5', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+      <View style={{ flex: 1, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
         <Text style={{ fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' }}>
           🎨 Doodle Feature
         </Text>
-        <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#666' }}>
+        <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#4B4560' }}>
           The doodle feature requires a development build to work properly. It's not available in Expo Go.
         </Text>
-        <Text style={{ fontSize: 14, marginBottom: 30, textAlign: 'center', color: '#888' }}>
+        <Text style={{ fontSize: 14, marginBottom: 30, textAlign: 'center', color: '#6E6A85' }}>
           To use this feature, please create a development build or use a physical device build.
         </Text>
         <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
@@ -268,19 +280,17 @@ export default function EnhancedDoodle() {
   }
 
   return (
-    <View style={{
-      flex: 1,
-      backgroundColor: '#F5F5F5', // Light gray background
-    }}>
+    <View style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Back Button - Top Left */}
       <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 20, zIndex: 10 }}>
-        <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
+        <BackButton onPress={handleClose} accessibilityLabel="Go back" />
       </View>
 
       {/* Header */}
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 40, paddingHorizontal: 16, marginBottom: 10 }}>
         <View style={{ width: 80 }} />
-        <Text style={{ color: '#35215E', fontSize: 35, fontWeight: 'bold', marginTop: 8, flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={{ color: '#171233', fontSize: 35, fontWeight: 'bold', marginTop: 8, flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           Digital Doodle
         </Text>
         <View style={{ width: 80 }} />
@@ -299,21 +309,21 @@ export default function EnhancedDoodle() {
             style={{
               width: 25,
               height: 25,
-              borderRadius: 18,
+              borderRadius: 24,
               backgroundColor: color,
               marginHorizontal: 4,
               borderWidth: currentColor === color && !isEraser ? 3 : 1,
-              borderColor: currentColor === color && !isEraser ? '#7452C2' : '#CCCCCC',
+              borderColor: currentColor === color && !isEraser ? '#5B4BC4' : '#CCCCCC',
               elevation: 2,
-              shadowColor: '#AAAAAA',
+              shadowColor: '#8B7AC8',
               shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.2,
+              shadowOpacity: 0.12,
               shadowRadius: 2,
             }}
           />
         ))}
         {/* Eraser Button */}
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           onPress={toggleEraser}
           hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
           accessibilityRole="button"
@@ -322,25 +332,25 @@ export default function EnhancedDoodle() {
           style={{
             width: 25,
             height: 25,
-            borderRadius: 18,
+            borderRadius: 24,
             backgroundColor: '#fff',
             marginHorizontal: 4,
             borderWidth: isEraser ? 3 : 1,
-            borderColor: isEraser ? '#7452C2' : '#CCCCCC',
+            borderColor: isEraser ? '#5B4BC4' : '#CCCCCC',
             justifyContent: 'center',
             alignItems: 'center',
             elevation: 2,
-            shadowColor: '#AAAAAA',
+            shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.2,
+            shadowOpacity: 0.12,
             shadowRadius: 2,
           }}
         >
-          <Text style={{ color: '#6B46C1', fontWeight: 'bold', fontSize: 12 }}>E</Text>
+          <Text style={{ color: '#5B4BC4', fontWeight: 'bold', fontSize: 12 }}>E</Text>
         </TouchableOpacity>
 
         {/* Custom Color Picker Button */}
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           onPress={openColorPicker}
           hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
           accessibilityRole="button"
@@ -348,31 +358,31 @@ export default function EnhancedDoodle() {
           style={{
             width: 25,
             height: 25,
-            borderRadius: 18,
+            borderRadius: 24,
             backgroundColor: '#fff',
             marginHorizontal: 4,
             borderWidth: 2,
-            borderColor: '#7452C2',
+            borderColor: '#5B4BC4',
             justifyContent: 'center',
             alignItems: 'center',
             elevation: 2,
-            shadowColor: '#AAAAAA',
+            shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.2,
+            shadowOpacity: 0.12,
             shadowRadius: 2,
           }}
         >
-          <Text style={{ color: '#8E6BBF', fontWeight: 'bold', fontSize: 14 }}>+</Text>
+          <Text style={{ color: '#7C6BD9', fontWeight: 'bold', fontSize: 14 }}>+</Text>
         </TouchableOpacity>
       </View>
 
       {/* Brush/Eraser Size Controls */}
       <View style={{ paddingHorizontal: 20, marginBottom: 15 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-          <Text style={{ color: '#6B46C1', fontSize: 14, width: 80, fontWeight: '600' }}>
+          <Text style={{ color: '#5B4BC4', fontSize: 14, width: 80, fontWeight: '600' }}>
             {isEraser ? 'Eraser' : 'Brush'} Size:
           </Text>
-          <Text style={{ color: '#8E6BBF', fontSize: 14, fontWeight: 'bold', width: 30 }}>
+          <Text style={{ color: '#7C6BD9', fontSize: 14, fontWeight: 'bold', width: 30 }}>
             {isEraser ? eraserSize : brushSize}
           </Text>
           <Slider
@@ -389,16 +399,16 @@ export default function EnhancedDoodle() {
             }}
             minimumTrackTintColor="#CCCCCC"
             maximumTrackTintColor="#EEEEEE"
-            thumbTintColor="#7452C2"
+            thumbTintColor="#5B4BC4"
           />
         </View>
 
         {/* Zoom Controls */}
 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-  <Text style={{ color: '#6B46C1', fontSize: 14, width: 80, fontWeight: '600' }}>
+  <Text style={{ color: '#5B4BC4', fontSize: 14, width: 80, fontWeight: '600' }}>
     Zoom:
   </Text>
-  <Text style={{ color: '#8E6BBF', fontSize: 14, fontWeight: 'bold', width: 40 }}>
+  <Text style={{ color: '#7C6BD9', fontSize: 14, fontWeight: 'bold', width: 40 }}>
     {zoomLevel.toFixed(1)}x
   </Text>
 </View>
@@ -429,14 +439,14 @@ export default function EnhancedDoodle() {
             ref={canvasRef}
             style={{
               backgroundColor: '#fff',
-              borderRadius: 12,
+              borderRadius: 16,
               overflow: 'hidden',
               width: CANVAS_WIDTH,
               height: CANVAS_HEIGHT,
               elevation: 4,
-              shadowColor: '#AAAAAA',
+              shadowColor: '#8B7AC8',
               shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.2,
+              shadowOpacity: 0.12,
               shadowRadius: 4,
               borderWidth: 2,
               borderColor: '#CCCCCC',
@@ -501,11 +511,11 @@ export default function EnhancedDoodle() {
         justifyContent: 'space-around',
         paddingHorizontal: 20,
         paddingVertical: 15,
-        backgroundColor: '#EEEEEE',
+        backgroundColor: '#FFFFFF',
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
         borderTopWidth: 2,
-        borderTopColor: '#CCCCCC',
+        borderTopColor: '#E7E4FB',
       }}>
         <TouchableOpacity
           onPress={handleClear}
@@ -515,11 +525,11 @@ export default function EnhancedDoodle() {
             backgroundColor: '#FCA5A5',
             paddingVertical: 12,
             paddingHorizontal: 24,
-            borderRadius: 12,
+            borderRadius: 16,
             elevation: 2,
-            shadowColor: '#F87171',
+            shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.2,
+            shadowOpacity: 0.12,
             shadowRadius: 2,
           }}
         >
@@ -530,21 +540,21 @@ export default function EnhancedDoodle() {
           onPress={saveToGallery}
           disabled={isSaving}
           accessibilityRole="button"
-          accessibilityLabel="Save or share doodle"
+          accessibilityLabel="Share doodle"
           accessibilityState={{ disabled: isSaving, busy: isSaving }}
           style={{
             backgroundColor: '#A7F3D0',
             paddingVertical: 12,
             paddingHorizontal: 24,
-            borderRadius: 12,
+            borderRadius: 16,
             elevation: 2,
-            shadowColor: '#6EE7B7',
+            shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.2,
+            shadowOpacity: 0.12,
             shadowRadius: 2,
           }}
         >
-          <Text style={{ fontSize: 24 }}>💾</Text>
+          <Text style={{ fontSize: 24 }}>📤</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleUndo}
@@ -555,7 +565,7 @@ export default function EnhancedDoodle() {
             backgroundColor: paths.length === 0 ? "#E5E7EB" : "#FDE68A",
             paddingVertical: 12,
             paddingHorizontal: 24,
-            borderRadius: 12,
+            borderRadius: 16,
           }}
         >
           <Text style={{ fontSize: 24, opacity: paths.length === 0 ? 0.3 : 1 }}>↩️</Text>
@@ -570,7 +580,7 @@ export default function EnhancedDoodle() {
             backgroundColor: redoStack.length === 0 ? "#E5E7EB" : "#BFDBFE",
             paddingVertical: 12,
             paddingHorizontal: 24,
-            borderRadius: 12,
+            borderRadius: 16,
           }}
         >
           <Text style={{ fontSize: 24, opacity: redoStack.length === 0 ? 0.3 : 1 }}>↪️</Text>
@@ -585,24 +595,24 @@ export default function EnhancedDoodle() {
         animationType="fade"
         onRequestClose={() => setShowColorPicker(false)}
       >
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23, 18, 51, 0.45)', paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
             backgroundColor: '#fff',
-            borderRadius: 16,
+            borderRadius: 20,
             padding: 24,
             width: '100%',
             maxWidth: 350,
-            elevation: 10,
-            shadowColor: '#E8B4C4',
+            elevation: 4,
+            shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.3,
+            shadowOpacity: 0.12,
             shadowRadius: 8,
           }}>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: '#35215E',
+              color: '#171233',
               textAlign: 'center',
               marginBottom: 20,
             }}>
@@ -622,15 +632,15 @@ export default function EnhancedDoodle() {
                 borderWidth: 3,
                 borderColor: '#CCCCCC',
                 elevation: 4,
-                shadowColor: '#AAAAAA',
+                shadowColor: '#8B7AC8',
                 shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.3,
+                shadowOpacity: 0.12,
                 shadowRadius: 4,
               }} />
               <Text style={{
                 fontSize: 16,
                 fontWeight: 'bold',
-                color: '#35215E',
+                color: '#171233',
                 marginTop: 8,
               }}>
                 {customColor.toUpperCase()}
@@ -639,7 +649,7 @@ export default function EnhancedDoodle() {
 
             {/* Hue Slider */}
             <View style={{ marginBottom: 16 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#35215E', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 }}>
                 Hue: {hue}°
               </Text>
               <Slider
@@ -654,14 +664,14 @@ export default function EnhancedDoodle() {
                 }}
                 minimumTrackTintColor="#FF0000"
                 maximumTrackTintColor="#CCCCCC"
-                thumbTintColor="#7452C2"
+                thumbTintColor="#5B4BC4"
                 step={1}
               />
             </View>
 
             {/* Saturation Slider */}
             <View style={{ marginBottom: 16 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#35215E', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 }}>
                 Saturation: {saturation}%
               </Text>
               <Slider
@@ -675,15 +685,15 @@ export default function EnhancedDoodle() {
                   setCustomColor(hslToHex(hue, newSaturation, lightness));
                 }}
                 minimumTrackTintColor="#CCCCCC"
-                maximumTrackTintColor="#7452C2"
-                thumbTintColor="#7452C2"
+                maximumTrackTintColor="#5B4BC4"
+                thumbTintColor="#5B4BC4"
                 step={1}
               />
             </View>
 
             {/* Lightness Slider */}
             <View style={{ marginBottom: 20 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#6B46C1', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#5B4BC4', marginBottom: 8 }}>
                 Lightness: {lightness}%
               </Text>
               <Slider
@@ -698,24 +708,24 @@ export default function EnhancedDoodle() {
                 }}
                 minimumTrackTintColor="#000"
                 maximumTrackTintColor="#fff"
-                thumbTintColor="#7452C2"
+                thumbTintColor="#5B4BC4"
                 step={1}
               />
             </View>
 
             {/* Hex Input */}
             <View style={{ marginBottom: 20 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#35215E', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 }}>
                 Hex Code:
               </Text>
               <TextInput
                 style={{
                   borderWidth: 2,
                   borderColor: '#CCCCCC',
-                  borderRadius: 8,
+                  borderRadius: 12,
                   padding: 12,
                   fontSize: 16,
-                  color: '#35215E',
+                  color: '#171233',
                   backgroundColor: '#FFFFFF',
                 }}
                 value={customColor}
@@ -749,11 +759,11 @@ export default function EnhancedDoodle() {
                   flex: 1,
                   backgroundColor: '#FCA5A5',
                   paddingVertical: 12,
-                  borderRadius: 8,
+                  borderRadius: 12,
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: '#C94F6D', fontSize: 16, fontWeight: 'bold' }}>Cancel</Text>
+                <Text style={{ color: '#C2436B', fontSize: 16, fontWeight: 'bold' }}>Cancel</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -765,7 +775,7 @@ export default function EnhancedDoodle() {
                   opacity: customColor.length !== 7 ? 0.5 : 1,
                   backgroundColor: '#A7F3D0',
                   paddingVertical: 12,
-                  borderRadius: 8,
+                  borderRadius: 12,
                   alignItems: 'center',
                 }}
               >

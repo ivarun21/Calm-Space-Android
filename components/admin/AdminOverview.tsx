@@ -146,6 +146,9 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
         }
         return next;
       });
+      // Pending/today counts changed too: refresh them from the
+      // server instead of leaving the old numbers on screen.
+      void load();
     } catch {
       Alert.alert('Booking not cancelled', 'Please refresh and try again.');
     } finally {
@@ -180,6 +183,11 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
   });
   const maxBar = Math.max(1, ...weekBars.map((b) => b.count));
   const val = (k: string) => loading && counts[k] === undefined ? '…' : counts[k] ?? '—';
+  // A count that could not be loaded (null) is not "Operational":
+  // say Unavailable instead of claiming everything is fine.
+  const countsUnavailable = !loading && (
+    bookingsUnavailable ||
+    ['pending', 'todays', 'sos', 'help', 'reports'].some((k) => counts[k] == null));
 
   return (
     <View>
@@ -187,18 +195,18 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
         <Text style={styles.heading}>System Health</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={styles.operationalPill}>
-            <Text style={styles.operationalText}>◎ {loading ? 'Loading' : 'Operational'}</Text>
+            <Text style={styles.operationalText}>◎ {loading ? 'Loading' : countsUnavailable ? 'Unavailable' : 'Operational'}</Text>
           </View>
-          <TouchableOpacity onPress={() => { void load(); }} style={styles.refreshBtn}
+          <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }} style={styles.refreshBtn}
             accessibilityRole="button" accessibilityLabel="Refresh overview">
-            <Ionicons name="refresh" size={18} color="#5C389E" />
+            <Ionicons name="refresh" size={18} color="#5B4BC4" />
             <Text style={styles.refreshText}>Refresh</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       <View style={styles.darkRow}>
-        <TouchableOpacity style={styles.darkCard} onPress={() => setStatusFilter('pending')}
+        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={() => setStatusFilter('pending')}
           accessibilityRole="button" accessibilityLabel={`Pending bookings: ${counts.pending ?? 'not available'}`}>
           <Text style={styles.darkLab}>Pending Bookings</Text>
           <Text style={styles.darkVal}>{val('pending')}</Text>
@@ -217,7 +225,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
           <Text style={styles.emergencyVal}>{val('sos')} Active</Text>
           <Text style={styles.note}>SOS shared in last 24 hours</Text>
         </View>
-        <TouchableOpacity onPress={onOpenSos} style={styles.reviewBtn}
+        <TouchableOpacity activeOpacity={0.85} onPress={onOpenSos} style={styles.reviewBtn}
           accessibilityRole="button" accessibilityLabel="Review SOS locations">
           <Text style={styles.reviewText}>Review</Text>
         </TouchableOpacity>
@@ -230,7 +238,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
             <Text style={styles.metricLab}>Bookings (7d)</Text>
             <Text style={styles.metricVal}>{weekBars.reduce((a, b) => a + b.count, 0)}</Text>
           </View>
-          <Ionicons name="people-outline" size={22} color="#7FB3D9" />
+          <Ionicons name="people-outline" size={22} color="#2E6BD8" />
         </View>
         <View style={styles.barRow}>
           {weekBars.map((b, i) => (
@@ -248,26 +256,28 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
           <View>
             <Text style={styles.metricLab}>Help + Reports</Text>
             <Text style={styles.metricVal}>
-              {(counts.help ?? 0) + (counts.reports ?? 0)}
+              {counts.help == null || counts.reports == null
+                ? '—'
+                : counts.help + counts.reports}
             </Text>
             <Text style={styles.metricSub}>Help {val('help')} · Pending reports {val('reports')}</Text>
           </View>
           <Ionicons name="heart-outline" size={22} color="#E8A33D" />
         </View>
-        <TouchableOpacity onPress={onOpenReports} style={styles.metricBtn}
+        <TouchableOpacity activeOpacity={0.85} onPress={onOpenReports} style={styles.metricBtn}
           accessibilityRole="button" accessibilityLabel="Open help messages and reports">
           <Text style={styles.metricBtnText}>Review in Settings ›</Text>
         </TouchableOpacity>
       </View>
 
-      <TouchableOpacity onPress={onOpenReports} style={styles.engagementRow}
+      <TouchableOpacity activeOpacity={0.85} onPress={onOpenReports} style={styles.engagementRow}
         accessibilityRole="button" accessibilityLabel={`Help messages: ${counts.help ?? 'not available'}`}>
-        <View style={styles.engagementIcon}><Ionicons name="chatbubbles-outline" size={20} color="#C3A6E8" /></View>
+        <View style={styles.engagementIcon}><Ionicons name="chatbubbles-outline" size={20} color="#5B4BC4" /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.engagementLab}>Help Messages</Text>
           <Text style={styles.engagementVal}>{val('help')}</Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color="#8A8F98" />
+        <Ionicons name="chevron-forward" size={18} color="#6E6A85" />
       </TouchableOpacity>
 
       <Text style={[styles.heading, { marginTop: 24 }]}>Quick Actions</Text>
@@ -278,16 +288,16 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
           ['megaphone-outline', 'Announce', onAnnounce],
           ['settings-outline', 'Settings', onOpenSettings],
         ] as const).map(([icon, label, onPress]) => (
-          <TouchableOpacity key={label} onPress={onPress} disabled={!onPress} style={styles.quickBtn}
+          <TouchableOpacity activeOpacity={0.85} key={label} onPress={onPress} disabled={!onPress} style={styles.quickBtn}
             accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !onPress }}>
-            <Ionicons name={icon} size={24} color="#7FB3D9" />
+            <Ionicons name={icon} size={24} color="#2E6BD8" />
             <Text style={styles.quickText}>{label}</Text>
           </TouchableOpacity>
         ))}
         {onOpenLearning && (
-          <TouchableOpacity onPress={onOpenLearning} style={styles.quickBtn}
+          <TouchableOpacity activeOpacity={0.85} onPress={onOpenLearning} style={styles.quickBtn}
             accessibilityRole="button" accessibilityLabel="Open learning support and resource upload">
-            <Ionicons name="book-outline" size={24} color="#7FB3D9" />
+            <Ionicons name="book-outline" size={24} color="#2E6BD8" />
             <Text style={styles.quickText}>Learning Support</Text>
           </TouchableOpacity>
         )}
@@ -300,7 +310,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
         value={query}
         onChangeText={(t) => setQuery(t.replace(/[\u0000-\u001F\u007F]/g, ''))}
         placeholder="Search student or expert..."
-        placeholderTextColor="#8B7BB5"
+        placeholderTextColor="#6E6A85"
         style={styles.search}
         maxLength={INPUT_LIMITS.search}
         returnKeyType="search"
@@ -308,7 +318,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
       />
       <View style={styles.chips}>
         {BOOKING_STATUS_FILTERS.map((status) => (
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             key={status}
             onPress={() => setStatusFilter(status)}
             style={[styles.chip, statusFilter === status && styles.chipActive]}
@@ -324,7 +334,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
       </View>
 
       {loading ? (
-        <ActivityIndicator color="#7452C2" accessibilityLabel="Loading bookings" />
+        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading bookings" />
       ) : bookingsUnavailable ? (
         <Text style={styles.note}>Bookings are not available to admin yet.</Text>
       ) : visible.length === 0 ? (
@@ -342,7 +352,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
             <Text style={styles.note} numberOfLines={3}>Reason: {booking.reason}</Text>
           ) : null}
           {isCancellableBooking(booking) && (
-            <TouchableOpacity
+            <TouchableOpacity activeOpacity={0.85}
               style={styles.cancelBtn}
               disabled={cancellingId === booking.id}
               onPress={() => confirmCancel(booking)}
@@ -357,7 +367,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
         </View>
       ))}
       {visible.length > 5 && (
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           style={styles.showMoreBtn}
           onPress={() => setBookingsExpanded((v) => !v)}
           accessibilityRole="button"
@@ -367,7 +377,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
           <Text style={styles.showMoreText}>
             {bookingsExpanded ? 'Show less' : `Show more (${visible.length - 5} more)`}
           </Text>
-          <Ionicons name={bookingsExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5C389E" />
+          <Ionicons name={bookingsExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5B4BC4" />
         </TouchableOpacity>
       )}
     </View>
@@ -376,77 +386,77 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
 
 const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { fontSize: 21, fontWeight: '800', color: '#111318', marginBottom: 14 },
+  heading: { fontSize: 21, fontWeight: '800', color: '#171233', marginBottom: 14 },
   refreshBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44,
-    paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#EFE6FA',
+    paddingHorizontal: 14, borderRadius: 26, backgroundColor: '#EFE9FB',
   },
-  refreshText: { color: '#5C389E', fontWeight: '600' },
+  refreshText: { color: '#5B4BC4', fontWeight: '600' },
   cardGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   countCard: {
-    width: '31%', minHeight: 96, backgroundColor: '#FFFFFF', borderRadius: 16,
-    borderWidth: 1, borderColor: '#E2D5F0', padding: 12, justifyContent: 'center',
+    width: '31%', minHeight: 96, backgroundColor: '#FFFFFF', borderRadius: 24,
+    borderWidth: 1, borderColor: '#D9CFF5', padding: 12, justifyContent: 'center',
   },
-  countValue: { fontSize: 24, fontWeight: '700', color: '#35215E', marginVertical: 4 },
-  countLabel: { fontSize: 12, color: '#5F4B8B' },
+  countValue: { fontSize: 24, fontWeight: '700', color: '#171233', marginVertical: 4 },
+  countLabel: { fontSize: 12, color: '#4B4560' },
   search: {
-    backgroundColor: '#FBF8FE', color: '#35215E', padding: 14, minHeight: 52,
-    borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E2D5F0', marginBottom: 10,
+    backgroundColor: '#FFFFFF', color: '#171233', paddingHorizontal: 20, minHeight: 54,
+    borderRadius: 999, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5', marginBottom: 10,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: {
     minHeight: 44, justifyContent: 'center', paddingHorizontal: 14,
-    borderRadius: 22, backgroundColor: '#EFE6FA',
+    borderRadius: 26, backgroundColor: '#EFE9FB',
   },
-  chipActive: { backgroundColor: '#7452C2' },
-  chipText: { color: '#5C389E', fontWeight: '600', textTransform: 'capitalize' },
+  chipActive: { backgroundColor: '#2E6BD8' },
+  chipText: { color: '#5B4BC4', fontWeight: '600', textTransform: 'capitalize' },
   chipTextActive: { color: '#FFFFFF' },
-  note: { fontSize: 14, color: '#5F4B8B', marginTop: 4 },
+  note: { fontSize: 14, color: '#4B4560', marginTop: 4 },
   bookingCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, marginBottom: 12,
-    borderWidth: 1, borderColor: '#E2D5F0',
+    backgroundColor: '#FFFFFF', borderRadius: 24, padding: 16, marginBottom: 12,
+    shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
-  bookingTitle: { fontSize: 16, fontWeight: '700', color: '#35215E' },
+  bookingTitle: { fontSize: 16, fontWeight: '700', color: '#171233' },
   cancelBtn: {
     minHeight: 44, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 22, backgroundColor: '#FBE9EE', marginTop: 10,
+    borderRadius: 26, backgroundColor: '#FBDCE6', marginTop: 10,
   },
-  cancelText: { color: '#C94F6D', fontWeight: '700' },
+  cancelText: { color: '#9D174D', fontWeight: '700' },
   showMoreBtn: {
     minHeight: 48, flexDirection: 'row', gap: 6, justifyContent: 'center',
-    alignItems: 'center', borderRadius: 24, backgroundColor: '#EFE6FA',
-    borderWidth: 1, borderColor: '#E2D5F0', marginBottom: 12,
+    alignItems: 'center', borderRadius: 24, backgroundColor: '#EFE9FB',
+    borderWidth: 1, borderColor: '#D9CFF5', marginBottom: 12,
   },
-  showMoreText: { color: '#5C389E', fontWeight: '700', fontSize: 15 },
+  showMoreText: { color: '#5B4BC4', fontWeight: '700', fontSize: 15 },
 
-  operationalPill: { backgroundColor: '#DCE8D8', borderRadius: 18, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
+  operationalPill: { backgroundColor: '#DDF0E2', borderRadius: 18, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
   operationalText: { fontSize: 13, fontWeight: '700', color: '#2E6B3E' },
   darkRow: { flexDirection: 'row', gap: 14, marginBottom: 14 },
-  darkCard: { flex: 1, backgroundColor: '#16283F', borderRadius: 22, padding: 20, minHeight: 118, justifyContent: 'center' },
-  darkLab: { fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
-  darkVal: { fontSize: 34, fontWeight: '800', color: '#FFFFFF', marginTop: 8 },
-  darkSub: { fontSize: 12, color: '#7FB069', marginTop: 6, fontWeight: '600' },
-  emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FDECEC', borderRadius: 22, padding: 20, borderWidth: 1, borderColor: '#F3C6C6' },
-  emergencyLab: { fontSize: 15, fontWeight: '700', color: '#C94F6D' },
-  emergencyVal: { fontSize: 26, fontWeight: '800', color: '#C94F6D', marginTop: 4 },
-  reviewBtn: { backgroundColor: '#B3261E', borderRadius: 20, paddingHorizontal: 20, minHeight: 46, justifyContent: 'center' },
+  darkCard: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 26, padding: 20, minHeight: 118, justifyContent: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  darkLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
+  darkVal: { fontSize: 34, fontWeight: '800', color: '#171233', marginTop: 8 },
+  darkSub: { fontSize: 12, color: '#5B4BC4', marginTop: 6, fontWeight: '600' },
+  emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FBDCE6', borderRadius: 26, padding: 20, borderWidth: 1, borderColor: '#F0B8CC' },
+  emergencyLab: { fontSize: 15, fontWeight: '700', color: '#9D174D' },
+  emergencyVal: { fontSize: 26, fontWeight: '800', color: '#9D174D', marginTop: 4 },
+  reviewBtn: { backgroundColor: '#B3261E', borderRadius: 999, paddingHorizontal: 20, minHeight: 46, justifyContent: 'center' },
   reviewText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-  metricCard: { backgroundColor: '#2E4356', borderRadius: 24, padding: 22, marginBottom: 16 },
-  metricLab: { fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
-  metricVal: { fontSize: 32, fontWeight: '800', color: '#FFFFFF', marginTop: 6 },
-  metricSub: { fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 6 },
+  metricCard: { backgroundColor: '#EFE9FB', borderRadius: 26, padding: 22, marginBottom: 16, borderWidth: 1, borderColor: '#D9CFF5' },
+  metricLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
+  metricVal: { fontSize: 32, fontWeight: '800', color: '#171233', marginTop: 6 },
+  metricSub: { fontSize: 13, color: '#4B4560', marginTop: 6 },
   metricBtn: { minHeight: 46, justifyContent: 'center', marginTop: 10 },
-  metricBtnText: { color: '#7FB3D9', fontWeight: '700', fontSize: 15 },
+  metricBtnText: { color: '#2E6BD8', fontWeight: '700', fontSize: 15 },
   barRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 20 },
   barCol: { flex: 1, alignItems: 'center', gap: 6 },
-  bar: { width: 26, borderRadius: 6, backgroundColor: '#2E9BE6' },
-  barCount: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
-  barLab: { fontSize: 11, color: 'rgba(255,255,255,0.75)' },
-  engagementRow: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#2E4356', borderRadius: 22, padding: 18, minHeight: 76 },
-  engagementIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(195,166,232,0.25)', alignItems: 'center', justifyContent: 'center' },
-  engagementLab: { fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
-  engagementVal: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', marginTop: 2 },
+  bar: { width: 26, borderRadius: 8, backgroundColor: '#2E6BD8' },
+  barCount: { fontSize: 12, fontWeight: '700', color: '#171233' },
+  barLab: { fontSize: 11, color: '#4B4560' },
+  engagementRow: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E3EAFB', borderRadius: 26, padding: 18, minHeight: 76, borderWidth: 1, borderColor: '#C9D8F5' },
+  engagementIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  engagementLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
+  engagementVal: { fontSize: 22, fontWeight: '800', color: '#171233', marginTop: 2 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  quickBtn: { width: '48%', minHeight: 96, borderRadius: 22, backgroundColor: '#3D546E', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 10 },
-  quickText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
+  quickBtn: { width: '48%', minHeight: 96, borderRadius: 26, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  quickText: { fontSize: 15, fontWeight: '700', color: '#171233', textAlign: 'center' },
 });

@@ -6,6 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { registerForPushNotificationsAsync } from "@/lib/notificationService";
 import { ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
 import { uniqueChannelName } from "@/lib/realtimeChannel";
+import { clearLocalAccountData } from "@/lib/sessionLogout";
 
 type AuthData = {
     session: Session | null;
@@ -97,6 +98,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             } catch {
                 // Notice na save ho to bhi logout rukna nahi chahiye.
             }
+            await clearLocalAccountData(sessionUserId).catch(() => undefined);
             await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
         };
         void checkBlocked();

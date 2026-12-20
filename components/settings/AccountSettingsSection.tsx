@@ -1,11 +1,10 @@
 // Profile edit, notification/reminder prefs, blocked users, data export.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
 import { checkPhoneExists, checkUsernameExists, useUpdateBio, useUpdateProfileDetails } from '@/api/Profile';
 import { FACULTY, facultyCourseValue, facultyLabel } from '@/constants/courses';
 import { dobToIso } from '@/lib/accountSettings';
@@ -27,12 +26,12 @@ import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
 
 const inputStyle = {
-  borderWidth: 1, borderColor: Colors.border, borderRadius: 16, paddingHorizontal: 16,
-  minHeight: 56, color: Colors.text, backgroundColor: Colors.white, marginBottom: 10,
+  borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
+  minHeight: 56, color: '#171233', backgroundColor: '#FFFFFF', marginBottom: 10,
 } as const;
-const labelStyle = { color: Colors.text, fontWeight: '600' as const, marginBottom: 6 };
+const labelStyle = { color: '#171233', fontWeight: '600' as const, marginBottom: 6 };
 const buttonStyle = {
-  backgroundColor: Colors.buttonPrimary, borderRadius: 16, minHeight: 56,
+  backgroundColor: '#5B4BC4', borderRadius: 28, minHeight: 56,
   alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 16, paddingHorizontal: 12,
 };
 
@@ -53,6 +52,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
   const [reminderHour, setReminderHour] = useState<number>(18);
   const [blockedNames, setBlockedNames] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const saveInFlight = useRef(false);
 
   useEffect(() => {
     if (profile) {
@@ -96,58 +96,89 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
   if (!userId || !profile) return null;
 
   const saveDetails = async () => {
-    if (busy) return;
-    const isAdmin = String(profile.type).toUpperCase() === 'ADMIN';
-    const bioCheck = validateText(bio, { label: 'Bio', maxLength: 300, required: false });
-    const bioChanged = bio.trim() !== (profile.bio ?? '').trim();
-    const patch: { id: string; phoneNumber?: string; username?: string; course?: string; dateOfBirth?: string } = { id: userId };
-    const problems: string[] = [];
-
-    const cleanUsername = username.trim().toLowerCase().replace(/\s/g, '');
-    if (!isAdmin && cleanUsername !== (profile.username ?? '')) {
-      if (cleanUsername.length < 3 || cleanUsername.length > INPUT_LIMITS.username || !/^[a-z0-9][a-z0-9._]*$/.test(cleanUsername)) {
-        problems.push('Username must be at least 3 characters with lowercase letters, numbers, dots or underscores.');
-      } else if (await checkUsernameExists(cleanUsername)) {
-        problems.push('Username is already taken. Try another one.');
-      } else patch.username = cleanUsername;
-    }
-    const existingPhone = normalizePhone(String(profile.phone_number ?? ''));
-    if (phone.trim() && normalizePhone(phone) !== existingPhone) {
-      const phoneCheck = validatePhone(phone);
-      if (!phoneCheck.ok) problems.push('Enter a valid 10-digit mobile number starting with 6-9.');
-      else if (await checkPhoneExists(phoneCheck.value)) problems.push('This phone number is already registered.');
-      else patch.phoneNumber = phoneCheck.value;
-    }
-    const currentFacultyLabel = facultyLabel(profile.course);
-    if (faculty && FACULTY[faculty as keyof typeof FACULTY] !== currentFacultyLabel) {
-      patch.course = facultyCourseValue(faculty);
-    }
-    const rawDob = profile.date_of_birth ? String(profile.date_of_birth).slice(0, 10) : '';
-    if (dob.trim()) {
-      const iso = dobToIso(dob.trim());
-      if (!iso || iso > new Date().toISOString().slice(0, 10)) problems.push('Enter a valid date of birth as DD/MM/YYYY.');
-      else {
-        const dobCheck = validateDateOfBirth(iso);
-        if (!dobCheck.ok) problems.push(dobCheck.error);
-        else if (iso !== rawDob) patch.dateOfBirth = iso;
-      }
-    }
-    const detailsChanged = Object.keys(patch).length > 1;
-    if (!detailsChanged && !bioChanged) {
-      Alert.alert(problems.length ? 'Check details' : 'No changes', problems.join(' ') || 'Your profile details are already up to date.');
-      return;
-    }
+    // Claim the save slot before any await: the username/phone
+    // checks below are network calls, and setting busy only after
+    // them let a double-tap start two parallel saves.
+    if (busy || saveInFlight.current) return;
+    saveInFlight.current = true;
     setBusy(true);
-    let saved = false; let bioSaved = false;
     try {
-      if (detailsChanged) { await updateDetails.mutateAsync(patch); saved = true; }
-      if (bioChanged && bioCheck.ok) { await updateBio.mutateAsync({ id: userId, bio: bioCheck.value }); bioSaved = true; }
-    } catch {
-      problems.push('Some details could not be saved. Please try again.');
-    } finally { setBusy(false); }
-    if ((saved || bioSaved) && !problems.length) Alert.alert('Saved', 'Your profile details were updated.');
-    else if (saved || bioSaved) Alert.alert('Partly saved', problems.join(' '));
-    else Alert.alert('Save failed', problems.join(' ') || 'Please try again.');
+      const isAdmin = String(profile.type).toUpperCase() === 'ADMIN';
+      const bioCheck = validateText(bio, { label: 'Bio', maxLength: 300, required: false });
+      const bioChanged = bio.trim() !== (profile.bio ?? '').trim();
+      const patch: { id: string; phoneNumber?: string; username?: string; course?: string; dateOfBirth?: string } = { id: userId };
+      const problems: string[] = [];
+
+      // An invalid bio is reported, never silently skipped under a
+      // "Saved" message.
+      if (bioChanged && !bioCheck.ok) problems.push(bioCheck.error);
+
+      const cleanUsername = username.trim().toLowerCase().replace(/\s/g, '');
+      const ownUsername = (profile.username ?? '').toLowerCase();
+      if (!isAdmin && cleanUsername !== ownUsername) {
+        if (cleanUsername.length < 3 || cleanUsername.length > INPUT_LIMITS.username || !/^[a-z0-9][a-z0-9._]*$/.test(cleanUsername)) {
+          problems.push('Username must be at least 3 characters with lowercase letters, numbers, dots or underscores.');
+        } else {
+          try {
+            if (await checkUsernameExists(cleanUsername)) {
+              problems.push('Username is already taken. Try another one.');
+            } else patch.username = cleanUsername;
+          } catch {
+            problems.push('We could not verify the username. Please check your connection and try again.');
+          }
+        }
+      } else if (!isAdmin && cleanUsername && cleanUsername !== (profile.username ?? '')) {
+        // Same username, only the case differs: normalize it instead
+        // of reporting the user's own username as taken.
+        patch.username = cleanUsername;
+      }
+      const existingPhone = normalizePhone(String(profile.phone_number ?? ''));
+      if (phone.trim() && normalizePhone(phone) !== existingPhone) {
+        const phoneCheck = validatePhone(phone);
+        if (!phoneCheck.ok) problems.push('Enter a valid 10-digit mobile number starting with 6-9.');
+        else {
+          try {
+            if (await checkPhoneExists(phoneCheck.value)) problems.push('This phone number is already registered.');
+            else patch.phoneNumber = phoneCheck.value;
+          } catch {
+            problems.push('We could not verify the phone number. Please check your connection and try again.');
+          }
+        }
+      }
+      const currentFacultyLabel = facultyLabel(profile.course);
+      if (faculty && FACULTY[faculty as keyof typeof FACULTY] !== currentFacultyLabel) {
+        patch.course = facultyCourseValue(faculty);
+      }
+      const rawDob = profile.date_of_birth ? String(profile.date_of_birth).slice(0, 10) : '';
+      if (dob.trim()) {
+        const iso = dobToIso(dob.trim());
+        if (!iso || iso > new Date().toISOString().slice(0, 10)) problems.push('Enter a valid date of birth as DD/MM/YYYY.');
+        else {
+          const dobCheck = validateDateOfBirth(iso);
+          if (!dobCheck.ok) problems.push(dobCheck.error);
+          else if (iso !== rawDob) patch.dateOfBirth = iso;
+        }
+      }
+      const detailsChanged = Object.keys(patch).length > 1;
+      const bioSavable = bioChanged && bioCheck.ok;
+      if (!detailsChanged && !bioSavable) {
+        Alert.alert(problems.length ? 'Check details' : 'No changes', problems.join(' ') || 'Your profile details are already up to date.');
+        return;
+      }
+      let saved = false; let bioSaved = false;
+      try {
+        if (detailsChanged) { await updateDetails.mutateAsync(patch); saved = true; }
+        if (bioChanged && bioCheck.ok) { await updateBio.mutateAsync({ id: userId, bio: bioCheck.value }); bioSaved = true; }
+      } catch {
+        problems.push('Some details could not be saved. Please try again.');
+      }
+      if ((saved || bioSaved) && !problems.length) Alert.alert('Saved', 'Your profile details were updated.');
+      else if (saved || bioSaved) Alert.alert('Partly saved', problems.join(' '));
+      else Alert.alert('Save failed', problems.join(' ') || 'Please try again.');
+    } finally {
+      saveInFlight.current = false;
+      setBusy(false);
+    }
   };
 
   const toggleNotifications = async (value: boolean) => {
@@ -212,7 +243,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
             name: 'Reminders',
             importance: Notifications.AndroidImportance.MAX,
             vibrationPattern: [0, 250, 250, 250],
-            lightColor: '#7452C2',
+            lightColor: '#5B4BC4',
           });
         }
         // Schedule the replacement before cancelling the old reminder, so
@@ -258,54 +289,54 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
 
   const dark = section === 'edit';
   const inStyle = dark
-    ? { ...inputStyle, backgroundColor: '#49556B', borderColor: '#49556B', color: '#FFFFFF', borderRadius: 26, paddingHorizontal: 22 }
+    ? { ...inputStyle, backgroundColor: '#FFFFFF', borderColor: '#E7E0F5', color: '#171233', borderRadius: 26, paddingHorizontal: 22 }
     : inputStyle;
-  const labStyle = dark ? { ...labelStyle, color: '#3D4452', fontSize: 13 } : labelStyle;
+  const labStyle = dark ? { ...labelStyle, color: '#4B4560', fontSize: 13 } : labelStyle;
   return (
     <View style={{ width: '100%', marginTop: 8 }}>
-      {section !== 'edit' && <Text style={{ fontSize: 17, fontWeight: 'bold', color: Colors.primary, marginBottom: 10 }}>Profile & Preferences</Text>}
+      {section !== 'edit' && <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#5B4BC4', marginBottom: 10 }}>Profile & Preferences</Text>}
       {section !== 'prefs' && (<>
       <Text style={labStyle}>Bio</Text>
       <TextInput value={bio} onChangeText={setBio} multiline maxLength={300}
-        placeholder="Write a short bio about yourself" placeholderTextColor={dark ? '#C9D6E8' : undefined}
+        placeholder="Write a short bio about yourself" placeholderTextColor={dark ? '#8A84A3' : undefined}
         accessibilityLabel="Bio" style={[inStyle, { minHeight: 96, paddingTop: 16, textAlignVertical: 'top', borderRadius: 24 }]} />
       <Text style={labStyle}>Phone number</Text>
       <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={15}
-        accessibilityLabel="Phone number" style={inStyle} placeholderTextColor={dark ? '#C9D6E8' : undefined} />
+        accessibilityLabel="Phone number" style={inStyle} placeholderTextColor={dark ? '#8A84A3' : undefined} />
       <Text style={labStyle}>Username</Text>
       <TextInput value={username} onChangeText={(t) => setUsername(t.toLowerCase().replace(/\s/g, ''))}
         editable={String(profile.type).toUpperCase() !== 'ADMIN'} autoCapitalize="none" maxLength={INPUT_LIMITS.username}
-        placeholder="Choose a username" placeholderTextColor={dark ? '#C9D6E8' : undefined} accessibilityLabel="Username" style={inStyle} />
+        placeholder="Choose a username" placeholderTextColor={dark ? '#8A84A3' : undefined} accessibilityLabel="Username" style={inStyle} />
       <Text style={labStyle}>Faculty / Course</Text>
       <TouchableOpacity onPress={() => setShowFaculty((v) => !v)} accessibilityRole="button" accessibilityLabel="Select faculty or course"
         style={[inStyle, { justifyContent: 'center' }]}>
-        <Text style={{ color: dark ? '#FFFFFF' : faculty ? Colors.text : Colors.textSecondary }}>
+        <Text style={{ color: faculty ? '#171233' : '#4B4560' }}>
           {faculty ? FACULTY[faculty as keyof typeof FACULTY] : 'Select your faculty'}
         </Text>
       </TouchableOpacity>
       {showFaculty && Object.entries(FACULTY).map(([key, label]) => (
         <TouchableOpacity key={key} onPress={() => { setFaculty(key); setShowFaculty(false); }}
           accessibilityRole="button" accessibilityLabel={label}
-          style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 16,
-            backgroundColor: faculty === key ? Colors.accentLight : Colors.white, borderWidth: 1, borderColor: Colors.border }}>
-          <Text style={{ color: Colors.text }}>{label}</Text>
+          style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 24,
+            backgroundColor: faculty === key ? '#EFE9FB' : '#FFFFFF', borderWidth: 1, borderColor: '#E7E0F5' }}>
+          <Text style={{ color: '#171233' }}>{label}</Text>
         </TouchableOpacity>
       ))}
       <Text style={labStyle}>Date of Birth</Text>
       <TextInput value={dob} onChangeText={setDob} keyboardType="numeric" maxLength={10}
-        placeholder="DD/MM/YYYY" placeholderTextColor={dark ? '#C9D6E8' : undefined} accessibilityLabel="Date of Birth" style={inStyle} />
+        placeholder="DD/MM/YYYY" placeholderTextColor={dark ? '#8A84A3' : undefined} accessibilityLabel="Date of Birth" style={inStyle} />
       <TouchableOpacity onPress={() => { void saveDetails(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Save profile details" style={buttonStyle}>
-        <Text style={{ color: Colors.white, fontWeight: 'bold' }}>{dark ? 'Save Changes' : 'Save details'}</Text>
+        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>{dark ? 'Save Changes' : 'Save details'}</Text>
       </TouchableOpacity>
 
       </>)}
       {section !== 'edit' && (<>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginBottom: 8 }}>
-        <Text style={{ color: Colors.text, fontWeight: '600', flex: 1 }}>Notifications</Text>
+        <Text style={{ color: '#171233', fontWeight: '600', flex: 1 }}>Notifications</Text>
         <Switch value={notificationsOn} onValueChange={(v) => { void toggleNotifications(v); }}
           disabled={busy} accessibilityLabel="Notifications"
-          trackColor={{ false: '#D9CDEE', true: Colors.primary }} thumbColor="#FFFFFF" />
+          trackColor={{ false: '#E7E4FB', true: '#5B4BC4' }} thumbColor="#FFFFFF" />
       </View>
       <Text style={labelStyle}>Daily mood reminder</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
@@ -313,42 +344,42 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
           <TouchableOpacity key={hour} onPress={() => { void chooseReminder(hour); }} disabled={busy}
             accessibilityRole="button" accessibilityLabel={`Reminder at ${hour}:00`}
             accessibilityState={{ selected: reminderHour === hour }}
-            style={{ borderWidth: 2, borderColor: Colors.primary, borderRadius: 16, minHeight: 48, minWidth: 64, alignItems: 'center', justifyContent: 'center', marginRight: 8, marginBottom: 8, backgroundColor: reminderHour === hour ? Colors.accentLight : Colors.white }}>
-            <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>{hour}:00</Text>
+            style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 999, minHeight: 48, minWidth: 64, alignItems: 'center', justifyContent: 'center', marginRight: 8, marginBottom: 8, backgroundColor: reminderHour === hour ? '#EFE9FB' : '#FFFFFF' }}>
+            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>{hour}:00</Text>
           </TouchableOpacity>
         ))}
       </View>
 
       <Text style={labelStyle}>Blocked users</Text>
       {blockedIds.size === 0 ? (
-        <Text style={{ color: Colors.textSecondary, marginBottom: 16 }}>You have not blocked anyone.</Text>
+        <Text style={{ color: '#4B4560', marginBottom: 16 }}>You have not blocked anyone.</Text>
       ) : [...blockedIds].map((id) => (
         <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginBottom: 6 }}>
-          <Text style={{ color: Colors.text, flex: 1 }} numberOfLines={1}>{blockedNames[id] ?? 'Blocked user'}</Text>
+          <Text style={{ color: '#171233', flex: 1 }} numberOfLines={1}>{blockedNames[id] ?? 'Blocked user'}</Text>
           <TouchableOpacity onPress={() => { void unblock(id); }} accessibilityRole="button"
             accessibilityLabel={`Unblock ${blockedNames[id] ?? 'user'}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
-            <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Unblock</Text>
+            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Unblock</Text>
           </TouchableOpacity>
         </View>
       ))}
 
       <TouchableOpacity onPress={() => router.push(sosRoute as never)}
         accessibilityRole="button" accessibilityLabel="SOS emergency"
-        style={{ backgroundColor: '#F6D5D5', borderRadius: 16, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
+        style={{ backgroundColor: '#FBDCE6', borderRadius: 28, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
         <Ionicons name="alert-circle" size={24} color="#B3261E" />
         <Text style={{ color: '#B3261E', fontWeight: 'bold' }}>SOS</Text>
       </TouchableOpacity>
 
       <TouchableOpacity onPress={() => router.push('/help' as never)}
         accessibilityRole="button" accessibilityLabel="Need Help"
-        style={{ backgroundColor: Colors.accentLight, borderRadius: 16, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
-        <Ionicons name="help-circle-outline" size={24} color={Colors.primary} />
-        <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Need Help</Text>
+        style={{ backgroundColor: '#EFE9FB', borderRadius: 28, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
+        <Ionicons name="help-circle-outline" size={24} color={'#5B4BC4'} />
+        <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Need Help</Text>
       </TouchableOpacity>
 
       <TouchableOpacity onPress={() => { void exportData(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Export my data" style={buttonStyle}>
-        <Text style={{ color: Colors.white, fontWeight: 'bold' }}>Export my data</Text>
+        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Export my data</Text>
       </TouchableOpacity>
       </>)}
     </View>

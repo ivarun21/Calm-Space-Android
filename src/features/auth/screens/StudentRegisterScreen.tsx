@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '@/constants/Colors';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -6,7 +7,6 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 import { LinearGradient } from 'expo-linear-gradient';
 import SplashLogo from '@/components/SplashLogo';
 import { BackButton } from '@/components/BackButton';
-import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { checkRegistrationNumberExists } from "@/api/Profile";
 import { validateEmail, validateName, validateRegistrationNumber } from '@/lib/validation';
@@ -16,6 +16,7 @@ import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
 import { unlockPrivateData } from '@/lib/privateData';
+import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -131,7 +132,19 @@ export default function StudentRegister() {
       Alert.alert("Consent required", "Please accept the Terms of Service and Privacy Policy to register.");
       return null;
     }
-    if (await checkRegistrationNumberExists(registrationValue)) {
+    let registrationTaken: boolean;
+    try {
+      registrationTaken = await checkRegistrationNumberExists(registrationValue);
+    } catch (err) {
+      Alert.alert(
+        "Could not verify",
+        isNetworkTimeoutError(err)
+          ? "Checking your registration number is taking too long. Please check your connection and tap Create Account again."
+          : "We could not verify your registration number. Please check your connection and try again.",
+      );
+      return null;
+    }
+    if (registrationTaken) {
       Alert.alert("Registration Number taken", "Registration number is already taken.");
       return null;
     }
@@ -145,6 +158,9 @@ export default function StudentRegister() {
     if (registrationRequestInFlight.current) return;
     registrationRequestInFlight.current = true;
     setLoading(true);
+    // Let the "Creating account..." state paint before any heavy or
+    // network work, so the button never looks frozen on old phones.
+    await yieldToUi();
     try {
       const remainingMs = rateLimitedUntil - Date.now();
       if (remainingMs > 0) {
@@ -163,17 +179,21 @@ export default function StudentRegister() {
       logger.info('Attempting registration for email:', { email: validated.email });
 
       // Step 1: Sign up the user with all profile data in metadata
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: validated.email,
-        password,
-        options: {
-          data: {
-            name: validated.name,
-            registration_number: validated.registrationNumber,
-            type: "STUDENT",
+      const { data: authData, error: authError } = await withNetworkTimeout(
+        supabase.auth.signUp({
+          email: validated.email,
+          password,
+          options: {
+            data: {
+              name: validated.name,
+              registration_number: validated.registrationNumber,
+              type: "STUDENT",
+            },
           },
-        }
-      });
+        }),
+        AUTH_TIMEOUTS.authMs,
+        'Account creation',
+      );
 
       if (authError) {
         logger.error('Registration auth failure', authError);
@@ -245,11 +265,15 @@ export default function StudentRegister() {
       let profileSaved = false;
       for (let attempt = 0; attempt < 2 && !profileSaved; attempt++) {
         try {
-          const { error: profileError } = await supabase.from('profiles').upsert(
-            profilePayload,
-            // Update on conflict: repairs a minimal profile row the
-            // signup trigger may have saved when a field clashed.
-            { onConflict: 'id' },
+          const { error: profileError } = await withNetworkTimeout(
+            supabase.from('profiles').upsert(
+              profilePayload,
+              // Update on conflict: repairs a minimal profile row the
+              // signup trigger may have saved when a field clashed.
+              { onConflict: 'id' },
+            ),
+            AUTH_TIMEOUTS.profileMs,
+            'Profile creation',
           );
           if (!profileError) {
             profileSaved = true;
@@ -266,7 +290,20 @@ export default function StudentRegister() {
 
       // Naye account ki private key password se banti hai aur public
       // key publish hoti hai, taaki pehla message bhi encrypted jaye.
-      await unlockPrivateData(authData.user.id, validated.email, password);
+      // Derivation is chunked (UI stays alive) and the whole step is
+      // time-bounded and non-blocking: the account already exists, so
+      // a slow/failed key publish must not hang or fail registration;
+      // the next login retries the publish.
+      try {
+        await yieldToUi();
+        await withNetworkTimeout(
+          unlockPrivateData(authData.user.id, validated.email, password),
+          AUTH_TIMEOUTS.unlockMs,
+          'Private key setup',
+        );
+      } catch {
+        logger.warn('Private key setup deferred to next login');
+      }
 
       if (!profileSaved) {
         Alert.alert(
@@ -290,7 +327,22 @@ export default function StudentRegister() {
 
     } catch (err: any) {
       logger.error('Registration logic exception', err);
-      Alert.alert("Error", "An unexpected error occurred. Please check your connection.");
+      if (isNetworkTimeoutError(err)) {
+        // A timed-out sign-up may still have created the account
+        // server-side. Send the user to login first (login rebuilds a
+        // missing profile from signup metadata); registering again is
+        // only needed if login says the account does not exist.
+        Alert.alert(
+          "This is taking too long",
+          "Account creation did not finish in time. Your account may already be created, so please try signing in with the same email and password first. If sign-in says the account does not exist, check your connection and register again.",
+          [
+            { text: "Go to Login", onPress: () => router.replace('/') },
+            { text: "Try Again", style: "cancel" },
+          ],
+        );
+      } else {
+        Alert.alert("Error", "An unexpected error occurred. Please check your connection and try again.");
+      }
     } finally {
       registrationRequestInFlight.current = false;
       setLoading(false);
@@ -300,7 +352,7 @@ export default function StudentRegister() {
 
 
   return (
-    <LinearGradient colors={['#FCFAFF', '#F6EAFE', '#F4ECFB']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
       <KeyboardAvoidingView style={[styles.flex1, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={[styles.scrollContainer, { paddingBottom: scrollPaddingAboveKeyboard(30, keyboardInset) }]}>
@@ -310,24 +362,24 @@ export default function StudentRegister() {
             <Text style={styles.noticeText}>Please fill the form carefully. Multiple registration attempts may trigger a security cooldown.</Text>
 
             <Text style={styles.label}>Full Name</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={name} onChangeText={handleNameChange} placeholder="e.g. Alex Smith" placeholderTextColor="#9AA0A6" autoCapitalize="words" maxLength={INPUT_LIMITS.name} accessibilityLabel="Full Name" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={name} onChangeText={handleNameChange} placeholder="e.g. Alex Smith" placeholderTextColor="#8A84A3" autoCapitalize="words" maxLength={INPUT_LIMITS.name} accessibilityLabel="Full Name" />
 
             <Text style={styles.label}>Email-Id</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={email} onChangeText={handleEmailChange} placeholder="e.g.@example.com" placeholderTextColor="#9AA0A6" keyboardType="email-address" autoCapitalize="none" maxLength={INPUT_LIMITS.email} accessibilityLabel="Email-Id" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={email} onChangeText={handleEmailChange} placeholder="e.g.@example.com" placeholderTextColor="#8A84A3" keyboardType="email-address" autoCapitalize="none" maxLength={INPUT_LIMITS.email} accessibilityLabel="Email-Id" />
 
             <Text style={styles.label}>Registration No.</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={registrationNumber} onChangeText={handleRegistrationChange} placeholder="@registration no." placeholderTextColor="#9AA0A6" keyboardType="numeric" maxLength={INPUT_LIMITS.registrationNumber} accessibilityLabel="Registration number" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={registrationNumber} onChangeText={handleRegistrationChange} placeholder="@registration no." placeholderTextColor="#8A84A3" keyboardType="numeric" maxLength={INPUT_LIMITS.registrationNumber} accessibilityLabel="Registration number" />
 
             <Text style={styles.label}>Password</Text>
             <View style={styles.passwordWrapper}>
-              <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} value={password} onChangeText={setPassword} placeholder="••••••••" placeholderTextColor="#9AA0A6" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
+              <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} value={password} onChangeText={setPassword} placeholder="••••••••" placeholderTextColor="#8A84A3" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
               <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.passwordToggle} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
-                <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A8F98" />
+                <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A84A3" />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.label}>Confirm Password</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#9AA0A6" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#8A84A3" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
 
             <View style={styles.consentRow}>
               <TouchableOpacity onPress={() => setConsentAccepted((v) => !v)} accessibilityRole="checkbox" accessibilityLabel="Accept Terms and Privacy Policy" accessibilityState={{ checked: consentAccepted }} style={[styles.checkbox, consentAccepted && styles.checkboxChecked]}>
@@ -366,31 +418,31 @@ const styles = StyleSheet.create({
   scrollContainer: { paddingHorizontal: 34, paddingTop: HEADER_TOP_PADDING, paddingBottom: 28, maxWidth: 520, width: '100%', alignSelf: 'center' },
   backButton: { alignSelf: 'flex-start', marginBottom: 8 },
   logoWrap: { alignItems: 'center', marginBottom: 24 },
-  noticeText: { textAlign: 'center', fontSize: 13, color: '#5B4A7A', lineHeight: 18, marginTop: -24, marginBottom: 28, paddingHorizontal: 8 },
-  title: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#111111', marginBottom: 40, letterSpacing: 0.2 },
-  label: { fontSize: 15, color: '#111111', marginBottom: 8, fontWeight: '500' },
-  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
-  selectButton: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, marginBottom: 22, borderWidth: 1, borderColor: '#F0E6F7', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  noticeText: { textAlign: 'center', fontSize: 13, color: '#4B4560', lineHeight: 18, marginTop: -24, marginBottom: 28, paddingHorizontal: 8 },
+  title: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#171233', marginBottom: 40, letterSpacing: 0.2 },
+  label: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
+  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
+  selectButton: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, marginBottom: 22, borderWidth: 1, borderColor: '#E7E0F5', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   inputText: { fontSize: 16, flex: 1 },
-  dobInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 14, paddingVertical: 17, fontSize: 16, textAlign: 'center', color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  dobInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 14, paddingVertical: 17, fontSize: 16, textAlign: 'center', color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
   passwordWrapper: { position: 'relative', marginBottom: 22 },
-  passwordInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, paddingRight: 52, fontSize: 16, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  passwordInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, paddingRight: 52, fontSize: 16, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
   passwordToggle: { position: 'absolute', right: 18, top: 15, padding: 4 },
   consentRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 22 },
-  checkbox: { width: 24, height: 24, borderWidth: 1.5, borderColor: '#D8CBE8', borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: '#FFFFFF' },
-  checkboxChecked: { backgroundColor: '#7452C2', borderColor: '#7452C2' },
-  consentText: { flex: 1, color: '#6B7280', fontSize: 14, lineHeight: 20 },
-  consentLink: { color: '#111111', textDecorationLine: 'underline' },
-  registerButton: { backgroundColor: '#49556B', paddingVertical: 18, borderRadius: 32, width: '100%', alignItems: 'center', justifyContent: 'center', minHeight: 58 },
+  checkbox: { width: 24, height: 24, borderWidth: 1.5, borderColor: '#C9BEEA', borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: '#FFFFFF' },
+  checkboxChecked: { backgroundColor: '#5B4BC4', borderColor: '#5B4BC4' },
+  consentText: { flex: 1, color: '#4B4560', fontSize: 14, lineHeight: 20 },
+  consentLink: { color: '#171233', textDecorationLine: 'underline' },
+  registerButton: { backgroundColor: '#5B4BC4', paddingVertical: 18, borderRadius: 32, width: '100%', alignItems: 'center', justifyContent: 'center', minHeight: 58 },
   registerButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   registerButtonDisabled: { opacity: 0.6 },
   loginRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 28 },
-  loginText: { color: '#111111', fontSize: 15 },
-  loginLink: { color: '#2563EB', fontSize: 15, fontWeight: '700' },
+  loginText: { color: '#171233', fontSize: 15 },
+  loginLink: { color: '#2E6BD8', fontSize: 15, fontWeight: '700' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' },
   modalContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '70%' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#E6DEF2' },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.primary },
-  courseItem: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#FBF8FE', backgroundColor: '#FFFFFF' },
-  courseText: { fontSize: 16, color: '#35215E' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#E7E0F5' },
+  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#5B4BC4' },
+  courseItem: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#F8F1FC', backgroundColor: '#FFFFFF' },
+  courseText: { fontSize: 16, color: '#171233' },
 });

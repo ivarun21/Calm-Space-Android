@@ -24,9 +24,14 @@ export const useLibraryResources = (userId?: string | null) => {
     getNextPageParam: (lastPage: LearningResource[], allPages: LearningResource[][]) => nextPageParam(lastPage.length, allPages.length),
     queryFn: async ({ pageParam }: { pageParam: number }) => {
       const [from, to] = pageRange(pageParam);
+      // Stable ORDER BY before paging: without it, range pages can
+      // overlap or skip rows between requests.
       const { data: libraryData, error } = await supabase
         .from("library")
         .select("*")
+        .order("category", { ascending: true })
+        .order("resource_title", { ascending: true })
+        .order("file_url", { ascending: true })
         .range(from, to);
 
       if (error) {
@@ -34,7 +39,8 @@ export const useLibraryResources = (userId?: string | null) => {
           logger.info("Library table not found (Expected if schema is restricted)");
           return [];
         }
-        throw new Error(`Failed to load library resources: ${error.message}`);
+        logger.warn("Library resources could not be loaded", { code: error.code });
+        throw new Error("Failed to load library resources");
       }
 
       // Stable ids + deterministic order (see lib/learningResources).
@@ -51,6 +57,10 @@ export const useLibraryResources = (userId?: string | null) => {
 export const downloadResource = async (
   resource: LearningResource
 ) => {
+  if (!resource.file_url?.trim()) {
+    Alert.alert("Download unavailable", "This resource has no file attached.");
+    return;
+  }
   try {
     Alert.alert(
       "Open Resource",
@@ -72,10 +82,8 @@ export const downloadResource = async (
               }
 
               const supported = isSafeExternalUrl(fileUrl) && await Linking.canOpenURL(fileUrl);
-              if (supported) {
-                await openExternalUrl(fileUrl);
-              } else {
-                Alert.alert("Error", "Unable to open this file type.");
+              if (!supported || !(await openExternalUrl(fileUrl))) {
+                Alert.alert("Download failed", "Unable to open this file. Please try again.");
               }
             } catch (err) {
               logger.error("Failed to open resource URL", err);
@@ -97,6 +105,10 @@ export const previewResource = async (
   resource: LearningResource,
   { setSelectedResource, setShowPreviewModal }: PreviewHandlers
 ) => {
+  if (!resource.file_url?.trim()) {
+    Alert.alert("Preview unavailable", "This resource has no file attached.");
+    return;
+  }
   try {
     let fileUrl = resource.file_url;
 
@@ -108,18 +120,15 @@ export const previewResource = async (
       fileUrl = data.publicUrl;
     }
 
-    if (resource.file_type === "application/pdf") {
-      await openExternalUrl(fileUrl);
-    }
-    else if (resource.file_type.startsWith("image/")) {
+    if (resource.file_type.startsWith("image/")) {
       setSelectedResource({ ...resource, file_url: fileUrl });
       setShowPreviewModal(true);
     }
-    else if (resource.file_type.startsWith("video/")) {
-      await openExternalUrl(fileUrl);
-    }
-    else {
-      await openExternalUrl(fileUrl);
+    else if (!(await openExternalUrl(fileUrl))) {
+      Alert.alert(
+        "Preview failed",
+        "Unable to preview this file. You can try downloading it instead."
+      );
     }
   } catch (error) {
     logger.error("Resource preview failed", error);

@@ -22,21 +22,25 @@ export const usePermissions = () => {
 
   const checkPermissionStatus = useCallback(async (type: PermissionType) => {
     let status: NotificationPermissionStatus = 'undetermined';
+    let canAskAgain = true;
     const Notifications = getNotificationsModule();
 
     try {
       if (type === 'location') {
         const result = await Location.getForegroundPermissionsAsync();
         status = result.status as NotificationPermissionStatus;
+        canAskAgain = result.canAskAgain;
       } else if (type === 'notifications') {
         if (!Notifications) {
-          return { status: 'undetermined' as NotificationPermissionStatus };
+          return { status: 'undetermined' as NotificationPermissionStatus, canAskAgain: true };
         }
 
         const result = await Notifications.getPermissionsAsync() as {
           status: NotificationPermissionStatus;
+          canAskAgain?: boolean;
         };
         status = result.status;
+        canAskAgain = result.canAskAgain ?? true;
       } else if (type === 'camera') {
         status = 'undetermined';
       }
@@ -44,7 +48,7 @@ export const usePermissions = () => {
       logger.error(`Error checking ${type} permission:`, error);
     }
 
-    return { status };
+    return { status, canAskAgain };
   }, []);
 
   const requestPermission = useCallback(async (type: PermissionType): Promise<boolean> => {

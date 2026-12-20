@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { decryptBookingRows } from '@/lib/privateData';
 import { useProfile } from '@/api/Profile';
@@ -44,6 +45,16 @@ export default function PeerClientsPage() {
   const router = useRouter();
   const {session } = useAuth();
   const {data: profile} = useProfile(session?.user.id);
+  const isPeer = profile?.type === 'PEER';
+
+  // Peer-only route: non-peers who open it directly go home, and no
+  // client data is loaded for them. profile is undefined while
+  // loading, so only redirect on a real (loaded) profile answer.
+  useEffect(() => {
+    if (session?.user.id && profile !== undefined && !isPeer) {
+      router.replace('/student/student-home' as never);
+    }
+  }, [session?.user.id, profile, isPeer, router]);
 
   const [clients, setClients] = useState<ClientSession[]>([]);
   const [filteredClients, setFilteredClients] = useState<ClientSession[]>([]);
@@ -53,6 +64,19 @@ export default function PeerClientsPage() {
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'complete'>('all');
   const [selectedClient, setSelectedClient] = useState<ClientDetails | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
+  const actionInFlight = useRef<Set<string>>(new Set());
+  // Synchronous lock so a double-tap cannot approve/reject/complete twice.
+  const beginAction = (id: string) => {
+    if (actionInFlight.current.has(id)) return false;
+    actionInFlight.current.add(id);
+    setActionInFlightId(id);
+    return true;
+  };
+  const endAction = (id: string) => {
+    actionInFlight.current.delete(id);
+    setActionInFlightId(current => (current === id ? null : current));
+  };
 
   const autoRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Latest peer registration, so a slow load for a previous account
@@ -60,27 +84,29 @@ export default function PeerClientsPage() {
   const profileRegRef = useRef(profile?.registration_number);
   profileRegRef.current = profile?.registration_number;
   const hasLoadedRef = useRef(false);
+  // Only the latest load may publish its list.
+  const loadSeqRef = useRef(0);
 
   useEffect(() => {
-    if (profile) {
+    if (isPeer && profile) {
       loadClients();
     }
-  }, [profile]);
+  }, [profile, isPeer]);
 
   // Auto-refresh on screen focus
   useFocusEffect(
     useCallback(() => {
-      if (profile) {
+      if (isPeer && profile) {
         loadClients();
       }
-    }, [profile])
+    }, [profile, isPeer])
   );
 
   // Setup auto-refresh interval (every 45 seconds) + Real-time subscription
   useEffect(() => {
     // A profile row can carry a null registration number; subscribing
     // with eq.null would open a dead channel and poll for nothing.
-    if (!profile?.registration_number) return;
+    if (!isPeer || !profile?.registration_number) return;
 
     // Set up real-time subscription for instant updates
     const channel = supabase
@@ -112,7 +138,7 @@ export default function PeerClientsPage() {
         clearInterval(autoRefreshIntervalRef.current);
       }
     };
-  }, [profile]);
+  }, [profile, isPeer]);
 
   useEffect(() => {
     filterClients();
@@ -123,7 +149,8 @@ export default function PeerClientsPage() {
   // must not flash a spinner or pop an alert every 45 seconds.
   const loadClients = async (silent = hasLoadedRef.current) => {
     const reg = profile?.registration_number;
-    if (!reg) return;
+    if (!reg || !isPeer) return;
+    const requestSeq = ++loadSeqRef.current;
     if (!silent) setLoading(true);
     try {
       // Load sessions where peer listener is the expert. Client email
@@ -135,7 +162,7 @@ export default function PeerClientsPage() {
         .order('created_at', { ascending: false })
         .limit(100);
 
-      if (profileRegRef.current !== reg) return;
+      if (profileRegRef.current !== reg || loadSeqRef.current !== requestSeq) return;
       if (error) {
         logger.error('Error loading clients:', error);
         if (!silent) {
@@ -157,12 +184,13 @@ export default function PeerClientsPage() {
           studentCourse: session.student_course || '',
           created_at: session.created_at || ''
         }));
+        if (loadSeqRef.current !== requestSeq) return;
         setClients(transformedClients);
         hasLoadedRef.current = true;
       }
     } catch (error) {
       logger.error('Error loading clients:', error);
-      if (!silent && profileRegRef.current === reg) {
+      if (!silent && profileRegRef.current === reg && loadSeqRef.current === requestSeq) {
         if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
           Alert.alert('Network Error', 'Unable to load clients. Please check your internet connection.');
         } else {
@@ -171,7 +199,7 @@ export default function PeerClientsPage() {
         setClients([]);
       }
     } finally {
-      if (profileRegRef.current === reg) {
+      if (profileRegRef.current === reg && loadSeqRef.current === requestSeq) {
         setLoading(false);
         setRefreshing(false);
       }
@@ -282,6 +310,7 @@ export default function PeerClientsPage() {
         {
           text: 'Approve',
           onPress: async () => {
+            if (!beginAction(clientId)) return;
             try {
               const { data: sessionData, error: fetchError } = await supabase
                 .from('book_request')
@@ -389,6 +418,8 @@ export default function PeerClientsPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
+            } finally {
+              endAction(clientId);
             }
           }
         }
@@ -406,6 +437,7 @@ export default function PeerClientsPage() {
           text: 'Reject',
           style: 'destructive',
           onPress: async () => {
+            if (!beginAction(clientId)) return;
             try {
               const { data: sessionData, error: fetchError } = await supabase
                 .from('book_request')
@@ -461,6 +493,8 @@ export default function PeerClientsPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
+            } finally {
+              endAction(clientId);
             }
           }
         }
@@ -477,6 +511,7 @@ export default function PeerClientsPage() {
         {
           text: 'Complete',
           onPress: async () => {
+            if (!beginAction(clientId)) return;
             try {
               const { data: sessionData, error: fetchError } = await supabase
                 .from('book_request')
@@ -494,6 +529,19 @@ export default function PeerClientsPage() {
                 Alert.alert('Not Approved', 'Only an approved session can be marked as completed.');
                 await loadClients();
                 return;
+              }
+              // A future session cannot be completed before it happens.
+              const startTime = normalizeSessionTimeToDb(sessionData.session_time);
+              const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sessionData.session_date ?? '');
+              if (startTime && dateMatch) {
+                const [hour, minute] = startTime.split(':').map(Number);
+                const startsAt = new Date(
+                  Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]),
+                  hour ?? 0, minute ?? 0);
+                if (startsAt.getTime() > Date.now()) {
+                  Alert.alert('Session not started', 'This session can be marked as completed after it starts.');
+                  return;
+                }
               }
 
               const { data: completed, error } = await supabase
@@ -522,6 +570,8 @@ export default function PeerClientsPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
+            } finally {
+              endAction(clientId);
             }
           }
         }
@@ -556,20 +606,29 @@ export default function PeerClientsPage() {
     switch (status) {
       case 'pending': return '#C98E36';
       case 'approved': return '#7FB894';
-      case 'rejected': return '#8A72D6';
-      case 'complete': return '#A589E8';
-      default: return Colors.textSecondary;
+      case 'rejected': return '#7A68C8';
+      case 'complete': return '#8B7AC8';
+      default: return '#4B4560';
     }
   };
 
+  if (!isPeer) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Clients</Text>
-          {profile?.registration_number && (
+          {!!profile?.registration_number && (
             <Text style={styles.headerSubtitle}>
               Reg No: {profile.registration_number}
             </Text>
@@ -580,13 +639,13 @@ export default function PeerClientsPage() {
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>
-        <Ionicons name="search" size={20} color={Colors.textSecondary} />
+        <Ionicons name="search" size={20} color={'#4B4560'} />
         <TextInput
           style={styles.searchInput}
           placeholder="Search by name or registration..."
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholderTextColor={Colors.textSecondary}
+          placeholderTextColor={'#4B4560'}
           maxLength={INPUT_LIMITS.search}
           returnKeyType="search"
           autoCapitalize="none"
@@ -594,7 +653,7 @@ export default function PeerClientsPage() {
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={20} color={Colors.textSecondary} />
+            <Ionicons name="close-circle" size={20} color={'#4B4560'} />
           </TouchableOpacity>
         )}
       </View>
@@ -632,12 +691,12 @@ export default function PeerClientsPage() {
       {/* Content */}
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="large" color={'#5B4BC4'} />
           <Text style={styles.loadingText}>Loading clients...</Text>
         </View>
       ) : filteredClients.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="people-outline" size={80} color={Colors.textSecondary} />
+          <Ionicons name="people-outline" size={80} color={'#4B4560'} />
           <Text style={styles.emptyText}>
             {searchQuery ? 'No matching clients found' : 'No client sessions yet'}
           </Text>
@@ -652,7 +711,7 @@ export default function PeerClientsPage() {
           style={styles.scrollView}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} progressBackgroundColor="#FFFFFF" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
           }
         >
           {filteredClients.map((client) => (
@@ -688,33 +747,33 @@ export default function PeerClientsPage() {
               {/* Session Details */}
               <View style={styles.sessionDetails}>
                 <View style={styles.detailRow}>
-                  <Ionicons name="calendar" size={16} color={Colors.primary} />
+                  <Ionicons name="calendar" size={16} color={'#5B4BC4'} />
                   <Text style={styles.detailText}>{formatDate(client.session_date)}</Text>
                 </View>
                 <View style={styles.detailRow}>
-                  <Ionicons name="time" size={16} color={Colors.primary} />
+                  <Ionicons name="time" size={16} color={'#5B4BC4'} />
                   <Text style={styles.detailText}>{formatTime(client.session_time)}</Text>
                 </View>
                 {!!client.studentCourse && (
                   <View style={styles.detailRow}>
-                    <Ionicons name="school-outline" size={16} color={Colors.primary} />
+                    <Ionicons name="school-outline" size={16} color={'#5B4BC4'} />
                     <Text style={styles.detailText} numberOfLines={2}>{facultyLabel(client.studentCourse) || client.studentCourse}</Text>
                   </View>
                 )}
                 <View style={styles.detailRow}>
-                  <Ionicons name="repeat-outline" size={16} color={Colors.primary} />
+                  <Ionicons name="repeat-outline" size={16} color={'#5B4BC4'} />
                   <Text style={styles.detailText}>
                     {sessionsForStudent(clients.map(c => ({ student_id: c.studentId, student_registration_number: c.studentReg })), { student_id: client.studentId, student_registration_number: client.studentReg }) > 1
                       ? 'Returning student'
                       : 'First session with you'}
                   </Text>
                 </View>
-                {client.booking_mode && (
+                {!!client.booking_mode && (
                   <View style={styles.detailRow}>
                     <Ionicons
                       name={client.booking_mode === 'online' ? 'videocam' : 'person'}
                       size={16}
-                      color={Colors.primary}
+                      color={'#5B4BC4'}
                     />
                     <Text style={styles.detailText}>
                       {client.booking_mode === 'online' ? 'Online Session' : 'In-Person Session'}
@@ -724,7 +783,7 @@ export default function PeerClientsPage() {
               </View>
 
               {/* Notes */}
-              {client.notes && (
+              {!!client.notes && (
                 <View style={styles.notesContainer}>
                   <Text style={styles.notesLabel}>Notes:</Text>
                   <Text style={styles.notesText} numberOfLines={4}>{client.notes}</Text>
@@ -762,7 +821,7 @@ export default function PeerClientsPage() {
                   });
                 }}
               >
-                <Ionicons name="chatbubble-ellipses" size={18} color={Colors.primary} />
+                <Ionicons name="chatbubble-ellipses" size={18} color={'#5B4BC4'} />
                 <Text style={styles.chatButtonText}>Chat with Client</Text>
               </TouchableOpacity>
 
@@ -770,15 +829,19 @@ export default function PeerClientsPage() {
               {client.status === 'pending' && (
                 <View style={styles.actionButtons}>
                   <TouchableOpacity
-                    style={[styles.actionButton, styles.approveButton]}
+                    style={[styles.actionButton, styles.approveButton, actionInFlightId === client.id && { opacity: 0.5 }]}
                     onPress={() => handleApprove(client.id)}
+                    disabled={actionInFlightId === client.id}
+                    accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                   >
                     <Ionicons name="checkmark-circle" size={20} color="white" />
                     <Text style={styles.actionButtonText}>Approve</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.actionButton, styles.rejectButton]}
+                    style={[styles.actionButton, styles.rejectButton, actionInFlightId === client.id && { opacity: 0.5 }]}
                     onPress={() => handleReject(client.id)}
+                    disabled={actionInFlightId === client.id}
+                    accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                   >
                     <Ionicons name="close-circle" size={20} color="white" />
                     <Text style={styles.actionButtonText}>Reject</Text>
@@ -788,8 +851,10 @@ export default function PeerClientsPage() {
 
               {client.status === 'approved' && (
                 <TouchableOpacity
-                  style={[styles.actionButton, styles.completeButton]}
+                  style={[styles.actionButton, styles.completeButton, actionInFlightId === client.id && { opacity: 0.5 }]}
                   onPress={() => handleComplete(client.id)}
+                  disabled={actionInFlightId === client.id}
+                  accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                 >
                   <Ionicons name="checkmark-done" size={20} color="white" />
                   <Text style={styles.actionButtonText}>Mark as Completed</Text>
@@ -819,7 +884,7 @@ export default function PeerClientsPage() {
                 accessibilityRole="button"
                 accessibilityLabel="Close client details"
               >
-                <Ionicons name="close" size={28} color={Colors.text} />
+                <Ionicons name="close" size={28} color={'#171233'} />
               </TouchableOpacity>
             </View>
 
@@ -845,7 +910,7 @@ export default function PeerClientsPage() {
                   <Text style={styles.modalSectionTitle}>Personal Information</Text>
                   
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="person" size={20} color={Colors.primary} />
+                    <Ionicons name="person" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
                       <Text style={styles.modalDetailLabel}>Name</Text>
                       <Text style={styles.modalDetailValue}>{selectedClient.studentName}</Text>
@@ -853,16 +918,16 @@ export default function PeerClientsPage() {
                   </View>
 
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="card" size={20} color={Colors.primary} />
+                    <Ionicons name="card" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
                       <Text style={styles.modalDetailLabel}>Registration Number</Text>
                       <Text style={styles.modalDetailValue}>{selectedClient.studentReg}</Text>
                     </View>
                   </View>
 
-                  {selectedClient.studentType && (
+                  {!!selectedClient.studentType && (
                     <View style={styles.modalDetailRow}>
-                      <Ionicons name="briefcase" size={20} color={Colors.primary} />
+                      <Ionicons name="briefcase" size={20} color={'#5B4BC4'} />
                       <View style={styles.modalDetailContent}>
                         <Text style={styles.modalDetailLabel}>User Type</Text>
                         <Text style={styles.modalDetailValue}>{selectedClient.studentType}</Text>
@@ -876,7 +941,7 @@ export default function PeerClientsPage() {
                   <Text style={styles.modalSectionTitle}>Session Information</Text>
                   
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="calendar" size={20} color={Colors.primary} />
+                    <Ionicons name="calendar" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
                       <Text style={styles.modalDetailLabel}>Date</Text>
                       <Text style={styles.modalDetailValue}>{formatDate(selectedClient.session_date)}</Text>
@@ -884,19 +949,19 @@ export default function PeerClientsPage() {
                   </View>
 
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="time" size={20} color={Colors.primary} />
+                    <Ionicons name="time" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
                       <Text style={styles.modalDetailLabel}>Time</Text>
                       <Text style={styles.modalDetailValue}>{formatTime(selectedClient.session_time)}</Text>
                     </View>
                   </View>
 
-                  {selectedClient.booking_mode && (
+                  {!!selectedClient.booking_mode && (
                     <View style={styles.modalDetailRow}>
                       <Ionicons
                         name={selectedClient.booking_mode === 'online' ? 'videocam' : 'person'}
                         size={20}
-                        color={Colors.primary}
+                        color={'#5B4BC4'}
                       />
                       <View style={styles.modalDetailContent}>
                         <Text style={styles.modalDetailLabel}>Mode</Text>
@@ -908,7 +973,7 @@ export default function PeerClientsPage() {
                   )}
 
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="information-circle" size={20} color={Colors.primary} />
+                    <Ionicons name="information-circle" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
                       <Text style={styles.modalDetailLabel}>Status</Text>
                       <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedClient.status) + '20' }]}>
@@ -920,7 +985,7 @@ export default function PeerClientsPage() {
                   </View>
 
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="time-outline" size={20} color={Colors.primary} />
+                    <Ionicons name="time-outline" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
                       <Text style={styles.modalDetailLabel}>Requested On</Text>
                       <Text style={styles.modalDetailValue}>
@@ -934,7 +999,7 @@ export default function PeerClientsPage() {
                 </View>
 
                 {/* Notes Section */}
-                {selectedClient.notes && (
+                {!!selectedClient.notes && (
                   <View style={styles.modalSection}>
                     <Text style={styles.modalSectionTitle}>Notes</Text>
                     <View style={styles.modalNotesBox}>
@@ -948,7 +1013,9 @@ export default function PeerClientsPage() {
                   {selectedClient.status === 'pending' && (
                     <View style={styles.actionButtons}>
                       <TouchableOpacity
-                        style={[styles.actionButton, styles.approveButton]}
+                        style={[styles.actionButton, styles.approveButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                        disabled={actionInFlightId === selectedClient.id}
+                        accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
                         onPress={() => {
                           setShowDetailsModal(false);
                           handleApprove(selectedClient.id);
@@ -958,7 +1025,9 @@ export default function PeerClientsPage() {
                         <Text style={styles.actionButtonText}>Approve</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.actionButton, styles.rejectButton]}
+                        style={[styles.actionButton, styles.rejectButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                        disabled={actionInFlightId === selectedClient.id}
+                        accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
                         onPress={() => {
                           setShowDetailsModal(false);
                           handleReject(selectedClient.id);
@@ -972,7 +1041,9 @@ export default function PeerClientsPage() {
 
                   {selectedClient.status === 'approved' && (
                     <TouchableOpacity
-                      style={[styles.actionButton, styles.completeButton]}
+                      style={[styles.actionButton, styles.completeButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                      disabled={actionInFlightId === selectedClient.id}
+                      accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
                       onPress={() => {
                         setShowDetailsModal(false);
                         handleComplete(selectedClient.id);
@@ -995,7 +1066,7 @@ export default function PeerClientsPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#FDF7FF',
   },
   header: {
     flexDirection: 'row',
@@ -1004,14 +1075,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 15,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    backgroundColor: 'transparent',
+    borderBottomWidth: 0,
+    borderBottomColor: '#D9CFF5',
   },
   backButton: {
     padding: 8,
-    minWidth: 44,
-    minHeight: 44,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1023,12 +1096,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     textAlign: 'center',
   },
   headerSubtitle: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     marginTop: 2,
     textAlign: 'center',
   },
@@ -1038,7 +1111,7 @@ const styles = StyleSheet.create({
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     marginHorizontal: 20,
     marginTop: 15,
     marginBottom: 10,
@@ -1046,13 +1119,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 25,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#D9CFF5',
   },
   searchInput: {
     flex: 1,
     marginLeft: 10,
     fontSize: 16,
-    color: Colors.text,
+    color: '#171233',
   },
   filterContainer: {
     marginBottom: 15,
@@ -1067,23 +1140,23 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     minHeight: 44,
     justifyContent: 'center',
-    borderRadius: 20,
-    backgroundColor: Colors.white,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#D9CFF5',
     marginRight: 10,
   },
   filterTabActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
+    borderColor: '#5B4BC4',
   },
   filterText: {
     fontSize: 14,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: '#4B4560',
   },
   filterTextActive: {
-    color: Colors.white,
+    color: '#FFFFFF',
   },
   loadingContainer: {
     flex: 1,
@@ -1093,7 +1166,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 16,
-    color: Colors.textSecondary,
+    color: '#4B4560',
   },
   emptyContainer: {
     flex: 1,
@@ -1104,14 +1177,14 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     marginTop: 20,
     marginBottom: 10,
     textAlign: 'center',
   },
   emptySubText: {
     fontSize: 14,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     textAlign: 'center',
   },
   scrollView: {
@@ -1119,17 +1192,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   clientCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 15,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     padding: 15,
     marginBottom: 15,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#D9CFF5',
   },
   clientHeader: {
     flexDirection: 'row',
@@ -1143,26 +1216,26 @@ const styles = StyleSheet.create({
   clientName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 4,
   },
   clientReg: {
     fontSize: 14,
-    color: Colors.textSecondary,
+    color: '#4B4560',
   },
   statusBadge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 12,
+    borderRadius: 20,
   },
   statusText: {
     fontSize: 12,
     fontWeight: 'bold',
   },
   sessionDetails: {
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 20,
     marginBottom: 10,
     gap: 8,
   },
@@ -1172,13 +1245,13 @@ const styles = StyleSheet.create({
   },
   detailText: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#171233',
     marginLeft: 8,
   },
   notesContainer: {
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 20,
     marginBottom: 12,
     borderLeftWidth: 3,
     borderLeftColor: '#C98E36',
@@ -1186,29 +1259,29 @@ const styles = StyleSheet.create({
   notesLabel: {
     fontSize: 12,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 4,
   },
   notesText: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#171233',
     lineHeight: 20,
   },
   chatButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderColor: '#5B4BC4',
     paddingVertical: 10,
     paddingHorizontal: 15,
-    borderRadius: 10,
+    borderRadius: 20,
     marginBottom: 10,
     gap: 8,
   },
   chatButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -1223,11 +1296,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
-    borderRadius: 10,
+    borderRadius: 20,
     gap: 8,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 3,
     elevation: 3,
   },
@@ -1235,10 +1308,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#8A72D6',
+    backgroundColor: '#7A68C8',
   },
   completeButton: {
-    backgroundColor: '#A589E8',
+    backgroundColor: '#8B7AC8',
   },
   actionButtonText: {
     color: 'white',
@@ -1248,11 +1321,11 @@ const styles = StyleSheet.create({
   // Modal Styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(23,18,51,0.45)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 25,
     borderTopRightRadius: 25,
     maxHeight: '90%',
@@ -1264,12 +1337,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#D9CFF5',
   },
   modalTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
   },
   modalCloseButton: {
     padding: 4,
@@ -1285,11 +1358,11 @@ const styles = StyleSheet.create({
   modalSectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 15,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#D9CFF5',
   },
   modalDetailRow: {
     flexDirection: 'row',
@@ -1303,26 +1376,26 @@ const styles = StyleSheet.create({
   },
   modalDetailLabel: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     marginBottom: 4,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   modalDetailValue: {
     fontSize: 16,
-    color: Colors.text,
+    color: '#171233',
     fontWeight: '500',
   },
   modalNotesBox: {
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     padding: 15,
-    borderRadius: 10,
+    borderRadius: 20,
     borderLeftWidth: 3,
     borderLeftColor: '#C98E36',
   },
   modalNotesText: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#171233',
     lineHeight: 22,
   },
   modalActionsSection: {
@@ -1342,14 +1415,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
     paddingVertical: 12,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 20,
     gap: 8,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 3,
     elevation: 3,
     minWidth: '30%',

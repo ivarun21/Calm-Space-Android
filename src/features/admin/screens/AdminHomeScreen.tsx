@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Colors } from '@/constants/Colors';
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,6 +48,8 @@ import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
@@ -54,6 +57,7 @@ const HOME_TOP_PADDING = Math.max(16, (StatusBar.currentHeight ?? 0) + 20);
 const COMMUNITY_TOP_PADDING = Math.max(20, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function AdminHome() {
+  const keyboardInset = useKeyboardComposerInset();
   const blurTargetRef = useRef<View>(null);
   const router = useRouter();
   const { session } = useAuth();
@@ -93,6 +97,8 @@ export default function AdminHome() {
   const [authorPopup, setAuthorPopup] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
   const [authorDetails, setAuthorDetails] = useState<AuthorDetails | null>(null);
   const [authorLoading, setAuthorLoading] = useState(false);
+  // Only the latest author tap may fill the popup.
+  const authorSeq = useRef(0);
   const [sendingNotification, setSendingNotification] = useState(false);
   const notificationInFlight = useRef(false);
   const { mutateAsync: insertNotification } = useInsertNotification();
@@ -249,10 +255,12 @@ export default function AdminHome() {
 
   const openAuthorPopup = (post: CommunityPost) => {
     if (!post.author_id) return;
+    const requestSeq = ++authorSeq.current;
     setAuthorPopup({ id: post.author_id, name: post.author_name || post.author_username, type: post.author_type || 'STUDENT', pic: post.author_profile_pic ?? 0 });
     setAuthorDetails(null);
     setAuthorLoading(true);
     void fetchAuthorDetails(post.author_id).then((details) => {
+      if (authorSeq.current !== requestSeq) return;
       setAuthorDetails(details);
       setAuthorLoading(false);
     });
@@ -313,17 +321,17 @@ export default function AdminHome() {
   const renderHomeContent = () => (
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
-        <Ionicons name="menu-outline" size={26} color="#1B2430" />
+        <Ionicons name="menu-outline" size={26} color="#171233" />
         <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
           {homeSection === 'users' ? 'Safety Log' : 'C.A.L.M Admin'}
         </Text>
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           onPress={() => setAnnouncementsOpen(true)}
           accessibilityRole="button"
           accessibilityLabel={myAnnouncements.length ? `Announcements, ${myAnnouncements.length}` : 'Announcements'}
           style={styles.bellBtn}
         >
-          <Ionicons name="notifications-outline" size={24} color="#7452C2" />
+          <Ionicons name="notifications-outline" size={24} color="#5B4BC4" />
           {myAnnouncements.length > 0 && (
             <View style={styles.bellBadge}>
               <Text style={styles.bellBadgeText}>{myAnnouncements.length > 99 ? '99+' : myAnnouncements.length}</Text>
@@ -334,7 +342,7 @@ export default function AdminHome() {
 
       <View style={styles.sectionSwitch}>
         {(['overview', 'users', 'mood'] as const).map((section) => (
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             key={section}
             onPress={() => setHomeSection(section)}
             style={[styles.sectionBtn, homeSection === section && styles.sectionBtnActive]}
@@ -376,7 +384,7 @@ export default function AdminHome() {
       <>
       <View style={styles.safetyTabs}>
         {([['users', 'All Users'], ['escalations', 'Emergency Escalations']] as const).map(([key, label]) => (
-          <TouchableOpacity key={key} onPress={() => setSafetyTab(key)}
+          <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setSafetyTab(key)}
             style={[styles.safetyTab, safetyTab === key && styles.safetyTabActive]}
             accessibilityRole="button" accessibilityLabel={label}
             accessibilityState={{ selected: safetyTab === key }}>
@@ -385,33 +393,33 @@ export default function AdminHome() {
         ))}
       </View>
       {safetyTab === 'escalations' ? (<>
-        <TouchableOpacity style={styles.escalationCard} onPress={() => router.push('/admin/location')}
+        <TouchableOpacity activeOpacity={0.85} style={styles.escalationCard} onPress={() => router.push('/admin/location')}
           accessibilityRole="button" accessibilityLabel="Review SOS locations">
-          <View style={[styles.escalationAvatar, { backgroundColor: '#7FB069' }]}>
-            <Ionicons name="location-outline" size={22} color="#FFFFFF" />
+          <View style={[styles.escalationAvatar, { backgroundColor: '#CDEED3' }]}>
+            <Ionicons name="location-outline" size={22} color="#2E7D52" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.escalationTitle}>SOS Locations</Text>
             <Text style={styles.escalationSub}>Students who shared their location for help</Text>
           </View>
-          <View style={[styles.statusPill, { backgroundColor: '#F3C6C6' }]}>
+          <View style={[styles.statusPill, { backgroundColor: '#FBDCE6' }]}>
             <Text style={[styles.statusPillText, { color: '#B3261E' }]}>Critical</Text>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.escalationCard} onPress={() => router.push('/admin/admin-setting')}
+        <TouchableOpacity activeOpacity={0.85} style={styles.escalationCard} onPress={() => router.push('/admin/admin-setting')}
           accessibilityRole="button" accessibilityLabel="Review help messages and user reports">
-          <View style={[styles.escalationAvatar, { backgroundColor: '#E8A33D' }]}>
-            <Ionicons name="flag-outline" size={22} color="#FFFFFF" />
+          <View style={[styles.escalationAvatar, { backgroundColor: '#FDEBD7' }]}>
+            <Ionicons name="flag-outline" size={22} color="#C2610C" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.escalationTitle}>Help Messages & Reports</Text>
             <Text style={styles.escalationSub}>Flagged content and help requests</Text>
           </View>
-          <View style={[styles.statusPill, { backgroundColor: '#FBE3C2' }]}>
-            <Text style={[styles.statusPillText, { color: '#8A5A00' }]}>Warning</Text>
+          <View style={[styles.statusPill, { backgroundColor: '#FDEBD7' }]}>
+            <Text style={[styles.statusPillText, { color: '#C2610C' }]}>Warning</Text>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.escalationBtn, { backgroundColor: '#2E9BE6' }]}
+        <TouchableOpacity activeOpacity={0.85} style={[styles.escalationBtn, { backgroundColor: '#2E6BD8' }]}
           onPress={() => setActiveTab('logs')}
           accessibilityRole="button" accessibilityLabel="Open activity and safety logs">
           <Text style={styles.escalationBtnText}>Account Review</Text>
@@ -422,14 +430,14 @@ export default function AdminHome() {
           value={searchQuery}
           onChangeText={(text) => setSearchQuery(stripSearchControlChars(text))}
           placeholder="Search users or ID"
-          placeholderTextColor="#8B7BB5"
+          placeholderTextColor="#6E6A85"
           style={[styles.searchInput, searchQuery.length > 0 && { paddingRight: 88 }]}
           maxLength={INPUT_LIMITS.search}
           returnKeyType="search"
           accessibilityLabel="Search users"
         />
         {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear search">
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setSearchQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear search">
             <Text style={styles.clearBtnText} numberOfLines={1}>Clear</Text>
           </TouchableOpacity>
         )}
@@ -453,6 +461,7 @@ export default function AdminHome() {
           <AdminUserCard
             key={user.id}
             user={user}
+            currentUserId={session?.user.id}
             onChangeTypePress={(u) => { setSelectedUser(u); setUserTypeModalVisible(true); }}
             blocked={blockedIds.has(user.id)}
             onToggleBlockPress={(u) => toggleBlock(u.id, u.name)}
@@ -463,7 +472,7 @@ export default function AdminHome() {
         ))
       )}
       {filteredUsers.length > visibleUserCount && (
-        <TouchableOpacity onPress={() => setVisibleUserCount((c) => c + 30)} accessibilityRole="button" accessibilityLabel="Load more users" style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => setVisibleUserCount((c) => c + 30)} accessibilityRole="button" accessibilityLabel="Load more users" style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={styles.infoText}>Load more users ({filteredUsers.length - visibleUserCount} remaining)</Text>
         </TouchableOpacity>
       )}
@@ -476,19 +485,19 @@ export default function AdminHome() {
   const renderCommunityContent = () => (
     <View style={{ flex: 1 }}>
       <View style={styles.communityHeader}>
-        <TouchableOpacity onPress={() => setActiveTab('home')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+        <TouchableOpacity activeOpacity={0.85} onPress={() => setActiveTab('home')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           accessibilityRole="button" accessibilityLabel="Back to admin dashboard">
-          <Ionicons name="arrow-back" size={21} color="#1B2430" />
+          <Ionicons name="arrow-back" size={21} color="#171233" />
         </TouchableOpacity>
         <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Moderation</Text>
-        <TouchableOpacity onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
-          <Ionicons name="add" size={28} color="#7452C2" />
+        <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
+          <Ionicons name="add" size={28} color="#5B4BC4" />
         </TouchableOpacity>
       </View>
 
       <View style={styles.modTabs}>
         {([['reports', 'Reported Posts'], ['posts', 'Community Posts'], ['experts', 'Experts']] as const).map(([key, label]) => (
-          <TouchableOpacity key={key} onPress={() => setModerationTab(key)}
+          <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setModerationTab(key)}
             style={[styles.modTab, moderationTab === key && styles.modTabActive]}
             accessibilityRole="button" accessibilityLabel={label}
             accessibilityState={{ selected: moderationTab === key }}>
@@ -504,15 +513,15 @@ export default function AdminHome() {
       ) : moderationTab === 'experts' ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}>
           <View style={styles.expertSignupCard}>
-            <Ionicons name="person-add-outline" size={24} color="#7FB3D9" />
+            <Ionicons name="person-add-outline" size={24} color="#2E6BD8" />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.escalationTitle, { color: '#FFFFFF' }]}>{stats.expertCount} Experts</Text>
-              <Text style={[styles.escalationSub, { color: 'rgba(255,255,255,0.85)' }]}>Manage expert accounts in User Management</Text>
+              <Text style={styles.escalationTitle}>{stats.expertCount} Experts</Text>
+              <Text style={styles.escalationSub}>Manage expert accounts in User Management</Text>
             </View>
-            <TouchableOpacity onPress={() => { setUserTypeFilter('EXPERT'); setHomeSection('users'); setActiveTab('home'); }}
+            <TouchableOpacity activeOpacity={0.85} onPress={() => { setUserTypeFilter('EXPERT'); setHomeSection('users'); setActiveTab('home'); }}
               accessibilityRole="button" accessibilityLabel="Review experts"
               style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
-              <Text style={{ color: '#2E9BE6', fontWeight: '800' }}>Review</Text>
+              <Text style={{ color: '#2E6BD8', fontWeight: '800' }}>Review</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -557,6 +566,7 @@ export default function AdminHome() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <BlurTargetView ref={blurTargetRef} style={styles.content}>
         <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
@@ -590,6 +600,7 @@ export default function AdminHome() {
         buttonText="Enable"
       />
       </KeyboardAvoidingView>
+      </LinearGradient>
 
       <UserTypeModal
         visible={userTypeModalVisible}
@@ -606,7 +617,7 @@ export default function AdminHome() {
         fallbackPic={authorPopup?.pic ?? 0}
         details={authorDetails}
         loading={authorLoading}
-        onClose={() => setAuthorPopup(null)}
+        onClose={() => { authorSeq.current += 1; setAuthorPopup(null); }}
         onMessage={() => {
           if (!authorPopup) return;
           const author = authorPopup;
@@ -620,12 +631,12 @@ export default function AdminHome() {
       />
 
       <Modal visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
-        <View style={styles.sheetOverlay}>
+        <View style={[styles.sheetOverlay, { paddingBottom: keyboardInset }]}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Announcements</Text>
-              <TouchableOpacity onPress={() => setAnnouncementsOpen(false)} accessibilityRole="button" accessibilityLabel="Close announcements" style={styles.sheetClose}>
-                <Ionicons name="close" size={24} color="#7452C2" />
+              <TouchableOpacity activeOpacity={0.85} onPress={() => setAnnouncementsOpen(false)} accessibilityRole="button" accessibilityLabel="Close announcements" style={styles.sheetClose}>
+                <Ionicons name="close" size={24} color="#5B4BC4" />
               </TouchableOpacity>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled">
@@ -667,51 +678,51 @@ export default function AdminHome() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#EAF2FC' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: { flex: 1 },
   scrollContent: { flex: 1, padding: 16 },
-  title: { color: '#1B2430', fontSize: 19, fontWeight: '800', textAlign: 'center' },
+  title: { color: '#171233', fontSize: 19, fontWeight: '800', textAlign: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  bellBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#E2D5F0' },
+  bellBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#D9CFF5' },
   bellBadge: { position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' },
   bellBadgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
-  sheetOverlay: { flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#F7F2FC', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, maxHeight: '88%' },
+  sheetOverlay: { flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, maxHeight: '88%' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  sheetTitle: { fontSize: 18, fontWeight: 'bold', color: '#7452C2' },
+  sheetTitle: { fontSize: 18, fontWeight: '800', color: '#171233' },
   sheetClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   sectionSwitch: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  sectionBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE6FA' },
-  sectionBtnActive: { backgroundColor: '#7452C2' },
-  sectionText: { color: '#5C389E', fontWeight: '700', fontSize: 16 },
+  sectionBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE9FB' },
+  sectionBtnActive: { backgroundColor: '#2E6BD8' },
+  sectionText: { color: '#5B4BC4', fontWeight: '700', fontSize: 16 },
   sectionTextActive: { color: '#FFFFFF' },
   searchContainer: { marginBottom: 16 },
-  searchInput: { backgroundColor: '#FFFFFF', color: '#1B2430', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D6EAFB' },
-  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#C94F6D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  clearBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
-  infoText: { color: '#8B7BB5', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  searchInput: { backgroundColor: '#FFFFFF', color: '#171233', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5' },
+  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#FBDCE6', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
+  clearBtnText: { color: '#9D174D', fontSize: 12, fontWeight: 'bold' },
+  infoText: { color: '#6E6A85', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#1B2430', textAlign: 'center' },
+  communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
 
-  safetyTabs: { flexDirection: 'row', marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#D6EAFB' },
+  safetyTabs: { flexDirection: 'row', marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#D9CFF5' },
   safetyTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  safetyTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E9BE6' },
-  safetyTabText: { fontSize: 15, fontWeight: '700', color: '#5F6B7A', textAlign: 'center' },
-  safetyTabTextActive: { color: '#2E9BE6' },
-  escalationCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, marginBottom: 14 },
+  safetyTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },
+  safetyTabText: { fontSize: 15, fontWeight: '700', color: '#4B4560', textAlign: 'center' },
+  safetyTabTextActive: { color: '#2E6BD8' },
+  escalationCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FFFFFF', borderRadius: 26, padding: 16, marginBottom: 14, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   escalationAvatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  escalationTitle: { fontSize: 16, fontWeight: '800', color: '#1B2430' },
-  escalationSub: { fontSize: 13, color: '#8A8F98', marginTop: 3, lineHeight: 18 },
-  statusPill: { borderRadius: 16, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center' },
+  escalationTitle: { fontSize: 16, fontWeight: '800', color: '#171233' },
+  escalationSub: { fontSize: 13, color: '#6E6A85', marginTop: 3, lineHeight: 18 },
+  statusPill: { borderRadius: 24, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center' },
   statusPillText: { fontSize: 12, fontWeight: '800' },
   escalationBtn: { minHeight: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: 16 },
   escalationBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
-  modTabs: { flexDirection: 'row', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#D6EAFB', marginBottom: 8 },
+  modTabs: { flexDirection: 'row', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#D9CFF5', marginBottom: 8 },
   modTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E9BE6' },
-  modTabText: { fontSize: 14, fontWeight: '700', color: '#8A8F98' },
-  modTabTextActive: { color: '#2E9BE6' },
-  modHeading: { fontSize: 19, fontWeight: '800', color: '#1B2430', marginTop: 14, marginBottom: 6 },
-  expertSignupCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#3D546E', borderRadius: 22, padding: 18, marginTop: 14 },
+  modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },
+  modTabText: { fontSize: 14, fontWeight: '700', color: '#6E6A85' },
+  modTabTextActive: { color: '#2E6BD8' },
+  modHeading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
+  expertSignupCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E3EAFB', borderRadius: 26, padding: 18, marginTop: 14, borderWidth: 1, borderColor: '#C9D8F5' },
 });

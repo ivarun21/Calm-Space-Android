@@ -72,7 +72,7 @@ export default function PrivacyPolicy() {
 
   return (
     <LinearGradient
-      colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]}
+      colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
       style={styles.container}
     >
       {/* Header */}

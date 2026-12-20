@@ -3,7 +3,6 @@ import {
   Modal, Pressable, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -75,16 +74,16 @@ export function DatePickerModal({
           <Text style={styles.title}>{title}</Text>
 
           <View style={styles.monthRow}>
-            <TouchableOpacity
+            <TouchableOpacity activeOpacity={0.85}
               style={styles.navButton}
               onPress={goToPreviousMonth}
               accessibilityRole="button"
               accessibilityLabel="Previous month"
             >
-              <Ionicons name="chevron-back" size={20} color={Colors.primaryDeep} />
+              <Ionicons name="chevron-back" size={20} color={'#5B4BC4'} />
             </TouchableOpacity>
             <Text style={styles.monthLabel}>{MONTH_NAMES[month]} {year}</Text>
-            <TouchableOpacity
+            <TouchableOpacity activeOpacity={0.85}
               style={[styles.navButton, isCurrentMonth && styles.navDisabled]}
               onPress={goToNextMonth}
               disabled={isCurrentMonth}
@@ -94,7 +93,7 @@ export function DatePickerModal({
               <Ionicons
                 name="chevron-forward"
                 size={20}
-                color={isCurrentMonth ? Colors.border : Colors.primaryDeep}
+                color={isCurrentMonth ? '#D9CFF5' : '#5B4BC4'}
               />
             </TouchableOpacity>
           </View>
@@ -111,7 +110,7 @@ export function DatePickerModal({
               const future = isFuture(day);
               const selected = isSelected(day);
               return (
-                <TouchableOpacity
+                <TouchableOpacity activeOpacity={0.85}
                   key={day}
                   style={styles.cell}
                   disabled={future}
@@ -138,7 +137,7 @@ export function DatePickerModal({
             })}
           </View>
 
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             style={styles.cancel}
             onPress={onClose}
             accessibilityRole="button"
@@ -154,28 +153,29 @@ export function DatePickerModal({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1, backgroundColor: 'rgba(53, 33, 94, 0.45)',
+    flex: 1, backgroundColor: 'rgba(23,18,51,0.45)',
     alignItems: 'center', justifyContent: 'center', padding: 20,
   },
   sheet: {
-    width: '100%', maxWidth: 400, backgroundColor: '#fff',
-    borderRadius: 20, padding: 18,
+    width: '100%', maxWidth: 400, backgroundColor: '#FFFFFF',
+    borderRadius: 28, padding: 20,
+    shadowColor: '#8B7AC8', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6,
   },
-  title: { fontSize: 16, fontWeight: 'bold', color: Colors.primaryDeep, marginBottom: 10 },
+  title: { fontSize: 16, fontWeight: '800', color: '#171233', marginBottom: 10 },
   monthRow: {
     flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', marginBottom: 8,
   },
-  monthLabel: { fontSize: 15, fontWeight: 'bold', color: Colors.text },
+  monthLabel: { fontSize: 15, fontWeight: 'bold', color: '#171233' },
   navButton: {
-    width: 40, height: 40, borderRadius: 20, alignItems: 'center',
-    justifyContent: 'center', backgroundColor: Colors.background,
+    width: 40, height: 40, borderRadius: 24, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: '#EFE9FB',
   },
   navDisabled: { opacity: 0.5 },
   weekRow: { flexDirection: 'row', marginBottom: 4 },
   weekLabel: {
     width: '14.28%', textAlign: 'center', fontSize: 12,
-    fontWeight: '600', color: Colors.textSecondary,
+    fontWeight: '600', color: '#4B4560',
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
@@ -183,11 +183,11 @@ const styles = StyleSheet.create({
     width: 38, height: 38, borderRadius: 19,
     alignItems: 'center', justifyContent: 'center',
   },
-  daySelected: { backgroundColor: Colors.primary },
-  dayToday: { borderWidth: 1, borderColor: Colors.primary },
-  dayText: { fontSize: 14, color: Colors.text },
+  daySelected: { backgroundColor: '#2E6BD8' },
+  dayToday: { borderWidth: 1, borderColor: '#2E6BD8' },
+  dayText: { fontSize: 14, color: '#171233' },
   dayTextSelected: { color: '#fff', fontWeight: 'bold' },
-  dayTextFuture: { color: Colors.border },
+  dayTextFuture: { color: '#B9B3CC' },
   cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  cancelText: { color: Colors.primary, fontWeight: 'bold', fontSize: 15 },
+  cancelText: { color: '#5B4BC4', fontWeight: 'bold', fontSize: 15 },
 });

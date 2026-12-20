@@ -3,7 +3,6 @@
 // modal and the calendar's change-mood picker, student and expert.
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { MOOD_EMOJIS } from '@/hooks/useMoodTracking';
 
 export type MoodOption = (typeof MOOD_EMOJIS)[number];
@@ -40,13 +39,13 @@ export function MoodGrid({ selectedEmoji, disabled, onSelect }: MoodGridProps) {
                   paddingHorizontal: 4,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  borderRadius: 16,
+                  borderRadius: 20,
                   borderWidth: 2,
-                  borderColor: isSelected ? Colors.secondary : Colors.accentLight,
-                  backgroundColor: isSelected ? Colors.accentLight : Colors.white,
-                  shadowColor: Colors.shadow,
+                  borderColor: isSelected ? '#8B7AC8' : '#EFE9FB',
+                  backgroundColor: isSelected ? '#E7E4FB' : '#FFFFFF',
+                  shadowColor: '#8B7AC8',
                   shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.15,
+                  shadowOpacity: 0.12,
                   shadowRadius: 3,
                   elevation: 2,
                 }}
@@ -57,7 +56,7 @@ export function MoodGrid({ selectedEmoji, disabled, onSelect }: MoodGridProps) {
                 accessibilityLabel={`Select ${mood.label} mood`}
               >
                 <Text style={{ fontSize: 34 }}>{mood.emoji}</Text>
-                <Text style={{ fontSize: 12, textAlign: 'center', marginTop: 4, color: Colors.primary, fontWeight: '600' }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, textAlign: 'center', marginTop: 4, color: '#171233', fontWeight: '600' }} numberOfLines={1}>
                   {mood.label}
                 </Text>
               </TouchableOpacity>

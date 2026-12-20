@@ -28,8 +28,10 @@ describe('expert panel changes (16 Dec 2026)', () => {
     expect(home).toContain("key: 'message', label: 'Message'");
   });
 
-  it('expert comments are anonymous, other panels unchanged', () => {
-    expect(home).toContain('anonymous');
+  it('expert comments show the author, other panels unchanged', () => {
+    // Expert sees comment authors (like post authors); the modal's
+    // anonymous mode stays available for other panels.
+    expect(home).not.toContain('anonymous');
     const modal = read('components/admin/modals/CommentsModal.tsx');
     expect(modal).toContain('anonymous = false');
     expect(modal).toContain('comment.author_profile_pic');

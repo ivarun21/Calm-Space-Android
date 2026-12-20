@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { Alert } from '@/lib/appAlert';
 import {
   currentAppVersion,
@@ -16,11 +15,11 @@ import {
   validateAppVersionInput,
 } from '@/lib/appUpdate';
 
-// Admin panel se Play Store update setting: latest version code
-// badhane par purane app ko update banner milega, minimum version
-// badhane par usse purane app force update screen par ruk jayenge.
-// Database wala kaam (app_version table) chalne se pehle ye section
-// saaf bata deta hai ki setting abhi save nahi hogi.
+// Play Store update setting from the admin panel: raising the
+// latest version code shows an update banner in older apps, and
+// raising the minimum version stops older apps on a force-update
+// screen. Until the database setup (app_version table) is live,
+// this section clearly says the setting cannot be saved yet.
 export function AppVersionSettingsSection() {
   const current = currentAppVersion();
   const [latest, setLatest] = useState(String(current.code));
@@ -67,7 +66,7 @@ export function AppVersionSettingsSection() {
         setLatest(String(result.config.latestVersionCode));
         setMinimum(String(result.config.minSupportedVersionCode));
         setMessage(result.config.updateMessage ?? '');
-        Alert.alert('App Update Setting', 'Setting save ho gayi. Purane app ko ab update ka sandesh milega.');
+        Alert.alert('App Update Setting', 'Setting saved. Older apps will now see the update message.');
       } else {
         Alert.alert('App Update Setting', result.message);
       }
@@ -80,19 +79,19 @@ export function AppVersionSettingsSection() {
     <View style={styles.card}>
       <Text style={styles.title}>App Update Setting</Text>
       <Text style={styles.help}>
-        Is phone ka version {current.name} (code {current.code}) hai. Naya version Play Store par
-        jaane ke baad yahan latest code badha do, purane app ko update banner milega. Minimum
-        code se purana app band hokar sirf update maangega, isliye minimum 2-3 update ke baad
-        hi badhana.
+        This phone is on version {current.name} (code {current.code}). After a new version
+        reaches the Play Store, raise the latest code here and older apps will see an update
+        banner. Apps older than the minimum code will stop and only ask for an update, so
+        raise the minimum only after 2-3 updates.
       </Text>
       {loading ? (
-        <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading app update setting" />
+        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading app update setting" />
       ) : (
         <>
           {tableReady === false ? (
             <Text style={styles.note}>
-              Database wala kaam abhi nahi chala hai, isliye ye setting abhi save nahi hogi.
-              Wo chal jaane ke baad yahi se set ho jayegi.
+              The database setup is not live yet, so this setting cannot be saved right now.
+              Once it is live, it can be set from here.
             </Text>
           ) : null}
           <Text style={styles.label}>Latest version code</Text>
@@ -117,12 +116,12 @@ export function AppVersionSettingsSection() {
           <TextInput
             value={message}
             onChangeText={(text) => setMessage(text.slice(0, 300))}
-            placeholder="Naya version aa gaya hai, update kar lo."
+            placeholder="A new version is available. Please update."
             accessibilityLabel="Update message"
             multiline
             style={[styles.input, styles.messageInput]}
           />
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             onPress={() => { void save(); }}
             disabled={saving}
             accessibilityRole="button"
@@ -139,31 +138,30 @@ export function AppVersionSettingsSection() {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 20,
-    padding: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 26,
+    padding: 18,
+    shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
-  title: { color: Colors.text, fontSize: 17, fontWeight: 'bold', marginBottom: 6 },
-  help: { color: Colors.textSecondary, fontSize: 13, lineHeight: 19, marginBottom: 12 },
+  title: { color: '#171233', fontSize: 17, fontWeight: 'bold', marginBottom: 6 },
+  help: { color: '#4B4560', fontSize: 13, lineHeight: 19, marginBottom: 12 },
   note: {
-    color: Colors.primaryDeep,
-    backgroundColor: Colors.sunGlowSoft,
-    borderRadius: 12,
+    color: '#C2610C',
+    backgroundColor: '#FDEBD7',
+    borderRadius: 18,
     padding: 10,
     fontSize: 13,
     lineHeight: 18,
     marginBottom: 12,
     overflow: 'hidden',
   },
-  label: { color: Colors.text, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  label: { color: '#171233', fontSize: 13, fontWeight: '600', marginBottom: 6 },
   input: {
     borderWidth: 1,
-    borderColor: Colors.secondaryLight,
-    borderRadius: 14,
-    backgroundColor: Colors.backgroundLight,
-    color: Colors.text,
+    borderColor: '#D9CFF5',
+    borderRadius: 20,
+    backgroundColor: '#FDF7FF',
+    color: '#171233',
     fontSize: 16,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -172,8 +170,8 @@ const styles = StyleSheet.create({
   },
   messageInput: { minHeight: 72, textAlignVertical: 'top' },
   saveButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 25,
+    backgroundColor: '#2E6BD8',
+    borderRadius: 999,
     minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',

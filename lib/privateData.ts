@@ -22,14 +22,16 @@ import {
   decryptFrom,
   encryptFor,
   isEncrypted,
+  LOCKED_TEXT,
   setPrivateDataRandomSource,
   type KeyPair,
 } from './privateDataCrypto';
 import { supabase } from './supabase';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from './networkTimeout';
 
 setPrivateDataRandomSource((length) => Crypto.getRandomBytes(length));
 
-export const LOCKED_TEXT = '🔒 Private';
+export { LOCKED_TEXT };
 const KDF_ITERATIONS = 30000;
 
 const utf8 = (text: string): Uint8Array => {
@@ -61,7 +63,11 @@ function hmacSha512(key: Uint8Array, message: Uint8Array): Uint8Array {
 /** Password + email se wahi keypair har phone par. */
 export function deriveKeyPair(email: string, password: string): KeyPair {
   const salt = utf8(`calm-space-private-v1:${email.trim().toLowerCase()}`);
-  const passwordBytes = utf8(password);
+  // Set-password fields cap input at 72 characters (bcrypt's limit).
+  // Deriving from a longer password typed at login would silently
+  // make a different key than the one made at registration, so the
+  // same 72-character cap applies here whatever field collected it.
+  const passwordBytes = utf8(password.slice(0, 72));
   const first = new Uint8Array(salt.length + 4);
   first.set(salt);
   first[first.length - 1] = 1;
@@ -75,9 +81,44 @@ export function deriveKeyPair(email: string, password: string): KeyPair {
   return { publicKey: pair.publicKey, secretKey: pair.secretKey };
 }
 
+/**
+ * Same derivation as deriveKeyPair, but yielding to the UI thread
+ * every chunk. 30,000 synchronous PBKDF2 iterations froze old phones
+ * for seconds during signup/login: the loading button looked stuck
+ * even though work was progressing. Chunked, the spinner keeps
+ * animating and the screen stays responsive. Output is identical.
+ */
+export async function deriveKeyPairAsync(email: string, password: string): Promise<KeyPair> {
+  const salt = utf8(`calm-space-private-v1:${email.trim().toLowerCase()}`);
+  const passwordBytes = utf8(password.slice(0, 72));
+  const first = new Uint8Array(salt.length + 4);
+  first.set(salt);
+  first[first.length - 1] = 1;
+  let u = hmacSha512(passwordBytes, first);
+  const derived = new Uint8Array(u);
+  const CHUNK = 500;
+  for (let i = 1; i < KDF_ITERATIONS; i += 1) {
+    u = hmacSha512(passwordBytes, u);
+    for (let j = 0; j < derived.length; j += 1) derived[j] ^= u[j];
+    if (i % CHUNK === 0) {
+      // Hand the JS thread back so the loading UI can paint/animate.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+  }
+  const pair = (nacl.box.keyPair as unknown as { fromSecretKey: (s: Uint8Array) => KeyPair }).fromSecretKey(derived.subarray(0, 32));
+  return { publicKey: pair.publicKey, secretKey: pair.secretKey };
+}
+
 const storageKey = (userId: string) => `calm.privateKey.${userId}`;
 const ownCache = new Map<string, KeyPair>();
-const publicKeyCache = new Map<string, string | null>();
+// Public keys are cached briefly only, and a missing key is never
+// cached: the other person may publish theirs a moment later, and
+// a cached null would keep private messages locked until restart.
+const PUBLIC_KEY_CACHE_TTL_MS = 5 * 60 * 1000;
+const publicKeyCache = new Map<string, { key: string; at: number }>();
+const cachePublicKey = (userId: string, key: string): void => {
+  publicKeyCache.set(userId, { key, at: Date.now() });
+};
 
 async function storeKeyPair(userId: string, pair: KeyPair): Promise<void> {
   ownCache.set(userId, pair);
@@ -91,24 +132,59 @@ async function storeKeyPair(userId: string, pair: KeyPair): Promise<void> {
   }
 }
 
+/** Publish own public key; one retry, false only if both fail. */
+async function publishPublicKey(userId: string, publicKeyB64: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { error } = await withNetworkTimeout(
+        supabase.from('profiles')
+          .update({ public_key: publicKeyB64 })
+          .eq('id', userId),
+        AUTH_TIMEOUTS.publishMs,
+        'Public key publish',
+      );
+      if (!error) return true;
+      logger.warn('Public key publish failed', error.code ?? 'unknown');
+    } catch {
+      logger.warn('Public key publish failed', 'network');
+    }
+  }
+  return false;
+}
+
 /** Login/signup par bulao: key banao, phone mein rakho, public publish. */
 export async function unlockPrivateData(
   userId: string,
   email: string,
   password: string,
+  options?: { requirePublish?: boolean },
 ): Promise<KeyPair> {
-  const pair = deriveKeyPair(email, password);
+  const pair = await deriveKeyPairAsync(email, password);
   await storeKeyPair(userId, pair);
-  publicKeyCache.set(userId, bytesToBase64(pair.publicKey));
-  try {
-    await supabase.from('profiles')
-      .update({ public_key: bytesToBase64(pair.publicKey) })
-      .eq('id', userId);
-  } catch {
-    // public_key column migration se pehle publish fail hoga; login
-    // par har baar phir try hota hai.
+  cachePublicKey(userId, bytesToBase64(pair.publicKey));
+  const published = await publishPublicKey(userId, bytesToBase64(pair.publicKey));
+  if (!published && options?.requirePublish) {
+    // Callers that must not proceed on an unpublished key (password
+    // change re-encryption) get a clear failure; login does not,
+    // because the account is already signed in and the next login
+    // retries the publish.
+    throw new Error('Public key could not be published');
   }
   return pair;
+}
+
+/**
+ * Logout / account deletion: forget this account's private key on
+ * the device (SecureStore + memory) and every cached public key.
+ */
+export async function clearPrivateDataKeys(userId: string): Promise<void> {
+  ownCache.delete(userId);
+  publicKeyCache.clear();
+  try {
+    await SecureStore.deleteItemAsync(storageKey(userId));
+  } catch {
+    logger.warn('Private key delete failed');
+  }
 }
 
 /** Is phone par unlock ki hui apni key. Na ho to null (re-login chahiye). */
@@ -122,6 +198,19 @@ export async function getOwnKeyPair(userId: string): Promise<KeyPair | null> {
     const publicKey = parsed.publicKey ? base64ToBytes(parsed.publicKey) : null;
     const secretKey = parsed.secretKey ? base64ToBytes(parsed.secretKey) : null;
     if (publicKey?.length === 32 && secretKey?.length === 32) {
+      // A stored pair whose halves do not match (corrupt or tampered
+      // storage) would encrypt to a key nobody can open with; reject
+      // it and clear it so the next login stores a fresh pair.
+      const derived = (nacl.box.keyPair as unknown as {
+        fromSecretKey: (s: Uint8Array) => KeyPair;
+      }).fromSecretKey(secretKey);
+      const matches = derived.publicKey.length === publicKey.length
+        && derived.publicKey.every((byte, i) => byte === publicKey[i]);
+      if (!matches) {
+        logger.warn('Stored private key pair did not match; clearing it');
+        try { await SecureStore.deleteItemAsync(storageKey(userId)); } catch { /* re-login rewrites it */ }
+        return null;
+      }
       const pair = { publicKey, secretKey };
       ownCache.set(userId, pair);
       return pair;
@@ -133,13 +222,18 @@ export async function getOwnKeyPair(userId: string): Promise<KeyPair | null> {
 }
 
 export async function fetchPublicKey(userId: string): Promise<string | null> {
-  if (publicKeyCache.has(userId)) return publicKeyCache.get(userId) ?? null;
+  const cached = publicKeyCache.get(userId);
+  if (cached && Date.now() - cached.at < PUBLIC_KEY_CACHE_TTL_MS) return cached.key;
   try {
     const { data, error } = await supabase
       .from('profiles').select('public_key').eq('id', userId).maybeSingle();
-    const key = !error && typeof data?.public_key === 'string' && data.public_key
+    if (error) {
+      logger.warn('Public key fetch failed', error.code ?? 'unknown');
+      return null;
+    }
+    const key = typeof data?.public_key === 'string' && data.public_key
       ? data.public_key : null;
-    publicKeyCache.set(userId, key);
+    if (key) cachePublicKey(userId, key);
     return key;
   } catch {
     return null;
@@ -310,88 +404,163 @@ export async function reencryptPrivateDataForNewPassword(
 ): Promise<void> {
   const oldPair = deriveKeyPair(email, oldPassword);
   await storeKeyPair(userId, oldPair);
-  publicKeyCache.set(userId, bytesToBase64(oldPair.publicKey));
+  cachePublicKey(userId, bytesToBase64(oldPair.publicKey));
 
-  const [journal, gratitude, messages, bookings] = await Promise.all([
-    supabase.from('journal_entries').select('entry_date, text, content, updated_at')
-      .eq('user_id', userId).limit(1000),
-    supabase.from('gratitude_entries').select('entry_date, items, updated_at')
-      .eq('user_id', userId).limit(1000),
-    supabase.from('messages').select('id, sender_id, receiver_id, message')
-      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`).limit(1000),
-    supabase.from('book_request').select('id, student_id, expert_id, notes, reason')
-      .or(`student_id.eq.${userId},expert_id.eq.${userId}`).limit(500),
+  // Page through every row instead of a silent limit: rows past a
+  // cap would stay on the old key and lock forever. Any select
+  // error aborts before anything is written, so a failure here is
+  // never a silent partial migration.
+  const PAGE = 500;
+  const MAX_PAGES = 40;
+  type Row = Record<string, unknown>;
+  const fetchAll = async (
+    build: (from: number, to: number) => PromiseLike<{ data: unknown; error: { code?: string } | null }>,
+    label: string,
+  ): Promise<Row[]> => {
+    const rows: Row[] = [];
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const { data, error } = await build(page * PAGE, page * PAGE + PAGE - 1);
+      if (error) {
+        logger.warn(`Re-encrypt load failed (${label})`, error.code ?? 'unknown');
+        throw new Error(`Private data could not be loaded for re-encryption (${label})`);
+      }
+      const batch = (data ?? []) as Row[];
+      rows.push(...batch);
+      if (batch.length < PAGE) return rows;
+    }
+    throw new Error(`Too much private data to re-encrypt safely (${label})`);
+  };
+
+  const [journalRows, gratitudeRows, messageRows, bookingRows] = await Promise.all([
+    fetchAll((from, to) => supabase.from('journal_entries')
+      .select('entry_date, text, content, updated_at')
+      .eq('user_id', userId).order('entry_date').range(from, to), 'journal'),
+    fetchAll((from, to) => supabase.from('gratitude_entries')
+      .select('entry_date, items, updated_at')
+      .eq('user_id', userId).order('entry_date').range(from, to), 'gratitude'),
+    fetchAll((from, to) => supabase.from('messages')
+      .select('id, sender_id, receiver_id, message')
+      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
+      .order('id').range(from, to), 'messages'),
+    fetchAll((from, to) => supabase.from('book_request')
+      .select('id, student_id, expert_id, notes, reason')
+      .or(`student_id.eq.${userId},expert_id.eq.${userId}`)
+      .order('id').range(from, to), 'bookings'),
   ]);
 
-  const plainJournal = await Promise.all(((journal.data ?? []) as Array<Record<string, unknown>>)
-    .map(async (row) => ({
-      entry_date: row.entry_date as string,
-      updated_at: row.updated_at as string,
-      text: await decryptForSelfUser(userId, String(row.text ?? row.content ?? '')),
-    })));
-  const plainGratitude = await Promise.all(((gratitude.data ?? []) as Array<Record<string, unknown>>)
-    .map(async (row) => ({
-      entry_date: row.entry_date as string,
-      updated_at: row.updated_at as string,
-      items: await Promise.all(((row.items as string[]) ?? [])
-        .map((item) => decryptForSelfUser(userId, item))),
-    })));
+  const plainJournal = await Promise.all(journalRows.map(async (row) => ({
+    entry_date: row.entry_date as string,
+    updated_at: row.updated_at as string,
+    text: await decryptForSelfUser(userId, String(row.text ?? row.content ?? '')),
+  })));
+  const plainGratitude = await Promise.all(gratitudeRows.map(async (row) => ({
+    entry_date: row.entry_date as string,
+    updated_at: row.updated_at as string,
+    items: await Promise.all(((row.items as string[]) ?? [])
+      .map((item) => decryptForSelfUser(userId, item))),
+  })));
   const plainMessages = await decryptMessageRows(
-    (messages.data ?? []) as MessageLike[], userId,
+    messageRows as unknown as MessageLike[], userId,
   );
-  const plainBookings = await Promise.all(((bookings.data ?? []) as Array<Record<string, unknown>>)
-    .map(async (row) => {
-      const otherId = row.student_id === userId
-        ? String(row.expert_id ?? '') : String(row.student_id ?? '');
-      return {
-        id: row.id,
-        otherId,
-        text: await decryptWithUser(userId, otherId, String(row.reason ?? row.notes ?? '')),
-      };
-    }));
+  const plainBookings = await Promise.all(bookingRows.map(async (row) => {
+    const otherId = row.student_id === userId
+      ? String(row.expert_id ?? '') : String(row.student_id ?? '');
+    return {
+      id: row.id,
+      otherId,
+      text: await decryptWithUser(userId, otherId, String(row.reason ?? row.notes ?? '')),
+    };
+  }));
 
   // Nayi key unlock + publish, phir sab dobara encrypt karke save.
-  await unlockPrivateData(userId, email, newPassword);
+  // Publish must succeed first, or other people would keep
+  // encrypting to the old key this device no longer holds.
+  await unlockPrivateData(userId, email, newPassword, { requirePublish: true });
+
+  // Every row is attempted; rows that cannot move (locked under the
+  // old password, missing other key, write error) keep their server
+  // ciphertext untouched and are counted. Any count above zero
+  // throws at the end so the caller warns instead of claiming a
+  // clean success over a partial migration.
+  let failures = 0;
+  const noteFailure = (label: string, code?: string) => {
+    failures += 1;
+    logger.warn(`Re-encrypt row failed (${label})`, code ?? 'locked');
+  };
 
   for (const entry of plainJournal) {
-    if (!entry.text || entry.text === LOCKED_TEXT) continue;
-    const cipher = await encryptForSelfUser(userId, entry.text);
-    await supabase.from('journal_entries')
-      .upsert([{
-        user_id: userId, entry_date: entry.entry_date,
-        text: cipher, content: cipher, updated_at: entry.updated_at,
-      }], { onConflict: 'user_id,entry_date' });
+    if (!entry.text) continue;
+    if (entry.text === LOCKED_TEXT) { noteFailure('journal'); continue; }
+    try {
+      const cipher = await encryptForSelfUser(userId, entry.text);
+      const { error } = await supabase.from('journal_entries')
+        .upsert([{
+          user_id: userId, entry_date: entry.entry_date,
+          text: cipher, content: cipher, updated_at: entry.updated_at,
+        }], { onConflict: 'user_id,entry_date' });
+      if (error) noteFailure('journal', error.code);
+    } catch {
+      noteFailure('journal', 'encrypt');
+    }
   }
   for (const entry of plainGratitude) {
-    const items = await Promise.all(entry.items
-      .filter((item) => item && item !== LOCKED_TEXT)
-      .map((item) => encryptForSelfUser(userId, item)));
-    if (!items.length) continue;
-    await supabase.from('gratitude_entries')
-      .upsert([{
-        user_id: userId, entry_date: entry.entry_date,
-        items, updated_at: entry.updated_at,
-      }], { onConflict: 'user_id,entry_date' });
+    if (!entry.items.some((item) => item.trim())) continue;
+    // A locked item must never be filtered out and the rest saved:
+    // that would delete the locked item from the server row. Skip
+    // the whole entry and report it instead.
+    if (entry.items.some((item) => item === LOCKED_TEXT)) {
+      noteFailure('gratitude');
+      continue;
+    }
+    try {
+      const items = await Promise.all(entry.items
+        .filter((item) => item.trim())
+        .map((item) => encryptForSelfUser(userId, item)));
+      const { error } = await supabase.from('gratitude_entries')
+        .upsert([{
+          user_id: userId, entry_date: entry.entry_date,
+          items, updated_at: entry.updated_at,
+        }], { onConflict: 'user_id,entry_date' });
+      if (error) noteFailure('gratitude', error.code);
+    } catch {
+      noteFailure('gratitude', 'encrypt');
+    }
   }
   for (const row of plainMessages) {
-    if (!row.id || !row.message || row.message === LOCKED_TEXT) continue;
+    if (!row.message) continue;
+    if (!row.id || row.message === LOCKED_TEXT) { noteFailure('messages'); continue; }
     const otherId = row.sender_id === userId ? row.receiver_id : row.sender_id;
     try {
       const cipher = await encryptForUser(userId, otherId, row.message);
-      await supabase.from('messages').update({ message: cipher }).eq('id', row.id);
+      const { error } = await supabase.from('messages')
+        .update({ message: cipher }).eq('id', row.id);
+      if (error) noteFailure('messages', error.code);
     } catch {
-      // Dusre ki key na mile to woh row purani key par hi rahegi.
+      // Dusre ki key na mile to woh row purani key par hi rahegi,
+      // aur upar wala throw caller ko bata dega.
+      noteFailure('messages', 'encrypt');
     }
   }
   for (const row of plainBookings) {
-    if (!row.id || !row.text || row.text === LOCKED_TEXT || !row.otherId) continue;
+    if (!row.text) continue;
+    if (!row.id || row.text === LOCKED_TEXT || !row.otherId) {
+      noteFailure('bookings');
+      continue;
+    }
     try {
       const cipher = await encryptForUser(userId, row.otherId, row.text);
-      await supabase.from('book_request')
+      const { error } = await supabase.from('book_request')
         .update({ notes: cipher, reason: cipher }).eq('id', row.id);
+      if (error) noteFailure('bookings', error.code);
     } catch {
-      // Upar wala hi kaaran.
+      noteFailure('bookings', 'encrypt');
     }
+  }
+
+  if (failures > 0) {
+    throw new Error(
+      `Some private data (${failures} item${failures === 1 ? '' : 's'}) could not be re-encrypted for the new password`,
+    );
   }
 }
 

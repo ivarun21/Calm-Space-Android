@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image as ExpoImage } from 'expo-image';
 import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Colors } from '@/constants/Colors';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -35,13 +37,19 @@ import { isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityP
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
-import { BackButton } from '@/components/BackButton';
+import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 
 export default function BuddyConnect() {
+  // Comments sheet keyboard inset: edge-to-edge Android par window
+  // resize nahi hoti aur KAV behavior="height" sheet ko double-shrink
+  // karke neeche gap/flicker deta tha (dusre phone par video). Manual
+  // inset = keyboard height minus window jitni pehle hi chhoti hui.
+  const commentsKeyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session } = useAuth();
@@ -211,6 +219,7 @@ export default function BuddyConnect() {
       ['community_posts', owner],
       (data) => prependOptimisticPost(data, optimistic),
     );
+    let uploadedMediaUrl: string | null = null;
     // Pehle box band (bina animation), phir keyboard aur draft saaf:
     // band hote box ka content badle to wo hilta dikhta hai.
     setModalVisible(false);
@@ -224,6 +233,7 @@ export default function BuddyConnect() {
       const mediaUrl = media
         ? await uploadCommunityMedia(media.uri, media.type, owner, verifiedViewer, media)
         : null;
+      uploadedMediaUrl = mediaUrl;
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
       const createdAt = new Date().toISOString();
       const { data, error } = await supabase.from('community_post').insert([{
@@ -241,6 +251,14 @@ export default function BuddyConnect() {
         }),
       );
     } catch (error) {
+      // The post did not save: remove the uploaded file so it does
+      // not stay behind as an orphan in storage.
+      if (uploadedMediaUrl) {
+        const mediaPath = getOwnedCommunityMediaPath(uploadedMediaUrl, owner, SUPABASE_URL);
+        if (mediaPath) {
+          await supabase.storage.from('media').remove([mediaPath]).catch(() => undefined);
+        }
+      }
       queryClient.setQueryData<CommunityPages>(
         ['community_posts', owner],
         (pages) => removeOptimisticPost(pages, tempId),
@@ -445,7 +463,8 @@ export default function BuddyConnect() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.background }}>
+    <View style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -453,20 +472,17 @@ export default function BuddyConnect() {
         paddingHorizontal: 20,
         paddingTop: HEADER_TOP_PADDING,
         paddingBottom: 20,
-        backgroundColor: Colors.primary,
         borderBottomWidth: 1,
-        borderBottomColor: Colors.border,
+        borderBottomColor: '#E7E4FB',
       }}>
-        <BackButton onPress={() => router.back()} style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            padding: 8,
-          }} accessibilityLabel="Go back" />
-        
+        {/* No back button on Community (Varun): the tab bar below
+            is the way out, same as Home. Spacer keeps title centred. */}
+        <View style={{ width: 40 }} />
+
         <Text style={{
           fontSize: 20,
           fontWeight: 'bold',
-          color: Colors.white,
+          color: '#171233',
           textAlign: 'center',
         }}>
           Community
@@ -485,7 +501,7 @@ export default function BuddyConnect() {
           accessibilityLabel="Create new post"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="add" size={24} color={Colors.white} />
+          <Ionicons name="add" size={24} color={'#171233'} />
         </TouchableOpacity>
       </View>
 
@@ -501,11 +517,11 @@ export default function BuddyConnect() {
         removeClippedSubviews
         renderItem={({ item }) => (
           <View style={{
-            backgroundColor: Colors.surface,
+            backgroundColor: '#FFFFFF',
             margin: 10,
-            borderRadius: 15,
-            padding: 15,
-            shadowColor: Colors.shadow,
+            borderRadius: 24,
+            padding: 16,
+            shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 2 },
             shadowOpacity: 0.1,
             shadowRadius: 4,
@@ -521,43 +537,43 @@ export default function BuddyConnect() {
                 style={{
                   width: 40,
                   height: 40,
-                  borderRadius: 20,
+                  borderRadius: 24,
                   marginRight: 10,
                   borderWidth: 2,
-                  borderColor: Colors.primary,
+                  borderColor: '#5B4BC4',
                 }}
               />
               <View style={{ flex: 1 }}>
                 <Text style={{
                   fontSize: 12,
-                  color: Colors.textSecondary,
+                  color: '#4B4560',
                 }} numberOfLines={1}>
                   {new Date(item.created_at).toLocaleDateString()} • {new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                 </Text>
               </View>
               {item.pending ? null : item.author_id === session?.user?.id ? (
-                <TouchableOpacity
+                <TouchableOpacity activeOpacity={0.85}
                   style={{
                     padding: 8,
-                    borderRadius: 20,
-                    backgroundColor: Colors.error,
+                    borderRadius: 24,
+                    backgroundColor: '#C2436B',
                   }}
                   onPress={() => deletePost(item)}
                   accessibilityRole="button"
                   accessibilityLabel="Delete your post"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Ionicons name="trash" size={16} color={Colors.white} />
+                  <Ionicons name="trash" size={16} color={'#FFFFFF'} />
                 </TouchableOpacity>
               ) : (
-                <TouchableOpacity
-                  style={{ padding: 8, borderRadius: 20 }}
+                <TouchableOpacity activeOpacity={0.85}
+                  style={{ padding: 8, borderRadius: 24 }}
                   onPress={() => openPostMenu(item)}
                   accessibilityRole="button"
                   accessibilityLabel="Report or block this post's author"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Ionicons name="ellipsis-horizontal" size={20} color={Colors.textSecondary} />
+                  <Ionicons name="ellipsis-horizontal" size={20} color={'#4B4560'} />
                 </TouchableOpacity>
               )}
             </View>
@@ -565,8 +581,8 @@ export default function BuddyConnect() {
             {item.pending && (
               <Text style={{
                 alignSelf: 'flex-start',
-                backgroundColor: Colors.sunGlowSoft,
-                color: Colors.primaryDeep,
+                backgroundColor: '#FDEBD7',
+                color: '#4338A8',
                 fontSize: 12,
                 fontWeight: '700',
                 paddingHorizontal: 10,
@@ -579,10 +595,10 @@ export default function BuddyConnect() {
               </Text>
             )}
 
-            {item.content && (
+            {!!item.content && (
               <Text style={{
                 fontSize: 16,
-                color: Colors.text,
+                color: '#171233',
                 marginBottom: 10,
                 lineHeight: 22,
               }}>
@@ -590,17 +606,19 @@ export default function BuddyConnect() {
               </Text>
             )}
 
-            {item.media_url && (
+            {!!item.media_url && (
               <View style={{ marginBottom: 10 }}>
                 {item.media_type === 'image' ? (
-                  <Image
+                  <ExpoImage
                     source={{ uri: item.media_url }}
                     style={{
                       width: '100%',
                       height: 200,
-                      borderRadius: 10,
+                      borderRadius: 20,
                     }}
-                    resizeMode="cover"
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    transition={200}
                   />
                 ) : (
                   <CommunityVideoPlayer uri={item.media_url} />
@@ -608,23 +626,23 @@ export default function BuddyConnect() {
               </View>
             )}
 
-            <TouchableOpacity
+            <TouchableOpacity activeOpacity={0.85}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 padding: 8,
-                backgroundColor: Colors.background,
-                borderRadius: 8,
+                backgroundColor: '#EFE9FB',
+                borderRadius: 24,
                 alignSelf: 'flex-start',
               }}
               onPress={() => openComments(item)}
               accessibilityRole="button"
               accessibilityLabel="View comments"
             >
-              <Ionicons name="chatbubble-outline" size={16} color={Colors.primary} />
+              <Ionicons name="chatbubble-outline" size={16} color={'#5B4BC4'} />
               <Text style={{
                 marginLeft: 5,
-                color: Colors.primary,
+                color: '#5B4BC4',
                 fontSize: 14,
                 fontWeight: '600',
               }}>
@@ -640,7 +658,7 @@ export default function BuddyConnect() {
               padding: 50,
             }}>
               <Text style={{
-                color: Colors.textSecondary,
+                color: '#4B4560',
                 fontSize: 16,
                 textAlign: 'center',
                 marginBottom: 16,
@@ -649,16 +667,16 @@ export default function BuddyConnect() {
               </Text>
               <TouchableOpacity
                 style={{
-                  backgroundColor: Colors.primary,
+                  backgroundColor: '#5B4BC4',
                   paddingHorizontal: 24,
                   paddingVertical: 12,
-                  borderRadius: 10,
+                  borderRadius: 16,
                 }}
                 onPress={() => void refetchPosts()}
                 accessibilityRole="button"
                 accessibilityLabel="Retry loading posts"
               >
-                <Text style={{ color: Colors.white, fontSize: 16, fontWeight: '600' }}>Retry</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>Retry</Text>
               </TouchableOpacity>
             </View>
           ) : loadingPosts ? (
@@ -667,7 +685,7 @@ export default function BuddyConnect() {
               padding: 50,
             }}>
               <Text style={{
-                color: Colors.textSecondary,
+                color: '#4B4560',
                 fontSize: 16,
               }}>
                 Loading posts...
@@ -679,7 +697,7 @@ export default function BuddyConnect() {
               padding: 50,
             }}>
               <Text style={{
-                color: Colors.textSecondary,
+                color: '#4B4560',
                 fontSize: 16,
               }}>
                 No posts yet. Be the first to share!
@@ -687,7 +705,18 @@ export default function BuddyConnect() {
             </View>
           )
         }
-        contentContainerStyle={{ paddingBottom: 20 }}
+        contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
+      />
+
+      {/* Same glass tab bar as Home; Community active. Modals below
+          render above it, so comments sheet opens over the bar. */}
+      <GlassTabBar
+        items={[
+          { key: 'home', label: 'Home', icon: 'home', active: false, onPress: () => router.dismissTo('/student/student-home?tab=home' as never) },
+          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.dismissTo('/student/student-home?tab=mood' as never) },
+          { key: 'community', label: 'Community', icon: 'people', active: true, onPress: () => {} },
+          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.push((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
+        ]}
       />
 
       <Modal
@@ -696,11 +725,11 @@ export default function BuddyConnect() {
         visible={modalVisible && Boolean(viewerId) && draftOwnerId === viewerId}
         onRequestClose={() => setModalVisible(false)}
       >
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', paddingBottom: commentsKeyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
-            backgroundColor: Colors.surface,
-            borderRadius: 20,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 24,
             padding: 20,
             width: '90%',
             maxWidth: 500,
@@ -708,7 +737,7 @@ export default function BuddyConnect() {
             <Text style={{
               fontSize: 18,
               fontWeight: 'bold',
-              color: Colors.text,
+              color: '#171233',
               marginBottom: 20,
               textAlign: 'center',
             }}>
@@ -718,17 +747,17 @@ export default function BuddyConnect() {
             <TextInput
               style={{
                 borderWidth: 1,
-                borderColor: Colors.border,
-                borderRadius: 10,
+                borderColor: '#E7E4FB',
+                borderRadius: 16,
                 padding: 15,
                 fontSize: 16,
-                color: Colors.text,
+                color: '#171233',
                 minHeight: 100,
                 textAlignVertical: 'top',
                 marginBottom: 20,
               }}
               placeholder="Share your thoughts..."
-              placeholderTextColor={Colors.textSecondary}
+              placeholderTextColor={'#4B4560'}
               multiline
               value={postText}
               onChangeText={setPostText}
@@ -751,15 +780,15 @@ export default function BuddyConnect() {
                 style={{
                   alignItems: 'center',
                   padding: 20,
-                  backgroundColor: Colors.background,
-                  borderRadius: 15,
+                  backgroundColor: '#FDF7FF',
+                  borderRadius: 20,
                   width: '60%',
                 }}
                 onPress={() => pickMedia()}
               >
-                <Ionicons name="images" size={32} color={Colors.primary} />
+                <Ionicons name="images" size={32} color={'#5B4BC4'} />
                 <Text style={{
-                  color: Colors.primary,
+                  color: '#5B4BC4',
                   fontSize: 16,
                   fontWeight: '600',
                   marginTop: 8,
@@ -767,7 +796,7 @@ export default function BuddyConnect() {
                   Add Photo/Video
                 </Text>
                 <Text style={{
-                  color: Colors.textSecondary,
+                  color: '#4B4560',
                   fontSize: 12,
                   marginTop: 3,
                   textAlign: 'center',
@@ -783,10 +812,10 @@ export default function BuddyConnect() {
             }}>
               <TouchableOpacity
                 style={{
-                  backgroundColor: Colors.background,
+                  backgroundColor: '#FDF7FF',
                   paddingHorizontal: 20,
                   paddingVertical: 12,
-                  borderRadius: 10,
+                  borderRadius: 16,
                   flex: 1,
                   marginRight: 10,
                   alignItems: 'center',
@@ -794,7 +823,7 @@ export default function BuddyConnect() {
                 onPress={() => setModalVisible(false)}
               >
                 <Text style={{
-                  color: Colors.text,
+                  color: '#171233',
                   fontSize: 16,
                   fontWeight: '600',
                 }}>
@@ -804,10 +833,10 @@ export default function BuddyConnect() {
               
               <TouchableOpacity
                 style={{
-                  backgroundColor: Colors.primary,
+                  backgroundColor: '#5B4BC4',
                   paddingHorizontal: 20,
                   paddingVertical: 12,
-                  borderRadius: 10,
+                  borderRadius: 16,
                   flex: 1,
                   marginLeft: 10,
                   alignItems: 'center',
@@ -817,7 +846,7 @@ export default function BuddyConnect() {
                 disabled={isPosting}
               >
                 <Text style={{
-                  color: Colors.white,
+                  color: '#FFFFFF',
                   fontSize: 16,
                   fontWeight: '600',
                 }}>
@@ -837,13 +866,13 @@ export default function BuddyConnect() {
         visible={commentsModalVisible && Boolean(viewerId) && commentsOwnerId === viewerId}
         onRequestClose={closeComments}
       >
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', paddingBottom: commentsKeyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{
             flex: 1,
             marginTop: HEADER_TOP_PADDING,
-            backgroundColor: Colors.surface,
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
+            backgroundColor: '#FFFFFF',
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
           }}>
             <View style={{
               flexDirection: 'row',
@@ -851,12 +880,12 @@ export default function BuddyConnect() {
               justifyContent: 'space-between',
               padding: 20,
               borderBottomWidth: 1,
-              borderBottomColor: Colors.border,
+              borderBottomColor: '#E7E4FB',
             }}>
               <Text style={{
                 fontSize: 18,
                 fontWeight: 'bold',
-                color: Colors.text,
+                color: '#171233',
               }}>
                 Comments
               </Text>
@@ -867,7 +896,7 @@ export default function BuddyConnect() {
                 accessibilityLabel="Close comments"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Ionicons name="close" size={24} color={Colors.text} />
+                <Ionicons name="close" size={24} color={'#171233'} />
               </TouchableOpacity>
             </View>
 
@@ -875,7 +904,7 @@ export default function BuddyConnect() {
               <View style={{
                 padding: 20,
                 borderBottomWidth: 1,
-                borderBottomColor: Colors.border,
+                borderBottomColor: '#E7E4FB',
               }}>
                 <View style={{
                   flexDirection: 'row',
@@ -887,23 +916,23 @@ export default function BuddyConnect() {
                     style={{
                       width: 30,
                       height: 30,
-                      borderRadius: 15,
+                      borderRadius: 20,
                       marginRight: 10,
                       borderWidth: 1,
-                      borderColor: Colors.primary,
+                      borderColor: '#5B4BC4',
                     }}
                   />
                   <Text style={{
                     fontSize: 12,
-                    color: Colors.textSecondary,
+                    color: '#4B4560',
                   }}>
                     {new Date(selectedPostForComments.created_at).toLocaleDateString()} • {new Date(selectedPostForComments.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   </Text>
                 </View>
-                {selectedPostForComments.content && (
+                {!!selectedPostForComments.content && (
                   <Text style={{
                     fontSize: 14,
-                    color: Colors.text,
+                    color: '#171233',
                     lineHeight: 20,
                   }}>
                     {selectedPostForComments.content}
@@ -919,8 +948,8 @@ export default function BuddyConnect() {
                 <View style={{
                   padding: 15,
                   borderBottomWidth: 1,
-                  borderBottomColor: Colors.background,
-                  backgroundColor: item.isExpert ? '#F3ECFB' : Colors.surface,
+                  borderBottomColor: '#FDF7FF',
+                  backgroundColor: item.isExpert ? '#F6F0FC' : '#FFFFFF',
                 }}>
                   <View style={{
                     flexDirection: 'row',
@@ -932,16 +961,16 @@ export default function BuddyConnect() {
                       style={{
                         width: 25,
                         height: 25,
-                        borderRadius: 12.5,
+                        borderRadius: 16.5,
                         marginRight: 8,
                         borderWidth: 1,
-                        borderColor: item.isExpert ? '#8A72D6' : Colors.secondary,
+                        borderColor: item.isExpert ? '#8B7AC8' : '#B3A6E6',
                       }}
                     />
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                       <Text style={{
                         fontSize: 12,
-                        color: Colors.textSecondary,
+                        color: '#4B4560',
                       }} numberOfLines={1}>
                         {new Date(item.created_at).toLocaleDateString()} • {new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                       </Text>
@@ -950,7 +979,7 @@ export default function BuddyConnect() {
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
                     <Text style={{
                       fontSize: 14,
-                      color: Colors.text,
+                      color: '#171233',
                       lineHeight: 18,
                       marginLeft: 33,
                       flex: 1,
@@ -965,7 +994,7 @@ export default function BuddyConnect() {
                         accessibilityLabel="Report or block this comment's author"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
-                        <Ionicons name="ellipsis-horizontal" size={18} color={Colors.textSecondary} />
+                        <Ionicons name="ellipsis-horizontal" size={18} color={'#4B4560'} />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -977,7 +1006,7 @@ export default function BuddyConnect() {
                   alignItems: 'center',
                 }}>
                   <Text style={{
-                    color: Colors.textSecondary,
+                    color: '#4B4560',
                     fontSize: 14,
                   }}>
                     No comments yet. Be the first to comment!
@@ -991,33 +1020,33 @@ export default function BuddyConnect() {
               flexDirection: 'row',
               padding: 15,
               borderTopWidth: 1,
-              borderTopColor: Colors.border,
-              backgroundColor: Colors.surface,
+              borderTopColor: '#E7E4FB',
+              backgroundColor: '#FFFFFF',
             }}>
               <TextInput
                 style={{
                   flex: 1,
                   borderWidth: 1,
-                  borderColor: Colors.border,
-                  borderRadius: 20,
+                  borderColor: '#E7E4FB',
+                  borderRadius: 24,
                   paddingHorizontal: 15,
                   paddingVertical: 10,
                   fontSize: 14,
-                  color: Colors.text,
+                  color: '#171233',
                   marginRight: 10,
                   maxHeight: 80,
                 }}
                 placeholder="Write a comment..."
-                placeholderTextColor={Colors.textSecondary}
+                placeholderTextColor={'#4B4560'}
                 value={newComment}
                 onChangeText={setNewComment}
                 maxLength={FIELD_LIMITS.communityComment}
                 multiline
               />
-              <TouchableOpacity
+              <TouchableOpacity activeOpacity={0.85}
                 style={{
-                  backgroundColor: Colors.primary,
-                  borderRadius: 20,
+                  backgroundColor: '#5B4BC4',
+                  borderRadius: 24,
                   paddingHorizontal: 20,
                   paddingVertical: 10,
                   minHeight: 44,
@@ -1029,7 +1058,7 @@ export default function BuddyConnect() {
                 accessibilityRole="button"
                 accessibilityLabel="Send comment"
               >
-                <Ionicons name="send" size={16} color={Colors.white} />
+                <Ionicons name="send" size={16} color={'#FFFFFF'} />
               </TouchableOpacity>
             </View>
           </View>
@@ -1052,7 +1081,15 @@ export default function BuddyConnect() {
             key: 'block', label: 'Block author', icon: 'ban-outline', destructive: true,
             onPress: () => promptBlock(
               'this user',
-              () => { void block(menuTarget.kind === 'comment' ? menuTarget.comment.author_id : menuTarget.post.author_id); },
+              () => {
+                void block(menuTarget.kind === 'comment' ? menuTarget.comment.author_id : menuTarget.post.author_id)
+                  .then((ok) => Alert.alert(
+                    ok ? 'User blocked' : 'Block not fully saved',
+                    ok
+                      ? 'You will not be able to send them new messages until you unblock them.'
+                      : 'The block could not be saved to your account. It may only apply on this device; please try again later.',
+                  ));
+              },
             ),
           },
         ] : []}

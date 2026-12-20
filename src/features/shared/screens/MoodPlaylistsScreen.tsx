@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { Colors } from '@/constants/Colors';
 import { useRef } from 'react';
 import { Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
@@ -20,8 +21,8 @@ export default function MoodPlaylists() {
       id: 'happy',
       title: 'Happy Music',
       description: 'Upbeat songs to boost your mood and energy',
-      color: '#E2D5F0',
-      textColor: '#35215E',
+      color: '#E7E4FB',
+      textColor: '#171233',
       icon: '😊',
       url: 'https://open.spotify.com/playlist/6JBDXA9ZwgtUkDqUxYXqLG?si=pKA8acIHSgmEqXMiCGkK_Q'
     },
@@ -30,7 +31,7 @@ export default function MoodPlaylists() {
       title: 'Calming Music',
       description: 'Peaceful melodies for relaxation and mindfulness',
       color: '#AA90E2',
-      textColor: '#35215E',
+      textColor: '#171233',
       icon: '🧘',
       url: 'https://open.spotify.com/playlist/68FXxPnSiuIvoBPf7PWDPK?si=MH8qZ3fDT6CgDT-bPd390Q'
     },
@@ -39,7 +40,7 @@ export default function MoodPlaylists() {
       title: 'Morning Playlists',
       description: 'Fresh tunes to start your day with positivity',
       color: '#C99536',
-      textColor: '#35215E',
+      textColor: '#171233',
       icon: '🌅',
       url: 'https://open.spotify.com/playlist/2nMnQYNZcWdiWtRiij9hq4?si=nCyGyLmOTZios868K5oHJg'
     },
@@ -48,7 +49,7 @@ export default function MoodPlaylists() {
       title: 'Sleep Music',
       description: 'Soothing sounds for better sleep and dreams',
       color: '#C234C3',
-      textColor: '#FBF8FE',
+      textColor: '#FFFFFF',
       icon: '😴',
       url: 'https://open.spotify.com/playlist/2K0YlYKMWw9i5114pkJ2B1?si=ylFex2TWSES4kbLCWg1AnA'
     },
@@ -57,7 +58,7 @@ export default function MoodPlaylists() {
       title: 'When I Feel Angry',
       description: 'Music to help process and release anger',
       color: '#BE324E',
-      textColor: '#FBF8FE',
+      textColor: '#FFFFFF',
       icon: '😤',
       url: 'https://open.spotify.com/playlist/6r2A8KNMlCF1BaRZsvDej5?si=wiGDGOu4QxykjW7vMOnlUQ'
     },
@@ -66,7 +67,7 @@ export default function MoodPlaylists() {
       title: 'Stress Relief Music',
       description: 'Therapeutic sounds to melt away stress',
       color: '#36C936',
-      textColor: '#35215E',
+      textColor: '#171233',
       icon: '💆',
       url: 'https://open.spotify.com/playlist/3EXiSSiEH5Zld8N6qH94ez?si=1JQyxsqpQ-q5Tv-KLeCBXQ'
     }
@@ -75,8 +76,8 @@ export default function MoodPlaylists() {
   const featured = playlists.find((pl) => pl.id === 'sleep') ?? playlists[0];
   const categories = playlists.filter((pl) => pl.id !== featured.id);
   const gradients: Record<string, [string, string]> = {
-    sleep: ['#1D3557', '#5B7FA6'], happy: ['#F6D67C', '#E9A5B4'], calming: ['#7FB069', '#DCE8D8'],
-    morning: ['#F2B183', '#FBEFC4'], angry: ['#8E3B46', '#E9A5B4'], stress: ['#4A90D9', '#D3E2F7'],
+    sleep: ['#1D3557', '#5B7FA6'], happy: ['#F2B25C', '#E9A5B4'], calming: ['#7FB069', '#DCE8D8'],
+    morning: ['#F2B183', '#FDEBD7'], angry: ['#8E3B46', '#E9A5B4'], stress: ['#2E6BD8', '#D3E2F7'],
   };
   const openingRef = useRef(false);
   const { width: windowWidth } = useWindowDimensions();
@@ -145,6 +146,7 @@ export default function MoodPlaylists() {
 
   return (
     <View style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Mood Playlists</Text>
@@ -161,7 +163,7 @@ export default function MoodPlaylists() {
             <Text style={styles.featuredMeta}>SPOTIFY PLAYLIST</Text>
             <TouchableOpacity onPress={() => openPlaylist(featured)} style={styles.playPill}
               accessibilityRole="button" accessibilityLabel={`Play ${featured.title} in Spotify`}>
-              <Ionicons name="play" size={15} color="#111318" />
+              <Ionicons name="play" size={15} color="#171233" />
               <Text style={styles.playPillText}>Play</Text>
             </TouchableOpacity>
           </View>
@@ -169,14 +171,13 @@ export default function MoodPlaylists() {
 
         <View style={styles.categoriesRow}>
           <Text style={styles.categoriesHeading}>Categories</Text>
-          <Text style={styles.seeAll}>See All</Text>
         </View>
         <View style={styles.categoryGrid}>
           {categories.map((playlist) => (
             <TouchableOpacity key={playlist.id} onPress={() => openPlaylist(playlist)} activeOpacity={0.85}
               accessibilityRole="button" accessibilityLabel={`Open ${playlist.title} playlist in Spotify`}
               style={styles.categoryCard}>
-              <LinearGradient colors={gradients[playlist.id] ?? ['#A589E8', '#DDABF4']} style={styles.categoryArt}>
+              <LinearGradient colors={gradients[playlist.id] ?? ['#B3A6E6', '#D9CFF5']} style={styles.categoryArt}>
                 <Text style={styles.categoryIcon}>{playlist.icon}</Text>
               </LinearGradient>
               <View style={styles.categoryBody}>
@@ -216,7 +217,6 @@ export default function MoodPlaylists() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FCFAFF',
   },
   header: {
     flexDirection: 'row',
@@ -224,24 +224,23 @@ const styles = StyleSheet.create({
     paddingTop: HEADER_TOP_PADDING,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: '#FCFAFF',
   },
   backButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 24,
     marginRight: 15,
   },
   backButtonText: {
-    color: 'white',
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: '#111318',
+    color: '#171233',
     fontSize: 17,
     fontWeight: 'bold',
     flex: 1,
@@ -260,26 +259,26 @@ const styles = StyleSheet.create({
   },
   description: {
     fontSize: 16,
-    color: '#666',
+    color: '#4B4560',
     textAlign: 'center',
     marginBottom: 25,
     lineHeight: 24,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
     padding: 15,
-    borderRadius: 15,
+    borderRadius: 20,
     fontStyle: 'italic',
   },
   playlistGrid: {
     marginBottom: 30,
   },
   playlistCard: {
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 20,
     marginBottom: 15,
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
@@ -338,7 +337,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 15,
+    borderRadius: 20,
   },
   spotifyText: {
     color: 'white',
@@ -346,12 +345,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   infoCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 15,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     padding: 20,
     marginBottom: 20,
-    elevation: 5,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -359,22 +358,22 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 15,
     textAlign: 'center',
   },
   infoText: {
     fontSize: 14,
-    color: '#7A68A8',
+    color: '#4B4560',
     marginBottom: 8,
     lineHeight: 20,
   },
   moodGuideCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 15,
+    borderRadius: 20,
     padding: 20,
-    elevation: 5,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -382,7 +381,7 @@ const styles = StyleSheet.create({
   moodGuideTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 15,
     textAlign: 'center',
   },
@@ -395,7 +394,7 @@ const styles = StyleSheet.create({
     width: '48%',
     alignItems: 'center',
     backgroundColor: 'rgba(142, 68, 173, 0.1)',
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 15,
     marginBottom: 10,
   },
@@ -410,28 +409,27 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  featuredHeading: { fontSize: 24, fontWeight: '800', color: '#111318', marginBottom: 14 },
-  featuredCard: { borderRadius: 24, padding: 22, minHeight: 230, justifyContent: 'flex-end' },
+  featuredHeading: { fontSize: 24, fontWeight: '800', color: '#171233', marginBottom: 14 },
+  featuredCard: { borderRadius: 28, padding: 22, minHeight: 230, justifyContent: 'flex-end' },
   featuredIcon: { fontSize: 40, marginBottom: 12 },
   featuredTitle: { fontSize: 24, fontWeight: '800', color: '#FFFFFF' },
   featuredDesc: { fontSize: 15, color: 'rgba(255,255,255,0.92)', lineHeight: 21, marginTop: 6, maxWidth: 300 },
   featuredRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 },
   featuredMeta: { fontSize: 11, letterSpacing: 1.2, fontWeight: '700', color: 'rgba(255,255,255,0.85)' },
-  playPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 20, minHeight: 44, justifyContent: 'center' },
-  playPillText: { fontSize: 15, fontWeight: '700', color: '#111318' },
+  playPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 26, paddingHorizontal: 20, minHeight: 44, justifyContent: 'center' },
+  playPillText: { fontSize: 15, fontWeight: '700', color: '#171233' },
   categoriesRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 26, marginBottom: 14 },
-  categoriesHeading: { fontSize: 20, fontWeight: '800', color: '#111318' },
-  seeAll: { fontSize: 13, color: '#8A8F98', fontWeight: '600' },
+  categoriesHeading: { fontSize: 20, fontWeight: '800', color: '#171233' },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  categoryCard: { width: '48%', backgroundColor: '#FFFFFF', borderRadius: 20, overflow: 'hidden', marginBottom: 16, shadowColor: '#C3A6E8', shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  categoryCard: { width: '48%', backgroundColor: '#FFFFFF', borderRadius: 24, overflow: 'hidden', marginBottom: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   categoryArt: { height: 110, alignItems: 'center', justifyContent: 'center' },
   categoryIcon: { fontSize: 40 },
   categoryBody: { padding: 14 },
-  categoryTitle: { fontSize: 16, fontWeight: '800', color: '#111318' },
-  categoryDesc: { fontSize: 13, color: '#5F4B8B', lineHeight: 18, marginTop: 4 },
-  miniPlayer: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 16, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 12, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
-  miniArt: { width: 48, height: 48, borderRadius: 12, backgroundColor: '#D6DDFA', alignItems: 'center', justifyContent: 'center' },
-  miniTitle: { fontSize: 15, fontWeight: '800', color: '#111318' },
-  miniSub: { fontSize: 12, color: '#8A8F98', marginTop: 2 },
-  miniPlay: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#111318', alignItems: 'center', justifyContent: 'center' },
+  categoryTitle: { fontSize: 16, fontWeight: '800', color: '#171233' },
+  categoryDesc: { fontSize: 13, color: '#4B4560', lineHeight: 18, marginTop: 4 },
+  miniPlayer: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 16, backgroundColor: '#FFFFFF', borderRadius: 24, padding: 12, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  miniArt: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#D6DDFA', alignItems: 'center', justifyContent: 'center' },
+  miniTitle: { fontSize: 15, fontWeight: '800', color: '#171233' },
+  miniSub: { fontSize: 12, color: '#6E6A85', marginTop: 2 },
+  miniPlay: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#171233', alignItems: 'center', justifyContent: 'center' },
 });

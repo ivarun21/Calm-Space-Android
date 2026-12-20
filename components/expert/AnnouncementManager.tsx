@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-toast-message';
-import { Colors } from '@/constants/Colors';
 import {
   useDeleteNotification,
   useNotificationsByExpertId,
@@ -14,7 +13,7 @@ import { FIELD_LIMITS, validateAnnouncement } from '@/lib/validation';
 /** All announcements: any expert/admin may edit or delete any of them.
  * Every change is recorded in the admin activity log. */
 export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: string | null; inSheet?: boolean }) {
-  const { data = [], isLoading, isError } = useNotificationsByExpertId(expertId);
+  const { data = [], isLoading, isError, refetch, isRefetching } = useNotificationsByExpertId(expertId);
   const { mutateAsync: updateNotification, isPending: updating } = useUpdateNotification();
   const { mutateAsync: deleteNotification, isPending: deleting } = useDeleteNotification();
   const [editing, setEditing] = useState<Notification | null>(null);
@@ -81,8 +80,24 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
     <View style={[styles.container, inSheet && styles.containerInSheet]}>
       <Text style={styles.heading}>Announcements</Text>
       {isLoading ? (
-        <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading announcements" />
-      ) : isError || data.length === 0 ? (
+        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading announcements" />
+      ) : isError && data.length === 0 ? (
+        <View>
+          <Text style={styles.empty}>Announcements could not be loaded. Please check your connection and try again.</Text>
+          <TouchableOpacity
+            style={[styles.button, { marginTop: 10 }]}
+            onPress={() => { void refetch(); }}
+            disabled={isRefetching}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading announcements"
+            accessibilityState={{ disabled: isRefetching, busy: isRefetching }}
+          >
+            {isRefetching
+              ? <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Retrying" />
+              : <Text style={styles.editText}>Retry</Text>}
+          </TouchableOpacity>
+        </View>
+      ) : data.length === 0 ? (
         <Text style={styles.empty}>No recent announcements.</Text>
       ) : shown.map((item) => (
         <View key={item.id} style={styles.card}>
@@ -96,7 +111,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
                 editable={!busy}
                 accessibilityLabel="Edit announcement title"
                 placeholder="Title"
-                placeholderTextColor={Colors.textSecondary}
+                placeholderTextColor={'#4B4560'}
               />
               <TextInput
                 style={[styles.input, styles.messageInput]}
@@ -107,7 +122,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
                 multiline
                 accessibilityLabel="Edit announcement message"
                 placeholder="Message"
-                placeholderTextColor={Colors.textSecondary}
+                placeholderTextColor={'#4B4560'}
               />
               <View style={styles.row}>
                 <TouchableOpacity
@@ -179,21 +194,21 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
 }
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: Colors.backgroundLight, padding: 15, borderRadius: 15, marginBottom: 20 },
+  container: { backgroundColor: '#EFE9FB', padding: 16, borderRadius: 28, marginBottom: 20 },
   containerInSheet: { marginBottom: 0, backgroundColor: 'transparent', padding: 0 },
-  heading: { fontSize: 16, fontWeight: 'bold', color: Colors.primary, marginBottom: 10 },
-  empty: { color: Colors.textSecondary },
-  card: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: Colors.border, padding: 12, marginBottom: 10 },
-  title: { fontWeight: 'bold', color: Colors.text },
-  message: { color: Colors.textSecondary, marginTop: 2 },
-  meta: { color: Colors.textLight, fontSize: 12, marginTop: 4 },
-  input: { color: Colors.text, backgroundColor: '#fff', borderRadius: 10, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: Colors.border, minHeight: 48, fontSize: 16 },
+  heading: { fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 10 },
+  empty: { color: '#4B4560' },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 16, marginBottom: 10, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10, elevation: 2 },
+  title: { fontWeight: 'bold', color: '#171233' },
+  message: { color: '#4B4560', marginTop: 2 },
+  meta: { color: '#6E6A85', fontSize: 12, marginTop: 4 },
+  input: { color: '#171233', backgroundColor: '#fff', borderRadius: 20, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: '#D9CFF5', minHeight: 48, fontSize: 16 },
   messageInput: { minHeight: 80, maxHeight: 180, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  button: { minHeight: 44, minWidth: 88, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eee' },
-  saveButton: { backgroundColor: Colors.primary },
+  button: { minHeight: 44, minWidth: 88, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFE9FB' },
+  saveButton: { backgroundColor: '#5B4BC4' },
   saveText: { color: '#fff', fontWeight: 'bold' },
-  cancelText: { color: Colors.text, fontWeight: 'bold' },
-  editText: { color: Colors.primary, fontWeight: 'bold' },
+  cancelText: { color: '#171233', fontWeight: 'bold' },
+  editText: { color: '#5B4BC4', fontWeight: 'bold' },
   deleteText: { color: '#BC3232', fontWeight: 'bold' },
 });

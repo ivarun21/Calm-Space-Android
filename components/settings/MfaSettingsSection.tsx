@@ -5,7 +5,6 @@ import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Colors } from '@/constants/Colors';
 import { recordAudit } from '@/lib/integrity';
 import { supabase } from '@/lib/supabase';
 import {
@@ -17,16 +16,16 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { scheduleAutoFocus, useAutoFocusInput } from '@/lib/useAutoFocusInput';
 
 const inputStyle = {
-  borderWidth: 1, borderColor: Colors.border, borderRadius: 16, paddingHorizontal: 16,
-  minHeight: 56, color: Colors.text, backgroundColor: Colors.white, marginBottom: 10,
+  borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
+  minHeight: 56, color: '#171233', backgroundColor: '#FFFFFF', marginBottom: 10,
   fontSize: 18, letterSpacing: 4, textAlign: 'center' as const,
 };
 const buttonStyle = {
-  backgroundColor: Colors.buttonPrimary, borderRadius: 16, minHeight: 56,
+  backgroundColor: '#5B4BC4', borderRadius: 28, minHeight: 56,
   alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 12, paddingHorizontal: 12,
 };
 const ghostButtonStyle = {
-  ...buttonStyle, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border,
+  ...buttonStyle, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7E0F5',
 };
 
 export function MfaSettingsSection() {
@@ -132,34 +131,34 @@ export function MfaSettingsSection() {
 
   return (
     <View style={{ marginBottom: 8 }}>
-      <Text style={{ color: Colors.text, fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
+      <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
         Authenticator app (extra security)
       </Text>
-      <Text style={{ color: Colors.textSecondary, marginBottom: 12, lineHeight: 20 }}>
+      <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
         Add a 6-digit code from an authenticator app (Google Authenticator, Microsoft
         Authenticator, etc.) on top of your password when you sign in.
       </Text>
 
       {loading ? (
-        <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading authenticator status" />
+        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading authenticator status" />
       ) : loadError && !verified && !enrollment ? (
         <>
-          <Text style={{ color: Colors.error, marginBottom: 12, lineHeight: 20 }}>
+          <Text style={{ color: '#B3261E', marginBottom: 12, lineHeight: 20 }}>
             {loadError} Your authenticator may already be on — please try again before setting up a new one.
           </Text>
           <TouchableOpacity style={buttonStyle} disabled={busy}
             onPress={() => { setLoading(true); void refresh(); }}
             accessibilityRole="button" accessibilityLabel="Retry loading authenticator status">
-            <Text style={{ color: Colors.white, fontWeight: '700' }}>Retry</Text>
+            <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Retry</Text>
           </TouchableOpacity>
         </>
       ) : verified && !enrollment ? (
         <>
-          <Text style={{ color: Colors.success, fontWeight: '600', marginBottom: 12 }}>
+          <Text style={{ color: '#2E7D5B', fontWeight: '600', marginBottom: 12 }}>
             Authenticator is ON for this account.
           </Text>
           {loadError ? (
-            <Text style={{ color: Colors.error, marginBottom: 12, lineHeight: 20 }}>{loadError}</Text>
+            <Text style={{ color: '#B3261E', marginBottom: 12, lineHeight: 20 }}>{loadError}</Text>
           ) : null}
           {showDisable ? (
             <>
@@ -170,10 +169,10 @@ export function MfaSettingsSection() {
                 returnKeyType="next"
                 onFocus={() => setDisableFocusTarget('password')}
                 onSubmitEditing={() => disableCodeRef.current?.focus()}
-                cursorColor={Colors.primary}
+                cursorColor={'#5B4BC4'}
                 style={{ ...inputStyle, letterSpacing: 0, textAlign: 'left', fontSize: 16 }}
                 placeholder="Enter your password to turn it off"
-                placeholderTextColor={Colors.textLight}
+                placeholderTextColor={'#8A84A3'}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
@@ -186,12 +185,12 @@ export function MfaSettingsSection() {
                 showSoftInputOnFocus
                 selectTextOnFocus
                 onFocus={() => setDisableFocusTarget('code')}
-                cursorColor={Colors.primary}
+                cursorColor={'#5B4BC4'}
                 textContentType="oneTimeCode"
                 autoComplete="one-time-code"
                 style={inputStyle}
                 placeholder="6-digit code"
-                placeholderTextColor={Colors.textLight}
+                placeholderTextColor={'#8A84A3'}
                 value={disableCode}
                 onChangeText={(t) => setDisableCode(t.replace(/\D/g, '').slice(0, 6))}
                 keyboardType="number-pad"
@@ -201,24 +200,24 @@ export function MfaSettingsSection() {
               <TouchableOpacity style={buttonStyle} disabled={busy || !password.trim() || disableCode.length !== 6}
                 onPress={() => void confirmDisable()}
                 accessibilityRole="button" accessibilityLabel="Confirm turning off authenticator">
-                <Text style={{ color: Colors.white, fontWeight: '700' }}>{busy ? 'Please wait...' : 'Turn off authenticator'}</Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{busy ? 'Please wait...' : 'Turn off authenticator'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={ghostButtonStyle} disabled={busy}
                 onPress={() => { setShowDisable(false); setPassword(''); setDisableCode(''); setDisableFocusTarget('password'); }}
                 accessibilityRole="button" accessibilityLabel="Cancel">
-                <Text style={{ color: Colors.primary, fontWeight: '700' }}>Cancel</Text>
+                <Text style={{ color: '#5B4BC4', fontWeight: '700' }}>Cancel</Text>
               </TouchableOpacity>
             </>
           ) : (
             <TouchableOpacity style={ghostButtonStyle} disabled={busy} onPress={() => { setDisableFocusTarget('password'); setShowDisable(true); }}
               accessibilityRole="button" accessibilityLabel="Turn off authenticator">
-              <Text style={{ color: Colors.error, fontWeight: '700' }}>Turn off authenticator</Text>
+              <Text style={{ color: '#B3261E', fontWeight: '700' }}>Turn off authenticator</Text>
             </TouchableOpacity>
           )}
         </>
       ) : enrollment ? (
         <>
-          <Text style={{ color: Colors.text, marginBottom: 10, lineHeight: 20 }}>
+          <Text style={{ color: '#171233', marginBottom: 10, lineHeight: 20 }}>
             1. Scan this QR code with your authenticator app, or type the secret key below.
             {'\n'}2. Enter the 6-digit code it shows.
           </Text>
@@ -229,8 +228,8 @@ export function MfaSettingsSection() {
             onPress={() => { void Clipboard.setStringAsync(enrollment.secret); Alert.alert('Copied', 'Secret key copied.'); }}
             accessibilityRole="button" accessibilityLabel="Copy secret key"
             style={{ marginBottom: 12 }}>
-            <Text style={{ color: Colors.textSecondary, textAlign: 'center' }}>Secret key (tap to copy)</Text>
-            <Text selectable style={{ color: Colors.text, fontWeight: '700', textAlign: 'center', letterSpacing: 1 }}>
+            <Text style={{ color: '#4B4560', textAlign: 'center' }}>Secret key (tap to copy)</Text>
+            <Text selectable style={{ color: '#171233', fontWeight: '700', textAlign: 'center', letterSpacing: 1 }}>
               {enrollment.secret}
             </Text>
           </TouchableOpacity>
@@ -239,12 +238,12 @@ export function MfaSettingsSection() {
             autoFocus
             showSoftInputOnFocus
             selectTextOnFocus
-            cursorColor={Colors.primary}
+            cursorColor={'#5B4BC4'}
             textContentType="oneTimeCode"
             autoComplete="one-time-code"
             style={inputStyle}
             placeholder="6-digit code"
-            placeholderTextColor={Colors.textLight}
+            placeholderTextColor={'#8A84A3'}
             value={code}
             onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad"
@@ -254,18 +253,18 @@ export function MfaSettingsSection() {
           <TouchableOpacity style={buttonStyle} disabled={busy || code.length !== 6}
             onPress={() => void confirmEnroll()}
             accessibilityRole="button" accessibilityLabel="Verify code and turn on authenticator">
-            <Text style={{ color: Colors.white, fontWeight: '700' }}>{busy ? 'Please wait...' : 'Verify and turn on'}</Text>
+            <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{busy ? 'Please wait...' : 'Verify and turn on'}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={ghostButtonStyle} disabled={busy}
             onPress={() => { setEnrollment(null); setCode(''); }}
             accessibilityRole="button" accessibilityLabel="Cancel authenticator setup">
-            <Text style={{ color: Colors.primary, fontWeight: '700' }}>Cancel</Text>
+            <Text style={{ color: '#5B4BC4', fontWeight: '700' }}>Cancel</Text>
           </TouchableOpacity>
         </>
       ) : (
         <TouchableOpacity style={buttonStyle} disabled={busy} onPress={() => void beginEnroll()}
           accessibilityRole="button" accessibilityLabel="Set up authenticator app">
-          <Text style={{ color: Colors.white, fontWeight: '700' }}>{busy ? 'Please wait...' : 'Set up authenticator app'}</Text>
+          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{busy ? 'Please wait...' : 'Set up authenticator app'}</Text>
         </TouchableOpacity>
       )}
     </View>

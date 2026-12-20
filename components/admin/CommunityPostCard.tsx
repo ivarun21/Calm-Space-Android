@@ -30,10 +30,19 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
   // Broken/expired media URLs fall back to a placeholder instead of a blank box.
   const [failedMediaUri, setFailedMediaUri] = useState<string | null>(null);
   const mediaFailed = !!post.media_url && failedMediaUri === post.media_url;
+  // Older rows can carry a null media_type: recognise the kind from
+  // the file extension instead of treating every such file as video.
+  const mediaKind = post.media_type ?? (() => {
+    const ext = String(post.media_url ?? '').split(/[?#]/)[0]
+      .match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+    if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif'].includes(ext)) return 'image';
+    if (ext && ['mp4', 'mov', 'm4v', 'webm', '3gp'].includes(ext)) return 'video';
+    return null;
+  })();
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           style={styles.authorBtn}
           onPress={() => onAuthorPress?.(post)}
           disabled={!onAuthorPress}
@@ -53,14 +62,14 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
           </View>
         </TouchableOpacity>
         {!post.pending && (
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           onPress={() => setMenuOpen((open) => !open)}
           style={styles.deleteBtn}
           accessibilityRole="button"
           accessibilityLabel={`Post options for ${post.author_username}`}
           accessibilityState={{ expanded: menuOpen }}
         >
-          <Ionicons name="ellipsis-vertical" size={20} color="#7452C2" />
+          <Ionicons name="ellipsis-vertical" size={20} color="#5B4BC4" />
         </TouchableOpacity>
         )}
       </View>
@@ -68,48 +77,48 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
       {menuOpen && (
         <View style={styles.menu}>
           {onMessagePress && (
-            <TouchableOpacity
+            <TouchableOpacity activeOpacity={0.85}
               style={styles.menuItem}
               onPress={() => { setMenuOpen(false); onMessagePress(post); }}
               accessibilityRole="button"
               accessibilityLabel={`Message ${post.author_username}`}
             >
-              <Ionicons name="chatbubble-outline" size={18} color="#7452C2" />
+              <Ionicons name="chatbubble-outline" size={18} color="#5B4BC4" />
               <Text style={styles.menuText}>Message</Text>
             </TouchableOpacity>
           )}
           {onToggleBlockPress && (
-            <TouchableOpacity
+            <TouchableOpacity activeOpacity={0.85}
               style={styles.menuItem}
               onPress={() => { setMenuOpen(false); onToggleBlockPress(post); }}
               accessibilityRole="button"
               accessibilityLabel={blocked ? `Unblock ${post.author_username}` : `Block ${post.author_username}`}
             >
-              <Ionicons name={blocked ? 'checkmark-circle-outline' : 'ban-outline'} size={18} color="#C94F6D" />
-              <Text style={[styles.menuText, { color: '#C94F6D' }]}>{blocked ? 'Unblock User' : 'Block User'}</Text>
+              <Ionicons name={blocked ? 'checkmark-circle-outline' : 'ban-outline'} size={18} color="#9D174D" />
+              <Text style={[styles.menuText, { color: '#9D174D' }]}>{blocked ? 'Unblock User' : 'Block User'}</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             style={styles.menuItem}
             onPress={() => { setMenuOpen(false); onDeletePress(post); }}
             accessibilityRole="button"
             accessibilityLabel={`Delete post by ${post.author_username}`}
           >
-            <Ionicons name="trash-outline" size={18} color="#C94F6D" />
-            <Text style={[styles.menuText, { color: '#C94F6D' }]}>Delete Post</Text>
+            <Ionicons name="trash-outline" size={18} color="#9D174D" />
+            <Text style={[styles.menuText, { color: '#9D174D' }]}>Delete Post</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {post.pending && <Text style={styles.pendingChip}>Posting...</Text>}
 
-      {post.content && (
+      {!!post.content && (
         <Text style={styles.content}>{post.content}</Text>
       )}
 
-      {post.media_url && (
+      {!!post.media_url && (
         <View style={styles.mediaContainer}>
-          {post.media_type === 'image' && !mediaFailed ? (
+          {mediaKind === 'image' && !mediaFailed ? (
             <Image
               source={{ uri: post.media_url }}
               style={styles.media}
@@ -117,7 +126,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
               onError={() => setFailedMediaUri(post.media_url ?? null)}
               accessibilityLabel="Post image"
             />
-          ) : post.media_type === 'image' ? (
+          ) : mediaKind === 'image' ? (
             <View style={styles.videoPlaceholder} accessibilityLabel="Post image could not be loaded">
               <Ionicons name="image-outline" size={48} color="white" />
               <Text style={styles.videoText}>Image unavailable</Text>
@@ -128,13 +137,13 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
         </View>
       )}
 
-      <TouchableOpacity
+      <TouchableOpacity activeOpacity={0.85}
         style={styles.commentsBtn}
         onPress={() => onCommentsPress(post)}
         accessibilityRole="button"
         accessibilityLabel={`View comments on post by ${post.author_username}`}
       >
-        <Ionicons name="chatbubble-outline" size={16} color="#A589E8" />
+        <Ionicons name="chatbubble-outline" size={16} color="#5B4BC4" />
         <Text style={styles.commentsText}>Comments</Text>
       </TouchableOpacity>
     </View>
@@ -145,20 +154,21 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
     margin: 10,
-    borderRadius: 15,
-    padding: 15,
+    borderRadius: 26,
+    padding: 16,
+    shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
   authorBtn: {
     flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', minHeight: 44,
   },
   menu: {
-    backgroundColor: '#F7F2FC', borderRadius: 12, padding: 6, marginBottom: 10,
+    backgroundColor: '#EFE9FB', borderRadius: 18, padding: 6, marginBottom: 10,
   },
   menuItem: {
     flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48,
-    paddingHorizontal: 12, borderRadius: 8,
+    paddingHorizontal: 12, borderRadius: 14,
   },
-  menuText: { color: '#35215E', fontSize: 15, fontWeight: '600' },
+  menuText: { color: '#171233', fontSize: 15, fontWeight: '600' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -167,19 +177,19 @@ const styles = StyleSheet.create({
   avatar: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 24,
     marginRight: 10,
     borderWidth: 2,
-    borderColor: '#A589E8',
+    borderColor: '#D9CFF5',
   },
   username: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
   },
   time: {
     fontSize: 12,
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   deleteBtn: {
     minWidth: 44,
@@ -190,7 +200,7 @@ const styles = StyleSheet.create({
   },
   content: {
     fontSize: 16,
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 10,
     lineHeight: 22,
   },
@@ -201,14 +211,14 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 16 / 10,
     maxHeight: 320,
-    borderRadius: 10,
+    borderRadius: 20,
   },
   videoPlaceholder: {
     width: '100%',
     aspectRatio: 16 / 10,
     maxHeight: 320,
     backgroundColor: '#000',
-    borderRadius: 10,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -218,25 +228,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   pendingChip: {
-    alignSelf: 'flex-start', backgroundColor: '#FBEFC4', color: '#5C389E',
+    alignSelf: 'flex-start', backgroundColor: '#FDEBD7', color: '#C2610C',
     fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: 999, overflow: 'hidden', marginBottom: 8,
   },
-  video: { aspectRatio: 16 / 10, height: undefined, maxHeight: 320, borderRadius: 10 },
+  video: { aspectRatio: 16 / 10, height: undefined, maxHeight: 320, borderRadius: 18 },
   commentsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#F3EEFF',
-    borderRadius: 8,
+    backgroundColor: '#E7E4FB',
+    borderRadius: 999,
     alignSelf: 'flex-start',
     marginTop: 5,
   },
   commentsText: {
     marginLeft: 5,
-    color: '#A589E8',
+    color: '#5B4BC4',
     fontSize: 14,
     fontWeight: '600',
   },

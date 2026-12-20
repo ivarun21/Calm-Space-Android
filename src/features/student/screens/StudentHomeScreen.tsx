@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -16,6 +17,7 @@ import { MoodCalendar } from '@/components/student/MoodCalendar';
 import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
+import { currentMoodSlot, getLocalDateKey, moodSlotForEntryTime } from '@/lib/moodSafety';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
@@ -23,12 +25,15 @@ import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
 import showAppAlert from '@/lib/appAlert';
 
-// Home design (Varun screenshot 18 Dec): pale lavender, blue check-in
-// card, purple Breathe, pink Journal, lavender Create, dark pill tabs.
+// Home design (Varun screenshot 19 Dec "Evening Calm"): pale pink-lavender
+// gradient, white check-in card, lavender Breathe, pink Journal,
+// light-blue Create, light pill tabs. Colours sampled from the image.
 const C = {
-  bgTop: '#FCFAFF', bgBottom: '#F4ECFB', ink: '#111318', sub: '#3D4452',
-  checkin: '#D6DDFA', breathe: '#DDABF4', reflect: '#E9A5B4',
-  create: '#D4C7E3', tabBar: '#2E3643', tabActive: '#3B82C4', tabIdle: '#7C8798',
+  bgTop: '#FDF7FF', bgBottom: '#F1E7FA', ink: '#171233', sub: '#4B4560',
+  checkin: '#FFFFFF', breathe: '#EFE9FB', breatheBorder: '#D9CFF5',
+  journal: '#FBDCE6', journalInk: '#9D174D', create: '#E3EAFB',
+  tabBar: '#F6F4FD', tabActive: '#2E6BD8', tabIdle: '#6E6A85',
+  streakBg: '#FDEBD7', streakInk: '#C2610C', todayBg: '#E7E4FB', todayInk: '#5B4BC4',
 };
 
 const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
@@ -36,17 +41,34 @@ const TAB_SPACE = 92;
 
 // Five faces in the design, mapped to existing mood values so slot
 // logic, calendar and history stay exactly as before.
+// New design labels, same saved mood values as before:
+// Stressed=Angry, Restless=Sad, Neutral=Neutral, Calm=Good, Joyful=Happy.
 const FACES = [
-  { emoji: '😡', label: 'Angry', circle: '#F6D5D5', stroke: '#F08A8A', kind: 'angry' },
-  { emoji: '😔', label: 'Sad', circle: '#F7E3D3', stroke: '#F2B183', kind: 'sad' },
-  { emoji: '😐', label: 'Neutral', circle: '#F7F0D3', stroke: '#EBCB6B', kind: 'neutral' },
-  { emoji: '🙂', label: 'Good', circle: '#DCE8D8', stroke: '#8FB573', kind: 'good' },
-  { emoji: '😄', label: 'Happy', circle: '#D3E2F7', stroke: '#4A90D9', kind: 'happy' },
+  { emoji: '😡', label: 'Stressed', circle: '#FBD9D5', stroke: '#E05252', kind: 'angry' },
+  { emoji: '😔', label: 'Restless', circle: '#FBE3C8', stroke: '#E08A2E', kind: 'sad' },
+  { emoji: '😐', label: 'Neutral', circle: '#F7EBC0', stroke: '#C9A227', kind: 'neutral' },
+  { emoji: '🙂', label: 'Calm', circle: '#CDEED3', stroke: '#2E9E4F', kind: 'good' },
+  { emoji: '😄', label: 'Joyful', circle: '#CFE2FB', stroke: '#3B7DD8', kind: 'happy' },
 ];
 
 function getGreeting() {
   const hour = new Date().getHours();
-  return hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : hour < 21 ? 'Good Evening' : 'Good Night';
+  return hour < 12 ? 'Morning Calm' : hour < 17 ? 'Afternoon Calm' : hour < 21 ? 'Evening Calm' : 'Night Calm';
+}
+
+function todayLabel() {
+  return new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+// Real check-in streak from mood entries: consecutive days ending
+// today (or yesterday if today is not saved yet). Never faked.
+function moodStreak(daily: Record<string, unknown[]>) {
+  const has = (d: Date) => (daily[getLocalDateKey(d)]?.length ?? 0) > 0;
+  const cursor = new Date();
+  if (!has(cursor)) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (has(cursor)) { streak += 1; cursor.setDate(cursor.getDate() - 1); }
+  return streak;
 }
 
 export default function StudentHome() {
@@ -74,6 +96,10 @@ export default function StudentHome() {
       userId: session?.user.id,
       onMessageTap: (senderId) => router.push({ pathname: '/student/chat', params: { participantId: senderId } }),
       onMoodTap: () => { void (async () => { if (await checkForMoodPrompt()) setMoodModalVisible(true); })(); },
+      onEventTap: (type) => {
+        if (type === 'booking') router.push('/student/student-calm');
+        else setActiveTab('home');
+      },
     });
 
   useEffect(() => {
@@ -88,12 +114,32 @@ export default function StudentHome() {
 
   const handleSelectMood = async (mood: string, note?: string) => saveMood(mood, note ?? '');
 
+  // Which face is already saved: the current slot's entry inside
+  // check-in hours, otherwise today's latest unscheduled entry.
+  const [justSavedFace, setJustSavedFace] = useState<{ emoji: string; key: string } | null>(null);
+  const todayEntries = dailyMoodEntries[getLocalDateKey()] ?? [];
+  const activeSlot = currentMoodSlot();
+  const savedEntry = activeSlot
+    ? todayEntries.find((e: any) => e.scheduleKey === activeSlot.scheduleKey)
+    : [...todayEntries].reverse().find((e: any) => !e.scheduleKey && !moodSlotForEntryTime(e.time));
+  const savedKey = `${getLocalDateKey()}:${activeSlot?.scheduleKey ?? 'unscheduled'}`;
+  const savedFaceEmoji = (justSavedFace?.key === savedKey ? justSavedFace.emoji : null) ?? savedEntry?.emoji ?? null;
+  const savedFace = FACES.find((f) => f.emoji === savedFaceEmoji);
+  const streak = moodStreak(dailyMoodEntries);
+
   const tapFace = async (face: typeof FACES[number]) => {
     if (savingFace) return;
+    if (face.emoji === savedFaceEmoji) {
+      showAppAlert.alert('Already saved', `Your mood is already saved as ${face.label}.`);
+      return;
+    }
     setSavingFace(face.emoji);
     try {
       const ok = await saveMood(face.emoji, '');
-      if (ok) showAppAlert.alert('Saved', `Mood saved: ${face.label}`);
+      if (ok) {
+        setJustSavedFace({ emoji: face.emoji, key: savedKey });
+        showAppAlert.alert('Saved', `Mood saved: ${face.label}`);
+      }
     } finally { setSavingFace(null); }
   };
 
@@ -101,63 +147,107 @@ export default function StudentHome() {
   const messagesRoute = params.registration ? `/student/message?registration=${params.registration}` : '/student/message';
 
   return (
-    <LinearGradient colors={[C.bgTop, C.bgBottom]} style={{ flex: 1 }}>
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1 }}>
       <SmoothFadeIn key={activeTab} style={{ flex: 1 }}>
         {activeTab === 'home' && (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-              <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
-                <Text style={{ color: C.ink, fontSize: 30, fontWeight: '800' }} numberOfLines={2}>{getGreeting()}</Text>
-                <Text style={{ color: C.sub, fontSize: 16, marginTop: 6 }}>Take a moment for yourself.</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
+                <Ionicons name="moon" size={16} color="#6E6A85" />
+                <Text style={{ color: C.sub, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{todayLabel()}</Text>
               </View>
+              {streak >= 2 && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.streakBg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, marginRight: 10 }}>
+                  <Ionicons name="flame" size={14} color={C.streakInk} />
+                  <Text style={{ color: C.streakInk, fontSize: 12, fontWeight: '700' }}>{streak}-Day Streak</Text>
+                </View>
+              )}
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push(settingsRoute as never)}>
-                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderColor: '#8B7A63' }} />
+                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: '#FFFFFF' }} />
               </TouchableOpacity>
             </View>
+            <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 }} numberOfLines={2}>{getGreeting()}</Text>
+            <Text style={{ color: C.sub, fontSize: 15, marginTop: 6 }}>Take a gentle breath and check in with yourself.</Text>
 
-            <View style={{ backgroundColor: C.checkin, borderRadius: 34, padding: 22, marginTop: 26 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name="heart-outline" size={22} color="#2E6BD8" />
-                <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>Daily Check-in</Text>
+            <View style={{ backgroundColor: C.checkin, borderRadius: 28, padding: 20, marginTop: 22, shadowColor: '#8B7AC8', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Ionicons name="pulse" size={22} color="#5B4BC4" />
+                  <Text style={{ color: C.ink, fontSize: 19, fontWeight: '800' }}>Daily Check-in</Text>
+                </View>
+                <View style={{ backgroundColor: C.todayBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
+                  <Text style={{ color: C.todayInk, fontSize: 12, fontWeight: '700' }}>Today</Text>
+                </View>
               </View>
-              <Text style={{ color: C.ink, fontSize: 16, marginTop: 16 }}>How is your heart feeling right now?</Text>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 }}>
-                {FACES.map((face) => (
-                  <TouchableOpacity key={face.label} accessibilityRole="button" accessibilityLabel={`Save ${face.label} mood`}
+              <Text style={{ color: C.sub, fontSize: 15, marginTop: 14 }}>How is your heart feeling right now?</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 }}>
+                {FACES.map((face) => {
+                  const isSaved = face.emoji === savedFaceEmoji;
+                  return (
+                  <TouchableOpacity key={face.label} accessibilityRole="button"
+                    accessibilityLabel={isSaved ? `${face.label} mood, saved` : `Save ${face.label} mood`}
+                    accessibilityState={{ selected: isSaved }}
                     disabled={!!savingFace} onPress={() => void tapFace(face)}
-                    style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: face.circle, alignItems: 'center', justifyContent: 'center', opacity: savingFace && savingFace !== face.emoji ? 0.5 : 1 }}>
-                    <MoodFace kind={face.kind} stroke={face.stroke} />
+                    style={{ alignItems: 'center', width: 56, opacity: savingFace && savingFace !== face.emoji ? 0.5 : 1 }}>
+                    <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: face.circle, alignItems: 'center', justifyContent: 'center', borderWidth: isSaved ? 3 : 0, borderColor: face.stroke }}>
+                      <MoodFace kind={face.kind} stroke={face.stroke} />
+                    </View>
+                    <Text style={{ color: isSaved ? face.stroke : C.sub, fontSize: 11, fontWeight: isSaved ? '800' : '600', marginTop: 6 }}>{face.label}</Text>
                   </TouchableOpacity>
-                ))}
+                  );
+                })}
               </View>
+              {savedFace && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+                  <Ionicons name="checkmark-circle" size={18} color="#2E9E4F" />
+                  <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700' }}>Saved: {savedFace.label}</Text>
+                </View>
+              )}
             </View>
 
-            <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', marginTop: 30, marginBottom: 16 }}>Your Space</Text>
+            <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', marginTop: 28, marginBottom: 14 }}>Your Space</Text>
 
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Breathe, 4-7-8 technique, 5 minutes"
-              onPress={() => router.push('/student/toolkit-breathing' as never)}
-              style={{ backgroundColor: C.breathe, borderRadius: 36, padding: 24, minHeight: 150, justifyContent: 'flex-end' }}>
-              <View style={{ marginBottom: 14 }}><BreatheIcon /></View>
-              <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800' }}>Breathe</Text>
-              <Text style={{ color: C.ink, fontSize: 15, marginTop: 4 }}>4-7-8 Technique • 5 min</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Breathe, 4-7-8 technique, 5 minutes, start session"
+              activeOpacity={0.85} onPress={() => router.push('/student/toolkit-breathing' as never)}
+              style={{ backgroundColor: C.breathe, borderWidth: 1, borderColor: C.breatheBorder, borderRadius: 28, padding: 22, minHeight: 168, overflow: 'hidden' }}>
+              <View style={{ position: 'absolute', right: 18, top: 24, width: 118, height: 118, borderRadius: 59, backgroundColor: '#E4D8FA', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: '#D3BDF6', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#B388F0' }} />
+                </View>
+              </View>
+              <WindIcon />
+              <Text style={{ color: C.ink, fontSize: 23, fontWeight: '800', marginTop: 14 }}>Breathe</Text>
+              <Text style={{ color: '#5B4BC4', fontSize: 14, fontWeight: '600', marginTop: 4 }}>4-7-8 Technique • 5 min</Text>
+              <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 16 }}>
+                <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>Start Session</Text>
+                <Ionicons name="arrow-forward" size={14} color="#5B4BC4" />
+              </View>
             </TouchableOpacity>
 
-            <View style={{ flexDirection: 'row', gap: 16, marginTop: 18 }}>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Journal"
+            <View style={{ flexDirection: 'row', gap: 14, marginTop: 16 }}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Journal, write your thoughts"
                 onPress={() => router.push('/student/journal' as never)}
-                style={{ flex: 1, backgroundColor: C.reflect, borderRadius: 32, padding: 20, minHeight: 140, justifyContent: 'flex-end' }}>
-                <View style={{ marginBottom: 12 }}><JournalIcon /></View>
-                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800' }}>Journal</Text>
-                <Text style={{ color: C.ink, fontSize: 14, marginTop: 3 }}>Daily Journal</Text>
+                style={{ flex: 1, backgroundColor: C.journal, borderRadius: 26, padding: 18, minHeight: 168 }}>
+                <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                  <JournalIcon />
+                </View>
+                <Text style={{ color: C.journalInk, fontSize: 21, fontWeight: '800', marginTop: 14 }}>Journal</Text>
+                <Text style={{ color: C.journalInk, fontSize: 13, fontWeight: '600', marginTop: 3 }}>Write your thoughts</Text>
+                <View style={{ alignSelf: 'flex-start', backgroundColor: '#F6C3D4', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 }}>
+                  <Text style={{ color: C.journalInk, fontSize: 11, fontWeight: '700' }}>Write today</Text>
+                </View>
               </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create, free canvas"
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create, free canvas, doodle and unwind"
                 onPress={() => router.push('/student/doodle' as never)}
-                style={{ flex: 1, backgroundColor: C.create, borderRadius: 32, padding: 20, minHeight: 140, justifyContent: 'flex-end' }}>
-                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+                style={{ flex: 1, backgroundColor: C.create, borderRadius: 26, padding: 18, minHeight: 168 }}>
+                <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
                   <CreateIcon />
                 </View>
-                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800' }}>Create</Text>
-                <Text style={{ color: C.ink, fontSize: 14, marginTop: 3 }}>Free Canvas</Text>
+                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800', marginTop: 14 }}>Create</Text>
+                <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600', marginTop: 3 }}>Free Canvas</Text>
+                <View style={{ alignSelf: 'flex-start', backgroundColor: '#C9D6F6', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 }}>
+                  <Text style={{ color: '#35509E', fontSize: 11, fontWeight: '700' }}>Doodle & unwind</Text>
+                </View>
               </TouchableOpacity>
             </View>
 
@@ -189,10 +279,12 @@ export default function StudentHome() {
         {activeTab === 'peer' && profile?.type === 'PEER' && <PeerScreen />}
       </SmoothFadeIn>
 
-      {/* Dark pill tab bar from the design */}
-      <View style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 14), backgroundColor: C.tabBar, borderRadius: 32, flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 8, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+      {/* Glass pill tab bar: real blur Android 12+, translucent
+          glass fallback on older phones so it never stutters. */}
+      <View style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 14), borderRadius: 32, overflow: 'hidden', shadowColor: '#8B7AC8', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+        <BlurView intensity={50} tint="light" blurMethod="dimezisBlurViewSdk31Plus" style={{ flexDirection: 'row', paddingVertical: 10, paddingHorizontal: 8, backgroundColor: 'rgba(246,244,253,0.88)' }}>
         {[
-          { key: 'home', label: 'Home', icon: 'home-outline' as const, onPress: () => setActiveTab('home') },
+          { key: 'home', label: 'Home', icon: 'home' as const, onPress: () => setActiveTab('home') },
           { key: 'mood', label: 'Stats', icon: 'bar-chart' as const, onPress: () => setActiveTab('mood') },
           { key: 'community', label: 'Community', icon: 'people' as const, onPress: () => router.push('/student/buddy-connect') },
           { key: 'setting', label: 'Settings', icon: 'settings-outline' as const, onPress: () => router.push(settingsRoute as never) },
@@ -202,11 +294,12 @@ export default function StudentHome() {
             <TouchableOpacity key={tab.key} accessibilityRole="button" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}
               onPress={tab.onPress} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
               {/* Plain icon only, no circle background (design) */}
-              <Ionicons name={tab.icon} size={19} color={active ? C.tabActive : C.tabIdle} />
-              <Text style={{ fontSize: 10, fontWeight: active ? '700' : '500', color: active ? C.tabActive : C.tabIdle }}>{tab.label}</Text>
+              <Ionicons name={tab.icon} size={21} color={active ? C.tabActive : C.tabIdle} />
+              <Text style={{ fontSize: 11, fontWeight: active ? '700' : '500', color: active ? C.tabActive : C.tabIdle }}>{tab.label}</Text>
             </TouchableOpacity>
           );
         })}
+        </BlurView>
       </View>
 
       <MoodCheckInModal visible={moodModalVisible} onClose={() => setMoodModalVisible(false)}
@@ -247,6 +340,14 @@ const MoodFace: React.FC<{ kind: string; stroke: string }> = ({ kind, stroke }) 
   </Svg>
 );
 
+const WindIcon: React.FC = () => (
+  <Svg width={44} height={34} viewBox="0 0 48 36">
+    <Path d="M4 10h22a6 6 0 1 0-6-6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+    <Path d="M2 19h30a6 6 0 1 1-6 6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+    <Path d="M6 28h14" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+  </Svg>
+);
+
 const BreatheIcon: React.FC = () => (
   <Svg width={42} height={42} viewBox="0 0 48 48">
     <Path d="M4 14h7M6 19h6" stroke={C.ink} strokeWidth="2" strokeLinecap="round" />
@@ -258,8 +359,8 @@ const BreatheIcon: React.FC = () => (
 
 const JournalIcon: React.FC = () => (
   <Svg width={30} height={34} viewBox="0 0 30 34">
-    <Rect x="5" y="3" width="19" height="28" rx="3" fill="none" stroke={C.ink} strokeWidth="2" />
-    <Path d="M9 3v28M18 3v7l-2.5-2L13 10V3" fill="none" stroke={C.ink} strokeWidth="1.8" strokeLinejoin="round" />
+    <Rect x="5" y="3" width="19" height="28" rx="3" fill="none" stroke={C.journalInk} strokeWidth="2" />
+    <Path d="M9 3v28M18 3v7l-2.5-2L13 10V3" fill="none" stroke={C.journalInk} strokeWidth="1.8" strokeLinejoin="round" />
   </Svg>
 );
 

@@ -3,12 +3,11 @@
 // this explains the status plainly instead of showing a broken button.
 import React, { useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { isPasskeyAvailable, registerPasskey } from '@/lib/passkey';
 import { Alert } from '@/lib/appAlert';
 
 const buttonStyle = {
-  backgroundColor: Colors.buttonPrimary, borderRadius: 16, minHeight: 56,
+  backgroundColor: '#5B4BC4', borderRadius: 28, minHeight: 56,
   alignItems: 'center' as const, justifyContent: 'center' as const,
   marginBottom: 12, paddingHorizontal: 12,
 };
@@ -32,10 +31,10 @@ export function PasskeySettingsSection() {
 
   return (
     <View style={{ marginBottom: 8 }}>
-      <Text style={{ color: Colors.text, fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
+      <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
         Passkey
       </Text>
-      <Text style={{ color: Colors.textSecondary, marginBottom: 12, lineHeight: 20 }}>
+      <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
         {available
           ? 'Sign in with fingerprint or face. No password needed.'
           : 'Coming soon. Sign in with your password as usual.'}
@@ -44,7 +43,7 @@ export function PasskeySettingsSection() {
         <TouchableOpacity style={buttonStyle} disabled={busy}
           onPress={() => void beginRegister()}
           accessibilityRole="button" accessibilityLabel="Add a passkey">
-          <Text style={{ color: Colors.white, fontWeight: '700' }}>
+          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
             {busy ? 'Please wait...' : 'Add a passkey'}
           </Text>
         </TouchableOpacity>

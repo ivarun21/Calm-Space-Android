@@ -259,7 +259,7 @@ export async function clearLocalNotificationsAfterLogout(): Promise<boolean> {
   for (const clear of [
     () => Notifications.dismissAllNotificationsAsync(),
     () => Notifications.cancelAllScheduledNotificationsAsync(),
-    () => Notifications.setBadgeCountAsync(0),
+    ...(Platform.OS === 'web' ? [] : [() => Notifications.setBadgeCountAsync(0)]),
   ]) {
     try {
       await clear();
@@ -304,6 +304,9 @@ export async function sendLocalNotification(
 
 /** Keep the phone's app-icon badge in step with the unread count. */
 export async function syncAppBadgeCount(count: number): Promise<void> {
+  // Web badge (badgin) rewrites document.title and throws on
+  // navigation; the badge is a phone app-icon feature only.
+  if (Platform.OS === 'web') return;
   const Notifications = getNotificationsModule();
   if (!Notifications) return;
   try {

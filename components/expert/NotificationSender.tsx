@@ -45,7 +45,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
       <TextInput
         style={styles.input}
         placeholder="Title"
-        placeholderTextColor={Colors.textSecondary}
+        placeholderTextColor="#6E6A85"
         value={form.title}
         onChangeText={t => setForm({...form, title: t})}
         maxLength={FIELD_LIMITS.announcementTitle}
@@ -59,7 +59,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
         ref={messageInputRef}
         style={[styles.input, styles.messageInput]}
         placeholder="Message"
-        placeholderTextColor={Colors.textSecondary}
+        placeholderTextColor="#6E6A85"
         value={form.message}
         onChangeText={m => setForm({...form, message: m})}
         maxLength={FIELD_LIMITS.announcementMessage}
@@ -102,12 +102,12 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
 };
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: Colors.backgroundLight, padding: 15, borderRadius: 15, marginBottom: 20 },
+  container: { backgroundColor: '#FFFFFF', padding: 18, borderRadius: 26, marginBottom: 20, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   label: { fontSize: 16, fontWeight: 'bold', marginBottom: 10 },
-  input: { backgroundColor: '#fff', borderRadius: 10, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: Colors.border, minHeight: 48, fontSize: 16 },
+  input: { backgroundColor: '#FDF7FF', borderRadius: 20, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#D9CFF5', minHeight: 48, fontSize: 16, color: '#171233' },
   messageInput: { minHeight: 80, maxHeight: 180, textAlignVertical: 'top' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  chip: { paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center', flexShrink: 1, backgroundColor: '#EDE6FA', borderRadius: 10 },
-  sendButton: { backgroundColor: Colors.primary, paddingHorizontal: 20, paddingVertical: 10, minHeight: 44, minWidth: 88, alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: 10 },
+  chip: { paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center', flexShrink: 1, backgroundColor: '#E7E4FB', borderRadius: 999 },
+  sendButton: { backgroundColor: '#5B4BC4', paddingHorizontal: 22, paddingVertical: 10, minHeight: 44, minWidth: 88, alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: 999 },
   sendText: { color: '#fff', fontWeight: 'bold' }
 });

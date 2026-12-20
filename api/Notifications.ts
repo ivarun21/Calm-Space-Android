@@ -86,7 +86,7 @@ export const useInsertNotification = () => {
 
       const announcement: Omit<Notification, 'id'> = {
         sender_id: senderId!,
-        sender_name: (profile.name as string).trim(),
+        sender_name: (typeof profile.name === 'string' ? profile.name?.trim() : '') || 'Calm Space',
         sender_type: newNotification.sender_type,
         receiver_type: newNotification.receiver_type,
         title: newNotification.title.trim(),

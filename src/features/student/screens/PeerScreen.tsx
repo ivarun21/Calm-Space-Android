@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
+import { Colors } from '@/constants/Colors';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Colors, Radius } from "@/constants/Colors";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useAuth } from "@/providers/AuthProvider";
@@ -12,9 +14,27 @@ const PeerScreen = () => {
     const router = useRouter();
     const {session } = useAuth();
     const {data: profile} = useProfile(session?.user.id);
+    const isPeer = profile?.type === 'PEER';
+
+    // Peer-only screen: a non-peer who reaches this route directly
+    // goes back to the student home instead of seeing peer tools.
+    // profile is undefined while loading, so wait for a real answer.
+    useEffect(() => {
+        if (session?.user.id && profile !== undefined && !isPeer) {
+            router.replace('/student/student-home' as never);
+        }
+    }, [session?.user.id, profile, isPeer, router]);
 
     // Peer slots for the next 30 days appear automatically.
-    useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
+    useEffect(() => { if (isPeer) void ensureAutoSlots(profile); }, [profile, isPeer]);
+
+    if (!isPeer) {
+        return (
+            <View style={styles.container}>
+                <Text style={styles.subText}>Loading...</Text>
+            </View>
+        );
+    }
     
     const handleSchedule = () => {
         router.push(profile?.registration_number ? `/student/peer-schedule?registration=${profile.registration_number}` : '/student/peer-schedule');
@@ -25,9 +45,13 @@ const PeerScreen = () => {
     };
 
     return (
-        <View style={styles.container}>
+        <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
             {/* Header */}
             <View style={styles.header}>
+                <View style={styles.dateRow}>
+                    <Ionicons name="moon" size={16} color="#6E6A85" />
+                    <Text style={styles.dateText} numberOfLines={1}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+                </View>
                 <Text style={styles.welcomeText} numberOfLines={2}>Welcome{profile?.name ? `, ${profile.name}` : ''}! 👋</Text>
                 <Text style={styles.subText}>Peer Listener Dashboard</Text>
             </View>
@@ -56,7 +80,7 @@ const PeerScreen = () => {
 
                 {/* My Clients Button */}
                 <TouchableOpacity 
-                    style={styles.button}
+                    style={[styles.button, { backgroundColor: '#FBDCE6' }]}
                     onPress={handleMyClients}
                     activeOpacity={0.8}
                     accessibilityRole="button"
@@ -82,7 +106,7 @@ const PeerScreen = () => {
                 </Text>
             </View>
             <MedicalDisclaimer />
-        </View>
+        </LinearGradient>
     );
 };
 
@@ -92,25 +116,35 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 560,
         alignSelf: 'center',
-        backgroundColor: Colors.background,
-        paddingHorizontal: 4,
+        backgroundColor: '#FDF7FF',
+        paddingHorizontal: 18,
         paddingTop: 20,
         paddingBottom: GLASS_TAB_BAR_SPACE,
     },
     header: {
         marginBottom: 18,
+        alignItems: 'flex-start',
+    },
+    dateRow: {
+        flexDirection: 'row',
         alignItems: 'center',
+        gap: 6,
+        marginBottom: 10,
+    },
+    dateText: {
+        color: '#4B4560',
+        fontSize: 14,
+        fontWeight: '600',
     },
     welcomeText: {
-        textAlign: 'center',
-        fontSize: 22,
-        fontWeight: 'bold',
-        color: Colors.text,
-        marginBottom: 4,
+        fontSize: 28,
+        fontWeight: '800',
+        color: '#171233',
+        marginBottom: 6,
     },
     subText: {
-        fontSize: 14,
-        color: Colors.textSecondary,
+        fontSize: 15,
+        color: '#4B4560',
     },
     // Two small cards side by side, same look as the home buttons.
     buttonContainer: {
@@ -122,25 +156,25 @@ const styles = StyleSheet.create({
         flex: 1,
         maxWidth: 170,
         minHeight: 132,
-        backgroundColor: 'rgba(255,255,255,0.94)',
-        borderRadius: Radius.lg,
+        backgroundColor: '#EFE9FB',
+        borderRadius: 28,
         paddingVertical: 14,
         paddingHorizontal: 10,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: Colors.shadow,
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.22,
+        shadowOpacity: 0.12,
         shadowRadius: 12,
         elevation: 4,
         borderWidth: 1,
-        borderColor: Colors.accentLight,
+        borderColor: '#D9CFF5',
     },
     iconContainer: {
         width: 64,
         height: 64,
         borderRadius: 32,
-        backgroundColor: Colors.accentLight,
+        backgroundColor: '#FFFFFF',
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 8,
@@ -153,26 +187,26 @@ const styles = StyleSheet.create({
     buttonTitle: {
         fontSize: 15,
         fontWeight: '700',
-        color: Colors.text,
+        color: '#171233',
         marginBottom: 4,
         textAlign: 'center',
     },
     buttonDescription: {
         fontSize: 12,
-        color: Colors.textSecondary,
+        color: '#4B4560',
         textAlign: 'center',
         lineHeight: 16,
     },
     infoSection: {
-        backgroundColor: Colors.accentLight,
-        borderRadius: Radius.md,
-        padding: 14,
+        backgroundColor: '#FBDCE6',
+        borderRadius: 24,
+        padding: 16,
         marginTop: 16,
         marginBottom: 16,
     },
     infoText: {
         fontSize: 13,
-        color: Colors.text,
+        color: '#9D174D',
         textAlign: 'center',
         lineHeight: 18,
     },

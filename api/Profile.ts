@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout } from "@/lib/networkTimeout";
 import { Profile } from "@/types/Profile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Toast from "react-native-toast-message";
@@ -60,7 +61,7 @@ export const useProfile = (userId: string | null | undefined) => {
 
       if (error) {
         logger.error('Error fetching profile', error);
-        throw new Error(error.message);
+        throw new Error('Profile could not be loaded. Please try again.');
       }
       return data as Profile;
     },
@@ -245,52 +246,75 @@ export const useDeleteAccount = () => {
 };
 
 /**
- * checkUsernameExists - Securely check if a username is taken
+ * Thrown when an existence check itself fails (network/RPC error).
+ * Callers must ask the user to retry: a failed check is neither
+ * "taken" nor "available", and claiming either would be a lie.
+ */
+export class ExistenceCheckError extends Error {
+  constructor(label: string) {
+    super(`${label} could not be verified. Please check your connection and try again.`);
+    this.name = 'ExistenceCheckError';
+  }
+}
+
+const isMissingFunction = (error: { code?: string } | null): boolean =>
+  error?.code === 'PGRST202' || error?.code === '42883';
+
+/**
+ * checkUsernameExists - Securely check if a username is taken.
+ * Throws ExistenceCheckError when the check cannot be completed.
  */
 export const checkUsernameExists = async (username: string): Promise<boolean> => {
+  let data: unknown;
+  let error: { code?: string } | null;
   try {
-    const { data, error } = await supabase.rpc('check_username_exists', {
+    ({ data, error } = await supabase.rpc('check_username_exists', {
       username_to_check: username
-    });
-
-    if (error) {
-      // No direct-table fallback: anonymous profile reads are an
-      // enumeration hole. Fail closed until the RPC is reachable.
-      logger.error('Error checking username', error);
-      return true;
-    }
-
-    return !!data;
+    }));
   } catch (err) {
     logger.error('Exception checking username', err);
-    return true; // Safe fallback: assume taken
+    throw new ExistenceCheckError('Username');
   }
+  if (error) {
+    // No direct-table fallback: anonymous profile reads are an
+    // enumeration hole.
+    logger.error('Error checking username', error);
+    throw new ExistenceCheckError('Username');
+  }
+  return !!data;
 };
 
 /**
- * checkRegistrationNumberExists - Securely check if a registration number is taken
+ * checkRegistrationNumberExists - Securely check if a registration
+ * number is taken. Throws ExistenceCheckError when the check
+ * cannot be completed.
  */
 export const checkRegistrationNumberExists = async (regNo: string): Promise<boolean> => {
+  // Reject malformed/overflowing registration numbers before any lookup.
+  if (!/^\d+$/.test(regNo)) return true;
+  const regNum = Number(regNo);
+  if (!Number.isSafeInteger(regNum)) return true;
+
+  let data: unknown;
+  let error: { code?: string } | null;
   try {
-    // Reject malformed/overflowing registration numbers before any lookup.
-    if (!/^\d+$/.test(regNo)) return true;
-    const regNum = Number(regNo);
-    if (!Number.isSafeInteger(regNum)) return true;
-
-    const { data, error } = await supabase.rpc('check_registration_exists', {
-      reg_to_check: regNum
-    });
-
-    if (error) {
-      logger.error('Error checking registration number', error);
-      return true; // Fail closed; no anonymous direct-table fallback.
-    }
-
-    return !!data;
+    ({ data, error } = await withNetworkTimeout(
+      supabase.rpc('check_registration_exists', { reg_to_check: regNum }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Registration number check',
+    ));
   } catch (err) {
     logger.error('Exception checking registration number', err);
-    return true; // Safe fallback
+    // Timeout stays distinguishable so signup can say "taking too
+    // long, try again" instead of a generic failure.
+    if (isNetworkTimeoutError(err)) throw err;
+    throw new ExistenceCheckError('Registration number');
   }
+  if (error) {
+    logger.error('Error checking registration number', error);
+    throw new ExistenceCheckError('Registration number');
+  }
+  return !!data;
 };
 
 
@@ -329,18 +353,30 @@ export const useUpdateProfileDetails = () => {
   });
 };
 
-/** Phone duplicate check; best-effort until the RPC migration is applied. */
+/**
+ * Phone duplicate check. Until the RPC migration is applied the
+ * missing-function error alone returns false (do not block saving);
+ * any other failure throws ExistenceCheckError so the caller can
+ * ask for a retry instead of guessing.
+ */
 export const checkPhoneExists = async (phone: string): Promise<boolean> => {
+  if (!/^\d{10}$/.test(phone)) return true;
+  let data: unknown;
+  let error: { code?: string } | null;
   try {
-    if (!/^\d{10}$/.test(phone)) return true;
-    const { data, error } = await supabase.rpc('check_phone_exists', {
+    ({ data, error } = await supabase.rpc('check_phone_exists', {
       phone_to_check: Number(phone),
-    });
-    if (error) return false; // migration pending: do not block registration
-    return !!data;
-  } catch {
-    return false;
+    }));
+  } catch (err) {
+    logger.error('Exception checking phone number', err);
+    throw new ExistenceCheckError('Phone number');
   }
+  if (error) {
+    if (isMissingFunction(error)) return false;
+    logger.error('Error checking phone number', error);
+    throw new ExistenceCheckError('Phone number');
+  }
+  return !!data;
 };
 
 /** Edit own bio (max 300 chars) with owner check and confirmed write. */

@@ -6,25 +6,53 @@ const src = fs.readFileSync(
   'utf8',
 );
 
-describe('home design icons (Varun screenshot)', () => {
-  it('tab bar uses plain real icons, no circle backgrounds', () => {
-    expect(src).toContain("icon: 'home-outline'");
+describe('home design (Varun Evening Calm screenshot, 19 Dec)', () => {
+  it('tab bar is a light pill with plain real icons, Home active blue', () => {
+    expect(src).toContain("icon: 'home'");
     expect(src).toContain("icon: 'bar-chart'");
     expect(src).toContain("icon: 'people'");
     expect(src).toContain("icon: 'settings-outline'");
     expect(src).toContain('Plain icon only, no circle background');
+    expect(src).toContain("tabBar: '#F6F4FD'");
   });
 
-  it('Breathe, Journal and Create cards render their icons', () => {
-    expect(src).toContain('<BreatheIcon />');
+  it('header shows real date, time-based Calm heading and real streak only', () => {
+    expect(src).toContain('todayLabel()');
+    expect(src).toContain("'Evening Calm'");
+    expect(src).toContain('Take a gentle breath and check in with yourself.');
+    expect(src).toContain('moodStreak(dailyMoodEntries)');
+    expect(src).toContain('streak >= 2');
+    expect(src).not.toContain('5-Day Streak');
+  });
+
+  it('check-in faces use new labels on the same saved mood values', () => {
+    for (const label of ['Stressed', 'Restless', 'Neutral', 'Calm', 'Joyful']) {
+      expect(src).toContain(`label: '${label}'`);
+    }
+    expect(src).toContain('Daily Check-in');
+    expect(src).toContain('How is your heart feeling right now?');
+  });
+
+  it('Breathe, Journal (not Reflect) and Create cards render', () => {
+    expect(src).toContain('<WindIcon />');
+    expect(src).toContain('Start Session');
     expect(src).toContain('<JournalIcon />');
+    expect(src).toContain('Write your thoughts');
+    expect(src).toContain("router.push('/student/journal'");
+    expect(src).not.toContain('Reflect');
     expect(src).toContain('<CreateIcon />');
+    expect(src).toContain('Doodle & unwind');
   });
 
-  it('below buttons and announcements are on home', () => {
+  it('below buttons, peer tile, announcements and profile stay on home', () => {
     for (const label of ['Toolkit', 'CALM Support', 'Support', 'Messages']) {
       expect(src).toContain(`label="${label}"`);
     }
     expect(src).toContain('<AnnouncementsCard');
+    expect(src).toContain("profile?.type === 'PEER'");
+    expect(src).toContain('Profile and settings');
+    expect(src).toContain('<MoodCheckInModal');
+    expect(src).toContain('<ToolkitModal');
+    expect(src).toContain('<PermissionRationaleModal');
   });
 });

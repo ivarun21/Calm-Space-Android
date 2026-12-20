@@ -42,7 +42,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 
           <View style={styles.optionsContainer}>
             {userTypes.map((type) => (
-              <TouchableOpacity
+              <TouchableOpacity activeOpacity={0.85}
                 key={type}
                 style={[
                   styles.optionBtn,
@@ -69,12 +69,12 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 
           {changingType && (
             <View style={styles.loadingRow}>
-              <ActivityIndicator color="#7452C2" accessibilityLabel="Updating user type" />
+              <ActivityIndicator color="#5B4BC4" accessibilityLabel="Updating user type" />
               <Text style={styles.loadingText}>Updating user type...</Text>
             </View>
           )}
 
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             style={styles.cancelBtn}
             onPress={onClose}
             disabled={changingType}
@@ -94,63 +94,62 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(53,33,94,0.45)',
+    backgroundColor: 'rgba(23,18,51,0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   container: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 28,
     padding: 24,
     width: '90%',
     maxWidth: 400,
     maxHeight: '90%',
-    elevation: 10,
-    borderWidth: 2,
-    borderColor: '#A589E8',
+    elevation: 6,
+    shadowColor: '#8B7AC8', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 8 },
   },
   title: {
-    color: '#7452C2',
+    color: '#171233',
     fontSize: 24,
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 8,
   },
   subtitle: {
-    color: '#5F4B8B',
+    color: '#4B4560',
     fontSize: 14,
     textAlign: 'center',
     marginBottom: 20,
   },
   highlight: {
-    color: '#35215E',
+    color: '#171233',
     fontWeight: 'bold',
   },
   highlightType: {
-    color: '#7452C2',
+    color: '#5B4BC4',
     fontWeight: 'bold',
   },
   optionsContainer: {
     marginBottom: 20,
   },
   optionBtn: {
-    backgroundColor: '#F3EEFF',
+    backgroundColor: '#EFE9FB',
     minHeight: 52,
     paddingVertical: 14,
     paddingHorizontal: 20,
-    borderRadius: 12,
+    borderRadius: 999,
     marginBottom: 10,
-    borderWidth: 2,
-    borderColor: '#E2D5F0',
+    borderWidth: 1,
+    borderColor: '#D9CFF5',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   activeOptionBtn: {
-    backgroundColor: '#E2D5F0',
-    borderColor: '#A589E8',
-    elevation: 4,
+    backgroundColor: '#E7E4FB',
+    borderColor: '#5B4BC4',
+    elevation: 2,
   },
   optionRow: {
     flexDirection: 'row',
@@ -163,12 +162,12 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   optionText: {
-    color: '#35215E',
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
   },
   currentLabel: {
-    color: '#7452C2',
+    color: '#5B4BC4',
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -180,21 +179,20 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   loadingText: {
-    color: '#7452C2',
+    color: '#5B4BC4',
     textAlign: 'center',
     fontSize: 14,
   },
   cancelBtn: {
-    backgroundColor: '#C94F6D',
+    backgroundColor: '#FBDCE6',
     minHeight: 48,
     justifyContent: 'center',
     paddingVertical: 12,
     paddingHorizontal: 24,
-    borderRadius: 10,
-    elevation: 3,
+    borderRadius: 999,
   },
   cancelBtnText: {
-    color: '#35215E',
+    color: '#9D174D',
     fontSize: 16,
     fontWeight: 'bold',
     textAlign: 'center',

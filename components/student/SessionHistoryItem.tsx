@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Colors } from '@/constants/Colors';
 
 interface SessionHistoryItemProps {
   session: any;
@@ -11,9 +10,9 @@ interface SessionHistoryItemProps {
 export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session, onDelete, deleting }) => {
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'approved': return Colors.success;
-      case 'pending': return Colors.warning;
-      default: return Colors.error;
+      case 'approved': return '#5E9C76';
+      case 'pending': return '#D9A441';
+      default: return '#C2436B';
     }
   };
 
@@ -53,11 +52,17 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.backgroundLight,
-    borderRadius: 15,
-    padding: 15,
-    marginBottom: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 16,
+    marginBottom: 12,
     elevation: 2,
+    shadowColor: '#8B7AC8',
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    borderWidth: 1,
+    borderColor: '#EFE9FB',
   },
   row: {
     flexDirection: 'row',
@@ -67,17 +72,17 @@ const styles = StyleSheet.create({
   expertName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: Colors.primary,
+    color: '#171233',
     marginBottom: 4,
   },
   type: {
     fontSize: 14,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     marginBottom: 2,
   },
   detail: {
     fontSize: 14,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     marginBottom: 2,
   },
   status: {
@@ -86,8 +91,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   deleteBtn: {
-    backgroundColor: Colors.error,
-    borderRadius: 20,
+    backgroundColor: '#C2436B',
+    borderRadius: 24,
     minHeight: 44,
     minWidth: 72,
     alignItems: 'center',
@@ -98,7 +103,7 @@ const styles = StyleSheet.create({
   },
   deleteBtnDisabled: { opacity: 0.55 },
   deleteText: {
-    color: Colors.white,
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: 'bold',
   },

@@ -1,4 +1,6 @@
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -74,14 +76,14 @@ export default function ToolkitFocus() {
 
   // Scanner challenges
   const scannerTypes = [
-    { challenge: "Name all the RED things around you", color: "#C94F6D", icon: "🔴" },
-    { challenge: "Name all the BLUE things around you", color: "#7452C2", icon: "🔵" },
-    { challenge: "Name all the GREEN things around you", color: "#8A72D6", icon: "🟢" },
-    { challenge: "Name all the ROUND things around you", color: "#8A72D6", icon: "⭕" },
-    { challenge: "Name all the SQUARE things around you", color: "#A589E8", icon: "⬜" },
-    { challenge: "Name all the SOFT things around you", color: "#8A72D6", icon: "🧸" },
-    { challenge: "Name all the SHINY things around you", color: "#E2D5F0", icon: "✨" },
-    { challenge: "Name all the WOODEN things around you", color: "#8A72D6", icon: "🪵" }
+    { challenge: "Name all the RED things around you", color: "#C2436B", icon: "🔴" },
+    { challenge: "Name all the BLUE things around you", color: "#5B4BC4", icon: "🔵" },
+    { challenge: "Name all the GREEN things around you", color: "#8B7AC8", icon: "🟢" },
+    { challenge: "Name all the ROUND things around you", color: "#8B7AC8", icon: "⭕" },
+    { challenge: "Name all the SQUARE things around you", color: "#B3A6E6", icon: "⬜" },
+    { challenge: "Name all the SOFT things around you", color: "#8B7AC8", icon: "🧸" },
+    { challenge: "Name all the SHINY things around you", color: "#E7E4FB", icon: "✨" },
+    { challenge: "Name all the WOODEN things around you", color: "#8B7AC8", icon: "🪵" }
   ];
 
   // Concrete flip the script examples (Q = negative thought, A = constructive reframe)
@@ -266,55 +268,56 @@ export default function ToolkitFocus() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FBF8FE' }}>
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20, backgroundColor: '#8A72D6' }}>
+      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
         <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-  <Text style={{ color: '#fff', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Focus Toolkit</Text>
-        <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Strengthen your attention and clarity</Text>
+  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Focus Toolkit</Text>
+        <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Strengthen your attention and clarity</Text>
       </View>
 
       <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <View style={{ paddingVertical: 20 }}>
           {/* A-Z Word Builder */}
-          <TouchableOpacity
-            style={{ backgroundColor: '#A589E8', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
+          <TouchableOpacity activeOpacity={0.85}
+            style={{ backgroundColor: '#EFE9FB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowWordBuilder(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>🔤 A-Z Word Builder</Text>
-            <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Fill the alphabet with category words</Text>
+            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>🔤 A-Z Word Builder</Text>
+            <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Fill the alphabet with category words</Text>
           </TouchableOpacity>
 
           {/* Name All Scanner */}
-          <TouchableOpacity
-            style={{ backgroundColor: '#A589E8', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
+          <TouchableOpacity activeOpacity={0.85}
+            style={{ backgroundColor: '#FBDCE6', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowScanner(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>👀 Name All Things</Text>
-            <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Visual challenges with 1-minute timer</Text>
+            <Text style={{ color: '#9D174D', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>👀 Name All Things</Text>
+            <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Visual challenges with 1-minute timer</Text>
           </TouchableOpacity>
 
           {/* Flip the Script */}
-          <TouchableOpacity
-            style={{ backgroundColor: '#7452C2', borderRadius: 20, padding: 25, marginBottom: 20, elevation: 5 }}
+          <TouchableOpacity activeOpacity={0.85}
+            style={{ backgroundColor: '#E3EAFB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowReframe(true)}
           >
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>💭 Flip the script</Text>
-            <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>Shift perspective with guided prompts</Text>
+            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>💭 Flip the script</Text>
+            <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Shift perspective with guided prompts</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
 
       {/* A-Z Word Builder Modal */}
       <Modal visible={showWordBuilder} animationType="slide" transparent={true} onRequestClose={() => { setShowWordBuilder(false); resetStates(); }}>
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', paddingBottom: wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', paddingBottom: wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{ flex: 1, backgroundColor: '#fff', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-            <View style={{ backgroundColor: '#A589E8', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
+            <View style={{ backgroundColor: '#EFE9FB', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
               <TouchableOpacity onPress={() => { setShowWordBuilder(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close A-Z Word Builder">
-                <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>✕ Close</Text>
+                <Text style={{ color: '#171233', fontSize: 16, fontWeight: 'bold' }}>✕ Close</Text>
               </TouchableOpacity>
-              <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>🔤 A-Z Word Builder</Text>
-              <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center', marginTop: 5 }}>
+              <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>🔤 A-Z Word Builder</Text>
+              <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginTop: 5 }}>
                 Progress: {getCompletionPercentage()}% ({Object.keys(wordAnswers).filter(key => wordAnswers[key].trim()).length}/26)
               </Text>
             </View>
@@ -325,8 +328,8 @@ export default function ToolkitFocus() {
                 <TouchableOpacity
                   key={index}
                   style={{
-                    backgroundColor: selectedCategory === index ? '#A589E8' : '#E2D5F0',
-                    borderRadius: 15,
+                    backgroundColor: selectedCategory === index ? '#B3A6E6' : '#E7E4FB',
+                    borderRadius: 20,
                     padding: 15,
                     marginHorizontal: 5,
                     minWidth: 120,
@@ -339,7 +342,7 @@ export default function ToolkitFocus() {
                 >
                   <Text style={{ fontSize: 24, marginBottom: 5 }}>{category.icon}</Text>
                   <Text style={{
-                    color: selectedCategory === index ? '#fff' : '#35215E',
+                    color: selectedCategory === index ? '#fff' : '#171233',
                     fontSize: 12,
                     fontWeight: 'bold',
                     textAlign: 'center'
@@ -350,7 +353,7 @@ export default function ToolkitFocus() {
               ))}
             </ScrollView>
 
-            <Text style={{ textAlign: 'center', color: '#5F4B8B', padding: 10, fontSize: 14 }}>
+            <Text style={{ textAlign: 'center', color: '#4B4560', padding: 10, fontSize: 14 }}>
               Category: {categories[selectedCategory].name} (e.g., {categories[selectedCategory].examples})
             </Text>
 
@@ -360,16 +363,16 @@ export default function ToolkitFocus() {
                 {alphabet.map((letter) => (
                   <View key={letter} style={{ width: '48%', marginBottom: 10 }}>
                     <View style={{
-                      backgroundColor: wordAnswers[letter] ? '#A589E8' : '#FBF8FE',
-                      borderRadius: 10,
+                      backgroundColor: wordAnswers[letter] ? '#B3A6E6' : '#FFFFFF',
+                      borderRadius: 16,
                       padding: 12,
                       borderWidth: 1,
-                      borderColor: '#E2D5F0'
+                      borderColor: '#E7E4FB'
                     }}>
                       <Text style={{
                         fontSize: 18,
                         fontWeight: 'bold',
-                        color: wordAnswers[letter] ? '#fff' : '#A589E8',
+                        color: wordAnswers[letter] ? '#fff' : '#B3A6E6',
                         marginBottom: 5
                       }}>
                         {letter}
@@ -378,9 +381,9 @@ export default function ToolkitFocus() {
                         value={wordAnswers[letter] || ''}
                         onChangeText={(text) => updateWordAnswer(letter, text)}
                         placeholder={`${letter} word...`}
-                        placeholderTextColor={wordAnswers[letter] ? '#E2D5F0' : '#8B7BB5'}
+                        placeholderTextColor={wordAnswers[letter] ? '#E7E4FB' : '#6E6A85'}
                         style={{
-                          color: wordAnswers[letter] ? '#fff' : '#35215E',
+                          color: wordAnswers[letter] ? '#fff' : '#171233',
                           fontSize: 16,
                           fontWeight: 'bold'
                         }}
@@ -396,8 +399,8 @@ export default function ToolkitFocus() {
 
               <TouchableOpacity
                 style={{
-                  backgroundColor: '#A589E8',
-                  borderRadius: 15,
+                  backgroundColor: '#B3A6E6',
+                  borderRadius: 20,
                   padding: 15,
                   margin: 20,
                   minHeight: 44,
@@ -418,13 +421,13 @@ export default function ToolkitFocus() {
 
       {/* Name All Scanner Modal */}
       <Modal visible={showScanner} animationType="slide" transparent={true} onRequestClose={() => { setShowScanner(false); resetStates(); }}>
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'center', alignItems: 'center', paddingTop: 20, paddingBottom: 20 + wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 25, width: '90%', maxWidth: 560, maxHeight: '92%', flexShrink: 1 }}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingTop: 20, paddingBottom: 20 + wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '92%', flexShrink: 1 }}>
             <TouchableOpacity onPress={() => { setShowScanner(false); resetStates(); }} style={{ alignSelf: 'flex-end', marginBottom: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Name All Things">
-              <Text style={{ color: '#A589E8', fontSize: 18, fontWeight: 'bold' }}>✕</Text>
+              <Text style={{ color: '#B3A6E6', fontSize: 18, fontWeight: 'bold' }}>✕</Text>
             </TouchableOpacity>
 
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#35215E' }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
               👀 Name All Things
             </Text>
 
@@ -434,8 +437,8 @@ export default function ToolkitFocus() {
                 <TouchableOpacity
                   key={index}
                   style={{
-                    backgroundColor: selectedScanType === index ? type.color : '#FBF8FE',
-                    borderRadius: 12,
+                    backgroundColor: selectedScanType === index ? type.color : '#FFFFFF',
+                    borderRadius: 16,
                     padding: 12,
                     marginHorizontal: 5,
                     minWidth: 100,
@@ -448,7 +451,7 @@ export default function ToolkitFocus() {
                 >
                   <Text style={{ fontSize: 20, marginBottom: 3 }}>{type.icon}</Text>
                   <Text style={{
-                    color: selectedScanType === index ? '#fff' : '#35215E',
+                    color: selectedScanType === index ? '#fff' : '#171233',
                     fontSize: 12,
                     fontWeight: 'bold',
                     textAlign: 'center'
@@ -478,11 +481,11 @@ export default function ToolkitFocus() {
               <Text style={{
                 fontSize: 36,
                 fontWeight: 'bold',
-                color: scannerTimer <= 10 ? '#C94F6D' : '#35215E'
+                color: scannerTimer <= 10 ? '#C2436B' : '#171233'
               }}>
                 {scannerTimer}
               </Text>
-              <Text style={{ fontSize: 14, color: '#5F4B8B' }}>seconds remaining</Text>
+              <Text style={{ fontSize: 14, color: '#4B4560' }}>seconds remaining</Text>
             </Animated.View>
 
             {/* Input */}
@@ -495,7 +498,7 @@ export default function ToolkitFocus() {
                   flex: 1,
                   borderWidth: 1,
                   borderColor: scannerTypes[selectedScanType].color,
-                  borderRadius: 10,
+                  borderRadius: 16,
                   padding: 12,
                   marginRight: 10,
                   fontSize: 16
@@ -512,7 +515,7 @@ export default function ToolkitFocus() {
                 style={{
                   opacity: canAddScannerAnswer(scannerActive, scannerTimer) ? 1 : 0.5,
                   backgroundColor: scannerTypes[selectedScanType].color,
-                  borderRadius: 10,
+                  borderRadius: 16,
                   paddingHorizontal: 15,
                   minHeight: 44,
                   minWidth: 44,
@@ -533,8 +536,8 @@ export default function ToolkitFocus() {
               accessibilityRole="button"
               accessibilityLabel={scannerActive ? 'Pause challenge' : scannerStarted ? 'Resume challenge' : 'Start challenge'}
               style={{
-                backgroundColor: scannerActive ? '#C94F6D' : '#8A72D6',
-                borderRadius: 12,
+                backgroundColor: scannerActive ? '#C2436B' : '#8B7AC8',
+                borderRadius: 16,
                 padding: 15,
                 minHeight: 44,
                 justifyContent: 'center',
@@ -549,25 +552,25 @@ export default function ToolkitFocus() {
 
             {/* Results */}
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 10, color: '#35215E' }}>
+              <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 10, color: '#171233' }}>
                 Found Items ({scannerAnswers.length}):
               </Text>
               <ScrollView style={{ flex: 1, maxHeight: 150 }} keyboardShouldPersistTaps="handled">
                 {scannerAnswers.length === 0 && (
-                  <Text style={{ fontSize: 14, color: '#5F4B8B' }}>No items yet. Start the challenge and add what you see.</Text>
+                  <Text style={{ fontSize: 14, color: '#4B4560' }}>No items yet. Start the challenge and add what you see.</Text>
                 )}
                 {scannerAnswers.map((answer, index) => (
                   <View key={index} style={{
-                    backgroundColor: '#FBF8FE',
-                    borderRadius: 8,
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 12,
                     padding: 8,
                     marginBottom: 5,
                     flexDirection: 'row',
                     justifyContent: 'space-between'
                   }}>
-                    <Text style={{ fontSize: 14, color: '#35215E', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{answer}</Text>
+                    <Text style={{ fontSize: 14, color: '#171233', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{answer}</Text>
                     <TouchableOpacity onPress={() => setScannerAnswers(prev => prev.filter((_, i) => i !== index))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -8 }} accessibilityRole="button" accessibilityLabel={`Remove ${answer}`}>
-                      <Text style={{ color: '#C94F6D', fontWeight: 'bold' }}>✕</Text>
+                      <Text style={{ color: '#C2436B', fontWeight: 'bold' }}>✕</Text>
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -581,7 +584,7 @@ export default function ToolkitFocus() {
               }}
               style={{
                 backgroundColor: scannerTypes[selectedScanType].color,
-                borderRadius: 12,
+                borderRadius: 16,
                 padding: 12,
                 minHeight: 44,
                 justifyContent: 'center',
@@ -597,13 +600,13 @@ export default function ToolkitFocus() {
 
       {/* Flip the Script Modal */}
       <Modal visible={showReframe} animationType="slide" transparent={true} onRequestClose={() => { setShowReframe(false); resetStates(); }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(53,33,94,0.45)' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)' }}>
           <View style={{ flex: 1, backgroundColor: '#fff', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-            <View style={{ backgroundColor: '#7452C2', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
+            <View style={{ backgroundColor: '#EFE9FB', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
               <TouchableOpacity onPress={() => { setShowReframe(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Flip the Script">
-                <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>✕ Close</Text>
+                <Text style={{ color: '#171233', fontSize: 16, fontWeight: 'bold' }}>✕ Close</Text>
               </TouchableOpacity>
-              <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }}>💭 Flip the Script</Text>
+              <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }}>💭 Flip the Script</Text>
             </View>
 
             {/* Q&A Examples */}
@@ -636,36 +639,36 @@ const styles = StyleSheet.create({
   // Flip the Script Examples Styles
   examplesContainer: {
     marginBottom: 15,
-    backgroundColor: '#FBF8FE',
-    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     padding: 12,
   },
   examplesScrollView: {
     maxHeight: 280,
   },
   exampleCard: {
-    backgroundColor: '#FBF8FE',
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
     padding: 20,
     marginBottom: 16,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 6,
     elevation: 4,
     borderLeftWidth: 5,
-    borderLeftColor: '#7452C2',
+    borderLeftColor: '#5B4BC4',
   },
   questionContainer: {
     marginBottom: 16,
     paddingBottom: 16,
     borderBottomWidth: 2,
-    borderBottomColor: '#FBF8FE',
+    borderBottomColor: '#FFFFFF',
   },
   questionLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#C94F6D',
+    color: '#C2436B',
     marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
@@ -673,7 +676,7 @@ const styles = StyleSheet.create({
   questionText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#C94F6D',
+    color: '#C2436B',
     lineHeight: 24,
     fontStyle: 'italic',
   },
@@ -683,14 +686,14 @@ const styles = StyleSheet.create({
   answerLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#C3A6E8',
+    color: '#D9CFF5',
     marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
   answerText: {
     fontSize: 16,
-    color: '#35215E',
+    color: '#171233',
     lineHeight: 24,
     fontWeight: '500',
     fontStyle: 'italic',

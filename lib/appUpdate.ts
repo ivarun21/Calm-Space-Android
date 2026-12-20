@@ -184,18 +184,18 @@ export function validateAppVersionInput(input: {
   const latest = positiveInt(input.latestVersionCode.trim());
   const minSupported = positiveInt(input.minSupportedVersionCode.trim());
   if (latest === null) {
-    return { ok: false, message: 'Latest version code sahi number mein likho.' };
+    return { ok: false, message: 'Enter the latest version code as a valid number.' };
   }
   if (minSupported === null) {
-    return { ok: false, message: 'Minimum version code sahi number mein likho.' };
+    return { ok: false, message: 'Enter the minimum version code as a valid number.' };
   }
   if (minSupported > latest) {
-    return { ok: false, message: 'Minimum version, latest version se bada nahi ho sakta.' };
+    return { ok: false, message: 'The minimum version cannot be greater than the latest version.' };
   }
   if (minSupported > input.currentVersionCode) {
     return {
       ok: false,
-      message: 'Minimum version is phone ke version se bada hai. Pehle apna app update karo, phir ye badhao, warna tum khud band ho jaoge.',
+      message: 'The minimum version is higher than this phone\'s version. Update your own app first, then raise it, or you will lock yourself out.',
     };
   }
   const message = input.updateMessage.trim().slice(0, 300);
@@ -228,13 +228,13 @@ export async function saveAppVersionConfig(
       logger.warn('App version setting save failed', error);
       return {
         ok: false,
-        message: 'Setting save nahi hui. Database wala kaam chala hai ya nahi, ye check karke phir try karo.',
+        message: 'The setting could not be saved. Check that the database setup is live, then try again.',
       };
     }
     const saved = parseAppVersionConfig(data) ?? config;
     return { ok: true, config: saved };
   } catch (error) {
     logger.warn('App version setting save failed', error);
-    return { ok: false, message: 'Setting save nahi hui. Connection check karke phir try karo.' };
+    return { ok: false, message: 'The setting could not be saved. Check your connection and try again.' };
   }
 }

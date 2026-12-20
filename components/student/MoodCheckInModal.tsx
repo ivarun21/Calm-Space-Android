@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Text, TextInput, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { Colors } from '@/constants/Colors';
 import { MoodGrid } from '@/components/student/MoodGrid';
 import { FIELD_LIMITS } from '@/lib/validation';
 
 // Pasted control characters never belong in a stored note (newlines/tabs ok).
 const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 import { Alert } from '@/lib/appAlert';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 interface MoodCheckInModalProps {
   visible: boolean;
@@ -38,6 +38,7 @@ export const MoodCheckInModal = ({
   missedPromptsQueue,
 }: MoodCheckInModalProps) => {
   const reducedMotion = useReducedMotion();
+  const keyboardInset = useKeyboardComposerInset();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selected, setSelected] = useState<{ emoji: string; label: string } | null>(null);
   const [note, setNote] = useState('');
@@ -78,7 +79,7 @@ export const MoodCheckInModal = ({
 
   return (
     <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) skipAndClose(); }}>
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', paddingBottom: keyboardInset }}>
         <Pressable
           style={StyleSheet.absoluteFillObject}
           onPress={() => { if (!isSubmitting) skipAndClose(); }}
@@ -86,22 +87,22 @@ export const MoodCheckInModal = ({
           accessibilityLabel="Close mood check-in"
         />
         <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={{
-              backgroundColor: Colors.white,
-              borderRadius: 25,
+              backgroundColor: '#FFFFFF',
+              borderRadius: 28,
               padding: 16,
               alignItems: 'center',
               width: '90%',
               maxWidth: 360,
               maxHeight: '85%',
-              shadowColor: Colors.shadow,
+              shadowColor: '#8B7AC8',
               shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.3,
+              shadowOpacity: 0.12,
               shadowRadius: 8,
-              elevation: 10,
-              borderWidth: 2,
-              borderColor: Colors.accent
+              elevation: 4,
+              borderWidth: 1,
+              borderColor: '#E7E4FB'
             }}
           >
             <ScrollView
@@ -110,13 +111,13 @@ export const MoodCheckInModal = ({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <Text style={{ fontSize: 24, marginBottom: 6, color: Colors.text, fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }} numberOfLines={2}>
+            <Text style={{ fontSize: 24, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }} numberOfLines={2}>
               🌟 Mood Check-In
             </Text>
 
             {currentPromptInfo && (
               <View style={{ width: '100%', marginBottom: 10 }}>
-                <Text style={{ fontSize: 14, color: Colors.primary, textAlign: 'center', fontWeight: 'bold', marginBottom: 8 }}>
+                <Text style={{ fontSize: 14, color: '#5B4BC4', textAlign: 'center', fontWeight: 'bold', marginBottom: 8 }}>
                   {currentPromptInfo.timeLabel}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', marginBottom: 5 }}>
@@ -126,22 +127,22 @@ export const MoodCheckInModal = ({
                       style={{
                         width: 30,
                         height: 30,
-                        borderRadius: 15,
-                        backgroundColor: todayMoodProgress.completed >= num ? Colors.primary : Colors.backgroundLight,
+                        borderRadius: 20,
+                        backgroundColor: todayMoodProgress.completed >= num ? '#5B4BC4' : '#FFFFFF',
                         marginHorizontal: 3,
                         justifyContent: 'center',
                         alignItems: 'center',
                         borderWidth: 2,
-                        borderColor: currentPromptInfo.scheduleKey === `slot_${num}` ? Colors.accent : 'transparent'
+                        borderColor: currentPromptInfo.scheduleKey === `slot_${num}` ? '#B3A6E6' : 'transparent'
                       }}
                     >
-                      <Text style={{ color: todayMoodProgress.completed >= num ? Colors.white : Colors.textSecondary, fontSize: 12, fontWeight: 'bold' }}>
+                      <Text style={{ color: todayMoodProgress.completed >= num ? '#FFFFFF' : '#4B4560', fontSize: 12, fontWeight: 'bold' }}>
                         {num}
                       </Text>
                     </View>
                   ))}
                 </View>
-                <Text style={{ fontSize: 12, color: Colors.textSecondary, textAlign: 'center' }}>
+                <Text style={{ fontSize: 12, color: '#4B4560', textAlign: 'center' }}>
                   Check-in {todayMoodProgress.completed + 1} of 6 today
                 </Text>
                 {missedPromptsQueue.length > 1 && (
@@ -152,7 +153,7 @@ export const MoodCheckInModal = ({
               </View>
             )}
 
-            <Text style={{ fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 10 }} numberOfLines={3}>
+            <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center', marginBottom: 10 }} numberOfLines={3}>
               Hi {studentName}! How are you feeling right now?
             </Text>
 
@@ -168,17 +169,17 @@ export const MoodCheckInModal = ({
                 value={note}
                 onChangeText={(text) => { setNote(stripControlChars(text)); }}
                 placeholder="Add a note first (optional)"
-                placeholderTextColor={Colors.textLight}
+                placeholderTextColor={'#6E6A85'}
                 maxLength={FIELD_LIMITS.moodNote}
                 multiline
                 accessibilityLabel="Mood note"
-                style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 12, padding: 12, minHeight: 48, color: Colors.text, marginBottom: 12 }}
+                style={{ borderWidth: 1, borderColor: '#E7E4FB', borderRadius: 20, padding: 12, minHeight: 48, color: '#171233', backgroundColor: '#FDF7FF', marginBottom: 12 }}
               />
-              <Text style={{ color: Colors.textSecondary, textAlign: 'center', marginBottom: 8 }}>
+              <Text style={{ color: '#4B4560', textAlign: 'center', marginBottom: 8 }}>
                 Tap a mood — it saves and closes by itself.
               </Text>
             </View>
-            {isSubmitting && <ActivityIndicator size="small" color={Colors.primary} accessibilityLabel="Saving mood" />}
+            {isSubmitting && <ActivityIndicator size="small" color={'#5B4BC4'} accessibilityLabel="Saving mood" />}
             </ScrollView>
         </KeyboardAvoidingView>
       </View>

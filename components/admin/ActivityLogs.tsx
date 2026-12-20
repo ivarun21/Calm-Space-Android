@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { activityLabel } from '@/lib/integrity';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
@@ -41,7 +40,9 @@ interface ActivityRow {
 
 interface LogsData {
   users: LogUser[];
-  rows: ActivityRow[];
+  // Older cached copies also carried a global rows list; it is no
+  // longer read (each user's activity is fetched separately).
+  rows?: ActivityRow[];
 }
 
 const toUser = (p: Record<string, unknown>): LogUser => ({
@@ -71,7 +72,11 @@ const toUser = (p: Record<string, unknown>): LogUser => ({
 export function ActivityLogs() {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
-  const [data, setData] = useState<LogsData>({ users: [], rows: [] });
+  const [data, setData] = useState<LogsData>({ users: [] });
+  const [selectedRows, setSelectedRows] = useState<ActivityRow[]>([]);
+  const [rowsLoading, setRowsLoading] = useState(false);
+  const [rowsFailed, setRowsFailed] = useState(false);
+  const rowsSeq = useRef(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
@@ -92,19 +97,14 @@ export function ActivityLogs() {
     }
     setFailed(false);
     try {
-      const [profiles, logs] = await Promise.all([
-        fetchAdminProfileList(),
-        supabase
-          .from('audit_log')
-          .select('id, actor_id, actor_name, actor_role, action, target_type, target_id, details, created_at')
-          .order('created_at', { ascending: false })
-          .limit(500),
-      ]);
+      // Only the user list here. Activity rows are fetched per user
+      // when a user is opened: one global "latest 500" query made
+      // older/less-active users look like they had no activity.
+      const profiles = await fetchAdminProfileList();
       if (profiles.error) throw profiles.error;
-      if (logs.error) throw logs.error;
       const users = (profiles.data ?? []).map(toUser)
         .sort((a, b) => a.name.localeCompare(b.name));
-      const next: LogsData = { users, rows: (logs.data ?? []) as ActivityRow[] };
+      const next: LogsData = { users };
       setData(next);
       if (accountId) saveScreenCache(accountId, 'admin-logs-users', next);
     } catch {
@@ -121,10 +121,35 @@ export function ActivityLogs() {
     [data.users],
   );
   const selected = selectedId ? userById.get(selectedId) ?? null : null;
-  const selectedRows = useMemo(
-    () => (selectedId ? data.rows.filter((row) => row.actor_id === selectedId) : []),
-    [data.rows, selectedId],
-  );
+
+  const loadSelectedRows = useCallback(async (userId: string) => {
+    const requestSeq = ++rowsSeq.current;
+    setRowsLoading(true);
+    setRowsFailed(false);
+    try {
+      const { data: rows, error } = await supabase
+        .from('audit_log')
+        .select('id, actor_id, actor_name, actor_role, action, target_type, target_id, details, created_at')
+        .eq('actor_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (rowsSeq.current !== requestSeq) return;
+      if (error) throw error;
+      setSelectedRows((rows ?? []) as ActivityRow[]);
+    } catch {
+      if (rowsSeq.current !== requestSeq) return;
+      setSelectedRows([]);
+      setRowsFailed(true);
+    } finally {
+      if (rowsSeq.current === requestSeq) setRowsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setSelectedRows([]);
+    if (selectedId) void loadSelectedRows(selectedId);
+    else rowsSeq.current += 1;
+  }, [selectedId, loadSelectedRows]);
 
   const q = query.trim().toLowerCase();
   const shownUsers = q
@@ -191,6 +216,7 @@ export function ActivityLogs() {
                 if (error) throw error;
                 Alert.alert('Done', `${Number(deleted ?? 0)} old activity entries were deleted.`);
                 await load();
+                if (selectedId) await loadSelectedRows(selectedId);
               } catch {
                 Alert.alert('Delete failed',
                   'The delete system is not switched on in the database yet, or there is a connection problem. Nothing was deleted.');
@@ -220,7 +246,7 @@ export function ActivityLogs() {
       <>
       <Text style={styles.heading}>{heading}</Text>
       <Text style={styles.note}>{note}</Text>
-      <TouchableOpacity
+      <TouchableOpacity activeOpacity={0.85}
         style={styles.deleteButton}
         disabled={deleting}
         onPress={() => void runDelete(null, null, scopeLabel('All activity older than one month'), userId)}
@@ -232,7 +258,7 @@ export function ActivityLogs() {
 
       <Text style={styles.deleteLabel}>Delete by date range</Text>
       <View style={styles.deleteRow}>
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           style={styles.dateField}
           onPress={() => setPickerTarget('from')}
           accessibilityRole="button"
@@ -241,9 +267,9 @@ export function ActivityLogs() {
           <Text style={deleteFrom ? styles.dateText : styles.datePlaceholder}>
             {deleteFrom ? formatDay(deleteFrom) : 'From'}
           </Text>
-          <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
+          <Ionicons name="calendar-outline" size={18} color={'#5B4BC4'} />
         </TouchableOpacity>
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           style={styles.dateField}
           onPress={() => setPickerTarget('to')}
           accessibilityRole="button"
@@ -252,10 +278,10 @@ export function ActivityLogs() {
           <Text style={deleteTo ? styles.dateText : styles.datePlaceholder}>
             {deleteTo ? formatDay(deleteTo) : 'To'}
           </Text>
-          <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
+          <Ionicons name="calendar-outline" size={18} color={'#5B4BC4'} />
         </TouchableOpacity>
       </View>
-      <TouchableOpacity
+      <TouchableOpacity activeOpacity={0.85}
         style={styles.deleteButton}
         disabled={deleting}
         onPress={() => {
@@ -304,7 +330,7 @@ export function ActivityLogs() {
     ];
     return (
       <View style={styles.container}>
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           style={styles.back}
           onPress={() => setSelectedId(null)}
           accessibilityRole="button"
@@ -328,7 +354,21 @@ export function ActivityLogs() {
           Only the action and time are shown. Message, journal and mood
           content is never shown here.
         </Text>
-        {selectedRows.length === 0 ? (
+        {rowsLoading ? (
+          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading user activity" />
+        ) : rowsFailed ? (
+          <View>
+            <Text style={styles.empty}>Activity could not be loaded.</Text>
+            <TouchableOpacity activeOpacity={0.85}
+              style={styles.retry}
+              onPress={() => { void loadSelectedRows(selected.id); }}
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading user activity"
+            >
+              <Text style={styles.retryText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : selectedRows.length === 0 ? (
           <Text style={styles.empty}>No activity recorded for this user yet.</Text>
         ) : selectedRows.map((row) => {
           const line = describe(row);
@@ -359,18 +399,18 @@ export function ActivityLogs() {
         value={query}
         onChangeText={(text) => setQuery(stripSearchControlChars(text))}
         placeholder="Search name or email..."
-        placeholderTextColor={Colors.textSecondary}
+        placeholderTextColor={'#4B4560'}
         style={styles.search}
         maxLength={INPUT_LIMITS.search}
         returnKeyType="search"
         accessibilityLabel="Search users in activity logs"
       />
       {loading ? (
-        <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading activity logs" />
+        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading activity logs" />
       ) : failed ? (
         <View>
           <Text style={styles.empty}>Logs could not be loaded.</Text>
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             style={styles.retry}
             onPress={() => { void load(); }}
             accessibilityRole="button"
@@ -384,7 +424,7 @@ export function ActivityLogs() {
       ) : (
         <View style={styles.grid}>
           {shownUsers.map((user) => (
-            <TouchableOpacity
+            <TouchableOpacity activeOpacity={0.85}
               key={user.id}
               style={styles.square}
               onPress={() => setSelectedId(user.id)}
@@ -410,61 +450,60 @@ export function ActivityLogs() {
 }
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: Colors.backgroundLight, padding: 15, borderRadius: 15, marginBottom: 20 },
-  heading: { fontSize: 16, fontWeight: 'bold', color: Colors.primary, marginBottom: 4, marginTop: 8 },
-  note: { color: Colors.textSecondary, fontSize: 13, marginBottom: 10 },
+  container: { backgroundColor: '#FFFFFF', padding: 16, borderRadius: 26, marginBottom: 20, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  heading: { fontSize: 16, fontWeight: '800', color: '#171233', marginBottom: 4, marginTop: 8 },
+  note: { color: '#4B4560', fontSize: 13, marginBottom: 10 },
   search: {
-    backgroundColor: '#fff', color: Colors.text, borderRadius: 12, padding: 12,
-    minHeight: 48, fontSize: 16, borderWidth: 1, borderColor: Colors.border, marginBottom: 12,
+    backgroundColor: '#fff', color: '#171233', borderRadius: 18, padding: 12,
+    minHeight: 48, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5', marginBottom: 12,
   },
-  empty: { color: Colors.textSecondary, textAlign: 'center', paddingVertical: 12 },
+  empty: { color: '#4B4560', textAlign: 'center', paddingVertical: 12 },
   retry: {
     minHeight: 44, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: Colors.primary, borderRadius: 10, marginTop: 8,
+    backgroundColor: '#2E6BD8', borderRadius: 999, marginTop: 8,
   },
   retryText: { color: '#fff', fontWeight: 'bold' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   square: {
     width: '31.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#fff', borderRadius: 14, borderWidth: 1,
-    borderColor: Colors.border, padding: 8, marginBottom: 10,
+    backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1,
+    borderColor: '#D9CFF5', padding: 8, marginBottom: 10,
   },
   avatar: {
-    width: 40, height: 40, borderRadius: 20, alignItems: 'center',
-    justifyContent: 'center', backgroundColor: Colors.primary, marginBottom: 6,
+    width: 40, height: 40, borderRadius: 24, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: '#E7E4FB', marginBottom: 6,
   },
-  avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 17 },
-  squareName: { fontWeight: 'bold', color: Colors.text, fontSize: 12, textAlign: 'center' },
-  squareEmail: { color: Colors.textSecondary, fontSize: 10, textAlign: 'center', marginTop: 2 },
+  avatarText: { color: '#5B4BC4', fontWeight: 'bold', fontSize: 17 },
+  squareName: { fontWeight: 'bold', color: '#171233', fontSize: 12, textAlign: 'center' },
+  squareEmail: { color: '#4B4560', fontSize: 10, textAlign: 'center', marginTop: 2 },
   deleteButton: {
     minHeight: 48, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#fff', borderRadius: 12, borderWidth: 1,
-    borderColor: '#E5A3A3', marginBottom: 10, paddingHorizontal: 10,
+    backgroundColor: '#FBDCE6', borderRadius: 999, marginBottom: 10, paddingHorizontal: 10,
   },
-  deleteButtonText: { color: '#B3261E', fontWeight: 'bold', fontSize: 14, textAlign: 'center' },
-  deleteLabel: { color: Colors.text, fontWeight: '600', fontSize: 13, marginTop: 6, marginBottom: 6 },
+  deleteButtonText: { color: '#9D174D', fontWeight: 'bold', fontSize: 14, textAlign: 'center' },
+  deleteLabel: { color: '#171233', fontWeight: '600', fontSize: 13, marginTop: 6, marginBottom: 6 },
   deleteRow: { flexDirection: 'row', justifyContent: 'space-between' },
   dateField: {
-    width: '48%', backgroundColor: '#fff', borderRadius: 12,
+    width: '48%', backgroundColor: '#fff', borderRadius: 18,
     paddingHorizontal: 12, minHeight: 48, borderWidth: 1,
-    borderColor: Colors.border, marginBottom: 10,
+    borderColor: '#D9CFF5', marginBottom: 10,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  dateText: { color: Colors.text, fontSize: 15 },
-  datePlaceholder: { color: Colors.textSecondary, fontSize: 15 },
+  dateText: { color: '#171233', fontSize: 15 },
+  datePlaceholder: { color: '#4B4560', fontSize: 15 },
   back: { minHeight: 44, justifyContent: 'center', marginBottom: 4 },
-  backText: { color: Colors.primary, fontWeight: 'bold', fontSize: 15 },
+  backText: { color: '#5B4BC4', fontWeight: 'bold', fontSize: 15 },
   card: {
-    backgroundColor: '#fff', borderRadius: 12, borderWidth: 1,
-    borderColor: Colors.border, padding: 12, marginBottom: 10,
+    backgroundColor: '#fff', borderRadius: 18, borderWidth: 1,
+    borderColor: '#D9CFF5', padding: 12, marginBottom: 10,
   },
   detailRow: {
     flexDirection: 'row', justifyContent: 'space-between',
     paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#D9CFF5',
   },
-  detailLabel: { color: Colors.textSecondary, fontSize: 13, flex: 1 },
-  detailValue: { color: Colors.text, fontSize: 13, fontWeight: '600', flex: 1, textAlign: 'right' },
-  action: { fontWeight: 'bold', color: Colors.text },
-  meta: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
+  detailLabel: { color: '#4B4560', fontSize: 13, flex: 1 },
+  detailValue: { color: '#171233', fontSize: 13, fontWeight: '600', flex: 1, textAlign: 'right' },
+  action: { fontWeight: 'bold', color: '#171233' },
+  meta: { color: '#4B4560', fontSize: 13, marginTop: 2 },
 });

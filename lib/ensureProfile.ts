@@ -6,6 +6,7 @@
 // the signed-in user's own row (RLS also enforces id = auth.uid()).
 
 import { supabase } from '@/lib/supabase';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 import { normalizeRole, type Role } from '@/lib/rbac';
 import { facultyProfilePictureIndex, randomProfilePictureIndex } from '@/lib/profilePhotoStorage';
 
@@ -56,7 +57,12 @@ export function profileSeedFromUser(user: {
     type: 'STUDENT',
   };
   const reg = digits(meta.registration_number);
-  if (reg !== undefined) seed.registration_number = reg;
+  // Registration number is compulsory for new profiles (DB trigger
+  // rejects null/<=0 on insert), so only a real positive number is
+  // seeded; without one recovery must not fabricate a profile.
+  if (reg !== undefined && reg > 0 && Number.isSafeInteger(reg)) {
+    seed.registration_number = reg;
+  }
   const phone = digits(meta.phone_number);
   if (phone !== undefined) seed.phone_number = phone;
   const course = text(meta.course);
@@ -76,33 +82,64 @@ export async function ensureOwnProfile(user: {
   email?: string | null;
   user_metadata?: Record<string, unknown> | null;
 }): Promise<Role | null> {
-  const { data: existing, error } = await supabase
-    .from('profiles')
-    .select('type')
-    .eq('id', user.id)
-    .maybeSingle();
-  if (!error && existing) return normalizeRole(existing.type);
+  // Every step is time-bounded: a hung request used to leave login on
+  // a spinner forever. Any timeout/failure returns null and the
+  // caller shows its Retry screen instead of guessing a destination.
+  let existing: { type?: unknown } | null;
+  let error: unknown;
+  try {
+    ({ data: existing, error } = await withNetworkTimeout(
+      supabase.from('profiles').select('type').eq('id', user.id).maybeSingle(),
+      AUTH_TIMEOUTS.profileMs,
+      'Profile lookup',
+    ));
+  } catch {
+    return null;
+  }
+  if (!error && existing) return normalizeRole(existing.type as string);
   if (error) return null; // fetch failed: do not guess, caller retries
 
   const seed = profileSeedFromUser(user);
   if (!seed) return null;
+  // No registration number in signup metadata: a new profile row
+  // cannot be created without one (compulsory rule), so do not even
+  // attempt an insert the database will reject.
+  if (seed.registration_number === undefined) return null;
   // Full seed first; on a clash (username/reg/phone taken by an old
   // row) fall back to the minimal row so login is never blocked.
-  const full = await supabase
-    .from('profiles')
-    .upsert({ ...seed, profile_picture_index: facultyProfilePictureIndex(seed.course) }, { onConflict: 'id' })
-    .select('type')
-    .maybeSingle();
-  if (!full.error && full.data) return normalizeRole(full.data.type) ?? seed.type;
+  try {
+    const full = await withNetworkTimeout(
+      supabase
+        .from('profiles')
+        .upsert({ ...seed, profile_picture_index: facultyProfilePictureIndex(seed.course) }, { onConflict: 'id' })
+        .select('type')
+        .maybeSingle(),
+      AUTH_TIMEOUTS.profileMs,
+      'Profile creation',
+    );
+    if (!full.error && full.data) return normalizeRole(full.data.type) ?? seed.type;
+  } catch {
+    return null;
+  }
 
-  const minimal = await supabase
-    .from('profiles')
-    .upsert(
-      { id: seed.id, email: seed.email, name: seed.name, username: `u_${seed.id.slice(0, 12)}`, type: seed.type, profile_picture_index: randomProfilePictureIndex() },
-      { onConflict: 'id' },
-    )
-    .select('type')
-    .maybeSingle();
-  if (!minimal.error && minimal.data) return normalizeRole(minimal.data.type) ?? seed.type;
+  try {
+    const minimal = await withNetworkTimeout(
+      supabase
+        .from('profiles')
+        .upsert(
+          // registration_number stays: dropping it made this fallback
+          // insert fail the compulsory-registration-number trigger.
+          { id: seed.id, email: seed.email, name: seed.name, username: `u_${seed.id.slice(0, 12)}`, type: seed.type, registration_number: seed.registration_number, profile_picture_index: randomProfilePictureIndex() },
+          { onConflict: 'id' },
+        )
+        .select('type')
+        .maybeSingle(),
+      AUTH_TIMEOUTS.profileMs,
+      'Profile creation',
+    );
+    if (!minimal.error && minimal.data) return normalizeRole(minimal.data.type) ?? seed.type;
+  } catch {
+    return null;
+  }
   return null;
 }

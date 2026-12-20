@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { facultyLabel } from '@/constants/courses';
 import { supabase } from '@/lib/supabase';
 import { decryptBookingRows } from '@/lib/privateData';
@@ -18,6 +19,7 @@ import { BackButton } from '@/components/BackButton';
 import { requestEventPush } from '@/lib/notificationService';
 import { sessionsForStudent, summarizeProviderSessions } from '@/lib/providerSummary';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -30,7 +32,7 @@ notes: string | null;
   session_date: string;
   session_time: string;
   booking_mode: 'online' | 'offline';
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'complete';
   updated_at: string;
   expert_name: string;
   expert_registration_number: string;
@@ -42,6 +44,7 @@ notes: string | null;
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertClientPage() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { session } = useAuth();
   const { data: profile } = useProfile(session?.user.id);
@@ -261,6 +264,13 @@ export default function ExpertClientPage() {
               const startTime = normalizeSessionTime(session.session_time);
               let slotConfirmed = false;
               if (startTime) {
+                // booked_by guard: confirm only a slot still held by
+                // this student (or a legacy unclaimed one) — never
+                // overwrite a slot another student has since booked.
+                const reg = String(session.student_registration_number ?? '');
+                const bookedByGuard = /^\d+$/.test(reg)
+                  ? `booked_by.is.null,booked_by.eq.${session.student_id},booked_by.eq.${reg}`
+                  : `booked_by.is.null,booked_by.eq.${session.student_id}`;
                 const { data: slotRows, error: scheduleError } = await supabase
                   .from('expert_schedule')
                   .update({
@@ -271,6 +281,7 @@ export default function ExpertClientPage() {
                   .eq('expert_id', session.expert_id)
                   .eq('date', session.session_date)
                   .eq('start_time', startTime)
+                  .or(bookedByGuard)
                   .select('id');
                 slotConfirmed = !scheduleError && Boolean(slotRows?.length);
                 if (!slotConfirmed) {
@@ -298,20 +309,22 @@ export default function ExpertClientPage() {
     );
   };
 
-  const handleReject = async (session: SessionRequest) => {
+  const handleReject = async (session: SessionRequest, mode: 'reject' | 'cancel' = 'reject') => {
     const decision = canDecideBooking({
       actorId: profile?.id, actorRole: 'EXPERT',
       requesterId: session.student_id, providerId: session.expert_id,
       currentStatus: session.status, nextStatus: 'rejected',
     });
-    if (!decision.ok) { Alert.alert('Cannot reject', decision.error); return; }
+    if (!decision.ok) { Alert.alert(mode === 'cancel' ? 'Cannot cancel' : 'Cannot reject', decision.error); return; }
     Alert.alert(
-      'Reject Session',
-      `Are you sure you want to reject the session with ${session.student_name}?`,
+      mode === 'cancel' ? 'Cancel Session' : 'Reject Session',
+      mode === 'cancel'
+        ? `Cancel the approved session with ${session.student_name}? The slot will be freed.`
+        : `Are you sure you want to reject the session with ${session.student_name}?`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: mode === 'cancel' ? 'Keep Session' : 'Cancel', style: 'cancel' },
         {
-          text: 'Reject',
+          text: mode === 'cancel' ? 'Cancel Session' : 'Reject',
           style: 'destructive',
           onPress: async () => {
             if (!beginAction(session.id)) return;
@@ -331,7 +344,7 @@ export default function ExpertClientPage() {
 
               if (error || !updated || updated.status !== 'rejected') {
                 if (error) logger.error('Error rejecting session:', error);
-                Alert.alert('Not rejected', 'This request may have already changed. Refresh and try again.');
+                Alert.alert(mode === 'cancel' ? 'Not cancelled' : 'Not rejected', 'This request may have already changed. Refresh and try again.');
                 await loadSessionRequests();
                 return;
               }
@@ -340,10 +353,77 @@ export default function ExpertClientPage() {
               const slotFreed = await freeSlotForSession(session);
               void requestEventPush('booking', session.id);
               Alert.alert(
-                slotFreed ? 'Success' : 'Rejected with a warning',
+                slotFreed ? 'Success' : (mode === 'cancel' ? 'Cancelled with a warning' : 'Rejected with a warning'),
                 slotFreed
-                  ? 'Session rejected and slot freed.'
-                  : 'Session rejected, but its slot could not be freed. Please check your schedule.',
+                  ? (mode === 'cancel' ? 'Session cancelled and slot freed.' : 'Session rejected and slot freed.')
+                  : (mode === 'cancel'
+                      ? 'Session cancelled, but its slot could not be freed. Please check your schedule.'
+                      : 'Session rejected, but its slot could not be freed. Please check your schedule.'),
+              );
+              await loadSessionRequests();
+            } catch (err) {
+              logger.error('Error:', err);
+              Alert.alert('Error', 'An error occurred. Please try again.');
+            } finally {
+              endAction(session.id);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleComplete = async (session: SessionRequest) => {
+    const decision = canDecideBooking({
+      actorId: profile?.id, actorRole: 'EXPERT',
+      requesterId: session.student_id, providerId: session.expert_id,
+      currentStatus: session.status, nextStatus: 'complete',
+    });
+    if (!decision.ok) { Alert.alert('Cannot complete', decision.error); return; }
+    // A future session cannot be completed before it happens.
+    const startTime = normalizeSessionTime(session.session_time);
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(session.session_date ?? '');
+    if (startTime && dateMatch) {
+      const [hour, minute] = startTime.split(':').map(Number);
+      const startsAt = new Date(
+        Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]),
+        hour ?? 0, minute ?? 0);
+      if (startsAt.getTime() > Date.now()) {
+        Alert.alert('Session not started', 'This session can be marked as completed after it starts.');
+        return;
+      }
+    }
+    Alert.alert(
+      'Mark as Completed',
+      `Mark the session with ${session.student_name} as completed?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Complete',
+          onPress: async () => {
+            if (!beginAction(session.id)) return;
+            try {
+              const { data: updated, error } = await supabase
+                .from('book_request')
+                .update({ status: 'complete', updated_at: new Date().toISOString() })
+                .eq('id', session.id)
+                .eq('expert_id', session.expert_id)
+                .eq('status', 'approved')
+                .select('id, status')
+                .maybeSingle();
+              if (error || !updated || updated.status !== 'complete') {
+                if (error) logger.error('Error completing session:', error);
+                Alert.alert('Not completed', 'This session may have already changed. Refresh and try again.');
+                await loadSessionRequests();
+                return;
+              }
+              const slotFreed = await freeSlotForSession(session);
+              void requestEventPush('booking', session.id);
+              Alert.alert(
+                slotFreed ? 'Success' : 'Completed with a warning',
+                slotFreed
+                  ? 'Session marked as completed and slot freed.'
+                  : 'Session marked as completed, but its slot could not be freed. Please check your schedule.',
               );
               await loadSessionRequests();
             } catch (err) {
@@ -422,8 +502,9 @@ export default function ExpertClientPage() {
     switch (status) {
       case 'pending': return '#C99536';
       case 'approved': return '#7FB894';
-      case 'rejected': return '#8A72D6';
-      default: return '#8B7BB5';
+      case 'rejected': return '#7A68C8';
+      case 'complete': return '#8B7AC8';
+      default: return '#6E6A85';
     }
   };
 
@@ -432,6 +513,7 @@ export default function ExpertClientPage() {
       case 'pending': return '⏳';
       case 'approved': return '✅';
       case 'rejected': return '❌';
+      case 'complete': return '✔️';
       default: return '📋';
     }
   };
@@ -480,7 +562,7 @@ export default function ExpertClientPage() {
           accessibilityRole="button"
           accessibilityLabel={`Chat with ${session.student_name}`}
         >
-          <Ionicons name="chatbubble-ellipses" size={24} color={Colors.primary} />
+          <Ionicons name="chatbubble-ellipses" size={24} color={'#5B4BC4'} />
         </TouchableOpacity>
       </View>
 
@@ -489,27 +571,27 @@ export default function ExpertClientPage() {
         <Text style={styles.sectionLabel}>Student Details</Text>
         <View style={styles.studentInfo}>
           <View style={styles.infoRow}>
-            <Ionicons name="person" size={18} color={Colors.primary} />
+            <Ionicons name="person" size={18} color={'#5B4BC4'} />
             <Text style={styles.studentName} numberOfLines={1}>{session.student_name}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Ionicons name="card-outline" size={18} color="#5F4B8B" />
+            <Ionicons name="card-outline" size={18} color="#4B4560" />
             <Text style={styles.infoText} numberOfLines={1}>ID: {session.student_registration_number}</Text>
           </View>
-          {session.student_email && (
+          {!!session.student_email && (
             <View style={styles.infoRow}>
-              <Ionicons name="mail-outline" size={18} color="#5F4B8B" />
+              <Ionicons name="mail-outline" size={18} color="#4B4560" />
               <Text style={styles.infoText} numberOfLines={1}>{session.student_email}</Text>
             </View>
           )}
           {!!session.student_course && session.student_course !== 'N/A' && (
             <View style={styles.infoRow}>
-              <Ionicons name="school-outline" size={18} color="#5F4B8B" />
+              <Ionicons name="school-outline" size={18} color="#4B4560" />
               <Text style={styles.infoText} numberOfLines={2}>{facultyLabel(session.student_course) || session.student_course}</Text>
             </View>
           )}
           <View style={styles.infoRow}>
-            <Ionicons name="repeat-outline" size={18} color="#5F4B8B" />
+            <Ionicons name="repeat-outline" size={18} color="#4B4560" />
             <Text style={styles.infoText} numberOfLines={1}>
               {sessionsForStudent(sessionRequests, session) > 1
                 ? `Returning student · ${sessionsForStudent(sessionRequests, session)} sessions booked`
@@ -537,7 +619,7 @@ export default function ExpertClientPage() {
               <Text style={styles.detailValue}>{session.session_time || 'Not specified'}</Text>
             </View>
           </View>
-          {session.booking_mode && (
+          {!!session.booking_mode && (
             <View style={styles.detailRow}>
               <Text style={styles.detailIcon}>{session.booking_mode === 'online' ? '🌐' : '🏢'}</Text>
               <View style={styles.detailContent}>
@@ -548,7 +630,7 @@ export default function ExpertClientPage() {
               </View>
             </View>
           )}
-          {session.notes && (
+          {!!session.notes && (
             <View style={styles.detailRow}>
               <Text style={styles.detailIcon}>📝</Text>
               <View style={styles.detailContent}>
@@ -595,6 +677,32 @@ export default function ExpertClientPage() {
           </>
         )}
 
+        {session.status === 'approved' && (
+          <>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.confirmButton, actionInFlightId === session.id && styles.disabledButton]}
+              onPress={() => handleComplete(session)}
+              activeOpacity={0.7}
+              disabled={actionInFlightId === session.id}
+              accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
+            >
+              <Ionicons name="checkmark-done" size={20} color="#fff" />
+              <Text style={styles.actionButtonText}>Complete</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.actionButton, styles.rejectButton, actionInFlightId === session.id && styles.disabledButton]}
+              onPress={() => handleReject(session, 'cancel')}
+              activeOpacity={0.7}
+              disabled={actionInFlightId === session.id}
+              accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
+            >
+              <Ionicons name="close-circle" size={20} color="#fff" />
+              <Text style={styles.actionButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </>
+        )}
+
         <TouchableOpacity
           style={[styles.actionButton, styles.deleteButton, actionInFlightId === session.id && styles.disabledButton]}
           onPress={() => handleDelete(session)}
@@ -610,7 +718,8 @@ export default function ExpertClientPage() {
   );
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
@@ -626,7 +735,7 @@ export default function ExpertClientPage() {
           accessibilityRole="button"
           accessibilityLabel="Refresh session requests"
         >
-          <Ionicons name="refresh-outline" size={24} color="#fff" />
+          <Ionicons name="refresh-outline" size={24} color="#171233" />
         </TouchableOpacity>
       </View>
 
@@ -635,7 +744,7 @@ export default function ExpertClientPage() {
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} progressBackgroundColor="#FFFFFF" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
         }
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -643,11 +752,11 @@ export default function ExpertClientPage() {
         {/* Search Bar */}
         <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
-            <Ionicons name="search-outline" size={20} color="#5F4B8B" style={styles.searchIcon} />
+            <Ionicons name="search-outline" size={20} color="#4B4560" style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search by student name, ID, or status..."
-              placeholderTextColor="#8B7BB5"
+              placeholderTextColor="#6E6A85"
               value={searchQuery}
               onChangeText={handleSearch}
               autoCapitalize="none"
@@ -658,7 +767,7 @@ export default function ExpertClientPage() {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => handleSearch('')} style={styles.clearButton} accessibilityRole="button" accessibilityLabel="Clear search">
-                <Ionicons name="close-circle" size={20} color="#5F4B8B" />
+                <Ionicons name="close-circle" size={20} color="#4B4560" />
               </TouchableOpacity>
             )}
           </View>
@@ -702,12 +811,12 @@ export default function ExpertClientPage() {
 
           {loading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={Colors.primary} />
+              <ActivityIndicator size="large" color={'#5B4BC4'} />
               <Text style={styles.loadingText}>Loading session requests...</Text>
             </View>
           ) : sessionRequests.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="calendar-outline" size={80} color="#C3A6E8" />
+              <Ionicons name="calendar-outline" size={80} color="#D9CFF5" />
               <Text style={styles.emptyTitle}>No Session Requests</Text>
               <Text style={styles.emptyText}>
                 Student session requests will appear here.{'\n'}
@@ -716,7 +825,7 @@ export default function ExpertClientPage() {
             </View>
           ) : (filteredSessions.length === 0 && !!searchQuery) ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="search-outline" size={80} color="#C3A6E8" />
+              <Ionicons name="search-outline" size={80} color="#D9CFF5" />
               <Text style={styles.emptyTitle}>No Results Found</Text>
               <Text style={styles.emptyText}>
                 No session requests match your search for "{searchQuery}".{'\n'}
@@ -735,20 +844,20 @@ export default function ExpertClientPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#FDF7FF',
   },
   header: {
-    backgroundColor: Colors.primary,
+    backgroundColor: 'transparent',
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    elevation: 4,
-    shadowColor: '#C3A6E8',
+    elevation: 0,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0,
     shadowRadius: 4,
   },
   backButton: {
@@ -757,7 +866,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#FFFFFF',
   },
   headerContent: {
     flex: 1,
@@ -768,11 +877,11 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#fff',
+    color: '#171233',
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#E6DEF2',
+    color: '#4B4560',
     marginTop: 2,
   },
   refreshButton: {
@@ -781,7 +890,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#FFFFFF',
   },
   content: {
     flex: 1,
@@ -801,7 +910,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     paddingVertical: 4,
     elevation: 2,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -814,7 +923,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 44,
     fontSize: 16,
-    color: '#35215E',
+    color: '#171233',
     paddingVertical: 0,
   },
   clearButton: {
@@ -839,11 +948,11 @@ const styles = StyleSheet.create({
     marginRight: 8,
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.primary,
+    color: '#171233',
   },
   clientCount: {
-    backgroundColor: Colors.primary,
-    borderRadius: 12,
+    backgroundColor: '#5B4BC4',
+    borderRadius: 20,
     paddingHorizontal: 8,
     paddingVertical: 4,
     minWidth: 24,
@@ -858,43 +967,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 40,
     backgroundColor: '#fff',
-    borderRadius: 15,
+    borderRadius: 24,
     marginVertical: 10,
   },
   loadingText: {
     marginTop: 10,
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   emptyContainer: {
     alignItems: 'center',
     padding: 40,
     backgroundColor: '#fff',
-    borderRadius: 15,
+    borderRadius: 24,
     marginVertical: 10,
   },
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#8B7BB5',
+    color: '#6E6A85',
     marginTop: 15,
   },
   emptyText: {
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
     textAlign: 'center',
     lineHeight: 20,
     marginTop: 8,
   },
   patientCard: {
     backgroundColor: '#fff',
-    borderRadius: 15,
+    borderRadius: 24,
     padding: 20,
     marginBottom: 15,
     elevation: 3,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 3.84,
   },
   patientHeader: {
@@ -909,12 +1018,12 @@ const styles = StyleSheet.create({
   patientName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.primary,
+    color: '#5B4BC4',
     marginBottom: 2,
   },
   patientId: {
     fontSize: 12,
-    color: '#5F4B8B',
+    color: '#4B4560',
     fontStyle: 'italic',
   },
   patientInfo: {
@@ -927,7 +1036,7 @@ const styles = StyleSheet.create({
   },
   patientDetail: {
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
     marginLeft: 8,
     flex: 1,
   },
@@ -939,12 +1048,12 @@ const styles = StyleSheet.create({
   },
   chatButton: {
     flex: 1,
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 16,
   },
   chatButtonText: {
     color: '#fff',
@@ -965,27 +1074,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     paddingVertical: 12,
     paddingHorizontal: 15,
-    borderRadius: 12,
+    borderRadius: 20,
     elevation: 2,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
   },
   activeTab: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
   },
   tabText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   activeTabText: {
     color: '#fff',
   },
   tabBadge: {
-    backgroundColor: Colors.primary,
-    borderRadius: 10,
+    backgroundColor: '#5B4BC4',
+    borderRadius: 20,
     paddingHorizontal: 8,
     paddingVertical: 2,
     marginLeft: 8,
@@ -999,13 +1108,13 @@ const styles = StyleSheet.create({
   },
   sessionCard: {
     backgroundColor: '#fff',
-    borderRadius: 15,
+    borderRadius: 24,
     padding: 20,
     marginBottom: 15,
     elevation: 3,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 3.84,
   },
   sessionHeader: {
@@ -1019,7 +1128,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 24,
     alignSelf: 'flex-start',
   },
   chatIconButton: {
@@ -1028,9 +1137,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: Colors.accentLight || '#FBF8FE',
+    backgroundColor: '#EFE9FB',
     elevation: 2,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -1047,23 +1156,23 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     paddingBottom: 15,
     borderBottomWidth: 1,
-    borderBottomColor: '#FBF8FE',
+    borderBottomColor: '#E7E4FB',
   },
   sessionStudentName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.primary,
+    color: '#5B4BC4',
     marginBottom: 4,
   },
   sessionStudentReg: {
     fontSize: 12,
-    color: '#5F4B8B',
+    color: '#4B4560',
     fontStyle: 'italic',
     marginBottom: 2,
   },
   sessionStudentCourse: {
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   sessionDetails: {
     marginBottom: 10,
@@ -1080,35 +1189,35 @@ const styles = StyleSheet.create({
   },
   sessionDetailText: {
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
     flex: 1,
   },
   sessionFooter: {
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#FBF8FE',
+    borderTopColor: '#E7E4FB',
   },
   sessionRequestedAt: {
     fontSize: 12,
-    color: '#8B7BB5',
+    color: '#6E6A85',
     fontStyle: 'italic',
   },
   studentSection: {
     marginBottom: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#FBF8FE',
+    borderBottomColor: '#E7E4FB',
   },
   sessionSection: {
     marginBottom: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#FBF8FE',
+    borderBottomColor: '#E7E4FB',
   },
   sectionLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#8B7BB5',
+    color: '#6E6A85',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 12,
@@ -1119,13 +1228,13 @@ const styles = StyleSheet.create({
   studentName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.primary,
+    color: '#5B4BC4',
     flex: 1,
     minWidth: 0,
   },
   infoText: {
     fontSize: 15,
-    color: '#5F4B8B',
+    color: '#4B4560',
     flex: 1,
     minWidth: 0,
   },
@@ -1142,12 +1251,12 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 13,
-    color: '#8B7BB5',
+    color: '#6E6A85',
     marginBottom: 2,
   },
   detailValue: {
     fontSize: 15,
-    color: '#35215E',
+    color: '#171233',
     fontWeight: '500',
   },
   requestInfo: {
@@ -1155,7 +1264,7 @@ const styles = StyleSheet.create({
   },
   requestedAt: {
     fontSize: 13,
-    color: '#8B7BB5',
+    color: '#6E6A85',
     fontStyle: 'italic',
   },
   actionButton: {
@@ -1166,14 +1275,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 20,
     gap: 6,
   },
   confirmButton: {
     backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#8A72D6',
+    backgroundColor: '#7A68C8',
   },
   deleteButton: {
     backgroundColor: '#AC909C',
@@ -1196,19 +1305,19 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     flex: 1,
-    backgroundColor: '#F3ECFC',
-    borderRadius: 16,
+    backgroundColor: '#EFE9FB',
+    borderRadius: 24,
     paddingVertical: 12,
     alignItems: 'center',
   },
   summaryValue: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#5C389E',
+    color: '#5B4BC4',
   },
   summaryLabel: {
     fontSize: 12,
-    color: '#5C389E',
+    color: '#5B4BC4',
     marginTop: 2,
   },
 });

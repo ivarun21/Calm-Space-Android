@@ -18,8 +18,13 @@ export const Colors = {
   brandPinkLight: '#C3A6E8',
   gradient: ['#C3A6E8', '#A589E8', '#7452C2'] as const,
   gradientSoft: ['#F7F2FC', '#EFE6FA', '#E2D5F0'] as const,
-  gradientSky: ['#F3ECFB', '#E9DEF8', '#FBEFC4'] as const,
-  background: '#F7F2FC',
+  gradientSky: ['#F0E7FA', '#E9DFF8', '#EEE3E9', '#F6EAD2'] as const,
+  // App background sampled from Varun's Home screenshot (20 Dec 2026):
+  // lavender at the top, soft pink in the middle, cream at the bottom.
+  // Every screen uses this one gradient so the whole app matches.
+  backgroundGradient: ['#F0E7FA', '#E9DFF8', '#EEE3E9', '#F6EAD2'] as const,
+  backgroundGradientLocations: [0, 0.45, 0.68, 1] as const,
+  background: '#F0E7FA',
   backgroundLight: '#FBF8FE',
   surface: '#FFFFFF',
   text: '#35215E',

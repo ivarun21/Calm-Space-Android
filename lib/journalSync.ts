@@ -8,13 +8,24 @@ import {
   decryptForSelfUser,
   encryptForSelfUser,
   isEncrypted,
+  LOCKED_TEXT,
 } from '@/lib/privateData';
 import { logger } from '@/lib/logger';
 import {
-  mergeGratitudeEntries,
+  mergeGratitudeEntries as mergeGratitudeEntriesRaw,
   type GratitudeEntry,
   type JournalEntry,
 } from '@/lib/journalEntries';
+
+// A LOCKED_TEXT entry is only a placeholder for ciphertext this
+// device could not open (e.g. after a password reset). It must
+// never be merged, saved locally or pushed back: doing so would
+// overwrite the real ciphertext on the server with the placeholder
+// and destroy the entry for good.
+const isLockedJournal = (entry: JournalEntry): boolean =>
+  entry.text.trim() === LOCKED_TEXT;
+const hasLockedItem = (entry: GratitudeEntry): boolean =>
+  entry.items.some((item) => item.trim() === LOCKED_TEXT);
 
 export interface JournalRow {
   user_id: string;
@@ -74,17 +85,45 @@ export const fromGratitudeRow = (row: Partial<GratitudeRow>): GratitudeEntry | n
       }
     : null;
 
-/** Newer copy of a day wins; nothing is dropped from either side. */
+/**
+ * Newer copy of a day wins; nothing real is dropped from either
+ * side. Locked placeholders are excluded entirely: a real copy on
+ * either side wins, and when both sides are locked the day is left
+ * out so the server ciphertext stays untouched (and the placeholder
+ * is never written to local storage by callers saving this merge).
+ */
 export function mergeJournalEntries(
   local: readonly JournalEntry[],
   remote: readonly JournalEntry[],
 ): JournalEntry[] {
   const byDate = new Map<string, JournalEntry>();
   for (const entry of [...remote, ...local]) {
+    if (isLockedJournal(entry)) continue;
     const existing = byDate.get(entry.date);
     if (!existing || entry.updatedAt >= existing.updatedAt) byDate.set(entry.date, entry);
   }
   return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/**
+ * Gratitude merge with locked placeholders stripped, so a merged
+ * result can be saved locally and pushed without ever replacing
+ * unreadable server items with the placeholder text. An entry left
+ * with no real items is dropped from the merge (its server row is
+ * not deleted or overwritten by this).
+ */
+export function mergeGratitudeEntries(
+  a: readonly GratitudeEntry[],
+  b: readonly GratitudeEntry[],
+): GratitudeEntry[] {
+  const stripLocked = (entries: readonly GratitudeEntry[]): GratitudeEntry[] =>
+    entries
+      .map((entry) => ({
+        ...entry,
+        items: entry.items.filter((item) => item.trim() !== LOCKED_TEXT),
+      }))
+      .filter((entry) => entry.items.some((item) => item.trim()));
+  return mergeGratitudeEntriesRaw(stripLocked(a), stripLocked(b));
 }
 
 type Client = typeof supabase;
@@ -147,10 +186,14 @@ export async function pushJournalEntries(
   client: Client = supabase,
 ): Promise<void> {
   try {
-    if (journal.length) {
-      const rows = await Promise.all(journal.map(async (e) => toJournalRow(userId, {
+    // Locked placeholders never go back up (see merge note above).
+    // Local entries are plaintext, so always encrypt: user text that
+    // merely starts with the ciphertext prefix stays readable.
+    const realJournal = journal.filter((e) => e.text.trim() && !isLockedJournal(e));
+    if (realJournal.length) {
+      const rows = await Promise.all(realJournal.map(async (e) => toJournalRow(userId, {
         ...e,
-        text: isEncrypted(e.text) ? e.text : await encryptForSelfUser(userId, e.text),
+        text: await encryptForSelfUser(userId, e.text),
       })));
       const { error } = await client.from('journal_entries').upsert(
         rows,
@@ -158,14 +201,17 @@ export async function pushJournalEntries(
       );
       if (error) logger.warn('Journal sync failed', error.code ?? 'unknown');
     }
-    // Never push a blank entry: it would wipe that day on the server.
-    const nonEmptyGratitude = gratitude.filter((e) => e.items.some((i) => i.trim()));
+    // Never push a blank entry in a bulk push: it would wipe that
+    // day on the server (explicit clearing goes through
+    // syncGratitudeDay). Entries holding a locked placeholder are
+    // skipped whole so their server row keeps its real ciphertext.
+    const nonEmptyGratitude = gratitude.filter(
+      (e) => e.items.some((i) => i.trim()) && !hasLockedItem(e),
+    );
     if (nonEmptyGratitude.length) {
       const rows = await Promise.all(nonEmptyGratitude.map(async (e) => toGratitudeRow(userId, {
         ...e,
-        items: await Promise.all(e.items.map(async (i) => (
-          isEncrypted(i) ? i : encryptForSelfUser(userId, i)
-        ))),
+        items: await Promise.all(e.items.map((i) => encryptForSelfUser(userId, i))),
       })));
       const { error } = await client.from('gratitude_entries').upsert(
         rows,
@@ -185,13 +231,16 @@ export async function syncJournalDay(
   text: string,
   client: Client = supabase,
 ): Promise<void> {
+  // Saving the locked placeholder would overwrite the real
+  // ciphertext; leave the server row exactly as it is.
+  if (text.trim() === LOCKED_TEXT) return;
   try {
     if (!text.trim()) {
       await client.from('journal_entries').delete()
         .eq('user_id', userId).eq('entry_date', date);
       return;
     }
-    const cipher = isEncrypted(text) ? text : await encryptForSelfUser(userId, text);
+    const cipher = await encryptForSelfUser(userId, text);
     const { error } = await client.from('journal_entries').upsert(
       [toJournalRow(userId, { date, text: cipher, updatedAt: new Date().toISOString() })],
       { onConflict: 'user_id,entry_date' },
@@ -207,14 +256,22 @@ export async function syncGratitudeDay(
   entry: GratitudeEntry,
   client: Client = supabase,
 ): Promise<void> {
-  // A blank save must never wipe today's existing server entry.
-  if (!entry.items.some((i) => i.trim())) return;
+  // An entry holding a locked placeholder must not overwrite the
+  // server row (and must not delete it either).
+  if (hasLockedItem(entry)) return;
   try {
+    // Explicit clear: saving a blank day deletes that day's server
+    // row, mirroring syncJournalDay. Screens guard accidental blank
+    // saves before calling this; bulk push never deletes.
+    if (!entry.items.some((i) => i.trim())) {
+      const { error } = await client.from('gratitude_entries').delete()
+        .eq('user_id', userId).eq('entry_date', entry.date);
+      if (error) logger.warn('Gratitude sync failed', error.code ?? 'unknown');
+      return;
+    }
     const encryptedEntry = {
       ...entry,
-      items: await Promise.all(entry.items.map(async (i) => (
-        isEncrypted(i) ? i : encryptForSelfUser(userId, i)
-      ))),
+      items: await Promise.all(entry.items.map((i) => encryptForSelfUser(userId, i))),
     };
     const { error } = await client.from('gratitude_entries').upsert(
       [toGratitudeRow(userId, encryptedEntry)],
@@ -226,4 +283,3 @@ export async function syncGratitudeDay(
   }
 }
 
-export { mergeGratitudeEntries };

@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -28,6 +30,7 @@ import {
 import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -42,6 +45,7 @@ interface Student {
 
 
 export default function ConsultationPage() {
+  const keyboardInset = useKeyboardComposerInset();
     const router = useRouter();
 
     const { session } = useAuth();
@@ -54,6 +58,7 @@ export default function ConsultationPage() {
     const [groupedConversations, setGroupedConversations] = useState<GroupedConversation[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const searchInFlight = useRef(false);
+    const queuedSearchTerm = useRef<string | null>(null);
     const notifiedMessageIds = useRef(new Set<string>());
     const { blockedIds } = useBlockedUsers(session?.user.id ?? null);
     const blockedIdsRef = useRef(blockedIds);
@@ -81,7 +86,7 @@ export default function ConsultationPage() {
 
     // Search people as the expert types (name or registration number).
     useEffect(() => {
-        if (searchText.trim().length < 2) { setStudents([]); setFilteredStudents([]); return; }
+        if (searchText.trim().length < 2) { queuedSearchTerm.current = null; setStudents([]); setFilteredStudents([]); return; }
         const timer = setTimeout(() => { void handleSearch(searchText); }, 300);
         return () => clearTimeout(timer);
         // handleSearch reads the latest term passed to it.
@@ -102,9 +107,12 @@ export default function ConsultationPage() {
                     table: 'messages',
                     filter: `receiver_id=eq.${profile.id}`,
                 },
-                (payload: any) => {
+                async (payload: any) => {
                     logger.debug('New message received');
-                    const newMessage = payload.new as ChatMessage;
+                    // Realtime rows are ciphertext, same as fetched rows:
+                    // decrypt before the preview ever renders.
+                    const [newMessage] = await decryptMessageRows(
+                        [payload.new as ChatMessage], profile.id);
                     // Generic text only: never put sender name or message
                     // content in a lock-screen notification. Blocked
                     // senders and duplicates stay silent.
@@ -134,9 +142,10 @@ export default function ConsultationPage() {
                     table: 'messages',
                     filter: `receiver_id=eq.${profile.id}`,
                 },
-                (payload: any) => {
+                async (payload: any) => {
                     logger.debug('Message updated');
-                    const updatedMessage = payload.new as ChatMessage;
+                    const [updatedMessage] = await decryptMessageRows(
+                        [payload.new as ChatMessage], profile.id);
                     setMessages(prev => {
                         const updated = prev.map(msg => 
                             msg.id === updatedMessage.id ? updatedMessage : msg
@@ -284,7 +293,12 @@ export default function ConsultationPage() {
             return;
         }
 
-        if (searchInFlight.current) return;
+        if (searchInFlight.current) {
+            // Latest term wins: queue it instead of dropping the search
+            // the user actually finished typing.
+            queuedSearchTerm.current = term;
+            return;
+        }
         searchInFlight.current = true;
         setIsSearching(true);
         try {
@@ -294,6 +308,7 @@ export default function ConsultationPage() {
             const { data: searchResults, error } = await searchPublicProfiles(term);
 
             logger.debug('🔍 Search results:', searchResults?.length || 0);
+            if (queuedSearchTerm.current && queuedSearchTerm.current !== term) return;
 
             if (error) {
                 logger.error('❌ Error searching users:', error);
@@ -323,6 +338,7 @@ export default function ConsultationPage() {
 
             }
         } catch (error: any) {
+            if (queuedSearchTerm.current && queuedSearchTerm.current !== term) return;
             logger.error('❌ Error during search:', error);
             if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
                 Alert.alert('Network Error', 'Unable to search. Please check your internet connection and try again.');
@@ -331,7 +347,13 @@ export default function ConsultationPage() {
             }
         } finally {
             searchInFlight.current = false;
-            setIsSearching(false);
+            const queued = queuedSearchTerm.current;
+            queuedSearchTerm.current = null;
+            if (queued && queued !== term && queued.length >= 2) {
+                void handleSearch(queued);
+            } else {
+                setIsSearching(false);
+            }
         }
     };
 
@@ -475,7 +497,8 @@ export default function ConsultationPage() {
     ];
 
     return (
-        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             {/* Header */}
             <View style={styles.header}>
                 <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
@@ -489,11 +512,11 @@ export default function ConsultationPage() {
             {/* Search on top, one clean list below (student Messages style) */}
             <View style={styles.searchContainer}>
                 <View style={styles.searchBox}>
-                    <Ionicons name="search" size={20} color="#8A72D6" style={styles.searchIcon} />
+                    <Ionicons name="search" size={20} color="#7A68C8" style={styles.searchIcon} />
                     <TextInput
                         style={styles.searchInput}
                         placeholder="Search people or conversations..."
-                        placeholderTextColor="#8B7BB5"
+                        placeholderTextColor="#6E6A85"
                         value={searchText}
                         onChangeText={setSearchText}
                         maxLength={INPUT_LIMITS.userIdSearch}
@@ -509,7 +532,7 @@ export default function ConsultationPage() {
                             accessibilityLabel="Clear search"
                             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
                         >
-                            <Ionicons name="close-circle" size={20} color="#8B7BB5" />
+                            <Ionicons name="close-circle" size={20} color="#6E6A85" />
                         </TouchableOpacity>
                     )}
                 </View>
@@ -528,7 +551,7 @@ export default function ConsultationPage() {
                         <View style={styles.emptyContainer}>
                             {loadError && !isSearchMode ? (
                                 <>
-                                    <Ionicons name="cloud-offline-outline" size={56} color="#C3A6E8" style={styles.emptyIcon} />
+                                    <Ionicons name="cloud-offline-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={styles.emptyTitle}>Could not load chats</Text>
                                     <Text style={styles.emptyText}>Check your connection and try again.</Text>
                                     <TouchableOpacity
@@ -542,13 +565,13 @@ export default function ConsultationPage() {
                                 </>
                             ) : isSearchMode ? (
                                 <>
-                                    <Ionicons name="search-outline" size={56} color="#C3A6E8" style={styles.emptyIcon} />
+                                    <Ionicons name="search-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={styles.emptyTitle}>No results</Text>
                                     <Text style={styles.emptyText}>No one found for &quot;{searchText.trim()}&quot;.</Text>
                                 </>
                             ) : (
                                 <>
-                                    <Ionicons name="chatbubbles-outline" size={56} color="#C3A6E8" style={styles.emptyIcon} />
+                                    <Ionicons name="chatbubbles-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={styles.emptyTitle}>No chats yet</Text>
                                     <Text style={styles.emptyText}>Search above to start one.</Text>
                                 </>
@@ -587,17 +610,17 @@ export default function ConsultationPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FDF7FF',
     },
     header: {
-        backgroundColor: '#8A72D6',
+        backgroundColor: 'transparent',
         paddingTop: HEADER_TOP_PADDING,
         paddingBottom: 20,
         paddingHorizontal: 20,
-        elevation: 4,
-        shadowColor: '#C3A6E8',
+        elevation: 0,
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
+        shadowOpacity: 0,
         shadowRadius: 4,
         flexDirection: 'row',
         alignItems: 'center',
@@ -608,7 +631,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     headerSubtitle: {
-        color: '#E2D5F0',
+        color: '#4B4560',
         fontSize: 16,
         textAlign: 'center',
     },
@@ -616,7 +639,7 @@ const styles = StyleSheet.create({
         minWidth: 44,
         minHeight: 44,
         justifyContent: 'center',
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        backgroundColor: '#FFFFFF',
         paddingVertical: 8,
         paddingHorizontal: 20,
         borderRadius: 25,
@@ -624,58 +647,58 @@ const styles = StyleSheet.create({
         marginBottom: 15,
     },
     backButtonText: {
-        color: '#FBF8FE',
+        color: '#171233',
         fontSize: 16,
         fontWeight: 'bold',
     },
     headerTitle: {
-        color: '#FBF8FE',
+        color: '#171233',
         fontSize: 24,
         fontWeight: 'bold',
         textAlign: 'center',
         marginBottom: 5,
     },
     searchContainer: {
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
         paddingHorizontal: 20,
         paddingVertical: 15,
         borderBottomWidth: 1,
-        borderBottomColor: '#FBF8FE',
+        borderBottomColor: '#E7E4FB',
     },
     searchTypeContainer: {
         flexDirection: 'row',
         marginBottom: 10,
-        backgroundColor: '#FBF8FE',
-        borderRadius: 20,
+        backgroundColor: '#EFE9FB',
+        borderRadius: 24,
         padding: 4,
     },
     searchTypeButton: {
         flex: 1,
         paddingVertical: 8,
         paddingHorizontal: 12,
-        borderRadius: 16,
+        borderRadius: 24,
         alignItems: 'center',
     },
     activeSearchType: {
-        backgroundColor: '#8A72D6',
+        backgroundColor: '#7A68C8',
     },
     searchTypeText: {
         fontSize: 12,
         fontWeight: 'bold',
-        color: '#5F4B8B',
+        color: '#4B4560',
     },
     activeSearchTypeText: {
-        color: '#FBF8FE',
+        color: '#FDF7FF',
     },
     searchBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FFFFFF',
         borderRadius: 25,
         paddingHorizontal: 15,
         paddingVertical: 10,
         borderWidth: 1,
-        borderColor: '#E6DEF2',
+        borderColor: '#EFE9FB',
     },
     searchIcon: {
         marginRight: 10,
@@ -685,19 +708,19 @@ const styles = StyleSheet.create({
         minWidth: 0,
         minHeight: 44,
         fontSize: 16,
-        color: '#35215E',
+        color: '#171233',
     },
     searchButton: {
-        backgroundColor: '#8A72D6',
+        backgroundColor: '#7A68C8',
         minHeight: 44,
         justifyContent: 'center',
         paddingHorizontal: 20,
         paddingVertical: 8,
-        borderRadius: 20,
+        borderRadius: 24,
         marginLeft: 10,
     },
     searchButtonText: {
-        color: '#FBF8FE',
+        color: '#FDF7FF',
         fontSize: 14,
         fontWeight: 'bold',
     },
@@ -709,21 +732,21 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
     },
     clearSearchText: {
-        color: '#8A72D6',
+        color: '#7A68C8',
         fontSize: 14,
         fontWeight: 'bold',
     },
     messagesArea: {
         flex: 1,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
     },
     messagesList: {
         flex: 1,
     },
     messageItem: {
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FFFFFF',
         borderBottomWidth: 1,
-        borderBottomColor: '#FBF8FE',
+        borderBottomColor: '#E7E4FB',
         paddingHorizontal: 20,
         paddingVertical: 15,
     },
@@ -745,24 +768,24 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: -2,
         right: -2,
-        backgroundColor: '#FBF8FE',
-        borderRadius: 10,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 20,
         padding: 2,
         borderWidth: 1,
-        borderColor: '#E6DEF2',
+        borderColor: '#EFE9FB',
     },
     senderTypeIcon: {
         fontSize: 12,
     },
     senderTypeLabel: {
         fontSize: 12,
-        color: '#8A72D6',
+        color: '#7A68C8',
         fontWeight: '600',
         marginTop: 4,
     },
     lastMessage: {
         fontSize: 14,
-        color: '#5F4B8B',
+        color: '#4B4560',
         lineHeight: 20,
     },
     unreadIndicator: {
@@ -773,24 +796,24 @@ const styles = StyleSheet.create({
         marginLeft: 10,
     },
     footer: {
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
         paddingVertical: 10,
         paddingHorizontal: 20,
         borderTopWidth: 1,
-        borderTopColor: '#E6DEF2',
+        borderTopColor: '#EFE9FB',
     },
     footerText: {
         fontSize: 14,
-        color: '#8B7BB5',
+        color: '#6E6A85',
         textAlign: 'center',
     },
     expertMessage: {
-        backgroundColor: '#F3ECFB',
+        backgroundColor: '#EFE9FB',
         alignSelf: 'flex-end',
         borderBottomRightRadius: 5,
     },
     studentMessage: {
-        backgroundColor: '#F5FAF0',
+        backgroundColor: '#FFFFFF',
         alignSelf: 'flex-start',
         borderBottomLeftRadius: 5,
     },
@@ -801,17 +824,17 @@ const styles = StyleSheet.create({
     senderName: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
         flex: 1,
         marginRight: 8,
     },
     timestamp: {
         fontSize: 12,
-        color: '#8B7BB5',
+        color: '#6E6A85',
     },
     messageText: {
         fontSize: 16,
-        color: '#35215E',
+        color: '#171233',
         lineHeight: 22,
     },
     emptyContainer: {
@@ -826,52 +849,52 @@ const styles = StyleSheet.create({
     emptyTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
         marginBottom: 10,
         textAlign: 'center',
     },
     emptyText: {
         fontSize: 16,
-        color: '#5F4B8B',
+        color: '#4B4560',
         textAlign: 'center',
         lineHeight: 24,
     },
     inputContainer: {
         flexDirection: 'row',
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
         paddingHorizontal: 20,
         paddingVertical: 15,
         borderTopWidth: 1,
-        borderTopColor: '#E6DEF2',
+        borderTopColor: '#EFE9FB',
         alignItems: 'flex-end',
     },
     messageInput: {
         flex: 1,
         borderWidth: 1,
-        borderColor: '#E6DEF2',
-        borderRadius: 20,
+        borderColor: '#EFE9FB',
+        borderRadius: 24,
         paddingHorizontal: 15,
         paddingVertical: 10,
         fontSize: 16,
         maxHeight: 100,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FFFFFF',
     },
     sendButton: {
-        backgroundColor: '#8A72D6',
+        backgroundColor: '#7A68C8',
         paddingHorizontal: 20,
         paddingVertical: 12,
-        borderRadius: 20,
+        borderRadius: 24,
         marginLeft: 10,
     },
     sendButtonText: {
-        color: '#FBF8FE',
+        color: '#FDF7FF',
         fontSize: 16,
         fontWeight: 'bold',
     },
     studentItem: {
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FFFFFF',
         borderBottomWidth: 1,
-        borderBottomColor: '#FBF8FE',
+        borderBottomColor: '#E7E4FB',
         paddingHorizontal: 20,
         paddingVertical: 15,
         flexDirection: 'row',
@@ -884,45 +907,45 @@ const styles = StyleSheet.create({
     studentName: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
         marginBottom: 4,
     },
     userTypeBadge: {
         fontSize: 12,
         fontWeight: 'normal',
-        color: '#8A72D6',
+        color: '#7A68C8',
         fontStyle: 'italic',
     },
     studentDetails: {
         fontSize: 14,
-        color: '#5F4B8B',
+        color: '#4B4560',
         marginBottom: 2,
     },
     selectButton: {
-        backgroundColor: '#8A72D6',
-        color: '#FBF8FE',
+        backgroundColor: '#7A68C8',
+        color: '#FDF7FF',
         fontSize: 14,
         fontWeight: 'bold',
         paddingHorizontal: 15,
         paddingVertical: 8,
-        borderRadius: 20,
+        borderRadius: 24,
         textAlign: 'center',
         overflow: 'hidden',
     },
     // New User Card Styles
     resultsContainer: {
         flex: 1,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
     },
     resultsHeader: {
-        backgroundColor: '#8A72D6',
+        backgroundColor: 'transparent',
         paddingHorizontal: 20,
         paddingVertical: 12,
     },
     resultsCount: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#FBF8FE',
+        color: '#171233',
         marginBottom: 4,
     },
     userListContainer: {
@@ -931,15 +954,15 @@ const styles = StyleSheet.create({
     },
     userCard: {
         backgroundColor: '#FFFFFF',
-        borderRadius: 16,
+        borderRadius: 24,
         marginBottom: 12,
         elevation: 2,
-        shadowColor: '#C3A6E8',
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.15,
+        shadowOpacity: 0.12,
         shadowRadius: 6,
         borderWidth: 1,
-        borderColor: '#E2D5F0',
+        borderColor: '#E7E4FB',
         overflow: 'hidden',
     },
     userCardSeparator: {
@@ -951,35 +974,35 @@ const styles = StyleSheet.create({
         paddingHorizontal: 15,
         paddingTop: 15,
         paddingBottom: 10,
-        backgroundColor: '#F6F0F9',
+        backgroundColor: '#EFE9FB',
         borderBottomWidth: 1,
-        borderBottomColor: '#E2D5F0',
+        borderBottomColor: '#E7E4FB',
     },
     userIconContainer: {
         width: 50,
         height: 50,
         borderRadius: 25,
-        backgroundColor: '#8A72D6',
+        backgroundColor: '#7A68C8',
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 12,
         elevation: 2,
-        shadowColor: '#C3A6E8',
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.2,
+        shadowOpacity: 0.12,
         shadowRadius: 2,
     },
     userIcon: {
         fontSize: 28,
     },
-    userPhoto: { width: 50, height: 50, borderRadius: 25, marginRight: 12, borderWidth: 2, borderColor: '#C3A6E8' },
+    userPhoto: { width: 50, height: 50, borderRadius: 25, marginRight: 12, borderWidth: 2, borderColor: '#D9CFF5' },
     userCardInfo: {
         flex: 1,
     },
     userName: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
         marginBottom: 6,
     },
     userTypeBadgeContainer: {
@@ -990,21 +1013,21 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         paddingHorizontal: 10,
         paddingVertical: 4,
-        borderRadius: 12,
+        borderRadius: 20,
         overflow: 'hidden',
     },
     studentBadge: {
-        backgroundColor: '#E2D5F0',
-        color: '#7452C2',
+        backgroundColor: '#E7E4FB',
+        color: '#5B4BC4',
     },
     peerBadge: {
-        backgroundColor: '#C3A6E8',
-        color: '#7452C2',
+        backgroundColor: '#FBDCE6',
+        color: '#9D174D',
     },
     userCardBody: {
         paddingHorizontal: 15,
         paddingVertical: 12,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#FFFFFF',
     },
     userDetailRow: {
         flexDirection: 'row',
@@ -1015,30 +1038,30 @@ const styles = StyleSheet.create({
     userDetailLabel: {
         fontSize: 13,
         fontWeight: '600',
-        color: '#8A72D6',
+        color: '#7A68C8',
         flexBasis: 110,
         flexShrink: 1,
     },
     userDetailValue: {
         fontSize: 13,
-        color: '#5F4B8B',
+        color: '#4B4560',
         flex: 1,
         fontWeight: '500',
     },
     userCardFooter: {
-        backgroundColor: '#F7F2FC',
+        backgroundColor: '#F1E7FA',
         paddingHorizontal: 15,
         paddingVertical: 10,
         borderTopWidth: 1,
-        borderTopColor: '#E2D5F0',
+        borderTopColor: '#E7E4FB',
     },
     chatButtonContainer: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#8A72D6',
+        backgroundColor: '#7A68C8',
         paddingVertical: 10,
-        borderRadius: 8,
+        borderRadius: 16,
     },
     chatButtonText: {
         color: '#FFFFFF',
@@ -1048,22 +1071,22 @@ const styles = StyleSheet.create({
     },
     emptySubtext: {
         fontSize: 14,
-        color: '#8B7BB5',
+        color: '#6E6A85',
         textAlign: 'center',
         marginTop: 10,
         fontStyle: 'italic',
     },
     searchHint: {
         fontSize: 13,
-        color: '#5F4B8B',
+        color: '#4B4560',
         marginBottom: 4,
     },
     // Tab Styles
     tabContainer: {
         flexDirection: 'row',
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
         borderBottomWidth: 1,
-        borderBottomColor: '#E6DEF2',
+        borderBottomColor: '#EFE9FB',
     },
     tabButton: {
         flex: 1,
@@ -1075,16 +1098,16 @@ const styles = StyleSheet.create({
         borderBottomColor: 'transparent',
     },
     activeTab: {
-        borderBottomColor: '#8A72D6',
+        borderBottomColor: '#7A68C8',
     },
     tabText: {
         fontSize: 14,
         fontWeight: 'bold',
         textAlign: 'center',
-        color: '#8B7BB5',
+        color: '#6E6A85',
     },
     activeTabText: {
-        color: '#8A72D6',
+        color: '#7A68C8',
     },
     // Message List Item Styles
     messageListItem: {
@@ -1107,21 +1130,21 @@ const styles = StyleSheet.create({
     messageSender: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
         marginBottom: 2,
     },
     messageTime: {
         fontSize: 12,
-        color: '#8B7BB5',
+        color: '#6E6A85',
     },
     messagePreview: {
         fontSize: 14,
-        color: '#5F4B8B',
+        color: '#4B4560',
         lineHeight: 20,
     },
     messageId: {
         fontSize: 12,
-        color: '#8B7BB5',
+        color: '#6E6A85',
         fontStyle: 'italic',
     },
     conversationItemWrapper: {
@@ -1129,8 +1152,8 @@ const styles = StyleSheet.create({
         alignItems: 'stretch',
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#E2D5F0',
-        borderRadius: 16,
+        borderColor: '#E7E4FB',
+        borderRadius: 24,
         marginBottom: 12,
         overflow: 'hidden',
     },

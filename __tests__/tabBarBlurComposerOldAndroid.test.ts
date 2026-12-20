@@ -23,10 +23,16 @@ describe('glass tab bar blur overlay', () => {
   });
 
 
-  it('stays bright white-lavender glass, never grey or dark', () => {
+  it('stays light pastel glass, never grey or dark', () => {
     expect(bar).toContain("tint=\"light\"");
-    expect(bar).toContain('rgba(255,255,255,0.94)');
-    expect(bar).toContain('rgba(226,213,240,0.88)');
+    // Evening Calm glass: #F6F4FD at ~0.88 alpha so the real blur
+    // shows on Android 12+ and old phones keep a light translucent
+    // fallback; blue active tab, soft shadow (elevation 8).
+    expect(bar).toContain('rgba(246,244,253,0.88)');
+    expect(bar).toContain('rgba(241,231,250,0.82)');
+    expect(bar).toContain("'#2E6BD8'");
+    expect(bar).toContain('elevation: 8');
+    expect(bar).not.toContain('elevation: 50');
     expect(bar).not.toContain('rgba(255,255,255,0.62)');
   });
 
@@ -47,7 +53,7 @@ describe('glass tab bar blur overlay', () => {
     }
     // Student home uses the dark pill tab bar from the 18 Dec design.
     const student = read('src/features/student/screens/StudentHomeScreen.tsx');
-    expect(student).toContain("tabBar: '#2E3643'");
+    expect(student).toContain("tabBar: '#F6F4FD'");
     expect(student).toContain('TAB_SPACE');
   });
 });

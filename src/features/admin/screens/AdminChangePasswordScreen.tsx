@@ -5,7 +5,6 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors } from '@/constants/Colors';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
@@ -13,16 +12,18 @@ import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
-import { changePasswordWithCurrent } from '@/lib/changePassword';
+import { changePasswordWithCurrent, REENCRYPT_FAILURE_WARNING } from '@/lib/changePassword';
 import { reencryptPrivateDataForNewPassword } from '@/lib/privateData';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function AdminChangePassword() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { session } = useAuth();
   const { data: profile, isLoading } = useProfile(session?.user.id);
@@ -76,24 +77,36 @@ export default function AdminChangePassword() {
 
       // Purana private data nayi password-key se dobara encrypt,
       // warna password badalte hi woh band ho jata.
+      let reencryptFailed = false;
       if (session?.user?.id && email) {
-        await reencryptPrivateDataForNewPassword(
-          session.user.id, email, password, newPassword,
-        ).catch(() => undefined);
+        try {
+          await reencryptPrivateDataForNewPassword(
+            session.user.id, email, password, newPassword,
+          );
+        } catch {
+          reencryptFailed = true;
+        }
+      } else {
+        reencryptFailed = true;
       }
-
-      Toast.show({
-        type: 'success',
-        text1: 'Password Changed!',
-        text2: 'You have been logged out for security.',
-        position: 'bottom',
-      });
 
       succeeded = true;
       setPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setTimeout(() => handleLogout(), 1500);
+      if (reencryptFailed) {
+        Alert.alert('Password changed', REENCRYPT_FAILURE_WARNING, [
+          { text: 'OK', onPress: () => { void handleLogout(); } },
+        ]);
+      } else {
+        Toast.show({
+          type: 'success',
+          text1: 'Password Changed!',
+          text2: 'You have been logged out for security.',
+          position: 'bottom',
+        });
+        setTimeout(() => handleLogout(), 1500);
+      }
     } finally {
       // Stay locked during the delayed logout so the form cannot resubmit.
       if (!succeeded) {
@@ -105,20 +118,20 @@ export default function AdminChangePassword() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#FBF8FE', justifyContent: 'center', alignItems: 'center' }}>
-        <StatusBar barStyle="light-content" />
-        <Text style={{ fontSize: 18, color: '#5F4B8B' }}>Loading...</Text>
+      <View style={{ flex: 1, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center' }}>
+        <StatusBar barStyle="dark-content" />
+        <Text style={{ fontSize: 18, color: '#4B4560' }}>Loading...</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <LinearGradient
-        colors={[Colors.primary, Colors.secondary]}
+        colors={['#E7E4FB', '#FBDCE6']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
@@ -127,7 +140,7 @@ export default function AdminChangePassword() {
           <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
 
           <View style={styles.headerTitleContainer}>
-            <Ionicons name="key-outline" size={28} color="white" />
+            <Ionicons name="key-outline" size={28} color="#5B4BC4" />
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
           </View>
 
@@ -135,7 +148,7 @@ export default function AdminChangePassword() {
         </View>
       </LinearGradient>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Greeting */}
         <Text style={styles.greeting} numberOfLines={1} adjustsFontSizeToFit>Hello, {profile?.name || 'Admin'}!</Text>
@@ -150,14 +163,14 @@ export default function AdminChangePassword() {
               value={password}
               onChangeText={setPassword}
               placeholder="Enter your current password"
-              placeholderTextColor="#AAA"
+              placeholderTextColor="#8A84A3"
               maxLength={INPUT_LIMITS.existingPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowCurrent(!showCurrent)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showCurrent ? 'Hide current password' : 'Show current password'}>
               <Ionicons
                 name={showCurrent ? 'eye-off-outline' : 'eye-outline'}
                 size={24}
-                color={Colors.primary}
+                color={'#5B4BC4'}
               />
             </TouchableOpacity>
           </View>
@@ -173,14 +186,14 @@ export default function AdminChangePassword() {
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="Enter your new password"
-              placeholderTextColor="#AAA"
+              placeholderTextColor="#8A84A3"
               maxLength={INPUT_LIMITS.newPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNew(!showNew)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showNew ? 'Hide new password' : 'Show new password'}>
               <Ionicons
                 name={showNew ? 'eye-off-outline' : 'eye-outline'}
                 size={24}
-                color={Colors.primary}
+                color={'#5B4BC4'}
               />
             </TouchableOpacity>
           </View>
@@ -196,14 +209,14 @@ export default function AdminChangePassword() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Confirm new password"
-              placeholderTextColor="#AAA"
+              placeholderTextColor="#8A84A3"
               maxLength={INPUT_LIMITS.newPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowConfirm(!showConfirm)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showConfirm ? 'Hide confirm password' : 'Show confirm password'}>
               <Ionicons
                 name={showConfirm ? 'eye-off-outline' : 'eye-outline'}
                 size={24}
-                color={Colors.primary}
+                color={'#5B4BC4'}
               />
             </TouchableOpacity>
           </View>
@@ -223,7 +236,7 @@ export default function AdminChangePassword() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#F8F1FC',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -231,9 +244,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 8,
   },
@@ -246,7 +259,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.65)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -263,7 +276,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 28,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
   },
   content: {
     flexGrow: 1,
@@ -274,16 +287,16 @@ const styles = StyleSheet.create({
   greeting: {
     fontSize: 26,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 32,
   },
   inputCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 24,
     padding: 20,
     marginBottom: 20,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -292,22 +305,22 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 12,
   },
   passwordWrapper: {
     position: 'relative',
   },
   passwordInput: {
-    backgroundColor: '#FBF8FE',
-    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     paddingVertical: 16,
     paddingHorizontal: 16,
     fontSize: 16,
-    color: Colors.text,
+    color: '#171233',
     paddingRight: 56,
     borderWidth: 1,
-    borderColor: '#F7F2FC',
+    borderColor: '#F6EEFC',
   },
   eyeIcon: {
     position: 'absolute',
@@ -316,17 +329,17 @@ const styles = StyleSheet.create({
   },
   changeButton: {
     minHeight: 44,
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
     paddingVertical: 18,
-    borderRadius: 16,
+    borderRadius: 28,
     marginTop: 20,
-    shadowColor: Colors.primary,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
     elevation: 10,
   },

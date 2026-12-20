@@ -1,4 +1,5 @@
-import { useState, useRef } from "react";
+import { memo, useCallback, useState, useRef } from "react";
+import { LinearGradient } from 'expo-linear-gradient';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions } from "react-native";
 import * as Sharing from "expo-sharing";
 import Svg, { Path } from "react-native-svg";
@@ -9,7 +10,6 @@ import { captureRef } from "react-native-view-shot";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "@/constants/Colors";
 import { useRouter } from "expo-router";
-import { BackButton } from "@/components/BackButton";
 
 import { ReactNativeZoomableView } from "@openspacelabs/react-native-zoomable-view";
 import { Alert } from '@/lib/appAlert';
@@ -18,6 +18,24 @@ import { Alert } from '@/lib/appAlert';
 // action buttons) in the app's yellowish + purple forced-light theme.
 // The mandala artwork, its paths, the colour palette and the colouring
 // logic below are unchanged.
+// One memoised SVG path: a colour tap changes only the tapped
+// path's fill prop, so the other paths (up to ~1206) skip
+// re-rendering on old phones. Artwork/palette/logic unchanged.
+const MandalaPath = memo(function MandalaPath({ id, d, fill, strokeWidth, onPress }: {
+  id: number; d: string; fill: string; strokeWidth: number;
+  onPress: (id: number) => void;
+}) {
+  return (
+    <Path
+      d={d}
+      onPressIn={() => onPress(id)}
+      fill={fill}
+      stroke="black"
+      strokeWidth={strokeWidth}
+    />
+  );
+});
+
 const SampleMandala = () => {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
@@ -37,15 +55,42 @@ const SampleMandala = () => {
     "#00FF00", "#FFFF00", "#FF00FF", "#00FFFF", "#A52A2A", "#808080",
   ];
 
-  const handlePress = (id: number) => {
-    if (!selectedTemplate) return;
-    setPathColors((prev) => ({ ...prev, [id]: selectedColor }));
+  const [isSharing, setIsSharing] = useState(false);
+  const sharingRef = useRef(false);
+  const hasColouring = Object.keys(pathColors).length > 0;
+
+  // Switching template, clearing or closing throws the colouring
+  // away, so confirm first whenever anything is coloured.
+  const confirmDiscard = (action: () => void) => {
+    if (!hasColouring) { action(); return; }
+    Alert.alert('Discard colouring?', 'Your current colouring will be lost.', [
+      { text: 'Keep colouring', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: action },
+    ]);
   };
+
+  // Stable tap handler (refs, not deps) so memoised paths do not
+  // re-render when the selected colour/template changes either.
+  const selectedColorRef = useRef(selectedColor);
+  selectedColorRef.current = selectedColor;
+  const selectedTemplateRef = useRef(selectedTemplate);
+  selectedTemplateRef.current = selectedTemplate;
+  const handlePress = useCallback((id: number) => {
+    if (!selectedTemplateRef.current) return;
+    setPathColors((prev) => (prev[id] === selectedColorRef.current
+      ? prev
+      : { ...prev, [id]: selectedColorRef.current }));
+  }, []);
 
   // inside your component
   const svgRef = useRef<View | null>(null);
 
+  // This opens the share sheet (no gallery permission is requested),
+  // so every label says Share, not Save.
   const saveSvgToGallery = async () => {
+    if (sharingRef.current) return; // double-tap guard
+    sharingRef.current = true;
+    setIsSharing(true);
     try {
       if (svgRef.current) {
         // Capture the SVG as an image
@@ -59,21 +104,24 @@ const SampleMandala = () => {
         if (isAvailable) {
           await Sharing.shareAsync(uri, {
             mimeType: 'image/png',
-            dialogTitle: 'Save Mandala',
+            dialogTitle: 'Share Mandala',
             UTI: 'public.png',
           });
         } else {
           Alert.alert("Error", "Sharing is not available on this device");
         }
       }
-    } catch (error) {
-      console.error("Error saving SVG:", error);
-      Alert.alert("Error", "Failed to save your mandala.");
+    } catch {
+      Alert.alert("Error", "Failed to share your mandala. Please try again.");
+    } finally {
+      sharingRef.current = false;
+      setIsSharing(false);
     }
   };
 
   return (
     <View style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -81,26 +129,24 @@ const SampleMandala = () => {
       >
         {/* Mandala top app bar (design): X close, pencil custom colour, check save */}
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.topCircle}
+          <TouchableOpacity onPress={() => confirmDiscard(() => router.back())} style={styles.topCircle}
             accessibilityRole="button" accessibilityLabel="Close mandala colouring">
-            <Ionicons name="close" size={20} color="#111318" />
+            <Ionicons name="close" size={20} color="#171233" />
           </TouchableOpacity>
-          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Mandala Colouring</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <TouchableOpacity onPress={() => setShowColorPicker(true)} style={styles.topCircle}
               accessibilityRole="button" accessibilityLabel="Custom colour">
-              <Ionicons name="pencil-outline" size={19} color="#111318" />
+              <Ionicons name="pencil-outline" size={19} color="#171233" />
             </TouchableOpacity>
             <TouchableOpacity onPress={() => { if (selectedTemplate) void saveSvgToGallery(); }}
-              disabled={!selectedTemplate} style={[styles.topCircle, !selectedTemplate && { opacity: 0.45 }]}
-              accessibilityRole="button" accessibilityLabel="Save as image"
-              accessibilityState={{ disabled: !selectedTemplate }}>
-              <Ionicons name="checkmark" size={20} color="#111318" />
+              disabled={!selectedTemplate || isSharing} style={[styles.topCircle, (!selectedTemplate || isSharing) && { opacity: 0.45 }]}
+              accessibilityRole="button" accessibilityLabel="Share image"
+              accessibilityState={{ disabled: !selectedTemplate || isSharing, busy: isSharing }}>
+              <Ionicons name="share-outline" size={20} color="#171233" />
             </TouchableOpacity>
           </View>
         </View>
         <Text style={styles.subtitle}>Pick a design, choose a colour, tap a part to fill it.</Text>
-        <BackButton />
 
         {/* Template selection */}
         <View style={styles.card}>
@@ -114,8 +160,11 @@ const SampleMandala = () => {
                   selectedTemplate?.id === template.id && styles.selectedTemplate,
                 ]}
                 onPress={() => {
-                  setSelectedTemplate(template);
-                  setPathColors({});
+                  if (selectedTemplate?.id === template.id) return;
+                  confirmDiscard(() => {
+                    setSelectedTemplate(template);
+                    setPathColors({});
+                  });
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`Template ${template.name}`}
@@ -164,7 +213,7 @@ const SampleMandala = () => {
               accessibilityRole="button"
               accessibilityLabel="Custom colour"
             >
-              <Ionicons name="add" size={20} color={Colors.primary} />
+              <Ionicons name="add" size={20} color={'#5B4BC4'} />
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -207,12 +256,12 @@ const SampleMandala = () => {
                       preserveAspectRatio="xMidYMid meet"
                     >
                       {selectedTemplate.path.map((p) => (
-                        <Path
+                        <MandalaPath
                           key={p.id}
+                          id={p.id}
                           d={p.d}
-                          onPressIn={() => handlePress(p.id)}
+                          onPress={handlePress}
                           fill={pathColors[p.id] || p.defaultFill}
-                          stroke="black"
                           strokeWidth={selectedTemplate.strokeWidth}
                         />
                       ))}
@@ -226,7 +275,7 @@ const SampleMandala = () => {
             </>
           ) : (
             <View style={[styles.emptyCanvas, { width: canvasSize, minHeight: Math.min(canvasSize, 280) }]}>
-              <Ionicons name="flower-outline" size={44} color={Colors.secondary} />
+              <Ionicons name="flower-outline" size={44} color={'#B3A6E6'} />
               <Text style={styles.emptyTitle}>Your mandala will appear here</Text>
               <Text style={styles.emptyText}>Select a template above to start colouring.</Text>
             </View>
@@ -236,29 +285,30 @@ const SampleMandala = () => {
         {/* Actions */}
         <View style={styles.actions}>
           <TouchableOpacity
-            style={[styles.saveButton, !selectedTemplate && styles.buttonDisabled]}
-            disabled={!selectedTemplate}
+            style={[styles.saveButton, (!selectedTemplate || isSharing) && styles.buttonDisabled]}
+            disabled={!selectedTemplate || isSharing}
             onPress={() => {
-              saveSvgToGallery();
+              void saveSvgToGallery();
             }}
             accessibilityRole="button"
-            accessibilityLabel="Save as image"
-            accessibilityState={{ disabled: !selectedTemplate }}
+            accessibilityLabel="Share image"
+            accessibilityState={{ disabled: !selectedTemplate || isSharing, busy: isSharing }}
           >
-            <Ionicons name="share-outline" size={18} color={Colors.white} />
-            <Text style={styles.saveButtonText} numberOfLines={1}>Save as image</Text>
+            <Ionicons name="share-outline" size={18} color={'#FFFFFF'} />
+            <Text style={styles.saveButtonText} numberOfLines={1}>Share image</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.clearButton, !selectedTemplate && styles.buttonDisabled]}
-            onPress={() => {
+            onPress={() => confirmDiscard(() => {
               setSelectedTemplate(null);
-            }}
+              setPathColors({});
+            })}
             disabled={!selectedTemplate}
             accessibilityRole="button"
             accessibilityLabel="Clear template"
             accessibilityState={{ disabled: !selectedTemplate }}
           >
-            <Ionicons name="refresh-outline" size={18} color={Colors.primary} />
+            <Ionicons name="refresh-outline" size={18} color={'#5B4BC4'} />
             <Text style={styles.clearButtonText} numberOfLines={1}>Clear</Text>
           </TouchableOpacity>
         </View>
@@ -280,7 +330,7 @@ export default SampleMandala;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#FDF7FF',
   },
   scroll: {
     flex: 1,
@@ -300,12 +350,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: Colors.accentLight,
-    shadowColor: Colors.shadow,
+    borderColor: '#EFE9FB',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    elevation: 5,
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 4,
   },
   headerText: {
     flex: 1,
@@ -314,19 +364,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: "800",
-    color: Colors.text,
+    color: '#171233',
   },
   subtitle: {
     fontSize: 12.5,
     lineHeight: 17,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     marginTop: 2,
   },
   sunDot: {
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: Colors.sunGlow,
+    backgroundColor: '#F2B25C',
     flexShrink: 0,
   },
   card: {
@@ -335,17 +385,17 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: Colors.accentLight,
-    shadowColor: Colors.shadow,
+    borderColor: '#EFE9FB',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 3,
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 10,
   },
   templateRow: {
@@ -355,26 +405,26 @@ const styles = StyleSheet.create({
   templateItem: {
     alignItems: "center",
     padding: 10,
-    borderRadius: 18,
-    backgroundColor: Colors.backgroundLight,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: Colors.accentLight,
+    borderColor: '#EFE9FB',
     width: 92,
     minHeight: 112,
   },
   selectedTemplate: {
-    borderColor: Colors.primary,
+    borderColor: '#5B4BC4',
     backgroundColor: Colors.sunGlowSoft,
   },
   templatePreview: {
     width: 64,
     height: 64,
-    borderRadius: 14,
-    backgroundColor: Colors.white,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
     marginBottom: 8,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: Colors.accentLight,
+    borderColor: '#EFE9FB',
   },
   previewCanvas: {
     width: "100%",
@@ -383,7 +433,7 @@ const styles = StyleSheet.create({
   templateName: {
     fontSize: 11,
     lineHeight: 14,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     textAlign: "center",
     fontWeight: "600",
     maxWidth: 76,
@@ -398,10 +448,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.background,
+    backgroundColor: '#FDF7FF',
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: Colors.accentLight,
+    borderColor: '#EFE9FB',
     paddingVertical: 4,
     paddingHorizontal: 10,
     marginBottom: 10,
@@ -409,14 +459,14 @@ const styles = StyleSheet.create({
   selectedColourDot: {
     width: 16,
     height: 16,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.accentLight,
+    borderColor: '#EFE9FB',
   },
   selectedColourText: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.textSecondary,
+    color: '#4B4560',
   },
   colourRow: {
     alignItems: "center",
@@ -429,18 +479,18 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
     borderWidth: 1,
-    borderColor: Colors.accentLight,
+    borderColor: '#EFE9FB',
     alignItems: "center",
     justifyContent: "center",
   },
   selectedColorCircle: {
     borderWidth: 3,
-    borderColor: Colors.primary,
+    borderColor: '#5B4BC4',
   },
   addColorCircle: {
     backgroundColor: Colors.sunGlowSoft,
     borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderColor: '#5B4BC4',
     borderStyle: "dashed",
   },
   canvasCard: {
@@ -449,10 +499,10 @@ const styles = StyleSheet.create({
     padding: 16,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: Colors.accentLight,
-    shadowColor: Colors.shadow,
+    borderColor: '#EFE9FB',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 3,
   },
@@ -461,9 +511,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#111111",
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: Colors.accentLight,
+    borderColor: '#EFE9FB',
   },
   zoomable: {
     width: "100%",
@@ -474,7 +524,7 @@ const styles = StyleSheet.create({
   canvasHint: {
     marginTop: 10,
     fontSize: 12,
-    color: "#EFE6FA",
+    color: "#EFE9FB",
     textAlign: "center",
   },
   emptyCanvas: {
@@ -482,22 +532,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     padding: 24,
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1.5,
     borderStyle: "dashed",
-    borderColor: Colors.secondaryLight,
-    backgroundColor: Colors.backgroundLight,
+    borderColor: '#D9CFF5',
+    backgroundColor: '#FFFFFF',
   },
   emptyTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: Colors.text,
+    color: '#171233',
     textAlign: "center",
   },
   emptyText: {
     fontSize: 13,
     lineHeight: 18,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     textAlign: "center",
   },
   actions: {
@@ -513,16 +563,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     backgroundColor: Colors.buttonPrimary,
-    borderRadius: 18,
+    borderRadius: 24,
     paddingHorizontal: 14,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 4,
   },
   saveButtonText: {
-    color: Colors.white,
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: "700",
     flexShrink: 1,
@@ -535,14 +585,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: Colors.white,
-    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     borderWidth: 1.5,
-    borderColor: Colors.accentLight,
+    borderColor: '#EFE9FB',
     paddingHorizontal: 14,
   },
   clearButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 15,
     fontWeight: "700",
     flexShrink: 1,
@@ -552,5 +602,5 @@ const styles = StyleSheet.create({
   },
 
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 6 },
-  topCircle: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#EFE6FA", alignItems: "center", justifyContent: "center" },
+  topCircle: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#EFE9FB", alignItems: "center", justifyContent: "center" },
 });

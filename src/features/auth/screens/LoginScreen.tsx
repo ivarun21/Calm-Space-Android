@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import SplashLogo from '@/components/SplashLogo';
@@ -12,6 +13,7 @@ import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateEmail, validateRegistrationNumber } from '@/lib/validation';
 import { resolveLoginEmail } from '@/lib/loginEmail';
+import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { ensureOwnProfile } from '@/lib/ensureProfile';
 import { recordAudit } from '@/lib/integrity';
 import { migratePlainBookingReasons, unlockPrivateData } from '@/lib/privateData';
@@ -160,9 +162,13 @@ export default function FrontPage() {
       emailToUse = resolvedEmail.trim().toLowerCase();
     }
 
-    const { error } = await supabase.auth.resetPasswordForEmail(emailToUse, {
-      redirectTo: 'calmspace://reset-password',
-    });
+    const { error } = await withNetworkTimeout(
+      supabase.auth.resetPasswordForEmail(emailToUse, {
+        redirectTo: 'calmspace://reset-password',
+      }),
+      AUTH_TIMEOUTS.authMs,
+      'Password reset email',
+    );
 
     if (error) {
       // Rate-limit/captcha errors are safe to surface; anything that could
@@ -277,6 +283,8 @@ useEffect(() => {
     }
     loginRequestInFlight.current = true;
     setIsLoading(true);
+    // Let the loading state paint before network/key work starts.
+    await yieldToUi();
 
     try {
       // Validated above: emails arrive trimmed/lowercased, registration
@@ -335,7 +343,11 @@ useEffect(() => {
       }
 
       // Login with email and password
-      const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data: signInData, error } = await withNetworkTimeout(
+        supabase.auth.signInWithPassword({ email, password }),
+        AUTH_TIMEOUTS.authMs,
+        'Sign in',
+      );
       if (error) {
         const after = await recordLoginAttempt(email, false);
         if (after.blocked) {
@@ -374,7 +386,20 @@ useEffect(() => {
       // se messages/journal khul jate hain. Purane booking reason
       // plain hain to encrypt migration bhi yahin se chalta hai.
       if (signInData.user?.id) {
-        await unlockPrivateData(signInData.user.id, email, password);
+        // Chunked derivation keeps the UI alive on old phones; the
+        // step is time-bounded and non-blocking because the user is
+        // already signed in — a slow key publish retries next login
+        // and must not turn a good login into a network error.
+        try {
+          await yieldToUi();
+          await withNetworkTimeout(
+            unlockPrivateData(signInData.user.id, email, password),
+            AUTH_TIMEOUTS.unlockMs,
+            'Private key setup',
+          );
+        } catch {
+          logger.warn('Private key setup deferred to next login');
+        }
         void migratePlainBookingReasons(signInData.user.id);
       }
       void recordLoginAttempt(email, true);
@@ -385,13 +410,15 @@ useEffect(() => {
       setPassword('');
       setIsLoading(false);
       // useEffect will automatically redirect when session updates
-    } catch {
-      Toast.show({ 
-        type: 'error', 
-        text1: 'Network error', 
-        text2: 'Please check your internet connection',
-        position: 'top', 
-        visibilityTime: 2000 
+    } catch (err) {
+      Toast.show({
+        type: 'error',
+        text1: isNetworkTimeoutError(err) ? 'This is taking too long' : 'Network error',
+        text2: isNetworkTimeoutError(err)
+          ? 'Sign-in did not finish in time. Please check your connection and try again.'
+          : 'Please check your internet connection',
+        position: 'top',
+        visibilityTime: 3000
       });
       setIsLoading(false);
     } finally {
@@ -413,7 +440,11 @@ useEffect(() => {
           style: 'destructive',
           onPress: () => {
             void (async () => {
-              const { data, error } = await supabase.rpc('delete_my_account');
+              const { data, error } = await withNetworkTimeout(
+                supabase.rpc('delete_my_account'),
+                AUTH_TIMEOUTS.authMs,
+                'Account deletion',
+              ).catch(() => ({ data: null, error: new Error('timeout') }));
               if (error || data !== true) {
                 Alert.alert('Deletion failed', 'Your account could not be deleted. Please try again or contact the university help desk.');
                 return;
@@ -431,7 +462,7 @@ useEffect(() => {
   if (profileFetchFailed && session?.user?.id) {
     return (
       <View style={[styles.loaderContainer, { padding: 24 }]}>
-        <Text style={{ color: '#7452C2', fontSize: 16, textAlign: 'center', marginBottom: 16, fontFamily: 'Tinos' }}>
+        <Text style={{ color: '#5B4BC4', fontSize: 16, textAlign: 'center', marginBottom: 16, fontFamily: 'Tinos' }}>
           We could not load your profile. Please check your connection and try again.
         </Text>
         <TouchableOpacity
@@ -448,7 +479,7 @@ useEffect(() => {
           accessibilityRole="button"
           accessibilityLabel="Sign out"
         >
-          <Text style={{ color: '#7452C2', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Sign Out</Text>
+          <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Sign Out</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center' }}
@@ -466,13 +497,13 @@ useEffect(() => {
   if (loading || isRedirecting || isProfileLoading) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#7452C2" />
+        <ActivityIndicator size="large" color="#5B4BC4" />
       </View>
     );
   }
 
   return (
-    <LinearGradient colors={['#FCFAFF', '#F6EAFE', '#F4ECFB']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
       <TouchableOpacity onPress={() => router.push('/help')} style={styles.helpButton} accessibilityRole="button" accessibilityLabel="Help">
         <Text style={styles.helpButtonText}>Help</Text>
       </TouchableOpacity>
@@ -482,13 +513,13 @@ useEffect(() => {
           <Text style={styles.welcomeTitle}>Welcome Back</Text>
 
           <Text style={styles.inputLabel}>Email-Id / Registration No.</Text>
-          <TextInput style={styles.input} placeholder="Email or registration number" placeholderTextColor="#9AA0A6" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
+          <TextInput style={styles.input} placeholder="Email or registration number" placeholderTextColor="#8A84A3" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
 
           <Text style={styles.inputLabel}>Password</Text>
           <View style={styles.passwordContainer}>
-            <TextInput style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#9AA0A6" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.existingPassword} accessibilityLabel="Password" />
+            <TextInput style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#8A84A3" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
             <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
-              <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A8F98" />
+              <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A84A3" />
             </TouchableOpacity>
           </View>
 
@@ -499,7 +530,7 @@ useEffect(() => {
           </TouchableOpacity>
 
           {isPasskeyAvailable() ? (
-            <TouchableOpacity style={styles.passkeyWrap} disabled={isLoading} onPress={() => { void (async () => { const r = await signInWithPasskey(); if (!r.ok) Toast.show({ type: 'error', text1: r.error }); })(); }} accessibilityRole="button" accessibilityLabel="Sign in with passkey">
+            <TouchableOpacity style={styles.passkeyWrap} disabled={isLoading} onPress={() => { void (async () => { try { const r = await withNetworkTimeout(signInWithPasskey(), AUTH_TIMEOUTS.authMs, 'Passkey sign in'); if (!r.ok) Toast.show({ type: 'error', text1: r.error }); } catch { Toast.show({ type: 'error', text1: 'This is taking too long', text2: 'Please sign in with your password instead.' }); } })(); }} accessibilityRole="button" accessibilityLabel="Sign in with passkey">
               <Text style={styles.passkeyText}>Sign in with passkey</Text>
             </TouchableOpacity>
           ) : null}
@@ -518,26 +549,26 @@ useEffect(() => {
 }
 
 const styles = StyleSheet.create({
-  loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F6EAFE' },
+  loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F6EEFC' },
   container: { flex: 1 },
   keyboard: { flex: 1 },
   scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 34, paddingTop: HEADER_TOP_PADDING, paddingBottom: 28, maxWidth: 520, width: '100%', alignSelf: 'center' },
   logoWrap: { alignItems: 'center', marginBottom: 28 },
-  welcomeTitle: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#111111', marginBottom: 52, letterSpacing: 0.2 },
-  inputLabel: { fontSize: 15, color: '#111111', marginBottom: 8, fontWeight: '500' },
-  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  welcomeTitle: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#171233', marginBottom: 52, letterSpacing: 0.2 },
+  inputLabel: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
+  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
   passwordContainer: { position: 'relative', marginBottom: 6 },
-  passwordInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, paddingRight: 52, fontSize: 16, color: '#111111', borderWidth: 1, borderColor: '#F0E6F7' },
+  passwordInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, paddingRight: 52, fontSize: 16, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
   eyeIcon: { position: 'absolute', right: 18, top: 15, padding: 4 },
   forgotWrap: { alignSelf: 'flex-end', minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 },
-  forgotText: { color: '#5B4A7A', fontSize: 13, fontWeight: '600' },
-  loginButton: { backgroundColor: '#49556B', paddingVertical: 18, borderRadius: 32, width: '100%', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 14, minHeight: 58 },
+  forgotText: { color: '#4B4560', fontSize: 13, fontWeight: '600' },
+  loginButton: { backgroundColor: '#5B4BC4', paddingVertical: 18, borderRadius: 32, width: '100%', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 14, minHeight: 58 },
   loginButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   passkeyWrap: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', marginTop: 8 },
-  passkeyText: { color: '#5B4A7A', fontSize: 14, fontWeight: '600' },
+  passkeyText: { color: '#4B4560', fontSize: 14, fontWeight: '600' },
   signupRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 30 },
-  signupText: { color: '#111111', fontSize: 15 },
-  signupLink: { color: '#6B7280', fontSize: 15, fontWeight: '500' },
-  helpButton: { position: 'absolute', top: HEADER_TOP_PADDING, right: 20, zIndex: 100, backgroundColor: '#49556B', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 25, minHeight: 44, justifyContent: 'center' },
+  signupText: { color: '#171233', fontSize: 15 },
+  signupLink: { color: '#2E6BD8', fontSize: 15, fontWeight: '500' },
+  helpButton: { position: 'absolute', top: HEADER_TOP_PADDING, right: 20, zIndex: 100, backgroundColor: '#5B4BC4', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 25, minHeight: 44, justifyContent: 'center' },
   helpButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
 });

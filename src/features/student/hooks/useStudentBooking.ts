@@ -76,6 +76,7 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     date: string;
     time: string;
     mode: 'online' | 'offline' | null;
+    slotId?: string | null;
     reason?: string;
     type: 'EXPERT' | 'PEER';
   }) => {
@@ -85,9 +86,14 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     }
 
     const wantedTime = normalizeSessionTime(params.time);
-    const selectedSlot = availableSlots.find(
-      (slot) => normalizeSessionTime(slot.start_time) === wantedTime,
-    );
+    // Book the exact slot the student tapped: two slots can share a
+    // start time, so start-time alone can claim the wrong one. The
+    // time lookup stays only for callers that pass no slot id.
+    const selectedSlot = params.slotId
+      ? availableSlots.find((slot) => String(slot.id) === String(params.slotId))
+      : availableSlots.find(
+          (slot) => normalizeSessionTime(slot.start_time) === wantedTime,
+        );
     if (!selectedSlot?.id) {
       throw new Error('This time is no longer available. Please choose another slot.');
     }
@@ -156,6 +162,7 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
       // Optional reason lands in notes/reason so the expert/peer
       // sees it; best-effort, never fails a made booking.
       const plainReason = params.reason?.trim().slice(0, 500);
+      let reasonDropped = Boolean(plainReason && !bookingId);
       if (bookingId && plainReason) {
         // Reason database mein ciphertext hi jayega. Provider ki key
         // na mile to reason save hi nahi hoga, plain kabhi nahi.
@@ -166,7 +173,7 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
           logger.warn('Booking reason not saved: private key unavailable');
           void requestEventPush('booking', bookingId);
           void recordAudit('booking.create', 'book_request', bookingId, {});
-          return true;
+          return { ok: true, reasonDropped: true };
         }
         const { error: reasonError } = await supabase
           .from('book_request')
@@ -176,12 +183,15 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
         if (reasonError) {
           const retry = await supabase.from('book_request')
             .update({ notes: reason }).eq('id', bookingId).eq('student_id', profile.id);
-          if (retry.error) logger.warn('Booking reason not saved', retry.error.code ?? 'unknown');
+          if (retry.error) {
+            reasonDropped = true;
+            logger.warn('Booking reason not saved', retry.error.code ?? 'unknown');
+          }
         }
       }
       if (bookingId) void requestEventPush('booking', bookingId);
       void recordAudit('booking.create', 'book_request', bookingId, {});
-      return true;
+      return { ok: true, reasonDropped };
     } catch (error) {
       logger.error('Error booking session', error);
       throw error;

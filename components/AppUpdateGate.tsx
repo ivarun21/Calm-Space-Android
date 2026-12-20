@@ -10,15 +10,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors } from '@/constants/Colors';
 import { CRISIS_HELPLINES, crisisHelplineTelUrl } from '@/lib/crisisHelplines';
-import { openExternalUrl } from '@/lib/externalLinkSafety';
+import { callHelpline } from '@/lib/callHelpline';
 import {
   currentAppVersion,
   decideAppUpdate,
   fetchAppVersionConfig,
   isUpdateSnoozed,
   openPlayStore,
+  PLAY_STORE_WEB_URL,
   readUpdateSnooze,
   snoozeUpdate,
   type AppUpdateDecision,
@@ -68,8 +68,8 @@ export default function AppUpdateGate() {
   const { config } = decision;
   const message = config.updateMessage
     || (decision.kind === 'force'
-      ? 'Ye version ab nahi chalega. Aage badhne ke liye Calm Space ko Play Store se update karo.'
-      : 'Calm Space ka naya version aa gaya hai. Behtar experience ke liye update kar lo.');
+      ? 'This version is no longer supported. Please update Calm Space from the Play Store to continue.'
+      : 'A new version of Calm Space is available. Update for a better experience.');
 
   if (decision.kind === 'optional') {
     return (
@@ -79,19 +79,32 @@ export default function AppUpdateGate() {
         accessibilityLabel="Update available"
       >
         <LinearGradient
-          colors={[Colors.sunGlowSoft, Colors.accentLight]}
+          colors={['#FFFFFF', '#EFE9FB']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.banner}
         >
           <View style={styles.bannerIcon}>
-            <Ionicons name="cloud-download-outline" size={22} color={Colors.primaryDeep} />
+            <Ionicons name="cloud-download-outline" size={22} color={'#5B4BC4'} />
           </View>
           <View style={styles.bannerTextWrap}>
-            <Text style={styles.bannerTitle}>Update available</Text>
+            <View style={styles.bannerTitleRow}>
+              <Text style={styles.bannerTitle}>Update available</Text>
+              <TouchableOpacity activeOpacity={0.85}
+                onPress={() => {
+                  setDismissed(true);
+                  void snoozeUpdate(config.latestVersionCode);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss update banner"
+                style={styles.bannerClose}
+              >
+                <Ionicons name="close" size={18} color={'#4B4560'} />
+              </TouchableOpacity>
+            </View>
             <Text style={styles.bannerText} numberOfLines={3}>{message}</Text>
             <View style={styles.bannerButtons}>
-              <TouchableOpacity
+              <TouchableOpacity activeOpacity={0.85}
                 onPress={() => { void openPlayStore(); }}
                 accessibilityRole="button"
                 accessibilityLabel="Update Calm Space on Play Store"
@@ -99,7 +112,7 @@ export default function AppUpdateGate() {
               >
                 <Text style={styles.updateButtonSmallText}>Update</Text>
               </TouchableOpacity>
-              <TouchableOpacity
+              <TouchableOpacity activeOpacity={0.85}
                 onPress={() => {
                   setDismissed(true);
                   void snoozeUpdate(config.latestVersionCode);
@@ -129,17 +142,17 @@ export default function AppUpdateGate() {
         showsVerticalScrollIndicator={false}
       >
         <LinearGradient
-          colors={[Colors.sunGlowSoft, Colors.accentLight, Colors.secondaryLight]}
+          colors={['#FFFFFF', '#EFE9FB']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.forceCard}
         >
           <View style={styles.forceIcon}>
-            <Ionicons name="cloud-download-outline" size={40} color={Colors.primaryDeep} />
+            <Ionicons name="cloud-download-outline" size={40} color={'#5B4BC4'} />
           </View>
           <Text style={styles.forceTitle}>Please update Calm Space</Text>
           <Text style={styles.forceText}>{message}</Text>
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             onPress={() => { void openPlayStore(); }}
             accessibilityRole="button"
             accessibilityLabel="Update Calm Space on Play Store"
@@ -148,19 +161,22 @@ export default function AppUpdateGate() {
             <Ionicons name="logo-google-playstore" size={20} color="#FFFFFF" />
             <Text style={styles.updateButtonText}>Update on Play Store</Text>
           </TouchableOpacity>
+          <Text style={styles.storeLinkText}>
+            If the store does not open, visit:{'\n'}{PLAY_STORE_WEB_URL}
+          </Text>
         </LinearGradient>
 
-        <Text style={styles.helplineHeading}>Emergency mein madad</Text>
+        <Text style={styles.helplineHeading}>Emergency help</Text>
         {CRISIS_HELPLINES.map((helpline) => (
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             key={helpline.id}
-            onPress={() => { void openExternalUrl(crisisHelplineTelUrl(helpline)); }}
+            onPress={() => { void callHelpline(crisisHelplineTelUrl(helpline), helpline.displayNumber, helpline.name); }}
             accessibilityRole="button"
             accessibilityLabel={`Call ${helpline.name} on ${helpline.displayNumber}`}
             style={styles.helplineRow}
           >
             <View style={styles.helplineIcon}>
-              <Ionicons name="call" size={18} color={Colors.primaryDeep} />
+              <Ionicons name="call" size={18} color={'#5B4BC4'} />
             </View>
             <View style={styles.helplineTextWrap}>
               <Text style={styles.helplineName}>{helpline.name}</Text>
@@ -185,30 +201,32 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
     gap: 12,
-    borderRadius: 20,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: Colors.secondaryLight,
+    borderColor: '#D9CFF5',
     padding: 14,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
   },
   bannerIcon: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   bannerTextWrap: { flex: 1 },
-  bannerTitle: { color: Colors.text, fontSize: 16, fontWeight: 'bold' },
-  bannerText: { color: Colors.textSecondary, fontSize: 13, marginTop: 2, lineHeight: 18 },
+  bannerTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bannerClose: { width: 36, height: 36, marginTop: -8, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
+  bannerTitle: { color: '#171233', fontSize: 16, fontWeight: 'bold' },
+  bannerText: { color: '#4B4560', fontSize: 13, marginTop: 2, lineHeight: 18 },
   bannerButtons: { flexDirection: 'row', gap: 10, marginTop: 10 },
   updateButtonSmall: {
-    backgroundColor: Colors.primary,
-    borderRadius: 25,
+    backgroundColor: '#2E6BD8',
+    borderRadius: 999,
     paddingVertical: 9,
     paddingHorizontal: 22,
     minHeight: 40,
@@ -216,16 +234,16 @@ const styles = StyleSheet.create({
   },
   updateButtonSmallText: { color: '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
   laterButton: {
-    borderRadius: 25,
+    borderRadius: 999,
     paddingVertical: 9,
     paddingHorizontal: 18,
     minHeight: 40,
     justifyContent: 'center',
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.secondaryLight,
+    borderColor: '#D9CFF5',
   },
-  laterButtonText: { color: Colors.primaryDeep, fontSize: 14, fontWeight: 'bold' },
+  laterButtonText: { color: '#5B4BC4', fontSize: 14, fontWeight: 'bold' },
   forceWrap: {
     position: 'absolute',
     top: 0,
@@ -234,13 +252,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 10001,
     elevation: 16,
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#F1E7FA',
   },
   forceContent: { paddingHorizontal: 20, flexGrow: 1, justifyContent: 'center' },
   forceCard: {
-    borderRadius: 24,
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: Colors.secondaryLight,
+    borderColor: '#D9CFF5',
     padding: 24,
     alignItems: 'center',
   },
@@ -248,14 +266,14 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: Colors.white,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
-  forceTitle: { color: Colors.text, fontSize: 22, fontWeight: 'bold', textAlign: 'center' },
+  forceTitle: { color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center' },
   forceText: {
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 15,
     lineHeight: 22,
     textAlign: 'center',
@@ -266,16 +284,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: Colors.primary,
-    borderRadius: 25,
+    backgroundColor: '#2E6BD8',
+    borderRadius: 999,
     paddingVertical: 14,
     paddingHorizontal: 28,
     minHeight: 52,
     justifyContent: 'center',
   },
   updateButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
+  storeLinkText: { color: '#4B4560', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 14 },
   helplineHeading: {
-    color: Colors.text,
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
     marginTop: 24,
@@ -285,10 +304,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
     padding: 14,
     marginBottom: 10,
     minHeight: 56,
@@ -297,12 +315,12 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: Colors.sunGlowSoft,
+    backgroundColor: '#FBDCE6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   helplineTextWrap: { flex: 1 },
-  helplineName: { color: Colors.text, fontSize: 15, fontWeight: 'bold' },
-  helplineDesc: { color: Colors.textSecondary, fontSize: 12, marginTop: 1 },
-  helplineNumber: { color: Colors.primaryDeep, fontSize: 16, fontWeight: 'bold' },
+  helplineName: { color: '#171233', fontSize: 15, fontWeight: 'bold' },
+  helplineDesc: { color: '#4B4560', fontSize: 12, marginTop: 1 },
+  helplineNumber: { color: '#5B4BC4', fontSize: 16, fontWeight: 'bold' },
 });

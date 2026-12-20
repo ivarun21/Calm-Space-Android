@@ -1,4 +1,4 @@
-import { checkUsernameExists, checkRegistrationNumberExists } from '@/api/Profile';
+import { checkUsernameExists, checkRegistrationNumberExists, ExistenceCheckError } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
 
 // Mock Supabase
@@ -49,14 +49,14 @@ describe('Security Layer Checks', () => {
       });
     };
 
-    it('does not report a username available when fallback lookup fails', async () => {
+    it('does not call a username taken or available when the check fails', async () => {
       fallback(null, { message: 'RLS denied' });
-      expect(await checkUsernameExists('username')).toBe(true);
+      await expect(checkUsernameExists('username')).rejects.toBeInstanceOf(ExistenceCheckError);
     });
 
     it('never falls back to anonymous profile reads for usernames', async () => {
       fallback(0);
-      expect(await checkUsernameExists('username')).toBe(true);
+      await expect(checkUsernameExists('username')).rejects.toBeInstanceOf(ExistenceCheckError);
       expect(supabase.from).not.toHaveBeenCalled();
     });
 
@@ -66,14 +66,14 @@ describe('Security Layer Checks', () => {
       expect(supabase.rpc).not.toHaveBeenCalled();
     });
 
-    it('does not report a registration available if the fallback lookup fails', async () => {
+    it('does not call a registration taken or available when the check fails', async () => {
       fallback(null, { message: 'Permission denied' });
-      expect(await checkRegistrationNumberExists('12345')).toBe(true);
+      await expect(checkRegistrationNumberExists('12345')).rejects.toBeInstanceOf(ExistenceCheckError);
     });
 
     it('never falls back to anonymous profile reads for registration numbers', async () => {
       fallback(0);
-      expect(await checkRegistrationNumberExists('12345')).toBe(true);
+      await expect(checkRegistrationNumberExists('12345')).rejects.toBeInstanceOf(ExistenceCheckError);
       expect(supabase.from).not.toHaveBeenCalled();
     });
   });

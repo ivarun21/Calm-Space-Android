@@ -32,6 +32,16 @@ describe('private data encryption', () => {
     expect(decryptForSelf(cipher!, pair)).toBe('आज मन ठीक है');
   });
 
+  it('csenc1. se shuru user text ciphertext nahi maana jata', () => {
+    const pair = generateKeyPair();
+    expect(isEncrypted('csenc1.hello')).toBe(false);
+    expect(isEncrypted('csenc1.my journal entry today')).toBe(false);
+    expect(decryptForSelf('csenc1.hello', pair)).toBe('csenc1.hello');
+    const cipher = encryptForSelf('csenc1.hello', pair);
+    expect(isEncrypted(cipher)).toBe(true);
+    expect(decryptForSelf(cipher!, pair)).toBe('csenc1.hello');
+  });
+
   it('purana plain text waisa hi laut-ta hai', () => {
     const pair = generateKeyPair();
     expect(decryptForSelf('purana journal', pair)).toBe('purana journal');

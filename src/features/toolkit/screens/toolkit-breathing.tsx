@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
 import { starBreathingPhase } from '@/lib/toolkitLogic';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
@@ -8,6 +9,16 @@ import { Animated, AppState, Easing, ScrollView, StatusBar, StyleSheet, Text, To
 import { BackButton } from '@/components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path } from 'react-native-svg';
+
+// Wind lines in the centre of the design's pale breathing circle.
+const WindIcon: React.FC = () => (
+  <Svg width={52} height={40} viewBox="0 0 52 40">
+    <Path d="M4 12h26a7 7 0 1 0-7-7" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+    <Path d="M4 22h34a7 7 0 1 1-7 7" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+    <Path d="M4 32h16" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+  </Svg>
+);
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -107,10 +118,10 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
 
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 20, borderWidth: 4, borderColor: '#7452C2', backgroundColor: '#F7F2FC', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ color: '#35215E', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
+      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 24, borderWidth: 4, borderColor: '#5B4BC4', backgroundColor: '#FDF7FF', justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
       </Animated.View>
-      <Text style={{ color: '#35215E', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
+      <Text style={{ color: '#171233', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
     </View>
   );
 }
@@ -199,29 +210,29 @@ function BreathPacerWithAudio() {
 
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Text style={{ color: '#7452C2', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
+      <Text style={{ color: '#5B4BC4', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
       <View style={{ flexDirection: 'row', marginTop: 16 }}>
-        <TouchableOpacity onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#7452C2', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
-          <Text style={{ color: '#FBF8FE', fontSize: 18 }}>+</Text>
+        <TouchableOpacity activeOpacity={0.85} onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#5B4BC4', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
+          <Text style={{ color: '#FFFFFF', fontSize: 18 }}>+</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#F7F2FC', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
-          <Text style={{ color: '#35215E', fontSize: 18 }}>▼</Text>
+        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#FDF7FF', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
+          <Text style={{ color: '#171233', fontSize: 18 }}>▼</Text>
         </TouchableOpacity>
       </View>
       {showList && (
-        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#FBF8FE', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#7452C2' }}>
+        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 10, borderWidth: 1, borderColor: '#5B4BC4' }}>
           {audioFiles.length === 0 ? (
-            <Text style={{ color: '#7452C2', textAlign: 'center' }}>No sounds added</Text>
+            <Text style={{ color: '#5B4BC4', textAlign: 'center' }}>No sounds added</Text>
           ) : (
             audioFiles.map((file, idx) => (
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ color: '#35215E', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{file.name}</Text>
+                <Text style={{ color: '#171233', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{file.name}</Text>
                 {isPlaying && currentTrack === idx ? (
-                  <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#C94F6D', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
+                  <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#C2436B', borderRadius: 16, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Stop</Text>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity onPress={() => startAudio(idx)} style={{ backgroundColor: '#8A72D6', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Play ${file.name}`}>
+                  <TouchableOpacity onPress={() => startAudio(idx)} style={{ backgroundColor: '#8B7AC8', borderRadius: 16, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Play ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Play</Text>
                   </TouchableOpacity>
                 )}
@@ -239,11 +250,6 @@ export default function ToolkitBreathing() {
   const [phase, setPhase] = useState('Inhale');
   const [isRunning, setIsRunning] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!isRunning) return;
-    const t = setInterval(() => setElapsed((e) => e + 1), 1000);
-    return () => clearInterval(t);
-  }, [isRunning]);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
 
   useFocusEffect(useCallback(() => {
@@ -258,6 +264,14 @@ export default function ToolkitBreathing() {
     return () => subscription.remove();
   }, []);
   const isActive = isScreenFocused && isAppActive;
+
+  // Elapsed counts only while running in the foreground: background
+  // time must not inflate the session timer.
+  useEffect(() => {
+    if (!isRunning || !isActive) return;
+    const t = setInterval(() => setElapsed((e) => e + 1), 1000);
+    return () => clearInterval(t);
+  }, [isRunning, isActive]);
 
   const size = useRef(new Animated.Value(100)).current;
   const ballX = useRef(new Animated.Value(0)).current;
@@ -484,7 +498,7 @@ export default function ToolkitBreathing() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.gradientBackground} />
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.gradientBackground} />
 
       {/* Header */}
       <View style={styles.header}>
@@ -494,8 +508,8 @@ export default function ToolkitBreathing() {
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         <View style={styles.heroWrap}>
-          <LinearGradient colors={['#EFE6FA', '#DDABF4']} style={styles.heroCircle}>
-            <Ionicons name="leaf-outline" size={44} color="#3D4452" />
+          <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.heroCircle}>
+            <WindIcon />
             {!!activeExercise && <Text style={styles.heroPhase}>{phase}</Text>}
           </LinearGradient>
           <View style={styles.timerRow}>
@@ -525,17 +539,17 @@ export default function ToolkitBreathing() {
           <View style={styles.controlsRow}>
             <TouchableOpacity onPress={stopExercise} disabled={!activeExercise} style={styles.controlBtn}
               accessibilityRole="button" accessibilityLabel="Restart exercise" accessibilityState={{ disabled: !activeExercise }}>
-              <Ionicons name="play-skip-back-outline" size={24} color="#111318" />
+              <Ionicons name="play-skip-back-outline" size={24} color="#171233" />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => { if (isRunning) setIsRunning(false); else if (activeExercise) setIsRunning(true); else startExercise('box'); }}
               style={styles.controlBtn}
               accessibilityRole="button" accessibilityLabel={isRunning ? 'Pause exercise' : 'Start or resume exercise'}>
-              <Ionicons name={isRunning ? 'pause-outline' : 'play-outline'} size={28} color="#111318" />
+              <Ionicons name={isRunning ? 'pause-outline' : 'play-outline'} size={28} color="#171233" />
             </TouchableOpacity>
             <TouchableOpacity onPress={stopExercise} disabled={!activeExercise} style={styles.controlBtn}
               accessibilityRole="button" accessibilityLabel="Stop exercise" accessibilityState={{ disabled: !activeExercise }}>
-              <Ionicons name="stop-outline" size={24} color="#111318" />
+              <Ionicons name="stop-outline" size={24} color="#171233" />
             </TouchableOpacity>
           </View>
         </View>
@@ -555,7 +569,7 @@ export default function ToolkitBreathing() {
                 {/* Box Breathing Guide */}
                 <View style={styles.breathingComponentCard}>
                   <Text style={styles.componentTitle}>Box Breathing Guide</Text>
-                  <BoxBreathingGuide isActive={isActive} />
+                  <BoxBreathingGuide isActive={isActive && isRunning} />
                 </View>
 
                 {/* Breath Pacer with Audio */}
@@ -682,8 +696,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#F6EAFE',
-  },
+      },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -694,19 +707,19 @@ const styles = StyleSheet.create({
   backButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 24,
     marginRight: 15,
   },
   backButtonText: {
-    color: 'white',
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: '#111318',
+    color: '#171233',
     fontSize: 17,
     fontWeight: 'bold',
     flex: 1,
@@ -724,21 +737,21 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   description: {
-    color: '#3D4452',
+    color: '#4B4560',
     fontSize: 16,
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
     backgroundColor: 'rgba(255, 255, 255, 0.75)',
     padding: 15,
-    borderRadius: 10,
+    borderRadius: 16,
   },
   animationContainer: {
     width: '100%',
     alignItems: 'center',
     marginBottom: 30,
     backgroundColor: 'rgba(255, 255, 255, 0.75)',
-    borderRadius: 20,
+    borderRadius: 24,
     paddingVertical: 30,
   },
   breathingCircle: {
@@ -750,15 +763,15 @@ const styles = StyleSheet.create({
   phaseText: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#7452C2',
+    color: '#5B4BC4',
   },
   stopButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#C94F6D',
+    backgroundColor: '#C2436B',
     paddingHorizontal: 25,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: 24,
   },
   stopButtonText: {
     color: 'white',
@@ -767,11 +780,11 @@ const styles = StyleSheet.create({
   },
   exerciseCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 15,
+    borderRadius: 20,
     padding: 20,
     marginBottom: 15,
-    elevation: 5,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -779,26 +792,26 @@ const styles = StyleSheet.create({
   exerciseTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 8,
   },
   exerciseDescription: {
     fontSize: 16,
-    color: '#7452C2',
+    color: '#5B4BC4',
     marginBottom: 15,
     lineHeight: 22,
   },
   startButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#7452C2',
+    backgroundColor: '#5B4BC4',
     paddingVertical: 12,
     paddingHorizontal: 25,
     borderRadius: 25,
     alignItems: 'center',
   },
   activeButton: {
-    backgroundColor: '#C3A6E8',
+    backgroundColor: '#171233',
   },
   startButtonText: {
     color: 'white',
@@ -810,20 +823,20 @@ const styles = StyleSheet.create({
   },
   tipsCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 15,
+    borderRadius: 20,
     padding: 20,
     marginTop: 10,
   },
   tipsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 15,
     textAlign: 'center',
   },
   tipText: {
     fontSize: 14,
-    color: '#7452C2',
+    color: '#5B4BC4',
     marginBottom: 8,
     lineHeight: 20,
   },
@@ -836,12 +849,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 24,
     height: 24,
-    borderRadius: 12,
-    backgroundColor: '#E2D5F0',
+    borderRadius: 16,
+    backgroundColor: '#E7E4FB',
     borderWidth: 2,
-    borderColor: '#8A72D6',
-    elevation: 8,
-    shadowColor: '#E2D5F0',
+    borderColor: '#8B7AC8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.6,
     shadowRadius: 6,
@@ -866,10 +879,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: 'bold',
     color: 'rgba(255, 255, 255, 0.9)',
-    backgroundColor: 'rgba(53,33,94,0.25)',
+    backgroundColor: 'rgba(23,18,51,0.25)',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 12,
     textAlign: 'center',
   },
   topPhaseLabel: {
@@ -889,24 +902,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 15,
+    borderRadius: 20,
   },
   currentPhaseText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
     textAlign: 'center',
   },
   enhancedBreathingSection: {
     marginVertical: 20,
     padding: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.75)',
-    borderRadius: 20,
+    borderRadius: 24,
   },
   sectionTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 20,
     textShadowColor: 'rgba(0,0,0,0.3)',
@@ -915,11 +928,11 @@ const styles = StyleSheet.create({
   },
   breathingComponentCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 20,
     marginBottom: 16,
-    elevation: 5,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -927,7 +940,7 @@ const styles = StyleSheet.create({
   componentTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 10,
   },
@@ -938,7 +951,7 @@ const styles = StyleSheet.create({
   activeExerciseTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 20,
     textShadowColor: 'rgba(0,0,0,0.3)',
@@ -971,11 +984,11 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.9)',
     borderStyle: 'solid',
     top: 10,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
-    elevation: 5,
+    elevation: 4,
   },
   topLabel: {
     position: 'absolute',
@@ -986,7 +999,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: 'white',
     textAlign: 'center',
-    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -996,9 +1008,8 @@ const styles = StyleSheet.create({
     right: 10,
     fontSize: 14,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#4B4560',
     textAlign: 'center',
-    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -1008,9 +1019,8 @@ const styles = StyleSheet.create({
     left: 10,
     fontSize: 14,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#4B4560',
     textAlign: 'center',
-    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -1027,7 +1037,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 30,
     backgroundColor: 'rgba(255, 255, 255, 0.75)',
-    borderRadius: 20,
+    borderRadius: 24,
     paddingVertical: 40,
     paddingHorizontal: 20,
   },
@@ -1041,7 +1051,7 @@ const styles = StyleSheet.create({
   staticStar: {
     fontSize: 160,
     textAlign: 'center',
-    color: '#E2D5F0',
+    color: '#E7E4FB',
     textShadowColor: 'rgba(255, 215, 0, 0.5)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 15,
@@ -1050,12 +1060,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 20,
     height: 20,
-    borderRadius: 10,
-    backgroundColor: '#A589E8',
+    borderRadius: 16,
+    backgroundColor: '#B3A6E6',
     borderWidth: 2,
     borderColor: '#FFF',
-    elevation: 8,
-    shadowColor: '#A589E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.8,
     shadowRadius: 6,
@@ -1074,8 +1084,7 @@ const styles = StyleSheet.create({
   starPhaseText: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: 'white',
-    textShadowColor: 'rgba(53,33,94,0.35)',
+    color: '#171233',
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 4,
   },
@@ -1087,17 +1096,17 @@ const styles = StyleSheet.create({
   },
 
   heroWrap: { alignItems: 'center', marginBottom: 24 },
-  heroCircle: { width: 280, height: 280, borderRadius: 140, alignItems: 'center', justifyContent: 'center', shadowColor: '#C3A6E8', shadowOpacity: 0.45, shadowRadius: 30, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
-  heroPhase: { fontSize: 20, fontWeight: '800', color: '#35215E', marginTop: 12 },
+  heroCircle: { width: 280, height: 280, borderRadius: 140, alignItems: 'center', justifyContent: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 10 }, elevation: 4 },
+  heroPhase: { fontSize: 20, fontWeight: '800', color: '#171233', marginTop: 12 },
   timerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginTop: 34 },
   timerCol: { alignItems: 'center', minWidth: 64 },
-  timerNum: { fontSize: 34, fontWeight: '800', color: '#111318' },
-  timerLab: { fontSize: 11, letterSpacing: 1.2, color: '#8A8F98', fontWeight: '700', marginTop: 2 },
-  timerColon: { fontSize: 30, fontWeight: '800', color: '#111318' },
+  timerNum: { fontSize: 34, fontWeight: '800', color: '#171233' },
+  timerLab: { fontSize: 11, letterSpacing: 1.2, color: '#6E6A85', fontWeight: '700', marginTop: 2 },
+  timerColon: { fontSize: 30, fontWeight: '800', color: '#171233' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 24 },
-  exChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2D5F0' },
-  exChipActive: { backgroundColor: '#35215E', borderColor: '#35215E' },
-  exChipText: { fontSize: 13, fontWeight: '700', color: '#3D4452' },
+  exChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7E4FB' },
+  exChipActive: { backgroundColor: '#171233', borderColor: '#171233' },
+  exChipText: { fontSize: 13, fontWeight: '700', color: '#4B4560' },
   exChipTextActive: { color: '#FFFFFF' },
   controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 34, marginTop: 26 },
   controlBtn: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },

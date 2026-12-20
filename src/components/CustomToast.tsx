@@ -1,5 +1,6 @@
-// Calm toast: soft lavender card, deep violet text, a whisper of sun
-// yellow on success. Our own design, never a system message.
+// Calm toast: white rounded card, ink text, soft lavender shadow;
+// green/pink/blue left edge by type. Our own design, never a
+// system message.
 import { BaseToast, ErrorToast, ToastConfigParams } from "react-native-toast-message";
 
 const card = {
@@ -7,10 +8,10 @@ const card = {
   maxWidth: 560,
   alignSelf: "center" as const,
   backgroundColor: "#FFFFFF",
-  borderRadius: 20,
+  borderRadius: 24,
   borderLeftWidth: 6,
-  shadowColor: "#C3A6E8",
-  shadowOpacity: 0.4,
+  shadowColor: "#8B7AC8",
+  shadowOpacity: 0.16,
   shadowRadius: 14,
   elevation: 8,
 };
@@ -19,10 +20,10 @@ const toastConfig = {
   success: (props: ToastConfigParams<any>) => (
     <BaseToast
       {...props}
-      style={{ ...card, borderLeftColor: "#F6D67C" }}
+      style={{ ...card, borderLeftColor: "#3E9B63" }}
       contentContainerStyle={{ paddingHorizontal: 16, justifyContent: "center" }}
-      text1Style={{ fontSize: 16, textAlign: "center", fontWeight: "700", color: "#35215E" }}
-      text2Style={{ textAlign: "center", color: "#5F4B8B" }}
+      text1Style={{ fontSize: 16, textAlign: "center", fontWeight: "700", color: "#171233" }}
+      text2Style={{ textAlign: "center", color: "#4B4560" }}
       text1NumberOfLines={2}
       text2NumberOfLines={3}
     />
@@ -30,10 +31,10 @@ const toastConfig = {
   error: (props: ToastConfigParams<any>) => (
     <ErrorToast
       {...props}
-      style={{ ...card, borderLeftColor: "#8A72D6" }}
+      style={{ ...card, borderLeftColor: "#9D174D" }}
       contentContainerStyle={{ paddingHorizontal: 16, justifyContent: "center" }}
-      text1Style={{ fontSize: 16, textAlign: "center", fontWeight: "700", color: "#35215E" }}
-      text2Style={{ textAlign: "center", color: "#5F4B8B" }}
+      text1Style={{ fontSize: 16, textAlign: "center", fontWeight: "700", color: "#171233" }}
+      text2Style={{ textAlign: "center", color: "#4B4560" }}
       text1NumberOfLines={2}
       text2NumberOfLines={3}
     />
@@ -41,10 +42,10 @@ const toastConfig = {
   info: (props: ToastConfigParams<any>) => (
     <BaseToast
       {...props}
-      style={{ ...card, borderLeftColor: "#A589E8" }}
+      style={{ ...card, borderLeftColor: "#2E6BD8" }}
       contentContainerStyle={{ paddingHorizontal: 16, justifyContent: "center" }}
-      text1Style={{ fontSize: 16, textAlign: "center", fontWeight: "700", color: "#35215E" }}
-      text2Style={{ textAlign: "center", color: "#5F4B8B" }}
+      text1Style={{ fontSize: 16, textAlign: "center", fontWeight: "700", color: "#171233" }}
+      text2Style={{ textAlign: "center", color: "#4B4560" }}
       text1NumberOfLines={2}
       text2NumberOfLines={3}
     />
