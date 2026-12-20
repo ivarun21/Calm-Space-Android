@@ -13,7 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { withDangerousMod } = require('expo/config-plugins');
+const { withDangerousMod, withAppBuildGradle } = require('expo/config-plugins');
 
 const MARKER = '# --- Calm Space repo rules (plugins/withProguardRules.js) ---';
 
@@ -26,7 +26,22 @@ function mergeProguardRules(existingContents, repoRules) {
   return `${base}\n\n${MARKER}\n${rules}\n`;
 }
 
+// The RN template points release at proguard-android.txt, which carries
+// -dontoptimize. The -optimize variant is the AGP default Google
+// recommends for R8 app optimization; keep rules above still protect
+// JNI/reflection entry points.
+function useOptimizedDefaultRules(buildGradle) {
+  return buildGradle.replace(
+    'getDefaultProguardFile("proguard-android.txt")',
+    'getDefaultProguardFile("proguard-android-optimize.txt")'
+  );
+}
+
 function withProguardRules(config) {
+  config = withAppBuildGradle(config, (modConfig) => {
+    modConfig.modResults.contents = useOptimizedDefaultRules(modConfig.modResults.contents);
+    return modConfig;
+  });
   return withDangerousMod(config, [
     'android',
     async (modConfig) => {
@@ -53,3 +68,4 @@ function withProguardRules(config) {
 module.exports = withProguardRules;
 module.exports.MARKER = MARKER;
 module.exports.mergeProguardRules = mergeProguardRules;
+module.exports.useOptimizedDefaultRules = useOptimizedDefaultRules;

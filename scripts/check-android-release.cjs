@@ -48,6 +48,16 @@ function verifyAndroidRelease({ app, pkg }) {
   if (buildProps?.enableShrinkResourcesInReleaseBuilds !== true) {
     errors.push('expo-build-properties android.enableShrinkResourcesInReleaseBuilds must be true for the release build.');
   }
+  if (buildProps?.enablePngCrunchInReleaseBuilds !== true) {
+    errors.push('expo-build-properties android.enablePngCrunchInReleaseBuilds must be true so release PNGs are crunched.');
+  }
+  // Removed 2026-12-18 after an import audit: zero imports in app code,
+  // but autolinking still shipped their native code in the bundle.
+  for (const unused of ['@react-native-picker/picker', 'react-native-chart-kit', '@react-native-community/datetimepicker']) {
+    if (pkg?.dependencies?.[unused]) {
+      errors.push(unused + ' is unused (no imports) and must not ship; remove it or wire it up first.');
+    }
+  }
   if ('proguardRules' in (buildProps ?? {})) {
     errors.push('expo-build-properties has no "proguardRules" option; it is silently ignored. Keep rules ship via plugins/withProguardRules.');
   }

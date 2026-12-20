@@ -107,7 +107,8 @@
             "enableShrinkResourcesInReleaseBuilds": true,
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
-            "minSdkVersion": 24
+            "minSdkVersion": 24,
+            "enablePngCrunchInReleaseBuilds": true
           }
         }
       ],
@@ -134,7 +135,6 @@
       "expo-video",
       "expo-secure-store",
       "expo-asset",
-      "@react-native-community/datetimepicker",
       "expo-image",
       "expo-localization",
       "expo-sharing",

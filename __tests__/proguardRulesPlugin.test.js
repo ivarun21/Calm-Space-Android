@@ -28,11 +28,13 @@ describe('withProguardRules plugin', () => {
       'expo.modules.**',
       'com.swmansion.reanimated.**',
       'com.shopify.reactnative.skia.**',
-      'com.google.firebase.messaging.**',
       'native <methods>',
     ]) {
       expect(rules).toContain(needed);
     }
+    // Firebase is transitive via expo-notifications; manifest + AAR
+    // consumer rules keep what is needed, no broad keep here.
+    expect(rules).not.toContain('-keep class com.google.firebase');
     expect(rules).not.toContain('-keep class com.calmspace');
     expect(rules).not.toMatch(/-keep class \*\*/);
   });
