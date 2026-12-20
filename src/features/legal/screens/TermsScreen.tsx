@@ -65,13 +65,17 @@ export default function TermsPage() {
             {"\n\n"}
             4. Calm Space supports mental wellness but is not an emergency service and does not replace professional medical care. In an emergency, contact local emergency services or the helplines listed in the app.
             {"\n\n"}
-            5. Your personal data will be handled according to our privacy policy. You can delete your account and data from Settings, or by emailing helpdesk.calmspaces@sgtuniversity.org.
+            5. Your password is never kept anywhere in a way anyone can read it. Only a locked code of it is kept, so no one can find your real password from it, not even us.
             {"\n\n"}
-            6. The app is provided "as is" without warranties of any kind.
+            6. Your messages, journal, gratitude notes, and booking reasons stay locked with your own password. No one else can read them, not even the admin. Your data is only yours, and the whole system is made to keep it safe.
             {"\n\n"}
-            7. We may update these terms at any time. Continued use means you accept the new terms.
+            7. Your personal details will be handled according to our privacy policy. You can delete your account and data from Settings, or by emailing helpdesk.calmspaces@sgtuniversity.org.
             {"\n\n"}
-            8. For questions, contact helpdesk.calmspaces@sgtuniversity.org.
+            8. The app is provided "as is" without warranties of any kind.
+            {"\n\n"}
+            9. We may update these terms at any time. Continued use means you accept the new terms.
+            {"\n\n"}
+            10. For questions, contact helpdesk.calmspaces@sgtuniversity.org.
             {"\n\n"}
             Thank you for using our app!
           </Text>
