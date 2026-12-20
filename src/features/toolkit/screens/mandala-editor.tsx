@@ -39,9 +39,19 @@ const MandalaPath = memo(function MandalaPath({ id, d, fill, strokeWidth, onPres
 const SampleMandala = () => {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
-  // Drawing area first: the canvas takes almost the full width and
-  // every spare pixel of height (flex below); tools stay compact.
-  const canvasWidth = Math.max(260, windowWidth - 16);
+  // Drawing area first: the canvas is the biggest square that fits
+  // the card. It must be an explicit pixel size, never flex or a
+  // percentage: the zoomable view sizes itself to its content, so a
+  // flex/percentage child collapses to zero height and the mandala
+  // neither shows nor takes taps (every template looked broken).
+  const [canvasArea, setCanvasArea] = useState<{ width: number; height: number } | null>(null);
+  const canvasSize = Math.max(
+    240,
+    Math.min(
+      canvasArea ? canvasArea.width - 12 : windowWidth - 28,
+      canvasArea ? canvasArea.height - 40 : windowWidth - 28,
+    ),
+  );
   const [selectedTemplate, setSelectedTemplate] = useState<MandalaTemplate | null>(null);
   const [pathColors, setPathColors] = useState<Record<number, string>>({});
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -215,17 +225,29 @@ const SampleMandala = () => {
         </View>
 
         {/* Canvas */}
-        <View style={styles.canvasCard}>
+        <View
+          style={styles.canvasCard}
+          onLayout={(event) => {
+            const { width, height } = event.nativeEvent.layout;
+            setCanvasArea((prev) =>
+              prev && Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1
+                ? prev
+                : { width, height },
+            );
+          }}
+        >
           {selectedTemplate ? (
             <>
-              <View style={[styles.canvasBox, { width: canvasWidth }]}>
+              <View style={[styles.canvasBox, { width: canvasSize, height: canvasSize }]}>
                 <ReactNativeZoomableView
                   maxZoom={5}
                   minZoom={1}
                   zoomStep={0.5}
                   initialZoom={1}
                   bindToBorders={true}
-                  style={styles.zoomable}
+                  contentWidth={canvasSize}
+                  contentHeight={canvasSize}
+                  style={{ width: canvasSize, height: canvasSize }}
                   onZoomAfter={(event, gestureState, zoomableViewEventObject) => {
                     setZoomLevel(zoomableViewEventObject.zoomLevel);
                   }}
@@ -234,16 +256,16 @@ const SampleMandala = () => {
                     ref={svgRef}
                     collapsable={false} // <-- very important for captureRef to work
                     style={{
-                      flex: 1,
-                      width: "100%",
+                      width: canvasSize,
+                      height: canvasSize,
                       alignItems: "center",
                       justifyContent: "center",
                       backgroundColor: "#FFFFFF",
                     }}
                   >
                     <Svg
-                      width="100%"
-                      height="100%"
+                      width={canvasSize}
+                      height={canvasSize}
                       viewBox="5 5 500 500"
                       preserveAspectRatio="xMidYMid meet"
                     >
@@ -266,7 +288,7 @@ const SampleMandala = () => {
               </Text>
             </>
           ) : (
-            <View style={[styles.emptyCanvas, { width: canvasWidth }]}>
+            <View style={[styles.emptyCanvas, { width: canvasSize, height: canvasSize }]}>
               <Ionicons name="flower-outline" size={44} color={'#B3A6E6'} />
               <Text style={styles.emptyTitle}>Your mandala will appear here</Text>
               <Text style={styles.emptyText}>Select a template above to start colouring.</Text>
@@ -464,7 +486,6 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   canvasBox: {
-    flex: 1,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
@@ -472,12 +493,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#E2D5F0',
-  },
-  zoomable: {
-    flex: 1,
-    width: "100%",
-    alignItems: "center",
-    justifyContent: "center",
   },
   canvasHint: {
     marginTop: 6,
@@ -487,7 +502,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   emptyCanvas: {
-    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
