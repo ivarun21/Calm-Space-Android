@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -238,11 +238,6 @@ export default function StudentSetting() {
           <TouchableOpacity onPress={() => setView('profile')} accessibilityRole="button" accessibilityLabel="View profile">
             <Image source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />
           </TouchableOpacity>
-        ) : view === 'profile' ? (
-          <TouchableOpacity onPress={() => router.push('/student/student-home' as never)}
-            style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Announcements on home">
-            <Ionicons name="notifications-outline" size={21} color="#171233" />
-          </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
       </View>
 
@@ -256,11 +251,6 @@ export default function StudentSetting() {
           <Text style={styles.groupLab}>PREFERENCES</Text>
           <View style={styles.groupCard}>
             {row('notifications-outline', 'Notifications', () => setView('prefs'))}
-            {row('moon-outline', 'Dark Mode', undefined,
-              <Switch value={false} disabled accessibilityLabel="Dark Mode, forced light theme"
-                trackColor={{ false: '#E7E4FB', true: '#5B4BC4' }} thumbColor="#FFFFFF" />)}
-            {row('language-outline', 'Language', undefined,
-              <Text style={styles.designRowSub}>English</Text>)}
           </View>
 
           <Text style={styles.groupLab}>PRIVACY</Text>
@@ -272,7 +262,7 @@ export default function StudentSetting() {
           <Text style={[styles.groupLab, { color: '#9D174D' }]}>⚠ CRISIS SUPPORT</Text>
           <View style={styles.groupCard}>
             {row('call-outline', 'Helplines', () => router.push('/student/emergency' as never), undefined, '24/7 Professional Support')}
-            {row('heart-outline', 'Emergency Contacts', () => router.push('/student/emergency' as never))}
+            {row('help-circle-outline', 'Need Help', () => router.push('/help' as never), undefined, 'Message our support team')}
           </View>
 
           <Text style={styles.groupLab}>ACCOUNT SECURITY</Text>
