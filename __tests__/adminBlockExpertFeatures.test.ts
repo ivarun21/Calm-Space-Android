@@ -49,6 +49,9 @@ describe('expert features admin mein', () => {
   it('resource upload wala Learning Support aur Support page admin route par', () => {
     expect(read('app/admin/(support)/learning.tsx')).toContain('canUpload');
     expect(read('app/admin/(support)/support.tsx')).toContain('SupportPage');
-    expect(read('components/admin/AdminOverview.tsx')).toContain('Learning Support');
+    // Learning Support ab Admin Settings mein Data Cleanup ke
+    // neeche hai (Varun, 20 Dec 2026), home par nahi.
+    expect(read('src/features/admin/screens/AdminSettingsScreen.tsx')).toContain('Learning Support');
+    expect(read('components/admin/AdminOverview.tsx')).not.toContain('Learning Support');
   });
 });

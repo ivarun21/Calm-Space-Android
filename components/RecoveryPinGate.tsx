@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
+  ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
@@ -43,35 +44,55 @@ export default function RecoveryPinGate({ userId, email }: {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const checkedFor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (checkedFor.current === userId) return;
-    checkedFor.current = userId;
     let alive = true;
     void (async () => {
-      const [hasPin, recoveryNeeded] = await Promise.all([
-        hasRecoveryPin(),
-        getKeyRecoveryNeeded(userId),
-      ]);
-      if (!alive) return;
-      if (hasPin === null) { setMode('clear'); return; }
-      if (recoveryNeeded) { setMode(hasPin ? 'restore' : 'forgot-otp'); return; }
-      if (!hasPin) {
-        // Key is phone par khuli ho tabhi PIN band sakta hai. Key na
-        // ho (purana session) to rokna galat hoga, agli login par
-        // phir check hoga.
-        const pair = await getOwnKeyPair(userId);
+      try {
+        // Check kabhi loading par atke nahi: network latke ya error
+        // aaye to gate hat jata hai aur account ka home page dikhta
+        // hai. PIN set/restore agli baar phir check hoga, data
+        // delete nahi hota.
+        const [hasPin, recoveryNeeded] = await withNetworkTimeout(
+          Promise.all([hasRecoveryPin(), getKeyRecoveryNeeded(userId)]),
+          AUTH_TIMEOUTS.guardMs,
+          'Recovery PIN check',
+        );
         if (!alive) return;
-        setMode(pair ? 'set' : 'clear');
-        return;
+        if (hasPin === null) { setMode('clear'); return; }
+        if (recoveryNeeded) { setMode(hasPin ? 'restore' : 'forgot-otp'); return; }
+        if (!hasPin) {
+          // Key is phone par khuli ho tabhi PIN band sakta hai. Key na
+          // ho (purana session) to rokna galat hoga, agli login par
+          // phir check hoga.
+          const pair = await withNetworkTimeout(
+            getOwnKeyPair(userId), AUTH_TIMEOUTS.guardMs, 'Recovery PIN check',
+          );
+          if (!alive) return;
+          setMode(pair ? 'set' : 'clear');
+          return;
+        }
+        // PIN hai aur data khula hai: dusri band copy na ho to bana do.
+        void ensureAccountRecoveryWrap(userId);
+        setMode('clear');
+      } catch {
+        if (alive) setMode('clear');
       }
-      // PIN hai aur data khula hai: dusri band copy na ho to bana do.
-      void ensureAccountRecoveryWrap(userId);
-      setMode('clear');
     })();
     return () => { alive = false; };
   }, [userId]);
+
+  // Back dabane par gate ke neeche wali screen nahi khulti aur app
+  // loading par nahi atkta: gate band hokar seedha account ka home
+  // page dikhta hai. PIN wala kaam agli baar phir aayega.
+  useEffect(() => {
+    if (mode === 'clear') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setMode('clear');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [mode]);
 
   if (mode === 'clear') return null;
 

@@ -31,6 +31,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
 import RecoveryPinGate from '@/components/RecoveryPinGate';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -127,8 +128,16 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     // a user blocks until it resolves.
     if (mfaClearForUserRef.current !== userId) setMfaStatus('checking');
     void (async () => {
-      let state = await getMfaState();
-      if (state.error) state = await getMfaState(); // one retry: a transient failure must not skip the OTP gate
+      // Timeout par error wala retry screen aata hai, loading circle
+      // kabhi hamesha nahi ghoomta. Gate fail-closed hi rehta hai.
+      const checkMfa = () => withNetworkTimeout(
+        getMfaState(), AUTH_TIMEOUTS.guardMs, 'Authenticator check',
+      ).catch(() => ({
+        factors: [], needsChallenge: false,
+        error: 'Authenticator status could not be loaded.',
+      }));
+      let state = await checkMfa();
+      if (state.error) state = await checkMfa(); // one retry: a transient failure must not skip the OTP gate
       if (cancelled) return;
       const gate = decideMfaGate(state);
       if (gate.status === 'error') {
@@ -169,11 +178,13 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
 
   const fetchRole = useCallback(async (forUserId: string, background: boolean) => {
     const seq = ++roleFetchSeqRef.current;
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('type')
-      .eq('id', forUserId)
-      .maybeSingle();
+    // Timeout/error par retry screen aata hai, app loading circle
+    // par kabhi atka nahi rehta.
+    const { data, error } = await withNetworkTimeout(
+      supabase.from('profiles').select('type').eq('id', forUserId).maybeSingle(),
+      AUTH_TIMEOUTS.profileMs,
+      'Account check',
+    ).catch(() => ({ data: null, error: new Error('Account check failed') }));
     // Account changed mid-fetch, or a newer fetch superseded this one.
     if (roleForUserRef.current !== forUserId || roleFetchSeqRef.current !== seq) return;
     if (error) {

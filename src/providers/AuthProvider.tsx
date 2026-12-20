@@ -63,8 +63,16 @@ export default function AuthProvider({ children }: PropsWithChildren) {
                 if (mounted && !authEventReceived) setLoading(false);
             });
 
+        // Session restore latak jaye to app loading circle par kabhi
+        // atka na rahe: thodi der mein loading band ho jati hai, aur
+        // session baad mein aaye to applySession use laga deta hai.
+        const loadingFallback = setTimeout(() => {
+            if (mounted) setLoading(false);
+        }, 10_000);
+
         return () => {
             mounted = false;
+            clearTimeout(loadingFallback);
             authListener.subscription.unsubscribe();
         };
     }, []);

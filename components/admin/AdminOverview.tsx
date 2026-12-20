@@ -177,26 +177,16 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
   });
   const maxBar = Math.max(1, ...weekBars.map((b) => b.count));
   const val = (k: string) => loading && counts[k] === undefined ? '…' : counts[k] ?? '—';
-  // A count that could not be loaded (null) is not "Operational":
-  // say Unavailable instead of claiming everything is fine.
-  const countsUnavailable = !loading && (
-    bookingsUnavailable ||
-    ['pending', 'todays', 'sos', 'help', 'reports'].some((k) => counts[k] == null));
 
   return (
     <View>
       <View style={styles.headerRow}>
         <Text style={styles.heading}>System Health</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={styles.operationalPill}>
-            <Text style={styles.operationalText}>◎ {loading ? 'Loading' : countsUnavailable ? 'Unavailable' : 'Operational'}</Text>
-          </View>
-          <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }} style={styles.refreshBtn}
-            accessibilityRole="button" accessibilityLabel="Refresh overview">
-            <Ionicons name="refresh" size={18} color="#5B4BC4" />
-            <Text style={styles.refreshText}>Refresh</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }} style={styles.refreshBtn}
+          accessibilityRole="button" accessibilityLabel="Refresh overview">
+          <Ionicons name="refresh" size={18} color="#5B4BC4" />
+          <Text style={styles.refreshText}>Refresh</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.darkRow}>
@@ -405,8 +395,6 @@ const styles = StyleSheet.create({
   },
   showMoreText: { color: '#5B4BC4', fontWeight: '700', fontSize: 15 },
 
-  operationalPill: { backgroundColor: '#DDF0E2', borderRadius: 18, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
-  operationalText: { fontSize: 13, fontWeight: '700', color: '#2E6B3E' },
   darkRow: { flexDirection: 'row', gap: 14, marginBottom: 14 },
   darkCard: { flex: 1, backgroundColor: '#F7F0FE', borderRadius: 26, padding: 20, minHeight: 118, justifyContent: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   darkLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
