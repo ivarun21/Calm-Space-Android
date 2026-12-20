@@ -68,17 +68,22 @@ export async function setRecoveryPin(
     AUTH_TIMEOUTS.lookupMs,
     'Recovery PIN save',
   )) as { data: unknown; error: unknown };
-  return !error && data === true;
+  if (error || data !== true) return false;
+  await saveAccountRecoveryWrap(userId, client);
+  return true;
 }
 
+// null = pata nahi chala (network/migration pending). Gate aisi
+// haalat mein user ko rokta nahi, agli baar phir check hota hai.
 export async function hasRecoveryPin(
   client: any = supabase,
-): Promise<boolean> {
+): Promise<boolean | null> {
   try {
     const { data, error } = await client.rpc('has_recovery_pin');
-    return !error && data === true;
+    if (error) return null;
+    return data === true;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -101,5 +106,82 @@ export async function restoreKeyPairWithPin(
   const pair = await unwrapKeyPairWithPin(email, pin, wrapped);
   if (!pair) return false;
   await storeRestoredKeyPair(userId, pair);
+  return true;
+}
+
+// --- Dusra raasta (PIN bhool jaye to bhi data na khoye) ---
+// PIN set karte waqt, aur login par data khula ho tab, key ki ek aur
+// band copy server par rakhi jati hai. Woh copy sirf tab khulti hai
+// jab user email OTP aur apni security details (registration, date of
+// birth, phone) dono se confirm ho jaye. Isliye PIN bhoolne par bhi
+// journal, gratitude aur messages wapas aa sakte hain, delete kabhi
+// nahi hote.
+export async function saveAccountRecoveryWrap(
+  userId: string,
+  client: any = supabase,
+): Promise<boolean> {
+  const pair = await getOwnKeyPair(userId);
+  if (!pair) return false;
+  try {
+    const { data, error } = await client.rpc('set_account_recovery_wrap', {
+      p_secret: bytesToBase64(pair.secretKey),
+    });
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function hasAccountRecoveryWrap(
+  client: any = supabase,
+): Promise<boolean | null> {
+  try {
+    const { data, error } = await client.rpc('has_account_recovery_wrap');
+    if (error) return null;
+    return data === true;
+  } catch {
+    return null;
+  }
+}
+
+// Data khula ho aur dusri copy na ho to chup-chaap bana do, taaki
+// aage PIN/password bhoolne par bhi data safe rahe.
+export async function ensureAccountRecoveryWrap(
+  userId: string,
+  client: any = supabase,
+): Promise<void> {
+  const has = await hasAccountRecoveryWrap(client);
+  if (has === false) await saveAccountRecoveryWrap(userId, client);
+}
+
+export interface RecoveryDetails {
+  registrationNumber: string;
+  dateOfBirth: string;
+  phoneNumber: string;
+}
+
+// OTP verify ho chuka ho aur details match hon tabhi server band
+// copy kholkar deta hai. Galat details par kuch nahi milta.
+export async function restoreKeyPairWithDetails(
+  userId: string,
+  details: RecoveryDetails,
+  client: any = supabase,
+): Promise<boolean> {
+  const { data: secretB64, error } = (await withNetworkTimeout(
+    client.rpc('get_account_recovery_wrap', {
+      p_registration_number: Number(details.registrationNumber),
+      p_date_of_birth: details.dateOfBirth,
+      p_phone_number: details.phoneNumber,
+    }),
+    AUTH_TIMEOUTS.lookupMs,
+    'Account recovery check',
+  )) as { data: unknown; error: unknown };
+  if (error || typeof secretB64 !== 'string' || !secretB64) return false;
+  const secretKey = base64ToBytes(secretB64);
+  if (!secretKey || secretKey.length !== 32) return false;
+  const pair = (nacl.box.keyPair as unknown as {
+    fromSecretKey: (s: Uint8Array) => KeyPair;
+  }).fromSecretKey(secretKey);
+  await storeRestoredKeyPair(userId, { publicKey: pair.publicKey, secretKey: pair.secretKey });
   return true;
 }

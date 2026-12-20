@@ -110,6 +110,28 @@ export async function deriveKeyPairAsync(email: string, password: string): Promi
 }
 
 const storageKey = (userId: string) => `calm.privateKey.${userId}`;
+const recoveryNeededKey = (userId: string) => `calm.keyRecoveryNeeded.${userId}`;
+
+// Password reset ke baad nayi password wali key purani published key
+// se alag hoti hai. Tab purani key overwrite karna purane encrypted
+// data ko hamesha ke liye band kar deta, isliye aisi haalat mein flag
+// lagta hai aur app recovery PIN maangta hai. Data delete kabhi nahi.
+export async function getKeyRecoveryNeeded(userId: string): Promise<boolean> {
+  try {
+    return (await SecureStore.getItemAsync(recoveryNeededKey(userId))) === '1';
+  } catch {
+    return false;
+  }
+}
+
+async function setKeyRecoveryNeeded(userId: string, needed: boolean): Promise<void> {
+  try {
+    if (needed) await SecureStore.setItemAsync(recoveryNeededKey(userId), '1');
+    else await SecureStore.deleteItemAsync(recoveryNeededKey(userId));
+  } catch {
+    logger.warn('Key recovery flag save failed');
+  }
+}
 const ownCache = new Map<string, KeyPair>();
 // Public keys are cached briefly only, and a missing key is never
 // cached: the other person may publish theirs a moment later, and
@@ -165,19 +187,33 @@ export async function unlockPrivateData(
   // profile ki public key se milti hai, to use mat badlo, warna
   // purana encrypted data phir band ho jayega.
   const stored = await getOwnKeyPair(userId);
-  if (stored && bytesToBase64(stored.publicKey) !== bytesToBase64(pair.publicKey)) {
-    const { data: profile } = await supabase
-      .from('profiles').select('public_key').eq('id', userId).maybeSingle();
-    if (profile?.public_key === bytesToBase64(stored.publicKey)) {
-      ownCache.set(userId, stored);
-      cachePublicKey(userId, bytesToBase64(stored.publicKey));
-      return stored;
-    }
+  const { data: profile } = await supabase
+    .from('profiles').select('public_key').eq('id', userId).maybeSingle()
+    .then((r) => r, () => ({ data: null }));
+  const published = typeof profile?.public_key === 'string' && profile.public_key
+    ? profile.public_key : null;
+  if (stored && published === bytesToBase64(stored.publicKey)
+      && bytesToBase64(stored.publicKey) !== bytesToBase64(pair.publicKey)) {
+    // PIN se wapas laayi purani key hi asal key hai, use mat badlo.
+    ownCache.set(userId, stored);
+    cachePublicKey(userId, bytesToBase64(stored.publicKey));
+    await setKeyRecoveryNeeded(userId, false);
+    return stored;
   }
+  if (published && published !== bytesToBase64(pair.publicKey)) {
+    // Published key kisi aur (purani) password/PIN ki hai. Use
+    // overwrite karna purana encrypted data kho dega, isliye yahan
+    // ruk jao: nayi key publish/store nahi hogi, app recovery PIN
+    // ya PIN-forgot raasta dikhayega. Rows waise ke waise rehte hain.
+    ownCache.delete(userId);
+    await setKeyRecoveryNeeded(userId, true);
+    return pair;
+  }
+  await setKeyRecoveryNeeded(userId, false);
   await storeKeyPair(userId, pair);
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
-  const published = await publishPublicKey(userId, bytesToBase64(pair.publicKey));
-  if (!published && options?.requirePublish) {
+  const didPublish = await publishPublicKey(userId, bytesToBase64(pair.publicKey));
+  if (!didPublish && options?.requirePublish) {
     // Callers that must not proceed on an unpublished key (password
     // change re-encryption) get a clear failure; login does not,
     // because the account is already signed in and the next login
@@ -608,5 +644,17 @@ export async function storeRestoredKeyPair(
 ): Promise<void> {
   await storeKeyPair(userId, pair);
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
+  await setKeyRecoveryNeeded(userId, false);
   await publishPublicKey(userId, bytesToBase64(pair.publicKey));
+}
+
+/** Is phone ki key published key se milti hai ya nahi (data khula hai?). */
+export async function ownKeyMatchesPublished(userId: string): Promise<boolean> {
+  const own = await getOwnKeyPair(userId);
+  if (!own) return false;
+  const { data } = await supabase
+    .from('profiles').select('public_key').eq('id', userId).maybeSingle()
+    .then((r) => r, () => ({ data: null }));
+  if (!data?.public_key) return true;
+  return data.public_key === bytesToBase64(own.publicKey);
 }

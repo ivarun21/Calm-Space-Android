@@ -82,7 +82,7 @@ export default function ForgotPasswordScreen() {
       Toast.show({ type: 'error', text1: 'Those details do not match. Please check and try again.' });
       return;
     }
-    setPinAvailable(await hasRecoveryPin());
+    setPinAvailable((await hasRecoveryPin()) === true);
     setStep('password');
   });
 
@@ -122,10 +122,18 @@ export default function ForgotPasswordScreen() {
     setStep('done');
   });
 
+  // Password badal gaya aur session chalu hai to seedha account par
+  // jao, login screen role ke hisaab se home bhej degi. PIN wala
+  // gate wahan phir poochhega agar yahan skip kiya tha.
+  const goToAccount = () => router.replace('/');
   const finish = async () => {
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     router.replace('/');
   };
+  const resendOtp = () => run(async () => {
+    try { await sendResetOtp(email); } catch { /* generic */ }
+    Toast.show({ type: 'success', text1: 'A new code has been sent to your email.' });
+  });
 
   const field = (
     label: string, value: string, set: (v: string) => void,
@@ -202,12 +210,28 @@ export default function ForgotPasswordScreen() {
             <>
               <Text style={styles.subtitle}>
                 If an account exists for that email, a code has been sent.
-                Enter it here. The code works for 5 minutes and only once.
+                Enter it here. The code works for 5 minutes and only once. You can ask for a new code any time.
               </Text>
-              {field('Email Code', otp, setOtp, '6-digit code', {
+              <View style={styles.boxes}>
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <View key={i} style={[styles.box, otp.length === i && styles.boxActive]}>
+                    <Text style={styles.boxText}>{otp[i] ?? ''}</Text>
+                  </View>
+                ))}
+              </View>
+              {field('Email Code', otp, (v) => setOtp(v.replace(/\D/g, '').slice(0, 6)), '6-digit code', {
                 keyboardType: 'number-pad', maxLength: 6,
               })}
               {button('Verify Code', submitOtp)}
+              <TouchableOpacity
+                style={styles.backWrap}
+                onPress={resendOtp}
+                disabled={isLoading}
+                accessibilityRole="button"
+                accessibilityLabel="Send a New Code"
+              >
+                <Text style={styles.backText}>Send a New Code</Text>
+              </TouchableOpacity>
             </>
           )}
 
@@ -271,9 +295,10 @@ export default function ForgotPasswordScreen() {
               <Text style={styles.doneText}>Your password has been updated.</Text>
               <Text style={styles.doneText}>
                 {pinAvailable
-                  ? 'Sign in with your new password.'
-                  : 'You had no recovery PIN, so older encrypted journal entries and private messages cannot be opened with the new password. Set a recovery PIN in Settings to protect new data.'}
+                  ? 'Go to your account. If you skipped the PIN, the app will ask for it there. Forgot the PIN too? Use Forgot PIN there with an email code and your details, your private data comes back and nothing is deleted.'
+                  : 'You had no recovery PIN, so older encrypted journal entries and private messages cannot be opened with the new password yet. They are safe and have not been deleted. The app will ask you to set a recovery PIN to protect your data.'}
               </Text>
+              {button('Go to My Account', goToAccount)}
             </View>
           )}
 
@@ -328,6 +353,14 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E7E0F5',
   },
   doneText: { fontSize: 15, color: '#171233', lineHeight: 22, marginBottom: 8 },
+  boxes: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 18 },
+  box: {
+    width: 44, height: 54, borderRadius: 14, backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: '#E7E0F5', alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxActive: { borderColor: '#5B4BC4', borderWidth: 2 },
+  boxText: { fontSize: 20, fontWeight: '700', color: '#171233' },
   backWrap: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 18 },
   backText: { color: '#2E6BD8', fontSize: 15, fontWeight: '600' },
 });

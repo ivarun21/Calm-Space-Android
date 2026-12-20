@@ -30,6 +30,7 @@ import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
+import RecoveryPinGate from '@/components/RecoveryPinGate';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -357,6 +358,10 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           </>
           )}
         </View>
+      )}
+      {userId && mfaStatus === 'clear' && decision.action === 'allow'
+        && ['student', 'expert', 'admin'].includes(segments[0] ?? '') && (
+        <RecoveryPinGate userId={userId} email={session?.user.email ?? ''} />
       )}
     </View>
   );

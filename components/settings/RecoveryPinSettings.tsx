@@ -56,7 +56,7 @@ export function RecoveryPinSettings({ userId }: { userId: string | null }) {
       <Text style={{ color: '#4B4560', marginBottom: 10, lineHeight: 20 }}>
         {alreadySet
           ? 'A recovery PIN is set. You can change it below.'
-          : 'Set a 4-digit PIN so a forgotten password does not lock your older encrypted journal entries and private messages.'}
+          : 'Set a 4-digit PIN so a forgotten password does not lock your older encrypted journal entries and private messages. Forgot the PIN too? Sign out, use Forgot Password, then Forgot PIN with an email code and your details. Your private data comes back and nothing is deleted.'}
       </Text>
       <TextInput
         style={{

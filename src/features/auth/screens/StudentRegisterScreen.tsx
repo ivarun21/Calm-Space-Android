@@ -16,6 +16,7 @@ import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
 import { unlockPrivateData } from '@/lib/privateData';
+import { isValidRecoveryPin, setRecoveryPin } from '@/lib/recoveryPin';
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
@@ -35,6 +36,8 @@ export default function StudentRegister() {
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [recoveryPin, setRecoveryPinValue] = useState('');
+  const [confirmRecoveryPin, setConfirmRecoveryPin] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
   // Set only when Supabase rate-limits us; a normal failed attempt
@@ -126,6 +129,10 @@ export default function StudentRegister() {
     if (!passwordCheck.ok) { Alert.alert("Invalid Password", passwordCheck.error); return null; }
     if (input.password !== input.confirmPassword) {
       Alert.alert("Passwords do not match", "Please re-enter the same password in both fields.");
+      return null;
+    }
+    if (!isValidRecoveryPin(recoveryPin) || recoveryPin !== confirmRecoveryPin) {
+      Alert.alert("Recovery PIN", "Set the same 4-digit recovery PIN twice. It brings your private data back if you forget your password.");
       return null;
     }
     if (!input.consentAccepted) {
@@ -304,6 +311,13 @@ export default function StudentRegister() {
       } catch {
         logger.warn('Private key setup deferred to next login');
       }
+      // Registration par set PIN yahin band ho jata hai. Fail ho to
+      // login wala gate pehle PIN set karwayega, data safe rahega.
+      try {
+        await setRecoveryPin(authData.user.id, validated.email, recoveryPin);
+      } catch {
+        logger.warn('Recovery PIN setup deferred to first login');
+      }
 
       if (!profileSaved) {
         Alert.alert(
@@ -380,6 +394,12 @@ export default function StudentRegister() {
 
             <Text style={styles.label}>Confirm Password</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#8A84A3" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
+
+            <Text style={styles.label}>Recovery PIN</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={recoveryPin} onChangeText={(v) => setRecoveryPinValue(v.replace(/\D/g, '').slice(0, 4))} placeholder="4-digit PIN" placeholderTextColor="#8A84A3" keyboardType="number-pad" secureTextEntry maxLength={4} accessibilityLabel="Recovery PIN" />
+            <Text style={styles.label}>Confirm Recovery PIN</Text>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmRecoveryPin} onChangeText={(v) => setConfirmRecoveryPin(v.replace(/\D/g, '').slice(0, 4))} placeholder="Enter the same PIN again" placeholderTextColor="#8A84A3" keyboardType="number-pad" secureTextEntry maxLength={4} accessibilityLabel="Confirm Recovery PIN" />
+            <Text style={styles.noticeText}>Keep this PIN safe. If you forget your password, this PIN brings your private journal entries and messages back.</Text>
 
             <View style={styles.consentRow}>
               <TouchableOpacity onPress={() => setConsentAccepted((v) => !v)} accessibilityRole="checkbox" accessibilityLabel="Accept Terms and Privacy Policy" accessibilityState={{ checked: consentAccepted }} style={[styles.checkbox, consentAccepted && styles.checkboxChecked]}>

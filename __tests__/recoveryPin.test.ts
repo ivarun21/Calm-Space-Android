@@ -44,3 +44,49 @@ describe('recovery PIN', () => {
     expect(screen).toContain('restoreKeyPairWithPin');
   });
 });
+
+describe('recovery PIN gate, registration and PIN forgot', () => {
+  it('registration sets PIN, login gate sets/restores, help same form all panels', () => {
+    const register = read('src/features/auth/screens/StudentRegisterScreen.tsx');
+    expect(register).toContain('Recovery PIN');
+    expect(register).toContain('setRecoveryPin(authData.user.id');
+    const gate = read('components/RecoveryPinGate.tsx');
+    expect(gate).toContain('Set Your Recovery PIN');
+    expect(gate).toContain('Enter Your Recovery PIN');
+    expect(gate).toContain('Forgot PIN');
+    expect(gate).toContain('restoreKeyPairWithDetails');
+    expect(gate).toContain('Send a New Code');
+    const layout = read('app/_layout.tsx');
+    expect(layout).toContain('RecoveryPinGate');
+    // Settings Need Help aur login Help ek hi /help form kholte hain,
+    // student prefs + expert/admin all mein shared section hai.
+    const settings = read('components/settings/AccountSettingsSection.tsx');
+    expect(settings).toContain("router.push('/help' as never)");
+    expect(settings).toContain('Need Help');
+    const login = read('src/features/auth/screens/LoginScreen.tsx');
+    expect(login).toContain("router.push('/help')");
+    for (const file of [
+      'src/features/student/screens/StudentSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertSettingsScreen.tsx',
+      'src/features/admin/screens/AdminSettingsScreen.tsx',
+    ]) {
+      expect(read(file)).toContain('AccountSettingsSection');
+    }
+    const help = read('src/features/public/screens/HelpScreen.tsx');
+    expect(help).toContain(".from('help')");
+  });
+
+  it('key overwrite guard, second wrap migration, unlimited OTP resend', () => {
+    const priv = read('lib/privateData.ts');
+    expect(priv).toContain('getKeyRecoveryNeeded');
+    expect(priv).toContain('overwrite karna purana encrypted data kho dega');
+    const migration = read('supabase/migrations/20261220_recovery_pin_reset.sql');
+    expect(migration).toContain('get_account_recovery_wrap');
+    expect(migration).toContain('password_reset_otp_uses');
+    expect(migration).toContain("interval '15 minutes'");
+    const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
+    expect(screen).toContain('Send a New Code');
+    expect(screen).toContain('Go to My Account');
+    expect(screen).toContain('nothing is deleted');
+  });
+});
