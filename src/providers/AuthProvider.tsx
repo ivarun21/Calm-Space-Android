@@ -7,6 +7,7 @@ import { registerForPushNotificationsAsync } from "@/lib/notificationService";
 import { ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
 import { uniqueChannelName } from "@/lib/realtimeChannel";
 import { clearLocalAccountData } from "@/lib/sessionLogout";
+import { runAppMaintenance } from "@/lib/appMaintenance";
 
 type AuthData = {
     session: Session | null;
@@ -73,6 +74,9 @@ export default function AuthProvider({ children }: PropsWithChildren) {
     useEffect(() => {
         if (session?.user.id) {
             void registerForPushNotificationsAsync(session.user.id).catch(() => undefined);
+            // Cache khud limit mein rahe (chat/screen/image), din
+            // mein ek baar, peeche se — startup slow nahi hota.
+            void runAppMaintenance(session.user.id).catch(() => false);
         }
     }, [session?.user.id]);
 

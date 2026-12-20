@@ -25,8 +25,15 @@ export const Colors = {
   backgroundGradient: ['#F0E7FA', '#E9DFF8', '#EEE3E9', '#F6EAD2'] as const,
   backgroundGradientLocations: [0, 0.45, 0.68, 1] as const,
   background: '#F0E7FA',
-  backgroundLight: '#FBF8FE',
-  surface: '#FFFFFF',
+  backgroundLight: '#F7F0FE',
+  // Card/button surfaces sampled from the student panel (Evening Calm
+  // Home): soft lavender, pink and light blue instead of stark white,
+  // so no page reads as plain white-white against the gradient.
+  surface: '#F7F0FE',
+  cardLavender: '#EFE9FB',
+  cardPink: '#FBDCE6',
+  cardBlue: '#E3EAFB',
+  cardCream: '#F6EAD2',
   text: '#35215E',
   textSecondary: '#5F4B8B',
   textLight: '#8B7BB5',

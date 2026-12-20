@@ -1208,7 +1208,7 @@ export default function Chat() {
               placeholder="Enter name"
               placeholderTextColor="#6E6A85"
               style={{
-                backgroundColor: '#fff',
+                backgroundColor: '#F7F0FE',
                 color: '#171233',
                 paddingHorizontal: 12,
                 paddingVertical: 8,
@@ -1340,7 +1340,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 6,
   },
   theirMessageBubble: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderWidth: 1,
     borderColor: '#EFE9FB',
     borderBottomLeftRadius: 6,
@@ -1377,7 +1377,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     paddingHorizontal: 16,
     paddingTop: 10,
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderTopWidth: 1,
     borderTopColor: '#EFE9FB',
     minHeight: 60,
@@ -1394,7 +1394,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 16,
     color: '#171233',
-    backgroundColor: '#FDF7FF',
+    backgroundColor: '#F7F0FE',
     maxHeight: 100,
     marginRight: 12,
   },
@@ -1425,7 +1425,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     paddingVertical: 8,
     minWidth: 160,

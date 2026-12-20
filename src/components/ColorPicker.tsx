@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
         paddingVertical: 16,
     },
     modalContainer: {
-        backgroundColor: "#fff",
+        backgroundColor: '#F7F0FE',
         borderRadius: 16,
         padding: 24,
         width: "100%",
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
         padding: 12,
         fontSize: 16,
         color: "#35215E",
-        backgroundColor: "#FFFFFF",
+        backgroundColor: '#F7F0FE',
     },
     buttonContainer: {
         flexDirection: "row",

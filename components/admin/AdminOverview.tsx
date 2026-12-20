@@ -4,7 +4,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
-import { decryptBookingRows } from '@/lib/privateData';
 import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
@@ -81,7 +80,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
         headCount('content_reports', (q) => q.eq('status', 'pending')),
         supabase
           .from('book_request')
-          .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, notes, reason, created_at')
+          .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, created_at')
           .order('created_at', { ascending: false })
           .limit(50)
           .then((r) => r, () => ({ data: null, error: new Error('unavailable') })),
@@ -92,8 +91,9 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
     if (bookingResult.error) {
       setBookingsUnavailable(true);
     } else {
-      const decryptedRows = accountId ? await decryptBookingRows(bookingResult.data ?? [], accountId) : (bookingResult.data ?? []);
-      nextBookings = decryptedRows.map((row: any) => normalizeAdminBooking(row));
+      // Booking reason private hai: query mein manga hi nahi, isliye
+      // admin screen par kabhi dikh bhi nahi sakta.
+      nextBookings = (bookingResult.data ?? []).map((row: any) => normalizeAdminBooking(row));
       setBookings(nextBookings);
       setBookingsUnavailable(false);
       if (accountId) {
@@ -348,9 +348,6 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, onOpen
             {booking.sessionDate} • {booking.sessionTime} • {booking.status}
             {booking.sessionType ? ` • ${booking.sessionType.replace(/_/g, ' ')}` : ''}
           </Text>
-          {booking.reason ? (
-            <Text style={styles.note} numberOfLines={3}>Reason: {booking.reason}</Text>
-          ) : null}
           {isCancellableBooking(booking) && (
             <TouchableOpacity activeOpacity={0.85}
               style={styles.cancelBtn}
@@ -394,13 +391,13 @@ const styles = StyleSheet.create({
   refreshText: { color: '#5B4BC4', fontWeight: '600' },
   cardGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   countCard: {
-    width: '31%', minHeight: 96, backgroundColor: '#FFFFFF', borderRadius: 24,
+    width: '31%', minHeight: 96, backgroundColor: '#F7F0FE', borderRadius: 24,
     borderWidth: 1, borderColor: '#D9CFF5', padding: 12, justifyContent: 'center',
   },
   countValue: { fontSize: 24, fontWeight: '700', color: '#171233', marginVertical: 4 },
   countLabel: { fontSize: 12, color: '#4B4560' },
   search: {
-    backgroundColor: '#FFFFFF', color: '#171233', paddingHorizontal: 20, minHeight: 54,
+    backgroundColor: '#F7F0FE', color: '#171233', paddingHorizontal: 20, minHeight: 54,
     borderRadius: 999, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5', marginBottom: 10,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
@@ -413,7 +410,7 @@ const styles = StyleSheet.create({
   chipTextActive: { color: '#FFFFFF' },
   note: { fontSize: 14, color: '#4B4560', marginTop: 4 },
   bookingCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 24, padding: 16, marginBottom: 12,
+    backgroundColor: '#F7F0FE', borderRadius: 24, padding: 16, marginBottom: 12,
     shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
   bookingTitle: { fontSize: 16, fontWeight: '700', color: '#171233' },
@@ -432,7 +429,7 @@ const styles = StyleSheet.create({
   operationalPill: { backgroundColor: '#DDF0E2', borderRadius: 18, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
   operationalText: { fontSize: 13, fontWeight: '700', color: '#2E6B3E' },
   darkRow: { flexDirection: 'row', gap: 14, marginBottom: 14 },
-  darkCard: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 26, padding: 20, minHeight: 118, justifyContent: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  darkCard: { flex: 1, backgroundColor: '#F7F0FE', borderRadius: 26, padding: 20, minHeight: 118, justifyContent: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   darkLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
   darkVal: { fontSize: 34, fontWeight: '800', color: '#171233', marginTop: 8 },
   darkSub: { fontSize: 12, color: '#5B4BC4', marginTop: 6, fontWeight: '600' },
@@ -453,10 +450,10 @@ const styles = StyleSheet.create({
   barCount: { fontSize: 12, fontWeight: '700', color: '#171233' },
   barLab: { fontSize: 11, color: '#4B4560' },
   engagementRow: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E3EAFB', borderRadius: 26, padding: 18, minHeight: 76, borderWidth: 1, borderColor: '#C9D8F5' },
-  engagementIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  engagementIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' },
   engagementLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
   engagementVal: { fontSize: 22, fontWeight: '800', color: '#171233', marginTop: 2 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  quickBtn: { width: '48%', minHeight: 96, borderRadius: 26, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  quickBtn: { width: '48%', minHeight: 96, borderRadius: 26, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   quickText: { fontSize: 15, fontWeight: '700', color: '#171233', textAlign: 'center' },
 });

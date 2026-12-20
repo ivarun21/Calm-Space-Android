@@ -610,7 +610,7 @@ export default function ConsultationPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FDF7FF',
+        backgroundColor: 'transparent',
     },
     header: {
         backgroundColor: 'transparent',
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
         minWidth: 44,
         minHeight: 44,
         justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         paddingVertical: 8,
         paddingHorizontal: 20,
         borderRadius: 25,
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
     searchBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         borderRadius: 25,
         paddingHorizontal: 15,
         paddingVertical: 10,
@@ -744,7 +744,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     messageItem: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         borderBottomWidth: 1,
         borderBottomColor: '#E7E4FB',
         paddingHorizontal: 20,
@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: -2,
         right: -2,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         borderRadius: 20,
         padding: 2,
         borderWidth: 1,
@@ -813,7 +813,7 @@ const styles = StyleSheet.create({
         borderBottomRightRadius: 5,
     },
     studentMessage: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         alignSelf: 'flex-start',
         borderBottomLeftRadius: 5,
     },
@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         fontSize: 16,
         maxHeight: 100,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
     },
     sendButton: {
         backgroundColor: '#7A68C8',
@@ -892,7 +892,7 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
     },
     studentItem: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         borderBottomWidth: 1,
         borderBottomColor: '#E7E4FB',
         paddingHorizontal: 20,
@@ -953,7 +953,7 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
     },
     userCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         borderRadius: 24,
         marginBottom: 12,
         elevation: 2,
@@ -1027,7 +1027,7 @@ const styles = StyleSheet.create({
     userCardBody: {
         paddingHorizontal: 15,
         paddingVertical: 12,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
     },
     userDetailRow: {
         flexDirection: 'row',
@@ -1150,7 +1150,7 @@ const styles = StyleSheet.create({
     conversationItemWrapper: {
         flexDirection: 'row',
         alignItems: 'stretch',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         borderWidth: 1,
         borderColor: '#E7E4FB',
         borderRadius: 24,

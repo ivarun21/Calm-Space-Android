@@ -880,7 +880,7 @@ export default function ExpertSchedulePage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FDF7FF',
+    backgroundColor: 'transparent',
   },
   header: {
     backgroundColor: 'transparent',
@@ -902,7 +902,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
   },
   closeButton: {
     width: 44,
@@ -931,7 +931,7 @@ const styles = StyleSheet.create({
     padding: 15,
   },
   infoCard: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 15,
     marginBottom: 20,
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   calendar: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 15,
     marginBottom: 20,
@@ -1048,7 +1048,7 @@ const styles = StyleSheet.create({
     bottom: 5,
   },
   legend: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 15,
     marginBottom: 20,
@@ -1084,7 +1084,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     width: '100%',
@@ -1204,7 +1204,7 @@ const styles = StyleSheet.create({
   },
   // Schedule section styles (inline slot display)
   scheduleSection: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 15,
     marginTop: 20,
@@ -1242,7 +1242,7 @@ const styles = StyleSheet.create({
   },
   // Custom slot modal styles
   customSlotModal: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     maxHeight: '85%',

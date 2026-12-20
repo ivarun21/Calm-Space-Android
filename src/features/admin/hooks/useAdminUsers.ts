@@ -181,6 +181,16 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     };
   }, [accountId, fetchUsers]);
 
+  // Delete ke baad user list se turant hata do (server ne pakka
+  // delete kiya ho tabhi parent ye bulata hai).
+  const removeUserFromList = useCallback((userId: string) => {
+    setUsers(previous => {
+      const next = previous.filter(user => user.id !== userId);
+      if (accountId) saveScreenCache(accountId, 'admin-users', next);
+      return next;
+    });
+  }, [accountId]);
+
   const markAuthenticatorRemoved = useCallback((userId: string) => {
     setAuthenticatorIds(previous => {
       if (!previous) return previous;
@@ -192,6 +202,6 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
 
   return {
     users: visibleUsers, loadingUsers, stats, changingType, fetchUsers, handleChangeUserType,
-    authenticatorIds, markAuthenticatorRemoved,
+    authenticatorIds, markAuthenticatorRemoved, removeUserFromList,
   };
 };

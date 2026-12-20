@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#171233', flex: 1, minWidth: 0, marginRight: 8 },
   addButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' },
   iconBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  postCard: { backgroundColor: '#FFFFFF', marginHorizontal: 16, marginTop: 12, borderRadius: 24, padding: 16, elevation: 2, borderWidth: 1, borderColor: '#D9CFF5', shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 6 },
+  postCard: { backgroundColor: '#F7F0FE', marginHorizontal: 16, marginTop: 12, borderRadius: 24, padding: 16, elevation: 2, borderWidth: 1, borderColor: '#D9CFF5', shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 6 },
   postHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   authorPress: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44, minWidth: 0 },
   authorName: { fontSize: 15, fontWeight: 'bold', color: '#171233' },
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   commentText: { marginLeft: 5, color: '#5B4BC4', fontSize: 14, fontWeight: '600' },
   emptyWrap: { alignItems: 'center', marginTop: 50, gap: 10 },
   emptyText: { textAlign: 'center', marginTop: 50, color: '#4B4560', paddingHorizontal: 20 },
-  errorWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D9CFF5' },
+  errorWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 20, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#D9CFF5' },
   errorText: { flex: 1, color: '#4B4560', fontSize: 14 },
   retryButton: { minHeight: 44, minWidth: 72, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#5B4BC4' },
   retryText: { color: '#FFFFFF', fontWeight: '600' }

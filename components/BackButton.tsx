@@ -1,4 +1,4 @@
-// One back button for the whole app: white pill, violet arrow + "Back".
+// One back button for the whole app: lavender pill, violet arrow + "Back".
 // Every screen uses this so the back control looks the same everywhere,
 // on light backgrounds and on purple headers alike.
 import React from 'react';
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#D9CFF5',
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    backgroundColor: 'rgba(247, 240, 254, 0.94)',
     shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,

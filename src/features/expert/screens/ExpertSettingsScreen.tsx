@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(247, 240, 254, 0.9)',
   },
   backButton: {
     padding: 8,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   infoBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 20,
     marginBottom: 20,
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
     gap: 12,
     width: '100%',
     minHeight: 56,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     borderWidth: 1,
     borderColor: '#E7E0F5',
@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
     minHeight: 56,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     borderWidth: 1,
     borderColor: '#B3261E',
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
     resizeMode: 'cover',
   },
   exEditPhotoBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     paddingVertical: 10,
     paddingHorizontal: 20,
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   exInfoBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 20,
     width: '100%',
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   exLogoutBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 25,
     paddingVertical: 12,
     paddingHorizontal: 40,

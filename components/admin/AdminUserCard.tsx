@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { AdminUser } from '@/types/Admin';
+import {
+  fetchUserMetadataCounts, isReviewerAccount,
+  type UserMetadataCounts,
+} from '@/lib/adminUserManage';
 
 interface AdminUserCardProps {
   user: AdminUser;
@@ -13,11 +17,32 @@ interface AdminUserCardProps {
   hasAuthenticator?: boolean;
   blocked?: boolean;
   onToggleBlockPress?: (user: AdminUser) => void;
+  /** Delete this user from the database (confirm handled by parent). */
+  onDeleteUserPress?: (user: AdminUser) => void;
+  deletingUser?: boolean;
+  /** Email the user a password-reset link (confirm handled by parent). */
+  onSendPasswordResetPress?: (user: AdminUser) => void;
+  sendingPasswordReset?: boolean;
 }
 
 export const AdminUserCard: React.FC<AdminUserCardProps> = ({
   user, currentUserId, onChangeTypePress, onRemoveAuthenticatorPress, removingAuthenticator, hasAuthenticator, blocked, onToggleBlockPress,
+  onDeleteUserPress, deletingUser, onSendPasswordResetPress, sendingPasswordReset,
 }) => {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [counts, setCounts] = useState<UserMetadataCounts | null>(null);
+  const countsRequested = useRef(false);
+  // Counts only (activity, public posts) — private content is never
+  // fetched for the admin panel.
+  useEffect(() => {
+    if (!detailsOpen || countsRequested.current) return;
+    countsRequested.current = true;
+    let active = true;
+    void fetchUserMetadataCounts(user.id).then((next) => {
+      if (active) setCounts(next);
+    });
+    return () => { active = false; };
+  }, [detailsOpen, user.id]);
   // An admin's own role, and any ADMIN account's role, cannot be
   // changed from here (the server refuses it too): hide the button
   // and say why instead of offering an action that always fails.
@@ -49,6 +74,11 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
         <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
           <Text style={styles.userName} numberOfLines={2}>{user.name}</Text>
           <Text style={styles.userSub} numberOfLines={1}>User #{user.reg_no || '—'}</Text>
+          {isReviewerAccount(user) ? (
+            <Text style={styles.reviewerNote} numberOfLines={2}>
+              Play reviewer account — do not delete
+            </Text>
+          ) : null}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <View style={[styles.badge, { backgroundColor: getTypeColor(user.type) }]}>
@@ -120,6 +150,69 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           </TouchableOpacity>
         )}
 
+        <TouchableOpacity activeOpacity={0.85}
+          style={styles.detailsButton}
+          onPress={() => setDetailsOpen((open) => !open)}
+          accessibilityRole="button"
+          accessibilityLabel={`${detailsOpen ? 'Hide' : 'View'} profile details for ${user.name}`}
+          accessibilityState={{ expanded: detailsOpen }}
+        >
+          <Text style={styles.detailsText}>{detailsOpen ? 'Hide Details' : 'View Details'}</Text>
+        </TouchableOpacity>
+
+        {detailsOpen && (
+          <View style={styles.detailsBox}>
+            {([
+              ['Username', user.username || 'N/A'],
+              ['Date of birth', user.dob || 'N/A'],
+              ['Request status', user.request_status || 'N/A'],
+              ['Blocked', blocked ? 'Yes' : 'No'],
+              ['Authenticator', hasAuthenticator ? 'Set up' : 'Not set up'],
+              ['Activity entries', counts ? (counts.activityCount ?? '—') : 'Loading...'],
+              ['Community posts', counts ? (counts.communityPostCount ?? '—') : 'Loading...'],
+            ] as [string, string | number][]).map(([label, value]) => (
+              <View key={label} style={styles.detailRow}>
+                <Text style={styles.detailLabel}>{label}</Text>
+                <Text style={styles.detailValue}>{value}</Text>
+              </View>
+            ))}
+            <Text style={styles.privacyNote}>
+              Private data (messages, journal, mood, gratitude, booking
+              reasons) is never shown in the admin panel.
+            </Text>
+          </View>
+        )}
+
+        {onSendPasswordResetPress && user.type !== 'ADMIN' && !isSelf && (
+          <TouchableOpacity activeOpacity={0.85}
+            style={[styles.resetButton, sendingPasswordReset && { opacity: 0.6 }]}
+            onPress={() => onSendPasswordResetPress(user)}
+            disabled={sendingPasswordReset}
+            accessibilityRole="button"
+            accessibilityLabel={`Send password reset link to ${user.name}`}
+            accessibilityState={{ disabled: Boolean(sendingPasswordReset), busy: Boolean(sendingPasswordReset) }}
+          >
+            <Text style={styles.resetText}>
+              {sendingPasswordReset ? 'Sending...' : 'Send Password Reset Link'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {onDeleteUserPress && user.type !== 'ADMIN' && !isSelf && (
+          <TouchableOpacity activeOpacity={0.85}
+            style={[styles.deleteUserButton, deletingUser && { opacity: 0.6 }]}
+            onPress={() => onDeleteUserPress(user)}
+            disabled={deletingUser}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete user ${user.name} from the database`}
+            accessibilityState={{ disabled: Boolean(deletingUser), busy: Boolean(deletingUser) }}
+          >
+            <Text style={styles.deleteUserText}>
+              {deletingUser ? 'Deleting...' : 'Delete User'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {onRemoveAuthenticatorPress && hasAuthenticator && user.type !== 'ADMIN' && (
           <TouchableOpacity activeOpacity={0.85}
             style={[styles.removeAuthenticatorButton, removingAuthenticator && { opacity: 0.6 }]}
@@ -141,7 +234,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 26,
     padding: 16,
     marginBottom: 12,
@@ -283,6 +376,37 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 
+  reviewerNote: { fontSize: 12, color: '#B3261E', fontWeight: 'bold', marginTop: 2 },
+  detailsButton: {
+    backgroundColor: '#EFE9FB', minHeight: 48, paddingVertical: 12,
+    paddingHorizontal: 16, borderRadius: 999, marginTop: 10,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  detailsText: { color: '#5B4BC4', fontSize: 14, fontWeight: 'bold' },
+  detailsBox: {
+    backgroundColor: '#F7F0FE', borderRadius: 16, borderWidth: 1,
+    borderColor: '#D9CFF5', padding: 12, marginTop: 10,
+  },
+  detailRow: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#D9CFF5',
+  },
+  detailLabel: { color: '#4B4560', fontSize: 13, flex: 1 },
+  detailValue: { color: '#171233', fontSize: 13, fontWeight: '600', flex: 1, textAlign: 'right' },
+  privacyNote: { color: '#6E6A85', fontSize: 12, lineHeight: 16, marginTop: 8 },
+  resetButton: {
+    backgroundColor: '#E3EAFB', minHeight: 48, paddingVertical: 12,
+    paddingHorizontal: 16, borderRadius: 999, marginTop: 10,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  resetText: { color: '#2E6BD8', fontSize: 14, fontWeight: 'bold' },
+  deleteUserButton: {
+    backgroundColor: '#B3261E', minHeight: 48, paddingVertical: 12,
+    paddingHorizontal: 16, borderRadius: 999, marginTop: 10,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  deleteUserText: { color: '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
   avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#CDEED3', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   avatarText: { fontSize: 20, fontWeight: '800', color: '#2E6B3E' },
   userSub: { fontSize: 13, color: '#6E6A85', marginTop: 2 },

@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(23,18,51,0.45)',
   },
   container: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: 20,
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FDF7FF',
+    backgroundColor: 'transparent',
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#D9CFF5',

@@ -102,9 +102,9 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
 };
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: '#FFFFFF', padding: 18, borderRadius: 26, marginBottom: 20, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  container: { backgroundColor: '#F7F0FE', padding: 18, borderRadius: 26, marginBottom: 20, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   label: { fontSize: 16, fontWeight: 'bold', marginBottom: 10 },
-  input: { backgroundColor: '#FDF7FF', borderRadius: 20, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#D9CFF5', minHeight: 48, fontSize: 16, color: '#171233' },
+  input: { backgroundColor: '#F7F0FE', borderRadius: 20, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#D9CFF5', minHeight: 48, fontSize: 16, color: '#171233' },
   messageInput: { minHeight: 80, maxHeight: 180, textAlignVertical: 'top' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   chip: { paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center', flexShrink: 1, backgroundColor: '#E7E4FB', borderRadius: 999 },

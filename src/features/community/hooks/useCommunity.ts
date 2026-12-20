@@ -4,7 +4,7 @@ import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { recordAudit } from '@/lib/integrity';
 import { useAuth } from '@/providers/AuthProvider';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { mergePages, nextPageParam, pageRange } from '@/lib/pagination';
+import { FEED_MAX_PAGES, mergePages, nextPageParam, pageRange } from '@/lib/pagination';
 import type { CommunityPost, PostComment } from '@/types/Community';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { filterBlockedContent } from '@/lib/userSafety';
@@ -52,6 +52,9 @@ export const useCommunity = (userRegNo: string | undefined) => {
     queryKey: ['community_posts', viewerId],
     enabled: Boolean(viewerId),
     initialPageParam: 0,
+    // Memory limit: sabse taaza 200 posts (10 pages) se zyada
+    // phone par nahi rehte, chahe feed kitna bhi bada ho.
+    maxPages: FEED_MAX_PAGES,
     getNextPageParam: (lastPage: CommunityPost[], allPages: CommunityPost[][]) => nextPageParam(lastPage.length, allPages.length),
     queryFn: async ({ pageParam }: { pageParam: number }) => {
       if (!viewerId || !await verifiedViewer(viewerId)) {

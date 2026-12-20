@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     elevation: 4,
     shadowColor: '#8B7AC8',
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   helplineButton: {
     marginBottom: 15,
     padding: 15,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     width: '90%',
     elevation: 3,

@@ -61,9 +61,10 @@ export default function EnhancedDoodle() {
 
   const colors = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#FFA500', '#800080'];
 
-  // Fixed canvas dimensions for consistent zooming - Increased size for better working space
-  const CANVAS_WIDTH = width - 30;
-  const CANVAS_HEIGHT = height * 0.55; // Increased from 0.5 to 0.85 for more drawing space
+  // Drawing area first: near-full width, and all height left after
+  // the compact header/palette/slider/bottom bar (~294px reserved).
+  const CANVAS_WIDTH = width - 16;
+  const CANVAS_HEIGHT = Math.max(260, height - HEADER_TOP_PADDING - 244);
 
   // Commit the in-progress stroke (if any) and clear the ghost path.
   // Every touch exit — end, cancel, second finger for zoom — goes
@@ -265,7 +266,9 @@ export default function EnhancedDoodle() {
   if (!Canvas || !Path) {
     return (
       <View style={{ flex: 1, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-        <Text style={{ fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' }}>
+        <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+        <View style={{ backgroundColor: Colors.cardLavender, borderRadius: 24, borderWidth: 1, borderColor: '#E2D5F0', padding: 24, alignItems: 'center', maxWidth: 420 }}>
+        <Text style={{ fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center', color: '#171233' }}>
           🎨 Doodle Feature
         </Text>
         <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#4B4560' }}>
@@ -275,6 +278,7 @@ export default function EnhancedDoodle() {
           To use this feature, please create a development build or use a physical device build.
         </Text>
         <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
+        </View>
       </View>
     );
   }
@@ -282,22 +286,18 @@ export default function EnhancedDoodle() {
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      {/* Back Button - Top Left */}
-      <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, left: 20, zIndex: 10 }}>
+      {/* Compact header: back + title share one row, canvas keeps the space */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 12, marginBottom: 8 }}>
         <BackButton onPress={handleClose} accessibilityLabel="Go back" />
-      </View>
-
-      {/* Header */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 40, paddingHorizontal: 16, marginBottom: 10 }}>
-        <View style={{ width: 80 }} />
-        <Text style={{ color: '#171233', fontSize: 35, fontWeight: 'bold', marginTop: 8, flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1 }} numberOfLines={1} adjustsFontSizeToFit>
           Digital Doodle
         </Text>
-        <View style={{ width: 80 }} />
+        <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>{zoomLevel.toFixed(1)}x</Text>
       </View>
 
       {/* Color Palette - Pastel Colors */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10, marginHorizontal: 16, justifyContent: 'center' }}>
+      <View style={{ marginBottom: 8, marginHorizontal: 8, backgroundColor: Colors.cardLavender, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingVertical: 8, paddingHorizontal: 6 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
         {colors.map((color, idx) => (
           <TouchableOpacity
             key={color}
@@ -307,13 +307,13 @@ export default function EnhancedDoodle() {
             accessibilityLabel={`Brush color ${color}`}
             accessibilityState={{ selected: currentColor === color && !isEraser }}
             style={{
-              width: 25,
-              height: 25,
+              width: 30,
+              height: 30,
               borderRadius: 24,
               backgroundColor: color,
               marginHorizontal: 4,
               borderWidth: currentColor === color && !isEraser ? 3 : 1,
-              borderColor: currentColor === color && !isEraser ? '#5B4BC4' : '#CCCCCC',
+              borderColor: currentColor === color && !isEraser ? '#5B4BC4' : '#D9CFF5',
               elevation: 2,
               shadowColor: '#8B7AC8',
               shadowOffset: { width: 0, height: 1 },
@@ -330,13 +330,13 @@ export default function EnhancedDoodle() {
           accessibilityLabel="Eraser"
           accessibilityState={{ selected: isEraser }}
           style={{
-            width: 25,
-            height: 25,
+            width: 30,
+            height: 30,
             borderRadius: 24,
-            backgroundColor: '#fff',
+            backgroundColor: Colors.surface,
             marginHorizontal: 4,
             borderWidth: isEraser ? 3 : 1,
-            borderColor: isEraser ? '#5B4BC4' : '#CCCCCC',
+            borderColor: isEraser ? '#5B4BC4' : '#D9CFF5',
             justifyContent: 'center',
             alignItems: 'center',
             elevation: 2,
@@ -356,10 +356,10 @@ export default function EnhancedDoodle() {
           accessibilityRole="button"
           accessibilityLabel="Custom color picker"
           style={{
-            width: 25,
-            height: 25,
+            width: 30,
+            height: 30,
             borderRadius: 24,
-            backgroundColor: '#fff',
+            backgroundColor: Colors.cardCream,
             marginHorizontal: 4,
             borderWidth: 2,
             borderColor: '#5B4BC4',
@@ -374,11 +374,12 @@ export default function EnhancedDoodle() {
         >
           <Text style={{ color: '#7C6BD9', fontWeight: 'bold', fontSize: 14 }}>+</Text>
         </TouchableOpacity>
+        </ScrollView>
       </View>
 
       {/* Brush/Eraser Size Controls */}
-      <View style={{ paddingHorizontal: 20, marginBottom: 15 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+      <View style={{ marginHorizontal: 8, marginBottom: 8, backgroundColor: Colors.cardBlue, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingHorizontal: 14, paddingVertical: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ color: '#5B4BC4', fontSize: 14, width: 80, fontWeight: '600' }}>
             {isEraser ? 'Eraser' : 'Brush'} Size:
           </Text>
@@ -397,26 +398,15 @@ export default function EnhancedDoodle() {
                 setBrushSize(Math.round(value));
               }
             }}
-            minimumTrackTintColor="#CCCCCC"
-            maximumTrackTintColor="#EEEEEE"
+            minimumTrackTintColor="#8A72D6"
+            maximumTrackTintColor="#E2D5F0"
             thumbTintColor="#5B4BC4"
           />
         </View>
-
-        {/* Zoom Controls */}
-<View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-  <Text style={{ color: '#5B4BC4', fontSize: 14, width: 80, fontWeight: '600' }}>
-    Zoom:
-  </Text>
-  <Text style={{ color: '#7C6BD9', fontSize: 14, fontWeight: 'bold', width: 40 }}>
-    {zoomLevel.toFixed(1)}x
-  </Text>
-</View>
-
       </View>
 
       {/* Enhanced Canvas Area with Two-Finger Zoom */}
-      <View style={{ flex: 1, paddingHorizontal: 10, paddingBottom: 80 }}>
+      <View style={{ flex: 1, paddingHorizontal: 8, paddingBottom: 8 }}>
         <ScrollView
           ref={scrollViewRef}
           style={{ flex: 1 }}
@@ -438,8 +428,10 @@ export default function EnhancedDoodle() {
           <View
             ref={canvasRef}
             style={{
+              // White paper on purpose: the eraser paints white, so the
+              // sheet must stay white; only the frame is themed.
               backgroundColor: '#fff',
-              borderRadius: 16,
+              borderRadius: 20,
               overflow: 'hidden',
               width: CANVAS_WIDTH,
               height: CANVAS_HEIGHT,
@@ -449,7 +441,7 @@ export default function EnhancedDoodle() {
               shadowOpacity: 0.12,
               shadowRadius: 4,
               borderWidth: 2,
-              borderColor: '#CCCCCC',
+              borderColor: '#D9CFF5',
             }}
           >
             <TouchableWithoutFeedback>
@@ -507,15 +499,15 @@ export default function EnhancedDoodle() {
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 8,
-        marginBottom: 40,
-        justifyContent: 'space-around',
-        paddingHorizontal: 20,
-        paddingVertical: 15,
-        backgroundColor: '#FFFFFF',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        borderTopWidth: 2,
-        borderTopColor: '#E7E4FB',
+        marginBottom: 18,
+        marginHorizontal: 8,
+        justifyContent: 'space-between',
+        paddingHorizontal: 10,
+        paddingVertical: 10,
+        backgroundColor: Colors.cardLavender,
+        borderRadius: 24,
+        borderWidth: 1,
+        borderColor: '#E2D5F0',
       }}>
         <TouchableOpacity
           onPress={handleClear}
@@ -523,9 +515,7 @@ export default function EnhancedDoodle() {
           accessibilityLabel="Clear doodle"
           style={{
             backgroundColor: '#FCA5A5',
-            paddingVertical: 12,
-            paddingHorizontal: 24,
-            borderRadius: 16,
+            flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
             elevation: 2,
             shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 1 },
@@ -533,7 +523,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Text style={{ fontSize: 24 }}>🗑️</Text>
+          <Text style={{ fontSize: 20 }}>🗑️</Text><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' }}>Clear</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -544,9 +534,7 @@ export default function EnhancedDoodle() {
           accessibilityState={{ disabled: isSaving, busy: isSaving }}
           style={{
             backgroundColor: '#A7F3D0',
-            paddingVertical: 12,
-            paddingHorizontal: 24,
-            borderRadius: 16,
+            flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
             elevation: 2,
             shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 1 },
@@ -554,7 +542,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Text style={{ fontSize: 24 }}>📤</Text>
+          <Text style={{ fontSize: 20 }}>📤</Text><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' }}>Share</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleUndo}
@@ -562,13 +550,11 @@ export default function EnhancedDoodle() {
           accessibilityLabel="Undo stroke"
           disabled={paths.length === 0}
           style={{
-            backgroundColor: paths.length === 0 ? "#E5E7EB" : "#FDE68A",
-            paddingVertical: 12,
-            paddingHorizontal: 24,
-            borderRadius: 16,
+            backgroundColor: paths.length === 0 ? Colors.surface : "#FDE68A",
+            flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
           }}
         >
-          <Text style={{ fontSize: 24, opacity: paths.length === 0 ? 0.3 : 1 }}>↩️</Text>
+          <Text style={{ fontSize: 20, opacity: paths.length === 0 ? 0.3 : 1 }}>↩️</Text><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 ? 0.3 : 1 }}>Undo</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -577,13 +563,11 @@ export default function EnhancedDoodle() {
           accessibilityLabel="Redo stroke"
           disabled={redoStack.length === 0}
           style={{
-            backgroundColor: redoStack.length === 0 ? "#E5E7EB" : "#BFDBFE",
-            paddingVertical: 12,
-            paddingHorizontal: 24,
-            borderRadius: 16,
+            backgroundColor: redoStack.length === 0 ? Colors.surface : "#BFDBFE",
+            flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
           }}
         >
-          <Text style={{ fontSize: 24, opacity: redoStack.length === 0 ? 0.3 : 1 }}>↪️</Text>
+          <Text style={{ fontSize: 20, opacity: redoStack.length === 0 ? 0.3 : 1 }}>↪️</Text><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: redoStack.length === 0 ? 0.3 : 1 }}>Redo</Text>
         </TouchableOpacity>
 
       </View>
@@ -598,8 +582,10 @@ export default function EnhancedDoodle() {
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23, 18, 51, 0.45)', paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
-            backgroundColor: '#fff',
-            borderRadius: 20,
+            backgroundColor: Colors.surface,
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: '#E2D5F0',
             padding: 24,
             width: '100%',
             maxWidth: 350,
@@ -630,7 +616,7 @@ export default function EnhancedDoodle() {
                 borderRadius: 40,
                 backgroundColor: customColor,
                 borderWidth: 3,
-                borderColor: '#CCCCCC',
+                borderColor: '#D9CFF5',
                 elevation: 4,
                 shadowColor: '#8B7AC8',
                 shadowOffset: { width: 0, height: 2 },
@@ -721,12 +707,12 @@ export default function EnhancedDoodle() {
               <TextInput
                 style={{
                   borderWidth: 2,
-                  borderColor: '#CCCCCC',
+                  borderColor: '#D9CFF5',
                   borderRadius: 12,
                   padding: 12,
                   fontSize: 16,
                   color: '#171233',
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: Colors.cardLavender,
                 }}
                 value={customColor}
                 onChangeText={(text) => {

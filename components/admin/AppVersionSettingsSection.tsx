@@ -138,7 +138,7 @@ export function AppVersionSettingsSection() {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 26,
     padding: 18,
     shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D9CFF5',
     borderRadius: 20,
-    backgroundColor: '#FDF7FF',
+    backgroundColor: '#F7F0FE',
     color: '#171233',
     fontSize: 16,
     paddingHorizontal: 14,

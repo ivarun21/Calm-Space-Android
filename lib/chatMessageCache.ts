@@ -8,6 +8,11 @@ import { isConversationMessage } from '@/lib/chatConversationSafety';
 // saaf ho jaata hai, aur dusre account ko kabhi nahi dikhta.
 export const CHAT_CACHE_LIMIT = 50;
 const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+// Total size limit (20 Dec 2026): per-chat 50 messages ke saath-saath
+// kul conversations bhi bandhe hain — kitne bhi logo se chat ho,
+// phone par sirf sabse taaza 30 conversations ka cache rehta hai,
+// baaki apne aap saaf. Memory cache par bhi wahi limit hai.
+export const CHAT_CACHE_MAX_CONVERSATIONS = 30;
 
 export const chatCachePrefix = (accountId: string): string =>
   `chat.cache.v1.${accountId}.`;
@@ -96,7 +101,16 @@ export function saveCachedMessages(
   const clean = sanitizeCachedMessages(
     [...messages], accountId, contactId);
   if (clean.length === 0) return;
-  memoryCache.set(memoryKey(accountId, contactId), clean);
+  const key = memoryKey(accountId, contactId);
+  // Re-insert so Map order = least-recently-saved first, then trim
+  // this account's memory cache to the conversation limit.
+  memoryCache.delete(key);
+  memoryCache.set(key, clean);
+  const ownKeys = [...memoryCache.keys()]
+    .filter((k) => k.startsWith(`${accountId}:`));
+  for (const stale of ownKeys.slice(0, Math.max(0, ownKeys.length - CHAT_CACHE_MAX_CONVERSATIONS))) {
+    memoryCache.delete(stale);
+  }
   void AsyncStorage.setItem(
     chatCacheStorageKey(accountId, contactId),
     JSON.stringify(clean),
@@ -147,5 +161,61 @@ export async function clearChatCacheForUser(accountId: string): Promise<void> {
   } catch {
     // Best effort: cache account ke naam par hai, dusra account
     // use padh hi nahi sakta.
+  }
+}
+
+/**
+ * Phone par rakha chat cache limit mein rakho: expired (30 din se
+ * purani) conversations hatao aur sirf sabse taaza
+ * CHAT_CACHE_MAX_CONVERSATIONS rakho. App maintenance se chalta hai
+ * (lib/appMaintenance.ts), din mein ek baar se zyada nahi.
+ * Returns kitni conversations hatayi gayin.
+ */
+export async function pruneChatCacheForUser(
+  accountId: string,
+  now: number = Date.now(),
+): Promise<number> {
+  try {
+    const prefix = chatCachePrefix(accountId);
+    const keys = (await AsyncStorage.getAllKeys())
+      .filter((key) => key.startsWith(prefix));
+    if (keys.length === 0) return 0;
+    const pairs = await AsyncStorage.multiGet(keys);
+    const entries = pairs.map(([key, raw]) => {
+      let latest = 0;
+      try {
+        const parsed: unknown = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            const at = Date.parse(
+              (item as ChatMessage)?.created_at ?? '');
+            if (Number.isFinite(at) && at > latest) latest = at;
+          }
+        }
+      } catch {
+        latest = 0; // kharab cache = hatane layak
+      }
+      return { key, latest };
+    });
+    const keep = new Set(
+      entries
+        .filter((entry) => now - entry.latest <= CACHE_MAX_AGE_MS)
+        .sort((a, b) => b.latest - a.latest)
+        .slice(0, CHAT_CACHE_MAX_CONVERSATIONS)
+        .map((entry) => entry.key),
+    );
+    const remove = entries
+      .filter((entry) => !keep.has(entry.key))
+      .map((entry) => entry.key);
+    if (remove.length > 0) {
+      await AsyncStorage.multiRemove(remove);
+      for (const key of remove) {
+        memoryCache.delete(
+          `${accountId}:${key.slice(prefix.length)}`);
+      }
+    }
+    return remove.length;
+  } catch {
+    return 0;
   }
 }

@@ -6,26 +6,15 @@ import { Image, ImageSourcePropType, ScrollView, StatusBar, StyleSheet, Text, To
 import { Colors, Radius } from '@/constants/Colors';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 import { BackButton } from '@/components/BackButton';
+import { AppIcon, type AppIconName } from '@/components/AppIcon';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 // Bundled icon with a text fallback so a missing/failed asset never
 // leaves an empty, unexplained tile.
-function SupportIcon({ source, label }: { source: ImageSourcePropType; label: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return <Text style={styles.supportButtonFallback} accessibilityLabel={label}>🧭</Text>;
-  }
-  return (
-    <Image
-      source={source}
-      style={styles.supportButtonIcon}
-      resizeMode="contain"
-      onError={() => setFailed(true)}
-      accessibilityLabel={label}
-    />
-  );
+function SupportIcon({ name, label }: { name: AppIconName; label: string }) {
+  return <AppIcon name={name} size={54} />;
 }
 
 export default function SupportPage() {
@@ -66,22 +55,22 @@ export default function SupportPage() {
         {/* Support Tools Grid - 2x2 Layout */}
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => openExternalUrl('https://sgtuniversity.knimbus.com/user#/')} accessibilityRole="button" accessibilityLabel="E Library">
-            <SupportIcon source={require('@/assets/images/elibrary.png')} label="E Library" />
+            <SupportIcon name="library" label="E Library" />
             <Text style={styles.supportButtonText} numberOfLines={2}>E Library</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('emergency')} accessibilityRole="button" accessibilityLabel="SOS">
-            <SupportIcon source={require('@/assets/images/sos.png')} label="SOS" />
+            <SupportIcon name="sos" label="SOS" />
             <Text style={styles.supportButtonText} numberOfLines={2}>SOS</Text>
           </TouchableOpacity>
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('learning')} accessibilityRole="button" accessibilityLabel="Learning Support">
-            <SupportIcon source={require('@/assets/images/learning support.png')} label="Learning Support" />
+            <SupportIcon name="learning" label="Learning Support" />
             <Text style={styles.supportButtonText} numberOfLines={2}>Learning Support</Text>
           </TouchableOpacity>
           {area !== 'admin' && (
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('mood-playlists')} accessibilityRole="button" accessibilityLabel="Mood Playlist">
-            <SupportIcon source={require('@/assets/images/mood playlist.png')} label="Mood Playlist" />
+            <SupportIcon name="playlist" label="Mood Playlist" />
             <Text style={styles.supportButtonText} numberOfLines={2}>Mood Playlist</Text>
           </TouchableOpacity>
           )}
@@ -92,7 +81,7 @@ export default function SupportPage() {
         {area !== 'admin' && (
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => router.push('/help' as Href)} accessibilityRole="button" accessibilityLabel="Help">
-            <SupportIcon source={require('@/assets/images/supportself.png')} label="Help" />
+            <SupportIcon name="help" label="Help" />
             <Text style={styles.supportButtonText} numberOfLines={2}>Help</Text>
           </TouchableOpacity>
         </View>
@@ -112,7 +101,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderBottomLeftRadius: Radius.pill,
     borderBottomRightRadius: Radius.pill,
     margin: 10,
@@ -183,7 +172,7 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     marginHorizontal: 10,
     marginVertical: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderWidth: 1,
     borderColor: '#E7E4FB',
     padding: 12,
@@ -206,7 +195,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   infoSection: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 20,
     marginTop: 20,

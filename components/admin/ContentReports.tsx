@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   heading: { fontSize: 17, fontWeight: '800', color: '#171233', marginBottom: 12 },
   note: { fontSize: 14, color: '#4B4560' },
   card: {
-    backgroundColor: '#FFFFFF', borderRadius: 26, padding: 18, marginBottom: 16,
+    backgroundColor: '#F7F0FE', borderRadius: 26, padding: 18, marginBottom: 16,
     shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
   title: { fontSize: 15, fontWeight: '700', color: '#171233', textTransform: 'capitalize' },

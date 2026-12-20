@@ -1,4 +1,7 @@
 // Admin overview helpers — booking rows ko saaf karke dikhana/filter karna.
+// Privacy (20 Dec 2026): booking reason/notes kabhi admin tak nahi
+// aata — na query mein, na is type mein, na screen par. Admin sirf
+// metadata dekhta hai (kaun, kab, status).
 
 export interface AdminBooking {
   id: string;
@@ -10,7 +13,6 @@ export interface AdminBooking {
   sessionTime: string;
   status: string;
   sessionType: string;
-  reason: string;
   createdAt: string;
 }
 
@@ -28,7 +30,6 @@ export function normalizeAdminBooking(row: Record<string, unknown>): AdminBookin
     sessionTime: text(row.session_time),
     status: (text(row.status) || 'pending').toLowerCase(),
     sessionType: text(row.session_type),
-    reason: text(row.notes) || text(row.reason),
     createdAt: text(row.created_at),
   };
 }

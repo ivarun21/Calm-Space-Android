@@ -24,6 +24,10 @@ import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { canRemoveAuthenticator, removeUserAuthenticator } from '@/lib/adminAuthenticatorReset';
+import {
+  canDeleteUser, canSendPasswordReset, deleteUserAsAdmin,
+  isReviewerAccount, sendPasswordResetLink,
+} from '@/lib/adminUserManage';
 import { filterAdminUsers } from '@/lib/adminUserSearch';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
@@ -135,7 +139,7 @@ export default function AdminHome() {
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
 
   // Hooks
-  const { users, loadingUsers, stats, changingType, handleChangeUserType, authenticatorIds, markAuthenticatorRemoved } = useAdminUsers(activeTab, homeSection === 'users');
+  const { users, loadingUsers, stats, changingType, handleChangeUserType, authenticatorIds, markAuthenticatorRemoved, removeUserFromList } = useAdminUsers(activeTab, homeSection === 'users');
   const [visibleUserCount, setVisibleUserCount] = useState(30);
   const {
     posts, loadingPosts, isPosting, comments,
@@ -247,6 +251,93 @@ export default function AdminHome() {
             } finally {
               setRemovingAuthenticatorId(null);
             }
+          },
+        },
+      ],
+    );
+  };
+
+
+  // Password reset link: user ke apne email par jaata hai, admin
+  // password kabhi nahi dekhta. Confirm pehle, galti se tap na ho.
+  const [sendingResetId, setSendingResetId] = useState<string | null>(null);
+  const handleSendPasswordReset = (user: AdminUser) => {
+    const adminId = session?.user.id;
+    if (!hasAdminAccess || !adminId || sendingResetId) return;
+    if (!canSendPasswordReset(adminId, user)) {
+      Alert.alert('Cannot send', 'No email is saved for this user, so a reset link cannot be sent.');
+      return;
+    }
+    Alert.alert(
+      'Send password reset link?',
+      `A password reset link will be emailed to ${user.email}. ${user.name} can set a new password from that link.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Send link',
+          onPress: async () => {
+            setSendingResetId(user.id);
+            try {
+              const result = await sendPasswordResetLink(adminId, user);
+              if (!result.ok) Alert.alert('Could not send', result.error);
+              else Alert.alert('Done', `Password reset link sent to ${user.email}.`);
+            } finally {
+              setSendingResetId(null);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  // Delete user: sabse khatarnak action — do baar confirm, reviewer
+  // account par extra warning. Khud ko aur ADMIN ko delete kabhi
+  // nahi (button hi nahi dikhta, server bhi mana karta hai).
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
+  const handleDeleteUser = (user: AdminUser) => {
+    const adminId = session?.user.id;
+    if (!hasAdminAccess || !adminId || deletingUserId) return;
+    if (!canDeleteUser(adminId, user)) {
+      Alert.alert('Not allowed', 'This user cannot be deleted from here.');
+      return;
+    }
+    const reviewerWarning = isReviewerAccount(user)
+      ? '\n\n⚠️ WARNING: This is the Play reviewer account (Test One). Deleting it will break Play review sign-in. Delete only if you are fully sure.'
+      : '';
+    Alert.alert(
+      'Delete this user?',
+      `${user.name} (${user.email}, Reg. No. ${user.reg_no || '—'}, ${user.type}) and all their data will be permanently deleted from the database. This cannot be undone.${reviewerWarning}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Are you fully sure?',
+              `Permanently delete ${user.name}? Their account, posts, bookings and all saved data will be removed forever.${reviewerWarning}`,
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete permanently',
+                  style: 'destructive',
+                  onPress: async () => {
+                    setDeletingUserId(user.id);
+                    try {
+                      const result = await deleteUserAsAdmin(adminId, user);
+                      if (!result.ok) {
+                        Alert.alert('Could not delete', result.error);
+                      } else {
+                        removeUserFromList(user.id);
+                        Alert.alert('Done', `${user.name} has been deleted from the database.`);
+                      }
+                    } finally {
+                      setDeletingUserId(null);
+                    }
+                  },
+                },
+              ],
+            );
           },
         },
       ],
@@ -467,6 +558,10 @@ export default function AdminHome() {
             onToggleBlockPress={(u) => toggleBlock(u.id, u.name)}
             onRemoveAuthenticatorPress={handleRemoveAuthenticator}
             removingAuthenticator={removingAuthenticatorId === user.id}
+            onDeleteUserPress={handleDeleteUser}
+            deletingUser={deletingUserId === user.id}
+            onSendPasswordResetPress={handleSendPasswordReset}
+            sendingPasswordReset={sendingResetId === user.id}
             hasAuthenticator={authenticatorIds?.has(user.id) ?? false}
           />
         ))
@@ -687,7 +782,7 @@ const styles = StyleSheet.create({
   bellBadge: { position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' },
   bellBadgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
   sheetOverlay: { flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, maxHeight: '88%' },
+  sheet: { backgroundColor: '#F7F0FE', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, maxHeight: '88%' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   sheetTitle: { fontSize: 18, fontWeight: '800', color: '#171233' },
   sheetClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -697,7 +792,7 @@ const styles = StyleSheet.create({
   sectionText: { color: '#5B4BC4', fontWeight: '700', fontSize: 16 },
   sectionTextActive: { color: '#FFFFFF' },
   searchContainer: { marginBottom: 16 },
-  searchInput: { backgroundColor: '#FFFFFF', color: '#171233', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5' },
+  searchInput: { backgroundColor: '#F7F0FE', color: '#171233', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5' },
   clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#FBDCE6', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
   clearBtnText: { color: '#9D174D', fontSize: 12, fontWeight: 'bold' },
   infoText: { color: '#6E6A85', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
@@ -710,7 +805,7 @@ const styles = StyleSheet.create({
   safetyTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },
   safetyTabText: { fontSize: 15, fontWeight: '700', color: '#4B4560', textAlign: 'center' },
   safetyTabTextActive: { color: '#2E6BD8' },
-  escalationCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FFFFFF', borderRadius: 26, padding: 16, marginBottom: 14, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  escalationCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#F7F0FE', borderRadius: 26, padding: 16, marginBottom: 14, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   escalationAvatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   escalationTitle: { fontSize: 16, fontWeight: '800', color: '#171233' },
   escalationSub: { fontSize: 13, color: '#6E6A85', marginTop: 3, lineHeight: 18 },

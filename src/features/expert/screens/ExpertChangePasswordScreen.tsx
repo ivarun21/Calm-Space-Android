@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(247, 240, 254, 0.9)',
     borderBottomWidth: 1,
     borderBottomColor: '#E7E0F5',
   },
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   },
 
   inputCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 20,
     marginBottom: 20,
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   passwordInput: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderWidth: 1,
     borderColor: '#E7E0F5',
     borderRadius: 24,

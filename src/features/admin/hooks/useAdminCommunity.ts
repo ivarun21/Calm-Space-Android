@@ -16,7 +16,7 @@ import {
   removePostFromList,
 } from '@/lib/communityOptimistic';
 import { Alert } from '@/lib/appAlert';
-import { mergePages, pageRange, PAGE_SIZE } from '@/lib/pagination';
+import { FEED_MAX_POSTS, mergePages, pageRange, PAGE_SIZE, trimFeed } from '@/lib/pagination';
 import {
   isValidAdminCommunityPost,
   isValidAdminCommunityComment,
@@ -106,9 +106,11 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
 
       if (!activeFor(viewer) || currentTab.current !== 'BuddyConnect' ||
           !await verifyViewer(viewer)) return;
-      setPosts((prev) => page === 0 ? nextPosts : mergePages([prev, nextPosts]));
+      setPosts((prev) => trimFeed(page === 0 ? nextPosts : mergePages([prev, nextPosts])));
       setPostsPage(page);
-      setHasMorePosts(nextPosts.length >= PAGE_SIZE);
+      // 200-post memory limit ke baad aur purane posts nahi laate.
+      setHasMorePosts(nextPosts.length >= PAGE_SIZE &&
+        (page + 1) * PAGE_SIZE < FEED_MAX_POSTS);
       setPostsOwner(viewer);
     } catch {
       // A failed refresh keeps the list already on screen; only a
@@ -136,7 +138,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
         .from('community_comments')
         .select('*')
         .eq('post_id', postId)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: true })
+        .limit(200);
 
       let nextComments: PostComment[];
       if (error) {
@@ -144,7 +147,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
           .from('post_comment')
           .select('*, profiles(name, username, profile_picture_index, type)')
           .eq('post_id', postId)
-          .order('created_at', { ascending: true });
+          .order('created_at', { ascending: true })
+          .limit(200);
         if (legacyError) throw new Error('Community comments unavailable');
         nextComments = (legacy || []).map(comment => ({
           ...comment,

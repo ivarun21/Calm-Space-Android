@@ -350,7 +350,7 @@ export default function Emergency() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FDF7FF',
+    backgroundColor: 'transparent',
   },
   scroll: {
     flex: 1,
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     elevation: 4,
     shadowColor: '#8B7AC8',
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   shareLocationButton: {
     marginBottom: 20,
     padding: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 25,
     alignItems: 'center',
     width: '90%',
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
   hotlineButton: {
     marginBottom: 20,
     padding: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 25,
     alignItems: 'center',
     width: '90%',
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
   helplineButton: {
     marginBottom: 15,
     padding: 15,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     width: '90%',
     maxWidth: 560,

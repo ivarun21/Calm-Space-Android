@@ -17,7 +17,7 @@ import { scheduleAutoFocus, useAutoFocusInput } from '@/lib/useAutoFocusInput';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
-  minHeight: 56, color: '#171233', backgroundColor: '#FFFFFF', marginBottom: 10,
+  minHeight: 56, color: '#171233', backgroundColor: '#F7F0FE', marginBottom: 10,
   fontSize: 18, letterSpacing: 4, textAlign: 'center' as const,
 };
 const buttonStyle = {
@@ -25,7 +25,7 @@ const buttonStyle = {
   alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 12, paddingHorizontal: 12,
 };
 const ghostButtonStyle = {
-  ...buttonStyle, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7E0F5',
+  ...buttonStyle, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E0F5',
 };
 
 export function MfaSettingsSection() {

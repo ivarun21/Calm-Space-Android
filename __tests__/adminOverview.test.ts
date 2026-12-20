@@ -12,11 +12,14 @@ const row = (over: Record<string, unknown> = {}) => normalizeAdminBooking({
 });
 
 describe('admin overview bookings', () => {
-  it('normalizes names, status and reason', () => {
+  it('normalizes names and status, and never carries the private booking reason', () => {
     const b = row();
     expect(b.studentName).toBe('Asha');
     expect(b.status).toBe('pending');
-    expect(b.reason).toBe('stress');
+    // Privacy: notes/reason must not survive normalization into admin UI.
+    expect(b).not.toHaveProperty('reason');
+    expect(JSON.stringify(b)).not.toContain('stress');
+    expect(JSON.stringify(b)).not.toContain('private');
   });
 
   it('falls back safely on missing fields', () => {

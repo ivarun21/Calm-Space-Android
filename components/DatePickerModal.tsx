@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', padding: 20,
   },
   sheet: {
-    width: '100%', maxWidth: 400, backgroundColor: '#FFFFFF',
+    width: '100%', maxWidth: 400, backgroundColor: '#F7F0FE',
     borderRadius: 28, padding: 20,
     shadowColor: '#8B7AC8', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6,
   },

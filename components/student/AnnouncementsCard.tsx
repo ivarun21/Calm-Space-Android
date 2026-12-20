@@ -9,7 +9,7 @@ export function AnnouncementsCard({ profileType }: { profileType?: string | null
   const shown = expanded ? data : data.slice(0, 3);
 
   return (
-    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: '#FFFFFF', borderRadius: 24, borderWidth: 1, borderColor: '#E7E4FB', borderLeftWidth: 4, borderLeftColor: '#8B7AC8', padding: 16, marginTop: 8, marginBottom: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
+    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: '#F7F0FE', borderRadius: 24, borderWidth: 1, borderColor: '#E7E4FB', borderLeftWidth: 4, borderLeftColor: '#8B7AC8', padding: 16, marginTop: 8, marginBottom: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
       <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }}>📣 Announcements</Text>
       {isLoading ? (
         <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading announcements" />

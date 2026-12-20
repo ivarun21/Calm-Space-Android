@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
     marginBottom: 12,
     padding: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     alignItems: 'center',
     elevation: 3,

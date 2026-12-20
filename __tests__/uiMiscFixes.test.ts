@@ -36,7 +36,7 @@ describe('mandala surrounding UI (artwork untouched)', () => {
     expect(src).toContain('Colors.sunGlowSoft');
     expect(src).toContain('Colors.buttonPrimary');
     expect(src).toContain('useWindowDimensions');
-    expect(src).toContain('windowWidth - 64');
+    expect(src).toContain('windowWidth - 16'); // near-full-width canvas, compact tools
     expect(src).not.toContain('width: 400');
     // No plain system buttons left.
     expect(src).not.toContain('<Button');

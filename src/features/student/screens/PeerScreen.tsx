@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from '@/components/AppIcon';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useAuth } from "@/providers/AuthProvider";
@@ -67,10 +68,7 @@ const PeerScreen = () => {
                     accessibilityLabel="Schedule"
                 >
                     <View style={styles.iconContainer}>
-                        <Image 
-                            source={require('@/assets/images/mood calender.png')} 
-                            style={styles.icon} 
-                        />
+                        <AppIcon name="calendar" size={52} />
                     </View>
                     <Text style={styles.buttonTitle}>Schedule</Text>
                     <Text style={styles.buttonDescription}>
@@ -87,10 +85,7 @@ const PeerScreen = () => {
                     accessibilityLabel="My Clients"
                 >
                     <View style={styles.iconContainer}>
-                        <Image 
-                            source={require('../../../../assets/images/community.png')} 
-                            style={styles.icon} 
-                        />
+                        <AppIcon name="community" size={52} />
                     </View>
                     <Text style={styles.buttonTitle}>My Clients</Text>
                     <Text style={styles.buttonDescription}>
@@ -116,7 +111,7 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 560,
         alignSelf: 'center',
-        backgroundColor: '#FDF7FF',
+        backgroundColor: 'transparent',
         paddingHorizontal: 18,
         paddingTop: 20,
         paddingBottom: GLASS_TAB_BAR_SPACE,
@@ -174,7 +169,7 @@ const styles = StyleSheet.create({
         width: 64,
         height: 64,
         borderRadius: 32,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 8,

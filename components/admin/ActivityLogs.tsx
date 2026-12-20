@@ -450,11 +450,11 @@ export function ActivityLogs() {
 }
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: '#FFFFFF', padding: 16, borderRadius: 26, marginBottom: 20, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  container: { backgroundColor: '#F7F0FE', padding: 16, borderRadius: 26, marginBottom: 20, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   heading: { fontSize: 16, fontWeight: '800', color: '#171233', marginBottom: 4, marginTop: 8 },
   note: { color: '#4B4560', fontSize: 13, marginBottom: 10 },
   search: {
-    backgroundColor: '#fff', color: '#171233', borderRadius: 18, padding: 12,
+    backgroundColor: '#F7F0FE', color: '#171233', borderRadius: 18, padding: 12,
     minHeight: 48, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5', marginBottom: 12,
   },
   empty: { color: '#4B4560', textAlign: 'center', paddingVertical: 12 },
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   square: {
     width: '31.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1,
+    backgroundColor: '#F7F0FE', borderRadius: 20, borderWidth: 1,
     borderColor: '#D9CFF5', padding: 8, marginBottom: 10,
   },
   avatar: {
@@ -484,7 +484,7 @@ const styles = StyleSheet.create({
   deleteLabel: { color: '#171233', fontWeight: '600', fontSize: 13, marginTop: 6, marginBottom: 6 },
   deleteRow: { flexDirection: 'row', justifyContent: 'space-between' },
   dateField: {
-    width: '48%', backgroundColor: '#fff', borderRadius: 18,
+    width: '48%', backgroundColor: '#F7F0FE', borderRadius: 18,
     paddingHorizontal: 12, minHeight: 48, borderWidth: 1,
     borderColor: '#D9CFF5', marginBottom: 10,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
   back: { minHeight: 44, justifyContent: 'center', marginBottom: 4 },
   backText: { color: '#5B4BC4', fontWeight: 'bold', fontSize: 15 },
   card: {
-    backgroundColor: '#fff', borderRadius: 18, borderWidth: 1,
+    backgroundColor: '#F7F0FE', borderRadius: 18, borderWidth: 1,
     borderColor: '#D9CFF5', padding: 12, marginBottom: 10,
   },
   detailRow: {

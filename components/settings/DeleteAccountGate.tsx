@@ -68,7 +68,7 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={clearAndClose}>
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.55)', padding: 16, paddingBottom: 16 + keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, maxHeight: '90%' }}>
+        <View style={{ backgroundColor: '#F7F0FE', borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, maxHeight: '90%' }}>
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#B3261E', marginBottom: 8 }}>Delete account & data?</Text>
           <Text style={{ color: '#4B4560', marginBottom: 14 }}>

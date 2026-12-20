@@ -268,7 +268,7 @@ export default function ToolkitFocus() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <View style={{ flex: 1, backgroundColor: '#F7F0FE' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
@@ -311,7 +311,7 @@ export default function ToolkitFocus() {
       {/* A-Z Word Builder Modal */}
       <Modal visible={showWordBuilder} animationType="slide" transparent={true} onRequestClose={() => { setShowWordBuilder(false); resetStates(); }}>
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', paddingBottom: wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={{ flex: 1, backgroundColor: '#fff', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+          <View style={{ flex: 1, backgroundColor: '#F7F0FE', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <View style={{ backgroundColor: '#EFE9FB', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
               <TouchableOpacity onPress={() => { setShowWordBuilder(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close A-Z Word Builder">
                 <Text style={{ color: '#171233', fontSize: 16, fontWeight: 'bold' }}>✕ Close</Text>
@@ -422,7 +422,7 @@ export default function ToolkitFocus() {
       {/* Name All Scanner Modal */}
       <Modal visible={showScanner} animationType="slide" transparent={true} onRequestClose={() => { setShowScanner(false); resetStates(); }}>
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingTop: 20, paddingBottom: 20 + wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '92%', flexShrink: 1 }}>
+          <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '92%', flexShrink: 1 }}>
             <TouchableOpacity onPress={() => { setShowScanner(false); resetStates(); }} style={{ alignSelf: 'flex-end', marginBottom: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Name All Things">
               <Text style={{ color: '#B3A6E6', fontSize: 18, fontWeight: 'bold' }}>✕</Text>
             </TouchableOpacity>
@@ -561,7 +561,7 @@ export default function ToolkitFocus() {
                 )}
                 {scannerAnswers.map((answer, index) => (
                   <View key={index} style={{
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: '#F7F0FE',
                     borderRadius: 12,
                     padding: 8,
                     marginBottom: 5,
@@ -601,7 +601,7 @@ export default function ToolkitFocus() {
       {/* Flip the Script Modal */}
       <Modal visible={showReframe} animationType="slide" transparent={true} onRequestClose={() => { setShowReframe(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)' }}>
-          <View style={{ flex: 1, backgroundColor: '#fff', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+          <View style={{ flex: 1, backgroundColor: '#F7F0FE', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <View style={{ backgroundColor: '#EFE9FB', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
               <TouchableOpacity onPress={() => { setShowReframe(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Flip the Script">
                 <Text style={{ color: '#171233', fontSize: 16, fontWeight: 'bold' }}>✕ Close</Text>
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
   // Flip the Script Examples Styles
   examplesContainer: {
     marginBottom: 15,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 16,
     padding: 12,
   },
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     maxHeight: 280,
   },
   exampleCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 20,
     marginBottom: 16,

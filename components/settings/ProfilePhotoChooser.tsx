@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
   },
   content: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 28,
     padding: 24,
     alignItems: 'center',

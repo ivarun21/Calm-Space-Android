@@ -27,7 +27,7 @@ import { Alert } from '@/lib/appAlert';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
-  minHeight: 56, color: '#171233', backgroundColor: '#FFFFFF', marginBottom: 10,
+  minHeight: 56, color: '#171233', backgroundColor: '#F7F0FE', marginBottom: 10,
 } as const;
 const labelStyle = { color: '#171233', fontWeight: '600' as const, marginBottom: 6 };
 const buttonStyle = {
@@ -289,7 +289,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
 
   const dark = section === 'edit';
   const inStyle = dark
-    ? { ...inputStyle, backgroundColor: '#FFFFFF', borderColor: '#E7E0F5', color: '#171233', borderRadius: 26, paddingHorizontal: 22 }
+    ? { ...inputStyle, backgroundColor: '#F7F0FE', borderColor: '#E7E0F5', color: '#171233', borderRadius: 26, paddingHorizontal: 22 }
     : inputStyle;
   const labStyle = dark ? { ...labelStyle, color: '#4B4560', fontSize: 13 } : labelStyle;
   return (

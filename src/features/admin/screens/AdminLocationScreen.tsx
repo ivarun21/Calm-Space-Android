@@ -249,7 +249,7 @@ export default function AdminLocation() {
       </View>
 
       {/* Location Count */}
-      <View style={{ backgroundColor: '#FFFFFF', padding: 14, borderRadius: 24, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 }}>
+      <View style={{ backgroundColor: '#F7F0FE', padding: 14, borderRadius: 24, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 }}>
         <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: '800', textAlign: 'center' }}>
           Active Locations: {studentLocations.length}
         </Text>
@@ -264,13 +264,13 @@ export default function AdminLocation() {
         }
       >
         {isLoading ? (
-          <View style={{ backgroundColor: '#FFFFFF', padding: 20, borderRadius: 24, alignItems: 'center' }}>
+          <View style={{ backgroundColor: '#F7F0FE', padding: 20, borderRadius: 24, alignItems: 'center' }}>
             <Text style={{ fontSize: 16, color: '#4B4560' }}>Loading student locations...</Text>
           </View>
         ) : studentLocations.length > 0 ? (
           studentLocations.map((location, index) => (
             <View key={`location-${location.id}-${index}`} style={{
-              backgroundColor: '#FFFFFF',
+              backgroundColor: '#F7F0FE',
               padding: 16,
               borderRadius: 26,
               marginBottom: 12,
@@ -378,7 +378,7 @@ export default function AdminLocation() {
             </View>
           ))
         ) : (
-          <View style={{ backgroundColor: '#FFFFFF', padding: 20, borderRadius: 24, alignItems: 'center' }}>
+          <View style={{ backgroundColor: '#F7F0FE', padding: 20, borderRadius: 24, alignItems: 'center' }}>
             <Text style={{ fontSize: 18, color: '#171233', fontWeight: '800', marginBottom: 8 }}>
               📍 No Active Locations
             </Text>

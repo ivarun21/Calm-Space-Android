@@ -39,8 +39,9 @@ const MandalaPath = memo(function MandalaPath({ id, d, fill, strokeWidth, onPres
 const SampleMandala = () => {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
-  // Canvas fits the phone instead of a fixed 400px box overflowing it.
-  const canvasSize = Math.max(240, Math.min(400, windowWidth - 64));
+  // Drawing area first: the canvas takes almost the full width and
+  // every spare pixel of height (flex below); tools stay compact.
+  const canvasWidth = Math.max(260, windowWidth - 16);
   const [selectedTemplate, setSelectedTemplate] = useState<MandalaTemplate | null>(null);
   const [pathColors, setPathColors] = useState<Record<number, string>>({});
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -122,18 +123,15 @@ const SampleMandala = () => {
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={styles.content}>
         {/* Mandala top app bar (design): X close, pencil custom colour, check save */}
         <View style={styles.topBar}>
           <TouchableOpacity onPress={() => confirmDiscard(() => router.back())} style={styles.topCircle}
             accessibilityRole="button" accessibilityLabel="Close mandala colouring">
             <Ionicons name="close" size={20} color="#171233" />
           </TouchableOpacity>
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <Text style={styles.subtitle} numberOfLines={2}>Pick a design, choose a colour, tap a part to fill it.</Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
             <TouchableOpacity onPress={() => setShowColorPicker(true)} style={styles.topCircle}
               accessibilityRole="button" accessibilityLabel="Custom colour">
               <Ionicons name="pencil-outline" size={19} color="#171233" />
@@ -146,12 +144,10 @@ const SampleMandala = () => {
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={styles.subtitle}>Pick a design, choose a colour, tap a part to fill it.</Text>
-
-        {/* Template selection */}
+        {/* Template selection (compact strip, canvas keeps the space) */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Choose a template</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.templateRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.templateRow}>
             {mandalaTemplates.map((template) => (
               <TouchableOpacity
                 key={template.id}
@@ -192,7 +188,7 @@ const SampleMandala = () => {
               <Text style={styles.selectedColourText}>{selectedColor}</Text>
             </View>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.colourRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.colourRow}>
             {predefinedColors.map((color) => (
               <TouchableOpacity
                 key={color}
@@ -222,12 +218,7 @@ const SampleMandala = () => {
         <View style={styles.canvasCard}>
           {selectedTemplate ? (
             <>
-              <View
-                style={[
-                  styles.canvasBox,
-                  { width: canvasSize, height: canvasSize },
-                ]}
-              >
+              <View style={[styles.canvasBox, { width: canvasWidth }]}>
                 <ReactNativeZoomableView
                   maxZoom={5}
                   minZoom={1}
@@ -243,10 +234,11 @@ const SampleMandala = () => {
                     ref={svgRef}
                     collapsable={false} // <-- very important for captureRef to work
                     style={{
-                      width: canvasSize,
-                      height: canvasSize,
+                      flex: 1,
+                      width: "100%",
                       alignItems: "center",
                       justifyContent: "center",
+                      backgroundColor: "#FFFFFF",
                     }}
                   >
                     <Svg
@@ -274,7 +266,7 @@ const SampleMandala = () => {
               </Text>
             </>
           ) : (
-            <View style={[styles.emptyCanvas, { width: canvasSize, minHeight: Math.min(canvasSize, 280) }]}>
+            <View style={[styles.emptyCanvas, { width: canvasWidth }]}>
               <Ionicons name="flower-outline" size={44} color={'#B3A6E6'} />
               <Text style={styles.emptyTitle}>Your mandala will appear here</Text>
               <Text style={styles.emptyText}>Select a template above to start colouring.</Text>
@@ -312,7 +304,7 @@ const SampleMandala = () => {
             <Text style={styles.clearButtonText} numberOfLines={1}>Clear</Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </View>
 
       {/* Custom color modal */}
       <ColorPickerModal
@@ -330,156 +322,118 @@ export default SampleMandala;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FDF7FF',
+    backgroundColor: 'transparent',
   },
-  scroll: {
+  // Full-height column: compact tools top/bottom, canvas flexes into
+  // all remaining space so drawing gets most of the screen.
+  content: {
     flex: 1,
-  },
-  scrollContent: {
-    paddingTop: Math.max(40, (StatusBar.currentHeight ?? 0) + 16),
-    paddingHorizontal: 16,
-    paddingBottom: 28,
-    gap: 14,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "rgba(255,255,255,0.94)",
-    borderRadius: 26,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#EFE9FB',
-    shadowColor: '#8B7AC8',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  headerText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: '#171233',
+    paddingTop: Math.max(36, (StatusBar.currentHeight ?? 0) + 10),
+    paddingHorizontal: 8,
+    paddingBottom: 14,
+    gap: 8,
   },
   subtitle: {
-    fontSize: 12.5,
-    lineHeight: 17,
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 15,
     color: '#4B4560',
-    marginTop: 2,
-  },
-  sunDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#F2B25C',
-    flexShrink: 0,
+    textAlign: 'center',
   },
   card: {
-    backgroundColor: "#F0E4FA",
-    borderRadius: 24,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.cardLavender,
+    borderRadius: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: '#EFE9FB',
-    shadowColor: '#8B7AC8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 3,
+    borderColor: '#E2D5F0',
   },
   sectionTitle: {
-    fontSize: 15,
+    width: 58,
+    fontSize: 12.5,
+    lineHeight: 16,
     fontWeight: "700",
     color: '#171233',
-    marginBottom: 10,
+  },
+  stripScroll: {
+    flex: 1,
   },
   templateRow: {
-    gap: 10,
+    gap: 8,
     paddingRight: 4,
+    alignItems: 'center',
   },
   templateItem: {
     alignItems: "center",
-    padding: 10,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    padding: 5,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
     borderWidth: 2,
-    borderColor: '#EFE9FB',
-    width: 92,
-    minHeight: 112,
+    borderColor: '#E2D5F0',
+    width: 62,
   },
   selectedTemplate: {
     borderColor: '#5B4BC4',
     backgroundColor: Colors.sunGlowSoft,
   },
   templatePreview: {
-    width: 64,
-    height: 64,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
-    marginBottom: 8,
+    marginBottom: 3,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: '#EFE9FB',
+    borderColor: '#E2D5F0',
   },
   previewCanvas: {
     width: "100%",
     height: "100%",
   },
   templateName: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 9.5,
+    lineHeight: 11,
     color: '#4B4560',
     textAlign: "center",
     fontWeight: "600",
-    maxWidth: 76,
+    maxWidth: 54,
   },
   trayHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
+    width: 58,
+    gap: 4,
   },
   selectedColourWrap: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: '#FDF7FF',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#EFE9FB',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    marginBottom: 10,
+    gap: 4,
   },
   selectedColourDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 12,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     borderWidth: 1,
-    borderColor: '#EFE9FB',
+    borderColor: '#E2D5F0',
   },
   selectedColourText: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: "700",
     color: '#4B4560',
   },
   colourRow: {
     alignItems: "center",
-    gap: 10,
-    paddingVertical: 4,
+    gap: 8,
+    paddingVertical: 2,
     paddingRight: 4,
   },
   colorCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 1,
-    borderColor: '#EFE9FB',
+    borderColor: '#E2D5F0',
     alignItems: "center",
     justifyContent: "center",
   },
@@ -493,13 +447,16 @@ const styles = StyleSheet.create({
     borderColor: '#5B4BC4',
     borderStyle: "dashed",
   },
+  // Pastel lavender frame (student-panel card colour); the paper
+  // inside stays white so the artwork itself is unchanged.
   canvasCard: {
-    backgroundColor: "#111111",
+    flex: 1,
+    backgroundColor: Colors.cardLavender,
     borderRadius: 24,
-    padding: 16,
+    padding: 6,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: '#EFE9FB',
+    borderColor: '#E2D5F0',
     shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
@@ -507,36 +464,39 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   canvasBox: {
+    flex: 1,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#111111",
-    borderRadius: 24,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#EFE9FB',
+    borderColor: '#E2D5F0',
   },
   zoomable: {
+    flex: 1,
     width: "100%",
-    height: "100%",
     alignItems: "center",
     justifyContent: "center",
   },
   canvasHint: {
-    marginTop: 10,
-    fontSize: 12,
-    color: "#EFE9FB",
+    marginTop: 6,
+    marginBottom: 2,
+    fontSize: 11.5,
+    color: "#4B4560",
     textAlign: "center",
   },
   emptyCanvas: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     padding: 24,
-    borderRadius: 24,
+    borderRadius: 20,
     borderWidth: 1.5,
     borderStyle: "dashed",
     borderColor: '#D9CFF5',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
   },
   emptyTitle: {
     fontSize: 16,
@@ -552,18 +512,18 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
-    gap: 12,
+    gap: 10,
   },
   saveButton: {
     flex: 1.4,
     minWidth: 0,
-    minHeight: 52,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     backgroundColor: Colors.buttonPrimary,
-    borderRadius: 24,
+    borderRadius: 20,
     paddingHorizontal: 14,
     shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
@@ -580,15 +540,15 @@ const styles = StyleSheet.create({
   clearButton: {
     flex: 1,
     minWidth: 0,
-    minHeight: 52,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
+    backgroundColor: Colors.cardPink,
+    borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: '#EFE9FB',
+    borderColor: '#E2D5F0',
     paddingHorizontal: 14,
   },
   clearButtonText: {
@@ -601,6 +561,6 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
 
-  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 6 },
-  topCircle: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#EFE9FB", alignItems: "center", justifyContent: "center" },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingVertical: 2 },
+  topCircle: { width: 42, height: 42, borderRadius: 21, backgroundColor: Colors.cardLavender, borderWidth: 1, borderColor: '#E2D5F0', alignItems: "center", justifyContent: "center" },
 });

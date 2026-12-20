@@ -127,7 +127,7 @@ export const MoodCalendar = ({
   const trendPoints = weekDays.map((d, i) => d.score === null ? null : `${20 + i * 43},${78 - d.score * 13}`).filter(Boolean).join(' ');
 
   return (
-    <View style={{ backgroundColor: '#FFFFFF', borderRadius: 28, paddingVertical: 20, paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
+    <View style={{ backgroundColor: '#F7F0FE', borderRadius: 28, paddingVertical: 20, paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
         <Text style={{ color: '#171233', fontSize: 17, fontWeight: '800', flex: 1 }} numberOfLines={1}>Mood History Calendar</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
@@ -179,7 +179,7 @@ export const MoodCalendar = ({
       </View>
 
       <View accessible accessibilityLabel={`${recommendation.title}. ${recommendation.thought} ${recommendation.suggestion}`}
-        style={{ width: '100%', backgroundColor: '#FFFFFF', borderRadius: 24, padding: 18, marginTop: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+        style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
         <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#6E6A85', fontWeight: '700' }}>DAILY REFLECTION</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 }}>
           <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', flex: 1 }} numberOfLines={1}>{monthNames[currentMonth]} {clampedSelectedDay}</Text>
@@ -193,7 +193,7 @@ export const MoodCalendar = ({
         <Text style={{ fontSize: 13, color: '#5B4BC4', lineHeight: 19, marginTop: 10 }}>{recommendation.title} — {recommendation.suggestion}</Text>
       </View>
 
-      <View style={{ width: '100%', backgroundColor: '#FFFFFF', borderRadius: 24, padding: 18, marginTop: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+      <View style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' }}>Weekly Trend</Text>
           <Text style={{ fontSize: 12, color: '#6E6A85' }}>{weekDays[6].score ? 'Today' : 'Last 7 days'}</Text>
@@ -213,7 +213,7 @@ export const MoodCalendar = ({
       <Modal visible={!!changeTarget} transparent animationType="fade" onRequestClose={() => setChangeTarget(null)}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', padding: 20 }}>
           <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Close change mood" />
-          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 25, padding: 18, width: '100%', maxWidth: 360, maxHeight: '88%', borderWidth: 1, borderColor: '#E7E4FB' }}>
+          <View style={{ backgroundColor: '#F7F0FE', borderRadius: 25, padding: 18, width: '100%', maxWidth: 360, maxHeight: '88%', borderWidth: 1, borderColor: '#E7E4FB' }}>
             <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#171233', textAlign: 'center', marginBottom: 4 }}>Change mood</Text>
             <Text style={{ fontSize: 13, color: '#4B4560', textAlign: 'center', marginBottom: 14 }}>Pick the corrected mood.</Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>

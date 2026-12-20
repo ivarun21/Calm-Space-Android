@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', padding: 24,
   },
   card: {
-    width: '100%', maxWidth: 340, maxHeight: '88%', backgroundColor: Colors.white,
+    width: '100%', maxWidth: 340, maxHeight: '88%', backgroundColor: Colors.surface,
     borderRadius: 24, padding: 24, alignItems: 'center',
   },
   bioScroll: { flexShrink: 1, alignSelf: 'stretch' },

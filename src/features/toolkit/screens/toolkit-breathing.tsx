@@ -118,7 +118,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
 
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 24, borderWidth: 4, borderColor: '#5B4BC4', backgroundColor: '#FDF7FF', justifyContent: 'center', alignItems: 'center' }}>
+      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 24, borderWidth: 4, borderColor: '#5B4BC4', backgroundColor: '#F7F0FE', justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
       </Animated.View>
       <Text style={{ color: '#171233', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
@@ -215,12 +215,12 @@ function BreathPacerWithAudio() {
         <TouchableOpacity activeOpacity={0.85} onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#5B4BC4', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
           <Text style={{ color: '#FFFFFF', fontSize: 18 }}>+</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#FDF7FF', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
+        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#F7F0FE', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
           <Text style={{ color: '#171233', fontSize: 18 }}>▼</Text>
         </TouchableOpacity>
       </View>
       {showList && (
-        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 10, borderWidth: 1, borderColor: '#5B4BC4' }}>
+        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#F7F0FE', borderRadius: 16, padding: 10, borderWidth: 1, borderColor: '#5B4BC4' }}>
           {audioFiles.length === 0 ? (
             <Text style={{ color: '#5B4BC4', textAlign: 'center' }}>No sounds added</Text>
           ) : (
@@ -707,7 +707,7 @@ const styles = StyleSheet.create({
   backButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     paddingHorizontal: 15,
     paddingVertical: 8,
     borderRadius: 24,
@@ -755,7 +755,7 @@ const styles = StyleSheet.create({
     paddingVertical: 30,
   },
   breathingCircle: {
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: 'rgba(247, 240, 254, 0.8)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
@@ -779,7 +779,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   exerciseCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
     borderRadius: 20,
     padding: 20,
     marginBottom: 15,
@@ -822,7 +822,7 @@ const styles = StyleSheet.create({
     color: 'white',
   },
   tipsCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
     borderRadius: 20,
     padding: 20,
     marginTop: 10,
@@ -871,7 +871,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 4,
     height: 120,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: 'rgba(247, 240, 254, 0.8)',
     borderRadius: 2,
   },
   phaseLabel: {
@@ -927,7 +927,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
   },
   breathingComponentCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
     borderRadius: 20,
     padding: 20,
     marginBottom: 16,
@@ -1104,7 +1104,7 @@ const styles = StyleSheet.create({
   timerLab: { fontSize: 11, letterSpacing: 1.2, color: '#6E6A85', fontWeight: '700', marginTop: 2 },
   timerColon: { fontSize: 30, fontWeight: '800', color: '#171233' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 24 },
-  exChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7E4FB' },
+  exChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB' },
   exChipActive: { backgroundColor: '#171233', borderColor: '#171233' },
   exChipText: { fontSize: 13, fontWeight: '700', color: '#4B4560' },
   exChipTextActive: { color: '#FFFFFF' },

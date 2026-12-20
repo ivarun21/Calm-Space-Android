@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -252,10 +253,10 @@ export default function StudentHome() {
             </View>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 18 }}>
-              <HomeButton icon={require('@/assets/images/self help tool kit.png')} label="Toolkit" onPress={() => setShowToolkitPage(true)} />
-              <HomeButton icon={require('@/assets/images/calmcampanion.png')} label="CALM Support" onPress={() => router.push('/student/student-calm')} />
-              <HomeButton icon={require('@/assets/images/supportself.png')} label="Support" onPress={() => router.push('/student/support')} />
-              <HomeButton icon={require('@/assets/images/message.png')} label="Messages" badge={unreadMessages} onPress={() => router.push(messagesRoute as never)} />
+              <HomeButton icon="toolkit" label="Toolkit" onPress={() => setShowToolkitPage(true)} />
+              <HomeButton icon="calm" label="CALM Support" onPress={() => router.push('/student/student-calm')} />
+              <HomeButton icon="support" label="Support" onPress={() => router.push('/student/support')} />
+              <HomeButton icon="messages" label="Messages" badge={unreadMessages} onPress={() => router.push(messagesRoute as never)} />
             </View>
             {profile?.type === 'PEER' && (
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Peer" onPress={() => setActiveTab('peer')}
@@ -373,12 +374,12 @@ const CreateIcon: React.FC = () => (
   </Svg>
 );
 
-const HomeButton: React.FC<{ icon: any; label: string; onPress: () => void; badge?: number }> = ({ icon, label, onPress, badge }) => (
+const HomeButton: React.FC<{ icon: AppIconName; label: string; onPress: () => void; badge?: number }> = ({ icon, label, onPress, badge }) => (
   <TouchableOpacity accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} unread messages` : label}
     style={{ width: '48%', minHeight: 112, paddingVertical: 14, borderRadius: 28, justifyContent: 'center', alignItems: 'center', marginBottom: 14, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: Colors.accentLight }}
     onPress={onPress}>
     <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-      <Image source={icon} style={{ width: 46, height: 46 }} />
+      <AppIcon name={icon} size={46} />
       <UnreadBadge count={badge ?? 0} />
     </View>
     <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>

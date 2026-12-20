@@ -306,7 +306,7 @@ export default function ExpertHome() {
                 onPress={() => setAnnouncementsOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel={announcements.length ? `Announcements, ${announcements.length}` : 'Announcements'}
-                style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#EFE9FB' }}
+                style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(247, 240, 254, 0.94)', borderWidth: 1, borderColor: '#EFE9FB' }}
               >
                 <Ionicons name="notifications-outline" size={24} color={'#5B4BC4'} />
                 {announcements.length > 0 && (
@@ -437,7 +437,7 @@ export default function ExpertHome() {
         >
           <Pressable
             onPress={() => {}}
-            style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, maxHeight: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' }}
+            style={{ backgroundColor: '#F7F0FE', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, maxHeight: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233' }}>Announcements</Text>
@@ -490,7 +490,7 @@ const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5
     accessibilityRole="button"
     accessibilityLabel={badge ? `${label}, ${badge} unread messages` : label}
   >
-    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
+    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
       <Ionicons name={icon} size={34} color={ink} />
       <UnreadBadge count={badge ?? 0} />
     </View>
@@ -505,7 +505,7 @@ const TabBar = ({ activeTab, setActiveTab, blurTarget }: any) => {
       blurTarget={blurTarget}
       items={[
         { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
-        { key: 'mood', label: 'Mood', icon: 'happy', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
+        { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
         { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'community', onPress: () => setActiveTab('community') },
         { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/expert/expert-setting') },
       ]}

@@ -18,6 +18,7 @@ import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { ContentReports } from '@/components/admin/ContentReports';
 import { AppVersionSettingsSection } from '@/components/admin/AppVersionSettingsSection';
+import { DataCleanupSection } from '@/components/admin/DataCleanupSection';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
@@ -308,7 +309,7 @@ export default function AdminSetting() {
         style={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#F7F0FE" />
         }
       >
         {/* Quick Actions Section */}
@@ -451,6 +452,12 @@ export default function AdminSetting() {
 
         <View style={styles.section}>
           <AppVersionSettingsSection />
+        </View>
+
+        {/* Data Cleanup: purana operational data counts ke saath,
+            har delete par confirm. Private content kabhi nahi. */}
+        <View style={styles.section}>
+          <DataCleanupSection />
         </View>
 
         {/* Account Section */}
@@ -625,7 +632,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -654,7 +661,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   messageCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 16,
     shadowColor: '#8B7AC8',
@@ -739,7 +746,7 @@ const styles = StyleSheet.create({
   },
   logoutButton: {
     minHeight: 44,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     overflow: 'hidden',
     shadowColor: '#8B7AC8',

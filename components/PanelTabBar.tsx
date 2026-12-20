@@ -42,25 +42,22 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
     const regOnly = registration ? `?registration=${registration}` : '';
     items = [
       { key: 'home', label: 'Home', icon: 'home', active: active === 'home', onPress: goHome(`/student/student-home?tab=home${reg}`) },
-      { key: 'mood', label: 'Mood', icon: 'happy', active: active === 'mood', onPress: goHome(`/student/student-home?tab=mood${reg}`) },
-      ...(isPeer
-        ? [{ key: 'peer', label: 'Peer', icon: 'people' as const, active: active === 'peer', onPress: goHome(`/student/student-home?tab=peer${reg}`) }]
-        : []),
-      { key: 'sos', label: 'SOS', icon: 'alert-circle', active: active === 'sos', onPress: active === 'sos' ? () => {} : go('/student/emergency') },
-      { key: 'setting', label: 'Settings', icon: 'settings', active: active === 'setting' || active === 'settings', onPress: active === 'setting' || active === 'settings' ? () => {} : go(`/student/student-setting${regOnly}`) },
+      { key: 'mood', label: 'Stats', icon: 'bar-chart', active: active === 'mood', onPress: goHome(`/student/student-home?tab=mood${reg}`) },
+      { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: go('/student/buddy-connect') },
+      { key: 'setting', label: 'Settings', icon: 'settings-outline', active: active === 'setting' || active === 'settings', onPress: active === 'setting' || active === 'settings' ? () => {} : go(`/student/student-setting${regOnly}`) },
     ];
   } else if (panel === 'expert') {
     items = [
       { key: 'home', label: 'Home', icon: 'home', active: active === 'home', onPress: goHome('/expert/expert-home?tab=home') },
-      { key: 'mood', label: 'Mood', icon: 'happy', active: active === 'mood', onPress: goHome('/expert/expert-home?tab=mood') },
+      { key: 'mood', label: 'Stats', icon: 'bar-chart', active: active === 'mood', onPress: goHome('/expert/expert-home?tab=mood') },
       { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: goHome('/expert/expert-home?tab=community') },
-      { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/expert/expert-setting') },
+      { key: 'settings', label: 'Settings', icon: 'settings-outline', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/expert/expert-setting') },
     ];
   } else {
     items = [
-      { key: 'home', label: 'Home', icon: 'home', active: active === 'home', onPress: goHome('/admin/admin-home?tab=home') },
-      { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: goHome('/admin/admin-home?tab=community') },
-      { key: 'logs', label: 'Logs', icon: 'list', active: active === 'logs', onPress: goHome('/admin/admin-home?tab=logs') },
+      { key: 'home', label: 'Overview', icon: 'grid-outline', active: active === 'home', onPress: goHome('/admin/admin-home?tab=home') },
+      { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: active === 'community', onPress: goHome('/admin/admin-home?tab=BuddyConnect') },
+      { key: 'logs', label: 'Safety', icon: 'list-outline', active: active === 'logs' || active === 'sos', onPress: goHome('/admin/admin-home?tab=logs') },
       { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: go('/admin/message') },
       { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },
     ];

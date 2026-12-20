@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
   backButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     paddingHorizontal: 15,
     paddingVertical: 8,
     borderRadius: 24,
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   timerCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
     borderRadius: 24,
     padding: 25,
     marginBottom: 20,
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   inputCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
     borderRadius: 24,
     padding: 25,
     marginBottom: 20,
@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 16,
     color: '#171233',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     minHeight: 50,
     textAlignVertical: 'top',
   },
@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
     color: '#5B4BC4',
   },
   historyCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
     borderRadius: 24,
     padding: 25,
     marginBottom: 20,
@@ -651,7 +651,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   historyEntry: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 16,
     padding: 15,
     marginBottom: 15,
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   tipsCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
     borderRadius: 24,
     padding: 25,
     elevation: 4,

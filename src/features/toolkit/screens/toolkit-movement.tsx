@@ -156,7 +156,7 @@ export default function ToolkitMovement() {
       {/* Shake It Out Modal */}
       <Modal visible={showShakeOut} animationType="slide" transparent={true} onRequestClose={() => { setShowShakeOut(false); setIsShaking(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
+          <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>Shake It Out!</Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
@@ -204,21 +204,21 @@ export default function ToolkitMovement() {
       {/* Dance and Movement Art Modal */}
       <Modal visible={showDanceArt} animationType="slide" transparent={true} onRequestClose={() => setShowDanceArt(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
+          <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>Dance and Movement Art</Text>
 
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
-              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 16 }}>
+              <View style={{ marginBottom: 20, backgroundColor: '#F7F0FE', padding: 16, borderRadius: 16 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 1</Text>
                 <Text style={{ color: '#171233' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in "Shake It Out" for structure.</Text>
               </View>
 
-              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 16 }}>
+              <View style={{ marginBottom: 20, backgroundColor: '#F7F0FE', padding: 16, borderRadius: 16 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 2</Text>
                 <Text style={{ color: '#171233' }}>Creative movement prompt: Put on your favorite song and move freely for 2–3 minutes. Focus on how your body feels as you explore different shapes and levels.</Text>
               </View>
 
-              <View style={{ marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 16 }}>
+              <View style={{ marginBottom: 20, backgroundColor: '#F7F0FE', padding: 16, borderRadius: 16 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#B3A6E6' }}>Movement Exercise 3</Text>
                 <Text style={{ color: '#171233' }}>Cool down: Slow your movements, take three deep breaths, and notice any changes in your energy or mood.</Text>
               </View>

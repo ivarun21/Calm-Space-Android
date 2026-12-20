@@ -236,7 +236,7 @@ export default function AdminChangePassword() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F1FC',
+    backgroundColor: 'transparent',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   inputCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 20,
     marginBottom: 20,
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   passwordInput: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     paddingVertical: 16,
     paddingHorizontal: 16,

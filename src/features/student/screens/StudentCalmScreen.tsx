@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { View, Text, ScrollView, TouchableOpacity, Image, StyleSheet, StatusBar } from 'react-native';
+import { AppIcon } from '@/components/AppIcon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useGetProfileList } from '@/api/Profile';
@@ -129,7 +130,7 @@ export default function StudentCalm() {
 
 const SupportButton = ({ label, onPress }: { label: string, onPress: () => void }) => (
   <TouchableOpacity style={styles.supportBtn} onPress={onPress}>
-    <Image source={require('@/assets/images/connect.png')} style={styles.supportIcon} />
+    <AppIcon name="connect" size={44} />
     <Text style={styles.supportLabel} numberOfLines={3}>{label}</Text>
   </TouchableOpacity>
 );
@@ -137,11 +138,11 @@ const SupportButton = ({ label, onPress }: { label: string, onPress: () => void 
 const styles = StyleSheet.create({
   container: { flex: 1,  },
   header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingBottom: 15, paddingHorizontal: 20 },
-  backButton: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 8, elevation: 3, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  backButton: { backgroundColor: '#F7F0FE', borderRadius: 24, padding: 8, elevation: 3, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   backButtonText: { color: '#5B4BC4', fontWeight: 'bold' },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, marginRight: 44, fontWeight: '800', color: '#171233' },
   scrollContent: { paddingBottom: 40 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 26, padding: 24, marginHorizontal: 20, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  card: { backgroundColor: '#F7F0FE', borderRadius: 26, padding: 24, marginHorizontal: 20, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   cardTitle: { fontSize: 22, fontWeight: '800', color: '#171233', textAlign: 'center' },
   cardSubtitle: { fontSize: 16, color: '#4B4560', textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },

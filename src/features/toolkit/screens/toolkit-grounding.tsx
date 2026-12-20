@@ -207,7 +207,7 @@ export default function ToolkitGrounding() {
 
           {/* Mindful Walking */}
           <TouchableOpacity activeOpacity={0.85}
-            style={{ backgroundColor: '#FFFFFF', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
+            style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShowMindfulWalk(true)}
           >
             <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Mindful Walking</Text>
@@ -220,7 +220,7 @@ export default function ToolkitGrounding() {
       <Modal visible={show54321} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShow54321(false); resetStates(); } }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: grounding54321Scroll.keyboardInset }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
-            <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 25, flexShrink: 1 }}>
+            <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
                 {steps54321[currentStep]?.title}
               </Text>
@@ -302,7 +302,7 @@ export default function ToolkitGrounding() {
       <Modal visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShowDescribeWorld(false); clearWorldDescription(); } }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: describeWorldScroll.keyboardInset }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
-            <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 25, flexShrink: 1 }}>
+            <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
                 🌍 Describe Your World
               </Text>
@@ -403,7 +403,7 @@ export default function ToolkitGrounding() {
       {/* Progressive Muscle Relaxation Modal */}
       <Modal visible={showMuscleRelax} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMuscleRelax(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
+          <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
               💪 Progressive Muscle Relaxation
             </Text>
@@ -477,7 +477,7 @@ export default function ToolkitGrounding() {
       {/* Mindful Walking Modal */}
       <Modal visible={showMindfulWalk} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMindfulWalk(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center' }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
+          <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
               Mindful Walking
             </Text>

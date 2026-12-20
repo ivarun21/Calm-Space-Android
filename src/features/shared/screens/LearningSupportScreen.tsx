@@ -485,7 +485,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 const styles = StyleSheet.create({
   uploadButton: { backgroundColor: '#5B4BC4', marginHorizontal: 20, marginTop: 14, minHeight: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   uploadButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
-  uploadInput: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#EFE9FB', borderRadius: 16, padding: 12, marginBottom: 10, fontSize: 16, color: '#171233', minHeight: 48 },
+  uploadInput: { backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#EFE9FB', borderRadius: 16, padding: 12, marginBottom: 10, fontSize: 16, color: '#171233', minHeight: 48 },
   container: {
     flex: 1,
   },
@@ -541,7 +541,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   categoryButton: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 24,
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   resourceCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 16,
     marginBottom: 16,
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
   resourceIcon: {
     width: 50,
     height: 50,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
@@ -708,7 +708,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 16,
     maxHeight: '90%',
   },
@@ -732,7 +732,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 26,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -783,7 +783,7 @@ const styles = StyleSheet.create({
   },
   previewContainer: {
     marginVertical: 15,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 16,
     overflow: 'hidden',
     minHeight: 200,
@@ -830,7 +830,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderTopWidth: 1,

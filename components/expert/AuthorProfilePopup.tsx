@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', padding: 20,
   },
   card: {
-    backgroundColor: Colors.white, borderRadius: 24, padding: 20,
+    backgroundColor: Colors.surface, borderRadius: 24, padding: 20,
     width: '100%', maxWidth: 440, maxHeight: '88%', alignItems: 'center',
   },
   closeBtn: {
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   loadingText: { color: Colors.textSecondary, fontSize: 14, textAlign: 'center', paddingVertical: 12 },
   blockBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48,
-    paddingHorizontal: 28, borderRadius: 999, backgroundColor: Colors.white,
+    paddingHorizontal: 28, borderRadius: 999, backgroundColor: Colors.surface,
     borderWidth: 1, borderColor: '#C94F6D', marginTop: 16,
   },
   blockText: { color: '#C94F6D', fontSize: 16, fontWeight: 'bold' },

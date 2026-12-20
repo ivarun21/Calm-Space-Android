@@ -7,7 +7,7 @@ const card = {
   width: "92%" as const,
   maxWidth: 560,
   alignSelf: "center" as const,
-  backgroundColor: "#FFFFFF",
+  backgroundColor: '#F7F0FE',
   borderRadius: 24,
   borderLeftWidth: 6,
   shadowColor: "#8B7AC8",

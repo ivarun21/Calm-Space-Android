@@ -152,7 +152,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     margin: 10,
     borderRadius: 26,
     padding: 16,

@@ -517,7 +517,7 @@ export default function BuddyConnect() {
         removeClippedSubviews
         renderItem={({ item }) => (
           <View style={{
-            backgroundColor: '#FFFFFF',
+            backgroundColor: '#F7F0FE',
             margin: 10,
             borderRadius: 24,
             padding: 16,
@@ -728,7 +728,7 @@ export default function BuddyConnect() {
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', paddingBottom: commentsKeyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
-            backgroundColor: '#FFFFFF',
+            backgroundColor: '#F7F0FE',
             borderRadius: 24,
             padding: 20,
             width: '90%',
@@ -780,7 +780,7 @@ export default function BuddyConnect() {
                 style={{
                   alignItems: 'center',
                   padding: 20,
-                  backgroundColor: '#FDF7FF',
+                  backgroundColor: '#F7F0FE',
                   borderRadius: 20,
                   width: '60%',
                 }}
@@ -812,7 +812,7 @@ export default function BuddyConnect() {
             }}>
               <TouchableOpacity
                 style={{
-                  backgroundColor: '#FDF7FF',
+                  backgroundColor: '#F7F0FE',
                   paddingHorizontal: 20,
                   paddingVertical: 12,
                   borderRadius: 16,
@@ -870,7 +870,7 @@ export default function BuddyConnect() {
           <View style={{
             flex: 1,
             marginTop: HEADER_TOP_PADDING,
-            backgroundColor: '#FFFFFF',
+            backgroundColor: '#F7F0FE',
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
           }}>
@@ -1021,7 +1021,7 @@ export default function BuddyConnect() {
               padding: 15,
               borderTopWidth: 1,
               borderTopColor: '#E7E4FB',
-              backgroundColor: '#FFFFFF',
+              backgroundColor: '#F7F0FE',
             }}>
               <TextInput
                 style={{

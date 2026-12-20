@@ -1066,7 +1066,7 @@ export default function PeerClientsPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FDF7FF',
+    backgroundColor: 'transparent',
   },
   header: {
     flexDirection: 'row',
@@ -1084,7 +1084,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1111,7 +1111,7 @@ const styles = StyleSheet.create({
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     marginHorizontal: 20,
     marginTop: 15,
     marginBottom: 10,
@@ -1141,7 +1141,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderWidth: 1,
     borderColor: '#D9CFF5',
     marginRight: 10,
@@ -1192,7 +1192,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   clientCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 15,
     marginBottom: 15,
@@ -1271,7 +1271,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderWidth: 1.5,
     borderColor: '#5B4BC4',
     paddingVertical: 10,
@@ -1325,7 +1325,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderTopLeftRadius: 25,
     borderTopRightRadius: 25,
     maxHeight: '90%',

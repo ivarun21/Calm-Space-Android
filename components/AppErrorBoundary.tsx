@@ -64,7 +64,7 @@ export default class AppErrorBoundary extends React.Component<Props, State> {
 const styles = StyleSheet.create({
   wrap: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 28,

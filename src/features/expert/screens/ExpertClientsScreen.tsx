@@ -844,7 +844,7 @@ export default function ExpertClientPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FDF7FF',
+    backgroundColor: 'transparent',
   },
   header: {
     backgroundColor: 'transparent',
@@ -866,7 +866,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
   },
   headerContent: {
     flex: 1,
@@ -890,7 +890,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
   },
   content: {
     flex: 1,
@@ -903,7 +903,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   searchBar: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 25,
     flexDirection: 'row',
     alignItems: 'center',
@@ -966,7 +966,7 @@ const styles = StyleSheet.create({
   loadingContainer: {
     alignItems: 'center',
     padding: 40,
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     marginVertical: 10,
   },
@@ -978,7 +978,7 @@ const styles = StyleSheet.create({
   emptyContainer: {
     alignItems: 'center',
     padding: 40,
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     marginVertical: 10,
   },
@@ -996,7 +996,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   patientCard: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 20,
     marginBottom: 15,
@@ -1071,7 +1071,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     paddingVertical: 12,
     paddingHorizontal: 15,
     borderRadius: 20,
@@ -1107,7 +1107,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   sessionCard: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 20,
     marginBottom: 15,

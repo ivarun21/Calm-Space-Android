@@ -632,7 +632,7 @@ export default function ExpertChatPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FDF7FF',
+        backgroundColor: 'transparent',
     },
     header: {
         backgroundColor: 'transparent',
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
         minWidth: 44,
         minHeight: 44,
         justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         paddingVertical: 8,
         paddingHorizontal: 20,
         borderRadius: 25,
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
         fontSize: 13,
     },
     studentInfoCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         margin: 20,
         padding: 15,
         borderRadius: 24,
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
         borderBottomRightRadius: 5,
     },
     studentMessage: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
         alignSelf: 'flex-start',
         borderBottomLeftRadius: 5,
     },
@@ -861,7 +861,7 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         fontSize: 16,
         maxHeight: 100,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F7F0FE',
     },
     sendButton: {
         minHeight: 48,

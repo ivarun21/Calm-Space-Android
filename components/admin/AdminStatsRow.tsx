@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     marginBottom: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderWidth: 1,
     borderColor: '#D9CFF5',
     borderRadius: 26,

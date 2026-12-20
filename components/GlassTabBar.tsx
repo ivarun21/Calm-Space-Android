@@ -65,14 +65,14 @@ export function GlassTabBar({
     >
       <View style={styles.shadow}>
         <BlurView
-          intensity={50}
+          intensity={95}
           tint="light"
           blurMethod="dimezisBlurViewSdk31Plus"
           blurTarget={blurTarget}
           style={styles.bar}
         >
           <LinearGradient
-            colors={['rgba(246,244,253,0.88)', 'rgba(241,231,250,0.82)']}
+            colors={['rgba(246,244,253,0.55)', 'rgba(233,223,248,0.45)', 'rgba(246,234,210,0.40)']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradient}
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(217,207,245,0.8)',
+    borderColor: 'rgba(255,255,255,0.65)',
   },
   gradient: {
     flexDirection: 'row',
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   iconWrap: {
     position: 'relative',
   },
-  itemActive: {},
+  itemActive: { backgroundColor: 'rgba(147,197,253,0.45)' },
   label: {
     fontSize: 11,
     fontWeight: '500',

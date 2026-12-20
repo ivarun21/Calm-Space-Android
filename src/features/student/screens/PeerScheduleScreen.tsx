@@ -874,7 +874,7 @@ export default function PeerSchedule() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FDF7FF',
+    backgroundColor: 'transparent',
   },
   header: {
     backgroundColor: 'transparent',
@@ -894,7 +894,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -917,7 +917,7 @@ const styles = StyleSheet.create({
     padding: 15,
   },
   infoCard: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 15,
     marginBottom: 20,
@@ -945,7 +945,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   calendar: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 15,
     marginBottom: 20,
@@ -1031,7 +1031,7 @@ const styles = StyleSheet.create({
     bottom: 5,
   },
   legend: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 15,
     marginBottom: 20,
@@ -1153,7 +1153,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scheduleSection: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderRadius: 20,
     padding: 15,
     marginTop: 20,
@@ -1190,7 +1190,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   customSlotModal: {
-    backgroundColor: '#fff',
+    backgroundColor: '#F7F0FE',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     maxHeight: '85%',

@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   container: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 28,
     padding: 20,
     width: '90%',
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     maxHeight: 220,
     textAlignVertical: 'top',
     marginBottom: 16,
-    backgroundColor: '#FDF7FF',
+    backgroundColor: '#F7F0FE',
   },
   pickMediaBtn: {
     alignItems: 'center',

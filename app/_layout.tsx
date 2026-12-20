@@ -332,7 +332,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             placeholder="6-digit code"
             placeholderTextColor="#8A84A3"
             accessibilityLabel="Authenticator code"
-            style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 16, padding: 14, fontSize: 20, letterSpacing: 6, textAlign: 'center', color: '#171233', backgroundColor: '#FFFFFF', width: '100%', maxWidth: 320, marginBottom: 12 }}
+            style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 16, padding: 14, fontSize: 20, letterSpacing: 6, textAlign: 'center', color: '#171233', backgroundColor: '#F7F0FE', width: '100%', maxWidth: 320, marginBottom: 12 }}
           />
           {mfaError ? (
             <Text style={{ color: '#B3261E', textAlign: 'center', marginBottom: 12 }}>{mfaError}</Text>

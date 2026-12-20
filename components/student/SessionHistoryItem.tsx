@@ -52,7 +52,7 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F0FE',
     borderRadius: 24,
     padding: 16,
     marginBottom: 12,

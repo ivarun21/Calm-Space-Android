@@ -89,7 +89,7 @@ export const MoodCheckInModal = ({
         <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={{
-              backgroundColor: '#FFFFFF',
+              backgroundColor: '#F7F0FE',
               borderRadius: 28,
               padding: 16,
               alignItems: 'center',
@@ -173,7 +173,7 @@ export const MoodCheckInModal = ({
                 maxLength={FIELD_LIMITS.moodNote}
                 multiline
                 accessibilityLabel="Mood note"
-                style={{ borderWidth: 1, borderColor: '#E7E4FB', borderRadius: 20, padding: 12, minHeight: 48, color: '#171233', backgroundColor: '#FDF7FF', marginBottom: 12 }}
+                style={{ borderWidth: 1, borderColor: '#E7E4FB', borderRadius: 20, padding: 12, minHeight: 48, color: '#171233', backgroundColor: '#F7F0FE', marginBottom: 12 }}
               />
               <Text style={{ color: '#4B4560', textAlign: 'center', marginBottom: 8 }}>
                 Tap a mood — it saves and closes by itself.
