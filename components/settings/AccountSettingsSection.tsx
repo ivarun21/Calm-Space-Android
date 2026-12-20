@@ -25,7 +25,6 @@ import {
 } from '@/lib/notificationService';
 import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
-import { RecoveryPinSettings } from '@/components/settings/RecoveryPinSettings';
 import { isAdminAccountEmail } from '@/lib/adminRoleSwitch';
 import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 
@@ -384,8 +383,6 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
 
 
       <AdminRoleSwitchSection profile={profile} userId={userId} />
-
-      <RecoveryPinSettings userId={userId} />
 
       <TouchableOpacity onPress={() => { void exportData(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Export my data" style={buttonStyle}>

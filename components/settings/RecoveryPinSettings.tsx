@@ -1,81 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Alert } from '@/lib/appAlert';
-import PinBoxes from '@/components/PinBoxes';
-import { supabase } from '@/lib/supabase';
-import {
-  hasRecoveryPin,
-  isValidRecoveryPin,
-  setRecoveryPin,
-} from '@/lib/recoveryPin';
-
-// Optional 6-digit recovery PIN. With it, a password reset does not
-// lose older encrypted journal entries and private messages.
-export function RecoveryPinSettings({ userId }: { userId: string | null }) {
-  const [pin, setPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
-  const [alreadySet, setAlreadySet] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    void hasRecoveryPin().then((value) => {
-      if (alive) setAlreadySet(value);
-    });
-    return () => { alive = false; };
-  }, [userId]);
-
-  const save = async () => {
-    if (!userId || busy) return;
-    if (!isValidRecoveryPin(pin) || pin !== confirmPin) {
-      Alert.alert('Recovery PIN', 'Enter the same 6-digit PIN twice.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const { data } = await supabase.auth.getUser();
-      const email = data.user?.email ?? '';
-      const ok = email ? await setRecoveryPin(userId, email, pin) : false;
-      if (!ok) {
-        Alert.alert('Recovery PIN', 'The PIN could not be saved. Please sign in again and retry.');
-        return;
-      }
-      setAlreadySet(true);
-      setPin('');
-      setConfirmPin('');
-      Alert.alert('Recovery PIN saved', 'Keep this PIN safe. It can open your private data after a password reset.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <View style={{ marginBottom: 16 }}>
-      <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
-        Recovery PIN
-      </Text>
-      <Text style={{ color: '#4B4560', marginBottom: 10, lineHeight: 20 }}>
-        {alreadySet
-          ? 'A recovery PIN is set. You can change it below.'
-          : 'Set a 6-digit PIN so a forgotten password does not lock your older encrypted journal entries and private messages. Forgot the PIN too? Sign out, use Forgot Password, then Forgot PIN with an email code and your details. Your private data comes back and nothing is deleted.'}
-      </Text>
-      <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} />
-      <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} />
-      <TouchableOpacity
-        onPress={() => { void save(); }}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel="Save Recovery PIN"
-        style={{
-          backgroundColor: '#5B4BC4', borderRadius: 28, minHeight: 56,
-          alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12,
-          opacity: busy ? 0.6 : 1,
-        }}
-      >
-        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>
-          {busy ? 'Saving...' : 'Save Recovery PIN'}
-        </Text>
-      </TouchableOpacity>
-    </View>
-  );
+// Recovery PIN Settings mein nahi dikhta (Varun, 20 Dec 2026).
+// PIN sirf register ke baad set hota hai, aur Forgot Password mein
+// PIN galat daalne par hi Forgot PIN ka raasta khulta hai, jahan
+// security sawal sahi hon to naya PIN banta hai. Ye file sirf isliye
+// rakhi hai ki purana import kahin reh jaye to screen par kuch na
+// dikhe.
+export function RecoveryPinSettings(_props: { userId: string | null }) {
+  return null;
 }

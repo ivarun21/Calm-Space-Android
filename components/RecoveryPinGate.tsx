@@ -30,7 +30,9 @@ type Mode =
 // - PIN set nahi hai (purane user) to pehle PIN set karo, phir aage.
 // - Password reset ke baad purani key band hai to recovery PIN daalo,
 //   sahi PIN par purana encrypted data wapas khul jata hai.
-// - PIN bhool gaye to security details confirm karke 6-digit code
+// - Forgot PIN ka option pehle nahi dikhta: PIN ek baar galat
+//   daale tabhi dikhta hai. Phir security details confirm karke
+//   6-digit code
 //   email par jata hai, app mein code kabhi nahi dikhta. Code
 //   match par naya PIN banta hai aur band copy se data wapas aata
 //   hai. Data delete kabhi nahi.
@@ -46,6 +48,7 @@ export default function RecoveryPinGate({ userId, email }: {
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [pinWrong, setPinWrong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -135,6 +138,7 @@ export default function RecoveryPinGate({ userId, email }: {
     }
     const ok = await restoreKeyPairWithPin(userId, email, pin).catch(() => false);
     if (!ok) {
+      setPinWrong(true);
       setError('That PIN did not open your saved data. Try again, or use Forgot PIN below.');
       return;
     }
@@ -305,7 +309,7 @@ export default function RecoveryPinGate({ userId, email }: {
                 <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Restore My Data', submitRestore)}
-                {link('Forgot PIN?', startForgotPin)}
+                {pinWrong && link('Forgot PIN?', startForgotPin)}
               </>
             )}
 

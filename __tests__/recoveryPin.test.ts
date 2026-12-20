@@ -31,9 +31,13 @@ describe('recovery PIN', () => {
     )).resolves.toBeNull();
   }, 60000);
 
-  it('settings shows PIN, migration limits attempts and records OTP use', () => {
+  it('settings hides PIN, migration limits attempts and records OTP use', () => {
+    // PIN section aur uska note Settings mein nahi dikhta, kisi
+    // panel mein nahi (chaaron panel yahi shared section use karte
+    // hain, Peer student settings use karta hai).
     const settings = read('components/settings/AccountSettingsSection.tsx');
-    expect(settings).toContain('RecoveryPinSettings');
+    expect(settings).not.toContain('RecoveryPinSettings');
+    expect(settings).not.toContain('Recovery PIN');
     const migration = read('supabase/migrations/20261220_recovery_pin_otp.sql');
     expect(migration).toContain('recovery_pin_attempts');
     expect(migration).toContain('v_recent >= 5');
@@ -50,7 +54,7 @@ describe('recovery PIN gate, registration and PIN forgot', () => {
   it('registration sets PIN, login gate sets/restores, help same form all panels', () => {
     const register = read('src/features/auth/screens/StudentRegisterScreen.tsx');
     expect(register).toContain('Recovery PIN');
-    expect(register).toContain('setRecoveryPin(authData.user.id');
+    expect(register).toContain('setRecoveryPin(pinSetup.userId');
     const gate = read('components/RecoveryPinGate.tsx');
     expect(gate).toContain('Set Your Recovery PIN');
     expect(gate).toContain('Enter Your Recovery PIN');
