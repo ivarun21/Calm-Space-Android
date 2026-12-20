@@ -19,9 +19,11 @@ import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
 import {
+  captureCommunityMedia,
   friendlyCommunityMediaError,
   pickCommunityMedia,
   uploadCommunityMedia,
+  type CommunityCameraKind,
   type CommunityMediaSelection,
 } from '@/lib/communityMedia';
 import {
@@ -33,6 +35,7 @@ import {
   type CommunityPages,
 } from '@/lib/communityOptimistic';
 import { CommunityMediaPreview } from '@/components/community/CommunityMediaPreview';
+import { CommunityMediaSourceButtons } from '@/components/community/CommunityMediaSourceButtons';
 import { isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
@@ -172,6 +175,19 @@ export default function BuddyConnect() {
     if (!id) return;
     try {
       const media = await pickCommunityMedia();
+      if (media && await verifiedViewer(id)) setSelectedMedia(media);
+    } catch (error) {
+      if (accountRef.current === id) {
+        Alert.alert('Media not added', friendlyCommunityMediaError(error));
+      }
+    }
+  };
+
+  const captureMedia = async (kind: CommunityCameraKind) => {
+    const id = viewerId;
+    if (!id) return;
+    try {
+      const media = await captureCommunityMedia(kind);
       if (media && await verifiedViewer(id)) setSelectedMedia(media);
     } catch (error) {
       if (accountRef.current === id) {
@@ -612,11 +628,13 @@ export default function BuddyConnect() {
                   <ExpoImage
                     source={{ uri: item.media_url }}
                     style={{
-                      width: '100%',
-                      height: 200,
+                      width: '78%',
+                      aspectRatio: 1,
+                      alignSelf: 'center',
                       borderRadius: 20,
+                      backgroundColor: '#EFE9FB',
                     }}
-                    contentFit="cover"
+                    contentFit="contain"
                     cachePolicy="memory-disk"
                     transition={200}
                   />
@@ -772,40 +790,11 @@ export default function BuddyConnect() {
               />
             )}
             
-            <View style={{
-              alignItems: 'center',
-              marginBottom: 30,
-            }}>
-              <TouchableOpacity
-                style={{
-                  alignItems: 'center',
-                  padding: 20,
-                  backgroundColor: '#F7F0FE',
-                  borderRadius: 20,
-                  width: '60%',
-                }}
-                onPress={() => pickMedia()}
-              >
-                <Ionicons name="images" size={32} color={'#5B4BC4'} />
-                <Text style={{
-                  color: '#5B4BC4',
-                  fontSize: 16,
-                  fontWeight: '600',
-                  marginTop: 8,
-                }}>
-                  Add Photo/Video
-                </Text>
-                <Text style={{
-                  color: '#4B4560',
-                  fontSize: 12,
-                  marginTop: 3,
-                  textAlign: 'center',
-                }}>
-                  Photo up to 10 MB • Video up to 50 MB, 3 minutes
-                </Text>
-              </TouchableOpacity>
-            </View>
-            
+            <CommunityMediaSourceButtons
+              onGallery={() => pickMedia()}
+              onCamera={(kind) => captureMedia(kind)}
+              disabled={isPosting}
+            />
             <View style={{
               flexDirection: 'row',
               justifyContent: 'space-between',

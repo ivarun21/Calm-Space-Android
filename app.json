@@ -19,6 +19,8 @@
           "remote-notification"
         ],
         "NSPhotoLibraryUsageDescription": "Calm Space lets you choose a photo or video from your library to share in community posts and learning resources.",
+        "NSCameraUsageDescription": "Calm Space lets you take a photo or record a video with your camera to share in community posts.",
+        "NSMicrophoneUsageDescription": "Calm Space uses your microphone only when you record a video with sound for a community post.",
         "NSLocationWhenInUseUsageDescription": "Calm Space uses your location only when you share it during an SOS emergency so help can reach you.",
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -152,8 +154,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Calm Space lets you choose a photo or video from your library to share in community posts and learning resources.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "cameraPermission": "Calm Space lets you take a photo or record a video with your camera to share in community posts.",
+          "microphonePermission": "Calm Space uses your microphone only when you record a video with sound for a community post."
         }
       ]
     ],

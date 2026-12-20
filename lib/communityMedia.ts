@@ -190,6 +190,51 @@ export async function pickCommunityMedia(): Promise<CommunityMediaSelection | nu
   return selection;
 }
 
+export type CommunityCameraKind = 'photo' | 'video';
+
+/**
+ * Take a photo or record a video with the camera for a community
+ * post (Varun, 20 Dec 2026). Same limits and clear messages as the
+ * gallery picker; returns null when the user backs out of the camera.
+ */
+export async function captureCommunityMedia(
+  kind: CommunityCameraKind,
+): Promise<CommunityMediaSelection | null> {
+  let result;
+  try {
+    const ImagePicker = await import('expo-image-picker');
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      throw new CommunityMediaError(
+        'Camera permission is off. Please allow camera access in Settings, or choose from your gallery.',
+      );
+    }
+    result = await ImagePicker.launchCameraAsync({
+      mediaTypes: kind === 'video' ? ['videos'] : ['images'],
+      allowsEditing: false,
+      quality: 0.85,
+      videoMaxDuration: COMMUNITY_VIDEO_MAX_DURATION_MS / 1000,
+      exif: false,
+    });
+  } catch (error) {
+    if (error instanceof CommunityMediaError) throw error;
+    throw new CommunityMediaError('Could not open your camera. Please try again, or choose from your gallery.');
+  }
+  if (result.canceled || !result.assets?.length) return null;
+  const asset = result.assets[0];
+  const selection: CommunityMediaSelection = {
+    uri: asset.uri,
+    type: asset.type === 'video' ? 'video' : 'image',
+    fileName: asset.fileName ?? null,
+    mimeType: asset.mimeType ?? null,
+    fileSize: asset.fileSize ?? null,
+    durationMs: asset.duration ?? null,
+  };
+  const check = validateCommunityMedia(selection);
+  if (!check.ok) throw new CommunityMediaError(check.message);
+  return selection;
+}
+
 export async function uploadCommunityMedia(
   uri: string,
   type: CommunityMediaType,

@@ -4,7 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { FIELD_LIMITS, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { CommunityMediaPreview } from '@/components/community/CommunityMediaPreview';
-import type { CommunityMediaSelection } from '@/lib/communityMedia';
+import type { CommunityCameraKind, CommunityMediaSelection } from '@/lib/communityMedia';
+import { CommunityMediaSourceButtons } from '@/components/community/CommunityMediaSourceButtons';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 interface PostModalProps {
@@ -16,6 +17,7 @@ interface PostModalProps {
   onClose: () => void;
   onPostTextChange: (text: string) => void;
   onPickMedia: () => void;
+  onCaptureMedia: (kind: CommunityCameraKind) => void;
   onRemoveMedia: () => void;
   onSubmit: () => void;
 }
@@ -29,6 +31,7 @@ export const PostModal: React.FC<PostModalProps> = ({
   onClose,
   onPostTextChange,
   onPickMedia,
+  onCaptureMedia,
   onRemoveMedia,
   onSubmit
 }) => {
@@ -83,23 +86,11 @@ export const PostModal: React.FC<PostModalProps> = ({
             />
           )}
 
-          <TouchableOpacity activeOpacity={0.85}
-            style={styles.pickMediaBtn}
-            onPress={onPickMedia}
+          <CommunityMediaSourceButtons
+            onGallery={onPickMedia}
+            onCamera={onCaptureMedia}
             disabled={isPosting}
-            accessibilityRole="button"
-            accessibilityLabel={isEdit ? 'Change image or video' : 'Select image or video'}
-            accessibilityState={{ disabled: isPosting }}
-          >
-            <Ionicons name="images" size={24} color="#5B4BC4" />
-            <Text style={styles.pickMediaText}>
-              {isEdit ? 'Change Photo/Video' : 'Add Photo/Video'}
-            </Text>
-            <Text style={styles.pickMediaHint}>
-              Photo up to 10 MB • Video up to 50 MB, 3 minutes
-            </Text>
-          </TouchableOpacity>
-
+          />
           <View style={styles.actions}>
             <TouchableOpacity activeOpacity={0.85}
               style={styles.cancelBtn}
@@ -167,26 +158,6 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     marginBottom: 16,
     backgroundColor: '#F7F0FE',
-  },
-  pickMediaBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 64,
-    padding: 15,
-    backgroundColor: '#EFE9FB',
-    borderRadius: 24,
-    marginBottom: 20,
-  },
-  pickMediaText: {
-    color: '#5B4BC4',
-    fontWeight: '600',
-    marginTop: 5,
-  },
-  pickMediaHint: {
-    color: '#4B4560',
-    fontSize: 12,
-    marginTop: 3,
-    textAlign: 'center',
   },
   actions: {
     flexDirection: 'row',

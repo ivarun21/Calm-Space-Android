@@ -122,7 +122,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
             <Image
               source={{ uri: post.media_url }}
               style={styles.media}
-              resizeMode="cover"
+              resizeMode="contain"
               onError={() => setFailedMediaUri(post.media_url ?? null)}
               accessibilityLabel="Post image"
             />
@@ -208,15 +208,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   media: {
-    width: '100%',
-    aspectRatio: 16 / 10,
-    maxHeight: 320,
+    width: '78%',
+    aspectRatio: 1,
+    alignSelf: 'center',
     borderRadius: 20,
+    backgroundColor: '#EFE9FB',
   },
   videoPlaceholder: {
-    width: '100%',
-    aspectRatio: 16 / 10,
-    maxHeight: 320,
+    width: '78%',
+    aspectRatio: 1,
+    alignSelf: 'center',
     backgroundColor: '#000',
     borderRadius: 18,
     alignItems: 'center',

@@ -7,8 +7,10 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import {
+  captureCommunityMedia,
   friendlyCommunityMediaError,
   pickCommunityMedia,
+  type CommunityCameraKind,
   type CommunityMediaSelection,
 } from '@/lib/communityMedia';
 import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
@@ -161,6 +163,15 @@ export default function AdminHome() {
     try {
       const result = await pickCommunityMedia();
       if (result) setSelectedMedia(result);
+    } catch (error) {
+      Alert.alert('Media not added', friendlyCommunityMediaError(error));
+    }
+  };
+
+  const handleCaptureMedia = async (kind: CommunityCameraKind) => {
+    try {
+      const media = await captureCommunityMedia(kind);
+      if (media) setSelectedMedia(media);
     } catch (error) {
       Alert.alert('Media not added', friendlyCommunityMediaError(error));
     }
@@ -710,6 +721,7 @@ export default function AdminHome() {
         onClose={() => setPostModalVisible(false)}
         onPostTextChange={setPostText}
         onPickMedia={handlePickMedia}
+        onCaptureMedia={handleCaptureMedia}
         onRemoveMedia={() => setSelectedMedia(null)}
         onSubmit={handleCreatePost}
       />

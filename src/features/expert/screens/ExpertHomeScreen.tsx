@@ -34,8 +34,10 @@ import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import {
+  captureCommunityMedia,
   friendlyCommunityMediaError,
   pickCommunityMedia,
+  type CommunityCameraKind,
   type CommunityMediaSelection,
 } from '@/lib/communityMedia';
 import type { CommunityPost, PostComment } from '@/types/Community';
@@ -109,6 +111,15 @@ export default function ExpertHome() {
   const handlePickMedia = async () => {
     try {
       const media = await pickCommunityMedia();
+      if (media) setSelectedMedia(media);
+    } catch (error) {
+      Alert.alert('Media not added', friendlyCommunityMediaError(error));
+    }
+  };
+
+  const handleCaptureMedia = async (kind: CommunityCameraKind) => {
+    try {
+      const media = await captureCommunityMedia(kind);
       if (media) setSelectedMedia(media);
     } catch (error) {
       Alert.alert('Media not added', friendlyCommunityMediaError(error));
@@ -378,6 +389,7 @@ export default function ExpertHome() {
         onClose={() => setPostModalVisible(false)}
         onPostTextChange={setPostText}
         onPickMedia={() => { void handlePickMedia(); }}
+        onCaptureMedia={(kind) => { void handleCaptureMedia(kind); }}
         onRemoveMedia={() => setSelectedMedia(null)}
         onSubmit={() => { void handleCreatePost(); }}
       />

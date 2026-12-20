@@ -79,7 +79,7 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
         <Image
           source={{ uri: item.media_url }}
           style={styles.media}
-          resizeMode="cover"
+          resizeMode="contain"
           onError={() => setFailedMediaUri(item.media_url)}
           accessibilityLabel="Post image"
         />
@@ -230,9 +230,9 @@ const styles = StyleSheet.create({
   time: { fontSize: 12, color: '#4B4560' },
   content: { fontSize: 15, color: '#171233', lineHeight: 21, marginBottom: 12 },
   pendingChip: { alignSelf: 'flex-start', backgroundColor: '#FBDCE6', color: '#9D174D', fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', marginBottom: 8 },
-  media: { width: '100%', aspectRatio: 16 / 10, maxHeight: 320, borderRadius: 20, marginBottom: 10 },
+  media: { width: '78%', aspectRatio: 1, alignSelf: 'center', borderRadius: 20, marginBottom: 10, backgroundColor: '#EFE9FB' },
   video: { aspectRatio: 16 / 10, height: undefined, maxHeight: 320, marginBottom: 10 },
-  mediaFallback: { width: '100%', aspectRatio: 16 / 10, maxHeight: 320, borderRadius: 20, marginBottom: 10, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' },
+  mediaFallback: { width: '78%', aspectRatio: 1, alignSelf: 'center', borderRadius: 20, marginBottom: 10, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' },
   mediaFallbackText: { color: '#4B4560', marginTop: 8, fontSize: 14 },
   commentButton: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#EFE9FB', borderRadius: 999, alignSelf: 'flex-start' },
   commentText: { marginLeft: 5, color: '#5B4BC4', fontSize: 14, fontWeight: '600' },
