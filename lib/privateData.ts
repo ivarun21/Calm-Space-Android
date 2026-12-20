@@ -322,12 +322,13 @@ export async function encryptForUser(
   const otherPublic = otherUserId === currentUserId
     ? bytesToBase64(own.publicKey)
     : await fetchPublicKey(otherUserId);
-  if (!otherPublic) {
-    throw new PrivateDataLockedError(
-      'This person has not opened the updated app yet, so a private message cannot be sent to them right now.',
-    );
-  }
-  const cipher = encryptFor(plainText, otherPublic, own.secretKey);
+  // Dusre ki key abhi nahi hai (updated app khola hi nahi) to
+  // message rokna galat hai: apni key se band karke bhej do,
+  // database mein plain phir bhi nahi jata. Dusra updated app
+  // kholega to uski key banegi aur bhejne wale ka app chat khulte
+  // hi ye message uski key se dobara band kar dega, tab use khulega.
+  const cipher = encryptFor(
+    plainText, otherPublic ?? bytesToBase64(own.publicKey), own.secretKey);
   if (!cipher) throw new PrivateDataLockedError('Message could not be locked. Please try again.');
   return cipher;
 }
@@ -357,8 +358,14 @@ export async function decryptWithUser(
   const otherPublic = otherUserId === currentUserId
     ? bytesToBase64(own.publicKey)
     : await fetchPublicKey(otherUserId);
-  if (!otherPublic) return LOCKED_TEXT;
-  return decryptFrom(value, otherPublic, own.secretKey) ?? LOCKED_TEXT;
+  if (otherPublic) {
+    const opened = decryptFrom(value, otherPublic, own.secretKey);
+    if (opened !== null && opened !== undefined) return opened;
+  }
+  // Mera bheja message jo dusre ki key na hone par meri key se
+  // band hua tha, woh mujhe yahan khulna chahiye.
+  return decryptFrom(value, bytesToBase64(own.publicKey), own.secretKey)
+    ?? LOCKED_TEXT;
 }
 
 export async function decryptForSelfUser(
@@ -397,10 +404,23 @@ export async function migratePlainSentMessages(
 ): Promise<number> {
   let migrated = 0;
   for (const row of rows) {
-    if (!row.id || row.sender_id !== currentUserId || !row.message
-      || isEncrypted(row.message)) continue;
+    if (!row.id || row.sender_id !== currentUserId || !row.message) continue;
     try {
-      const cipher = await encryptForUser(currentUserId, row.receiver_id, row.message);
+      let plain = row.message;
+      if (isEncrypted(row.message)) {
+        // Dusre ki key ab aa gayi ho aur message meri key se band
+        // ho to uski key se dobara band karo, taaki use khule.
+        const receiverKey = await fetchPublicKey(row.receiver_id);
+        if (!receiverKey) continue;
+        const own = await getOwnKeyPair(currentUserId);
+        if (!own) continue;
+        if (decryptFrom(row.message, receiverKey, own.secretKey)) continue;
+        const opened = decryptFrom(
+          row.message, bytesToBase64(own.publicKey), own.secretKey);
+        if (!opened) continue;
+        plain = opened;
+      }
+      const cipher = await encryptForUser(currentUserId, row.receiver_id, plain);
       const { error } = await supabase.from('messages')
         .update({ message: cipher }).eq('id', row.id).eq('sender_id', currentUserId);
       if (!error) migrated += 1;
@@ -423,12 +443,22 @@ export async function migratePlainBookingReasons(studentId: string): Promise<num
       .eq('student_id', studentId).limit(200);
     if (error || !data) return 0;
     for (const row of data as Array<Record<string, unknown>>) {
-      const plain = typeof row.reason === 'string' && row.reason
+      let plain = typeof row.reason === 'string' && row.reason
         ? row.reason
         : (typeof row.notes === 'string' ? row.notes : '');
       const providerId = typeof row.expert_id === 'string' ? row.expert_id : '';
-      if (!plain || isEncrypted(plain) || !providerId || !row.id) continue;
+      if (!plain || !providerId || !row.id) continue;
       try {
+        if (isEncrypted(plain)) {
+          const providerKey = await fetchPublicKey(providerId);
+          const own = await getOwnKeyPair(studentId);
+          if (!providerKey || !own) continue;
+          if (decryptFrom(plain, providerKey, own.secretKey)) continue;
+          const opened = decryptFrom(
+            plain, bytesToBase64(own.publicKey), own.secretKey);
+          if (!opened) continue;
+          plain = opened;
+        }
         const cipher = await encryptForUser(studentId, providerId, plain);
         const { error: updateError } = await supabase.from('book_request')
           .update({ notes: cipher, reason: cipher })

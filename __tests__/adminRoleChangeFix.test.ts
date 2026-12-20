@@ -24,3 +24,11 @@ describe('admin role change + exact location (20 Dec 2026)', () => {
     expect(src).toContain('google.com/maps/search/?api=1&query=');
   });
 });
+
+describe('message dusre ki key na ho tab bhi jaye (20 Dec 2026)', () => {
+  it('encryptForUser key na milne par message nahi rokta', () => {
+    const src = read('lib/privateData.ts');
+    expect(src).not.toContain('has not opened the updated app yet');
+    expect(src).toContain('otherPublic ?? bytesToBase64(own.publicKey)');
+  });
+});
