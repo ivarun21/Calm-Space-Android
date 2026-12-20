@@ -243,7 +243,7 @@ export function ActivityLogs() {
       ? `${label} for ${userName ?? 'this user'} only`
       : `${label} for all users`);
     return (
-      <>
+      <View style={styles.deleteSection}>
       <Text style={styles.heading}>{heading}</Text>
       <Text style={styles.note}>{note}</Text>
       <TouchableOpacity activeOpacity={0.85}
@@ -299,7 +299,7 @@ export function ActivityLogs() {
         <Text style={styles.deleteButtonText}>Delete date range</Text>
       </TouchableOpacity>
 
-      </>
+      </View>
     );
   };
 
@@ -463,11 +463,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#2E6BD8', borderRadius: 999, marginTop: 8,
   },
   retryText: { color: '#fff', fontWeight: 'bold' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 4 },
+  // aspectRatio bandha tha, naam+email do-do line hone par text
+  // square se bahar nikal kar neeche wale hisse par chadh jata tha.
+  // Ab unchai content ke hisaab se badhti hai, overlap nahi hota.
   square: {
-    width: '31.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center',
+    width: '31.5%', minHeight: 136, alignItems: 'center', justifyContent: 'flex-start',
     backgroundColor: '#F7F0FE', borderRadius: 20, borderWidth: 1,
-    borderColor: '#D9CFF5', padding: 8, marginBottom: 10,
+    borderColor: '#D9CFF5', padding: 8, paddingTop: 14, marginBottom: 10,
+  },
+  deleteSection: {
+    marginTop: 14, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#D9CFF5',
   },
   avatar: {
     width: 40, height: 40, borderRadius: 24, alignItems: 'center',

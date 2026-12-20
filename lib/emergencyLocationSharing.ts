@@ -13,6 +13,9 @@ export const EMERGENCY_SHARE_TIMEOUT_MS = 15000;
 export const EMERGENCY_LAST_KNOWN_MAX_AGE_MS = 5 * 60 * 1000;
 // A fix worse than this is only used when nothing better is available.
 export const EMERGENCY_POOR_ACCURACY_METERS = 1000;
+// Isse zyada galat fix par ek aur taaza fix lekar behtar wala bhejte hain,
+// taaki Admin ko exact jagah dikhe, random aas-paas ki nahi.
+export const EMERGENCY_EXACT_ACCURACY_METERS = 50;
 
 export function isEmergencyLocationOwner(
   sessionUserId: string | null | undefined,
@@ -139,9 +142,25 @@ async function shareEmergencyLocationOnce(
     let current: Location.LocationObject | null = null;
     try {
       current = await withEmergencyTimeout(
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }),
         EMERGENCY_LOCATION_TIMEOUT_MS,
       );
+      // Pehla fix kabhi network se aata hai aur door ka hota hai.
+      // Accuracy kamzor ho to ek aur GPS fix lekar behtar wala rakho.
+      if (usablePosition(current) &&
+          accuracyOf(current!) > EMERGENCY_EXACT_ACCURACY_METERS) {
+        try {
+          const second = await withEmergencyTimeout(
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }),
+            EMERGENCY_LOCATION_TIMEOUT_MS,
+          );
+          if (usablePosition(second) && accuracyOf(second) < accuracyOf(current!)) {
+            current = second;
+          }
+        } catch {
+          // Pehla fix hi chalega.
+        }
+      }
     } catch {
       current = null; // Timed out or GPS failed: try the last known fix.
     }

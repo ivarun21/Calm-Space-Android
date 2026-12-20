@@ -168,7 +168,7 @@ export default function AdminLocation() {
       {
         text: 'Open Maps',
         onPress: () => {
-          const query = encodeURIComponent(`${latitude},${longitude}`);
+          const query = encodeURIComponent(`${latitude.toFixed(7)},${longitude.toFixed(7)}`);
           void openExternalUrl(`https://www.google.com/maps/search/?api=1&query=${query}`)
             .then((opened) => {
               if (!opened) Alert.alert('Maps unavailable', 'Could not open the maps app. Please try again.');
@@ -304,7 +304,7 @@ export default function AdminLocation() {
                 <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>COORDINATES</Text>
                 <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
                   {isValidLocationCoordinates(location.latitude, location.longitude)
-                    ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
+                    ? `${location.latitude.toFixed(7)}, ${location.longitude.toFixed(7)}`
                     : 'Unavailable'}
                 </Text>
 
