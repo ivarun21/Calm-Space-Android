@@ -567,7 +567,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                 ? 'Tap to delete all messages with this contact'
                 : normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
                   normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
-                  normalizeSenderType(item.sender_type) === 'admin' ? 'Administrator' : 'Contact'}
+                  normalizeSenderType(item.sender_type) === 'admin' ? 'Support Team' : 'Contact'}
             </Text>
           </View>
 
@@ -723,7 +723,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                   <Text style={styles.emptyTitle}>No Conversations Yet</Text>
                   <Text style={styles.emptyText}>
                     You haven't started any conversations yet.
-                    When experts, peers, or admins message you, your conversations will appear here.
+                    When experts, peers, or the support team message you, your conversations will appear here.
                   </Text>
                 </>
               )}

@@ -18,9 +18,9 @@ export default function PrivacyPolicy() {
       items: [
         'Profile Information: When you register, we collect your name, email address, registration number, course, phone number, and date of birth (used only to confirm you meet the minimum age).',
         'Mood Logs: Mood entries you save are kept safely with your account so your trends can be shown to you.',
-        'Journal and Gratitude Entries: These are kept safely with your account so they follow you to a new phone. They stay locked with your own password. No one else can read them, not even the admin.',
+        'Journal and Gratitude Entries: These are kept safely with your account so they follow you to a new phone. They stay locked with your own password. No one else can read them, not even our support team.',
         'Messages and Community Content: Your chat messages stay locked with your own password, and only you and the person you are talking to can read them. Community posts and comments are visible to other signed-in users.',
-        'Bookings and Help Requests: Session booking details and messages you send through the Help form are kept so experts and admins can respond. The reason you write for a booking stays locked with your own password, and no one else can read it.',
+        'Bookings and Help Requests: Session booking details and messages you send through the Help form are kept so experts and our support team can respond. The reason you write for a booking stays locked with your own password, and no one else can read it.',
         'Notifications: If you allow notifications, we keep a note of your phone so we can send you message and announcement notifications. You can turn notifications off in your device settings.',
         'Reports and Blocks: If you report content or block a user, we keep that report or block so our team can review it and keep blocked content hidden from you. The reported user is not told who reported them.',
         'Location Data: We take your exact location ONLY when you yourself use the "Share My Location" feature in the Emergency tab, so help can reach you.',
@@ -50,7 +50,7 @@ export default function PrivacyPolicy() {
       items: [
         'You can view and edit your profile information in the Settings screen.',
         'Students can delete their entire account and everything saved with it (profile, mood logs, messages, community posts, bookings, location history) with the "Delete Account & Data" button in Settings. Journal and gratitude entries are also removed. This cannot be undone.',
-        'Experts and admins, or anyone who cannot access the app, can request account and data deletion by emailing helpdesk.calmspaces@sgtuniversity.org from their registered email address.',
+        'Anyone who cannot access the app, can request account and data deletion by emailing helpdesk.calmspaces@sgtuniversity.org from their registered email address.',
         'You can delete your own community posts at any time, and block any user so you stop exchanging new messages with them; your old messages with them stay visible to you.'
       ]
     },
@@ -58,7 +58,7 @@ export default function PrivacyPolicy() {
       title: '5. Data Retention',
       items: [
         'We keep your account and your details only while your account exists. When you delete your account, everything saved with it is deleted as described above. We do not keep a copy for ads or anything else.',
-        'Location shared during an SOS request is kept only so responders and admins can act on that request, and is deleted with your account.',
+        'Location shared during an SOS request is kept only so responders and our support team can act on that request, and is deleted with your account.',
         'Journal and gratitude entries are kept only while your account exists and are removed when you delete your account.'
       ]
     },
@@ -66,7 +66,7 @@ export default function PrivacyPolicy() {
       title: '6. Security',
       items: [
         'Your password is never kept anywhere in a way anyone can read it. Only a locked code of it is kept, so no one can find your real password from it, not even us.',
-        'Your messages, journal, gratitude notes, and booking reasons stay locked with your own password. No one else can read them, not even the admin. Your data is only yours, and the whole system is made to keep it safe.'
+        'Your messages, journal, gratitude notes, and booking reasons stay locked with your own password. No one else can read them, not even our support team. Your data is only yours, and the whole system is made to keep it safe.'
       ]
     }
   ];

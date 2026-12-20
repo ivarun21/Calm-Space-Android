@@ -45,7 +45,7 @@ export default function Emergency() {
     try {
       const result: EmergencyLocationShareResult = await shareEmergencyLocation(profile, session.user.id);
       if (result.success) {
-        Alert.alert('Location shared', 'Your emergency location was saved for the admin team.');
+        Alert.alert('Location shared', 'Your emergency location was saved for the support team.');
       } else if (result.reason === 'ACCOUNT_CHANGED') {
         Alert.alert('Account changed', 'Please sign in again before sharing your location.');
       } else if (result.reason === 'PERMISSION_DENIED') {
@@ -122,7 +122,7 @@ export default function Emergency() {
       >
         <Text style={styles.shareLocationButtonIcon}>📍</Text>
         <Text style={styles.shareLocationButtonText} numberOfLines={1}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
-        <Text style={styles.buttonDescription}>Send location to admin dashboard</Text>
+        <Text style={styles.buttonDescription}>Send your location to the support team</Text>
       </TouchableOpacity>
 
       {/* Emergency Hotline */}

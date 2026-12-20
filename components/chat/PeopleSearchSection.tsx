@@ -11,7 +11,7 @@ export function peopleRoleLabel(type: string | null | undefined): string {
   switch (normalizeSenderType(type || '')) {
     case 'expert': return 'Mental Health Expert';
     case 'peer': return 'Peer Listener';
-    case 'admin': return 'Administrator';
+    case 'admin': return 'Support Team';
     default: return 'Student';
   }
 }

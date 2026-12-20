@@ -67,7 +67,7 @@ export default function TermsPage() {
             {"\n\n"}
             5. Your password is never kept anywhere in a way anyone can read it. Only a locked code of it is kept, so no one can find your real password from it, not even us.
             {"\n\n"}
-            6. Your messages, journal, gratitude notes, and booking reasons stay locked with your own password. No one else can read them, not even the admin. Your data is only yours, and the whole system is made to keep it safe.
+            6. Your messages, journal, gratitude notes, and booking reasons stay locked with your own password. No one else can read them, not even our support team. Your data is only yours, and the whole system is made to keep it safe.
             {"\n\n"}
             7. Your personal details will be handled according to our privacy policy. You can delete your account and data from Settings, or by emailing helpdesk.calmspaces@sgtuniversity.org.
             {"\n\n"}

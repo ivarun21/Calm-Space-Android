@@ -88,7 +88,7 @@ export function canChangeUserRole(input: {
 }): { ok: true } | { ok: false; error: string } {
   if (!input.actorId || !input.targetId) return { ok: false, error: 'User not found.' };
   if (!can(input.actorRole, 'users:manage-roles')) {
-    return { ok: false, error: 'Only an admin can change roles.' };
+    return { ok: false, error: 'Only the support team can change roles.' };
   }
   if (input.actorId === input.targetId) {
     return { ok: false, error: 'You cannot change your own role.' };
