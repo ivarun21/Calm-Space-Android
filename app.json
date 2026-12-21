@@ -60,6 +60,8 @@
       "package": "com.calmspace.helpdeskapp",
       "versionCode": 21,
       "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -157,7 +159,8 @@
           "cameraPermission": "Calm Space lets you take a photo or record a video with your camera to share in community posts.",
           "microphonePermission": "Calm Space uses your microphone only when you record a video with sound for a community post."
         }
-      ]
+      ],
+      "./plugins/withCameraPermission"
     ],
     "experiments": {
       "typedRoutes": true

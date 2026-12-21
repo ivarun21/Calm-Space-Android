@@ -203,11 +203,31 @@ export async function captureCommunityMedia(
   let result;
   try {
     const ImagePicker = await import('expo-image-picker');
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    // Ask only when the system can still show its dialog. After a
+    // permanent denial (canAskAgain false) request* returns denied
+    // instantly with no dialog, which looked like the button was
+    // broken — send the user to the exact Settings switch instead.
+    let permission = await ImagePicker.getCameraPermissionsAsync();
+    if (!permission.granted && permission.canAskAgain) {
+      permission = await ImagePicker.requestCameraPermissionsAsync();
+    }
     if (!permission.granted) {
       throw new CommunityMediaError(
-        'Camera permission is off. Please allow camera access in Settings, or choose from your gallery.',
+        permission.canAskAgain
+          ? 'Camera permission is off. Please allow camera access, or choose from your gallery.'
+          : 'Camera permission is off for Calm Space. Please open phone Settings, Apps, Calm Space, Permissions and allow Camera, or choose from your gallery.',
       );
+    }
+    if (kind === 'video') {
+      // Sound for the video; never block recording on the mic alone.
+      try {
+        const mic = await ImagePicker.getMicrophonePermissionsAsync();
+        if (!mic.granted && mic.canAskAgain) {
+          await ImagePicker.requestMicrophonePermissionsAsync();
+        }
+      } catch {
+        // Camera still opens; the video simply records without sound.
+      }
     }
     result = await ImagePicker.launchCameraAsync({
       mediaTypes: kind === 'video' ? ['videos'] : ['images'],

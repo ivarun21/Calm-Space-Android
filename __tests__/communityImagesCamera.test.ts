@@ -63,4 +63,55 @@ describe('create new post camera option', () => {
     expect(app).not.toContain('"microphonePermission": false');
     expect(app).toContain('NSCameraUsageDescription');
   });
+
+  // 21 Dec 2026: prebuild ke baad bhi "Camera permission is off".
+  // Purani cameraPermission:false wali build ne manifest mein
+  // tools:node="remove" chhod diya tha, non-clean prebuild use saaf
+  // nahi karta. Permission ab explicit hai aur plugin har prebuild
+  // par stale remove line hata deta hai.
+  it('android permissions mein CAMERA aur RECORD_AUDIO explicit hain', () => {
+    const app = JSON.parse(read('app.json'));
+    expect(app.expo.android.permissions).toContain('android.permission.CAMERA');
+    expect(app.expo.android.permissions).toContain('android.permission.RECORD_AUDIO');
+    expect(app.expo.android.blockedPermissions).not.toContain('android.permission.CAMERA');
+    expect(app.expo.android.blockedPermissions).not.toContain('android.permission.RECORD_AUDIO');
+    expect(JSON.stringify(app.expo.plugins)).toContain('./plugins/withCameraPermission');
+  });
+
+  it('camera plugin stale tools:node remove saaf karke permission jodta hai', () => {
+    const plugin = read('plugins/withCameraPermission.js');
+    expect(plugin).toContain('withAndroidManifest');
+    expect(plugin).toContain('android.permission.CAMERA');
+    expect(plugin).toContain('android.permission.RECORD_AUDIO');
+    const { applyCameraPermission } = require('../plugins/withCameraPermission');
+    const manifest = {
+      manifest: {
+        $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' },
+        'uses-permission': [
+          { $: { 'android:name': 'android.permission.CAMERA', 'tools:node': 'remove' } },
+          { $: { 'android:name': 'android.permission.INTERNET' } },
+        ],
+      },
+    };
+    const out = applyCameraPermission(manifest);
+    const entries = out.manifest['uses-permission'];
+    const camera = entries.filter(
+      (e: any) => e.$['android:name'] === 'android.permission.CAMERA',
+    );
+    expect(camera).toHaveLength(1);
+    expect(camera[0].$['tools:node']).toBeUndefined();
+    expect(
+      entries.some((e: any) => e.$['android:name'] === 'android.permission.RECORD_AUDIO'),
+    ).toBe(true);
+    expect(
+      entries.some((e: any) => e.$['android:name'] === 'android.permission.INTERNET'),
+    ).toBe(true);
+  });
+
+  it('permanent denial par dialog ki jagah Settings ka raasta dikhta hai', () => {
+    const lib = read('lib/communityMedia.ts');
+    expect(lib).toContain('getCameraPermissionsAsync');
+    expect(lib).toContain('canAskAgain');
+    expect(lib).toContain('Apps, Calm Space, Permissions and allow Camera');
+  });
 });
