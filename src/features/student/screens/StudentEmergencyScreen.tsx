@@ -106,7 +106,7 @@ export default function Emergency() {
         if (!canAskAgain) showPermissionSettingsAlert();
         else Alert.alert('Location permission needed', 'You can still use the emergency helplines below.');
       } else if (result.reason === 'INVALID_LOCATION' || result.reason === 'LOCATION_UNAVAILABLE') {
-        Alert.alert('Location unavailable', 'Check that GPS is enabled and try again. Emergency helplines are still available below.', [
+        Alert.alert('Location unavailable', 'Turn on location on your phone and try again. Emergency helplines are still available below.', [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Retry', onPress: () => { void executeLocationSharing(); } },
         ]);
@@ -227,7 +227,7 @@ export default function Emergency() {
         onConfirm={onRationaleConfirm}
         onCancel={() => setIsRationaleVisible(false)}
         title="Location Access Required"
-        description="To provide immediate help during an emergency, we need to share your precise location coordinates with authorized responders. Your location is ONLY shared when you tap 'Share My Location' and is stored securely for safety tracking. We NEVER track your location in the background."
+        description="In an emergency, your exact location will be sent to our support team only when you tap 'Share My Location'. We never track your location in the background."
         iconName="pin"
         buttonText="Allow Location Access"
       />

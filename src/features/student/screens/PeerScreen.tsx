@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     },
     infoText: {
         fontSize: 13,
-        color: '#9D174D',
+        color: '#171233',
         textAlign: 'center',
         lineHeight: 18,
     },

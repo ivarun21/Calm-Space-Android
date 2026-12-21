@@ -279,6 +279,11 @@ export default function StudentHome() {
           </ScrollView>
         )}
         {activeTab === 'peer' && profile?.type === 'PEER' && <PeerScreen />}
+        {activeTab === 'peer' && !profile && (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center' }}>Loading...</Text>
+          </View>
+        )}
         {activeTab === 'peer' && profile && profile.type !== 'PEER' && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
@@ -300,6 +305,7 @@ export default function StudentHome() {
           { key: 'home', label: 'Home', icon: 'home' as const, onPress: () => setActiveTab('home') },
           { key: 'mood', label: 'Stats', icon: 'bar-chart' as const, onPress: () => setActiveTab('mood') },
           { key: 'community', label: 'Community', icon: 'people' as const, onPress: () => router.push('/student/buddy-connect') },
+          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, onPress: () => setActiveTab('peer') }] : []),
           { key: 'setting', label: 'Settings', icon: 'settings-outline' as const, onPress: () => router.push(settingsRoute as never) },
         ].map((tab) => {
           const active = activeTab === tab.key;

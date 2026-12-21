@@ -32,6 +32,8 @@ interface TimeSlot {
   start_time: string;
   end_time: string;
   is_available: boolean;
+  is_booked?: boolean | null;
+  booked_by?: string | null;
   peer_name?: string;
   peer_registration_number?: number;
 }
@@ -81,6 +83,17 @@ export default function PeerSchedule() {
   }, [session?.user.id, profile, isPeer, router]);
 
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), 8000);
+    return () => clearTimeout(timer);
+  }, []);
+  // Legacy slots may carry only peer_id or only the registration
+  // number; match either so the peer always sees their own slots.
+  const ownerFilter = profile?.registration_number
+    ? `peer_id.eq.${profile.id},peer_registration_number.eq.${profile.registration_number}`
+    : `peer_id.eq.${profile?.id}`;
   // A ref locks writes synchronously, before React can commit loading state.
   const slotMutationInFlight = useRef(false);
   // Only the latest month/date load may publish: a slow response for
@@ -101,28 +114,18 @@ export default function PeerSchedule() {
 
 
   useEffect(() => {
-    // Null registration number: no slots can be matched or watched.
-    if (isPeer && profile?.registration_number) {
+    if (isPeer && profile?.id) {
       // Default slots for the next 30 days, then show them.
       void ensureAutoSlots(profile).then(() => loadAllSchedules());
       loadAllSchedules();
 
       // Set up real-time subscription for schedule changes
       const channel = supabase
-        .channel(uniqueChannelName(`peer_schedule_${profile.registration_number}`))
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'student_schedule',
-            filter: `peer_registration_number=eq.${profile.registration_number}`,
-          },
-          (payload) => {
-            logger.debug('Schedule changed:', payload);
-            loadAllSchedules();
-          }
-        )
+        .channel(uniqueChannelName(`peer_schedule_${profile.id}`))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'student_schedule', filter: `peer_id=eq.${profile.id}` },
+          () => { loadAllSchedules(); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'student_schedule', filter: `peer_registration_number=eq.${profile.registration_number ?? -1}` },
+          () => { loadAllSchedules(); })
         .subscribe();
 
       return () => {
@@ -142,7 +145,7 @@ export default function PeerSchedule() {
       const { data, error } = await supabase
         .from('student_schedule')
         .select('*')
-        .eq('peer_registration_number', profile.registration_number)
+        .or(ownerFilter)
         .gte('date', formatDateToLocalString(startOfMonth))
         .lte('date', formatDateToLocalString(endOfMonth))
         .order('start_time', { ascending: true });
@@ -160,8 +163,10 @@ export default function PeerSchedule() {
       });
 
       setAllSchedules(scheduleMap);
+      setLoadError(false);
     } catch (error) {
       logger.error('Error loading schedules:', error);
+      if (scheduleLoadSeq.current === requestSeq) setLoadError(true);
     }
   };
 
@@ -175,7 +180,7 @@ export default function PeerSchedule() {
       const { data, error } = await supabase
         .from('student_schedule')
         .select('*')
-        .eq('peer_registration_number', profile.registration_number)
+        .or(ownerFilter)
         .eq('date', dateString)
         .order('start_time', { ascending: true });
 
@@ -246,7 +251,7 @@ export default function PeerSchedule() {
 
     Alert.alert(
       'Add Custom Slot',
-      `Add slot from ${startTime} to ${endTime}?`,
+      `Add slot from ${formatSlotTime(startTime)} to ${formatSlotTime(endTime)}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -257,6 +262,19 @@ export default function PeerSchedule() {
             setLoading(true);
             try {
               const dateString = formatDateToLocalString(selectedDate);
+              // Fresh re-read: the on-screen list may be stale, and a
+              // slot added meanwhile must block an overlapping insert.
+              const { data: freshSlots, error: freshError } = await supabase
+                .from('student_schedule')
+                .select('start_time, end_time')
+                .or(ownerFilter)
+                .eq('date', dateString);
+              if (freshError) throw freshError;
+              const freshValidation = validateCustomSlot({
+                date: dateString, start_time: startTime, end_time: endTime,
+                existingSlots: freshSlots || [],
+              });
+              if (freshValidation) { Alert.alert('Invalid Slot', freshValidation); return; }
               const { error } = await supabase
                 .from('student_schedule')
                 .insert({
@@ -267,6 +285,7 @@ export default function PeerSchedule() {
                   start_time: startTime,
                   end_time: endTime,
                   is_available: true,
+                  is_booked: false,
                 });
 
               if (error) throw error;
@@ -313,7 +332,7 @@ export default function PeerSchedule() {
               const { data: existingSlots, error: fetchError } = await supabase
                 .from('student_schedule')
                 .select('start_time, end_time')
-                .eq('peer_registration_number', profile.registration_number)
+                .or(ownerFilter)
                 .eq('date', dateString);
               if (fetchError) throw fetchError;
 
@@ -329,6 +348,7 @@ export default function PeerSchedule() {
                   peer_registration_number: profile.registration_number,
                   peer_name: profile.name,
                   peer_id: profile.id,
+                  is_booked: false,
                 }));
 
               if (slotsToAdd.length === 0) {
@@ -388,7 +408,7 @@ export default function PeerSchedule() {
                 .from('student_schedule')
                 .delete()
                 .eq('id', slotId)
-                .eq('peer_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .not('is_booked', 'is', true)
                 .is('booked_by', null)
                 .select('id')
@@ -450,15 +470,16 @@ export default function PeerSchedule() {
             try {
               const dateString = formatDateToLocalString(selectedDate);
               // Booked slots are never deleted, even in delete-all.
-              const { error } = await supabase
+              const { data: deletedRows, error } = await supabase
                 .from('student_schedule')
                 .delete()
-                .eq('peer_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .eq('date', dateString)
                 .not('is_booked', 'is', true)
-                .is('booked_by', null);
+                .is('booked_by', null)
+                .select('id');
 
-              if (error) {
+              if (error || !deletedRows?.length) {
                 logger.error('Error deleting slots:', error);
                 Alert.alert('Error', 'Failed to delete slots.');
               } else {
@@ -712,8 +733,21 @@ export default function PeerSchedule() {
 
   if (!isPeer) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
+      <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
+        {waited ? (
+          <>
+            <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center' }}>
+              We could not load your schedule. Please check your connection.
+            </Text>
+            <TouchableOpacity onPress={() => router.replace('/student/student-home' as never)}
+              accessibilityRole="button" accessibilityLabel="Go to Home"
+              style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
+        )}
       </View>
     );
   }
@@ -742,6 +776,21 @@ export default function PeerSchedule() {
             </Text>
           </View>
         </View>
+
+        {loadError && (
+          <View style={[styles.infoCard, { marginTop: 12 }]}>
+            <Ionicons name="wifi-outline" size={24} color={'#5B4BC4'} />
+            <View style={styles.infoTextContainer}>
+              <Text style={styles.infoTitle}>Could Not Load Schedule</Text>
+              <Text style={styles.infoText}>Check your connection and try again.</Text>
+              <TouchableOpacity onPress={() => { void loadAllSchedules(); if (selectedDate) void loadSlotsForDate(selectedDate); }}
+                accessibilityRole="button" accessibilityLabel="Retry loading schedule"
+                style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {/* Calendar */}
         {renderCalendar()}
@@ -835,13 +884,10 @@ export default function PeerSchedule() {
                       </View>
                       <View style={[
                         styles.slotStatus,
-                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#F1E7FA' }
+                        { backgroundColor: isBookedSlot(slot) ? '#FBDCE6' : slot.is_available === false ? '#F1E7FA' : '#D4ECD5' }
                       ]}>
-                        <Text style={[
-                          styles.slotStatusText,
-                          { color: slot.is_available ? '#7FB894' : '#7A68C8' }
-                        ]}>
-                          <Ionicons name={slot.is_available ? 'checkmark' : 'close'} size={13} color={slot.is_available ? '#5E9C76' : '#C2436B'} /> {slot.is_available ? 'Available' : 'Booked'}
+                        <Text style={[styles.slotStatusText, { color: '#171233' }]}>
+                          <Ionicons name={isBookedSlot(slot) ? 'close' : slot.is_available === false ? 'remove' : 'checkmark'} size={13} color="#171233" /> {isBookedSlot(slot) ? 'Booked' : slot.is_available === false ? 'Unavailable' : 'Available'}
                         </Text>
                       </View>
                     </View>

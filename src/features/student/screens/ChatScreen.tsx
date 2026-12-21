@@ -346,12 +346,9 @@ export default function Chat() {
       Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
       return;
     }
-    if (newMessage.trim() === '' || sendRequestInFlight.current ||
-        !chatKey || displayedChatKey !== chatKey || profile?.id !== signedInUserId) return;
-
-    // Validation checks
-    if (!profile?.id) {
-      Alert.alert('Error', 'User profile not loaded. Please try again.');
+    if (newMessage.trim() === '' || sendRequestInFlight.current) return;
+    if (!chatKey || displayedChatKey !== chatKey || profile?.id !== signedInUserId || !profile?.id) {
+      Alert.alert('Please wait', 'Your profile is still loading. Your message is kept here; send it in a moment.');
       return;
     }
 

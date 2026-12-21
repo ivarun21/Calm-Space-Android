@@ -44,7 +44,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const signedInUserId = session?.user.id ?? null;
   const activeAccountRef = useRef(signedInUserId);
   activeAccountRef.current = signedInUserId;
-  const { data: profile } = useProfile(signedInUserId);
+  const { data: profile, isError: profileError } = useProfile(signedInUserId);
 
   const [searchText, setSearchText] = useState('');
   const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
@@ -68,6 +68,14 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     setSelectedMessages([]);
     setSettledAccountId(null);
   }, [signedInUserId]);
+
+  // Profile load fail: show the retry state instead of an endless skeleton.
+  useEffect(() => {
+    if (profileError && signedInUserId) {
+      setLoadError(true);
+      setSettledAccountId(signedInUserId);
+    }
+  }, [profileError, signedInUserId]);
 
   // Load once on focus, then poll only while the message inbox is visible.
   // Avoid three simultaneous initial fetches on a fresh inbox mount.

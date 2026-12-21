@@ -30,8 +30,14 @@ export function normalizeSessionTimeToDb(time: unknown): string | null {
 }
 
 export function slotsOverlap(a: SlotTimeRange, b: SlotTimeRange): boolean {
-  // Zero-padded HH:MM:SS strings compare correctly lexicographically.
-  return a.start_time < b.end_time && b.start_time < a.end_time;
+  // Normalize first: legacy rows may store "9:00 AM" instead of
+  // "09:00:00", and raw string compare would miss the overlap.
+  const aStart = normalizeSessionTimeToDb(a.start_time);
+  const aEnd = normalizeSessionTimeToDb(a.end_time);
+  const bStart = normalizeSessionTimeToDb(b.start_time);
+  const bEnd = normalizeSessionTimeToDb(b.end_time);
+  if (!aStart || !aEnd || !bStart || !bEnd) return false;
+  return aStart < bEnd && bStart < aEnd;
 }
 
 export interface CustomSlotInput {
@@ -47,10 +53,12 @@ export interface CustomSlotInput {
 export function validateCustomSlot(input: CustomSlotInput): string | null {
   const { date, start_time, end_time, existingSlots } = input;
   const now = input.now ?? new Date();
-  if (!normalizeSessionTimeToDb(start_time) || !normalizeSessionTimeToDb(end_time)) {
+  const normalizedStart = normalizeSessionTimeToDb(start_time);
+  const normalizedEnd = normalizeSessionTimeToDb(end_time);
+  if (!normalizedStart || !normalizedEnd) {
     return 'Enter a valid start and end time.';
   }
-  if (start_time >= end_time) return 'End time must be after start time.';
+  if (normalizedStart >= normalizedEnd) return 'End time must be after start time.';
 
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = start_time.split(':').map(Number);
@@ -65,8 +73,16 @@ export function validateCustomSlot(input: CustomSlotInput): string | null {
   return null;
 }
 
-export function isBookedSlot(slot: { is_available?: boolean | null }): boolean {
-  return slot.is_available === false;
+export function isBookedSlot(slot: {
+  is_available?: boolean | null;
+  is_booked?: boolean | null;
+  booked_by?: unknown;
+}): boolean {
+  // Same meaning as student booking (lib/bookingSlots): a slot is
+  // booked only when a student actually holds it. is_available=false
+  // alone means unavailable, not booked, so it can still be deleted.
+  return slot.is_booked === true ||
+    (slot.booked_by !== null && slot.booked_by !== undefined && slot.booked_by !== '');
 }
 
 /**

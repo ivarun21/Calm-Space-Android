@@ -13,6 +13,8 @@ import { logger } from '@/lib/logger';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTimeToDb } from '@/lib/peerScheduleSafety';
+import { formatSlotTime } from '@/lib/bookingSlots';
+import { roleLabel } from '@/lib/profileBio';
 import { Alert } from '@/lib/appAlert';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
@@ -60,6 +62,20 @@ export default function PeerClientsPage() {
   const [filteredClients, setFilteredClients] = useState<ClientSession[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), 8000);
+    return () => clearTimeout(timer);
+  }, []);
+  // Legacy requests may carry only expert_id or only the registration
+  // number; match either so no request stays hidden from the peer.
+  const ownerFilter = profile?.registration_number
+    ? `expert_id.eq.${profile.id},expert_registration_number.eq.${profile.registration_number}`
+    : `expert_id.eq.${profile?.id}`;
+  const slotOwnerFilter = profile?.registration_number
+    ? `peer_id.eq.${profile.id},peer_registration_number.eq.${profile.registration_number}`
+    : `peer_id.eq.${profile?.id}`;
   const [refreshing, setRefreshing] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'complete'>('all');
   const [selectedClient, setSelectedClient] = useState<ClientDetails | null>(null);
@@ -106,25 +122,15 @@ export default function PeerClientsPage() {
   useEffect(() => {
     // A profile row can carry a null registration number; subscribing
     // with eq.null would open a dead channel and poll for nothing.
-    if (!isPeer || !profile?.registration_number) return;
+    if (!isPeer || !profile?.id) return;
 
     // Set up real-time subscription for instant updates
     const channel = supabase
-      .channel(uniqueChannelName(`peer_clients_${profile.registration_number}`))
-      .on(
-        'postgres_changes',
-        {
-          event: '*', // Listen to INSERT, UPDATE, DELETE
-          schema: 'public',
-          table: 'book_request',
-          filter: `expert_registration_number=eq.${profile.registration_number}`,
-        },
-        (payload) => {
-          logger.debug('Client session changed:', payload);
-          // Reload data immediately on any change
-          loadClients();
-        }
-      )
+      .channel(uniqueChannelName(`peer_clients_${profile.id}`))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'book_request', filter: `expert_id=eq.${profile.id}` },
+        () => { loadClients(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'book_request', filter: `expert_registration_number=eq.${profile.registration_number ?? -1}` },
+        () => { loadClients(); })
       .subscribe();
 
     // Also keep polling as backup (every 45 seconds)
@@ -149,7 +155,7 @@ export default function PeerClientsPage() {
   // must not flash a spinner or pop an alert every 45 seconds.
   const loadClients = async (silent = hasLoadedRef.current) => {
     const reg = profile?.registration_number;
-    if (!reg || !isPeer) { setRefreshing(false); setLoading(false); return; }
+    if (!profile?.id || !isPeer) { setRefreshing(false); setLoading(false); return; }
     const requestSeq = ++loadSeqRef.current;
     if (!silent) setLoading(true);
     try {
@@ -158,45 +164,46 @@ export default function PeerClientsPage() {
       const { data, error } = await supabase
         .from('book_request')
         .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_course, created_at')
-        .eq('expert_registration_number', reg)
+        .or(ownerFilter)
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(200);
 
       if (profileRegRef.current !== reg || loadSeqRef.current !== requestSeq) return;
       if (error) {
         logger.error('Error loading clients:', error);
-        if (!silent) {
-          Alert.alert('Error', 'Failed to load client sessions');
-          setClients([]);
-        }
+        setLoadError(true);
+        if (!silent) setClients([]);
       } else if (data) {
+        setLoadError(false);
         const decryptedData = profile?.id ? await decryptBookingRows(data, profile.id) : data;
         const transformedClients: ClientSession[] = decryptedData.map(session => ({
           id: session.id?.toString() || `session_${Math.random()}`,
           studentId: session.student_id || '',
-          studentName: session.user_name || session.student_name || 'Unknown Student',
+          studentName: (session.user_name || session.student_name || '').trim() || 'Unknown Student',
           studentReg: session.student_registration_number?.toString() || 'N/A',
           session_date: session.session_date || '',
           session_time: session.session_time || '',
-          booking_mode: session.booking_mode || undefined,
-          status: session.status || 'pending',
+          booking_mode: ['online', 'offline'].includes(String(session.booking_mode || '').toLowerCase())
+            ? String(session.booking_mode).toLowerCase() as 'online' | 'offline' : undefined,
+          status: (['pending', 'approved', 'rejected', 'complete'].includes(String(session.status || '').trim().toLowerCase())
+            ? String(session.status).trim().toLowerCase() : 'pending') as ClientSession['status'],
           notes: session.notes || session.reason || '',
           studentCourse: session.student_course || '',
           created_at: session.created_at || ''
         }));
         if (loadSeqRef.current !== requestSeq) return;
+        // Pending requests first so an old pending request is never
+        // buried under newer finished sessions.
+        transformedClients.sort((a, b) =>
+          (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
         setClients(transformedClients);
         hasLoadedRef.current = true;
       }
     } catch (error) {
       logger.error('Error loading clients:', error);
-      if (!silent && profileRegRef.current === reg && loadSeqRef.current === requestSeq) {
-        if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
-          Alert.alert('Network Error', 'Unable to load clients. Please check your internet connection.');
-        } else {
-          Alert.alert('Error', 'An error occurred while loading clients');
-        }
-        setClients([]);
+      if (profileRegRef.current === reg && loadSeqRef.current === requestSeq) {
+        setLoadError(true);
+        if (!silent) setClients([]);
       }
     } finally {
       if (profileRegRef.current === reg && loadSeqRef.current === requestSeq) {
@@ -235,12 +242,14 @@ export default function PeerClientsPage() {
   const handleViewDetails = async (client: ClientSession) => {
     try {
       // Fetch additional user details from profiles table
-      const { data: profileData, error } = await fetchPublicProfileByRegistration(
-        parseInt(client.studentReg),
-      );
+      const regNumber = Number.parseInt(client.studentReg, 10);
+      const { data: profileData, error } = Number.isSafeInteger(regNumber) && regNumber > 0
+        ? await fetchPublicProfileByRegistration(regNumber)
+        : { data: null, error: null };
 
       if (error) {
         logger.error('Error fetching client details:', error);
+        Alert.alert('Details unavailable', 'Some student details could not be loaded. You can still see the session below.');
       }
 
       // Combine client session data with profile data
@@ -289,16 +298,24 @@ export default function PeerClientsPage() {
   const freeBookedSlot = async (sessionData: any): Promise<boolean> => {
     const startTime = normalizeSessionTimeToDb(sessionData.session_time);
     if (!startTime) return false;
-    const { data, error } = await supabase
-      .from('student_schedule')
-      .update({ is_available: true, is_booked: false, booked_by: null })
-      .eq('peer_registration_number', profile?.registration_number)
-      .eq('date', sessionData.session_date)
-      .eq('start_time', startTime)
-      .eq('booked_by', sessionData.student_id)
-      .select('id');
-    if (error) logger.error('Error freeing slot:', error);
-    return !error && !!data?.length;
+    // Legacy slots may store the start as "09:00" or "9:00 AM"; try
+    // every stored form, always tied to this student (booked_by).
+    const variants = Array.from(new Set([
+      startTime, startTime.slice(0, 5), sessionData.session_time,
+    ].filter(Boolean)));
+    for (const variant of variants) {
+      const { data, error } = await supabase
+        .from('student_schedule')
+        .update({ is_available: true, is_booked: false, booked_by: null })
+        .or(slotOwnerFilter)
+        .eq('date', sessionData.session_date)
+        .eq('start_time', variant)
+        .eq('booked_by', sessionData.student_id)
+        .select('id');
+      if (error) logger.error('Error freeing slot:', error);
+      if (!error && data?.length) return true;
+    }
+    return false;
   };
 
   const handleApprove = async (clientId: string) => {
@@ -316,7 +333,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
@@ -331,40 +348,58 @@ export default function PeerClientsPage() {
               }
 
               const sessionTimeFormatted = normalizeSessionTimeToDb(sessionData.session_time);
-              const peerRegNum = parseInt(profile?.registration_number?.toString() || '0', 10);
               if (!sessionTimeFormatted) {
                 Alert.alert('Error', 'This session has an invalid time.');
                 return;
               }
+              const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sessionData.session_date ?? '');
+              if (!dateMatch) {
+                Alert.alert('Error', 'This session has an invalid date.');
+                return;
+              }
+              const [startHour, startMinute] = sessionTimeFormatted.split(':').map(Number);
+              const startsAt = new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1,
+                Number(dateMatch[3]), startHour ?? 0, startMinute ?? 0);
+              if (startsAt.getTime() <= Date.now()) {
+                Alert.alert('Time Passed', 'This session time has already passed, so it cannot be approved. Please reject it.');
+                return;
+              }
 
-              const { data: matchingSlot, error: slotCheckError } = await supabase
+              const { data: matchingSlots, error: slotCheckError } = await supabase
                 .from('student_schedule')
                 .select('*')
-                .eq('peer_registration_number', peerRegNum)
+                .or(slotOwnerFilter)
                 .eq('date', sessionData.session_date)
-                .eq('start_time', sessionTimeFormatted)
-                .maybeSingle();
+                .eq('start_time', sessionTimeFormatted);
 
               if (slotCheckError) {
                 logger.error('Error checking slot availability:', slotCheckError);
                 Alert.alert('Error', 'Failed to check slot availability');
                 return;
               }
+              // Duplicate rows at one time: prefer the slot reserved
+              // for this student, else a truly free one.
+              const matchingSlot = (matchingSlots || []).find(
+                (slot: any) => String(slot.booked_by ?? '') === String(sessionData.student_id))
+                || (matchingSlots || []).find(
+                  (slot: any) => slot.is_available !== false && !slot.is_booked && !slot.booked_by)
+                || (matchingSlots || [])[0];
 
               const reservedForStudent = !!matchingSlot
                 && String(matchingSlot.booked_by ?? '') === String(sessionData.student_id);
-              if (!matchingSlot || (!matchingSlot.is_available && !reservedForStudent)) {
+              if (!matchingSlot || (matchingSlot.is_available === false && !reservedForStudent)) {
                 Alert.alert(
                   'Slot Unavailable',
-                  'This time slot is no longer available. It may have been booked by another student.',
+                  'This time slot is no longer available, so this request has been rejected. The student will be informed.',
                   [{ text: 'OK' }]
                 );
                 await supabase
                   .from('book_request')
                   .update({ status: 'rejected' })
                   .eq('id', clientId)
-                  .eq('expert_registration_number', profile?.registration_number)
+                  .or(ownerFilter)
                   .eq('status', 'pending');
+                void requestEventPush('booking', clientId);
                 await loadClients();
                 return;
               }
@@ -378,7 +413,7 @@ export default function PeerClientsPage() {
               const { data: claimedSlot, error: claimError } = await (
                 reservedForStudent
                   ? claimQuery.eq('booked_by', sessionData.student_id)
-                  : claimQuery.eq('is_available', true)
+                  : claimQuery.neq('is_available', false).is('booked_by', null).not('is_booked', 'is', true)
               ).select('id').maybeSingle();
 
               if (claimError || !claimedSlot) {
@@ -396,7 +431,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .update({ status: 'approved' })
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .eq('status', 'pending')
                 .select('id')
                 .maybeSingle();
@@ -443,7 +478,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
@@ -462,7 +497,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .update({ status: 'rejected' })
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .eq('status', sessionData.status)
                 .select('id')
                 .maybeSingle();
@@ -474,10 +509,11 @@ export default function PeerClientsPage() {
                 return;
               }
 
-              // Pending booking already reserves the slot; free it too.
-              if (sessionData.status === 'approved' || sessionData.status === 'pending') {
+              // Free the slot if this session holds it. A pending
+              // request may never have reserved one; that is fine.
+              {
                 const freed = await freeBookedSlot(sessionData);
-                if (!freed) {
+                if (!freed && sessionData.status === 'approved') {
                   Alert.alert(
                     'Session Rejected',
                     'The session was rejected, but its slot could not be freed. Please check your schedule.',
@@ -517,7 +553,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
@@ -533,7 +569,11 @@ export default function PeerClientsPage() {
               // A future session cannot be completed before it happens.
               const startTime = normalizeSessionTimeToDb(sessionData.session_time);
               const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sessionData.session_date ?? '');
-              if (startTime && dateMatch) {
+              if (!startTime || !dateMatch) {
+                Alert.alert('Error', 'This session has an invalid date or time, so it cannot be marked as completed.');
+                return;
+              }
+              {
                 const [hour, minute] = startTime.split(':').map(Number);
                 const startsAt = new Date(
                   Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]),
@@ -548,7 +588,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .update({ status: 'complete' })
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .eq('status', 'approved')
                 .select('id')
                 .maybeSingle();
@@ -580,7 +620,10 @@ export default function PeerClientsPage() {
   };
 
   const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr ?? '');
+    const date = match
+      ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+      : new Date(dateStr);
     if (Number.isNaN(date.getTime())) return 'Date not set';
     return date.toLocaleDateString('en-US', {
       month: 'short',
@@ -589,33 +632,35 @@ export default function PeerClientsPage() {
     });
   };
 
-  const formatTime = (timeStr: string) => {
-    try {
-      const [hours, minutes] = timeStr.split(':');
-      const hour = parseInt(hours);
-      if (Number.isNaN(hour) || !minutes) return timeStr;
-      const ampm = hour >= 12 ? 'PM' : 'AM';
-      const displayHour = hour % 12 || 12;
-      return `${displayHour}:${minutes} ${ampm}`;
-    } catch {
-      return timeStr;
-    }
-  };
+  const formatTime = (timeStr: string) => formatSlotTime(timeStr);
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'pending': return '#C98E36';
-      case 'approved': return '#7FB894';
-      case 'rejected': return '#7A68C8';
-      case 'complete': return '#8B7AC8';
+      case 'pending': return '#8A5A12';
+      case 'approved': return '#1E6B3C';
+      case 'rejected': return '#9D174D';
+      case 'complete': return '#4B3A8F';
       default: return '#4B4560';
     }
   };
 
   if (!isPeer) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
+      <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
+        {waited ? (
+          <>
+            <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center' }}>
+              We could not load your clients. Please check your connection.
+            </Text>
+            <TouchableOpacity onPress={() => router.replace('/student/student-home' as never)}
+              accessibilityRole="button" accessibilityLabel="Go to Home"
+              style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
+        )}
       </View>
     );
   }
@@ -699,13 +744,22 @@ export default function PeerClientsPage() {
         <View style={styles.emptyContainer}>
           <Ionicons name="people-outline" size={80} color={'#4B4560'} />
           <Text style={styles.emptyText}>
-            {searchQuery ? 'No matching clients found' : 'No client sessions yet'}
+            {loadError && !searchQuery ? 'Could Not Load Clients' : searchQuery ? 'No matching clients found' : 'No client sessions yet'}
           </Text>
           <Text style={styles.emptySubText}>
-            {searchQuery
-              ? 'Try adjusting your search'
-              : 'Client session requests will appear here'}
+            {loadError && !searchQuery
+              ? 'Check your connection and try again.'
+              : searchQuery
+                ? 'Try adjusting your search'
+                : 'Client session requests will appear here'}
           </Text>
+          {loadError && !searchQuery && (
+            <TouchableOpacity onPress={() => { void loadClients(false); }}
+              accessibilityRole="button" accessibilityLabel="Retry loading clients"
+              style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Retry</Text>
+            </TouchableOpacity>
+          )}
         </View>
       ) : (
         <ScrollView
@@ -851,15 +905,26 @@ export default function PeerClientsPage() {
               )}
 
               {client.status === 'approved' && (
-                <TouchableOpacity
-                  style={[styles.actionButton, styles.completeButton, actionInFlightId === client.id && { opacity: 0.5 }]}
-                  onPress={() => handleComplete(client.id)}
-                  disabled={actionInFlightId === client.id}
-                  accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
-                >
-                  <Ionicons name="checkmark-done" size={20} color="white" />
-                  <Text style={styles.actionButtonText}>Mark as Completed</Text>
-                </TouchableOpacity>
+                <View style={styles.actionButtons}>
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.completeButton, actionInFlightId === client.id && { opacity: 0.5 }]}
+                    onPress={() => handleComplete(client.id)}
+                    disabled={actionInFlightId === client.id}
+                    accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
+                  >
+                    <Ionicons name="checkmark-done" size={20} color="white" />
+                    <Text style={styles.actionButtonText}>Mark as Completed</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.rejectButton, actionInFlightId === client.id && { opacity: 0.5 }]}
+                    onPress={() => handleReject(client.id)}
+                    disabled={actionInFlightId === client.id}
+                    accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
+                  >
+                    <Ionicons name="close-circle" size={20} color="white" />
+                    <Text style={styles.actionButtonText}>Cancel Session</Text>
+                  </TouchableOpacity>
+                </View>
               )}
             </TouchableOpacity>
           ))}
@@ -931,7 +996,7 @@ export default function PeerClientsPage() {
                       <Ionicons name="briefcase" size={20} color={'#5B4BC4'} />
                       <View style={styles.modalDetailContent}>
                         <Text style={styles.modalDetailLabel}>User Type</Text>
-                        <Text style={styles.modalDetailValue}>{selectedClient.studentType}</Text>
+                        <Text style={styles.modalDetailValue}>{roleLabel(selectedClient.studentType) || 'Student'}</Text>
                       </View>
                     </View>
                   )}
@@ -990,10 +1055,12 @@ export default function PeerClientsPage() {
                     <View style={styles.modalDetailContent}>
                       <Text style={styles.modalDetailLabel}>Requested On</Text>
                       <Text style={styles.modalDetailValue}>
-                        {new Date(selectedClient.created_at).toLocaleString('en-US', {
-                          dateStyle: 'medium',
-                          timeStyle: 'short'
-                        })}
+                        {Number.isNaN(new Date(selectedClient.created_at).getTime())
+                          ? 'Date not set'
+                          : new Date(selectedClient.created_at).toLocaleString('en-US', {
+                              dateStyle: 'medium',
+                              timeStyle: 'short'
+                            })}
                       </Text>
                     </View>
                   </View>
@@ -1041,18 +1108,32 @@ export default function PeerClientsPage() {
                   )}
 
                   {selectedClient.status === 'approved' && (
-                    <TouchableOpacity
-                      style={[styles.actionButton, styles.completeButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
-                      disabled={actionInFlightId === selectedClient.id}
-                      accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
-                      onPress={() => {
-                        setShowDetailsModal(false);
-                        handleComplete(selectedClient.id);
-                      }}
-                    >
-                      <Ionicons name="checkmark-done" size={20} color="white" />
-                      <Text style={styles.actionButtonText}>Mark as Completed</Text>
-                    </TouchableOpacity>
+                    <View style={styles.actionButtons}>
+                      <TouchableOpacity
+                        style={[styles.actionButton, styles.completeButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                        disabled={actionInFlightId === selectedClient.id}
+                        accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
+                        onPress={() => {
+                          setShowDetailsModal(false);
+                          handleComplete(selectedClient.id);
+                        }}
+                      >
+                        <Ionicons name="checkmark-done" size={20} color="white" />
+                        <Text style={styles.actionButtonText}>Mark as Completed</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionButton, styles.rejectButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                        disabled={actionInFlightId === selectedClient.id}
+                        accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
+                        onPress={() => {
+                          setShowDetailsModal(false);
+                          handleReject(selectedClient.id);
+                        }}
+                      >
+                        <Ionicons name="close-circle" size={20} color="white" />
+                        <Text style={styles.actionButtonText}>Cancel Session</Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
               </ScrollView>

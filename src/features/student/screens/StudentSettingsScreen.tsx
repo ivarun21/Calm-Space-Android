@@ -26,6 +26,7 @@ import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
+import { roleLabel } from '@/lib/profileBio';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -43,7 +44,7 @@ export default function StudentSetting() {
   const currentUserId = session?.user.id ?? null;
   const currentUserRef = useRef(currentUserId);
   currentUserRef.current = currentUserId;
-  const { data: profile, isLoading } = useProfile(currentUserId);
+  const { data: profile, isLoading, isError: profileError, refetch: refetchProfile } = useProfile(currentUserId);
   const safeProfile = profile?.id === currentUserId ? profile : null;
   const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
     ? selectedProfilePic : 0;
@@ -178,6 +179,21 @@ export default function StudentSetting() {
     }).start();
   }, [fadeAnim]);
 
+  if (profileError && !profile) {
+    return (
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>Could not load your profile. Please check your connection.</Text>
+          <TouchableOpacity onPress={() => { void refetchProfile(); }} accessibilityRole="button" accessibilityLabel="Retry loading profile"
+            style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+        <PanelTabBar panel="student" active="settings" />
+      </LinearGradient>
+    );
+  }
+
   if (isLoading) {
     return (
       <LinearGradient
@@ -304,7 +320,7 @@ export default function StudentSetting() {
             accessibilityRole="button" accessibilityLabel="Edit your profile photo">
             <Text style={styles.editPhotoText}>Edit your profile photo</Text>
           </TouchableOpacity>
-          <Text style={styles.profileName}>{profile?.name}</Text>
+          <Text style={styles.profileName}>{profile?.name?.trim() || 'Your Profile'}</Text>
           <Text style={styles.profileSub}>{profile?.bio?.trim() || (profile?.username ? `@${profile.username}` : 'Finding my peace')}</Text>
 
           <View style={styles.statRow}>
@@ -313,7 +329,7 @@ export default function StudentSetting() {
               <Text style={styles.statLab}><Ionicons name="id-card-outline" size={14} color="#4B4560" /> Registration No.</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#FBDCE6' }]}>
-              <Text style={[styles.statVal, { color: '#9D174D' }]}>{profile?.type ?? '—'}</Text>
+              <Text style={[styles.statVal, { color: '#171233' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{roleLabel(profile?.type) || '—'}</Text>
               <Text style={styles.statLab}><Ionicons name="flag-outline" size={14} color="#4B4560" /> Account Type</Text>
             </View>
           </View>
@@ -326,7 +342,7 @@ export default function StudentSetting() {
           <View style={styles.infoBox}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="person-circle" size={24} color={'#5B4BC4'} />
-              <Text style={styles.sectionTitle}>Student Information</Text>
+              <Text style={styles.sectionTitle}>Profile Information</Text>
             </View>
             {infoRow('person-outline', 'Full Name', profile?.name)}
             {!!profile?.username && infoRow('at-outline', 'Username', `@${profile.username}`)}
