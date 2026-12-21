@@ -39,7 +39,8 @@ Dhyaan rahe:
 
 - Project number khaali rehne tak app chup-chaap check chhod deta hai,
   app kabhi rukta nahi.
-- Google ki muft seema roz 10,000 token decode ki hai; app-start par
-  ek check hota hai, isliye abhi ke user par kaafi hai.
+- Google ki muft seema roz 10,000 token decode ki hai; din mein ek
+  user ki ek hi jaanch hoti hai, usi din dobara app khulne par
+  jaanch nahi hoti, isliye seema bachi rehti hai.
 - Service account key leak ho jaye to Google Cloud se key delete
   karke nayi banao aur Supabase secret badal do.

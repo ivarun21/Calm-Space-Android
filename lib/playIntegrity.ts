@@ -9,6 +9,7 @@
 // 2. Edge Function deploy + Google service account secret.
 // Tab tak ye chup-chaap null deta hai, app rukta nahi.
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -16,6 +17,19 @@ import { logger } from './logger';
 import { supabase } from './supabase';
 
 let preparedFor: string | null = null;
+// Isi process mein do app-start call ek saath aa jayein to bhi
+// ek user ki ek hi jaanch ho.
+const checkedThisProcess = new Set<string>();
+
+export function playIntegrityCheckedStorageKey(userId: string): string {
+  return `play_integrity_checked:${userId}`;
+}
+
+/** Bharat ka calendar din (Asia/Kolkata), YYYY-MM-DD. */
+export function playIntegrityDayKey(now: Date = new Date()): string {
+  const india = new Date(now.getTime() + (5 * 60 + 30) * 60 * 1000);
+  return india.toISOString().slice(0, 10);
+}
 
 export function playIntegrityCloudProjectNumber(): string | null {
   const value = Constants.expoConfig?.extra?.playIntegrityCloudProjectNumber;
@@ -68,7 +82,9 @@ export interface PlayIntegrityVerdict {
 
 /**
  * App-start integrity check: token lekar server (verify-integrity
- * Edge Function) se verdict lena. Fail-open hai — project number na
+ * Edge Function) se verdict lena. Din mein ek user ki ek hi jaanch
+ * hoti hai; usi din dobara app khulne par jaanch nahi hoti, taaki
+ * Google ki roz wali seema bache. Fail-open hai — project number na
  * ho, login na ho, network ya server fail ho, to null aur app normal
  * chalega. Verdict par app khud koi rok nahi lagata; rok lagani ho to
  * server-side action par lagni chahiye, yahan nahi.
@@ -79,6 +95,17 @@ export async function verifyPlayIntegrityOnServer(): Promise<PlayIntegrityVerdic
     const { data } = await supabase.auth.getSession();
     const userId = data.session?.user?.id;
     if (!userId) return null;
+
+    const today = playIntegrityDayKey();
+    const processKey = `${userId}:${today}`;
+    if (checkedThisProcess.has(processKey)) return null;
+    // Do call ek saath aayein to dusri yahin ruk jaye.
+    checkedThisProcess.add(processKey);
+    const storageKey = playIntegrityCheckedStorageKey(userId);
+    const lastCheckedDay = await AsyncStorage.getItem(storageKey).catch(
+      () => null,
+    );
+    if (lastCheckedDay === today) return null;
 
     // requestHash is user + is pal se bandha hai, taaki token kisi
     // aur action/user par dobara na chal sake. Server hash aur
@@ -93,7 +120,17 @@ export async function verifyPlayIntegrityOnServer(): Promise<PlayIntegrityVerdic
     );
 
     const token = await requestPlayIntegrityToken(requestHash);
-    if (!token) return null;
+    if (!token) {
+      // Token bana hi nahi, Google ki seema use nahi hui; agli baar
+      // app khulne par koshish ho sakti hai.
+      checkedThisProcess.delete(processKey);
+      return null;
+    }
+
+    // Server ko bhejne se pehle aaj ka marker laga do. Jawab raste
+    // mein kho jaye to bhi usi din dobara jaanch nahi hogi, kyunki
+    // Google par decode ho chuka ho sakta hai.
+    await AsyncStorage.setItem(storageKey, today).catch(() => undefined);
 
     const { data: verdict, error } = await supabase.functions.invoke(
       'verify-integrity',

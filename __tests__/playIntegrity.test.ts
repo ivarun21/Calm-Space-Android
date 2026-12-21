@@ -15,6 +15,17 @@ describe('Play Integrity', () => {
     expect(client).toContain('if (!userId) return null;');
   });
 
+  it('din mein ek user ki ek hi jaanch hoti hai', () => {
+    const client = read('lib/playIntegrity.ts');
+    expect(client).toContain('playIntegrityCheckedStorageKey');
+    expect(client).toContain('playIntegrityDayKey');
+    expect(client).toContain('if (lastCheckedDay === today)');
+    // Marker server ko bhejne se pehle lagta hai.
+    expect(client.indexOf('AsyncStorage.setItem(storageKey, today)')).toBeLessThan(
+      client.indexOf("supabase.functions.invoke(\n      'verify-integrity'"),
+    );
+  });
+
   it('server Google se decode karke verdict jaanchta hai, jhootha pass nahi', () => {
     const server = read('supabase/functions/verify-integrity/index.ts');
     expect(server).toContain('decodeIntegrityToken');
