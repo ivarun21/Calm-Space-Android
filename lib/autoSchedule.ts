@@ -3,9 +3,8 @@ import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 
-/** Default session times (50-minute slots, lunch hour skipped). */
+/** Default session times from 9:00 AM (50-minute slots, lunch skipped). */
 export const DEFAULT_SLOT_TIMES = [
-  { start_time: '08:00:00', end_time: '08:50:00' },
   { start_time: '09:00:00', end_time: '09:50:00' },
   { start_time: '10:00:00', end_time: '10:50:00' },
   { start_time: '11:00:00', end_time: '11:50:00' },
@@ -41,6 +40,8 @@ export function planAutoSlots(input: {
   for (let offset = 0; offset < days; offset += 1) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     const dateString = localDateString(date);
+    // Sunday ko koi slot nahi banta (Varun, 21 Dec 2026).
+    if (date.getDay() === 0) continue;
     if (cleared.has(dateString)) continue;
     // A date with one legacy slot must still get its missing default
     // times; only cleared dates stay empty. Without slot detail, keep

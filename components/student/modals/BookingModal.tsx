@@ -56,14 +56,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const bookingInFlight = useRef(false);
   const insets = useSafeAreaInsets();
 
-  // Computed per render (30 items) so dates never go stale across midnight.
+  // Computed per render so dates never go stale across midnight.
+  // Pichhli date kabhi nahi, Sunday kabhi nahi: aaj se aage ke
+  // 30 bookable din (Sunday chhodkar).
   const dates = (() => {
     const result: { value: string; label: string }[] = [];
     const today = new Date();
 
-    for (let offset = 0; offset < 30; offset += 1) {
+    for (let offset = 0; result.length < 30; offset += 1) {
       const date = new Date(today);
       date.setDate(today.getDate() + offset);
+      if (date.getDay() === 0) continue;
       const value = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
         .map((part) => part.toString().padStart(2, '0'))
         .join('-');
@@ -142,6 +145,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       .map((part) => String(part).padStart(2, '0')).join(':');
     if (selectedDate === todayValue && normalizedTime <= nowTime) {
       setBookingError('That time has already passed. Please choose another time.');
+      return;
+    }
+    if (normalizedTime < '09:00:00') {
+      setBookingError('Slots start from 9:00 AM. Please choose another time.');
       return;
     }
     const reasonCheck = validateText(reason, { label: 'Reason', maxLength: 500, required: false });

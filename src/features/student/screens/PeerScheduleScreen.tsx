@@ -16,7 +16,7 @@ import {
   isBookedSlot,
   validateCustomSlot,
 } from '@/lib/peerScheduleSafety';
-import { formatSlotTime } from '@/lib/bookingSlots';
+import { formatSlotTime, isBookableDate } from '@/lib/bookingSlots';
 import { validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
@@ -39,7 +39,6 @@ interface TimeSlot {
 }
 
 const DEFAULT_SLOTS = [
-  { start: '08:00:00', end: '08:50:00' },
   { start: '09:00:00', end: '09:50:00' },
   { start: '10:00:00', end: '10:50:00' },
   { start: '11:00:00', end: '11:50:00' },
@@ -310,10 +309,14 @@ export default function PeerSchedule() {
 
   const handleAddDefaultSlots = async () => {
     if (!selectedDate || !profile) return;
+    if (!isBookableDate(formatDateToLocalString(selectedDate))) {
+      Alert.alert('Invalid Date', 'Slots cannot be added on a past date or a Sunday.');
+      return;
+    }
 
     Alert.alert(
       'Add Default Slots',
-      'Add default time slots (8AM-3:50PM)?',
+      'Add default time slots (9AM-3:50PM)?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -580,35 +583,41 @@ export default function PeerSchedule() {
 
         {/* Calendar Days */}
         <View style={styles.daysGrid}>
-          {days.map((day, index) => (
+          {days.map((day, index) => {
+            // Pichhli date aur Sunday select hi nahi hoti.
+            const blocked = !!day && !isBookableDate(formatDateToLocalString(day));
+            return (
             <TouchableOpacity
               key={index}
               style={[
                 styles.dayCell,
                 !day && styles.emptyCell,
-                day && isToday(day) && styles.todayCell,
-                day && hasSchedule(day) && styles.scheduledCell
+                blocked && styles.blockedCell,
+                day && !blocked && isToday(day) && styles.todayCell,
+                day && !blocked && hasSchedule(day) && styles.scheduledCell
               ]}
-              onPress={() => day && handleDatePress(day)}
-              disabled={!day}
+              onPress={() => day && !blocked && handleDatePress(day)}
+              disabled={!day || blocked}
               accessibilityRole="button"
               accessibilityLabel={day ? day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : undefined}
-              accessibilityState={{ disabled: !day, selected: Boolean(day && selectedDate && day.toDateString() === selectedDate.toDateString()) }}
+              accessibilityState={{ disabled: !day || blocked, selected: Boolean(day && selectedDate && day.toDateString() === selectedDate.toDateString()) }}
             >
               {day && (
                 <>
                   <Text style={[
                     styles.dayText,
+                    blocked && styles.blockedText,
                     isToday(day) && styles.todayText,
-                    hasSchedule(day) && styles.scheduledText
+                    !blocked && hasSchedule(day) && styles.scheduledText
                   ]}>
                     {day.getDate()}
                   </Text>
-                  {hasSchedule(day) && <View style={styles.scheduleDot} />}
+                  {!blocked && hasSchedule(day) && <View style={styles.scheduleDot} />}
                 </>
               )}
             </TouchableOpacity>
-          ))}
+            );
+          })}
         </View>
       </View>
     );
@@ -1047,6 +1056,12 @@ const styles = StyleSheet.create({
   },
   emptyCell: {
     opacity: 0,
+  },
+  blockedCell: {
+    opacity: 0.35,
+  },
+  blockedText: {
+    color: '#8A84A3',
   },
   todayCell: {
     backgroundColor: '#5B4BC4' + '20',

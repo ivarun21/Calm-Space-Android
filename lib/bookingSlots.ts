@@ -47,14 +47,35 @@ export function formatSlotTime(value: unknown): string {
   return `${displayHour}:${minute} ${period}`;
 }
 
+/** Sessions never start before 9:00 AM (Varun, 21 Dec 2026). */
+export const SLOT_DAY_START = '09:00:00';
+
+/** True for a Sunday YYYY-MM-DD (local calendar day, never UTC). */
+export function isSundayDateString(date: string): boolean {
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) return false;
+  return new Date(year, month - 1, day).getDay() === 0;
+}
+
+/**
+ * A date students may book and providers may add slots on: today or
+ * later, never a Sunday. Past dates and Sundays stay unselectable in
+ * every calendar (student booking, expert schedule, peer schedule).
+ */
+export function isBookableDate(date: string, now: Date = new Date()): boolean {
+  return date >= localDateString(now) && !isSundayDateString(date);
+}
+
 export function isBookedSlot(slot: BookableSlotLike): boolean {
   return slot.is_booked === true ||
     (slot.booked_by !== null && slot.booked_by !== undefined && slot.booked_by !== '');
 }
 
 /**
- * Slots a student may still book: available, not booked, and not in the
- * past. Past dates yield none; for today, start times at/before the local
+ * Slots a student may still book: available, not booked, not in the
+ * past, never on a Sunday, and never starting before 9:00 AM. Past
+ * dates and Sundays yield none (old Sunday/8 AM rows already in the
+ * database stay hidden); for today, start times at/before the local
  * current time are hidden.
  */
 export function filterBookableSlots<T extends BookableSlotLike>(
@@ -63,7 +84,7 @@ export function filterBookableSlots<T extends BookableSlotLike>(
   now: Date = new Date(),
 ): T[] {
   const today = localDateString(now);
-  if (date < today) return [];
+  if (date < today || isSundayDateString(date)) return [];
   const nowTime = [now.getHours(), now.getMinutes(), now.getSeconds()]
     .map((part) => String(part).padStart(2, '0')).join(':');
   return slots.filter((slot) => {
@@ -71,7 +92,7 @@ export function filterBookableSlots<T extends BookableSlotLike>(
     // false hides a slot, otherwise old experts show no times at all.
     if (slot.is_available === false || isBookedSlot(slot)) return false;
     const start = normalizeSessionTime(slot.start_time);
-    if (!start) return false;
+    if (!start || start < SLOT_DAY_START) return false;
     return date > today || start > nowTime;
   });
 }

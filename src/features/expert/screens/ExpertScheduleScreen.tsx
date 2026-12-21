@@ -8,7 +8,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, S
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
-import { formatSlotTime, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
+import { formatSlotTime, isBookableDate, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
 import { validateTimeOfDay } from '@/lib/validation';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -30,11 +30,11 @@ interface TimeSlot {
   created_at?: string;
 }
 
-// Generate default time slots from 8:00 AM to 3:50 PM (50-minute sessions)
+// Generate default time slots from 9:00 AM to 3:50 PM (50-minute sessions)
 const generateDefaultSlots = (): { start: string; end: string }[] => {
   const slots: { start: string; end: string }[] = [];
   // 9:00-9:50, 10:00-10:50, 11:00-11:50, 12:00-12:50, 2:00-2:50, 3:00-3:50
-  const hours = [8, 9, 10, 11, 12, 14, 15]; // Skip 13 (1:00 PM)
+  const hours = [9, 10, 11, 12, 14, 15]; // Skip 13 (1:00 PM)
 
   hours.forEach(hour => {
     slots.push({
@@ -230,6 +230,14 @@ export default function ExpertSchedulePage() {
       Alert.alert('Invalid Time', 'This time has already passed. Choose a future time.');
       return;
     }
+    if (selectedDate.getDay() === 0) {
+      Alert.alert('Invalid Date', 'Sunday slots are not available. Choose another day.');
+      return;
+    }
+    if (startTime < '09:00:00') {
+      Alert.alert('Invalid Time', 'Slots start from 9:00 AM. Choose 9:00 AM or later.');
+      return;
+    }
 
     // Validate time range
     if (startTime >= endTime) {
@@ -327,10 +335,14 @@ export default function ExpertSchedulePage() {
 
   const handleAddDefaultSlots = async () => {
     if (!selectedDate) return;
+    if (!isBookableDate(formatDateToLocalString(selectedDate))) {
+      Alert.alert('Invalid Date', 'Slots cannot be added on a past date or a Sunday.');
+      return;
+    }
 
     Alert.alert(
       'Add Default Slots',
-      'Add all default time slots (8:00 AM - 3:50 PM) for this date?',
+      'Add all default time slots (9:00 AM - 3:50 PM) for this date?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -617,36 +629,42 @@ export default function ExpertSchedulePage() {
 
         {/* Calendar Days */}
         <View style={styles.daysGrid}>
-          {days.map((day, index) => (
+          {days.map((day, index) => {
+            // Pichhli date aur Sunday select hi nahi hoti.
+            const blocked = !!day && !isBookableDate(formatDateToLocalString(day));
+            return (
             <TouchableOpacity
               key={index}
               style={[
                 styles.dayCell,
                 !day && styles.emptyCell,
-                day && isToday(day) && styles.todayCell,
-                day && hasSchedule(day) && styles.scheduledCell,
+                blocked && styles.blockedCell,
+                day && !blocked && isToday(day) && styles.todayCell,
+                day && !blocked && hasSchedule(day) && styles.scheduledCell,
                 day && selectedDate && day.toDateString() === selectedDate.toDateString() && styles.selectedCell
               ]}
-              onPress={() => day && handleDatePress(day)}
-              disabled={!day}
+              onPress={() => day && !blocked && handleDatePress(day)}
+              disabled={!day || blocked}
               accessibilityRole="button"
               accessibilityLabel={day ? day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : undefined}
-              accessibilityState={{ disabled: !day, selected: !!day && !!selectedDate && day.toDateString() === selectedDate.toDateString() }}
+              accessibilityState={{ disabled: !day || blocked, selected: !!day && !!selectedDate && day.toDateString() === selectedDate.toDateString() }}
             >
               {day && (
                 <>
                   <Text style={[
                     styles.dayText,
+                    blocked && styles.blockedText,
                     isToday(day) && styles.todayText,
-                    hasSchedule(day) && styles.scheduledText
+                    !blocked && hasSchedule(day) && styles.scheduledText
                   ]}>
                     {day.getDate()}
                   </Text>
-                  {hasSchedule(day) && <View style={styles.scheduleDot} />}
+                  {!blocked && hasSchedule(day) && <View style={styles.scheduleDot} />}
                 </>
               )}
             </TouchableOpacity>
-          ))}
+            );
+          })}
         </View>
       </View>
     );
@@ -789,7 +807,7 @@ export default function ExpertSchedulePage() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap a date to manage its slots. Default slots are added for the next 30 days; deleted slots stay deleted.
+              Tap a date to manage its slots. Slots start from 9:00 AM, with no Sunday slots. Default slots are added for the next 30 days; deleted slots stay deleted.
             </Text>
           </View>
         </View>
@@ -1096,6 +1114,12 @@ const styles = StyleSheet.create({
   },
   emptyCell: {
     opacity: 0,
+  },
+  blockedCell: {
+    opacity: 0.35,
+  },
+  blockedText: {
+    color: '#8A84A3',
   },
   todayCell: {
     backgroundColor: '#5B4BC4' + '20',

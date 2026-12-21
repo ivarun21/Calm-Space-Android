@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 import { Profile } from '@/types/Profile';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { mapApiError } from '@/lib/errorHandler';
-import { filterBookableSlots, normalizeSessionTime } from '@/lib/bookingSlots';
+import { filterBookableSlots, isBookableDate, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isBookingRpcMissing, resolveSlotOwner } from '@/lib/bookingAttempt';
 import { requestEventPush } from '@/lib/notificationService';
 import { recordAudit } from '@/lib/integrity';
@@ -97,6 +97,14 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     }
 
     const wantedTime = normalizeSessionTime(params.time);
+    // Pichhli date, Sunday, ya 9 AM se pehle ki booking kabhi nahi —
+    // purani screen se stale date/time aaye to bhi yahi rukegi.
+    if (!isBookableDate(params.date)) {
+      throw new Error('That date is not available for booking. Please choose another day.');
+    }
+    if (!wantedTime || wantedTime < '09:00:00') {
+      throw new Error('Slots start from 9:00 AM. Please choose another time.');
+    }
     // Book the exact slot the student tapped: two slots can share a
     // start time, so start-time alone can claim the wrong one. The
     // time lookup stays only for callers that pass no slot id.
