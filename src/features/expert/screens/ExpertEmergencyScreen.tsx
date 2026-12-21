@@ -9,7 +9,8 @@ import { usePermissions } from '@/lib/useAppPermissions';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { useRef, useState } from 'react';
 import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
-import { openExternalUrl } from '@/lib/externalLinkSafety';
+import { callHelpline } from '@/lib/callHelpline';
+import { Linking } from 'react-native';
 import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
@@ -23,7 +24,7 @@ const CONTENT_TOP_PADDING = Math.max(100, (StatusBar.currentHeight ?? 0) + 76);
 export default function Emergency() {
   const router = useRouter();
   const { session } = useAuth();
-  const { data: profile } = useProfile(session?.user?.id);
+  const { data: profile, isLoading: profileLoading } = useProfile(session?.user?.id);
   const { 
     isRationaleVisible, 
     setIsRationaleVisible, 
@@ -46,13 +47,18 @@ export default function Emergency() {
     try {
       const result: EmergencyLocationShareResult = await shareEmergencyLocation(profile, session.user.id);
       if (result.success) {
-        Alert.alert('Location shared', 'Your emergency location was saved for the support team.');
+        Alert.alert(
+          'Location shared',
+          result.address
+            ? `Your emergency location was saved for the support team.\n\n${result.address}`
+            : 'Your emergency location was saved for the support team.',
+        );
       } else if (result.reason === 'ACCOUNT_CHANGED') {
         Alert.alert('Account changed', 'Please sign in again before sharing your location.');
       } else if (result.reason === 'PERMISSION_DENIED') {
         Alert.alert('Location permission needed', 'You can still use the emergency helplines below.');
       } else if (result.reason === 'INVALID_LOCATION' || result.reason === 'LOCATION_UNAVAILABLE') {
-        Alert.alert('Location unavailable', 'Check that GPS is enabled and try again. Emergency helplines are still available below.');
+        Alert.alert('Location unavailable', 'Turn on your phone location and try again. Emergency helplines are still available below.');
       } else {
         Alert.alert('Sharing failed', 'Your location was not confirmed as saved. Please try again or use an emergency helpline.');
       }
@@ -64,14 +70,28 @@ export default function Emergency() {
   const handleShareLocation = async () => {
     if (sharingInFlight.current || permissionRequestInFlight.current) return;
     if (!session?.user?.id || !profile || !isEmergencyLocationOwner(session.user.id, profile.id, session.user.id)) {
-      Alert.alert('Account required', 'Please sign in again before sharing your location.');
+      Alert.alert(
+        profileLoading ? 'Please wait' : 'Account required',
+        profileLoading
+          ? 'Your account is still loading. Try again in a moment.'
+          : 'Please sign in again before sharing your location.',
+      );
       return;
     }
     permissionRequestInFlight.current = true;
     setIsSharing(true);
     try {
-      const { status } = await checkPermissionStatus('location');
-      if (status !== 'granted') {
+      const { status, canAskAgain } = await checkPermissionStatus('location');
+      if (status !== 'granted' && !canAskAgain) {
+        Alert.alert(
+          'Location permission is off',
+          'Open phone Settings, Apps, Calm Space, Permissions and allow Location. Emergency helplines below still work.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => { void Linking.openSettings(); } },
+          ],
+        );
+      } else if (status !== 'granted') {
         setIsRationaleVisible(true);
       } else {
         await executeLocationSharing();
@@ -96,6 +116,8 @@ export default function Emergency() {
       } else {
         Alert.alert('Location permission needed', 'You can still use the emergency helplines below.');
       }
+    } catch {
+      Alert.alert('Location unavailable', 'Please try again. Emergency helplines remain available.');
     } finally {
       permissionRequestInFlight.current = false;
       setIsSharing(false);
@@ -121,19 +143,19 @@ export default function Emergency() {
         accessibilityRole="button"
         accessibilityState={{ disabled: isSharing, busy: isSharing }}
       >
-        <Ionicons name="location-outline" size={20} color="#FFFFFF" />
+        <Ionicons name="location-outline" size={20} color="#5B4BC4" />
         <Text style={styles.shareLocationButtonText} numberOfLines={1}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
         <Text style={styles.buttonDescription}>Send your location to the support team</Text>
       </TouchableOpacity>
 
       {/* Emergency Hotline */}
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:102')}
+        onPress={() => { void callHelpline('tel:102'); }}
         style={styles.hotlineButton}
         accessibilityRole="button"
         accessibilityLabel="Call emergency hotline 102"
       >
-        <Ionicons name="call-outline" size={20} color="#FFFFFF" />
+        <Ionicons name="call-outline" size={20} color="#5B4BC4" />
         <Text style={styles.hotlineButtonText}>Emergency Hotline: 102</Text>
         <Text style={styles.buttonDescription}>24/7 Emergency services</Text>
       </TouchableOpacity>
@@ -142,7 +164,7 @@ export default function Emergency() {
       <Text style={styles.sectionTitle}>Mental Health Helplines</Text>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:9999666555')}
+        onPress={() => { void callHelpline('tel:9999666555'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -153,7 +175,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:14416')}
+        onPress={() => { void callHelpline('tel:14416'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -163,7 +185,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:1800120820050')}
+        onPress={() => { void callHelpline('tel:1800120820050'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -173,7 +195,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:+918376804102')}
+        onPress={() => { void callHelpline('tel:+918376804102'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -183,7 +205,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:7893078930')}
+        onPress={() => { void callHelpline('tel:7893078930'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -193,7 +215,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:8448844845')}
+        onPress={() => { void callHelpline('tel:8448844845'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -203,37 +225,67 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:+919922001122')}
+        onPress={() => { void callHelpline('tel:+919922001122'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Connecting Trust Distress Helpline</Text>
-        <Text style={styles.helplineNumber}>+91-9922001122, +91-9922004305</Text>
+        <Text style={styles.helplineNumber}>+91-9922001122</Text>
         <Text style={styles.helplineTime}>12:00 PM - 08:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:+918142020033')}
+        onPress={() => { void callHelpline('tel:+919922004305'); }}
+        style={styles.helplineButton}
+        accessibilityRole="button"
+      >
+        <Text style={styles.helplineButtonText}>Connecting Trust Distress Helpline (2)</Text>
+        <Text style={styles.helplineNumber}>+91-9922004305</Text>
+        <Text style={styles.helplineTime}>12:00 PM - 08:00 PM | 7 days a week</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => { void callHelpline('tel:+918142020033'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Roshni Trust</Text>
-        <Text style={styles.helplineNumber}>+91 8142020033/+91 8142020044</Text>
+        <Text style={styles.helplineNumber}>+91 8142020033</Text>
         <Text style={styles.helplineTime}>11:00 AM - 9:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:+919163940404')}
+        onPress={() => { void callHelpline('tel:+918142020044'); }}
+        style={styles.helplineButton}
+        accessibilityRole="button"
+      >
+        <Text style={styles.helplineButtonText}>Roshni Trust (2)</Text>
+        <Text style={styles.helplineNumber}>+91 8142020044</Text>
+        <Text style={styles.helplineTime}>11:00 AM - 9:00 PM | 7 days a week</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => { void callHelpline('tel:+919163940404'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Lifeline</Text>
-        <Text style={styles.helplineNumber}>+91-9163940404, +91-9088030303</Text>
+        <Text style={styles.helplineNumber}>+91-9163940404</Text>
         <Text style={styles.helplineTime}>10:00 AM - 10:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:+918686139139')}
+        onPress={() => { void callHelpline('tel:+919088030303'); }}
+        style={styles.helplineButton}
+        accessibilityRole="button"
+      >
+        <Text style={styles.helplineButtonText}>Lifeline (2)</Text>
+        <Text style={styles.helplineNumber}>+91-9088030303</Text>
+        <Text style={styles.helplineTime}>10:00 AM - 10:00 PM | 7 days a week</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => { void callHelpline('tel:+918686139139'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -243,17 +295,27 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:+918023655557')}
+        onPress={() => { void callHelpline('tel:+918023655557'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Arpita Foundation</Text>
-        <Text style={styles.helplineNumber}>+91 80 23655557, +91 80 23656667</Text>
+        <Text style={styles.helplineNumber}>+91 80 23655557</Text>
         <Text style={styles.helplineTime}>7:00 AM - 09:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:9375493754')}
+        onPress={() => { void callHelpline('tel:+918023656667'); }}
+        style={styles.helplineButton}
+        accessibilityRole="button"
+      >
+        <Text style={styles.helplineButtonText}>Arpita Foundation (2)</Text>
+        <Text style={styles.helplineNumber}>+91 80 23656667</Text>
+        <Text style={styles.helplineTime}>7:00 AM - 09:00 PM | 7 days a week</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => { void callHelpline('tel:9375493754'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -263,7 +325,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:01141198666')}
+        onPress={() => { void callHelpline('tel:01141198666'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -273,7 +335,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:8655486966')}
+        onPress={() => { void callHelpline('tel:8655486966'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -283,17 +345,27 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:01123389090')}
+        onPress={() => { void callHelpline('tel:01123389090'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Sumaitri</Text>
-        <Text style={styles.helplineNumber}>011-23389090, +91-9315767849</Text>
+        <Text style={styles.helplineNumber}>011-23389090</Text>
         <Text style={styles.helplineTime}>12:30 PM - 5:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:02225521111')}
+        onPress={() => { void callHelpline('tel:+919315767849'); }}
+        style={styles.helplineButton}
+        accessibilityRole="button"
+      >
+        <Text style={styles.helplineButtonText}>Sumaitri (2)</Text>
+        <Text style={styles.helplineNumber}>+91-9315767849</Text>
+        <Text style={styles.helplineTime}>12:30 PM - 5:00 PM | 7 days a week</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => { void callHelpline('tel:02225521111'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -303,17 +375,27 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:7887889882')}
+        onPress={() => { void callHelpline('tel:7887889882'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
         <Text style={styles.helplineButtonText}>Muktaa Helpline</Text>
-        <Text style={styles.helplineNumber}>788-788-9882, 080-69267931</Text>
+        <Text style={styles.helplineNumber}>788-788-9882</Text>
         <Text style={styles.helplineTime}>12-8 PM | Monday-Saturday</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:+917676602602')}
+        onPress={() => { void callHelpline('tel:08069267931'); }}
+        style={styles.helplineButton}
+        accessibilityRole="button"
+      >
+        <Text style={styles.helplineButtonText}>Muktaa Helpline (2)</Text>
+        <Text style={styles.helplineNumber}>080-69267931</Text>
+        <Text style={styles.helplineTime}>12-8 PM | Monday-Saturday</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => { void callHelpline('tel:+917676602602'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -323,7 +405,7 @@ export default function Emergency() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => openExternalUrl('tel:+916361612525')}
+        onPress={() => { void callHelpline('tel:+916361612525'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
@@ -340,7 +422,7 @@ export default function Emergency() {
         onConfirm={onRationaleConfirm}
         onCancel={() => setIsRationaleVisible(false)}
         title="Location Access Required"
-        description="To provide immediate help during an emergency, we need to share your precise location coordinates with authorized responders. Your location is ONLY shared when you tap 'Share My Location' and is stored securely for safety tracking. We NEVER track your location in the background."
+        description="In an emergency, your exact location helps the support team reach you. It is shared only when you tap Share My Location. We never track your location in the background."
         iconName="pin"
         buttonText="Allow Location Access"
       />
@@ -510,7 +592,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   helplineNote: {
-    color: '#8FC7A3',
+    color: '#2F6B45',
     fontSize: 12,
     textAlign: 'center',
     fontStyle: 'italic',

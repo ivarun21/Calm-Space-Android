@@ -5,7 +5,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
@@ -43,7 +43,7 @@ export default function ExpertChangePassword() {
   async function signInWithEmail() {
     if (submitInFlight.current) return;
     if (!email) {
-      Alert.alert("Error", "Email not found in session");
+      Alert.alert("Error", "Please sign in again and try.");
       return;
     }
 
@@ -98,13 +98,11 @@ export default function ExpertChangePassword() {
           { text: 'OK', onPress: () => { void handleLogout(); } },
         ]);
       } else {
-        Toast.show({
-          type: 'success',
-          text1: 'Password changed successfully!',
-          position: 'bottom',
-          visibilityTime: 2000,
-        });
-        handleLogout();
+        // Logout toast success ko daba deta tha; pehle saaf batao,
+        // OK par hi logout ho.
+        Alert.alert('Password changed', 'Your password has been changed. Please sign in with your new password.', [
+          { text: 'OK', onPress: () => { void handleLogout(); } },
+        ]);
       }
     } catch {
       Alert.alert("Error", "Your password could not be updated. Please check your connection and try again.");
@@ -117,7 +115,13 @@ export default function ExpertChangePassword() {
   if (isLoading) {
     return (
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <View style={styles.header}>
+          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
+          <View style={styles.refreshButton} />
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 }}>
+          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
           <Text style={{ color: '#171233', fontSize: 18 }}>Loading...</Text>
         </View>
       </LinearGradient>
@@ -128,7 +132,7 @@ export default function ExpertChangePassword() {
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={isSubmitting} />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
         <View style={styles.refreshButton} />
       </View>
@@ -136,7 +140,9 @@ export default function ExpertChangePassword() {
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.settingContainer} keyboardShouldPersistTaps="handled">
         {/* Greeting */}
-        <Text style={styles.greetingText} numberOfLines={1} adjustsFontSizeToFit>Hello, {profile?.name}!</Text>
+        {profile?.name ? (
+          <Text style={styles.greetingText} numberOfLines={1} adjustsFontSizeToFit>Hello, {profile.name}!</Text>
+        ) : null}
 
         {/* Current Password */}
         <View style={styles.inputCard}>
@@ -145,6 +151,9 @@ export default function ExpertChangePassword() {
             <TextInput
               style={styles.passwordInput}
               secureTextEntry={!showCurrent}
+              editable={!isSubmitting}
+              autoCapitalize="none"
+              autoCorrect={false}
               value={password}
               onChangeText={setPassword}
               placeholder="Enter current password"
@@ -164,6 +173,9 @@ export default function ExpertChangePassword() {
             <TextInput
               style={styles.passwordInput}
               secureTextEntry={!showNew}
+              editable={!isSubmitting}
+              autoCapitalize="none"
+              autoCorrect={false}
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="Enter new password"
@@ -176,6 +188,8 @@ export default function ExpertChangePassword() {
           </View>
         </View>
 
+        <Text style={{ color: '#4B4560', fontSize: 13, marginTop: -8, marginBottom: 20, paddingHorizontal: 4 }}>Use at least 8 characters with letters, numbers and a special character.</Text>
+
         {/* Confirm New Password */}
         <View style={styles.inputCard}>
           <Text style={styles.inputLabel}>Confirm New Password</Text>
@@ -183,6 +197,9 @@ export default function ExpertChangePassword() {
             <TextInput
               style={styles.passwordInput}
               secureTextEntry={!showConfirm}
+              editable={!isSubmitting}
+              autoCapitalize="none"
+              autoCorrect={false}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Confirm new password"

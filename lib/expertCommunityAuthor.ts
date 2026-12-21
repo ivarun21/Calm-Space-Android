@@ -25,7 +25,7 @@ export function authorRoleLabel(type: string | null | undefined): string {
     case 'STUDENT': return 'Student';
     case 'PEER': return 'Peer Listener';
     case 'EXPERT': return 'Expert';
-    case 'ADMIN': return 'Admin';
+    case 'ADMIN': return 'Support Team';
     default: return 'User';
   }
 }

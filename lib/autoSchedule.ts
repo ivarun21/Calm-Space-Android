@@ -127,18 +127,32 @@ export async function ensureAutoSlots(profile: {
   try {
     const table = isExpert ? 'expert_schedule' : 'student_schedule';
     const ownerField = isExpert ? 'expert_id' : 'peer_id';
+    const regField = isExpert ? 'expert_registration_number' : 'peer_registration_number';
     const today = new Date();
     const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + AUTO_SLOT_DAYS - 1);
-    const { data: existing, error } = await supabase
-      .from(table)
-      .select('date, start_time, end_time')
-      .eq(ownerField, profile.id)
-      .gte('date', localDateString(today))
-      .lte('date', localDateString(end));
-    if (error) {
-      logger.warn('Auto slots: could not read existing slots', error.code ?? error.message);
+    // Legacy rows may carry only the registration number; student
+    // booking matches both, so auto-slots must see both or a default
+    // would overlap a legacy slot the owner cannot even see.
+    const results = await Promise.all([
+      supabase.from(table).select('id, date, start_time, end_time')
+        .eq(ownerField, profile.id)
+        .gte('date', localDateString(today)).lte('date', localDateString(end)),
+      supabase.from(table).select('id, date, start_time, end_time')
+        .eq(regField, profile.registration_number)
+        .gte('date', localDateString(today)).lte('date', localDateString(end)),
+    ]);
+    const failed = results.find((r) => r.error);
+    if (failed?.error && results.every((r) => r.error)) {
+      logger.warn('Auto slots: could not read existing slots', failed.error.code ?? failed.error.message);
       return 0;
     }
+    const existingById = new Map<string, { date: string; start_time: string; end_time: string }>();
+    for (const result of results) {
+      for (const row of result.data ?? []) {
+        existingById.set(String((row as any).id ?? `${row.date}-${row.start_time}`), row as any);
+      }
+    }
+    const existing = [...existingById.values()];
     const planned = planAutoSlots({
       existingDates: new Set((existing ?? []).map((row: { date: string }) => row.date)),
       existingSlots: existing ?? [],

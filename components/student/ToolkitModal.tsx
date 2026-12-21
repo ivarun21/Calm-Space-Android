@@ -9,9 +9,13 @@ interface ToolkitModalProps {
   visible: boolean;
   onClose: () => void;
   registration: string | undefined;
+  // Expert panel apne /expert/toolkit routes kholta hai; student
+  // routes expert ko role guard se bounce kar denge.
+  area?: 'student' | 'expert';
 }
 
-export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalProps) => {
+export const ToolkitModal = ({ visible, onClose, registration, area = 'student' }: ToolkitModalProps) => {
+  const base = area === 'expert' ? '/expert/toolkit' : '/student';
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const navigationInProgress = useRef(false);
@@ -23,12 +27,12 @@ export const ToolkitModal = ({ visible, onClose, registration }: ToolkitModalPro
 
   // Absolute URLs remain valid after reorganizing Expo Router route groups.
   const toolkitItems = [
-    { name: 'Grounding', icon: 'grounding' as AppIconName, route: '/student/toolkit-grounding' },
+    { name: 'Grounding', icon: 'grounding' as AppIconName, route: `${base}/toolkit-grounding` },
     // Breathing yahan nahi: Home screen par uska button pehle se hai.
-    { name: 'Mandala', icon: 'mandala' as AppIconName, route: '/student/mandala-editor' },
-    { name: 'Movement', icon: 'movement' as AppIconName, route: '/student/toolkit-movement' },
-    { name: 'Focus', icon: 'focus' as AppIconName, route: '/student/toolkit-focus' },
-    { name: '3-Minute Gratitude', icon: 'gratitude' as AppIconName, route: '/student/three-minute-gratitude' },
+    { name: 'Mandala', icon: 'mandala' as AppIconName, route: `${base}/mandala-editor` },
+    { name: 'Movement', icon: 'movement' as AppIconName, route: `${base}/toolkit-movement` },
+    { name: 'Focus', icon: 'focus' as AppIconName, route: `${base}/toolkit-focus` },
+    { name: '3-Minute Gratitude', icon: 'gratitude' as AppIconName, route: `${base}/three-minute-gratitude` },
   ];
 
   const openToolkit = (route: string) => {

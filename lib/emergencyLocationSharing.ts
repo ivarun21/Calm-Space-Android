@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 import type { Profile } from '@/types/Profile';
 
 export type EmergencyLocationShareResult =
-  | { success: true }
+  | { success: true; address?: string | null }
   | { success: false; reason: 'ACCOUNT_CHANGED' | 'PERMISSION_DENIED' | 'INVALID_LOCATION' | 'LOCATION_UNAVAILABLE' | 'SAVE_FAILED' | 'TIMEOUT' };
 
 export const EMERGENCY_LOCATION_TIMEOUT_MS = 10000;
@@ -246,7 +246,7 @@ async function shareEmergencyLocationOnce(
       if (fallbackDeactivateError) {
         logger.warn('Previous emergency locations could not be deactivated');
       }
-      return { success: true };
+      return { success: true, address };
     }
 
     // Supersede earlier active shares so the admin sees one current SOS
@@ -263,7 +263,7 @@ async function shareEmergencyLocationOnce(
       // Do not log coordinates/profile details; the share itself succeeded.
       logger.warn('Previous emergency locations could not be deactivated');
     }
-    return { success: true };
+    return { success: true, address };
   } catch {
     // Do not log database error objects, exact coordinates or profile details.
     return { success: false, reason: 'SAVE_FAILED' };
@@ -278,7 +278,25 @@ async function shareEmergencyLocationOnce(
  * be in flight after a timeout, so it cannot duplicate the share;
  * after a timeout the caller offers a manual retry.
  */
-export async function shareEmergencyLocation(
+const shareInFlight = new Map<string, Promise<EmergencyLocationShareResult>>();
+
+export function shareEmergencyLocation(
+  profile: Profile | null | undefined,
+  sessionUserId: string | null | undefined,
+): Promise<EmergencyLocationShareResult> {
+  // Timeout par underlying share chalta reh sakta hai aur baad me
+  // save ho sakta hai. Dobara tap usi promise ko wait karega, dusra
+  // share shuru nahi hoga, duplicate active row nahi banegi.
+  const key = sessionUserId ?? '';
+  const existing = shareInFlight.get(key);
+  if (existing) return existing;
+  const promise = shareEmergencyLocationWithRetry(profile, sessionUserId)
+    .finally(() => { shareInFlight.delete(key); });
+  shareInFlight.set(key, promise);
+  return promise;
+}
+
+async function shareEmergencyLocationWithRetry(
   profile: Profile | null | undefined,
   sessionUserId: string | null | undefined,
 ): Promise<EmergencyLocationShareResult> {

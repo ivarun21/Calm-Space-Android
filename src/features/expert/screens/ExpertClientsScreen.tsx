@@ -13,7 +13,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
-import { normalizeSessionTime } from '@/lib/bookingSlots';
+import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { requestEventPush } from '@/lib/notificationService';
@@ -53,6 +53,7 @@ export default function ExpertClientPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
   const actionInFlight = useRef<Set<string>>(new Set());
 
@@ -147,9 +148,7 @@ export default function ExpertClientPage() {
       if (loadRequestSeq.current !== requestSeq) return;
       if (error) {
         logger.error('Error loading session requests:', error);
-        if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
-          Alert.alert('Network Error', 'Unable to load session requests. Please check your internet connection.');
-        }
+        setLoadError(true);
         // Keep the previous list on a failed refresh instead of blanking it.
       } else if (sessionsData) {
         const decryptedSessions = await decryptBookingRows(sessionsData, expertId);
@@ -170,11 +169,13 @@ export default function ExpertClientPage() {
   expert_name: session.expert_name || '',
   expert_registration_number: String(session.expert_registration_number ?? '')
 }));
+        setLoadError(false);
         setSessionRequests(transformedSessions);
       }
     } catch (error) {
       if (loadRequestSeq.current !== requestSeq) return;
       logger.error('Error loading session requests:', error);
+      setLoadError(true);
     } finally {
       if (loadRequestSeq.current === requestSeq) {
         hasLoadedOnce.current = true;
@@ -201,10 +202,14 @@ export default function ExpertClientPage() {
     const bookedByValues = [session.student_id, String(session.student_registration_number ?? '')]
       .filter((value, index, all) => value && value !== 'N/A' && all.indexOf(value) === index);
     for (const bookedBy of bookedByValues) {
+      const expertReg = String(session.expert_registration_number ?? '');
+      const ownerGuard = /^\d+$/.test(expertReg)
+        ? `expert_id.eq.${session.expert_id},expert_registration_number.eq.${expertReg}`
+        : `expert_id.eq.${session.expert_id}`;
       const { data, error } = await supabase
         .from('expert_schedule')
         .update({ is_available: true, is_booked: false, booked_by: null })
-        .eq('expert_id', session.expert_id)
+        .or(ownerGuard)
         .eq('date', session.session_date)
         .eq('start_time', startTime)
         .eq('booked_by', bookedBy)
@@ -231,7 +236,7 @@ export default function ExpertClientPage() {
     if (!decision.ok) { Alert.alert('Cannot approve', decision.error); return; }
     Alert.alert(
       'Approve Session',
-      `Approve and book session with ${session.student_name} on ${formatDate(session.session_date)} at ${session.session_time}?`,
+      `Approve and book session with ${session.student_name} on ${formatDate(session.session_date)} at ${formatSlotTime(session.session_time)}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -271,6 +276,10 @@ export default function ExpertClientPage() {
                 const bookedByGuard = /^\d+$/.test(reg)
                   ? `booked_by.is.null,booked_by.eq.${session.student_id},booked_by.eq.${reg}`
                   : `booked_by.is.null,booked_by.eq.${session.student_id}`;
+                const expertReg = String(session.expert_registration_number ?? '');
+                const ownerGuard = /^\d+$/.test(expertReg)
+                  ? `expert_id.eq.${session.expert_id},expert_registration_number.eq.${expertReg}`
+                  : `expert_id.eq.${session.expert_id}`;
                 const { data: slotRows, error: scheduleError } = await supabase
                   .from('expert_schedule')
                   .update({
@@ -278,7 +287,7 @@ export default function ExpertClientPage() {
                     is_booked: true,
                     booked_by: session.student_id
                   })
-                  .eq('expert_id', session.expert_id)
+                  .or(ownerGuard)
                   .eq('date', session.session_date)
                   .eq('start_time', startTime)
                   .or(bookedByGuard)
@@ -500,10 +509,10 @@ export default function ExpertClientPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'pending': return '#C99536';
-      case 'approved': return '#7FB894';
-      case 'rejected': return '#7A68C8';
-      case 'complete': return '#8B7AC8';
+      case 'pending': return '#8A5A12';
+      case 'approved': return '#2F6B45';
+      case 'rejected': return '#5B4BC4';
+      case 'complete': return '#5B4BC4';
       default: return '#6E6A85';
     }
   };
@@ -527,6 +536,7 @@ export default function ExpertClientPage() {
       const date = dateOnly
         ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
         : new Date(dateString);
+      if (Number.isNaN(date.getTime())) return 'Not specified';
       return date.toLocaleDateString('en-US', {
         weekday: 'short',
         year: 'numeric',
@@ -616,7 +626,7 @@ export default function ExpertClientPage() {
             <Ionicons name="time-outline" size={18} color="#5B4BC4" />
             <View style={styles.detailContent}>
               <Text style={styles.detailLabel}>Time</Text>
-              <Text style={styles.detailValue}>{session.session_time || 'Not specified'}</Text>
+              <Text style={styles.detailValue}>{session.session_time ? formatSlotTime(session.session_time) : 'Not specified'}</Text>
             </View>
           </View>
           {!!session.booking_mode && (
@@ -813,6 +823,12 @@ export default function ExpertClientPage() {
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={'#5B4BC4'} />
               <Text style={styles.loadingText}>Loading session requests...</Text>
+            </View>
+          ) : loadError && sessionRequests.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Ionicons name="cloud-offline-outline" size={80} color="#D9CFF5" />
+              <Text style={styles.emptyTitle}>Could Not Load Requests</Text>
+              <Text style={styles.emptyText}>Check your connection and pull down to try again.</Text>
             </View>
           ) : sessionRequests.length === 0 ? (
             <View style={styles.emptyContainer}>

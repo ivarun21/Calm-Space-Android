@@ -95,7 +95,10 @@ export default function MoodPlaylists() {
       const canOpen = isSafeExternalUrl(playlist.url) && await Linking.canOpenURL(playlist.url);
 
       if (canOpen) {
-        await openExternalUrl(playlist.url);
+        const opened = await openExternalUrl(playlist.url);
+        if (!opened) {
+          Alert.alert('Could not open playlist', 'Please try again, or open Spotify and search for this playlist.');
+        }
       } else {
         // If direct opening fails, show options
         Alert.alert(
@@ -118,7 +121,7 @@ export default function MoodPlaylists() {
                       { text: 'Cancel', style: 'cancel' },
                       {
                         text: 'Install Spotify',
-                        onPress: () => { void openExternalUrl('https://play.google.com/store/apps/details?id=com.spotify.music'); }
+                        onPress: () => { void openExternalUrl('https://play.google.com/store/apps/details?id=com.spotify.music').then((opened) => { if (!opened) Alert.alert('Could not open store', 'Please install Spotify from your app store.'); }); }
                       }
                     ]
                   );
@@ -130,7 +133,9 @@ export default function MoodPlaylists() {
               onPress: () => {
                 // Convert Spotify app link to web link
                 const webUrl = playlist.url.replace('spotify:', 'https://open.spotify.com/');
-                void openExternalUrl(webUrl);
+                void openExternalUrl(webUrl).then((opened) => {
+                  if (!opened) Alert.alert('Could not open playlist', 'Please try again later.');
+                });
               }
             }
           ]
@@ -178,7 +183,7 @@ export default function MoodPlaylists() {
               accessibilityRole="button" accessibilityLabel={`Open ${playlist.title} playlist in Spotify`}
               style={styles.categoryCard}>
               <LinearGradient colors={gradients[playlist.id] ?? ['#B3A6E6', '#D9CFF5']} style={styles.categoryArt}>
-                <Ionicons name={playlist.icon} size={36} color="#FFFFFF" />
+                <Ionicons name={playlist.icon} size={36} color={playlist.id === 'angry' ? '#FFFFFF' : '#171233'} />
               </LinearGradient>
               <View style={styles.categoryBody}>
                 <Text style={styles.categoryTitle} numberOfLines={2}>{playlist.title}</Text>

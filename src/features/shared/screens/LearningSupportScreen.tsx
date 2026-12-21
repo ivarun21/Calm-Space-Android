@@ -70,7 +70,8 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   };
 
   const handleUpload = async () => {
-    if (uploading || !session?.user.id) return;
+    if (uploading) return;
+    if (!session?.user.id) { Alert.alert('Please sign in again', 'Your session has ended. Sign in again to upload.'); return; }
     if (!uploadFile) {
       Alert.alert('Choose a file', 'Pick a PDF, JPG or PNG file first.');
       return;
@@ -164,9 +165,14 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                 }
                 const rawUrl = String(resource.file_url ?? '');
                 const marker = '/library_pdfs/';
-                const storagePath = rawUrl.includes(marker)
-                  ? decodeURIComponent(rawUrl.split(marker)[1].split(/[?#]/)[0])
-                  : /^https?:\/\//i.test(rawUrl) ? '' : rawUrl;
+                let storagePath = '';
+                try {
+                  storagePath = rawUrl.includes(marker)
+                    ? decodeURIComponent(rawUrl.split(marker)[1].split(/[?#]/)[0])
+                    : /^https?:\/\//i.test(rawUrl) ? '' : rawUrl;
+                } catch {
+                  storagePath = '';
+                }
                 let storageFailed = false;
                 if (storagePath) {
                   const { error: storageError } = await supabase.storage
@@ -234,15 +240,19 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         </View>
         <View style={styles.resourceInfo}>
           <Text style={styles.resourceTitle} numberOfLines={2}>{item.resource_title}</Text>
-          <Text style={styles.resourceDescription} numberOfLines={2}>
-            {item.description}
-          </Text>
+          {item.description?.trim() ? (
+            <Text style={styles.resourceDescription} numberOfLines={2}>
+              {item.description}
+            </Text>
+          ) : null}
         </View>
       </View>
 
-      <View style={styles.resourceMeta}>
-        <Text style={styles.resourceMetaText} numberOfLines={1}><Ionicons name="folder-outline" size={13} color="#4B4560" /> {item.category}</Text>
-      </View>
+      {item.category?.trim() ? (
+        <View style={styles.resourceMeta}>
+          <Text style={styles.resourceMetaText} numberOfLines={1}><Ionicons name="folder-outline" size={13} color="#4B4560" /> {item.category}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.resourceActions}>
         <TouchableOpacity
@@ -264,7 +274,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           accessibilityLabel={`Download ${item.resource_title}`}
           accessibilityState={{ disabled: downloadingId !== null, busy: downloadingId === item.id }}
         >
-          <Text style={styles.downloadButtonText} numberOfLines={1}><Ionicons name="download-outline" size={15} color="#FFFFFF" /> {downloadingId === item.id ? 'Opening...' : 'Download'}</Text>
+          <Text style={styles.downloadButtonText} numberOfLines={1}><Ionicons name="download-outline" size={15} color="#2E6BD8" /> {downloadingId === item.id ? 'Opening...' : 'Download'}</Text>
         </TouchableOpacity>
 
         {canDelete && (
@@ -277,7 +287,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
             accessibilityLabel={`Delete ${item.resource_title}`}
             accessibilityState={{ disabled: deletingId !== null, busy: deletingId === item.id }}
           >
-            <Text style={styles.downloadButtonText} numberOfLines={1}><Ionicons name="trash-outline" size={15} color="#C2436B" /> {deletingId === item.id ? 'Deleting...' : 'Delete'}</Text>
+            <Text style={[styles.downloadButtonText, { color: '#FFFFFF' }]} numberOfLines={1}><Ionicons name="trash-outline" size={15} color="#FFFFFF" /> {deletingId === item.id ? 'Deleting...' : 'Delete'}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -309,7 +319,13 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 
       {/* Resources List */}
       <View style={styles.resourcesContainer}>
-        {isLoading || !session?.user.id ? (
+        {!session?.user.id ? (
+  <View style={styles.emptyContainer}>
+    <Ionicons name="person-outline" size={44} color="#8B7AC8" />
+    <Text style={styles.emptyTitle}>Please Sign In Again</Text>
+    <Text style={styles.emptyText}>Your session has ended. Go back and sign in again to see resources.</Text>
+  </View>
+) : isLoading ? (
   <View style={styles.loadingContainer}>
     <ActivityIndicator size="large" color="#8B7AC8" />
     <Text style={styles.loadingText}><Ionicons name="library-outline" size={16} color="#4B4560" /> Loading resources...</Text>
@@ -412,11 +428,13 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                 )}
 
                 <View style={styles.modalResourceDetails}>
+                  {selectedResource.category?.trim() ? (
+                    <Text style={styles.modalDetailText}>
+                      <Ionicons name="folder-outline" size={15} color="#171233" /> Category: {selectedResource.category}
+                    </Text>
+                  ) : null}
                   <Text style={styles.modalDetailText}>
-                    <Ionicons name="folder-outline" size={15} color="#171233" /> Category: {selectedResource.category}
-                  </Text>
-                  <Text style={styles.modalDetailText}>
-                    <Ionicons name="document-text-outline" size={15} color="#171233" /> Type: {selectedResource.file_type}
+                    <Ionicons name="document-text-outline" size={15} color="#171233" /> Type: {selectedResource.file_type?.startsWith('image/') ? 'Image' : 'PDF file'}
                   </Text>
                 </View>
 
@@ -444,12 +462,12 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         </View>
       </Modal>
 
-      <Modal visible={uploadOpen} transparent animationType="slide" onRequestClose={() => setUploadOpen(false)}>
+      <Modal visible={uploadOpen} transparent animationType="slide" onRequestClose={() => { if (!uploading) setUploadOpen(false); }}>
         <View style={[styles.modalOverlay, { paddingBottom: keyboardInset }]}>
           <View style={[styles.modalContent, { width: modalWidth }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle} numberOfLines={1}>Upload Resource</Text>
-              <TouchableOpacity onPress={() => setUploadOpen(false)} style={styles.modalCloseButton} accessibilityRole="button" accessibilityLabel="Close upload">
+              <TouchableOpacity onPress={() => setUploadOpen(false)} disabled={uploading} style={styles.modalCloseButton} accessibilityRole="button" accessibilityLabel="Close upload" accessibilityState={{ disabled: uploading }}>
                 <Ionicons name="close" size={20} color="#171233" />
               </TouchableOpacity>
             </View>
@@ -457,7 +475,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
               <TextInput style={styles.uploadInput} placeholder="Title" placeholderTextColor="#6E6A85" value={uploadTitle} onChangeText={setUploadTitle} maxLength={120} accessibilityLabel="Resource title" />
               <TextInput style={styles.uploadInput} placeholder="Description (optional)" placeholderTextColor="#6E6A85" value={uploadDescription} onChangeText={setUploadDescription} maxLength={300} multiline accessibilityLabel="Resource description" />
               <TextInput style={styles.uploadInput} placeholder="Category (optional)" placeholderTextColor="#6E6A85" value={uploadCategory} onChangeText={setUploadCategory} maxLength={60} accessibilityLabel="Resource category" />
-              <TouchableOpacity style={styles.retryButton} onPress={() => { void pickResourceFile(); }} accessibilityRole="button" accessibilityLabel="Choose file">
+              <TouchableOpacity style={styles.retryButton} onPress={() => { void pickResourceFile(); }} disabled={uploading} accessibilityRole="button" accessibilityLabel="Choose file" accessibilityState={{ disabled: uploading }}>
                 <Text style={styles.retryButtonText} numberOfLines={1}>{uploadFile ? uploadFile.name : 'Choose PDF / JPG / PNG'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -480,7 +498,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
       {/* Footer */}
       <View style={styles.footer}>
         <Text style={styles.footerText} numberOfLines={1}>
-          {visibleResources.length} resources available • Pull to refresh
+          {visibleResources.length} resource{visibleResources.length !== 1 ? 's' : ''} shown{hasNextPage ? ' \u2022 scroll for more' : ''}
         </Text>
       </View>
     </SafeAreaView>
@@ -670,10 +688,11 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     backgroundColor: '#EFE9FB',
-    paddingHorizontal: 20,
+    paddingHorizontal: 8,
     paddingVertical: 10,
     borderRadius: 24,
-    flex: 0.48,
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
   },
   previewButtonText: {
@@ -685,10 +704,11 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     backgroundColor: '#E3EAFB',
-    paddingHorizontal: 20,
+    paddingHorizontal: 8,
     paddingVertical: 10,
     borderRadius: 24,
-    flex: 0.48,
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
   },
   downloadButtonText: {
@@ -700,10 +720,11 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     backgroundColor: '#C2436B',
-    paddingHorizontal: 20,
+    paddingHorizontal: 8,
     paddingVertical: 10,
     borderRadius: 24,
-    flex: 0.48,
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
   },
   modalOverlay: {

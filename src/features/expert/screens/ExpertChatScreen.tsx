@@ -46,6 +46,8 @@ import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
+import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 
 
 
@@ -64,7 +66,27 @@ export default function ExpertChatPage() {
     const { session } = useAuth();
     const currentUserId = session?.user.id ?? null;
     const { data: profile } = useProfile(currentUserId);
-    const { data: studentProfile } = useProfile(requestedStudentId);
+    const [studentProfile, setStudentProfile] = useState<AuthorDetails | null>(null);
+    useEffect(() => {
+        let alive = true;
+        setStudentProfile(null);
+        if (!requestedStudentId) return;
+        (async () => {
+            const kind = parseChatParticipantReference(requestedStudentId)?.kind;
+            let details: AuthorDetails | null = null;
+            if (kind === 'uuid') {
+                details = await fetchAuthorDetails(requestedStudentId);
+            } else {
+                const pub = await fetchPublicProfileByRegistration(requestedStudentId);
+                if (pub.data?.id) details = await fetchAuthorDetails(pub.data.id);
+                if (!details && pub.data) {
+                    details = { ...pub.data, email: null, phone_number: null } as AuthorDetails;
+                }
+            }
+            if (alive && details) setStudentProfile(details);
+        })().catch(() => { /* naam baad mein, chat rukti nahi */ });
+        return () => { alive = false; };
+    }, [requestedStudentId]);
     // Messages dono profile ke load hone ka wait nahi karte: session
     // aur route ka student id kaafi hai, naam/photo baad mein aate hain.
     // Profile aa jaye aur account se na mile to chat band rehti hai.
@@ -396,12 +418,13 @@ export default function ExpertChatPage() {
 
     const formatTimestamp = (timestamp: string) => {
         const messageDate = new Date(timestamp);
+        if (Number.isNaN(messageDate.getTime())) return '';
         const now = new Date();
-        const diffInHours = (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60);
+        const diffInHours = Math.max(0, (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60));
 
         if (diffInHours < 1) {
             const diffInMinutes = Math.floor(diffInHours * 60);
-            return `${diffInMinutes}m ago`;
+            return diffInMinutes < 1 ? 'now' : `${diffInMinutes}m ago`;
         } else if (diffInHours < 24) {
             return `${Math.floor(diffInHours)}h ago`;
         } else {
@@ -483,7 +506,11 @@ export default function ExpertChatPage() {
                     <View style={styles.headerText}>
                         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Chat</Text>
                         <Text style={styles.headerSubtitle} numberOfLines={1}>
-                            {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
+                            {visibleStudentProfile?.name
+                                ? (visibleStudentProfile.registration_number
+                                    ? `${visibleStudentProfile.name} (${visibleStudentProfile.registration_number})`
+                                    : visibleStudentProfile.name)
+                                : 'Student'}
                         </Text>
                         {!!cleanBio(visibleStudentProfile?.bio) && (
                             <Text style={styles.headerBio} numberOfLines={1}>
@@ -517,15 +544,15 @@ export default function ExpertChatPage() {
                 <Text style={styles.studentInfoTitle}>Student Information</Text>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Name:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.name}</Text>
+                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.name || 'Not specified'}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Registration:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.registration_number}</Text>
+                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.registration_number ?? 'Not specified'}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Email:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.email}</Text>
+                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.email || 'Not specified'}</Text>
                 </View>
             </View>
 
@@ -567,7 +594,7 @@ export default function ExpertChatPage() {
                         <Ionicons name="chatbubbles-outline" size={44} color="#8B7AC8" />
                         <Text style={styles.emptyTitle}>Start Conversation</Text>
                         <Text style={styles.emptyText}>
-                            No messages yet with {visibleStudentProfile?.name}.
+                            No messages yet{visibleStudentProfile?.name ? ` with ${visibleStudentProfile.name}` : ''}.
                             Send the first message to start the conversation!
                         </Text>
                     </View>

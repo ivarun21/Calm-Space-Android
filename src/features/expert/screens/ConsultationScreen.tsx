@@ -399,12 +399,13 @@ export default function ConsultationPage() {
 
     const formatTimestamp = (timestamp: string) => {
         const messageDate = new Date(timestamp);
+        if (Number.isNaN(messageDate.getTime())) return '';
         const now = new Date();
-        const diffInHours = (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60);
+        const diffInHours = Math.max(0, (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60));
 
         if (diffInHours < 1) {
             const diffInMinutes = Math.floor(diffInHours * 60);
-            return `${diffInMinutes}m ago`;
+            return diffInMinutes < 1 ? 'now' : `${diffInMinutes}m ago`;
         } else if (diffInHours < 24) {
             return `${Math.floor(diffInHours)}h ago`;
         } else {
@@ -467,7 +468,7 @@ export default function ConsultationPage() {
                 <TouchableOpacity
                     style={styles.deleteButton}
                     accessibilityRole="button"
-                    accessibilityLabel={`Delete conversation with ${item.sender_name}`}
+                    accessibilityLabel={`Hide conversation with ${item.sender_name}`}
                     onPress={() => deleteConversation(item.sender_id, item.sender_name)}
                     activeOpacity={0.7}
                 >
@@ -482,7 +483,7 @@ export default function ConsultationPage() {
     const searchTerm = searchText.trim().toLowerCase();
     const isSearchMode = searchTerm.length >= 2;
     const visibleConversations = isSearchMode
-        ? groupedConversations.filter(c => c.sender_name.toLowerCase().includes(searchTerm))
+        ? groupedConversations.filter(c => (c.sender_name ?? '').toLowerCase().includes(searchTerm))
         : groupedConversations;
     const conversationIds = new Set(groupedConversations.map(c => c.sender_id));
     type ConsultationRow =

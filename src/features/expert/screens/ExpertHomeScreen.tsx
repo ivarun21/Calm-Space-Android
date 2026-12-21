@@ -31,6 +31,7 @@ import { PostModal } from '@/components/admin/modals/PostModal';
 import { CommentsModal } from '@/components/admin/modals/CommentsModal';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
+import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import {
@@ -61,6 +62,7 @@ export default function ExpertHome() {
   const [moodModalVisible, setMoodModalVisible] = useState(false);
   const [sendingNotification, setSendingNotification] = useState(false);
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
+  const [toolkitOpen, setToolkitOpen] = useState(false);
   const notificationInFlight = useRef(false);
 
   const { session } = useAuth();
@@ -149,6 +151,12 @@ export default function ExpertHome() {
         setSelectedMedia(draftMedia);
         setPostModalVisible(true);
       }
+    } catch {
+      // Draft wapas composer mein: post khoya nahi, dobara try ho sakta hai.
+      setPostText(draftText);
+      setSelectedMedia(draftMedia);
+      setPostModalVisible(true);
+      Alert.alert('Post not saved', 'Please check your connection and try again.');
     } finally {
       setIsPosting(false);
     }
@@ -156,7 +164,12 @@ export default function ExpertHome() {
 
   const loadComments = async (postId: string) => {
     const request = ++commentsRequest.current;
-    const next = await fetchComments(postId);
+    let next: PostComment[] | null = null;
+    try {
+      next = await fetchComments(postId);
+    } catch {
+      next = null;
+    }
     if (commentsRequest.current !== request) return;
     if (next === null) {
       Alert.alert('Comments unavailable', 'Please try again.');
@@ -216,7 +229,11 @@ export default function ExpertHome() {
     void fetchAuthorDetails(post.author_id).then(details => {
       if (authorRequest.current !== request) return;
       setAuthorDetails(details);
-      setAuthorLoading(false);
+    }).catch(() => {
+      if (authorRequest.current !== request) return;
+      setAuthorDetails(null);
+    }).finally(() => {
+      if (authorRequest.current === request) setAuthorLoading(false);
     });
   };
   const closeAuthor = () => {
@@ -335,6 +352,7 @@ export default function ExpertHome() {
               <ActionButton icon="chatbubbles" label="Consultations" tint="#FBDCE6" ink="#9D174D" badge={unreadMessages} onPress={() => router.push(`/expert/consultation`)} />
               <ActionButton icon="calendar" label="Schedule" tint="#E3EAFB" ink="#2E6BD8" onPress={() => router.push("/expert/schedule")} />
               <ActionButton icon="book" label="Support" tint="#FFFFFF" ink="#5B4BC4" onPress={() => router.push(`/expert/support`)} />
+              <ActionButton icon="sparkles" label="Toolkit" tint="#E4F3E8" ink="#2F6B45" onPress={() => setToolkitOpen(true)} />
             </View>
           </ScrollView>
         )}
@@ -479,6 +497,8 @@ export default function ExpertHome() {
         onClose={closeAuthor}
         onMessage={() => { if (authorPost) messageAuthor(authorPost.author_id); }}
       />
+
+      <ToolkitModal visible={toolkitOpen} onClose={() => setToolkitOpen(false)} registration={profile?.registration_number?.toString()} area="expert" />
 
       <ReportReasonHost />
 

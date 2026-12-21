@@ -5,6 +5,7 @@ import { Image, ImageSourcePropType, ScrollView, StatusBar, StyleSheet, Text, To
 
 import { Colors, Radius } from '@/constants/Colors';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
+import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 
@@ -54,7 +55,7 @@ export default function SupportPage() {
 
         {/* Support Tools Grid - 2x2 Layout */}
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
-          <TouchableOpacity style={styles.supportButton} onPress={() => openExternalUrl('https://sgtuniversity.knimbus.com/user#/')} accessibilityRole="button" accessibilityLabel="E Library">
+          <TouchableOpacity style={styles.supportButton} onPress={() => { void openExternalUrl('https://sgtuniversity.knimbus.com/user#/').then((opened) => { if (!opened) Alert.alert('Could not open E Library', 'Please check your connection and try again.'); }); }} accessibilityRole="button" accessibilityLabel="E Library">
             <SupportIcon name="library" label="E Library" />
             <Text style={styles.supportButtonText} numberOfLines={2}>E Library</Text>
           </TouchableOpacity>

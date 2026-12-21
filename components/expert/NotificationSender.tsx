@@ -8,6 +8,10 @@ import { FIELD_LIMITS, validateAnnouncement } from '@/lib/validation';
 
 export type AnnouncementForm = Pick<Notification, 'title' | 'message' | 'receiver_type' | 'priority'>;
 
+const AUDIENCE_LABELS: Record<string, string> = {
+  ALL: 'Everyone', STUDENTS: 'Students', EXPERTS: 'Experts', PEERS: 'Peer Listeners',
+};
+
 const emptyForm: AnnouncementForm = { title: '', message: '', receiver_type: 'ALL', priority: 'MEDIUM' };
 
 interface NotificationSenderProps {
@@ -73,7 +77,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
           style={styles.chip}
           disabled={isSending}
           accessibilityRole="button"
-          accessibilityLabel={`Recipient: ${form.receiver_type}. Tap to change`}
+          accessibilityLabel={`Recipient: ${AUDIENCE_LABELS[form.receiver_type] ?? 'Everyone'}. Tap to change`}
           accessibilityState={{ disabled: isSending }}
           onPress={() => {
           Alert.alert('Recipient', 'Choose audience', [
@@ -83,7 +87,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
             { text: 'Peer Listeners', onPress: () => setForm({...form, receiver_type: 'PEERS'}) },
           ]);
         }}>
-          <Text numberOfLines={1}>{form.receiver_type}</Text>
+          <Text numberOfLines={1} style={{ color: '#171233', fontWeight: '600' }}>{AUDIENCE_LABELS[form.receiver_type] ?? 'Everyone'}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -103,7 +107,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
 
 const styles = StyleSheet.create({
   container: { backgroundColor: '#F7F0FE', padding: 18, borderRadius: 26, marginBottom: 20, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  label: { fontSize: 16, fontWeight: 'bold', marginBottom: 10 },
+  label: { fontSize: 16, fontWeight: 'bold', marginBottom: 10, color: '#171233' },
   input: { backgroundColor: '#F7F0FE', borderRadius: 20, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#D9CFF5', minHeight: 48, fontSize: 16, color: '#171233' },
   messageInput: { minHeight: 80, maxHeight: 180, textAlignVertical: 'top' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },

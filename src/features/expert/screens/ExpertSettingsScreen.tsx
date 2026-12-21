@@ -213,6 +213,7 @@ export default function ExpertSetting() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.settingContainer}>
           <Animated.View style={[styles.profilePicContainer, { opacity: fadeAnim }]}>
@@ -243,7 +244,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Full Name</Text>
-                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.name}</Text>
+                <Text style={styles.infoValue} numberOfLines={1} adjustsFontSizeToFit>{safeProfile?.name}</Text>
               </View>
             </View>
 
@@ -253,7 +254,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Registration ID</Text>
-                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.registration_number}</Text>
+                <Text style={styles.infoValue} numberOfLines={1} adjustsFontSizeToFit>{safeProfile?.registration_number}</Text>
               </View>
             </View>
 
@@ -263,7 +264,7 @@ export default function ExpertSetting() {
               </View>
               <View style={styles.statContent}>
                 <Text style={styles.infoLabel}>Email</Text>
-                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.email}</Text>
+                <Text style={styles.infoValue} numberOfLines={1} adjustsFontSizeToFit>{safeProfile?.email}</Text>
               </View>
             </View>
 

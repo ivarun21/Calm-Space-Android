@@ -12,6 +12,10 @@ import { FIELD_LIMITS, validateAnnouncement } from '@/lib/validation';
 
 /** All announcements: any expert/admin may edit or delete any of them.
  * Every change is recorded in the admin activity log. */
+const AUDIENCE_LABELS: Record<string, string> = {
+  ALL: 'Everyone', STUDENTS: 'Students', EXPERTS: 'Experts', PEERS: 'Peer Listeners',
+};
+
 export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: string | null; inSheet?: boolean }) {
   const { data = [], isLoading, isError, refetch, isRefetching } = useNotificationsByExpertId(expertId);
   const { mutateAsync: updateNotification, isPending: updating } = useUpdateNotification();
@@ -153,7 +157,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
               <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
               <Text style={styles.message}>{item.message}</Text>
               <Text style={styles.meta}>
-                {item.sender_name ? `${item.sender_name} • ` : ''}{item.receiver_type} • {new Date(item.created_at).toLocaleDateString()}
+                {item.sender_name ? `${item.sender_name} \u2022 ` : ''}{AUDIENCE_LABELS[item.receiver_type] ?? 'Everyone'}{Number.isNaN(new Date(item.created_at).getTime()) ? '' : ` \u2022 ${new Date(item.created_at).toLocaleDateString()}`}
               </Text>
               <View style={styles.row}>
                 <TouchableOpacity
