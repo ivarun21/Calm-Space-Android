@@ -153,7 +153,10 @@ export default function AdminSetting() {
         onPress: async () => {
           setDeletingHelpId(messageId);
           try {
-            if (!await verifyActiveAdminAccount(adminId)) return;
+            if (!await verifyActiveAdminAccount(adminId)) {
+              Alert.alert('Delete failed', 'This account does not have permission to delete help messages.');
+              return;
+            }
             const { data, error } = await supabase
               .from('help')
               .delete()

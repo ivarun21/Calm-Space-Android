@@ -107,6 +107,8 @@ export default function AdminChangePassword() {
         });
         setTimeout(() => handleLogout(), 1500);
       }
+    } catch {
+      Alert.alert("Error", "Your password could not be updated. Please check your connection and try again.");
     } finally {
       // Stay locked during the delayed logout so the form cannot resubmit.
       if (!succeeded) {

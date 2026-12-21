@@ -452,7 +452,7 @@ export default function ConsultationPage() {
                 <View style={styles.profileContainer}>
                     <ChatAvatar name={item.sender_name} pictureIndex={item.sender_profile_picture_index} size={50} />
                     <View style={styles.senderTypeIndicator}>
-                        <Text style={styles.senderTypeIcon}>{senderTypeIcon(item.sender_type)}</Text>
+                        <Ionicons name={senderTypeIcon(item.sender_type)} size={13} color="#5B4BC4" />
                     </View>
                 </View>
                 <View style={styles.messageContent}>

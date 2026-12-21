@@ -158,7 +158,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       setUsers(previous => {
         const next = previous.map(user =>
           user.id === userId
-            ? { ...user, type: previousType, category: previousType.toLowerCase() }
+            ? { ...user, type: previousType, category: previousType?.toLowerCase() || 'student' }
             : user);
         if (viewer) saveScreenCache(viewer, 'admin-users', next);
         return next;

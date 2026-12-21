@@ -37,6 +37,10 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
     let active = true;
     void fetchUserMetadataCounts(user.id).then((next) => {
       if (active) setCounts(next);
+    }).catch(() => {
+      // Fail ho to dobara kholne par phir try ho, hamesha
+      // "Loading..." na atka rahe.
+      countsRequested.current = false;
     });
     return () => { active = false; };
   }, [detailsOpen, user.id]);

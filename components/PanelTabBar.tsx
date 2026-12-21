@@ -57,7 +57,7 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
   } else {
     items = [
       { key: 'home', label: 'Overview', icon: 'grid-outline', active: active === 'home', onPress: goHome('/admin/admin-home?tab=home') },
-      { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: active === 'community', onPress: goHome('/admin/admin-home?tab=BuddyConnect') },
+      { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: active === 'community', onPress: goHome('/admin/admin-home?tab=community') },
       { key: 'logs', label: 'Safety', icon: 'list-outline', active: active === 'logs' || active === 'sos', onPress: goHome('/admin/admin-home?tab=logs') },
       { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: go('/admin/message') },
       { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },

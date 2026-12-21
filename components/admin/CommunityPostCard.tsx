@@ -131,8 +131,13 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
               <Ionicons name="image-outline" size={48} color="white" />
               <Text style={styles.videoText}>Image unavailable</Text>
             </View>
-          ) : (
+          ) : mediaKind === 'video' ? (
             <CommunityVideoPlayer uri={post.media_url} style={styles.video} />
+          ) : (
+            <View style={styles.videoPlaceholder} accessibilityLabel="Post media could not be shown">
+              <Ionicons name="document-outline" size={48} color="white" />
+              <Text style={styles.videoText}>Media unavailable</Text>
+            </View>
           )}
         </View>
       )}

@@ -161,6 +161,10 @@ export function ContentReports() {
     setRows((prev) => prev.map((r) =>
       (r.id === row.id ? { ...r, status: previousStatus } : r)));
     Alert.alert('Could not update', 'Report status could not be saved. Please try again.');
+    } catch {
+      setRows((prev) => prev.map((r) =>
+        (r.id === row.id ? { ...r, status: previousStatus } : r)));
+      Alert.alert('Could not update', 'Report status could not be saved. Please try again.');
     } finally {
       updatingRef.current.delete(row.id);
       setUpdatingIds((prev) => {

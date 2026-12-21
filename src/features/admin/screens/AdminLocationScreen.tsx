@@ -144,6 +144,17 @@ export default function AdminLocation() {
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'student_locations' },
         (payload) => applyLocation(payload.new))
+      .on('postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'student_locations' },
+        (payload) => {
+          const deletedId = (payload.old as { id?: unknown } | null)?.id;
+          if (deletedId == null) return;
+          setStudentLocations((previous) => {
+            const next = previous.filter((item) => String(item.id) !== String(deletedId));
+            saveScreenCache(adminId, 'admin-locations', next);
+            return next;
+          });
+        })
       .subscribe();
 
     return () => {

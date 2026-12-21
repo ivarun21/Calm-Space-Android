@@ -73,7 +73,7 @@ export const downloadResource = async (
             try {
               let fileUrl = resource.file_url;
 
-              if (!fileUrl.startsWith("http")) {
+              if (!fileUrl?.startsWith("http")) {
                 const { data } = supabase.storage
                   .from("library_pdfs")
                   .getPublicUrl(fileUrl);
@@ -120,7 +120,7 @@ export const previewResource = async (
       fileUrl = data.publicUrl;
     }
 
-    if (resource.file_type.startsWith("image/")) {
+    if (resource.file_type?.startsWith("image/")) {
       setSelectedResource({ ...resource, file_url: fileUrl });
       setShowPreviewModal(true);
     }

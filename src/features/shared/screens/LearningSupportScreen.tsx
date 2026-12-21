@@ -48,10 +48,16 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   const canDelete = canUpload && (profile?.type === 'EXPERT' || profile?.type === 'ADMIN');
 
   const pickResourceFile = async () => {
-    const result = await DocumentPicker.getDocumentAsync({
+    let result;
+    try {
+      result = await DocumentPicker.getDocumentAsync({
       type: ['application/pdf', 'image/jpeg', 'image/png'],
-      copyToCacheDirectory: true,
-    });
+        copyToCacheDirectory: true,
+      });
+    } catch {
+      Alert.alert('Could not open files', 'Please try choosing the file again.');
+      return;
+    }
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     setUploadFile({

@@ -164,14 +164,14 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
   const cards: { key: string; label: string; icon: string; onPress?: () => void }[] = [
     { key: 'pending', label: 'Pending bookings', icon: 'time-outline', onPress: () => setStatusFilter('pending') },
     { key: 'todays', label: "Today's sessions", icon: 'calendar-outline' },
-    { key: 'sos', label: 'SOS (24 hours)', icon: 'alert-circle-outline', onPress: onOpenSos },
+    { key: 'sos', label: 'Active SOS', icon: 'alert-circle-outline', onPress: onOpenSos },
     { key: 'help', label: 'Help messages', icon: 'help-circle-outline', onPress: onOpenReports },
     { key: 'reports', label: 'Pending reports', icon: 'flag-outline', onPress: onOpenReports },
   ];
 
   const weekBars = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i));
-    const key = d.toISOString().slice(0, 10);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     return { label: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()],
       count: bookings.filter((b) => String(b.createdAt ?? '').slice(0, 10) === key).length };
   });
