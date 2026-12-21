@@ -20,6 +20,10 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   const activeAccount = useRef<string | null>(accountId);
   activeAccount.current = accountId;
   const changingTypeNow = useRef(false);
+  // Role change ke dauraan shuru hua purana fetch nayi list ko
+  // wapas purana nahi karega (Peer ginti badhkar ek second mein
+  // Student wapas dikhne ki wajah yahi thi).
+  const roleChangeEpoch = useRef(0);
   // Har fetch ka number: purana (der se aaya) jawab nayi list ya
   // cache ko kabhi nahi badlega, sirf sabse naya fetch hi likhega.
   const fetchSequence = useRef(0);
@@ -46,9 +50,11 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   const fetchUsers = useCallback(async () => {
     const viewer = accountId;
     const sequence = ++fetchSequence.current;
+    const epoch = roleChangeEpoch.current;
     // Sirf sabse naya fetch, wahi account, tabhi kuch likho.
     const isCurrent = () =>
-      fetchSequence.current === sequence && activeAccount.current === viewer;
+      fetchSequence.current === sequence && activeAccount.current === viewer &&
+      roleChangeEpoch.current === epoch;
     if (!viewer) {
       setUsers([]);
       setLoadedFor(null);
@@ -165,6 +171,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     }
 
     changingTypeNow.current = true;
+    roleChangeEpoch.current += 1;
     setChangingType(true);
     const previousType = currentUser.type;
     // UI turant badlo; server mana kare to wapas purana kar denge.
@@ -185,6 +192,11 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       if (!result.ok) throw new Error(result.error);
       void recordAudit('role.change', 'profiles', userId, { from: previousType, to: newType });
       Toast.show({ type: 'success', text1: 'User type updated', text2: `${userName} is now ${newType}` });
+      // Server se taaza list pakki karo; beech mein aaya purana
+      // jawab ab list ko wapas nahi paltega.
+      roleChangeEpoch.current += 1;
+      changingTypeNow.current = false;
+      void fetchUsers();
       return true;
     } catch (error) {
       setUsers(previous => {
@@ -237,6 +249,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       .channel(uniqueChannelName('admin_users_' + accountId))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' },
         () => {
+          if (changingTypeNow.current) return;
           if (timer) clearTimeout(timer);
           timer = setTimeout(() => { void fetchUsers(); }, 1500);
         })

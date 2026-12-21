@@ -218,7 +218,10 @@ export async function setAdminBlock(
       AUTH_TIMEOUTS.lookupMs,
       'Block change',
     );
-    if (!rpc.error) return { ok: true, via: 'rpc' };
+    // Safalta sirf tab jab server wahi haalat wapas kare jo
+    // maangi thi; khaali/ulta jawab safalta nahi hai.
+    if (!rpc.error && rpc.data === blocked) return { ok: true, via: 'rpc' };
+    if (!rpc.error) return { ok: false, error: BLOCK_FAILED };
     if (!isMissingRpcError(rpc.error)) {
       return { ok: false, error: blockErrorMessage(rpc.error) };
     }
