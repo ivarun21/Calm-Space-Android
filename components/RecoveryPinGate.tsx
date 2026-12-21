@@ -24,7 +24,7 @@ import {
 } from '@/lib/forgotPassword';
 
 type Mode =
-  | 'checking' | 'clear' | 'set' | 'restore'
+  | 'checking' | 'clear' | 'set' | 'restore' | 'error'
   | 'forgot-otp' | 'forgot-details' | 'forgot-newpin';
 
 // App entry ka gate (20 Dec 2026, Varun ki safai):
@@ -40,7 +40,12 @@ type Mode =
 //   email par jata hai, app mein code kabhi nahi dikhta. Code
 //   match par naya PIN banta hai aur band copy se data wapas aata
 //   hai. Data delete kabhi nahi.
-// Network/migration pending ho to gate user ko rokta nahi.
+// Varun (21 Dec 2026): PIN screen sirf naye account par, PIN set
+// na ho tab, ya Forgot Password ke baad app entry par dikhegi.
+// Settings mein PIN change option nahi hoga, login se pehle PIN
+// kabhi nahi maanga jayega, aur PIN set/restore kiye bina aage
+// koi tab nahi khulega: back ya network fail par bypass nahi,
+// network fail par retry screen aayegi.
 export default function RecoveryPinGate({ userId, email }: {
   userId: string;
   email: string;
@@ -55,22 +60,22 @@ export default function RecoveryPinGate({ userId, email }: {
   const [pinWrong, setPinWrong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checkNonce, setCheckNonce] = useState(0);
 
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
         // Check kabhi loading par atke nahi: network latke ya error
-        // aaye to gate hat jata hai aur account ka home page dikhta
-        // hai. PIN set/restore agli baar phir check hoga, data
-        // delete nahi hota.
+        // aaye to retry screen aati hai. PIN set/restore kiye bina
+        // aage nahi ja sakte, isliye gate khud nahi hatta.
         const [hasPin, recoveryNeeded] = await withNetworkTimeout(
           Promise.all([hasRecoveryPin(), getKeyRecoveryNeeded(userId)]),
           AUTH_TIMEOUTS.guardMs,
           'Recovery PIN check',
         );
         if (!alive) return;
-        if (hasPin === null) { setMode('clear'); return; }
+        if (hasPin === null) { setMode('error'); return; }
         if (recoveryNeeded) { if (hasPin) { setMode('restore'); } else {
           setMode('forgot-details');
         } return; }
@@ -82,28 +87,27 @@ export default function RecoveryPinGate({ userId, email }: {
             getOwnKeyPair(userId), AUTH_TIMEOUTS.guardMs, 'Recovery PIN check',
           );
           if (!alive) return;
-          setMode(pair ? 'set' : 'clear');
+          // Key abhi khuli nahi to PIN band nahi sakta: bypass ki
+          // jagah retry, taaki PIN set kiye bina aage na jaye.
+          setMode(pair ? 'set' : 'error');
           return;
         }
         // PIN hai aur data khula hai: dusri band copy na ho to bana do.
         void ensureAccountRecoveryWrap(userId);
         setMode('clear');
       } catch {
-        if (alive) setMode('clear');
+        if (alive) setMode('error');
       }
     })();
     return () => { alive = false; };
-  }, [userId]);
+  }, [userId, checkNonce]);
 
-  // Back dabane par gate ke neeche wali screen nahi khulti aur app
-  // loading par nahi atkta: gate band hokar seedha account ka home
-  // page dikhta hai. PIN wala kaam agli baar phir aayega.
+  // Back dabane par PIN gate bypass nahi hota (Varun, 21 Dec
+  // 2026): PIN set/restore kiye bina aage koi tab nahi khulega.
+  // Bahar jaana ho to neeche Sign Out hai.
   useEffect(() => {
     if (mode === 'clear') return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setMode('clear');
-      return true;
-    });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
   }, [mode]);
 
@@ -282,6 +286,20 @@ export default function RecoveryPinGate({ userId, email }: {
           >
             {mode === 'checking' && (
               <ActivityIndicator size="large" color="#5B4BC4" />
+            )}
+
+            {mode === 'error' && (
+              <>
+                <Text style={styles.title}>Please Try Again</Text>
+                <Text style={styles.subtitle}>
+                  We could not check your security PIN. Please check
+                  your connection and try again. Your data is safe.
+                </Text>
+                {button('Try Again', () => {
+                  setMode('checking');
+                  setCheckNonce((nonce) => nonce + 1);
+                })}
+              </>
             )}
 
             {(mode === 'set' || mode === 'forgot-newpin') && (

@@ -26,7 +26,6 @@ import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
 import { isAdminAccountEmail } from '@/lib/adminRoleSwitch';
 import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
-import { RecoveryPinSettings } from '@/components/settings/RecoveryPinSettings';
 import { DateField } from '@/components/DateField';
 
 const inputStyle = {
@@ -405,8 +404,6 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Need Help?</Text>
       </TouchableOpacity>
 
-
-      <RecoveryPinSettings profile={profile} userId={userId} />
 
       <AdminRoleSwitchSection profile={profile} userId={userId} />
 

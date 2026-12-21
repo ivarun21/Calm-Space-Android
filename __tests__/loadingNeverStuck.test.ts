@@ -5,21 +5,22 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 
 // 20 Dec 2026: Recovery PIN security screen par kai baar back
 // dabane ke baad app loading circle par atak gaya tha. Rule: koi
-// bhi startup check loading par hamesha nahi atkega, aur PIN gate
-// par back dabane se seedha account ka home page dikhega.
+// bhi startup check loading par hamesha nahi atkega. 21 Dec 2026
+// Varun: PIN gate back/network fail par bypass nahi hoga, retry
+// screen aayegi, PIN set/restore kiye bina aage nahi.
 describe('loading kabhi atke nahi', () => {
-  it('PIN gate check timeout/error par home khul jata hai', () => {
+  it('PIN gate check timeout/error par retry screen, loader nahi', () => {
     const gate = read('components/RecoveryPinGate.tsx');
     expect(gate).toContain('withNetworkTimeout');
-    expect(gate).toContain("if (alive) setMode('clear')");
+    expect(gate).toContain("if (alive) setMode('error')");
+    expect(gate).toContain('Please Try Again');
     // Purana checkedFor trap gaya: remount par check dobara chalta hai.
     expect(gate).not.toContain('checkedFor');
   });
 
-  it('PIN gate par back dabane se gate band, home dikhta hai', () => {
+  it('PIN gate par back dabane se bypass nahi hota', () => {
     const gate = read('components/RecoveryPinGate.tsx');
-    expect(gate).toContain("BackHandler.addEventListener('hardwareBackPress'");
-    expect(gate).toContain("setMode('clear');\n      return true;");
+    expect(gate).toContain("BackHandler.addEventListener('hardwareBackPress', () => true)");
   });
 
   it('role aur authenticator check timeout par retry screen, loader nahi', () => {
