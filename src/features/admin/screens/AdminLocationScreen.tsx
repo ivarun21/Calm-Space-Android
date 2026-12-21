@@ -24,6 +24,16 @@ import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 type StudentLocation = NormalizedStudentLocation;
 
+// Emergency locations first, then newest first. The list is
+// capped at the latest 100, and the screen says so when full.
+const MAX_LOCATIONS = 100;
+const sortLocations = (rows: StudentLocation[]): StudentLocation[] =>
+  [...rows]
+    .sort((a, b) =>
+      Number(Boolean(b.is_emergency)) - Number(Boolean(a.is_emergency)) ||
+      String(b.shared_at).localeCompare(String(a.shared_at)))
+    .slice(0, MAX_LOCATIONS);
+
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
 const BACK_TOP_MARGIN = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
@@ -60,7 +70,7 @@ export default function AdminLocation() {
       // roundtrip is needed before fetching.
       const cached = peekScreenCache<StudentLocation[]>(viewerId, 'admin-locations');
       if (cached) {
-        setStudentLocations(cached);
+        setStudentLocations(sortLocations(cached));
         setIsLoading(false);
       } else if (!refresh) {
         setIsLoading(true);
@@ -70,7 +80,7 @@ export default function AdminLocation() {
         .select('id, student_reg, student_name, latitude, longitude, address, shared_at, is_emergency, status')
         .eq('status', 'active')
         .order('shared_at', { ascending: false })
-        .limit(100);
+        .limit(MAX_LOCATIONS);
       if (!isCurrent()) return;
       if (error) {
         if (!cached) {
@@ -89,8 +99,7 @@ export default function AdminLocation() {
           if (change.row) merged.set(id, change.row);
           else merged.delete(id);
         });
-        const rows = [...merged.values()].sort(
-          (a, b) => String(b.shared_at).localeCompare(String(a.shared_at)));
+        const rows = sortLocations([...merged.values()]);
         setStudentLocations(rows);
         saveScreenCache(viewerId, 'admin-locations', rows);
       }
@@ -131,7 +140,8 @@ export default function AdminLocation() {
       });
       setStudentLocations((previous) => {
         const otherLocations = previous.filter((item) => item.id !== row.id);
-        const next = row.status === 'active' ? [row, ...otherLocations] : otherLocations;
+        const next = sortLocations(
+          row.status === 'active' ? [row, ...otherLocations] : otherLocations);
         saveScreenCache(adminId, 'admin-locations', next);
         return next;
       });
@@ -172,7 +182,7 @@ export default function AdminLocation() {
 
   const openInMaps = (latitude: number, longitude: number, name: string) => {
     if (!isValidLocationCoordinates(latitude, longitude)) {
-      Alert.alert('Invalid location', 'This location does not have valid coordinates.');
+      Alert.alert('Location unavailable', 'This exact location is not available.');
       return;
     }
     Alert.alert('Open Location', `Open ${name}'s location in maps?`, [
@@ -262,9 +272,14 @@ export default function AdminLocation() {
 
       {/* Location Count */}
       <View style={{ backgroundColor: '#F7F0FE', padding: 14, borderRadius: 24, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 }}>
-        <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: '800', textAlign: 'center' }}>
+        <Text style={{ color: '#171233', fontSize: 16, fontWeight: '800', textAlign: 'center' }}>
           Active Locations: {studentLocations.length}
         </Text>
+        {studentLocations.length >= MAX_LOCATIONS ? (
+          <Text style={{ color: '#171233', fontSize: 13, textAlign: 'center', marginTop: 4 }}>
+            Showing the latest 100 locations. Emergency locations are shown first.
+          </Text>
+        ) : null}
       </View>
 
       {/* Student Locations List */}
@@ -313,7 +328,7 @@ export default function AdminLocation() {
 
               {/* Location Details */}
               <View style={{ backgroundColor: '#EFE9FB', padding: 14, borderRadius: 18, marginBottom: 12 }}>
-                <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>COORDINATES</Text>
+                <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>EXACT LOCATION</Text>
                 <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
                   {isValidLocationCoordinates(location.latitude, location.longitude)
                     ? `${location.latitude.toFixed(7)}, ${location.longitude.toFixed(7)}`

@@ -36,6 +36,18 @@ export default function AdminChangePassword() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitInFlight = useRef(false);
+  const submitGeneration = useRef(0);
+  const logoutStarted = useRef(false);
+
+  // One logout only, and the form is unlocked first so a
+  // dismissed message can never leave it stuck on "Changing...".
+  const forceLogout = () => {
+    submitInFlight.current = false;
+    setIsSubmitting(false);
+    if (logoutStarted.current) return;
+    logoutStarted.current = true;
+    void handleLogout();
+  };
 
   const email = session?.user?.email;
 
@@ -68,10 +80,27 @@ export default function AdminChangePassword() {
     submitInFlight.current = true;
     setIsSubmitting(true);
     let succeeded = false;
+    let timedOut = false;
+    const generation = ++submitGeneration.current;
+    // "Changing..." must never stick forever on a hung request:
+    // unlock and say so plainly. If the change still finishes
+    // later, the success path below signs out as usual.
+    const submitTimer = setTimeout(() => {
+      if (submitGeneration.current !== generation || succeeded) return;
+      timedOut = true;
+      submitInFlight.current = false;
+      setIsSubmitting(false);
+      Alert.alert(
+        'Taking longer than usual',
+        'Your password change is taking a long time. Please wait a little, then try signing in again. If your new password does not work, try your current password.',
+      );
+    }, 45000);
     try {
       const { error: updateError } = await changePasswordWithCurrent(supabase.auth, password, newPassword);
       if (updateError) {
-        Alert.alert('Update Failed', friendlyErrorMessage(updateError, 'Your password could not be updated. Please try again.'));
+        if (!timedOut) {
+          Alert.alert('Update Failed', friendlyErrorMessage(updateError, 'Your password could not be updated. Please try again.'));
+        }
         return;
       }
 
@@ -94,10 +123,21 @@ export default function AdminChangePassword() {
       setPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      if (reencryptFailed) {
+      if (timedOut && !reencryptFailed) {
+        // Already told the admin it was taking long; the change
+        // did finish, so sign out now without a second message.
+        forceLogout();
+      } else if (reencryptFailed) {
+        // Not dismissable by tapping outside or Back; if the
+        // system still dismisses it, onDismiss signs out and
+        // unlocks instead of leaving a locked form behind.
         Alert.alert('Password changed', REENCRYPT_FAILURE_WARNING, [
-          { text: 'OK', onPress: () => { void handleLogout(); } },
-        ]);
+          { text: 'OK', onPress: forceLogout },
+        ], { cancelable: false, onDismiss: forceLogout });
+        // In-app alert host ignores the options above, so also
+        // sign out on a timer: the form can never stay locked
+        // behind a dismissed warning.
+        setTimeout(forceLogout, 10000);
       } else {
         Toast.show({
           type: 'success',
@@ -105,13 +145,17 @@ export default function AdminChangePassword() {
           text2: 'You have been logged out for security.',
           position: 'bottom',
         });
-        setTimeout(() => handleLogout(), 1500);
+        setTimeout(forceLogout, 1500);
       }
     } catch {
-      Alert.alert("Error", "Your password could not be updated. Please check your connection and try again.");
+      if (!timedOut) {
+        Alert.alert("Error", "Your password could not be updated. Please check your connection and try again.");
+      }
     } finally {
-      // Stay locked during the delayed logout so the form cannot resubmit.
-      if (!succeeded) {
+      clearTimeout(submitTimer);
+      // Stay locked during the delayed logout so the form cannot
+      // resubmit; a timed-out submit was already unlocked above.
+      if (!succeeded && !timedOut) {
         submitInFlight.current = false;
         setIsSubmitting(false);
       }

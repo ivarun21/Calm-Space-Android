@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
@@ -50,8 +50,16 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
   const [query, setQuery] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [bookingsExpanded, setBookingsExpanded] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  // SOS may only say "all clear" after a fresh successful check
+  // in this visit: a saved copy or a failed check never counts.
+  const [sosFresh, setSosFresh] = useState(false);
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const requestSeq = ++loadSeq.current;
+    setRefreshing(true);
+    setSosFresh(false);
     // Aakhri copy turant dikhao, taaza peeche se aayegi.
     if (accountId) {
       const cached = peekScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(
@@ -79,8 +87,11 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
           .limit(50)
           .then((r) => r, () => ({ data: null, error: new Error('unavailable') })),
       ]);
+    // A slower older refresh must not overwrite a newer one.
+    if (loadSeq.current !== requestSeq) return;
     const nextCounts = { pending, todays, sos, help, reports };
     setCounts(nextCounts);
+    setSosFresh(sos !== null);
     let nextBookings: AdminBooking[] = [];
     if (bookingResult.error) {
       setBookingsUnavailable(true);
@@ -95,7 +106,10 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
           { counts: nextCounts, bookings: nextBookings });
       }
     }
-    setLoading(false);
+    if (loadSeq.current === requestSeq) {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [accountId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -121,16 +135,21 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
         .maybeSingle();
       if (error || data?.status !== 'cancelled') throw new Error('not confirmed');
       // Slot wapas khaali karo taaki koi aur book kar sake.
+      // Freeing the slot must be confirmed, not assumed: if the
+      // update errors or changes no row, tell the admin plainly.
       const isPeer = booking.sessionType === 'peer_listener';
       const table = isPeer ? 'student_schedule' : 'expert_schedule';
       const ownerCol = isPeer ? 'peer_id' : 'expert_id';
+      let slotFreed = false;
       if (booking.expertId && booking.studentId) {
-        await supabase.from(table)
+        const { data: slotRows, error: slotError } = await supabase.from(table)
           .update({ is_available: true, is_booked: false, booked_by: null })
           .eq(ownerCol, booking.expertId)
           .eq('date', booking.sessionDate)
           .eq('start_time', normalizeSessionTime(booking.sessionTime) ?? booking.sessionTime)
-          .eq('booked_by', booking.studentId);
+          .eq('booked_by', booking.studentId)
+          .select('id');
+        slotFreed = !slotError && Boolean(slotRows && slotRows.length > 0);
       }
       setBookings((prev) => {
         const next = prev.map((b) =>
@@ -143,6 +162,10 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
       // Pending/today counts changed too: refresh them from the
       // server instead of leaving the old numbers on screen.
       void load();
+      if (!slotFreed) {
+        Alert.alert('Booking cancelled, slot not confirmed',
+          'The booking is cancelled, but freeing its slot could not be confirmed. Please check the schedule for that time before anyone books it again.');
+      }
     } catch {
       Alert.alert('Booking not cancelled', 'Please refresh and try again.');
     } finally {
@@ -177,15 +200,21 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
   });
   const maxBar = Math.max(1, ...weekBars.map((b) => b.count));
   const val = (k: string) => loading && counts[k] === undefined ? '…' : counts[k] ?? '—';
+  const sosActive = typeof counts.sos === 'number' && counts.sos > 0;
+  const sosAllClear = sosFresh && counts.sos === 0;
+  const sosChecking = !sosActive && !sosAllClear && (loading || refreshing);
 
   return (
     <View>
       <View style={styles.headerRow}>
         <Text style={styles.heading}>System Health</Text>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }} style={styles.refreshBtn}
-          accessibilityRole="button" accessibilityLabel="Refresh overview">
+        <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }}
+          style={[styles.refreshBtn, refreshing && { opacity: 0.5 }]}
+          disabled={refreshing}
+          accessibilityRole="button" accessibilityLabel="Refresh overview"
+          accessibilityState={{ disabled: refreshing, busy: refreshing }}>
           <Ionicons name="refresh" size={18} color="#5B4BC4" />
-          <Text style={styles.refreshText}>Refresh</Text>
+          <Text style={styles.refreshText}>{refreshing ? 'Refreshing...' : 'Refresh'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -204,18 +233,31 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
       </View>
 
       <View style={[styles.emergencyCard,
-        !(typeof counts.sos === 'number' && counts.sos > 0) && styles.emergencyCardCalm]}>
+        sosAllClear && styles.emergencyCardCalm,
+        !sosActive && !sosAllClear && styles.emergencyCardWarn]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.emergencyLab,
-            !(typeof counts.sos === 'number' && counts.sos > 0) && styles.emergencyTextCalm]}>
+            sosAllClear && styles.emergencyTextCalm,
+            !sosActive && !sosAllClear && styles.emergencyTextWarn]}>
             Emergency Alerts</Text>
           <Text style={[styles.emergencyVal,
-            !(typeof counts.sos === 'number' && counts.sos > 0) && styles.emergencyTextCalm]}>
-            {typeof counts.sos === 'number' && counts.sos > 0
-              ? `${counts.sos} Active` : val('sos') === 0 ? 'No active SOS' : `${val('sos')} Active`}</Text>
+            sosAllClear && styles.emergencyTextCalm,
+            !sosActive && !sosAllClear && styles.emergencyTextWarn]}>
+            {sosActive
+              ? `${counts.sos} Active`
+              : sosAllClear
+                ? 'No active SOS'
+                : sosChecking
+                  ? 'Checking SOS...'
+                  : 'SOS status unavailable'}</Text>
           <Text style={styles.note}>
-            {typeof counts.sos === 'number' && counts.sos > 0
-              ? 'A student needs help right now' : 'All clear right now'}</Text>
+            {sosActive
+              ? 'A student needs help right now'
+              : sosAllClear
+                ? 'All clear right now'
+                : sosChecking
+                  ? 'Checking for active SOS alerts'
+                  : 'SOS could not be checked. Tap Refresh above and try again.'}</Text>
         </View>
         <TouchableOpacity activeOpacity={0.85} onPress={onOpenSos} style={styles.reviewBtn}
           accessibilityRole="button" accessibilityLabel="Review SOS locations">
@@ -274,7 +316,10 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
 
       {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
 
-      <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings</Text>
+      <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings (latest 50)</Text>
+      <Text style={styles.note}>
+        Search and the counts below cover only the latest 50 bookings.
+      </Text>
       <TextInput
         value={query}
         onChangeText={(t) => setQuery(t.replace(/[\u0000-\u001F\u007F]/g, ''))}
@@ -319,11 +364,15 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
           </Text>
           {isCancellableBooking(booking) && (
             <TouchableOpacity activeOpacity={0.85}
-              style={styles.cancelBtn}
-              disabled={cancellingId === booking.id}
+              style={[styles.cancelBtn, cancellingId && { opacity: 0.5 }]}
+              disabled={Boolean(cancellingId)}
               onPress={() => confirmCancel(booking)}
               accessibilityRole="button"
               accessibilityLabel={`Cancel booking of ${booking.studentName}`}
+              accessibilityState={{
+                disabled: Boolean(cancellingId),
+                busy: cancellingId === booking.id,
+              }}
             >
               <Text style={styles.cancelText}>
                 {cancellingId === booking.id ? 'Cancelling...' : 'Cancel booking'}
@@ -403,6 +452,8 @@ const styles = StyleSheet.create({
   emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FBDCE6', borderRadius: 26, padding: 20, borderWidth: 1, borderColor: '#F0B8CC' },
   emergencyCardCalm: { backgroundColor: '#EAF6EC', borderColor: '#BFE3C6' },
   emergencyTextCalm: { color: '#1E6B34' },
+  emergencyCardWarn: { backgroundColor: '#FDEBD7', borderColor: '#F2C894' },
+  emergencyTextWarn: { color: '#8A4B00' },
   emergencyLab: { fontSize: 15, fontWeight: '700', color: '#9D174D' },
   emergencyVal: { fontSize: 26, fontWeight: '800', color: '#9D174D', marginTop: 4 },
   reviewBtn: { backgroundColor: '#B3261E', borderRadius: 999, paddingHorizontal: 20, minHeight: 46, justifyContent: 'center' },

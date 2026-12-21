@@ -12,6 +12,7 @@ import {
 } from '@/lib/adminAccountSafety';
 import { changeUserRole, fetchAuthenticatorUserIds } from '@/lib/adminUpdates';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 
 export const useAdminUsers = (activeTab: string, enabled = true) => {
   const { session } = useAuth();
@@ -19,9 +20,15 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   const activeAccount = useRef<string | null>(accountId);
   activeAccount.current = accountId;
   const changingTypeNow = useRef(false);
+  // Har fetch ka number: purana (der se aaya) jawab nayi list ya
+  // cache ko kabhi nahi badlega, sirf sabse naya fetch hi likhega.
+  const fetchSequence = useRef(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
+  // List na aaye to wajah screen ko milegi, khaali list chup-chaap
+  // nahi dikhegi. retry wahi fetchUsers hai.
+  const [usersError, setUsersError] = useState<string | null>(null);
   const [changingType, setChangingType] = useState(false);
   // Kin users ne authenticator setup kiya hai; null = abhi pata nahi
   // (RPC/migration baaki) — tab Remove button kisi par nahi dikhta.
@@ -38,9 +45,14 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
 
   const fetchUsers = useCallback(async () => {
     const viewer = accountId;
+    const sequence = ++fetchSequence.current;
+    // Sirf sabse naya fetch, wahi account, tabhi kuch likho.
+    const isCurrent = () =>
+      fetchSequence.current === sequence && activeAccount.current === viewer;
     if (!viewer) {
       setUsers([]);
       setLoadedFor(null);
+      setUsersError(null);
       return;
     }
     const cached = peekScreenCache<AdminUser[]>(viewer, 'admin-users');
@@ -49,18 +61,27 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       setLoadedFor(viewer);
     }
     setLoadingUsers(!cached);
+    setUsersError(null);
     try {
       if (!await verifyActiveAdminAccount(viewer)) {
-        if (activeAccount.current === viewer) {
+        if (isCurrent()) {
           setUsers([]);
           setLoadedFor(null);
+          setUsersError('This account does not have permission to see the user list. Sign in with the Admin account and try again.');
         }
         return;
       }
+      if (!isCurrent()) return;
 
-      const { data, error } = await fetchAdminProfileList();
+      // Timeout pakka: list ki request latke to screen hamesha
+      // loading par atki rehti thi, dobara try bhi nahi hota tha.
+      const { data, error } = await withNetworkTimeout(
+        fetchAdminProfileList(),
+        AUTH_TIMEOUTS.lookupMs,
+        'User list',
+      );
       if (error) throw new Error('Admin user list unavailable');
-      if (activeAccount.current !== viewer) return;
+      if (!isCurrent()) return;
 
       const allUsers: AdminUser[] = (data || []).map(p => ({
         id: p.id,
@@ -79,21 +100,32 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       const typeOrder: Record<string, number> = { STUDENT: 1, EXPERT: 2, PEER: 3, ADMIN: 4 };
       allUsers.sort((a, b) => (typeOrder[a.type] || 99) - (typeOrder[b.type] || 99) ||
         a.name.localeCompare(b.name));
-      if (activeAccount.current === viewer) {
+      if (isCurrent()) {
         setUsers(allUsers);
         setLoadedFor(viewer);
+        setUsersError(null);
         saveScreenCache(viewer, 'admin-users', allUsers);
         void fetchAuthenticatorUserIds(viewer).then((ids) => {
-          if (activeAccount.current === viewer) setAuthenticatorIds(ids);
+          if (isCurrent()) setAuthenticatorIds(ids);
         });
       }
-    } catch {
-      if (activeAccount.current === viewer && !cached) {
-        setUsers([]);
-        setLoadedFor(null);
+    } catch (error) {
+      if (isCurrent()) {
+        const message = (error instanceof Error ? error.message : '').toLowerCase();
+        setUsersError(
+          message.includes('timed out') || message.includes('timeout')
+            ? 'The user list took too long to load. Check your internet and try again.'
+            : 'The user list could not be loaded. Check your internet and try again.',
+        );
+        // Cache wali list hai to woh dikhti rahe, sirf wajah upar
+        // dikhegi; cache na ho to khaali list ke saath wajah.
+        if (!cached) {
+          setUsers([]);
+          setLoadedFor(null);
+        }
       }
     } finally {
-      if (activeAccount.current === viewer) setLoadingUsers(false);
+      if (isCurrent()) setLoadingUsers(false);
     }
   }, [accountId]);
 
@@ -191,10 +223,12 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   void enabled;
   useEffect(() => {
     if (!accountId) {
+      fetchSequence.current += 1;
       setUsers([]);
       setLoadedFor(null);
       setAuthenticatorIds(null);
       setLoadingUsers(false);
+      setUsersError(null);
       return;
     }
     void fetchUsers();
@@ -235,5 +269,6 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   return {
     users: visibleUsers, loadingUsers, stats, changingType, fetchUsers, handleChangeUserType,
     authenticatorIds, markAuthenticatorRemoved, removeUserFromList,
+    usersError, retry: fetchUsers, retryUsers: fetchUsers,
   };
 };

@@ -15,6 +15,8 @@ interface CommunityPostCardProps {
   onMessagePress?: (post: CommunityPost) => void;
   blocked?: boolean;
   onToggleBlockPress?: (post: CommunityPost) => void;
+  /** Signed-in user: their own post gets no Message/Block actions. */
+  currentUserId?: string | null;
 }
 
 export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
@@ -25,7 +27,9 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
   onMessagePress,
   blocked,
   onToggleBlockPress,
+  currentUserId,
 }) => {
+  const isOwnPost = Boolean(currentUserId) && post.author_id === currentUserId;
   const [menuOpen, setMenuOpen] = useState(false);
   // Broken/expired media URLs fall back to a placeholder instead of a blank box.
   const [failedMediaUri, setFailedMediaUri] = useState<string | null>(null);
@@ -74,9 +78,9 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
         )}
       </View>
 
-      {menuOpen && (
+      {menuOpen && !post.pending && (
         <View style={styles.menu}>
-          {onMessagePress && (
+          {onMessagePress && !isOwnPost && (
             <TouchableOpacity activeOpacity={0.85}
               style={styles.menuItem}
               onPress={() => { setMenuOpen(false); onMessagePress(post); }}
@@ -87,7 +91,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
               <Text style={styles.menuText}>Message</Text>
             </TouchableOpacity>
           )}
-          {onToggleBlockPress && (
+          {onToggleBlockPress && !isOwnPost && (
             <TouchableOpacity activeOpacity={0.85}
               style={styles.menuItem}
               onPress={() => { setMenuOpen(false); onToggleBlockPress(post); }}
@@ -143,13 +147,15 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
       )}
 
       <TouchableOpacity activeOpacity={0.85}
-        style={styles.commentsBtn}
+        style={[styles.commentsBtn, post.pending && styles.commentsBtnDisabled]}
         onPress={() => onCommentsPress(post)}
+        disabled={Boolean(post.pending)}
         accessibilityRole="button"
-        accessibilityLabel={`View comments on post by ${post.author_username}`}
+        accessibilityLabel={post.pending ? 'Comments available once this post is posted' : `View comments on post by ${post.author_username}`}
+        accessibilityState={{ disabled: Boolean(post.pending), busy: Boolean(post.pending) }}
       >
-        <Ionicons name="chatbubble-outline" size={16} color="#5B4BC4" />
-        <Text style={styles.commentsText}>Comments</Text>
+        <Ionicons name="chatbubble-outline" size={16} color={post.pending ? '#171233' : '#5B4BC4'} />
+        <Text style={[styles.commentsText, post.pending && styles.commentsTextDisabled]}>Comments</Text>
       </TouchableOpacity>
     </View>
   );
@@ -255,5 +261,11 @@ const styles = StyleSheet.create({
     color: '#5B4BC4',
     fontSize: 14,
     fontWeight: '600',
+  },
+  commentsBtnDisabled: {
+    opacity: 0.65,
+  },
+  commentsTextDisabled: {
+    color: '#171233',
   },
 });

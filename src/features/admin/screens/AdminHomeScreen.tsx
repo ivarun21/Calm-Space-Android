@@ -69,6 +69,15 @@ export default function AdminHome() {
   const unreadMessages = useUnreadMessageCount();
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
   const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email);
+  const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
+  // SOS/Settings ke tab bar se aane par wahi tab khule, pehle
+  // render se hi (baad mein badalne se galat tab ek pal dikhta tha).
+  const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>(() =>
+    tabParam === 'logs' ? 'logs' : tabParam === 'community' ? 'BuddyConnect' : 'home');
+  useEffect(() => {
+    if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
+    else if (tabParam === 'community') setActiveTab('BuddyConnect');
+  }, [tabParam]);
   const { isRationaleVisible, confirmRationale, cancelRationale } =
     useHomeNotifications({
       userId: hasAdminAccess ? session?.user.id : null,
@@ -82,13 +91,6 @@ export default function AdminHome() {
       onMoodTap: () => {},
       onEventTap: () => setActiveTab('logs'),
     });
-  const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>('home');
-  const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
-  // SOS/Settings ke tab bar se aane par wahi tab khule.
-  useEffect(() => {
-    if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
-    else if (tabParam === 'community') setActiveTab('BuddyConnect');
-  }, [tabParam]);
   const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
   const [safetyTab, setSafetyTab] = useState<'users' | 'escalations'>('users');
   const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts'>('reports');
@@ -140,12 +142,48 @@ export default function AdminHome() {
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
 
   // Hooks
-  const { users, loadingUsers, stats, changingType, handleChangeUserType, authenticatorIds, markAuthenticatorRemoved, removeUserFromList } = useAdminUsers(activeTab, homeSection === 'users');
+  const { users, loadingUsers, stats, changingType, fetchUsers, handleChangeUserType, authenticatorIds, markAuthenticatorRemoved, removeUserFromList, usersError } = useAdminUsers(activeTab, homeSection === 'users');
   const [visibleUserCount, setVisibleUserCount] = useState(30);
   const {
-    posts, loadingPosts, isPosting, comments,
+    posts, loadingPosts, postsError, isPosting, comments, loadingComments, commentsError,
     fetchPosts, loadMorePosts, createPost, deletePost, fetchComments, clearComments, addComment, deleteComment
   } = useAdminCommunity(activeTab);
+  // The users hook has no error field: the admin's own account is
+  // always in the list, so an empty list after a finished load
+  // means the load failed, not "no users" or zero counts.
+  const usersLoadingSeen = useRef(false);
+  const [usersFetchSettled, setUsersFetchSettled] = useState(false);
+  useEffect(() => {
+    usersLoadingSeen.current = false;
+    setUsersFetchSettled(false);
+  }, [session?.user.id]);
+  useEffect(() => {
+    if (loadingUsers) {
+      usersLoadingSeen.current = true;
+      setUsersFetchSettled(false);
+    } else if (usersLoadingSeen.current) {
+      setUsersFetchSettled(true);
+    }
+  }, [loadingUsers]);
+  const usersLoadFailed = !loadingUsers && users.length === 0 && (usersFetchSettled || !!usersError);
+  const retryUsers = async () => {
+    usersLoadingSeen.current = true;
+    await fetchUsers();
+    setUsersFetchSettled(true);
+  };
+  // Authenticator status arrives after the user list and the hook
+  // gives no "still checking" flag, so the warning waits a short
+  // grace period after the load settles instead of flashing while
+  // the check is still running.
+  const [authenticatorWarningReady, setAuthenticatorWarningReady] = useState(false);
+  useEffect(() => {
+    if (!usersFetchSettled || loadingUsers || authenticatorIds !== null) {
+      setAuthenticatorWarningReady(false);
+      return;
+    }
+    const timer = setTimeout(() => setAuthenticatorWarningReady(true), 2500);
+    return () => clearTimeout(timer);
+  }, [usersFetchSettled, loadingUsers, authenticatorIds]);
 
   // Modal States
   const [userTypeModalVisible, setUserTypeModalVisible] = useState(false);
@@ -203,29 +241,14 @@ export default function AdminHome() {
     }
   };
 
-  // Role changes are privileged: always confirm. ADMIN is never an
-  // option here — only Student, Peer or Expert.
+  // Role changes are privileged: UserTypeModal already shows the
+  // confirm step naming the person and consequence, so no second
+  // confirm here. ADMIN is never an option — Student, Peer or Expert.
   const handleRoleChangeRequest = (type: string) => {
     if (!selectedUser || selectedUser.type === type) return;
     const user = selectedUser;
-    const warning = user.type === 'ADMIN'
-      ? `\n\n${user.name} will lose full admin access.`
-      : '';
-    Alert.alert(
-      'Change user type?',
-      `Change ${user.name} from ${user.type} to ${type}?${warning}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Change type',
-          style: user.type === 'ADMIN' ? 'destructive' : 'default',
-          onPress: () => {
-            void handleChangeUserType(user.id, user.name, type)
-              .then((confirmed) => { if (confirmed) setUserTypeModalVisible(false); });
-          },
-        },
-      ],
-    );
+    void handleChangeUserType(user.id, user.name, type)
+      .then((confirmed) => { if (confirmed) setUserTypeModalVisible(false); });
   };
 
   // Authenticator reset: confirm first so a stray tap never strips a
@@ -286,7 +309,7 @@ export default function AdminHome() {
       : '';
     Alert.alert(
       'Delete this user?',
-      `${user.name} (${user.email}, Reg. No. ${user.reg_no || '—'}, ${user.type}) and all their data will be permanently deleted from the database. This cannot be undone.${reviewerWarning}`,
+      `${user.name} (${user.email}, Reg. No. ${user.reg_no || '—'}, ${user.type}) and all their data will be permanently deleted. This cannot be undone.${reviewerWarning}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -309,7 +332,7 @@ export default function AdminHome() {
                         Alert.alert('Could not delete', result.error);
                       } else {
                         removeUserFromList(user.id);
-                        Alert.alert('Done', `${user.name} has been deleted from the database.`);
+                        Alert.alert('Done', `${user.name} has been deleted.`);
                       }
                     } finally {
                       setDeletingUserId(null);
@@ -363,14 +386,21 @@ export default function AdminHome() {
     void fetchComments(post.id);
   };
 
+  const commentSending = useRef(false);
   const handleAddComment = async () => {
+    if (commentSending.current) return;
     if (!hasAdminAccess || !selectedPost || !session?.user.id) return;
-    const commentText = newComment;
-    const saved = await addComment(selectedPost.id, commentText, session.user.id);
-    if (saved) {
-      setNewComment(current => current === commentText ? '' : current);
-    } else {
-      Alert.alert('Comment not saved', 'Please try again. Your draft is still available.');
+    commentSending.current = true;
+    try {
+      const commentText = newComment;
+      const saved = await addComment(selectedPost.id, commentText, session.user.id);
+      if (saved) {
+        setNewComment(current => current === commentText ? '' : current);
+      } else {
+        Alert.alert('Comment not saved', 'Please try again. Your draft is still available.');
+      }
+    } finally {
+      commentSending.current = false;
     }
   };
 
@@ -508,16 +538,26 @@ export default function AdminHome() {
         )}
       </View>
 
+      {usersLoadFailed ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText}>Users could not be loaded. Please check your connection and try again.</Text>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => { void retryUsers(); }}
+            style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry loading users">
+            <Text style={styles.retryBtnText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+      <>
       <AdminStatsRow
         stats={stats}
         userTypeFilter={userTypeFilter}
         onFilterPress={setUserTypeFilter}
       />
 
-      {authenticatorIds === null && !loadingUsers && filteredUsers.length > 0 ? (
+      {authenticatorIds === null && authenticatorWarningReady && filteredUsers.length > 0 ? (
         <Text style={styles.infoText}>Authenticator status is unavailable right now, so the Remove Authenticator button is hidden.</Text>
       ) : null}
-      {loadingUsers ? (
+      {loadingUsers || (!usersFetchSettled && users.length === 0) ? (
         <Text style={styles.infoText}>Loading users...</Text>
       ) : filteredUsers.length === 0 ? (
         <Text style={styles.infoText}>No users found</Text>
@@ -534,7 +574,7 @@ export default function AdminHome() {
             removingAuthenticator={removingAuthenticatorId === user.id}
             onDeleteUserPress={handleDeleteUser}
             deletingUser={deletingUserId === user.id}
-            hasAuthenticator={authenticatorIds?.has(user.id) ?? false}
+            hasAuthenticator={authenticatorIds ? authenticatorIds.has(user.id) : null}
           />
         ))
       )}
@@ -542,6 +582,8 @@ export default function AdminHome() {
         <TouchableOpacity activeOpacity={0.85} onPress={() => setVisibleUserCount((c) => c + 30)} accessibilityRole="button" accessibilityLabel="Load more users" style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={styles.infoText}>Load more users ({filteredUsers.length - visibleUserCount} remaining)</Text>
         </TouchableOpacity>
+      )}
+      </>
       )}
       </>)}
       </>
@@ -582,14 +624,33 @@ export default function AdminHome() {
           <View style={styles.expertSignupCard}>
             <Ionicons name="person-add-outline" size={24} color="#2E6BD8" />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.escalationTitle}>{stats.expertCount} Experts</Text>
-              <Text style={styles.escalationSub}>Manage expert accounts in User Management</Text>
+              <Text style={styles.escalationTitle}>
+                {usersLoadFailed ? 'Experts could not be loaded' : `${stats.expertCount} Experts`}
+              </Text>
+              <Text style={styles.escalationSub}>
+                {usersLoadFailed ? 'Please check your connection and try again.' : 'Manage expert accounts in User Management'}
+              </Text>
             </View>
-            <TouchableOpacity activeOpacity={0.85} onPress={() => { setUserTypeFilter('EXPERT'); setHomeSection('users'); setActiveTab('home'); }}
+            {usersLoadFailed ? (
+            <TouchableOpacity activeOpacity={0.85} onPress={() => { void retryUsers(); }}
+              accessibilityRole="button" accessibilityLabel="Retry loading experts"
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
+              <Text style={{ color: '#171233', fontWeight: '800' }}>Retry</Text>
+            </TouchableOpacity>
+            ) : (
+            <TouchableOpacity activeOpacity={0.85} onPress={() => {
+              setUserTypeFilter('EXPERT');
+              setSafetyTab('users');
+              setSearchQuery('');
+              setVisibleUserCount(30);
+              setHomeSection('users');
+              setActiveTab('home');
+            }}
               accessibilityRole="button" accessibilityLabel="Review experts"
               style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
               <Text style={{ color: '#2E6BD8', fontWeight: '800' }}>Review</Text>
             </TouchableOpacity>
+            )}
           </View>
         </ScrollView>
       ) : (
@@ -599,12 +660,15 @@ export default function AdminHome() {
         renderItem={({ item }) => (
           <CommunityPostCard
             post={item}
+            currentUserId={session?.user.id}
             onCommentsPress={handleOpenComments}
             onDeletePress={handleDeletePost}
             onAuthorPress={openAuthorPopup}
-            onMessagePress={(post) => messageUser(post.author_id, post.author_name || post.author_username, post.author_type || 'STUDENT', post.author_profile_pic ?? 0)}
+            onMessagePress={item.author_id === session?.user.id ? undefined
+              : (post) => messageUser(post.author_id, post.author_name || post.author_username, post.author_type || 'STUDENT', post.author_profile_pic ?? 0)}
             blocked={blockedIds.has(item.author_id)}
-            onToggleBlockPress={(post) => toggleBlock(post.author_id, post.author_name || post.author_username)}
+            onToggleBlockPress={item.author_id === session?.user.id ? undefined
+              : (post) => toggleBlock(post.author_id, post.author_name || post.author_username)}
           />
         )}
         refreshing={loadingPosts}
@@ -617,8 +681,29 @@ export default function AdminHome() {
         windowSize={7}
         removeClippedSubviews
         contentContainerStyle={{ flexGrow: 1, paddingBottom: GLASS_TAB_BAR_SPACE }}
-        ListEmptyComponent={(
-          <Text style={styles.infoText}>{loadingPosts ? 'Loading posts...' : 'No posts yet'}</Text>
+        ListHeaderComponent={postsError && posts.length > 0 ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>{postsError}</Text>
+            <TouchableOpacity activeOpacity={0.85} onPress={() => { void fetchPosts(); }}
+              disabled={loadingPosts}
+              style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry loading posts"
+              accessibilityState={{ disabled: loadingPosts, busy: loadingPosts }}>
+              <Text style={styles.retryBtnText}>{loadingPosts ? 'Loading...' : 'Retry'}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        ListEmptyComponent={loadingPosts ? (
+          <Text style={styles.infoText}>Loading posts...</Text>
+        ) : postsError ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>{postsError}</Text>
+            <TouchableOpacity activeOpacity={0.85} onPress={() => { void fetchPosts(); }}
+              style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry loading posts">
+              <Text style={styles.retryBtnText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <Text style={styles.infoText}>No posts yet</Text>
         )}
       />
       )}
@@ -654,7 +739,7 @@ export default function AdminHome() {
       <GlassTabBar
         blurTarget={blurTargetRef}
         items={[
-          { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => setActiveTab('home') },
+          { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => { setHomeSection('overview'); setActiveTab('home'); } },
           { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
           { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
@@ -690,7 +775,7 @@ export default function AdminHome() {
         loading={authorLoading}
         onClose={() => { authorSeq.current += 1; setAuthorPopup(null); }}
         onMessage={() => {
-          if (!authorPopup) return;
+          if (!authorPopup || authorPopup.id === session?.user.id) return;
           const author = authorPopup;
           setAuthorPopup(null);
           messageUser(author.id, authorDetails?.name || author.name, authorDetails?.type || author.type, authorDetails?.profile_picture_index ?? author.pic);
@@ -734,6 +819,9 @@ export default function AdminHome() {
         visible={commentsModalVisible}
         post={selectedPost}
         comments={comments}
+        loading={loadingComments}
+        error={commentsError}
+        onRetry={() => { if (selectedPost) void fetchComments(selectedPost.id); }}
         newComment={newComment}
         onClose={() => {
           setCommentsModalVisible(false);
@@ -772,7 +860,11 @@ const styles = StyleSheet.create({
   searchInput: { backgroundColor: '#F7F0FE', color: '#171233', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5' },
   clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#FBDCE6', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
   clearBtnText: { color: '#9D174D', fontSize: 12, fontWeight: 'bold' },
-  infoText: { color: '#4B4560', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  infoText: { color: '#171233', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  errorBox: { alignItems: 'center', paddingHorizontal: 20, paddingVertical: 24 },
+  errorText: { color: '#171233', textAlign: 'center', lineHeight: 20 },
+  retryBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, backgroundColor: '#E7E4FB', marginTop: 12 },
+  retryBtnText: { color: '#171233', fontWeight: '700' },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },

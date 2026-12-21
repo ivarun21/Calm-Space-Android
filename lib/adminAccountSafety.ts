@@ -6,6 +6,22 @@ const emailIsAdminAccount = (email: unknown): boolean =>
   typeof email === 'string' &&
   email.trim().toLowerCase() === ADMIN_ACCOUNT_EMAIL;
 
+/**
+ * Kya ye wahi ek Admin account hai? Email se pehchano, type se
+ * nahi: panel check ke liye Admin apna role Student/Peer/Expert
+ * kar le to bhi ye wahi account hai, isliye us par Block, Delete
+ * ya Remove Authenticator kabhi nahi dikhna chahiye. Type ADMIN
+ * ho to bhi Admin hi maano (email list mein na aaya ho to bhi
+ * suraksha ke liye rok lagegi). Ye sirf rokne ke liye hai —
+ * Admin hone ka saboot isVerifiedAdminAccount hai, ye nahi.
+ */
+export function isAdminAccount(
+  target: { type?: unknown; email?: unknown } | null | undefined,
+): boolean {
+  if (!target) return false;
+  return emailIsAdminAccount(target.email) || target.type === 'ADMIN';
+}
+
 export function isVerifiedAdminAccount(
   requestedId: string | null | undefined,
   authenticatedId: string | null | undefined,
@@ -16,15 +32,19 @@ export function isVerifiedAdminAccount(
       profile?.id !== requestedId) {
     return false;
   }
-  if (profile?.type === 'ADMIN') return true;
-  // Server ka is_admin() Admin account ko email se bhi pehchanta
-  // hai (auth email + profile email dono wahi hon), taaki panel
-  // check ke liye role Student/Expert/Peer karne ke baad bhi woh
-  // dusro ka role badal sake. Client pehle sirf type dekhta tha,
-  // isliye switch ke baad Admin panel mein role change ruk jata
-  // tha. Dusra koi account isse Admin nahi banta.
-  return emailIsAdminAccount(profile?.email) &&
-    emailIsAdminAccount(authenticatedEmail);
+  // Sirf type ADMIN hona kaafi nahi: wahi ek Admin account chahiye,
+  // isliye profile email Admin account ka hona hi chahiye, aur auth
+  // email mila ho to woh bhi wahi hona chahiye. Normal Admin login
+  // (type ADMIN, dono email wahi) isse pass hota hai, aur panel
+  // check ke liye role Student/Peer/Expert karne ke baad bhi wahi
+  // account verify hota hai — type yahan jaan-boojh kar nahi dekha
+  // jata. Dusra koi account, type ADMIN ho tab bhi, isse Admin
+  // nahi banta.
+  if (!emailIsAdminAccount(profile?.email)) return false;
+  const authEmail = typeof authenticatedEmail === 'string'
+    ? authenticatedEmail.trim()
+    : '';
+  return authEmail === '' || emailIsAdminAccount(authEmail);
 }
 
 export function isAllowedAdminRoleChange(

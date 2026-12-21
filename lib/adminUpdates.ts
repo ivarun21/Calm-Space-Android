@@ -17,6 +17,16 @@
 import { supabase } from './supabase';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from './networkTimeout';
 
+// Ek hi Admin account hai. Email yahan local rakha hai taaki
+// adminAccountSafety/adminUserManage se import cycle na bane;
+// asal const lib/adminUserManage.ts mein hai, dono ek rakho.
+const ADMIN_ACCOUNT_EMAIL = 'calmspaces.admin@sgtuniversity.org';
+
+function isAdminAccount(target: { type?: string | null; email?: string | null }): boolean {
+  return target.type === 'ADMIN'
+    || (target.email ?? '').trim().toLowerCase() === ADMIN_ACCOUNT_EMAIL;
+}
+
 export interface AdminUpdateError {
   code?: string;
   message?: string;
@@ -111,12 +121,22 @@ export async function changeUserRole(
       'Role change',
     );
     if (!rpc.error) {
-      // RPC ne row/type wapas diya to wahi pakka saboot hai; sirf
-      // boolean aaya to bhi server ne kaam kiya hai.
+      // Safalta sirf tab, jab wapas aayi row ka type sach mein naya
+      // type ho aur row mein id ho to woh isi user ki ho. Sirf
+      // true, khaali jawab ya purana type safalta ka saboot nahi
+      // hai — pehle aise jawab par bhi "ho gaya" dikh jata tha,
+      // jabki role asal mein badla hi nahi hota tha.
+      const row = Array.isArray(rpc.data) ? rpc.data[0] : rpc.data;
       const savedType = roleFromRpcResult(rpc.data);
-      if (savedType === newType || rpc.data === true) return { ok: true, via: 'rpc' };
-      if (savedType !== null) return { ok: false, error: ROLE_FAILED };
-      return { ok: true, via: 'rpc' };
+      const rowId = row && typeof row === 'object'
+        ? (row as { id?: unknown }).id
+        : undefined;
+      if (savedType === newType &&
+          (rowId === undefined || rowId === null ||
+            String(rowId) === String(targetId))) {
+        return { ok: true, via: 'rpc' };
+      }
+      return { ok: false, error: ROLE_FAILED };
     }
     if (!isMissingRpcError(rpc.error)) {
       return { ok: false, error: roleChangeErrorMessage(rpc.error) };
@@ -137,17 +157,33 @@ export async function changeUserRole(
 
 export type SetAdminBlockResult =
   | { ok: true; via: 'rpc' | 'direct' }
-  | { ok: false; error: string };
+  | { ok: false; error: string; notSwitchedOn?: true };
 
 const BLOCK_FAILED = 'Block could not be saved right now. Please try again.';
+const BLOCK_NOT_SWITCHED_ON =
+  'Blocking is not switched on yet, so this change could not be saved. Please try again later.';
+
+/** Timeout/internet ki wajah saaf English mein, raw error kabhi nahi. */
+function blockErrorMessage(error: unknown): string {
+  const message = (error instanceof Error ? error.message : '').toLowerCase();
+  if (message.includes('timed out') || message.includes('timeout')) {
+    return 'The change took too long. Check your internet and try again.';
+  }
+  if (message.includes('network') || message.includes('fetch')) {
+    return 'No internet connection. Check your internet and try again.';
+  }
+  return BLOCK_FAILED;
+}
 
 /**
  * Admin block/unblock. RPC live ho to wahi profiles.is_admin_blocked
  * lagata hai, user ke saare session khatm karta hai aur user_blocks
  * row bhi rakhta hai (UI ki blocked list wahi se aati hai).
- * Migration baaki ho to user_blocks row fallback hai — blocked list
- * turant sahi dikhegi, login-band migration lagte hi pakka hoga
- * (migration purani admin block rows ko backfill karti hai).
+ * Migration baaki ho to sirf user_blocks row banti hai — usse login
+ * band nahi hota, isliye woh safalta kabhi nahi hai: jawab hamesha
+ * notSwitchedOn wali nakami hai, taaki Admin ko jhootha "blocked
+ * ho gaya" na dikhe. Row isliye rakhi jaati hai ki migration
+ * lagte hi purani admin block rows backfill ho jaayein.
  */
 export async function setAdminBlock(
   adminId: string | null | undefined,
@@ -159,33 +195,72 @@ export async function setAdminBlock(
     return { ok: false, error: 'This user cannot be blocked from here.' };
   }
   try {
-    const rpc = await client.rpc('admin_set_user_block', {
-      target_user_id: targetId,
-      blocked,
-    });
+    const rpc = await withNetworkTimeout<{ data: unknown; error: AdminUpdateError | null }>(
+      client.rpc('admin_set_user_block', {
+        target_user_id: targetId,
+        blocked,
+      }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Block change',
+    );
     if (!rpc.error) return { ok: true, via: 'rpc' };
     if (!isMissingRpcError(rpc.error)) return { ok: false, error: BLOCK_FAILED };
-  } catch {
-    return { ok: false, error: BLOCK_FAILED };
+  } catch (error) {
+    return { ok: false, error: blockErrorMessage(error) };
+  }
+
+  // Fallback se pehle pakka karo ki target wahi ek Admin account
+  // to nahi (role Student/Peer/Expert kiya ho tab bhi). Server
+  // RPC ye rok khud lagata hai; fallback mein ye jaanch yahin
+  // hogi, warna Admin account par block row ban sakti thi.
+  // Jaanch hi na ho paaye to aage mat badho.
+  try {
+    const { data: target, error: targetError } = await withNetworkTimeout<{
+      data: { id?: unknown; type?: unknown; email?: unknown } | null;
+      error: unknown;
+    }>(
+      client.from('profiles').select('id, type, email').eq('id', targetId).maybeSingle(),
+      AUTH_TIMEOUTS.lookupMs,
+      'Block change',
+    );
+    if (targetError || !target) return { ok: false, error: BLOCK_FAILED };
+    if (isAdminAccount(target)) {
+      return { ok: false, error: 'The Admin account cannot be blocked from here.' };
+    }
+  } catch (error) {
+    return { ok: false, error: blockErrorMessage(error) };
   }
 
   try {
     if (blocked) {
-      const { error } = await client
-        .from('user_blocks')
-        .insert([{ blocker_id: adminId, blocked_id: targetId }]);
-      // Pehle se blocked hai to ye safal hai, error nahi.
-      if (!error || error.code === '23505') return { ok: true, via: 'direct' };
+      const { error } = await withNetworkTimeout<{ error: AdminUpdateError | null }>(
+        client
+          .from('user_blocks')
+          .insert([{ blocker_id: adminId, blocked_id: targetId }]),
+        AUTH_TIMEOUTS.lookupMs,
+        'Block change',
+      );
+      // Pehle se row hai (23505) ya nayi ban gayi — dono mein login
+      // band nahi hua, isliye jawab notSwitchedOn hi rahega.
+      if (!error || error.code === '23505') {
+        return { ok: false, notSwitchedOn: true, error: BLOCK_NOT_SWITCHED_ON };
+      }
       return { ok: false, error: BLOCK_FAILED };
     }
-    const { error } = await client
-      .from('user_blocks')
-      .delete()
-      .eq('blocker_id', adminId)
-      .eq('blocked_id', targetId);
-    return error ? { ok: false, error: BLOCK_FAILED } : { ok: true, via: 'direct' };
-  } catch {
-    return { ok: false, error: BLOCK_FAILED };
+    const { error } = await withNetworkTimeout<{ error: AdminUpdateError | null }>(
+      client
+        .from('user_blocks')
+        .delete()
+        .eq('blocker_id', adminId)
+        .eq('blocked_id', targetId),
+      AUTH_TIMEOUTS.lookupMs,
+      'Block change',
+    );
+    return error
+      ? { ok: false, error: BLOCK_FAILED }
+      : { ok: false, notSwitchedOn: true, error: BLOCK_NOT_SWITCHED_ON };
+  } catch (error) {
+    return { ok: false, error: blockErrorMessage(error) };
   }
 }
 
@@ -201,7 +276,17 @@ export async function fetchAuthenticatorUserIds(
 ): Promise<Set<string> | null> {
   if (!adminId) return null;
   try {
-    const { data, error } = await client.rpc('admin_list_authenticator_users');
+    // Timeout pakka: ye list latke to Remove Authenticator button
+    // ki jaanch hamesha adhoori rehti thi. Timeout par null hi
+    // jayega (pata nahi), galat list kabhi nahi.
+    const { data, error } = await withNetworkTimeout<{
+      data: unknown;
+      error: AdminUpdateError | null;
+    }>(
+      client.rpc('admin_list_authenticator_users'),
+      AUTH_TIMEOUTS.lookupMs,
+      'Authenticator list',
+    );
     if (error || !Array.isArray(data)) return null;
     const ids = new Set<string>();
     for (const row of data) {
@@ -276,51 +361,85 @@ const ANNOUNCEMENT_FAILED = 'Announcement could not be updated right now. Please
  * chup-chaap 0 row na de; migration baaki ho to seedha update, aur
  * wapas aayi row se pakka jaanch.
  */
+/** Timeout/internet ki wajah saaf English mein, raw error kabhi nahi. */
+function announcementErrorMessage(error: unknown): string {
+  const message = (error instanceof Error ? error.message : '').toLowerCase();
+  if (message.includes('timed out') || message.includes('timeout')) {
+    return 'The update took too long. Check your internet and try again.';
+  }
+  if (message.includes('network') || message.includes('fetch')) {
+    return 'No internet connection. Check your internet and try again.';
+  }
+  return ANNOUNCEMENT_FAILED;
+}
+
 export async function updateAnnouncement(
   edit: AnnouncementEdit,
   client: any = supabase,
 ): Promise<UpdateAnnouncementResult> {
   if (!edit?.id) return { ok: false, error: ANNOUNCEMENT_FAILED };
+  // Khaali title/message yahin rok do — screen ki jaanch par hi
+  // bharosa nahi, warna khaali announcement save ho sakti thi.
+  if (typeof edit.title !== 'string' || edit.title.trim() === '' ||
+      typeof edit.message !== 'string' || edit.message.trim() === '') {
+    return { ok: false, error: 'Announcement title and message cannot be empty.' };
+  }
   const fields = {
     title: edit.title,
     message: edit.message,
     receiver_type: edit.receiver_type,
     priority: edit.priority,
   };
+  // Wapas aayi row hi pakka saboot hai: id, title, message ke
+  // saath receiver_type aur priority bhi wahi hon jo bheje the
+  // (row mein woh fields aaye hon tab). Ek bhi alag ho to update
+  // safal nahi maana jayega.
+  const isSavedRow = (row: any): boolean => Boolean(
+    row && String(row.id) === String(edit.id) &&
+    row.title === fields.title && row.message === fields.message &&
+    (row.receiver_type === undefined || row.receiver_type === null ||
+      row.receiver_type === fields.receiver_type) &&
+    (row.priority === undefined || row.priority === null ||
+      row.priority === fields.priority),
+  );
   try {
-    const rpc = await client.rpc('update_announcement', {
-      announcement_id: edit.id,
-      new_title: fields.title,
-      new_message: fields.message,
-      new_receiver_type: fields.receiver_type,
-      new_priority: fields.priority,
-    });
+    const rpc = await withNetworkTimeout<{ data: any; error: AdminUpdateError | null }>(
+      client.rpc('update_announcement', {
+        announcement_id: edit.id,
+        new_title: fields.title,
+        new_message: fields.message,
+        new_receiver_type: fields.receiver_type,
+        new_priority: fields.priority,
+      }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Announcement update',
+    );
     if (!rpc.error) {
       const row = Array.isArray(rpc.data) ? rpc.data[0] : rpc.data;
-      if (row && String(row.id) === String(edit.id) &&
-          row.title === fields.title && row.message === fields.message) {
-        return { ok: true, via: 'rpc', data: row };
-      }
+      if (isSavedRow(row)) return { ok: true, via: 'rpc', data: row };
       return { ok: false, error: ANNOUNCEMENT_FAILED };
     }
     if (!isMissingRpcError(rpc.error)) return { ok: false, error: ANNOUNCEMENT_FAILED };
-  } catch {
-    return { ok: false, error: ANNOUNCEMENT_FAILED };
+  } catch (error) {
+    return { ok: false, error: announcementErrorMessage(error) };
   }
 
   try {
-    const { data, error } = await client
-      .from('notifications')
-      .update(fields)
-      .eq('id', edit.id)
-      .select()
-      .maybeSingle();
-    if (!error && data && String(data.id) === String(edit.id) &&
-        data.title === fields.title && data.message === fields.message) {
+    const { data, error } = await withNetworkTimeout<{ data: any; error: unknown }>(
+      client
+        .from('notifications')
+        .update(fields)
+        .eq('id', edit.id)
+        .select()
+        .maybeSingle(),
+      AUTH_TIMEOUTS.lookupMs,
+      'Announcement update',
+    );
+    if (!error && isSavedRow(data)) {
       return { ok: true, via: 'direct', data };
     }
     return { ok: false, error: ANNOUNCEMENT_FAILED };
-  } catch {
-    return { ok: false, error: ANNOUNCEMENT_FAILED };
+  } catch (error) {
+    return { ok: false, error: announcementErrorMessage(error) };
   }
 }

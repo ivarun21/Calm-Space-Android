@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FIELD_LIMITS, validateCommunityPost } from '@/lib/validation';
@@ -36,8 +36,27 @@ export const PostModal: React.FC<PostModalProps> = ({
   onSubmit
 }) => {
   const keyboardInset = useKeyboardComposerInset();
+  // A stuck save must not lock this sheet forever: after a long
+  // wait it unlocks with the draft kept, so the admin can close
+  // it or try again instead of force-closing the app.
+  const [postingTimedOut, setPostingTimedOut] = useState(false);
+  useEffect(() => {
+    if (!visible || !isPosting) {
+      setPostingTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setPostingTimedOut(true);
+      Alert.alert(
+        'Taking longer than usual',
+        'Your post is taking a long time to save. Your draft is still here. Please check your connection, then try again.',
+      );
+    }, 45000);
+    return () => clearTimeout(timer);
+  }, [visible, isPosting]);
+  const busy = isPosting && !postingTimedOut;
   const handleSubmit = () => {
-    if (isPosting) return;
+    if (busy) return;
     const checked = validateCommunityPost(postText);
     if (!checked.ok) {
       Alert.alert('Invalid post', checked.error);
@@ -55,7 +74,7 @@ export const PostModal: React.FC<PostModalProps> = ({
       animationType="none"
       transparent={true}
       visible={visible}
-      onRequestClose={() => { if (!isPosting) onClose(); }}
+      onRequestClose={() => { if (!busy) onClose(); }}
     >
       <KeyboardAvoidingView
         style={[styles.overlay, { paddingBottom: 16 + keyboardInset }]}
@@ -82,37 +101,37 @@ export const PostModal: React.FC<PostModalProps> = ({
             <CommunityMediaPreview
               media={selectedMedia}
               onRemove={onRemoveMedia}
-              disabled={isPosting}
+              disabled={busy}
             />
           )}
 
           <CommunityMediaSourceButtons
             onGallery={onPickMedia}
             onCamera={onCaptureMedia}
-            disabled={isPosting}
+            disabled={busy}
           />
           <View style={styles.actions}>
             <TouchableOpacity activeOpacity={0.85}
               style={styles.cancelBtn}
               onPress={onClose}
-              disabled={isPosting}
+              disabled={busy}
               accessibilityRole="button"
               accessibilityLabel="Cancel"
-              accessibilityState={{ disabled: isPosting }}
+              accessibilityState={{ disabled: busy }}
             >
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
 
             <TouchableOpacity activeOpacity={0.85}
-              style={[styles.submitBtn, isPosting && styles.disabledBtn]}
+              style={[styles.submitBtn, busy && styles.disabledBtn]}
               onPress={handleSubmit}
-              disabled={isPosting}
+              disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={isEdit ? 'Update post' : 'Publish post'}
-              accessibilityState={{ disabled: isPosting, busy: isPosting }}
+              accessibilityState={{ disabled: busy, busy }}
             >
-              <Text style={styles.submitBtnText}>
-                {isPosting ? (isEdit ? 'Updating...' : 'Posting...') : (isEdit ? 'Update' : 'Post')}
+              <Text style={[styles.submitBtnText, busy && styles.disabledSubmitBtnText]}>
+                {busy ? (isEdit ? 'Updating...' : 'Posting...') : (isEdit ? 'Update' : 'Post')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -191,5 +210,8 @@ const styles = StyleSheet.create({
   submitBtnText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
+  },
+  disabledSubmitBtnText: {
+    color: '#171233',
   },
 });

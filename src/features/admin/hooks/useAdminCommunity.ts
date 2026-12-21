@@ -42,13 +42,19 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   const postsOwnerRef = useRef<string | null>(null);
   postsOwnerRef.current = postsOwner;
   const [loadingPosts, setLoadingPosts] = useState(false);
+  const [postsError, setPostsError] = useState<string | null>(null);
+  const fetchPostsSeq = useRef(0);
   const [postsPage, setPostsPage] = useState(0);
   const [hasMorePosts, setHasMorePosts] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
   const [comments, setComments] = useState<PostComment[]>([]);
   const [commentsOwner, setCommentsOwner] = useState<string | null>(null);
+  const commentsOwnerRef = useRef<string | null>(null);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
+  const commentsPostIdRef = useRef<string | null>(null);
   const [loadingComments, setLoadingComments] = useState(false);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
+  const fetchCommentsSeq = useRef(0);
 
   const activeFor = (viewer: string | null): viewer is string =>
     isActiveAdminCommunityViewer(viewer, currentAccount.current);
@@ -65,15 +71,25 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
 
   const clearComments = useCallback(() => {
     selectedPostId.current = null;
+    fetchCommentsSeq.current += 1;
     setComments([]);
     setCommentsOwner(null);
+    commentsOwnerRef.current = null;
     setCommentsPostId(null);
+    commentsPostIdRef.current = null;
+    setCommentsError(null);
+    setLoadingComments(false);
   }, []);
 
   const fetchPosts = useCallback(async (page = 0) => {
     const viewer = accountId;
     if (!viewer || currentTab.current !== 'BuddyConnect') return;
+    // Only the latest fetch may publish: a slow earlier fetch must
+    // not overwrite a newer list, error, or loading state.
+    const requestSeq = ++fetchPostsSeq.current;
+    const isCurrent = () => fetchPostsSeq.current === requestSeq;
     setLoadingPosts(true);
+    setPostsError(null);
     try {
       if (!await verifyViewer(viewer)) return;
       const [from, to] = pageRange(page);
@@ -104,41 +120,66 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
         nextPosts = data || [];
       }
 
-      if (!activeFor(viewer) || currentTab.current !== 'BuddyConnect' ||
-          !await verifyViewer(viewer)) return;
+      if (!isCurrent() || !activeFor(viewer) || currentTab.current !== 'BuddyConnect' ||
+          !await verifyViewer(viewer) || !isCurrent()) return;
       setPosts((prev) => trimFeed(page === 0 ? nextPosts : mergePages([prev, nextPosts])));
       setPostsPage(page);
       // 200-post memory limit ke baad aur purane posts nahi laate.
       setHasMorePosts(nextPosts.length >= PAGE_SIZE &&
         (page + 1) * PAGE_SIZE < FEED_MAX_POSTS);
       setPostsOwner(viewer);
+      setPostsError(null);
     } catch {
-      // A failed refresh keeps the list already on screen; only a
-      // first load (nothing loaded for this account yet) clears.
-      if (activeFor(viewer) && postsOwnerRef.current !== viewer) {
-        setPosts([]);
-        setPostsOwner(null);
+      // A failed refresh keeps the list already on screen (for
+      // example the refetch after an edit); it never wipes it.
+      // Only a first load for this account starts empty, and the
+      // error is shown with a Retry instead of "No posts yet".
+      if (isCurrent() && activeFor(viewer)) {
+        if (postsOwnerRef.current !== viewer) {
+          setPosts([]);
+          setPostsOwner(null);
+        }
+        setPostsError('Posts could not be loaded. Please check your connection and try again.');
       }
     } finally {
-      if (activeFor(viewer)) setLoadingPosts(false);
+      if (isCurrent() && activeFor(viewer)) setLoadingPosts(false);
     }
   }, [accountId]);
 
   const fetchComments = useCallback(async (postId: string) => {
     const viewer = accountId;
     selectedPostId.current = postId;
-    setComments([]);
-    setCommentsOwner(null);
-    setCommentsPostId(null);
-    if (!viewer || !postId) return;
+    const requestSeq = ++fetchCommentsSeq.current;
+    const isCurrent = () =>
+      fetchCommentsSeq.current === requestSeq && selectedPostId.current === postId;
+    // A refetch for the same post (after adding a comment) keeps
+    // the list already on screen; only a different post starts
+    // empty, so one post's comments never show under another.
+    const preserving = Boolean(viewer) &&
+      commentsPostIdRef.current === postId && commentsOwnerRef.current === viewer;
+    if (!preserving) {
+      setComments([]);
+      setCommentsOwner(null);
+      commentsOwnerRef.current = null;
+      setCommentsPostId(null);
+      commentsPostIdRef.current = null;
+    }
+    setCommentsError(null);
+    if (!viewer || !postId) {
+      setLoadingComments(false);
+      if (postId) setCommentsError('Comments could not be loaded. Please try again.');
+      return;
+    }
     setLoadingComments(true);
     try {
       if (!await verifyViewer(viewer)) return;
+      // Newest first so the 200 limit keeps the newest comments
+      // reachable; reversed below for oldest-to-newest display.
       const { data, error } = await supabase
         .from('community_comments')
         .select('*')
         .eq('post_id', postId)
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: false })
         .limit(200);
 
       let nextComments: PostComment[];
@@ -147,7 +188,7 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
           .from('post_comment')
           .select('*, profiles(name, username, profile_picture_index, type)')
           .eq('post_id', postId)
-          .order('created_at', { ascending: true })
+          .order('created_at', { ascending: false })
           .limit(200);
         if (legacyError) throw new Error('Community comments unavailable');
         nextComments = (legacy || []).map(comment => ({
@@ -165,18 +206,31 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
           isExpert: comment.author_type === 'EXPERT',
         }));
       }
-      if (!activeFor(viewer) || selectedPostId.current !== postId ||
-          !await verifyViewer(viewer)) return;
+      if (!isCurrent() || !activeFor(viewer) ||
+          !await verifyViewer(viewer) || !isCurrent()) return;
+      nextComments.reverse();
       setComments(nextComments);
       setCommentsOwner(viewer);
+      commentsOwnerRef.current = viewer;
       setCommentsPostId(postId);
+      commentsPostIdRef.current = postId;
+      setCommentsError(null);
     } catch {
-      if (activeFor(viewer) && selectedPostId.current === postId) {
-        setComments([]);
-        setCommentsOwner(null);
+      if (isCurrent() && activeFor(viewer)) {
+        // Keep the previous list on a failed refetch; only a
+        // first load for this post stays empty, with the error
+        // and a Retry shown instead of "No comments yet".
+        if (!preserving) {
+          setComments([]);
+          setCommentsOwner(null);
+          commentsOwnerRef.current = null;
+          setCommentsPostId(null);
+          commentsPostIdRef.current = null;
+        }
+        setCommentsError('Comments could not be loaded. Please check your connection and try again.');
       }
     } finally {
-      if (activeFor(viewer) && selectedPostId.current === postId) setLoadingComments(false);
+      if (isCurrent() && activeFor(viewer)) setLoadingComments(false);
     }
   }, [accountId]);
 
@@ -257,7 +311,10 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       if (!await verifyViewer(viewer)) return false;
       const { data, error } = await supabase.from('community_post')
         .delete().eq('id', postId).select('id').maybeSingle();
-      if (error || !isConfirmedCommunityDelete(data, postId) || !activeFor(viewer)) return false;
+      if (error || !activeFor(viewer)) return false;
+      // No row back means it was already gone: that is the result
+      // the admin asked for, so remove it here and succeed.
+      if (data && !isConfirmedCommunityDelete(data, postId)) return false;
       setPosts(prev => prev.filter(post => post.id !== postId));
       return true;
     } catch {
@@ -338,8 +395,14 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       const { data, error } = await supabase.from('post_comment')
         .delete().eq('id', commentId).eq('post_id', postId)
         .select('id').maybeSingle();
-      if (error || !isConfirmedCommunityDelete(data, commentId) || !activeFor(viewer)) return false;
-      if (selectedPostId.current === postId) void fetchComments(postId);
+      if (error || !activeFor(viewer)) return false;
+      // Already gone counts as deleted (see deletePost above).
+      if (data && !isConfirmedCommunityDelete(data, commentId)) return false;
+      // Remove it here at once; no refetch that could fail and
+      // disturb the list already on screen.
+      if (selectedPostId.current === postId) {
+        setComments(prev => prev.filter(comment => comment.id !== commentId));
+      }
       return true;
     } catch {
       return false;
@@ -349,8 +412,10 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   };
 
   useEffect(() => {
+    fetchPostsSeq.current += 1;
     setPosts([]);
     setPostsOwner(null);
+    setPostsError(null);
     clearComments();
     setLoadingComments(false);
     if (activeTab === 'BuddyConnect' && accountId) {
@@ -363,9 +428,11 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   return {
     posts: postsOwner === accountId && activeTab === 'BuddyConnect' ? posts : [],
     loadingPosts,
+    postsError: activeTab === 'BuddyConnect' ? postsError : null,
     isPosting,
     comments: commentsOwner === accountId && commentsPostId === selectedPostId.current ? comments : [],
     loadingComments,
+    commentsError,
     fetchPosts,
     loadMorePosts: () => { if (hasMorePosts && !loadingPosts) void fetchPosts(postsPage + 1); },
     hasMorePosts,

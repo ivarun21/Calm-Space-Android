@@ -23,6 +23,11 @@ interface CommentsModalProps {
   currentUserId?: string | null;
   /** Expert view: hide commenter name/role, show only photo and date/time. */
   anonymous?: boolean;
+  /** Comments are still loading: never show "No comments yet". */
+  loading?: boolean;
+  /** Plain loading error with a Retry, instead of an empty list. */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 export const CommentsModal: React.FC<CommentsModalProps> = ({
@@ -35,7 +40,10 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
   onAddComment,
   onDeleteComment,
   currentUserId,
-  anonymous = false
+  anonymous = false,
+  loading = false,
+  error = null,
+  onRetry
 }) => {
   const insets = useSafeAreaInsets();
   // Same keyboard fix as the student comments sheet: manual inset on
@@ -89,8 +97,27 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
           </View>
 
           <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
+            {error ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{error}</Text>
+                {!!onRetry && (
+                  <TouchableOpacity activeOpacity={0.85}
+                    onPress={onRetry}
+                    disabled={loading}
+                    style={styles.retryBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Retry loading comments"
+                    accessibilityState={{ disabled: loading, busy: loading }}
+                  >
+                    <Text style={styles.retryBtnText}>{loading ? 'Loading...' : 'Retry'}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : null}
             {comments.length === 0 ? (
-              <Text style={styles.emptyText}>No comments yet</Text>
+              error ? null : (
+                <Text style={styles.emptyText}>{loading ? 'Loading comments...' : 'No comments yet'}</Text>
+              )
             ) : (
               comments.map((comment) => (
                 <View key={comment.id} style={styles.commentItem}>
@@ -150,7 +177,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                 !newComment.trim() && styles.disabledSendBtn
               ]}
             >
-              <Ionicons name="send" size={20} color="#FFFFFF" />
+              <Ionicons name="send" size={20} color={newComment.trim() ? '#FFFFFF' : '#171233'} />
             </TouchableOpacity>
           </View>
         </View>
@@ -197,9 +224,31 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   emptyText: {
-    color: '#4B4560',
+    color: '#171233',
     textAlign: 'center',
     paddingVertical: 20,
+  },
+  errorBox: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 12,
+  },
+  errorText: {
+    color: '#171233',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  retryBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    backgroundColor: '#E7E4FB',
+    marginTop: 10,
+  },
+  retryBtnText: {
+    color: '#171233',
+    fontWeight: '700',
   },
   commentItem: {
     backgroundColor: '#EFE9FB',

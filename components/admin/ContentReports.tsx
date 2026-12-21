@@ -23,8 +23,9 @@ interface ReportRow {
 const NEXT_STATUS: Record<string, string[]> = {
   pending: ['reviewed', 'actioned', 'dismissed'],
   reviewed: ['actioned', 'dismissed'],
-  actioned: [],
-  dismissed: [],
+  // Closed reports can be reopened back to reviewed.
+  actioned: ['reviewed'],
+  dismissed: ['reviewed'],
 };
 
 /** Admin review of user reports (content_reports table). */
@@ -41,6 +42,15 @@ export function ContentReports() {
   const updatingRef = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  // Latest values for saving the copy kept on the phone: quick
+  // successive status changes must build on the newest list, not
+  // on the list from when a tap started.
+  const rowsRef = useRef<ReportRow[]>([]);
+  const namesRef = useRef<Record<string, string>>({});
+  const previewsRef = useRef<Record<string, string>>({});
+  useEffect(() => { rowsRef.current = rows; }, [rows]);
+  useEffect(() => { namesRef.current = names; }, [names]);
+  useEffect(() => { previewsRef.current = previews; }, [previews]);
 
   const load = useCallback(async () => {
     const cached = accountId
@@ -62,6 +72,7 @@ export function ContentReports() {
         .limit(100);
       if (error) throw error;
       const reports = (data ?? []) as ReportRow[];
+      setUnavailable(false);
       setRows(reports);
       setLoading(false);
       const ids = [...new Set(reports.flatMap((r) =>
@@ -120,9 +131,11 @@ export function ContentReports() {
           { rows: reports, names: nextNames, previews: nextPreviews });
       }
     } catch {
-      // Table/policy not live yet: show empty, never a raw error.
+      // Loading failed: say so plainly with Retry. Never show a
+      // failed load as "No reports", and keep any saved copy
+      // visible under the error note.
+      setUnavailable(true);
       if (!cached) {
-        setUnavailable(true);
         setRows([]);
       }
     } finally {
@@ -141,7 +154,11 @@ export function ContentReports() {
     // UI turant badlo; server mana kare to wapas purana + saaf
     // sandesh. Pehle fail chup-chaap hota tha, admin ko lagta tha
     // button kaam hi nahi karta.
-    setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, status } : r)));
+    setRows((prev) => {
+      const next = prev.map((r) => (r.id === row.id ? { ...r, status } : r));
+      rowsRef.current = next;
+      return next;
+    });
     const { data, error } = await supabase
       .from('content_reports')
       .update({ status })
@@ -150,20 +167,33 @@ export function ContentReports() {
       .maybeSingle();
     if (!error && data?.status === status) {
       if (accountId) {
+        // Build the saved copy from the latest list, so another
+        // report changed a moment ago is not reverted by this save.
+        const latestRows = rowsRef.current.map((r) =>
+          (r.id === row.id ? { ...r, status } : r));
+        rowsRef.current = latestRows;
         saveScreenCache(accountId, 'admin-reports', {
-          rows: rows.map((r) => (r.id === row.id ? { ...r, status } : r)),
-          names,
-          previews,
+          rows: latestRows,
+          names: namesRef.current,
+          previews: previewsRef.current,
         });
       }
       return;
     }
-    setRows((prev) => prev.map((r) =>
-      (r.id === row.id ? { ...r, status: previousStatus } : r)));
+    setRows((prev) => {
+      const next = prev.map((r) =>
+        (r.id === row.id ? { ...r, status: previousStatus } : r));
+      rowsRef.current = next;
+      return next;
+    });
     Alert.alert('Could not update', 'Report status could not be saved. Please try again.');
     } catch {
-      setRows((prev) => prev.map((r) =>
-        (r.id === row.id ? { ...r, status: previousStatus } : r)));
+      setRows((prev) => {
+        const next = prev.map((r) =>
+          (r.id === row.id ? { ...r, status: previousStatus } : r));
+        rowsRef.current = next;
+        return next;
+      });
       Alert.alert('Could not update', 'Report status could not be saved. Please try again.');
     } finally {
       updatingRef.current.delete(row.id);
@@ -175,15 +205,44 @@ export function ContentReports() {
     }
   };
 
+  const confirmStatus = (row: ReportRow, status: string) => {
+    const reopening = status === 'reviewed'
+      && (row.status === 'actioned' || row.status === 'dismissed');
+    if (!reopening) {
+      void setStatus(row, status);
+      return;
+    }
+    Alert.alert('Reopen this report?',
+      'This report will go back to reviewed so it can be looked at again.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Reopen', onPress: () => { void setStatus(row, status); } },
+      ]);
+  };
+
   return (
     <View style={styles.container}>
       <Text style={styles.heading}>User Reports</Text>
+      <Text style={styles.note}>Showing the latest 100 reports.</Text>
+      {unavailable && !loading ? (
+        <View style={styles.errorCard}>
+          <Text style={styles.errorText}>
+            Reports could not be loaded. Check your connection and try again.
+          </Text>
+          <TouchableOpacity activeOpacity={0.85}
+            style={styles.retry}
+            onPress={() => { void load(); }}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading reports"
+          >
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       {loading ? (
         <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading reports" />
       ) : rows.length === 0 ? (
-        <Text style={styles.note}>
-          {unavailable ? 'No reports to review right now.' : 'No reports yet.'}
-        </Text>
+        unavailable ? null : <Text style={styles.note}>No reports yet.</Text>
       ) : rows.map((row) => (
         <View key={row.id} style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -225,13 +284,21 @@ export function ContentReports() {
               <TouchableOpacity activeOpacity={0.85}
                 key={status}
                 style={[styles.button, updatingIds.has(row.id) && { opacity: 0.6 }]}
-                onPress={() => { void setStatus(row, status); }}
+                onPress={() => confirmStatus(row, status)}
                 disabled={updatingIds.has(row.id)}
                 accessibilityRole="button"
-                accessibilityLabel={`Mark report ${status}`}
+                accessibilityLabel={status === 'reviewed'
+                  && (row.status === 'actioned' || row.status === 'dismissed')
+                  ? 'Reopen report' : `Mark report ${status}`}
                 accessibilityState={{ disabled: updatingIds.has(row.id), busy: updatingIds.has(row.id) }}
               >
-                <Text style={styles.buttonText}>{updatingIds.has(row.id) ? 'Updating...' : status}</Text>
+                <Text style={styles.buttonText}>
+                  {updatingIds.has(row.id)
+                    ? 'Updating...'
+                    : status === 'reviewed'
+                      && (row.status === 'actioned' || row.status === 'dismissed')
+                      ? 'Reopen' : status}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -257,6 +324,16 @@ const styles = StyleSheet.create({
     borderRadius: 999, backgroundColor: '#2E6BD8',
   },
   buttonText: { color: '#FFFFFF', fontWeight: '700', textTransform: 'capitalize' },
+  errorCard: {
+    backgroundColor: '#FDEBD7', borderRadius: 20, borderWidth: 1,
+    borderColor: '#F2C894', padding: 14, marginTop: 12, marginBottom: 4,
+  },
+  errorText: { color: '#171233', fontSize: 14, lineHeight: 19 },
+  retry: {
+    minHeight: 48, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#2E6BD8', borderRadius: 999, marginTop: 12,
+  },
+  retryText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 14 },
 
   avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#FDEBD7', alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 19, fontWeight: '800', color: '#C2610C' },

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -15,11 +15,19 @@ import {
   validateAppVersionInput,
 } from '@/lib/appUpdate';
 
+// Plain timeout so saving cannot stay stuck on "Saving...".
+const withTimeout = <T,>(request: PromiseLike<T>, ms = 20000): Promise<T> =>
+  Promise.race([
+    Promise.resolve(request),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('timeout')), ms)),
+  ]);
+
 // Play Store update setting from the admin panel: raising the
 // latest version code shows an update banner in older apps, and
-// raising the minimum version stops older apps on a force-update
-// screen. Until the database setup (app_version table) is live,
-// this section clearly says the setting cannot be saved yet.
+// raising the minimum version stops older apps on an Update Now
+// screen. If no saved setting can be loaded, this section says so
+// plainly without guessing why.
 export function AppVersionSettingsSection() {
   const current = currentAppVersion();
   const [latest, setLatest] = useState(String(current.code));
@@ -27,27 +35,68 @@ export function AppVersionSettingsSection() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [tableReady, setTableReady] = useState<boolean | null>(null);
+  // 'ready' = a saved setting loaded, 'empty' = none came back,
+  // 'error' = loading failed. Empty and error are kept apart so
+  // an offline phone is never told the setup is not live.
+  const [loadState, setLoadState] = useState<'ready' | 'empty' | 'error' | null>(null);
+  // Last saved values, so lowering either code can be warned about.
+  const [saved, setSaved] = useState<{ latest: number; minimum: number } | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const config = await fetchAppVersionConfig();
-      if (cancelled) return;
+  const loadConfig = useCallback(async () => {
+    setLoading(true);
+    try {
+      const config = await withTimeout(fetchAppVersionConfig());
       if (config) {
         setLatest(String(config.latestVersionCode));
         setMinimum(String(config.minSupportedVersionCode));
         setMessage(config.updateMessage ?? '');
-        setTableReady(true);
+        setSaved({
+          latest: config.latestVersionCode,
+          minimum: config.minSupportedVersionCode,
+        });
+        setLoadState('ready');
       } else {
-        setTableReady(false);
+        setLoadState('empty');
       }
+    } catch {
+      setLoadState('error');
+    } finally {
       setLoading(false);
-    })();
-    return () => { cancelled = true; };
+    }
   }, []);
 
-  const save = async () => {
+  useEffect(() => { void loadConfig(); }, [loadConfig]);
+
+  const doSave = async (
+    config: Parameters<typeof saveAppVersionConfig>[0],
+  ) => {
+    setSaving(true);
+    try {
+      const result = await withTimeout(saveAppVersionConfig(config));
+      if (result.ok) {
+        const savedLatest = result.config.latestVersionCode;
+        const savedMinimum = result.config.minSupportedVersionCode;
+        setLoadState('ready');
+        setSaved({ latest: savedLatest, minimum: savedMinimum });
+        setLatest(String(savedLatest));
+        setMinimum(String(savedMinimum));
+        setMessage(result.config.updateMessage ?? '');
+        Alert.alert('App Update Setting',
+          savedLatest === savedMinimum
+            ? `Setting saved. Apps below code ${savedMinimum} will stop and only show Update Now.`
+            : `Setting saved. Apps below code ${savedMinimum} will stop and only show Update Now. Apps below code ${savedLatest} will see the update message.`);
+      } else {
+        Alert.alert('App Update Setting', result.message);
+      }
+    } catch {
+      Alert.alert('App Update Setting',
+        'Saving took too long or the connection failed, so it is not clear whether the setting saved. Check your connection, reopen this section to see the saved values, and only then try again if needed.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const save = () => {
     const validated = validateAppVersionInput({
       latestVersionCode: latest,
       minSupportedVersionCode: minimum,
@@ -58,21 +107,27 @@ export function AppVersionSettingsSection() {
       Alert.alert('App Update Setting', validated.message);
       return;
     }
-    setSaving(true);
-    try {
-      const result = await saveAppVersionConfig(validated.config);
-      if (result.ok) {
-        setTableReady(true);
-        setLatest(String(result.config.latestVersionCode));
-        setMinimum(String(result.config.minSupportedVersionCode));
-        setMessage(result.config.updateMessage ?? '');
-        Alert.alert('App Update Setting', 'Setting saved. Older apps will now see the update message.');
-      } else {
-        Alert.alert('App Update Setting', result.message);
-      }
-    } finally {
-      setSaving(false);
+    const nextLatest = validated.config.latestVersionCode;
+    const nextMinimum = validated.config.minSupportedVersionCode;
+    const lines = [
+      `Latest version code: ${nextLatest}`,
+      `Minimum version code: ${nextMinimum}`,
+      '',
+      `Apps below code ${nextMinimum} will stop and only show Update Now.`,
+      nextLatest === nextMinimum
+        ? 'The update will be compulsory for every older app.'
+        : `Apps below code ${nextLatest} will see the update message.`,
+    ];
+    if (saved && nextLatest < saved.latest) {
+      lines.push('', `Warning: the latest code is being lowered from ${saved.latest} to ${nextLatest}.`);
     }
+    if (saved && nextMinimum < saved.minimum) {
+      lines.push('', `Warning: the minimum code is being lowered from ${saved.minimum} to ${nextMinimum}, so some older apps that were stopped will open again.`);
+    }
+    Alert.alert('Save app update setting?', lines.join('\n'), [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Save', onPress: () => { void doSave(validated.config); } },
+    ]);
   };
 
   return (
@@ -89,10 +144,28 @@ export function AppVersionSettingsSection() {
         <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading app update setting" />
       ) : (
         <>
-          {tableReady === false ? (
+          {loadState === 'error' ? (
+            <>
+              <Text style={styles.note}>
+                The saved setting could not be loaded. This may be a
+                connection problem. The values below may not be the
+                saved ones, so please retry before saving.
+              </Text>
+              <TouchableOpacity activeOpacity={0.85}
+                onPress={() => { void loadConfig(); }}
+                accessibilityRole="button"
+                accessibilityLabel="Retry loading app update setting"
+                style={[styles.saveButton, { marginBottom: 14 }]}
+              >
+                <Text style={styles.saveButtonText}>Retry</Text>
+              </TouchableOpacity>
+            </>
+          ) : loadState === 'empty' ? (
             <Text style={styles.note}>
-              The database setup is not live yet, so this setting cannot be saved right now.
-              Once it is live, it can be set from here.
+              No saved setting could be loaded. It may not be set up
+              yet, or there may be a connection problem. You can
+              still try saving below; if saving fails, check your
+              connection and try again.
             </Text>
           ) : null}
           <Text style={styles.label}>Latest version code</Text>
@@ -101,8 +174,10 @@ export function AppVersionSettingsSection() {
             onChangeText={(text) => setLatest(text.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad"
             placeholder="21"
+            editable={!saving}
             accessibilityLabel="Latest version code"
-            style={styles.input}
+            accessibilityState={{ disabled: saving }}
+            style={[styles.input, saving && { opacity: 0.6 }]}
           />
           <Text style={styles.label}>Minimum version code</Text>
           <TextInput
@@ -110,23 +185,28 @@ export function AppVersionSettingsSection() {
             onChangeText={(text) => setMinimum(text.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad"
             placeholder="21"
+            editable={!saving}
             accessibilityLabel="Minimum version code"
-            style={styles.input}
+            accessibilityState={{ disabled: saving }}
+            style={[styles.input, saving && { opacity: 0.6 }]}
           />
           <Text style={styles.label}>Update message (optional)</Text>
           <TextInput
             value={message}
             onChangeText={(text) => setMessage(text.slice(0, 300))}
             placeholder="A new version is available. Please update."
+            editable={!saving}
             accessibilityLabel="Update message"
+            accessibilityState={{ disabled: saving }}
             multiline
-            style={[styles.input, styles.messageInput]}
+            style={[styles.input, styles.messageInput, saving && { opacity: 0.6 }]}
           />
           <TouchableOpacity activeOpacity={0.85}
-            onPress={() => { void save(); }}
+            onPress={save}
             disabled={saving}
             accessibilityRole="button"
             accessibilityLabel="Save app update setting"
+            accessibilityState={{ disabled: saving, busy: saving }}
             style={[styles.saveButton, saving && styles.saveButtonDisabled]}
           >
             <Text style={styles.saveButtonText}>{saving ? 'Saving...' : 'Save Setting'}</Text>

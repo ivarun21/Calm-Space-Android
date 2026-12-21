@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar, RefreshControl } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
@@ -25,6 +25,7 @@ import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
 
@@ -32,6 +33,7 @@ import { uniqueChannelName } from '@/lib/realtimeChannel';
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function AdminSetting() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { session } = useAuth();
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
@@ -50,6 +52,9 @@ export default function AdminSetting() {
   const [isLoading, setIsLoading] = useState(true);
   const { blockedIds, toggleBlock } = useAdminBlockToggle(adminId);
   const [refreshing, setRefreshing] = useState(false);
+  // Bumped on every refresh so the sections below (reports, app
+  // version, data cleanup) reload too, not just help messages.
+  const [childRefreshKey, setChildRefreshKey] = useState(0);
 
   const fetchHelpMessages = useCallback(async (isRefresh = false) => {
     const viewerId = adminId;
@@ -140,6 +145,7 @@ export default function AdminSetting() {
   const onRefresh = () => {
     if (!adminId || refreshing) return;
     setRefreshing(true);
+    setChildRefreshKey((key) => key + 1);
     void fetchHelpMessages(true);
   };
 
@@ -308,9 +314,14 @@ export default function AdminSetting() {
         </View>
       </LinearGradient>
 
-      <ScrollView 
+      <KeyboardAvoidingView
+        style={{ flex: 1, paddingBottom: keyboardInset }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+      <ScrollView
         style={styles.content}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#F7F0FE" />
         }
@@ -343,7 +354,7 @@ export default function AdminSetting() {
                 <Ionicons name="refresh" size={32} color="#2E6BD8" />
               </View>
               <Text style={styles.actionTitle} numberOfLines={2}>{refreshing ? 'Refreshing...' : 'Refresh'}</Text>
-              <Text style={styles.actionSubtitle} numberOfLines={2}>Update help messages</Text>
+              <Text style={styles.actionSubtitle} numberOfLines={2}>Update this page</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -450,17 +461,17 @@ export default function AdminSetting() {
         </View>
 
         <View style={styles.section}>
-          <ContentReports />
+          <ContentReports key={`reports-${childRefreshKey}`} />
         </View>
 
         <View style={styles.section}>
-          <AppVersionSettingsSection />
+          <AppVersionSettingsSection key={`version-${childRefreshKey}`} />
         </View>
 
         {/* Data Cleanup: purana operational data counts ke saath,
             har delete par confirm. Private content kabhi nahi. */}
         <View style={styles.section}>
-          <DataCleanupSection />
+          <DataCleanupSection key={`cleanup-${childRefreshKey}`} />
         </View>
 
         {/* Learning Support: yahin se resource edit/delete hota hai. */}
@@ -483,10 +494,6 @@ export default function AdminSetting() {
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
-          <Text style={{ color: '#171233', fontWeight: '600', marginBottom: 4 }}>Bio</Text>
-          <Text style={{ color: '#171233', marginBottom: 12 }}>
-            {adminProfile?.id === adminId ? (adminProfile?.bio?.trim() || 'No bio yet') : 'No bio yet'}
-          </Text>
           <AccountSettingsSection
             profile={adminProfile?.id === adminId ? adminProfile : null}
             userId={adminId} />
@@ -496,10 +503,12 @@ export default function AdminSetting() {
             style={styles.logoutButton}
             onPress={()=> {router.push('/admin/change-password')}}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Change Password"
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
-                <Ionicons name="log-out-outline" size={24} color="#D64570" />
+                <Ionicons name="key-outline" size={24} color="#171233" />
               </View>
               <View style={styles.logoutTextContainer}>
                 <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
@@ -529,6 +538,7 @@ export default function AdminSetting() {
 
         <View style={{ height: GLASS_TAB_BAR_SPACE }} />
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <AuthorProfilePopup
         visible={Boolean(helpSender)}

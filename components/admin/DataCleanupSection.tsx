@@ -11,6 +11,15 @@ import {
   type CleanupCategory, type CleanupCategoryKey,
 } from '@/lib/adminDataCleanup';
 
+// Plain timeout so a slow connection cannot leave counts loading
+// or a delete button stuck on "Deleting..." forever.
+const withTimeout = <T,>(request: PromiseLike<T>, ms = 20000): Promise<T> =>
+  Promise.race([
+    Promise.resolve(request),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('timeout')), ms)),
+  ]);
+
 /**
  * Admin data cleanup: old operational rows with counts, one confirm
  * dialog per delete. Private user content (messages, journal, mood,
@@ -24,6 +33,9 @@ export function DataCleanupSection() {
   >({});
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<CleanupCategoryKey | null>(null);
+  // True when the admin check or the counts could not be verified:
+  // show an error with Retry instead of live delete buttons.
+  const [verifyFailed, setVerifyFailed] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -37,12 +49,26 @@ export function DataCleanupSection() {
     }
     setLoading(true);
     try {
-      if (!await verifyActiveAdminAccount(adminId)) return;
-      const entries = await Promise.all(
+      if (!await withTimeout(verifyActiveAdminAccount(adminId))) {
+        if (mounted.current) {
+          setVerifyFailed(true);
+          setCounts({});
+        }
+        return;
+      }
+      const entries = await withTimeout(Promise.all(
         CLEANUP_CATEGORIES.map(async (category) =>
           [category.key, await fetchCleanupCount(category)] as const),
-      );
-      if (mounted.current) setCounts(Object.fromEntries(entries));
+      ));
+      if (mounted.current) {
+        setVerifyFailed(false);
+        setCounts(Object.fromEntries(entries));
+      }
+    } catch {
+      if (mounted.current) {
+        setVerifyFailed(true);
+        setCounts({});
+      }
     } finally {
       if (mounted.current) setLoading(false);
     }
@@ -53,13 +79,16 @@ export function DataCleanupSection() {
   const confirmCleanup = (category: CleanupCategory) => {
     if (!adminId || busyKey) return;
     const count = counts[category.key];
+    if (count == null) {
+      Alert.alert('Count unavailable',
+        'The count for this could not be loaded, so delete is switched off. Tap Refresh and try again.');
+      return;
+    }
     if (count === 0) {
       Alert.alert('Nothing to delete', `There are no ${category.title.toLowerCase()} to clean up right now.`);
       return;
     }
-    const countText = count == null
-      ? 'The exact count could not be loaded.'
-      : `${count} row${count === 1 ? '' : 's'} will be deleted.`;
+    const countText = `${count} row${count === 1 ? '' : 's'} will be deleted.`;
     Alert.alert(
       `Delete ${category.title.toLowerCase()}?`,
       `${category.description}\n\n${countText} This cannot be undone.`,
@@ -72,11 +101,12 @@ export function DataCleanupSection() {
             void (async () => {
               setBusyKey(category.key);
               try {
-                if (!await verifyActiveAdminAccount(adminId)) {
-                  Alert.alert('Delete failed', 'Admin session could not be verified. Nothing was deleted.');
+                if (!await withTimeout(verifyActiveAdminAccount(adminId))) {
+                  Alert.alert('Delete failed', 'Your admin sign-in could not be checked. Nothing was deleted.');
                   return;
                 }
-                const result = await runDataCleanup(category, count ?? null);
+                const result = await withTimeout(
+                  runDataCleanup(category, count), 30000);
                 if (!result.ok) {
                   Alert.alert('Delete failed', result.error);
                 } else {
@@ -86,6 +116,9 @@ export function DataCleanupSection() {
                   );
                 }
                 await loadCounts();
+              } catch {
+                Alert.alert('Delete failed',
+                  'This took too long or the connection failed. Tap Refresh to check the counts before trying again.');
               } finally {
                 if (mounted.current) setBusyKey(null);
               }
@@ -107,18 +140,36 @@ export function DataCleanupSection() {
           disabled={loading || Boolean(busyKey)}
           accessibilityRole="button"
           accessibilityLabel="Refresh cleanup counts"
+          accessibilityState={{ disabled: loading || Boolean(busyKey), busy: loading }}
           style={styles.refreshBtn}
         >
           <Text style={styles.refreshText}>Refresh</Text>
         </TouchableOpacity>
       </View>
       <Text style={styles.note}>
-        Delete old data so the database stays fast however much it grows.
+        Delete old data so the app stays fast however much it grows.
         Private data — messages, journal, mood, gratitude and booking
         reasons — is never shown or deleted here.
       </Text>
       {loading ? (
         <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading cleanup counts" />
+      ) : verifyFailed ? (
+        <View style={styles.errorCard}>
+          <Text style={styles.cardTitle}>Cleanup could not be checked</Text>
+          <Text style={styles.cardText}>
+            Your admin sign-in or the counts could not be checked, so
+            delete is switched off. Check your connection and try again.
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => void loadCounts()}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading cleanup counts"
+            style={styles.retryBtn}
+          >
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
       ) : CLEANUP_CATEGORIES.map((category) => {
         const count = counts[category.key];
         const busy = busyKey === category.key;
@@ -135,12 +186,17 @@ export function DataCleanupSection() {
             </View>
             <TouchableOpacity
               activeOpacity={0.85}
-              style={[styles.deleteBtn, (busy || count === 0) && { opacity: 0.5 }]}
-              disabled={busy || Boolean(busyKey) || count === 0}
+              style={[styles.deleteBtn,
+                (busy || Boolean(busyKey) || count === 0 || count == null)
+                  && { opacity: 0.5 }]}
+              disabled={busy || Boolean(busyKey) || count === 0 || count == null}
               onPress={() => confirmCleanup(category)}
               accessibilityRole="button"
               accessibilityLabel={`Delete ${category.title.toLowerCase()}`}
-              accessibilityState={{ disabled: busy || count === 0, busy }}
+              accessibilityState={{
+                disabled: busy || Boolean(busyKey) || count === 0 || count == null,
+                busy,
+              }}
             >
               <Text style={styles.deleteText}>{busy ? 'Deleting...' : 'Delete'}</Text>
             </TouchableOpacity>
@@ -173,4 +229,13 @@ const styles = StyleSheet.create({
     borderRadius: 999, backgroundColor: '#FBDCE6',
   },
   deleteText: { color: '#9D174D', fontWeight: 'bold', fontSize: 14 },
+  errorCard: {
+    backgroundColor: '#FDEBD7', borderRadius: 20, borderWidth: 1,
+    borderColor: '#F2C894', padding: 14, marginBottom: 10,
+  },
+  retryBtn: {
+    minHeight: 48, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#2E6BD8', borderRadius: 999, marginTop: 12,
+  },
+  retryText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 14 },
 });

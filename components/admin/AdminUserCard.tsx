@@ -5,6 +5,7 @@ import {
   fetchUserMetadataCounts, isReviewerAccount,
   type UserMetadataCounts,
 } from '@/lib/adminUserManage';
+import { isAdminAccount } from '@/lib/adminAccountSafety';
 
 interface AdminUserCardProps {
   user: AdminUser;
@@ -13,9 +14,11 @@ interface AdminUserCardProps {
   onChangeTypePress: (user: AdminUser) => void;
   onRemoveAuthenticatorPress?: (user: AdminUser) => void;
   removingAuthenticator?: boolean;
-  /** Shown only when this user has set up an authenticator. */
-  hasAuthenticator?: boolean;
-  blocked?: boolean;
+  /** Shown only when this user has set up an authenticator.
+   * null = not known yet, shown as "Unavailable", never guessed. */
+  hasAuthenticator?: boolean | null;
+  /** null = not known yet, shown as "Unavailable", never guessed. */
+  blocked?: boolean | null;
   onToggleBlockPress?: (user: AdminUser) => void;
   /** Delete this user from the database (confirm handled by parent). */
   onDeleteUserPress?: (user: AdminUser) => void;
@@ -48,7 +51,11 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
   // changed from here (the server refuses it too): hide the button
   // and say why instead of offering an action that always fails.
   const isSelf = Boolean(currentUserId) && user.id === currentUserId;
-  const roleChangeLocked = isSelf || user.type === 'ADMIN';
+  // Wahi ek Admin account, role Student/Peer/Expert kiya ho tab
+  // bhi: us par Block, Delete, Remove Authenticator aur role
+  // change kabhi nahi dikhega. Apni card par bhi nahi.
+  const isAdmin = isAdminAccount(user);
+  const roleChangeLocked = isSelf || isAdmin;
   const getTypeColor = (type: string) => {
     switch (type) {
       case 'STUDENT': return '#5B4BC4';
@@ -140,7 +147,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
         </TouchableOpacity>
         )}
 
-        {onToggleBlockPress && user.type !== 'ADMIN' && (
+        {onToggleBlockPress && !isSelf && !isAdmin && (
           <TouchableOpacity activeOpacity={0.85}
             style={styles.blockButton}
             onPress={() => onToggleBlockPress(user)}
@@ -167,8 +174,8 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
               ['Username', user.username || 'N/A'],
               ['Date of birth', user.dob || 'N/A'],
               ['Request status', user.request_status || 'N/A'],
-              ['Blocked', blocked ? 'Yes' : 'No'],
-              ['Authenticator', hasAuthenticator ? 'Set up' : 'Not set up'],
+              ['Blocked', blocked === null || blocked === undefined ? 'Unavailable' : blocked ? 'Yes' : 'No'],
+              ['Authenticator', hasAuthenticator === null || hasAuthenticator === undefined ? 'Unavailable' : hasAuthenticator ? 'Set up' : 'Not set up'],
               ['Activity entries', counts ? (counts.activityCount ?? '—') : 'Loading...'],
               ['Community posts', counts ? (counts.communityPostCount ?? '—') : 'Loading...'],
             ] as [string, string | number][]).map(([label, value]) => (
@@ -185,7 +192,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
         )}
 
 
-        {onDeleteUserPress && user.type !== 'ADMIN' && !isSelf && (
+        {onDeleteUserPress && !isAdmin && !isSelf && (
           <TouchableOpacity activeOpacity={0.85}
             style={[styles.deleteUserButton, deletingUser && { opacity: 0.6 }]}
             onPress={() => onDeleteUserPress(user)}
@@ -200,7 +207,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           </TouchableOpacity>
         )}
 
-        {onRemoveAuthenticatorPress && hasAuthenticator && user.type !== 'ADMIN' && (
+        {onRemoveAuthenticatorPress && hasAuthenticator && !isSelf && !isAdmin && (
           <TouchableOpacity activeOpacity={0.85}
             style={[styles.removeAuthenticatorButton, removingAuthenticator && { opacity: 0.6 }]}
             onPress={() => onRemoveAuthenticatorPress(user)}
@@ -365,11 +372,14 @@ const styles = StyleSheet.create({
 
   reviewerNote: { fontSize: 12, color: '#B3261E', fontWeight: 'bold', marginTop: 2 },
   detailsButton: {
-    backgroundColor: '#EFE9FB', minHeight: 48, paddingVertical: 12,
+    // Section (#EFE9FB) se alag saaf dikhe: safed background aur
+    // gehri border, warna button section mein ghul jata tha.
+    backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#5B4BC4',
+    minHeight: 48, paddingVertical: 12,
     paddingHorizontal: 16, borderRadius: 999, marginTop: 10,
     alignItems: 'center', justifyContent: 'center',
   },
-  detailsText: { color: '#5B4BC4', fontSize: 14, fontWeight: 'bold' },
+  detailsText: { color: '#171233', fontSize: 14, fontWeight: 'bold' },
   detailsBox: {
     backgroundColor: '#F7F0FE', borderRadius: 16, borderWidth: 1,
     borderColor: '#D9CFF5', padding: 12, marginTop: 10,

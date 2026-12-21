@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { AdminUser } from '@/types/Admin';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,10 +18,39 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
   onClose,
   onTypeSelect
 }) => {
+  // Pehle type chuno, phir pakka karo: galti se tap ho jaaye to
+  // role turant nahi badlega. Cancel list par wapas le jata hai.
+  const [pendingType, setPendingType] = useState<string | null>(null);
+
+  // Modal band ho, dusra user aaye, ya role sach mein badal jaaye
+  // to confirm wala step saaf karke list par wapas aao.
+  useEffect(() => {
+    if (!visible) setPendingType(null);
+  }, [visible]);
+  useEffect(() => {
+    setPendingType(null);
+  }, [user?.id]);
+  useEffect(() => {
+    if (pendingType && !changingType && user?.type === pendingType) {
+      setPendingType(null);
+    }
+  }, [pendingType, changingType, user?.type]);
+
   if (!user) return null;
 
   // Admin yahan se nahi banta: sirf ek admin hai, database bhi rokta hai.
   const userTypes = ['STUDENT', 'PEER', 'EXPERT'];
+
+  const consequence = (type: string): string => {
+    switch (type) {
+      case 'PEER':
+        return 'They will have student access and will also be able to schedule sessions.';
+      case 'EXPERT':
+        return 'They will be able to manage students and peers.';
+      default:
+        return 'They will have student access only.';
+    }
+  };
 
   return (
     <Modal
@@ -35,38 +64,63 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
           <ScrollView showsVerticalScrollIndicator={false}>
           <Text style={styles.title} numberOfLines={2}><Ionicons name="swap-horizontal-outline" size={20} color="#171233" /> Change User Type</Text>
 
-          <Text style={styles.subtitle}>
-            Change type for: <Text style={styles.highlight}>{user.name}</Text>
-            {'\n'}
-            Current type: <Text style={styles.highlightType}>{user.type}</Text>
-          </Text>
+          {pendingType ? (
+            <>
+              <Text style={styles.subtitle}>
+                Change <Text style={styles.highlight}>{user.name}</Text> from{' '}
+                <Text style={styles.highlightType}>{user.type}</Text> to{' '}
+                <Text style={styles.highlightType}>{pendingType}</Text>?
+                {'\n'}
+                {consequence(pendingType)}
+              </Text>
 
-          <View style={styles.optionsContainer}>
-            {userTypes.map((type) => (
               <TouchableOpacity activeOpacity={0.85}
-                key={type}
-                style={[
-                  styles.optionBtn,
-                  user.type === type && styles.activeOptionBtn
-                ]}
-                onPress={() => onTypeSelect(type)}
-                disabled={changingType || user.type === type}
+                style={[styles.confirmBtn, changingType && { opacity: 0.6 }]}
+                onPress={() => onTypeSelect(pendingType)}
+                disabled={changingType}
                 accessibilityRole="button"
-                accessibilityLabel={user.type === type ? `${type}, current type` : `Change type to ${type}`}
-                accessibilityState={{ disabled: changingType || user.type === type, selected: user.type === type, busy: changingType }}
+                accessibilityLabel={`Yes, change ${user.name} to ${pendingType}`}
+                accessibilityState={{ disabled: changingType, busy: changingType }}
               >
-                <View style={styles.optionRow}>
-                  <Text style={styles.optionEmoji}>
-                    <Ionicons name={type === 'STUDENT' ? 'school-outline' : type === 'PEER' ? 'people-outline' : type === 'EXPERT' ? 'medkit-outline' : 'shield-outline'} size={22} color="#5B4BC4" />
-                  </Text>
-                  <Text style={styles.optionText}>{type}</Text>
-                </View>
-                {user.type === type && (
-                  <Text style={styles.currentLabel}><Ionicons name="checkmark" size={14} color="#5E9C76" /> Current</Text>
-                )}
+                <Text style={styles.confirmBtnText}>Yes, Change Type</Text>
               </TouchableOpacity>
-            ))}
-          </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.subtitle}>
+                Change type for: <Text style={styles.highlight}>{user.name}</Text>
+                {'\n'}
+                Current type: <Text style={styles.highlightType}>{user.type}</Text>
+              </Text>
+
+              <View style={styles.optionsContainer}>
+                {userTypes.map((type) => (
+                  <TouchableOpacity activeOpacity={0.85}
+                    key={type}
+                    style={[
+                      styles.optionBtn,
+                      user.type === type && styles.activeOptionBtn
+                    ]}
+                    onPress={() => setPendingType(type)}
+                    disabled={changingType || user.type === type}
+                    accessibilityRole="button"
+                    accessibilityLabel={user.type === type ? `${type}, current type` : `Choose ${type} for ${user.name}`}
+                    accessibilityState={{ disabled: changingType || user.type === type, selected: user.type === type, busy: changingType }}
+                  >
+                    <View style={styles.optionRow}>
+                      <Text style={styles.optionEmoji}>
+                        <Ionicons name={type === 'STUDENT' ? 'school-outline' : type === 'PEER' ? 'people-outline' : type === 'EXPERT' ? 'medkit-outline' : 'shield-outline'} size={22} color="#5B4BC4" />
+                      </Text>
+                      <Text style={styles.optionText}>{type}</Text>
+                    </View>
+                    {user.type === type && (
+                      <Text style={styles.currentLabel}><Ionicons name="checkmark" size={14} color="#5E9C76" /> Current</Text>
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </>
+          )}
 
           {changingType && (
             <View style={styles.loadingRow}>
@@ -77,11 +131,11 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 
           <TouchableOpacity activeOpacity={0.85}
             style={styles.cancelBtn}
-            onPress={onClose}
+            onPress={() => { if (pendingType) setPendingType(null); else onClose(); }}
             disabled={changingType}
             accessibilityRole="button"
-            accessibilityLabel="Cancel"
-            accessibilityState={{ disabled: changingType }}
+            accessibilityLabel={pendingType ? 'Cancel and go back to the list' : 'Cancel'}
+            accessibilityState={{ disabled: changingType, busy: changingType }}
           >
             <Text style={styles.cancelBtnText}>Cancel</Text>
           </TouchableOpacity>
@@ -183,6 +237,21 @@ const styles = StyleSheet.create({
     color: '#5B4BC4',
     textAlign: 'center',
     fontSize: 14,
+  },
+  confirmBtn: {
+    backgroundColor: '#2E6BD8',
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 999,
+    marginBottom: 12,
+  },
+  confirmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+    textAlign: 'center',
   },
   cancelBtn: {
     backgroundColor: '#FBDCE6',
