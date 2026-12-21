@@ -11,7 +11,7 @@ describe('optimize + connections', () => {
   });
   it('Play Integrity startup se fail-open juda hai', () => {
     const layout = read('app/_layout.tsx');
-    expect(layout).toContain('requestPlayIntegrityToken');
+    expect(layout).toContain('verifyPlayIntegrityOnServer');
     expect(layout).toContain('.catch(() => null)');
   });
   it('Breathing mein bundled Calm Lofi default soundtrack hai', () => {
