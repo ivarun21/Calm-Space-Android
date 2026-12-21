@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, Sta
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
+import { GlassTabBar } from '@/components/GlassTabBar';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -339,29 +339,17 @@ export default function StudentHome() {
         )}
       </SmoothFadeIn>
 
-      {/* Glass pill tab bar: real blur Android 12+, translucent
-          glass fallback on older phones so it never stutters. */}
-      <View style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 14), borderRadius: 32, overflow: 'hidden', shadowColor: '#8B7AC8', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
-        <BlurView intensity={50} tint="light" blurMethod="dimezisBlurViewSdk31Plus" style={{ flexDirection: 'row', paddingVertical: 10, paddingHorizontal: 8, backgroundColor: 'rgba(246,244,253,0.88)' }}>
-        {[
-          { key: 'home', label: 'Home', icon: 'home' as const, onPress: () => setActiveTab('home') },
-          { key: 'mood', label: 'Stats', icon: 'bar-chart' as const, onPress: () => setActiveTab('mood') },
-          { key: 'community', label: 'Community', icon: 'people' as const, onPress: () => router.push('/student/buddy-connect') },
-          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, onPress: () => setActiveTab('peer') }] : []),
-          { key: 'setting', label: 'Settings', icon: 'settings-outline' as const, onPress: () => router.push(settingsRoute as never) },
-        ].map((tab) => {
-          const active = activeTab === tab.key;
-          return (
-            <TouchableOpacity key={tab.key} accessibilityRole="button" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}
-              onPress={tab.onPress} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
-              {/* Plain icon only, no circle background (design) */}
-              <Ionicons name={tab.icon} size={21} color={active ? C.tabActive : C.tabIdle} />
-              <Text style={{ fontSize: 11, fontWeight: active ? '700' : '500', color: active ? C.tabActive : C.tabIdle }}>{tab.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-        </BlurView>
-      </View>
+      {/* Shared glass pill tab bar with the sliding bubble, the
+          same fixed bar as every other panel. */}
+      <GlassTabBar
+        items={[
+          { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
+          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
+          { key: 'community', label: 'Community', icon: 'people', active: false, onPress: () => router.push('/student/buddy-connect') },
+          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: activeTab === 'peer', onPress: () => setActiveTab('peer') }] : []),
+          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.push(settingsRoute as never) },
+        ]}
+      />
 
       <MoodCheckInModal visible={moodModalVisible} onClose={() => setMoodModalVisible(false)}
         onSkip={() => { void dismissMoodPrompt(); }} onSelectMood={handleSelectMood}

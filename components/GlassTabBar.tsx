@@ -1,8 +1,19 @@
-import React, { useEffect, useState } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 
@@ -22,10 +33,18 @@ export const GLASS_TAB_BAR_SPACE = 104;
 
 /**
  * Floating light pastel glass pill tab bar (#F6F4FD, blue active)
- * matching the student-home design bar, identical for student, expert
- * and admin. It overlays the screen (absolute) so content scrolls
- * behind it, and the pill blurs whatever passes underneath instead
- * of sitting in its own separate section.
+ * matching the student-home design bar, identical for student,
+ * expert and admin. It overlays the screen (absolute) so content
+ * scrolls behind it, and the pill blurs whatever passes underneath
+ * instead of sitting in its own separate section.
+ *
+ * Bubble indicator (Varun, 21 Dec 2026): a soft bubble sits behind
+ * the active tab. Tapping another tab slides the bubble across
+ * every tab in between, and the tab action runs only when the
+ * bubble stops on that tab. Tapping again mid-slide retargets the
+ * bubble, so only the tab it finally stops on opens. The bar
+ * itself never moves: tab screens cross-fade (see the layouts),
+ * so only the page behind the bar changes.
  *
  * Android blur needs the content wrapped in a BlurTargetView and
  * handed over as blurTarget. Real blur runs on Android 12+; older
@@ -42,6 +61,24 @@ export function GlassTabBar({
 }) {
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [barWidth, setBarWidth] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  // -1 on pages with no tab of their own (SOS): no bubble shows
+  // until a tab is tapped, then it slides in from the left edge.
+  const activeIndex = items.findIndex((item) => item.active);
+  const activeKey = items[activeIndex]?.key;
+  // What the bubble is on right now. Starts on the active tab and
+  // moves the moment a tab is tapped, before the page changes.
+  const [selectedKey, setSelectedKey] = useState(activeKey);
+  const bubbleX = useRef(new Animated.Value(0)).current;
+  const placedRef = useRef(false);
+  const targetIndexRef = useRef(activeIndex);
+  const pendingTokenRef = useRef(0);
+  const pendingRef = useRef(false);
+  const animationRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  const itemWidth = barWidth > 0 && items.length > 0 ? (barWidth - 16) / items.length : 0;
 
   // The bar floats over content, so hide it while typing instead of
   // letting it ride up over the keyboard and cover the input.
@@ -55,6 +92,83 @@ export function GlassTabBar({
       hide.remove();
     };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (alive) setReducedMotion(enabled);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const slideBubbleTo = useCallback(
+    (index: number, onArrive?: () => void) => {
+      targetIndexRef.current = index;
+      if (!itemWidth || reducedMotion) {
+        bubbleX.setValue(index * itemWidth);
+        onArrive?.();
+        return;
+      }
+      animationRef.current?.stop();
+      // Bubble present position decides the travel time, so a jump
+      // from the first tab to the fourth visibly crosses the tabs
+      // in between instead of teleporting.
+      const current = (bubbleX as unknown as { __getValue?: () => number }).__getValue?.() ?? 0;
+      const steps = Math.max(1, Math.round(Math.abs(index * itemWidth - current) / itemWidth));
+      const duration = Math.min(420, 190 + 75 * steps);
+      const animation = Animated.timing(bubbleX, {
+        toValue: index * itemWidth,
+        duration,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      });
+      animationRef.current = animation;
+      animation.start(({ finished }) => {
+        if (finished) onArrive?.();
+      });
+    },
+    [bubbleX, itemWidth, reducedMotion],
+  );
+
+  // Coming back to this screen (for example returning from
+  // Settings) puts the bubble back on the screen's own tab.
+  useFocusEffect(
+    useCallback(() => {
+      if (pendingRef.current) return;
+      setSelectedKey(activeKey);
+      if (placedRef.current && itemWidth) slideBubbleTo(activeIndex);
+    }, [activeIndex, activeKey, itemWidth, slideBubbleTo]),
+  );
+
+  // The page changed the active tab some other way (deep link, tab
+  // param): follow it, unless a tap is already travelling.
+  useEffect(() => {
+    if (pendingRef.current) return;
+    setSelectedKey(activeKey);
+    if (placedRef.current && itemWidth) slideBubbleTo(activeIndex);
+  }, [activeIndex, activeKey, itemWidth, slideBubbleTo]);
+
+  const handlePress = (item: GlassTabItem, index: number) => {
+    if (item.key === selectedKey && !pendingRef.current) {
+      item.onPress();
+      return;
+    }
+    // Latest tap wins: the bubble retargets and only the tab it
+    // stops on runs its action.
+    const token = pendingTokenRef.current + 1;
+    pendingTokenRef.current = token;
+    pendingRef.current = true;
+    setSelectedKey(item.key);
+    slideBubbleTo(index, () => {
+      if (pendingTokenRef.current !== token) return;
+      pendingRef.current = false;
+      item.onPress();
+    });
+  };
 
   if (keyboardVisible) return null;
 
@@ -76,33 +190,68 @@ export function GlassTabBar({
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.gradient}
+            onLayout={(event) => {
+              const width = event.nativeEvent.layout.width;
+              if (!width || width === barWidth) return;
+              setBarWidth(width);
+              // First measure and every resize (rotation, Peer tab
+              // appearing): place the bubble straight on its tab.
+              const nextItemWidth = items.length > 0 ? (width - 16) / items.length : 0;
+              bubbleX.setValue(targetIndexRef.current * nextItemWidth);
+              placedRef.current = true;
+            }}
           >
-            {items.map((item) => (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                key={item.key}
-                onPress={item.onPress}
-                accessibilityRole="tab"
-                accessibilityLabel={item.badge ? `${item.label}, ${item.badge} unread messages` : item.label}
-                accessibilityState={{ selected: item.active }}
-                style={[styles.item, item.active && styles.itemActive]}
+            {/* Soft colour blobs inside the glass, app pastel
+                colours only, like the reference pill. */}
+            <View pointerEvents="none" style={[styles.blob, styles.blobLavender]} />
+            <View pointerEvents="none" style={[styles.blob, styles.blobPeach]} />
+            <View pointerEvents="none" style={[styles.blob, styles.blobBlue]} />
+            <View pointerEvents="none" style={styles.gloss} />
+            {itemWidth > 0 && selectedKey !== undefined && (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.bubble,
+                  { width: itemWidth, transform: [{ translateX: bubbleX }] },
+                ]}
               >
-                <View style={styles.iconWrap}>
-                  <Ionicons
-                    name={item.icon}
-                    size={22}
-                    color={item.active ? '#2E6BD8' : '#6E6A85'}
-                  />
-                  <UnreadBadge count={item.badge ?? 0} />
-                </View>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.label, item.active && styles.labelActive]}
+                <LinearGradient
+                  colors={['rgba(147,197,253,0.60)', 'rgba(196,181,253,0.50)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.bubbleFill}
+                />
+              </Animated.View>
+            )}
+            {items.map((item, index) => {
+              const selected = item.key === selectedKey;
+              return (
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  key={item.key}
+                  onPress={() => handlePress(item, index)}
+                  accessibilityRole="tab"
+                  accessibilityLabel={item.badge ? `${item.label}, ${item.badge} unread messages` : item.label}
+                  accessibilityState={{ selected }}
+                  style={styles.item}
                 >
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <View style={styles.iconWrap}>
+                    <Ionicons
+                      name={item.icon}
+                      size={22}
+                      color={selected ? '#2E6BD8' : '#6E6A85'}
+                    />
+                    <UnreadBadge count={item.badge ?? 0} />
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.label, selected && styles.labelActive]}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </LinearGradient>
         </BlurView>
       </View>
@@ -144,6 +293,59 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 8,
   },
+  blob: {
+    position: 'absolute',
+    borderRadius: 999,
+  },
+  blobLavender: {
+    width: 150,
+    height: 150,
+    left: -45,
+    bottom: -95,
+    backgroundColor: 'rgba(196,181,253,0.35)',
+  },
+  blobPeach: {
+    width: 130,
+    height: 130,
+    right: -35,
+    top: -85,
+    backgroundColor: 'rgba(253,186,116,0.30)',
+  },
+  blobBlue: {
+    width: 110,
+    height: 110,
+    right: 90,
+    bottom: -80,
+    backgroundColor: 'rgba(147,197,253,0.28)',
+  },
+  gloss: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    top: 3,
+    height: 18,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.28)',
+  },
+  bubble: {
+    position: 'absolute',
+    left: 8,
+    top: 8,
+    bottom: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.80)',
+    overflow: 'hidden',
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  bubbleFill: {
+    flex: 1,
+    borderRadius: 999,
+  },
   item: {
     flex: 1,
     minHeight: 44,
@@ -152,11 +354,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 4,
     paddingHorizontal: 2,
+    zIndex: 1,
   },
   iconWrap: {
     position: 'relative',
   },
-  itemActive: { backgroundColor: 'rgba(147,197,253,0.45)' },
   label: {
     fontSize: 11,
     fontWeight: '500',

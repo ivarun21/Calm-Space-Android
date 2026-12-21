@@ -267,7 +267,16 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <View style={{ flex: 1 }}>
       <AppBackground />
-      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 240, gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }} />
+      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 240, gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }}>
+        {/* Tab screens cross-fade instead of sliding, so the fixed
+            glass tab bar stays in one place and only the page
+            behind it changes (Varun, 21 Dec 2026). */}
+        <Stack.Screen name="student/(home)/student-home" options={{ animation: 'fade', animationDuration: 180 }} />
+        <Stack.Screen name="student/(home)/peer-screen" options={{ animation: 'fade', animationDuration: 180 }} />
+        <Stack.Screen name="student/(community)/buddy-connect" options={{ animation: 'fade', animationDuration: 180 }} />
+        <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'fade', animationDuration: 180 }} />
+        <Stack.Screen name="student/(support)/emergency" options={{ animation: 'fade', animationDuration: 180 }} />
+      </Stack>
       {decision.action !== 'allow' && (
         <LinearGradient
           colors={Colors.backgroundGradient}
