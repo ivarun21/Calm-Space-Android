@@ -363,7 +363,10 @@ export default function RecoveryPinGate({ userId, email }: {
 }
 
 const styles = StyleSheet.create({
-  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60 },
+  overlay: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    zIndex: 85, elevation: 26, backgroundColor: '#F1E7FA',
+  },
   container: { flex: 1 },
   keyboard: { flex: 1 },
   scroll: {

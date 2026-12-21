@@ -270,7 +270,14 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       <AppBackground />
       <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 240, gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }} />
       {decision.action !== 'allow' && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', padding: 24 }}>
+        <LinearGradient
+          colors={Colors.backgroundGradient}
+          locations={Colors.backgroundGradientLocations}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          accessibilityViewIsModal
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 80, elevation: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24 }}
+        >
           {decision.action === 'role-error' ? (
             <>
               <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
@@ -296,10 +303,17 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           ) : (
             <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking your session" />
           )}
-        </View>
+        </LinearGradient>
       )}
       {userId && mfaStatus !== 'clear' && decision.action === 'allow' && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', padding: 24, paddingBottom: 24 + mfaKeyboardInset }}>
+        <LinearGradient
+          colors={Colors.backgroundGradient}
+          locations={Colors.backgroundGradientLocations}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          accessibilityViewIsModal
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 90, elevation: 28, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24, paddingBottom: 24 + mfaKeyboardInset }}
+        >
           {mfaStatus === 'checking' ? (
             <>
               <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking authenticator status" />
@@ -374,7 +388,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           </TouchableOpacity>
           </>
           )}
-        </View>
+        </LinearGradient>
       )}
       {userId && mfaStatus === 'clear' && decision.action === 'allow'
         && ['student', 'expert', 'admin'].includes(segments[0] ?? '') && (
