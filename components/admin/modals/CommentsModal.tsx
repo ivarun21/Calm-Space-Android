@@ -73,7 +73,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
   };
 
   return (
-    <Modal
+    <Modal statusBarTranslucent navigationBarTranslucent
       animationType="slide"
       transparent={true}
       visible={visible}
@@ -83,7 +83,10 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
         style={[styles.overlay, { paddingBottom: keyboardInset }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[styles.container, { paddingBottom: 20 + insets.bottom }]}>
+        {/* Keyboard khula ho to overlay inset hi jagah deta hai;
+            safe-area bottom dobara jodne se sheet keyboard se upar
+            tairti thi aur neeche gap dikhta tha. */}
+        <View style={[styles.container, { paddingBottom: keyboardInset > 0 ? 20 : 20 + insets.bottom }]}>
           <View style={styles.header}>
             <Text style={styles.title} numberOfLines={1}>Comments</Text>
             <TouchableOpacity activeOpacity={0.85}

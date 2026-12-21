@@ -42,6 +42,7 @@ import { Alert } from '@/lib/appAlert';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -53,6 +54,10 @@ export default function BuddyConnect() {
   // karke neeche gap/flicker deta tha (dusre phone par video). Manual
   // inset = keyboard height minus window jitni pehle hi chhoti hui.
   const commentsKeyboardInset = useKeyboardComposerInset();
+  // Modal ab poori screen cover karta hai (statusBarTranslucent +
+  // navigationBarTranslucent): sheet ke neeche feed nahi dikhegi,
+  // aur comments input navigation/gesture bar ke upar rahega.
+  const safeInsets = useSafeAreaInsets();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session } = useAuth();
@@ -815,7 +820,7 @@ export default function BuddyConnect() {
         ]}
       />
 
-      <Modal
+      <Modal statusBarTranslucent navigationBarTranslucent
         animationType="none"
         transparent={true}
         visible={modalVisible && Boolean(viewerId) && draftOwnerId === viewerId}
@@ -927,7 +932,7 @@ export default function BuddyConnect() {
       </Modal>
 
       {/* Comments Modal */}
-      <Modal
+      <Modal statusBarTranslucent navigationBarTranslucent
         animationType="slide"
         transparent={true}
         visible={commentsModalVisible && Boolean(viewerId) && commentsOwnerId === viewerId}
@@ -1010,6 +1015,7 @@ export default function BuddyConnect() {
 
             <FlatList
               data={visibleComments}
+              keyboardShouldPersistTaps="handled"
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
                 <View style={{
@@ -1118,6 +1124,9 @@ export default function BuddyConnect() {
             <View style={{
               flexDirection: 'row',
               padding: 15,
+              // Keyboard khula ho to inset hi jagah deta hai; band ho
+              // to navigation/gesture bar ke upar input rakho.
+              paddingBottom: commentsKeyboardInset > 0 ? 15 : 15 + safeInsets.bottom,
               borderTopWidth: 1,
               borderTopColor: '#E7E4FB',
               backgroundColor: '#F7F0FE',

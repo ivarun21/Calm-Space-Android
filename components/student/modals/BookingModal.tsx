@@ -223,7 +223,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={backStep}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="slide" transparent onRequestClose={backStep}>
       <View style={[styles.overlay, { paddingBottom: keyboardInset }]}>
         <AppErrorBoundary onRecover={onClose} recoverLabel="Close">
         <View style={styles.content}>

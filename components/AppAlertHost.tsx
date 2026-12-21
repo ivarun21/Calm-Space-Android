@@ -50,7 +50,7 @@ export default function AppAlertHost() {
   const stacked = current.buttons.length > 2;
 
   return (
-    <Modal transparent animationType="none" visible onRequestClose={() => close(cancelButton)}>
+    <Modal statusBarTranslucent navigationBarTranslucent transparent animationType="none" visible onRequestClose={() => close(cancelButton)}>
       <Animated.View style={[styles.backdrop, { opacity: fade }]}>
         <Animated.View style={[styles.card, { transform: [{ scale }] }]}>
           <LinearGradient

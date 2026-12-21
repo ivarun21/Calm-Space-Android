@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export interface PostMenuAction {
   key: string;
@@ -26,15 +27,18 @@ export function PostMenuSheet({
   actions: PostMenuAction[];
   onClose: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable
         style={styles.overlay}
         onPress={onClose}
         accessibilityRole="button"
         accessibilityLabel="Close post options"
       >
-        <Pressable style={styles.sheet} onPress={() => {}}>
+        {/* Modal poori screen cover karta hai, isliye sheet ka
+            neeche wala hissa navigation/gesture bar ke upar rakho. */}
+        <Pressable style={[styles.sheet, { paddingBottom: 28 + insets.bottom }]} onPress={() => {}}>
           <View style={styles.handle} />
           <Text style={styles.title}>{title}</Text>
           <ScrollView style={styles.actionsScroll} showsVerticalScrollIndicator={false}>

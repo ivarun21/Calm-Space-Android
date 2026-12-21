@@ -310,7 +310,7 @@ export default function ToolkitFocus() {
       </ScrollView>
 
       {/* A-Z Word Builder Modal */}
-      <Modal visible={showWordBuilder} animationType="slide" transparent={true} onRequestClose={() => { setShowWordBuilder(false); resetStates(); }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={showWordBuilder} animationType="slide" transparent={true} onRequestClose={() => { setShowWordBuilder(false); resetStates(); }}>
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', paddingBottom: wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{ flex: 1, backgroundColor: '#F7F0FE', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <View style={{ backgroundColor: '#EFE9FB', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
@@ -421,7 +421,7 @@ export default function ToolkitFocus() {
       </Modal>
 
       {/* Name All Scanner Modal */}
-      <Modal visible={showScanner} animationType="slide" transparent={true} onRequestClose={() => { setShowScanner(false); resetStates(); }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={showScanner} animationType="slide" transparent={true} onRequestClose={() => { setShowScanner(false); resetStates(); }}>
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingTop: 20, paddingBottom: 20 + wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '92%', flexShrink: 1 }}>
             <TouchableOpacity onPress={() => { setShowScanner(false); resetStates(); }} style={{ alignSelf: 'flex-end', marginBottom: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Name All Things">
@@ -600,7 +600,7 @@ export default function ToolkitFocus() {
       </Modal>
 
       {/* Flip the Script Modal */}
-      <Modal visible={showReframe} animationType="slide" transparent={true} onRequestClose={() => { setShowReframe(false); resetStates(); }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={showReframe} animationType="slide" transparent={true} onRequestClose={() => { setShowReframe(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)' }}>
           <View style={{ flex: 1, backgroundColor: '#F7F0FE', marginTop: MODAL_TOP_MARGIN, borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <View style={{ backgroundColor: '#EFE9FB', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>

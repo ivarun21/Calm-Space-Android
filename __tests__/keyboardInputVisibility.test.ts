@@ -3,6 +3,8 @@ import * as path from 'path';
 import {
   composerBottomPadding,
   scrollPaddingAboveKeyboard,
+  shouldApplyInsetImmediately,
+  KEYBOARD_INSET_SETTLE_MS,
 } from '@/lib/useComposerPadding';
 
 // Varun ki list (16 Dec 2026) points 1, 2, 7, 12: toolkit ke sab
@@ -185,14 +187,78 @@ describe('Varun 20 Dec phone test: comments input wapas, messages composer upar'
     expect(lib).toContain('setKeyboardHeight(0);');
   });
 
-  it('inset smooth animation se 0 par wapas aata hai', () => {
-    expect(lib).toContain('Animated.timing(anim');
-    expect(lib).toContain('toValue: 0');
-    expect(lib).toContain('duration: 220');
+  it('keyboard band hote hi inset turant 0 hota hai, animation nahi', () => {
+    expect(shouldApplyInsetImmediately(0)).toBe(true);
+    expect(lib).toContain('setAppliedInset(0)');
+    expect(lib).not.toContain('Animated.timing');
   });
 
   it('keyboard ke upar extra lift hai taaki messages box clear dikhe', () => {
     expect(lib).toContain('KEYBOARD_COMPOSER_LIFT = 8');
     expect(lib).toContain('rawInset + KEYBOARD_COMPOSER_LIFT');
+  });
+});
+
+describe('comments sheet flicker / do input (Varun video 19 + 21 Dec)', () => {
+  it('keyboard khula rehte hue inset settle hokar lagta hai, uchhalta nahi', () => {
+    // Window resize aur keyboard event alag pal par aane se inset
+    // poori unchai <-> 0 flip hota tha; sheet uchhalti thi aur
+    // peeche ki feed dikh kar do input jaise lagte the.
+    expect(shouldApplyInsetImmediately(300)).toBe(false);
+    expect(KEYBOARD_INSET_SETTLE_MS).toBeGreaterThan(0);
+    const lib = read('lib/useComposerPadding.ts');
+    expect(lib).toContain('KEYBOARD_INSET_SETTLE_MS');
+    expect(lib).toContain('setTimeout(() => setAppliedInset(targetInset), KEYBOARD_INSET_SETTLE_MS)');
+  });
+
+  it('har transparent modal poori screen cover karta hai', () => {
+    // Bina translucent ke modal window keyboard par shrink ho jaati
+    // thi aur sheet ke neeche bright feed dikhti thi.
+    const modalFiles = [
+      'components/AppAlertHost.tsx',
+      'components/DatePickerModal.tsx',
+      'components/PostMenuSheet.tsx',
+      'components/admin/modals/CommentsModal.tsx',
+      'components/admin/modals/PostModal.tsx',
+      'components/admin/modals/UserTypeModal.tsx',
+      'components/chat/ProfileBioSheet.tsx',
+      'components/expert/AuthorProfilePopup.tsx',
+      'components/modals/PermissionRationaleModal.tsx',
+      'components/modals/ReportReasonHost.tsx',
+      'components/settings/DeleteAccountGate.tsx',
+      'components/settings/ProfilePhotoChooser.tsx',
+      'components/student/MoodCalendar.tsx',
+      'components/student/MoodCheckInModal.tsx',
+      'components/student/ToolkitModal.tsx',
+      'components/student/modals/BookingModal.tsx',
+      'src/components/ColorPicker.tsx',
+      'src/features/admin/screens/AdminHomeScreen.tsx',
+      'src/features/expert/screens/ExpertHomeScreen.tsx',
+      'src/features/expert/screens/ExpertScheduleScreen.tsx',
+      'src/features/shared/screens/LearningSupportScreen.tsx',
+      'src/features/student/screens/BuddyConnectScreen.tsx',
+      'src/features/student/screens/ChatScreen.tsx',
+      'src/features/student/screens/DoodleScreen.tsx',
+      'src/features/student/screens/JournalScreen.tsx',
+      'src/features/student/screens/PeerClientsScreen.tsx',
+      'src/features/student/screens/PeerScheduleScreen.tsx',
+      'src/features/toolkit/screens/toolkit-focus.tsx',
+      'src/features/toolkit/screens/toolkit-grounding.tsx',
+      'src/features/toolkit/screens/toolkit-movement.tsx',
+    ];
+    for (const rel of modalFiles) {
+      const source = read(rel);
+      const modals = source.split('<Modal').length - 1;
+      const translucent = source.split('<Modal statusBarTranslucent navigationBarTranslucent').length - 1;
+      expect({ rel, modals, translucent }).toEqual({ rel, modals, translucent: modals });
+    }
+  });
+
+  it('comments input navigation bar ke upar rehta hai', () => {
+    const buddy = read('src/features/student/screens/BuddyConnectScreen.tsx');
+    expect(buddy).toContain('15 + safeInsets.bottom');
+    expect(buddy).toContain('keyboardShouldPersistTaps="handled"');
+    const admin = read('components/admin/modals/CommentsModal.tsx');
+    expect(admin).toContain('keyboardInset > 0 ? 20 : 20 + insets.bottom');
   });
 });

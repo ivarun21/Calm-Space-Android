@@ -584,7 +584,7 @@ export default function EnhancedDoodle() {
       </View>
 
       {/* VS Code Style Color Picker Modal */}
-      <Modal
+      <Modal statusBarTranslucent navigationBarTranslucent
         visible={showColorPicker}
         transparent={true}
         animationType="fade"

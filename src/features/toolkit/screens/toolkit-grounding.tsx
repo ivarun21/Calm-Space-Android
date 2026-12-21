@@ -218,7 +218,7 @@ export default function ToolkitGrounding() {
       </ScrollView>
 
       {/* 5-4-3-2-1 Modal */}
-      <Modal visible={show54321} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShow54321(false); resetStates(); } }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={show54321} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShow54321(false); resetStates(); } }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: grounding54321Scroll.keyboardInset }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
             <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
@@ -300,7 +300,7 @@ export default function ToolkitGrounding() {
       </Modal>
 
       {/* Describe Your World Modal */}
-      <Modal visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShowDescribeWorld(false); clearWorldDescription(); } }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={showDescribeWorld} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { if (!isSaving) { setShowDescribeWorld(false); clearWorldDescription(); } }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: describeWorldScroll.keyboardInset }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
             <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
@@ -402,7 +402,7 @@ export default function ToolkitGrounding() {
       {/* ...existing code... */}
 
       {/* Progressive Muscle Relaxation Modal */}
-      <Modal visible={showMuscleRelax} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMuscleRelax(false); resetStates(); }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={showMuscleRelax} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMuscleRelax(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
@@ -476,7 +476,7 @@ export default function ToolkitGrounding() {
       </Modal>
 
       {/* Mindful Walking Modal */}
-      <Modal visible={showMindfulWalk} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMindfulWalk(false); resetStates(); }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={showMindfulWalk} animationType={reducedMotion ? "none" : "fade"} transparent onRequestClose={() => { setShowMindfulWalk(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>

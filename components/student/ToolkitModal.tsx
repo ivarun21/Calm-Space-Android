@@ -4,6 +4,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface ToolkitModalProps {
   visible: boolean;
@@ -17,6 +18,7 @@ interface ToolkitModalProps {
 export const ToolkitModal = ({ visible, onClose, registration, area = 'student' }: ToolkitModalProps) => {
   const base = area === 'expert' ? '/expert/toolkit' : '/student';
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const navigationInProgress = useRef(false);
   const [failedIcons, setFailedIcons] = useState<Set<string>>(new Set());
@@ -48,11 +50,11 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
   const renderIcon = (item: typeof toolkitItems[number], size: number) => <AppIcon name={item.icon} size={Math.min(size, 72)} />;
 
   return (
-    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose}
           accessibilityRole="button" accessibilityLabel="Close self-help toolkit" />
-        <View style={styles.container}>
+        <View style={[styles.container, { paddingBottom: 22 + insets.bottom }]}>
           <View style={styles.header}>
             <TouchableOpacity onPress={onClose} style={styles.backBtn}
               accessibilityRole="button" accessibilityLabel="Close self-help toolkit">

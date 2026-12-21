@@ -70,7 +70,7 @@ export const PostModal: React.FC<PostModalProps> = ({
   };
 
   return (
-    <Modal
+    <Modal statusBarTranslucent navigationBarTranslucent
       animationType="none"
       transparent={true}
       visible={visible}

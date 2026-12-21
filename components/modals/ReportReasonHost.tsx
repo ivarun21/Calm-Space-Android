@@ -30,7 +30,7 @@ export const ReportReasonHost: React.FC = () => {
   };
 
   return (
-    <Modal
+    <Modal statusBarTranslucent navigationBarTranslucent
       visible={pending !== null}
       transparent
       animationType={reducedMotion ? 'none' : 'fade'}

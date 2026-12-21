@@ -71,6 +71,23 @@ export function keyboardComposerInset(input: {
 // input ko keyboard ke upar saaf dikhata hai.
 export const KEYBOARD_COMPOSER_LIFT = 8;
 
+// Keyboard khulte samay window resize aur keyboard event alag-alag
+// pal par aate hain: beech mein inset ek pal poori keyboard unchai,
+// agle pal lagbhag 0 ho jaata tha. Sheet/input usi ke saath uchhalta
+// tha, peeche ki feed dikh jaati thi aur do input jaise lagte the
+// (Varun ka comments video, 19 Dec, phir 21 Dec). Isliye keyboard
+// khula rehte hue naya inset thoda ruk kar (settle hokar) lagta hai;
+// keyboard band hone par inset turant 0 hota hai taaki input apni
+// asal jagah par wapas aa jaye.
+export const KEYBOARD_INSET_SETTLE_MS = 90;
+
+export function shouldApplyInsetImmediately(keyboardHeight: number): boolean {
+  // Sirf keyboard band hone par turant; khula rehte hue har badlav
+  // settle hokar lagega, chahe woh 0 ki taraf hi kyun na ho (window
+  // resize beech mein inset ko 0 karke phir wapas la sakta hai).
+  return keyboardHeight <= 0;
+}
+
 /** Android par composer ko keyboard ke theek upar rakho; keyboard
  *  band hote hi wapas neeche. iOS par KeyboardAvoidingView padding
  *  ye kaam karta hai, isliye wahan 0. */
@@ -135,12 +152,23 @@ export function useKeyboardComposerInset(): number {
   });
   const targetInset = rawInset > 0 ? rawInset + KEYBOARD_COMPOSER_LIFT : 0;
 
-  // Inset seedha lagao, animation nahi: pehle band hone par JS
-  // animation har frame state badalta tha, poori chat screen baar-baar
-  // render hokar slow lagti thi aur input kabhi neeche kabhi upar
-  // rukta tha. Keyboard events khulne/band hone ke baad aate hain,
-  // isliye seedha inset hi keyboard ke saath sahi jagah deta hai.
-  return targetInset;
+  // Settle karke lagao (upar KEYBOARD_INSET_SETTLE_MS wali wajah):
+  // keyboard khula rehte hue target baar-baar badle to sirf aakhri
+  // sthir value lagti hai, sheet beech mein uchhalti nahi. Keyboard
+  // band hote hi 0 turant lagta hai. Animation nahi hai, isliye
+  // har frame render wala purana slow wala masla bhi nahi aata.
+  const [appliedInset, setAppliedInset] = useState(0);
+  useEffect(() => {
+    if (shouldApplyInsetImmediately(keyboardHeight)) {
+      setAppliedInset(0);
+      return;
+    }
+    if (targetInset === appliedInset) return;
+    const timer = setTimeout(() => setAppliedInset(targetInset), KEYBOARD_INSET_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [targetInset, keyboardHeight, appliedInset]);
+
+  return appliedInset;
 }
 
 /** Scroll content ke neeche kitni jagah chhodo taaki aakhri field bhi

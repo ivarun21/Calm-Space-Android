@@ -33,7 +33,7 @@ export const PermissionRationaleModal: React.FC<PermissionRationaleModalProps> =
   };
 
   return (
-    <Modal
+    <Modal statusBarTranslucent navigationBarTranslucent
       visible={isVisible}
       transparent={true}
       animationType={reducedMotion ? "none" : "fade"}

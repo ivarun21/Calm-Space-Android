@@ -53,7 +53,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
   };
 
   return (
-    <Modal
+    <Modal statusBarTranslucent navigationBarTranslucent
       visible={visible}
       transparent={true}
       animationType="fade"

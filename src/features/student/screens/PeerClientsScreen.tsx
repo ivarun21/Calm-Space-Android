@@ -932,7 +932,7 @@ export default function PeerClientsPage() {
       )}
 
       {/* Client Details Modal */}
-      <Modal
+      <Modal statusBarTranslucent navigationBarTranslucent
         visible={showDetailsModal}
         animationType="slide"
         transparent={true}

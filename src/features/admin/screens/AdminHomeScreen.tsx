@@ -786,7 +786,7 @@ export default function AdminHome() {
           : undefined}
       />
 
-      <Modal visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
         <View style={[styles.sheetOverlay, { paddingBottom: keyboardInset }]}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>

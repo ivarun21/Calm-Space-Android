@@ -1122,7 +1122,7 @@ export default function Chat() {
       </View>
 
       {/* Options Modal */}
-      <Modal
+      <Modal statusBarTranslucent navigationBarTranslucent
         visible={showOptionsModal}
         transparent={true}
         animationType="fade"
@@ -1212,7 +1212,7 @@ export default function Chat() {
       </Modal>
 
       {/* Change Name Modal */}
-      <Modal
+      <Modal statusBarTranslucent navigationBarTranslucent
         visible={showChangeNameModal}
         transparent={true}
         animationType="fade"

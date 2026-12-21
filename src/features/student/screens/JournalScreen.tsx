@@ -768,7 +768,7 @@ export default function Journal() {
       )}
 
       {/* Background Customization Modal */}
-      <Modal visible={backgroundModal} transparent animationType="slide" onRequestClose={() => setBackgroundModal(false)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={backgroundModal} transparent animationType="slide" onRequestClose={() => setBackgroundModal(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View style={{
             backgroundColor: colors.primary,
@@ -881,7 +881,7 @@ export default function Journal() {
       </Modal>
 
       {/* Gratitude Modal */}
-      <Modal visible={gratitudeModal} transparent animationType="fade" onRequestClose={() => setGratitudeModal(false)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={gratitudeModal} transparent animationType="fade" onRequestClose={() => setGratitudeModal(false)}>
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(139, 122, 200, 0.3)', paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
