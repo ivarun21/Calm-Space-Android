@@ -316,3 +316,26 @@ describe('migration: admin block + updates', () => {
     expect(isMissingRpcError(null)).toBe(false);
   });
 });
+
+describe('admin role/block privacy fix (21 Dec)', () => {
+  const fixSql = read('supabase/migrations/20261221_admin_role_block_privacy_fix.sql');
+  it('sirf type/block column khulte hain, Admin row safe', () => {
+    expect(fixSql).toContain('profiles_update_admin_role_block');
+    expect(fixSql).toContain("'type', 'is_admin_blocked', 'admin_blocked_at'");
+    expect(fixSql).toContain('PROFILE_DETAILS_ONLY_OWNER_CAN_CHANGE');
+    expect(fixSql).toContain('The Calm Space admin account cannot be blocked');
+    expect(fixSql).toContain("new_type not in ('STUDENT', 'PEER', 'EXPERT')");
+  });
+  it('block rok ki wajah saaf dikhti hai, generic nahi', async () => {
+    const client = {
+      rpc: async () => ({
+        data: null,
+        error: { code: 'P0001', message: 'Only admin can block a user this way' },
+      }),
+    };
+    await expect(setAdminBlock(ADMIN, USER, true, client)).resolves.toEqual({
+      ok: false,
+      error: 'This account does not have permission to block users. Sign in with the Admin account and try again.',
+    });
+  });
+});

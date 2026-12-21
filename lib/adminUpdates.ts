@@ -163,9 +163,24 @@ const BLOCK_FAILED = 'Block could not be saved right now. Please try again.';
 const BLOCK_NOT_SWITCHED_ON =
   'Blocking is not switched on yet, so this change could not be saved. Please try again later.';
 
-/** Timeout/internet ki wajah saaf English mein, raw error kabhi nahi. */
+/** Server ki rok saaf English mein, raw error kabhi nahi. */
 function blockErrorMessage(error: unknown): string {
-  const message = (error instanceof Error ? error.message : '').toLowerCase();
+  const raw = error instanceof Error
+    ? error.message
+    : (error as AdminUpdateError | null)?.message ?? '';
+  const message = raw.toLowerCase();
+  if (message.includes('only admin can block') ||
+      message.includes('permission denied') ||
+      (error as AdminUpdateError | null)?.code === '42501') {
+    return 'This account does not have permission to block users. Sign in with the Admin account and try again.';
+  }
+  if (message.includes('admin account cannot be blocked') ||
+      message.includes('cannot block themselves')) {
+    return 'The Admin account cannot be blocked from here.';
+  }
+  if (message.includes('user not found')) {
+    return 'This user was not found. Refresh the list and try again.';
+  }
   if (message.includes('timed out') || message.includes('timeout')) {
     return 'The change took too long. Check your internet and try again.';
   }
@@ -204,7 +219,9 @@ export async function setAdminBlock(
       'Block change',
     );
     if (!rpc.error) return { ok: true, via: 'rpc' };
-    if (!isMissingRpcError(rpc.error)) return { ok: false, error: BLOCK_FAILED };
+    if (!isMissingRpcError(rpc.error)) {
+      return { ok: false, error: blockErrorMessage(rpc.error) };
+    }
   } catch (error) {
     return { ok: false, error: blockErrorMessage(error) };
   }
