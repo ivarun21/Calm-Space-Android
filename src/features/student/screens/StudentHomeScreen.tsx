@@ -279,6 +279,17 @@ export default function StudentHome() {
           </ScrollView>
         )}
         {activeTab === 'peer' && profile?.type === 'PEER' && <PeerScreen />}
+        {activeTab === 'peer' && profile && profile.type !== 'PEER' && (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
+              This section is for Peer Listeners.
+            </Text>
+            <TouchableOpacity onPress={() => setActiveTab('home')} accessibilityRole="button" accessibilityLabel="Go to Home"
+              style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </SmoothFadeIn>
 
       {/* Glass pill tab bar: real blur Android 12+, translucent

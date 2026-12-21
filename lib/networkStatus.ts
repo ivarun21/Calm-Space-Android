@@ -20,6 +20,10 @@ let subscribed = false;
 function ensureSubscription() {
   if (subscribed) return;
   subscribed = true;
+  // NetInfo ka native hissa kisi build mein na mile to ye call
+  // effect ke andar throw karke app gira deti thi. Offline banner
+  // na chale to chalega, app crash nahi hona chahiye.
+  try {
   NetInfo.addEventListener((state) => {
     const online = isOnlineState(state);
     if (online === currentOnline) return;
@@ -33,6 +37,9 @@ function ensureSubscription() {
       listeners.forEach((listener) => listener(online));
     }
   }).catch(() => undefined);
+  } catch {
+    // Connectivity jaankari nahi mili: online hi maano.
+  }
 }
 
 /** Last known connectivity, for submit-time guards that must

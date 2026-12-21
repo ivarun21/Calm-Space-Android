@@ -1,6 +1,5 @@
 // Profile edit, notification/reminder prefs, blocked users, data export.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Notifications from 'expo-notifications';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -27,6 +26,7 @@ import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
 import { isAdminAccountEmail } from '@/lib/adminRoleSwitch';
 import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
+import { DateField } from '@/components/DateField';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
@@ -235,6 +235,14 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
     setBusy(true);
     try {
       if (notificationsOn) {
+        // Native module missing ho to Settings screen crash na ho.
+        const Notifications = (() => {
+          try { return require('expo-notifications'); } catch { return null; }
+        })();
+        if (!Notifications) {
+          Alert.alert('Notifications off', 'Notifications are not available on this device right now.');
+          return;
+        }
         // Check permission before touching the existing reminder or the
         // saved hour, so a denied permission leaves both as they were.
         const permission = await Notifications.getPermissionsAsync();
@@ -327,8 +335,8 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         </TouchableOpacity>
       ))}
       <Text style={labStyle}>Date of Birth</Text>
-      <TextInput value={dob} onChangeText={setDob} keyboardType="numeric" maxLength={10}
-        placeholder="DD/MM/YYYY" placeholderTextColor={dark ? '#8A84A3' : undefined} accessibilityLabel="Date of Birth" style={inStyle} />
+      <DateField label="Date of Birth" value={dob} onChange={setDob}
+        format="DD/MM/YYYY" placeholder="DD/MM/YYYY" initialYearsAgo={20} />
       <TouchableOpacity onPress={() => { void saveDetails(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Save profile details" style={buttonStyle}>
         <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>{dark ? 'Save Changes' : 'Save details'}</Text>

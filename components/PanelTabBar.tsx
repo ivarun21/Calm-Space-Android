@@ -44,6 +44,7 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
       { key: 'home', label: 'Home', icon: 'home', active: active === 'home', onPress: goHome(`/student/student-home?tab=home${reg}`) },
       { key: 'mood', label: 'Stats', icon: 'bar-chart', active: active === 'mood', onPress: goHome(`/student/student-home?tab=mood${reg}`) },
       { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: go('/student/buddy-connect') },
+      ...(isPeer ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: active === 'peer', onPress: goHome(`/student/student-home?tab=peer${reg}`) }] : []),
       { key: 'setting', label: 'Settings', icon: 'settings-outline', active: active === 'setting' || active === 'settings', onPress: active === 'setting' || active === 'settings' ? () => {} : go(`/student/student-setting${regOnly}`) },
     ];
   } else if (panel === 'expert') {

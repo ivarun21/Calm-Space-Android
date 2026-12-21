@@ -149,7 +149,7 @@ export default function PeerClientsPage() {
   // must not flash a spinner or pop an alert every 45 seconds.
   const loadClients = async (silent = hasLoadedRef.current) => {
     const reg = profile?.registration_number;
-    if (!reg || !isPeer) return;
+    if (!reg || !isPeer) { setRefreshing(false); setLoading(false); return; }
     const requestSeq = ++loadSeqRef.current;
     if (!silent) setLoading(true);
     try {

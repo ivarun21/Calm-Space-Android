@@ -86,3 +86,13 @@
 # isliye crash deobfuscation phir bhi hota hai.
 -renamesourcefileattribute SourceFile
 -keepattributes SourceFile,LineNumberTable
+
+# --- Crash hardening (21 Dec 2026) ---
+# NetInfo / AsyncStorage / Slider / SVG ke native hisse R8 mein
+# strip/rename ho jayein to release build khulte hi crash hota
+# hai, jabki debug build bilkul theek chalta hai.
+-keep,allowoptimization class com.reactnativecommunity.netinfo.** { *; }
+-keep,allowoptimization class com.reactnativecommunity.asyncstorage.** { *; }
+-keep,allowoptimization class com.reactnativecommunity.slider.** { *; }
+-keep,allowoptimization class com.horcrux.svg.** { *; }
+-dontwarn com.reactnativecommunity.netinfo.**

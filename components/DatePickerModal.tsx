@@ -57,6 +57,17 @@ export function DatePickerModal({
     if (month === 11) { setMonth(0); setYear((y) => y + 1); }
     else setMonth((m) => m + 1);
   };
+  // Date of birth ke liye saal seedha badlo: mahina-mahina peeche
+  // jaakar 20 saal purani date chunna namumkin tha.
+  const isCurrentYear = year >= today.getFullYear();
+  const goToPreviousYear = () => setYear((y) => y - 1);
+  const goToNextYear = () => {
+    if (isCurrentYear) return;
+    setYear((y) => y + 1);
+    if (year + 1 === today.getFullYear() && month > today.getMonth()) {
+      setMonth(today.getMonth());
+    }
+  };
 
   const isSelected = (day: number) => !!value
     && value.getFullYear() === year
@@ -74,6 +85,15 @@ export function DatePickerModal({
           <Text style={styles.title}>{title}</Text>
 
           <View style={styles.monthRow}>
+            <TouchableOpacity activeOpacity={0.85}
+              style={styles.navButton}
+              onPress={goToPreviousYear}
+              accessibilityRole="button"
+              accessibilityLabel="Previous year"
+            >
+              <Ionicons name="chevron-back" size={16} color={'#5B4BC4'} />
+              <Ionicons name="chevron-back" size={16} color={'#5B4BC4'} style={{ marginLeft: -10 }} />
+            </TouchableOpacity>
             <TouchableOpacity activeOpacity={0.85}
               style={styles.navButton}
               onPress={goToPreviousMonth}
@@ -95,6 +115,17 @@ export function DatePickerModal({
                 size={20}
                 color={isCurrentMonth ? '#D9CFF5' : '#5B4BC4'}
               />
+            </TouchableOpacity>
+            <TouchableOpacity activeOpacity={0.85}
+              style={[styles.navButton, isCurrentYear && styles.navDisabled]}
+              onPress={goToNextYear}
+              disabled={isCurrentYear}
+              accessibilityRole="button"
+              accessibilityLabel="Next year"
+              accessibilityState={{ disabled: isCurrentYear }}
+            >
+              <Ionicons name="chevron-forward" size={16} color={isCurrentYear ? '#D9CFF5' : '#5B4BC4'} />
+              <Ionicons name="chevron-forward" size={16} color={isCurrentYear ? '#D9CFF5' : '#5B4BC4'} style={{ marginLeft: -10 }} />
             </TouchableOpacity>
           </View>
 
@@ -170,6 +201,7 @@ const styles = StyleSheet.create({
   navButton: {
     width: 44, height: 44, borderRadius: 24, alignItems: 'center',
     justifyContent: 'center', backgroundColor: '#EFE9FB',
+    flexDirection: 'row',
   },
   navDisabled: { opacity: 0.5 },
   weekRow: { flexDirection: 'row', marginBottom: 4 },

@@ -475,8 +475,9 @@ export default function ToolkitBreathing() {
     };
   }, [isRunning, activeExercise, isActive, size, ballX, ballY]);
 
-  const startExercise = (exerciseId: string) => {
-    if (isRunning) return;
+  const startExercise = (exerciseId: string, restart = false) => {
+    if (isRunning && !restart) return;
+    if (restart) setElapsed(0);
     if (activeExercise !== exerciseId) setElapsed(0);
     // No delayed writes that could reactivate this screen after navigating away.
     size.setValue(100);
@@ -537,7 +538,7 @@ export default function ToolkitBreathing() {
             ))}
           </View>
           <View style={styles.controlsRow}>
-            <TouchableOpacity onPress={stopExercise} disabled={!activeExercise} style={styles.controlBtn}
+            <TouchableOpacity onPress={() => { if (activeExercise) { setElapsed(0); setIsRunning(false); setTimeout(() => startExercise(activeExercise, true), 50); } }} disabled={!activeExercise} style={styles.controlBtn}
               accessibilityRole="button" accessibilityLabel="Restart exercise" accessibilityState={{ disabled: !activeExercise }}>
               <Ionicons name="play-skip-back-outline" size={24} color="#171233" />
             </TouchableOpacity>

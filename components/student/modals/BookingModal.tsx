@@ -163,8 +163,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           typeof result === 'object' && result !== null && Boolean(result.reasonDropped));
         setStep('confirmed');
       }
-      // A false result means a booking is already in flight; failures
-      // throw below so exactly one alert is shown.
+      if (!success) {
+        Alert.alert('Unable to book', 'The session could not be booked. Please try again.');
+      }
     } catch (error) {
       Alert.alert(
         'Unable to book',

@@ -7,7 +7,7 @@ import { AppIcon } from '@/components/AppIcon';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ensureAutoSlots } from "@/lib/autoSchedule";
 
 const PeerScreen = () => {
@@ -28,10 +28,24 @@ const PeerScreen = () => {
     // Peer slots for the next 30 days appear automatically.
     useEffect(() => { if (isPeer) void ensureAutoSlots(profile); }, [profile, isPeer]);
 
+    const [waited, setWaited] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setWaited(true), 8000);
+        return () => clearTimeout(timer);
+    }, []);
     if (!isPeer) {
         return (
-            <View style={styles.container}>
-                <Text style={styles.subText}>Loading...</Text>
+            <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
+                <Text style={styles.subText}>
+                    {waited ? 'We could not load your Peer section. Please check your connection.' : 'Loading...'}
+                </Text>
+                {waited && (
+                    <TouchableOpacity onPress={() => router.replace('/student/student-home' as never)}
+                        accessibilityRole="button" accessibilityLabel="Go to Home"
+                        style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
+                        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
+                    </TouchableOpacity>
+                )}
             </View>
         );
     }

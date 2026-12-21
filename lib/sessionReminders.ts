@@ -22,7 +22,11 @@ type NotificationsModule = typeof import('expo-notifications');
 
 function getNotificationsModule(): NotificationsModule | null {
   if (isExpoGo) return null;
-  return require('expo-notifications') as NotificationsModule;
+  try {
+    return require('expo-notifications') as NotificationsModule;
+  } catch {
+    return null;
+  }
 }
 
 export interface SessionReminderRow {

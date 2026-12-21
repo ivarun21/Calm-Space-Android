@@ -22,8 +22,6 @@ import OfflineBanner from '@/components/OfflineBanner';
 import AppUpdateGate from '@/components/AppUpdateGate';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
-import * as Device from 'expo-device';
-import JailMonkey from 'jail-monkey';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hideNavigationBar } from '@/lib/immersiveNavigation';
 import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
@@ -418,7 +416,15 @@ export default function RootLayout() {
     }
   }, [fontError]);
 
-  const isReady = fontLoaded || fontError;
+  // Font load latak jaye (purana phone, kharab asset) to splash
+  // hamesha ke liye atka rehta tha aur app crash jaisa lagta tha.
+  // Teen second baad system font se aage badho.
+  const [fontTimedOut, setFontTimedOut] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFontTimedOut(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
+  const isReady = fontLoaded || fontError || fontTimedOut;
 
   // Immersive mode: hide the Android navigation bar (edge swipe reveals
   // it briefly). Re-hide whenever the app returns to the foreground,
@@ -441,10 +447,19 @@ export default function RootLayout() {
       }
 
       try {
+        // Native security module kisi build mein missing ho to
+        // top-level import hi app ko khulte hi gira deta tha.
+        // Isliye yahan lazy + guarded load hai: module na mile
+        // to check chhod kar app normal chalega.
+        const JailMonkey = require('jail-monkey').default;
+        const Device = require('expo-device');
         const isRooted = JailMonkey.isJailBroken();
         const isEmulator = !Device.isDevice;
         const isHooked = JailMonkey.hookDetected();
-        await JailMonkey.isDevelopmentSettingsMode();
+        await Promise.race([
+          JailMonkey.isDevelopmentSettingsMode(),
+          new Promise((resolve) => setTimeout(resolve, 2000)),
+        ]);
 
         // Critical violations: Rooting or Hooking
         if (isRooted || isHooked) {

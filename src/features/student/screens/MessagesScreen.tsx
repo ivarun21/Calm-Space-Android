@@ -427,12 +427,13 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
   const formatTimestamp = (timestamp: string) => {
     const messageDate = new Date(timestamp);
+    if (Number.isNaN(messageDate.getTime())) return '';
     const now = new Date();
-    const diffInHours = (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60);
+    const diffInHours = Math.max(0, (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60));
 
     if (diffInHours < 1) {
       const diffInMinutes = Math.floor(diffInHours * 60);
-      return `${diffInMinutes}m ago`;
+      return diffInMinutes <= 0 ? 'Just now' : `${diffInMinutes}m ago`;
     } else if (diffInHours < 24) {
       return `${Math.floor(diffInHours)}h ago`;
     } else {

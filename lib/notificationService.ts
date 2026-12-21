@@ -17,11 +17,21 @@ function getNotificationsModule(): NotificationsModule | null {
     return null;
   }
 
-  return require('expo-notifications') as NotificationsModule;
+  // Native module kisi build mein missing/mismatch ho to require
+  // module-load par hi throw karta tha aur app khulte hi crash ho
+  // jata tha (AuthProvider is file ko startup par import karta
+  // hai, error boundary use pakad hi nahi sakti). Notification
+  // band hona app band hone se behtar hai.
+  try {
+    return require('expo-notifications') as NotificationsModule;
+  } catch {
+    return null;
+  }
 }
 
 // Configure notification behavior only if not in Expo Go
 if (!isExpoGo) {
+  try {
   getNotificationsModule()?.setNotificationHandler({
     handleNotification: async (notification) => {
       // No banner for a message from the chat already on screen, or from
@@ -46,6 +56,10 @@ if (!isExpoGo) {
       };
     },
   });
+  } catch {
+    // Handler na lage to bhi app normal chalega, bas banner
+    // ka default behaviour rahega.
+  }
 }
 
 export interface PushNotificationToken {

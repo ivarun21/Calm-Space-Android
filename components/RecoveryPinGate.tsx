@@ -15,6 +15,7 @@ import {
   restoreKeyPairWithDetails, restoreKeyPairWithPin, setRecoveryPin,
 } from '@/lib/recoveryPin';
 import PinBoxes from '@/components/PinBoxes';
+import { DateField } from '@/components/DateField';
 import {
   maskEmail, sendResetOtp,
   validateForgotPasswordDetails,
@@ -343,8 +344,10 @@ export default function RecoveryPinGate({ userId, email }: {
                 </Text>
                 {field('Registration No.', registrationNumber, setRegistrationNumber,
                   'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
-                {field('Date of Birth', dateOfBirth, setDateOfBirth, 'YYYY-MM-DD',
-                  { keyboardType: 'numbers-and-punctuation', maxLength: 10 })}
+                <Text style={styles.label}>Date of Birth</Text>
+                <DateField label="Date of Birth" value={dateOfBirth}
+                  onChange={setDateOfBirth} format="YYYY-MM-DD"
+                  placeholder="YYYY-MM-DD" initialYearsAgo={20} />
                 {field('Phone Number', phoneNumber, setPhoneNumber,
                   'Phone number saved in your profile', { keyboardType: 'phone-pad', maxLength: 15 })}
                 {!!error && <Text style={styles.error}>{error}</Text>}

@@ -107,6 +107,8 @@ export default function ChangePasswordScreen() {
         });
         handleLogout();
       }
+    } catch {
+      Alert.alert("Error", "Your password could not be updated. Please check your connection and try again.");
     } finally {
       submitInFlight.current = false;
       setIsSubmitting(false);

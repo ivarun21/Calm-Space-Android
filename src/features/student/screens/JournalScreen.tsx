@@ -492,7 +492,7 @@ export default function Journal() {
             <BackButton onPress={() => router.replace('/student/student-home')} accessibilityLabel="Go back" />
             <Text style={{ color: '#171233', fontSize: 28, fontWeight: '800' }} numberOfLines={1}>My Journal</Text>
           </View>
-          <TouchableOpacity onPress={() => setSearchOpen((v) => !v)}
+          <TouchableOpacity onPress={() => { if (searchOpen) { setSearchQuery(''); setVisibleCount(30); } setSearchOpen((v) => !v); }}
             style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' }}
             accessibilityRole="button" accessibilityLabel="Search journal entries"
             accessibilityState={{ expanded: searchOpen }}>
@@ -512,7 +512,7 @@ export default function Journal() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 22, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
           <TouchableOpacity
-            onPress={() => { const d = new Date(`${selectedDate}T00:00:00`); d.setMonth(d.getMonth() - 1); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d.getDate(), 28)).padStart(2, '0')}`; setSelectedDate(k); setJournalText(journalEntries.find((e) => e.date === k)?.text ?? ''); }}
+            onPress={() => { const d = new Date(`${selectedDate}T00:00:00`); d.setDate(1); d.setMonth(d.getMonth() - 1); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d.getDate(), 28)).padStart(2, '0')}`; setSelectedDate(k); setJournalText(journalEntries.find((e) => e.date === k)?.text ?? ''); }}
             style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
             accessibilityRole="button" accessibilityLabel="Previous month">
             <Ionicons name="chevron-back" size={20} color="#171233" />
@@ -522,7 +522,7 @@ export default function Journal() {
           </Text>
           <TouchableOpacity
             disabled={selectedDate.slice(0, 7) >= getLocalDateKey().slice(0, 7)}
-            onPress={() => { const d = new Date(`${selectedDate}T00:00:00`); d.setMonth(d.getMonth() + 1); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d.getDate(), 28)).padStart(2, '0')}`; if (k > getLocalDateKey()) return; setSelectedDate(k); setJournalText(journalEntries.find((e) => e.date === k)?.text ?? ''); }}
+            onPress={() => { const d = new Date(`${selectedDate}T00:00:00`); d.setDate(1); d.setMonth(d.getMonth() + 1); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d.getDate(), 28)).padStart(2, '0')}`; if (k > getLocalDateKey()) return; setSelectedDate(k); setJournalText(journalEntries.find((e) => e.date === k)?.text ?? ''); }}
             style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: selectedDate.slice(0, 7) >= getLocalDateKey().slice(0, 7) ? 0.3 : 1 }}
             accessibilityRole="button" accessibilityLabel="Next month"
             accessibilityState={{ disabled: selectedDate.slice(0, 7) >= getLocalDateKey().slice(0, 7) }}>

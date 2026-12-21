@@ -18,6 +18,7 @@ import {
   verifyResetOtp,
 } from '@/lib/forgotPassword';
 import PinBoxes from '@/components/PinBoxes';
+import { DateField } from '@/components/DateField';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 type Step = 'email' | 'details' | 'otp' | 'password' | 'done';
@@ -281,9 +282,10 @@ export default function ForgotPasswordScreen() {
               </Text>
               {field('Registration No.', registrationNumber, setRegistrationNumber,
                 'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
-              {field('Date of Birth', dateOfBirth, setDateOfBirth, 'YYYY-MM-DD', {
-                keyboardType: 'numbers-and-punctuation', maxLength: 10,
-              })}
+              <Text style={styles.inputLabel}>Date of Birth</Text>
+              <DateField label="Date of Birth" value={dateOfBirth}
+                onChange={setDateOfBirth} format="YYYY-MM-DD"
+                placeholder="YYYY-MM-DD" initialYearsAgo={20} />
               {field('Phone Number', phoneNumber, setPhoneNumber,
                 'Phone number saved in your profile', {
                   keyboardType: 'phone-pad', maxLength: 15,

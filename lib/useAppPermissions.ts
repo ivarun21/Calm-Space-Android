@@ -12,7 +12,11 @@ function getNotificationsModule() {
     return null;
   }
 
-  return require('expo-notifications') as typeof import('expo-notifications');
+  try {
+    return require('expo-notifications') as typeof import('expo-notifications');
+  } catch {
+    return null;
+  }
 }
 
 export type PermissionType = 'location' | 'notifications' | 'camera';

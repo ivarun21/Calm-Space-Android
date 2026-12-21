@@ -391,7 +391,7 @@ export default function ThreeMinuteGratitude() {
         <View style={styles.timerCard}>
           <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit>{formatTime(timeRemaining)}</Text>
           <Text style={styles.timerLabel}>Take 3 minutes to reflect</Text>
-          {!isTimerRunning && timeRemaining === 180 && (
+          {!isTimerRunning && (timeRemaining === 180 || timeRemaining === 0) && (
             <TouchableOpacity onPress={startTimer} style={styles.startTimerButton} accessibilityRole="button" accessibilityLabel="Start 3 minute timer">
               <Text style={styles.startTimerText}>Start Timer</Text>
             </TouchableOpacity>
@@ -412,6 +412,9 @@ export default function ThreeMinuteGratitude() {
                   const newInputs = [...gratitudeInputs];
                   newInputs[index] = stripControlChars(text);
                   setGratitudeInputs(newInputs);
+                  // Save ke baad edit kare to Save phir chal sake,
+                  // warna button hamesha band rehta tha.
+                  if (gratitudeSaved) setGratitudeSaved(false);
                 }}
                 placeholder={`Something you're grateful for...`}
                 placeholderTextColor="#4B4560"
