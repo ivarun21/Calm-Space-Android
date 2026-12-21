@@ -218,7 +218,7 @@ export default function StudentSetting() {
       <View style={styles.statIcon}><Ionicons name={icon as never} size={22} color={'#5B4BC4'} /></View>
       <View style={styles.statContent}>
         <Text style={styles.infoLabel}>{label}</Text>
-        <Text style={styles.infoValue}>{value ?? '—'}</Text>
+        <Text style={styles.infoValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value ?? '—'}</Text>
       </View>
     </View>
   );
@@ -309,7 +309,7 @@ export default function StudentSetting() {
 
           <View style={styles.statRow}>
             <View style={styles.statCard}>
-              <Text style={styles.statVal}>{profile?.registration_number ?? '—'}</Text>
+              <Text style={[styles.statVal, styles.statValReg]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{profile?.registration_number ?? '—'}</Text>
               <Text style={styles.statLab}><Ionicons name="id-card-outline" size={14} color="#4B4560" /> Registration No.</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#FBDCE6' }]}>
@@ -322,18 +322,6 @@ export default function StudentSetting() {
             accessibilityRole="button" accessibilityLabel="Edit Profile">
             <Text style={styles.editProfileText}>Edit Profile</Text>
           </TouchableOpacity>
-
-          <View style={{ width: '100%', marginTop: 22 }}>
-            <View style={styles.groupCard}>
-              {row('book-outline', 'My Journal Archive', () => router.push('/student/journal' as never), undefined, 'Review your past reflections')}
-            </View>
-            <View style={styles.groupCard}>
-              {row('musical-notes-outline', 'Saved Playlists', () => router.push('/student/mood-playlists' as never), undefined, 'Your favourite calming tracks')}
-            </View>
-            <View style={styles.groupCard}>
-              {row('settings-outline', 'Settings', () => setView('settings'))}
-            </View>
-          </View>
 
           <View style={styles.infoBox}>
             <View style={styles.sectionTitleRow}>
@@ -677,6 +665,7 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: 'row', gap: 14, width: '100%', marginBottom: 20 },
   statCard: { flex: 1, backgroundColor: '#E3EAFB', borderRadius: 24, padding: 20, alignItems: 'center', minHeight: 104, justifyContent: 'center' },
   statVal: { fontSize: 24, fontWeight: '800', color: '#171233' },
+  statValReg: { fontSize: 16 },
   statLab: { fontSize: 13, color: '#4B4560', marginTop: 6, textAlign: 'center' },
   editProfileBtn: { width: '100%', minHeight: 58, borderRadius: 29, backgroundColor: '#5B4BC4', alignItems: 'center', justifyContent: 'center' },
   editProfileText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
