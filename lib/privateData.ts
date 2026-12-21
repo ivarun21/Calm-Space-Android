@@ -125,6 +125,10 @@ export async function getKeyRecoveryNeeded(userId: string): Promise<boolean> {
   }
 }
 
+export async function markKeyRecoveryNeeded(userId: string): Promise<void> {
+  await setKeyRecoveryNeeded(userId, true);
+}
+
 async function setKeyRecoveryNeeded(userId: string, needed: boolean): Promise<void> {
   try {
     if (needed) await SecureStore.setItemAsync(recoveryNeededKey(userId), '1');

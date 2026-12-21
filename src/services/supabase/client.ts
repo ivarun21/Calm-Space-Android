@@ -61,6 +61,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // Passkey API beta hai; exact supabase-js version pin hai.
+    experimental: { passkey: true },
   },
   // No global Content-Type header: it rides along on storage uploads
   // too, where it collides with the file's own content type and the

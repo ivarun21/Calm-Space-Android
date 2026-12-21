@@ -1,72 +1,100 @@
-// Passkey sign-in (WebAuthn) — readiness check and safe entry points.
+// Passkey sign-in (WebAuthn), Android Credential Manager ke saath.
 //
-// Supabase side: Authentication -> Passkeys is enabled for this project
-// (beta). That alone does not make passkeys work in this app. A real
-// passkey ceremony on Android additionally needs ALL of:
-//   1. A relying-party domain the university controls (for example
-//      calmspace.sgtuniversity.ac.in) set as the RP ID in Supabase,
-//      with /.well-known/assetlinks.json published on that domain
-//      linking it to com.calmspace.helpdeskapp and the release signing
-//      certificate fingerprint.
-//   2. The Android origin (android:apk-key-hash:<hash of the signing
-//      certificate>) added to the allowed origins in Supabase.
-//   3. @supabase/supabase-js upgraded to a version with the passkey API
-//      (2.105+) and the client created with
-//      auth: { experimental: { passkey: true } }.
-//   4. A native WebAuthn module in the app (Android Credential Manager
-//      has no React Native/Expo built-in), then a fresh prebuild
-//      (never --clean) and a new signed build.
+// Code side taiyaar hai:
+//   1. @supabase/supabase-js 2.120.1 (exact pin, beta API) client
+//      mein experimental passkey opt-in ke saath.
+//   2. react-native-passkey native module, guarded require se, taaki
+//      purani build / Expo Go mein module na ho to app crash na kare.
+//   3. Supabase two-step API: start -> native ceremony -> verify.
 //
-// Until every piece exists, isPasskeyAvailable() stays false, the login
-// screen shows no passkey button, and Settings explains the status in
-// plain words. Nothing here can break password or authenticator login.
+// Live hone ke liye ab bhi ye bahari cheezein chahiye, code se nahi
+// banti (docs/passkey-setup.md):
+//   - Ek relying-party domain jiska control hamare paas ho, Supabase
+//     Authentication -> Passkeys mein wahi RP ID, Android origin
+//     android:apk-key-hash:<signing certificate hash>.
+//   - Us domain par /.well-known/assetlinks.json (package
+//     com.calmspace.helpdeskapp + release SHA-256 fingerprint).
+//   - .env mein EXPO_PUBLIC_PASSKEY_RP_ID wahi bare domain.
+//   - Fresh prebuild (never --clean) aur nayi signed build; Android
+//     9+ (API 28) par hi passkey chalega, purane phone par password.
+//
+// Jab tak RP ID set nahi, isPasskeyAvailable() false rehta hai, login
+// par button nahi dikhta aur Settings plain shabdon mein status
+// batata hai. Password/authenticator login par koi asar nahi.
 
 import { supabase } from './supabase';
+import {
+  getOwnKeyPair, markKeyRecoveryNeeded, ownKeyMatchesPublished,
+} from './privateData';
 
 export type PasskeyReadiness = {
-  /** True only when a ceremony could actually run on this device. */
   available: boolean;
-  /** Machine-readable reasons, for tests and logs. Never shown raw. */
   missing: readonly string[];
 };
 
-type PasskeyAuthApi = {
-  registerPasskey?: unknown;
-  signInWithPasskey?: unknown;
-  passkey?: { list?: unknown };
+type PasskeyApi = {
+  startRegistration?: unknown;
+  verifyRegistration?: unknown;
+  startAuthentication?: unknown;
+  verifyAuthentication?: unknown;
+  list?: unknown;
+  delete?: unknown;
 };
 
-/**
- * Pure readiness decision, testable without a device. `nativeWebAuthn`
- * is whether the platform can run a WebAuthn ceremony (browser
- * navigator.credentials, or a native module once one is added).
- */
+type PasskeyAuthApi = { passkey?: PasskeyApi };
+
+type NativePasskey = {
+  isSupported: () => boolean;
+  create: (request: unknown) => Promise<Record<string, unknown>>;
+  get: (request: unknown) => Promise<Record<string, unknown>>;
+};
+
 export function passkeyReadiness(input: {
   authApi: PasskeyAuthApi | null | undefined;
   nativeWebAuthn: boolean;
   relyingPartyId: string | null | undefined;
 }): PasskeyReadiness {
   const missing: string[] = [];
-  if (typeof input.authApi?.registerPasskey !== 'function' ||
-      typeof input.authApi?.signInWithPasskey !== 'function') {
+  const api = input.authApi?.passkey;
+  if (
+    typeof api?.startRegistration !== 'function' ||
+    typeof api?.verifyRegistration !== 'function' ||
+    typeof api?.startAuthentication !== 'function' ||
+    typeof api?.verifyAuthentication !== 'function'
+  ) {
     missing.push('supabase-js-passkey-api');
   }
   if (!input.nativeWebAuthn) missing.push('native-webauthn-module');
   const rpId = (input.relyingPartyId ?? '').trim();
-  // An RP ID must be a bare domain: no scheme, port, path or spaces.
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(rpId)) missing.push('relying-party-domain');
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(rpId)) {
+    missing.push('relying-party-domain');
+  }
   return { available: missing.length === 0, missing };
 }
 
-function hasNativeWebAuthn(): boolean {
-  const nav = (globalThis as { navigator?: { credentials?: unknown } }).navigator;
-  return typeof nav?.credentials === 'object' && nav.credentials !== null;
+let nativeCache: NativePasskey | null | undefined;
+
+function nativePasskey(): NativePasskey | null {
+  if (nativeCache !== undefined) return nativeCache;
+  try {
+    // Guarded: purani build mein native module nahi hota.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('react-native-passkey') as { Passkey?: NativePasskey };
+    nativeCache =
+      mod.Passkey && typeof mod.Passkey.isSupported === 'function' &&
+      mod.Passkey.isSupported()
+        ? mod.Passkey
+        : null;
+  } catch {
+    nativeCache = null;
+  }
+  return nativeCache;
 }
 
 export function getPasskeyReadiness(): PasskeyReadiness {
   return passkeyReadiness({
     authApi: supabase.auth as PasskeyAuthApi,
-    nativeWebAuthn: hasNativeWebAuthn(),
+    nativeWebAuthn: nativePasskey() !== null,
     relyingPartyId: process.env.EXPO_PUBLIC_PASSKEY_RP_ID,
   });
 }
@@ -78,36 +106,136 @@ export function isPasskeyAvailable(): boolean {
 const NOT_READY =
   'Passkey sign-in is not available in the app yet. Please sign in with your password.';
 
-/** Register a passkey for the signed-in user, when the platform allows. */
+type StartResult = {
+  data: { challenge_id: string; options: Record<string, unknown> } | null;
+  error: unknown;
+};
+
+function passkeyApi() {
+  return (supabase.auth as unknown as {
+    passkey: {
+      startRegistration: () => Promise<StartResult>;
+      verifyRegistration: (input: {
+        challengeId: string; credential: Record<string, unknown>;
+      }) => Promise<{ error: unknown }>;
+      startAuthentication: () => Promise<StartResult>;
+      verifyAuthentication: (input: {
+        challengeId: string; credential: Record<string, unknown>;
+      }) => Promise<{
+        data: { user?: { id: string } | null } | null; error: unknown;
+      }>;
+      list: () => Promise<{
+        data: Array<{
+          id: string; friendly_name?: string; created_at?: string;
+        }> | null;
+        error: unknown;
+      }>;
+      delete: (input: { passkeyId: string }) => Promise<{ error: unknown }>;
+    };
+  }).passkey;
+}
+
+function credentialJson(
+  result: Record<string, unknown>,
+): Record<string, unknown> {
+  return {
+    ...result,
+    type: 'public-key',
+    rawId: result.rawId ?? result.id,
+  };
+}
+
+/** Signed-in user ke liye passkey banao (Settings se). */
 export async function registerPasskey(): Promise<
   { ok: true } | { ok: false; error: string }
 > {
-  if (!isPasskeyAvailable()) return { ok: false, error: NOT_READY };
+  const native = nativePasskey();
+  if (!native || !isPasskeyAvailable()) return { ok: false, error: NOT_READY };
   try {
-    const auth = supabase.auth as unknown as {
-      registerPasskey: () => Promise<{ error: unknown }>;
-    };
-    const { error } = await auth.registerPasskey();
-    if (error) return { ok: false, error: 'Passkey could not be created. Please try again.' };
+    const started = await passkeyApi().startRegistration();
+    if (started.error || !started.data) {
+      return { ok: false, error: 'Passkey could not be created. Please try again.' };
+    }
+    const credential = credentialJson(await native.create(started.data.options));
+    const { error } = await passkeyApi().verifyRegistration({
+      challengeId: started.data.challenge_id,
+      credential,
+    });
+    if (error) {
+      return { ok: false, error: 'Passkey could not be created. Please try again.' };
+    }
     return { ok: true };
   } catch {
     return { ok: false, error: 'Passkey could not be created. Please try again.' };
   }
 }
 
-/** Sign in with a passkey (discoverable credential, no email needed). */
+/** Passkey se sign in. Email/registration nahi maangta. */
 export async function signInWithPasskey(): Promise<
   { ok: true } | { ok: false; error: string }
 > {
-  if (!isPasskeyAvailable()) return { ok: false, error: NOT_READY };
+  const native = nativePasskey();
+  if (!native || !isPasskeyAvailable()) return { ok: false, error: NOT_READY };
   try {
-    const auth = supabase.auth as unknown as {
-      signInWithPasskey: () => Promise<{ error: unknown }>;
-    };
-    const { error } = await auth.signInWithPasskey();
-    if (error) return { ok: false, error: 'Passkey sign-in did not work. Please use your password.' };
+    const started = await passkeyApi().startAuthentication();
+    if (started.error || !started.data) {
+      return { ok: false, error: 'Passkey sign-in did not work. Please use your password.' };
+    }
+    const credential = credentialJson(await native.get(started.data.options));
+    const { data, error } = await passkeyApi().verifyAuthentication({
+      challengeId: started.data.challenge_id,
+      credential,
+    });
+    if (error) {
+      return { ok: false, error: 'Passkey sign-in did not work. Please use your password.' };
+    }
+    // Naye phone par private-data key nahi hoti (woh password se
+    // banti hai). Key band ho to recovery PIN gate purana data
+    // kholega; bina iske journal/messages chup-chaap locked rehte.
+    const userId = data?.user?.id;
+    if (userId) {
+      const open = (await getOwnKeyPair(userId)) !== null &&
+        (await ownKeyMatchesPublished(userId).catch(() => false));
+      if (!open) await markKeyRecoveryNeeded(userId);
+    }
     return { ok: true };
   } catch {
     return { ok: false, error: 'Passkey sign-in did not work. Please use your password.' };
+  }
+}
+
+export type PasskeyListItem = {
+  id: string;
+  friendlyName: string;
+  createdAt: string;
+};
+
+export async function listPasskeys(): Promise<PasskeyListItem[]> {
+  if (!isPasskeyAvailable()) return [];
+  try {
+    const { data, error } = await passkeyApi().list();
+    if (error || !data) return [];
+    return data.map((item) => ({
+      id: item.id,
+      friendlyName: item.friendly_name || 'Passkey',
+      createdAt: item.created_at || '',
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function deletePasskey(
+  passkeyId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isPasskeyAvailable()) return { ok: false, error: NOT_READY };
+  try {
+    const { error } = await passkeyApi().delete({ passkeyId });
+    if (error) {
+      return { ok: false, error: 'Passkey could not be removed. Please try again.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Passkey could not be removed. Please try again.' };
   }
 }

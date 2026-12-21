@@ -1,9 +1,12 @@
 // Settings section: passkey status. Same section for student, expert
 // and admin. While the platform pieces are missing (see lib/passkey.ts)
 // this explains the status plainly instead of showing a broken button.
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { isPasskeyAvailable, registerPasskey } from '@/lib/passkey';
+import {
+  deletePasskey, isPasskeyAvailable, listPasskeys, registerPasskey,
+  type PasskeyListItem,
+} from '@/lib/passkey';
 import { Alert } from '@/lib/appAlert';
 
 const buttonStyle = {
@@ -14,7 +17,14 @@ const buttonStyle = {
 
 export function PasskeySettingsSection() {
   const [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<PasskeyListItem[]>([]);
   const available = isPasskeyAvailable();
+
+  const refresh = useCallback(async () => {
+    if (available) setItems(await listPasskeys());
+  }, [available]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
 
   const beginRegister = async () => {
     setBusy(true);
@@ -26,6 +36,7 @@ export function PasskeySettingsSection() {
           ? 'Now sign in with fingerprint or face.'
           : result.error,
       );
+      await refresh();
     } finally { setBusy(false); }
   };
 
@@ -39,6 +50,25 @@ export function PasskeySettingsSection() {
           ? 'Sign in with fingerprint or face. No password needed.'
           : 'Coming soon. Sign in with your password as usual.'}
       </Text>
+      {available ? items.map((item) => (
+        <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+          <Text style={{ color: '#171233', flex: 1 }}>{item.friendlyName}</Text>
+          <TouchableOpacity disabled={busy} accessibilityRole="button"
+            accessibilityLabel={`Remove ${item.friendlyName}`}
+            onPress={() => {
+              void (async () => {
+                setBusy(true);
+                try {
+                  const result = await deletePasskey(item.id);
+                  if (!result.ok) Alert.alert('Passkey', result.error);
+                  await refresh();
+                } finally { setBusy(false); }
+              })();
+            }}>
+            <Text style={{ color: '#B3261E', fontWeight: '700' }}>Remove</Text>
+          </TouchableOpacity>
+        </View>
+      )) : null}
       {available ? (
         <TouchableOpacity style={buttonStyle} disabled={busy}
           onPress={() => void beginRegister()}
