@@ -1,7 +1,6 @@
 import { useRouter, useSegments, type Href } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
-import { Image, ImageSourcePropType, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 
 import { Colors, Radius } from '@/constants/Colors';
 import { openExternalUrl } from '@/lib/externalLinkSafety';

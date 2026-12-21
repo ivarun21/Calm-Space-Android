@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { starBreathingPhase } from '@/lib/toolkitLogic';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
+import { Asset } from 'expo-asset';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -128,7 +129,14 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
 
 // Breath Pacers with Audio (imported from home page)
 function BreathPacerWithAudio() {
-  const [audioFiles, setAudioFiles] = useState<{ uri: string, name: string }[]>([]);
+  const [audioFiles, setAudioFiles] = useState<{ uri: string, name: string }[]>(() => {
+    try {
+      const uri = Asset.fromModule(require('@/assets/sounds/lofi.mp3')).uri;
+      return uri ? [{ uri, name: 'Calm Lofi' }] : [];
+    } catch {
+      return [];
+    }
+  });
   const [currentTrack, setCurrentTrack] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [showList, setShowList] = useState(false);

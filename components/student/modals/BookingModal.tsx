@@ -9,7 +9,6 @@ import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
 import { validateEnum, validateText, validateTimeOfDay } from '@/lib/validation';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
-import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 interface BookingModalProps {

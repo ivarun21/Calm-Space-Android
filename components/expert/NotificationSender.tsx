@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import Toast from 'react-native-toast-message';
 import type { Notification } from '@/types/Notification';
 import { Alert } from '@/lib/appAlert';

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { View, Text, ScrollView, TouchableOpacity, Image, StyleSheet, StatusBar } from 'react-native';
+import {View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusBar} from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';

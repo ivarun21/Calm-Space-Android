@@ -13,7 +13,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
-import { isConversationMessage, isNearChatBottom, mergeChatMessages, normalizeSenderType } from '@/lib/chatConversationSafety';
+import {isConversationMessage, isNearChatBottom, mergeChatMessages} from '@/lib/chatConversationSafety';
 import { setActiveChatSenderId } from '@/lib/notificationNavigation';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';

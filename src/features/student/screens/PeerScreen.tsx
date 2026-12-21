@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Colors } from '@/constants/Colors';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {StyleSheet, Text, TouchableOpacity, View} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { AppIcon } from '@/components/AppIcon';

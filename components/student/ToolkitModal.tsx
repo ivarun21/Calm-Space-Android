@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, Image, StyleSheet, Pressable, ScrollView } from 'react-native';
+import {Modal, View, Text, TouchableOpacity, StyleSheet, Pressable, ScrollView} from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';

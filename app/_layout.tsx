@@ -32,6 +32,7 @@ import { clearLocalAccountData } from '@/lib/sessionLogout';
 import RecoveryPinGate from '@/components/RecoveryPinGate';
 import PinBoxes from '@/components/PinBoxes';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
+import { requestPlayIntegrityToken } from '@/lib/playIntegrity';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -425,6 +426,12 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, []);
   const isReady = fontLoaded || fontError || fontTimedOut;
+
+  // Play Integrity: project number set ho tabhi token banta hai,
+  // warna chup-chaap null. App kabhi is par rukta nahi.
+  useEffect(() => {
+    void requestPlayIntegrityToken('app-start').catch(() => null);
+  }, []);
 
   // Immersive mode: hide the Android navigation bar (edge swipe reveals
   // it briefly). Re-hide whenever the app returns to the foreground,

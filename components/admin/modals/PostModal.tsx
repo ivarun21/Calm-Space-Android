@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { FIELD_LIMITS, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { CommunityMediaPreview } from '@/components/community/CommunityMediaPreview';
