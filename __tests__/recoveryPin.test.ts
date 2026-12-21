@@ -61,6 +61,10 @@ describe('recovery PIN gate, registration and PIN forgot', () => {
     expect(register).toContain('setRecoveryPin(pinSetup.userId');
     const gate = read('components/RecoveryPinGate.tsx');
     expect(gate).toContain('Set Your Recovery PIN');
+    // PIN set na ho to gate login par banti key ka intezaar karta hai,
+    // ek check par error screen nahi dikhata (21 Dec 2026).
+    expect(gate).toContain('waited < 20_000');
+    expect(gate).toContain('attempt < 3');
     expect(gate).toContain('Enter Your Recovery PIN');
     expect(gate).toContain('Forgot PIN');
     expect(gate).toContain('restoreKeyPairWithDetails');

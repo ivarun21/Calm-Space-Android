@@ -69,11 +69,19 @@ export default function RecoveryPinGate({ userId, email }: {
         // Check kabhi loading par atke nahi: network latke ya error
         // aaye to retry screen aati hai. PIN set/restore kiye bina
         // aage nahi ja sakte, isliye gate khud nahi hatta.
-        const [hasPin, recoveryNeeded] = await withNetworkTimeout(
-          Promise.all([hasRecoveryPin(), getKeyRecoveryNeeded(userId)]),
-          AUTH_TIMEOUTS.guardMs,
-          'Recovery PIN check',
-        );
+        // Ek jhatke ki network deri par error screen nahi: PIN check
+        // teen baar koshish karta hai, tab bhi jawab na aaye to retry.
+        let hasPin: boolean | null = null;
+        for (let attempt = 0; attempt < 3 && hasPin === null; attempt += 1) {
+          if (attempt > 0) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+            if (!alive) return;
+          }
+          hasPin = await withNetworkTimeout(
+            hasRecoveryPin(), AUTH_TIMEOUTS.guardMs, 'Recovery PIN check',
+          ).catch(() => null);
+        }
+        const recoveryNeeded = await getKeyRecoveryNeeded(userId);
         if (!alive) return;
         if (hasPin === null) { setMode('error'); return; }
         if (recoveryNeeded) { if (hasPin) { setMode('restore'); } else {
@@ -83,12 +91,20 @@ export default function RecoveryPinGate({ userId, email }: {
           // Key is phone par khuli ho tabhi PIN band sakta hai. Key na
           // ho (purana session) to rokna galat hoga, agli login par
           // phir check hoga.
-          const pair = await withNetworkTimeout(
-            getOwnKeyPair(userId), AUTH_TIMEOUTS.guardMs, 'Recovery PIN check',
-          );
+          // Login ke saath key banti hai aur purane phone par ismein
+          // samay lagta hai; gate session milte hi khul jata hai, isliye
+          // key ready hone ka intezaar karo. Pehle ek hi check par
+          // "could not check your security PIN" error aa jata tha,
+          // jabki PIN set hi nahi tha aur Set PIN screen aani thi.
+          let pair = await getOwnKeyPair(userId);
+          for (let waited = 0; !pair && waited < 20_000; waited += 500) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 500));
+            if (!alive) return;
+            pair = await getOwnKeyPair(userId);
+          }
           if (!alive) return;
-          // Key abhi khuli nahi to PIN band nahi sakta: bypass ki
-          // jagah retry, taaki PIN set kiye bina aage na jaye.
+          // Key phir bhi na khule to bypass ki jagah retry, taaki PIN
+          // set kiye bina aage na jaye.
           setMode(pair ? 'set' : 'error');
           return;
         }
