@@ -19,11 +19,11 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 export default function StudentCalm() {
   const router = useRouter();
   const { session } = useAuth();
-  const { data: profile } = useProfile(session?.user.id);
-  const { data: experts, isLoading: loadingExperts } = useGetProfileList("EXPERT");
-  const { data: peers, isLoading: loadingPeers } = useGetProfileList("PEER");
+  const { data: profile, isLoading: profileLoading, isError: profileError, refetch: refetchProfile } = useProfile(session?.user.id);
+  const { data: experts, isLoading: loadingExperts, isError: expertsError, refetch: refetchExperts } = useGetProfileList("EXPERT");
+  const { data: peers, isLoading: loadingPeers, isError: peersError, refetch: refetchPeers } = useGetProfileList("PEER");
 
-  const { sessionHistory, loadingHistory, deleteSession } = useSessionHistory(profile?.id);
+  const { sessionHistory, loadingHistory, historyError, refreshHistory, deleteSession } = useSessionHistory(profile?.id);
   const { loadingSlots, availableSlots, loadSlots, bookSession } = useStudentBooking(profile);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -84,19 +84,46 @@ export default function StudentCalm() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Session History</Text>
           <Text style={styles.cardSubtitle}>Your booked sessions</Text>
-          {loadingHistory ? (
+          {(profileError || (!profileLoading && session?.user.id)) && !profile ? (
+            <>
+              <Text style={styles.infoText}>Your account could not be loaded, so your sessions cannot be shown yet.</Text>
+              <TouchableOpacity style={styles.retryBtn} onPress={() => { void refetchProfile(); }}
+                accessibilityRole="button" accessibilityLabel="Retry loading your account">
+                <Text style={styles.retryText}>Retry</Text>
+              </TouchableOpacity>
+            </>
+          ) : loadingHistory || profileLoading || !profile ? (
             <Text style={styles.infoText}>Loading...</Text>
+          ) : historyError && sessionHistory.length === 0 ? (
+            <>
+              <Text style={styles.infoText}>Your sessions could not be loaded. Please check your connection and try again.</Text>
+              <TouchableOpacity style={styles.retryBtn} onPress={() => { void refreshHistory(); }}
+                accessibilityRole="button" accessibilityLabel="Retry loading session history">
+                <Text style={styles.retryText}>Retry</Text>
+              </TouchableOpacity>
+            </>
           ) : sessionHistory.length === 0 ? (
             <Text style={styles.infoText}>No sessions yet.</Text>
           ) : (
-            sessionHistory.map(session => (
-              <SessionHistoryItem
-                key={session.id}
-                session={session}
-                onDelete={handleDeleteSession}
-                deleting={deletingId === session.id}
-              />
-            ))
+            <>
+              {historyError && (
+                <>
+                  <Text style={styles.infoText}>Your sessions could not be refreshed. Showing the last loaded list.</Text>
+                  <TouchableOpacity style={styles.retryBtn} onPress={() => { void refreshHistory(); }}
+                    accessibilityRole="button" accessibilityLabel="Retry loading session history">
+                    <Text style={styles.retryText}>Retry</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              {sessionHistory.map(session => (
+                <SessionHistoryItem
+                  key={session.id}
+                  session={session}
+                  onDelete={handleDeleteSession}
+                  deleting={deletingId === session.id}
+                />
+              ))}
+            </>
           )}
         </View>
       </ScrollView>
@@ -106,6 +133,8 @@ export default function StudentCalm() {
         type="EXPERT"
         experts={experts || []}
         loadingExperts={loadingExperts}
+        directoryError={expertsError}
+        onRetryDirectory={() => { void refetchExperts(); }}
         onClose={() => setPsychologistModal(false)}
         onBook={bookSession}
         loadSlots={loadSlots}
@@ -118,6 +147,8 @@ export default function StudentCalm() {
         type="PEER"
         experts={peers || []}
         loadingExperts={loadingPeers}
+        directoryError={peersError}
+        onRetryDirectory={() => { void refetchPeers(); }}
         onClose={() => setPeerModal(false)}
         onBook={bookSession}
         loadSlots={loadSlots}
@@ -149,5 +180,7 @@ const styles = StyleSheet.create({
   supportBtn: { width: '48%', minHeight: 118, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFE9FB' },
   supportIcon: { width: 50, height: 50, marginBottom: 8, resizeMode: 'contain' },
   supportLabel: { color: '#171233', fontSize: 13, fontWeight: '800', textAlign: 'center', lineHeight: 18 },
-  infoText: { textAlign: 'center', color: '#4B4560', marginTop: 10 }
+  infoText: { textAlign: 'center', color: '#4B4560', marginTop: 10 },
+  retryBtn: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 28, borderRadius: 24, backgroundColor: '#5B4BC4', marginTop: 14, marginBottom: 6 },
+  retryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 }
 });

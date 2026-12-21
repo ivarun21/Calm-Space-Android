@@ -77,13 +77,22 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
 
   useEffect(() => {
     if (!userId) return;
+    // Account guard: a slow read for the previous account must not
+    // overwrite this account's preferences after a switch.
+    let active = true;
     void (async () => {
-      const [pref, hour] = await AsyncStorage.multiGet([notificationsPrefKey(userId), reminderHourKey(userId)])
-        .then((rows) => rows.map(([, v]) => v));
-      setNotificationsOn(pref !== 'false');
-      const parsed = Number(hour);
-      if (REMINDER_HOURS.includes(parsed as typeof REMINDER_HOURS[number])) setReminderHour(parsed);
+      try {
+        const [pref, hour] = await AsyncStorage.multiGet([notificationsPrefKey(userId), reminderHourKey(userId)])
+          .then((rows) => rows.map(([, v]) => v));
+        if (!active) return;
+        setNotificationsOn(pref !== 'false');
+        const parsed = Number(hour);
+        if (REMINDER_HOURS.includes(parsed as typeof REMINDER_HOURS[number])) setReminderHour(parsed);
+      } catch {
+        // Keep the defaults if the saved preference cannot be read.
+      }
     })();
+    return () => { active = false; };
   }, [userId]);
 
   useEffect(() => {
@@ -368,7 +377,13 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
       ) : [...blockedIds].map((id) => (
         <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginBottom: 6 }}>
           <Text style={{ color: '#171233', flex: 1 }} numberOfLines={1}>{blockedNames[id] ?? 'Blocked user'}</Text>
-          <TouchableOpacity onPress={() => { void unblock(id); }} accessibilityRole="button"
+          <TouchableOpacity onPress={() => {
+              void unblock(id).then((ok) => {
+                if (!ok) Alert.alert('Could not unblock', 'This user could not be unblocked. Please check your connection and try again.');
+              }).catch(() => {
+                Alert.alert('Could not unblock', 'This user could not be unblocked. Please check your connection and try again.');
+              });
+            }} accessibilityRole="button"
             accessibilityLabel={`Unblock ${blockedNames[id] ?? 'user'}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
             <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Unblock</Text>
           </TouchableOpacity>
@@ -383,10 +398,10 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
       </TouchableOpacity>
 
       <TouchableOpacity onPress={() => router.push('/help' as never)}
-        accessibilityRole="button" accessibilityLabel="Need Help"
+        accessibilityRole="button" accessibilityLabel="Need Help?"
         style={{ backgroundColor: '#EFE9FB', borderRadius: 28, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
         <Ionicons name="help-circle-outline" size={24} color={'#5B4BC4'} />
-        <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Need Help</Text>
+        <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Need Help?</Text>
       </TouchableOpacity>
 
 

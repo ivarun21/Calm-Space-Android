@@ -49,7 +49,7 @@ const HELPLINES: {
 export default function Emergency() {
   const router = useRouter();
   const { session } = useAuth();
-  const { data: profile, isLoading: profileLoading } = useProfile(session?.user?.id);
+  const { data: profile, isLoading: profileLoading, isError: profileError, refetch: refetchProfile } = useProfile(session?.user?.id);
   const { 
     isRationaleVisible, 
     setIsRationaleVisible, 
@@ -78,8 +78,22 @@ export default function Emergency() {
       Alert.alert('Account required', 'Please sign in again before sharing your location.');
       return false;
     }
-    if (profileLoading || !profile) {
-      Alert.alert('Please wait', 'Your profile is still loading. Please try again in a moment.');
+    if (profileLoading) {
+      Alert.alert('Please wait', 'Your account is still loading. Please try again in a moment.');
+      return false;
+    }
+    if (profileError || !profile) {
+      // Load fail hone ko "still loading" mat kaho: Retry ya
+      // dobara sign in ka rasta do. Helplines phir bhi chalti hain.
+      Alert.alert(
+        'Account could not be loaded',
+        'Your location cannot be shared until your account loads. You can retry, sign in again, or use the emergency helplines below.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Retry', onPress: () => { void refetchProfile(); } },
+          { text: 'Sign in again', onPress: () => router.replace('/' as never) },
+        ],
+      );
       return false;
     }
     if (profile.id !== session.user.id) {
@@ -182,7 +196,7 @@ export default function Emergency() {
           accessibilityLabel={isSharing ? 'Sharing your location' : 'Share my location'}
           accessibilityState={{ disabled: isSharing, busy: isSharing }}
         >
-          <Ionicons name="location-outline" size={20} color="#FFFFFF" />
+          <Ionicons name="location-outline" size={20} color="#5B4BC4" />
           <Text style={styles.shareLocationButtonText}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
           <Text style={styles.buttonDescription}>{isSharing ? 'Getting your location, please wait' : 'Send your location to the support team'}</Text>
         </TouchableOpacity>
@@ -191,8 +205,10 @@ export default function Emergency() {
         <TouchableOpacity
           onPress={() => void callHelpline('tel:102')}
           style={styles.hotlineButton}
+          accessibilityRole="button"
+          accessibilityLabel="Call ambulance on 102"
         >
-          <Ionicons name="call-outline" size={20} color="#FFFFFF" />
+          <Ionicons name="call-outline" size={20} color="#9D174D" />
           <Text style={styles.hotlineButtonText}>Ambulance: 102</Text>
           <Text style={styles.buttonDescription}>24/7 ambulance service</Text>
         </TouchableOpacity>

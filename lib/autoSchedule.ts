@@ -118,7 +118,10 @@ export async function ensureAutoSlots(profile: {
   registration_number?: string | number | null;
   type?: string | null;
 } | null | undefined): Promise<number> {
-  if (!profile?.id || !profile.registration_number) return 0;
+  // Registration number na ho to bhi sirf id se auto-slots bante
+  // hain: kuch profiles par number hota hi nahi, unke slots band
+  // nahi hone chahiye.
+  if (!profile?.id) return 0;
   const isExpert = profile.type === 'EXPERT';
   if (!isExpert && profile.type !== 'PEER') return 0;
   const guardKey = `${profile.type}:${profile.id}`;
@@ -133,14 +136,19 @@ export async function ensureAutoSlots(profile: {
     // Legacy rows may carry only the registration number; student
     // booking matches both, so auto-slots must see both or a default
     // would overlap a legacy slot the owner cannot even see.
-    const results = await Promise.all([
+    const queries = [
       supabase.from(table).select('id, date, start_time, end_time')
         .eq(ownerField, profile.id)
         .gte('date', localDateString(today)).lte('date', localDateString(end)),
-      supabase.from(table).select('id, date, start_time, end_time')
-        .eq(regField, profile.registration_number)
-        .gte('date', localDateString(today)).lte('date', localDateString(end)),
-    ]);
+    ];
+    if (profile.registration_number) {
+      queries.push(
+        supabase.from(table).select('id, date, start_time, end_time')
+          .eq(regField, profile.registration_number)
+          .gte('date', localDateString(today)).lte('date', localDateString(end)),
+      );
+    }
+    const results = await Promise.all(queries);
     const failed = results.find((r) => r.error);
     if (failed?.error && results.every((r) => r.error)) {
       logger.warn('Auto slots: could not read existing slots', failed.error.code ?? failed.error.message);
@@ -163,7 +171,7 @@ export async function ensureAutoSlots(profile: {
       ? {
           expert_id: profile.id,
           expert_name: profile.name,
-          expert_registration_number: profile.registration_number,
+          expert_registration_number: profile.registration_number ?? null,
           ...slot,
           is_available: true,
           is_booked: false,
@@ -171,7 +179,7 @@ export async function ensureAutoSlots(profile: {
       : {
           peer_id: profile.id,
           peer_name: profile.name,
-          peer_registration_number: profile.registration_number,
+          peer_registration_number: profile.registration_number ?? null,
           ...slot,
           is_available: true,
           is_booked: false,

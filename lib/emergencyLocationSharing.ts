@@ -132,6 +132,7 @@ async function shareEmergencyLocationOnce(
   if (!sessionUserId || !profile || profile.id !== sessionUserId) {
     return { success: false, reason: 'ACCOUNT_CHANGED' };
   }
+  const startedAt = Date.now();
 
   let coords: { latitude: number; longitude: number };
   try {
@@ -149,16 +150,24 @@ async function shareEmergencyLocationOnce(
       // Accuracy kamzor ho to ek aur GPS fix lekar behtar wala rakho.
       if (usablePosition(current) &&
           accuracyOf(current!) > EMERGENCY_EXACT_ACCURACY_METERS) {
-        try {
-          const second = await withEmergencyTimeout(
-            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }),
-            EMERGENCY_LOCATION_TIMEOUT_MS,
-          );
-          if (usablePosition(second) && accuracyOf(second) < accuracyOf(current!)) {
-            current = second;
+        // Doosra fix poore share budget ke andar hi: address + save
+        // ke liye waqt bacha kar cap karo, budget kam ho to skip.
+        // Usable pehla fix timeout se kabhi nahi marega.
+        const reserveMs = 4000;
+        const remainingMs = EMERGENCY_SHARE_TIMEOUT_MS - reserveMs -
+          (Date.now() - startedAt);
+        if (remainingMs >= 2000) {
+          try {
+            const second = await withEmergencyTimeout(
+              Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }),
+              Math.min(EMERGENCY_LOCATION_TIMEOUT_MS, remainingMs),
+            );
+            if (usablePosition(second) && accuracyOf(second) < accuracyOf(current!)) {
+              current = second;
+            }
+          } catch {
+            // Pehla fix hi chalega.
           }
-        } catch {
-          // Pehla fix hi chalega.
         }
       }
     } catch {
@@ -271,12 +280,12 @@ async function shareEmergencyLocationOnce(
 }
 
 /**
- * Share with a whole-flow timeout and one automatic retry. A hung
- * permission/GPS/network step must never leave the SOS spinner
- * running forever. The retry runs only after a completed failed
- * attempt (save/location failure), never while an attempt may still
- * be in flight after a timeout, so it cannot duplicate the share;
- * after a timeout the caller offers a manual retry.
+ * Share with a whole-flow timeout for the caller and one automatic
+ * retry. A hung permission/GPS/network step must never leave the SOS
+ * spinner running forever, but the timeout does not cancel the
+ * underlying share: it stays in shareInFlight until it truly ends,
+ * so a manual retry after a timeout waits for that same share
+ * instead of starting a duplicate.
  */
 const shareInFlight = new Map<string, Promise<EmergencyLocationShareResult>>();
 
@@ -284,32 +293,34 @@ export function shareEmergencyLocation(
   profile: Profile | null | undefined,
   sessionUserId: string | null | undefined,
 ): Promise<EmergencyLocationShareResult> {
-  // Timeout par underlying share chalta reh sakta hai aur baad me
-  // save ho sakta hai. Dobara tap usi promise ko wait karega, dusra
-  // share shuru nahi hoga, duplicate active row nahi banegi.
+  // shareInFlight mein underlying promise rehta hai, timeout wrapper
+  // nahi: caller ko TIMEOUT milne ke baad bhi asal share chalta reh
+  // sakta hai aur baad mein save ho sakta hai. Dobara tap usi
+  // underlying share ko wait karega — dusra share shuru nahi hoga,
+  // duplicate active row nahi banegi. Entry tabhi hategi jab asal
+  // share sach mein khatam ho.
   const key = sessionUserId ?? '';
-  const existing = shareInFlight.get(key);
-  if (existing) return existing;
-  const promise = shareEmergencyLocationWithRetry(profile, sessionUserId)
-    .finally(() => { shareInFlight.delete(key); });
-  shareInFlight.set(key, promise);
-  return promise;
+  let underlying = shareInFlight.get(key);
+  if (!underlying) {
+    underlying = shareEmergencyLocationWithRetry(profile, sessionUserId);
+    shareInFlight.set(key, underlying);
+    const clear = () => {
+      if (shareInFlight.get(key) === underlying) shareInFlight.delete(key);
+    };
+    underlying.then(clear, clear);
+  }
+  return withEmergencyTimeout(underlying, EMERGENCY_SHARE_TIMEOUT_MS)
+    .catch((): EmergencyLocationShareResult => ({ success: false, reason: 'TIMEOUT' }));
 }
 
 async function shareEmergencyLocationWithRetry(
   profile: Profile | null | undefined,
   sessionUserId: string | null | undefined,
 ): Promise<EmergencyLocationShareResult> {
+  // Retry sirf poori tarah khatam hue failed attempt ke baad: ek
+  // waqt par ek hi share chalta hai, isliye duplicate nahi banta.
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    let result: EmergencyLocationShareResult;
-    try {
-      result = await withEmergencyTimeout(
-        shareEmergencyLocationOnce(profile, sessionUserId),
-        EMERGENCY_SHARE_TIMEOUT_MS,
-      );
-    } catch {
-      return { success: false, reason: 'TIMEOUT' };
-    }
+    const result = await shareEmergencyLocationOnce(profile, sessionUserId);
     if (result.success ||
         (result.reason !== 'SAVE_FAILED' && result.reason !== 'LOCATION_UNAVAILABLE')) {
       return result;

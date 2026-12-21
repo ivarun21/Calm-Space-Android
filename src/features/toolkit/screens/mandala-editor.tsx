@@ -1,6 +1,6 @@
-import { memo, useCallback, useState, useRef } from "react";
+import { memo, useCallback, useEffect, useState, useRef } from "react";
 import { LinearGradient } from 'expo-linear-gradient';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions } from "react-native";
+import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions } from "react-native";
 import * as Sharing from "expo-sharing";
 import Svg, { Path } from "react-native-svg";
 import { mandalaTemplates } from "@/constants/data/mandala-data";
@@ -79,6 +79,18 @@ const SampleMandala = () => {
       { text: 'Discard', style: 'destructive', onPress: action },
     ]);
   };
+
+  // Hardware back asks before throwing the colouring away, same as
+  // the on-screen close button.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      confirmDiscard(() => router.back());
+      return true;
+    });
+    return () => subscription.remove();
+    // confirmDiscard reads the latest colouring via this dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasColouring, router]);
 
   // Stable tap handler (refs, not deps) so memoised paths do not
   // re-render when the selected colour/template changes either.
@@ -314,15 +326,16 @@ const SampleMandala = () => {
             <Text style={styles.saveButtonText} numberOfLines={1}>Share image</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.clearButton, !selectedTemplate && styles.buttonDisabled]}
+            style={[styles.clearButton, (!selectedTemplate || !hasColouring) && styles.buttonDisabled]}
             onPress={() => confirmDiscard(() => {
-              setSelectedTemplate(null);
+              // Clear removes only the colours; the chosen template
+              // stays so the user can colour it again right away.
               setPathColors({});
             })}
-            disabled={!selectedTemplate}
+            disabled={!selectedTemplate || !hasColouring}
             accessibilityRole="button"
-            accessibilityLabel="Clear template"
-            accessibilityState={{ disabled: !selectedTemplate }}
+            accessibilityLabel="Clear colours"
+            accessibilityState={{ disabled: !selectedTemplate || !hasColouring }}
           >
             <Ionicons name="refresh-outline" size={18} color={'#5B4BC4'} />
             <Text style={styles.clearButtonText} numberOfLines={1}>Clear</Text>

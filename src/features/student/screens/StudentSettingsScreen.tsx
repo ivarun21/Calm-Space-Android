@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Animated, BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -54,18 +54,29 @@ export default function StudentSetting() {
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
   const [view, setView] = useState<'settings' | 'profile' | 'edit' | 'prefs'>('settings');
 
+  // Android back from a sub-view returns to Settings instead of
+  // leaving the screen altogether.
+  useEffect(() => {
+    if (view === 'settings') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setView('settings');
+      return true;
+    });
+    return () => sub.remove();
+  }, [view]);
+
   // Prefer the server photo; use only this authenticated user's local key.
   useEffect(() => {
     let active = true;
     setSelectedProfilePic(0);
     setPhotoOwnerId(null);
     setChoosePicModal(false);
-    if (!currentUserId || profile?.id !== currentUserId) {
+    if (!currentUserId || !safeProfile) {
       return () => { active = false; };
     }
 
     const loadProfilePic = async () => {
-      const remoteIndex = profile.profile_picture_index;
+      const remoteIndex = safeProfile.profile_picture_index;
       if (isValidProfilePhotoIndex(remoteIndex, profilePics.length)) {
         if (active && currentUserRef.current === currentUserId) {
           setSelectedProfilePic(remoteIndex);
@@ -91,7 +102,7 @@ export default function StudentSetting() {
     };
     void loadProfilePic();
     return () => { active = false; };
-  }, [currentUserId, profile?.id, profile?.profile_picture_index]);
+  }, [currentUserId, safeProfile?.id, safeProfile?.profile_picture_index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectProfilePic = async (index: number) => {
     const owner = currentUserId;
@@ -128,8 +139,8 @@ export default function StudentSetting() {
             if (deletionInFlight.current || !session?.user.id) return;
             deletionInFlight.current = true;
             const deletedUserId = session.user.id;
-            const legacyReg = profile?.id === deletedUserId && profile.registration_number != null
-              ? String(profile.registration_number) : null;
+            const legacyReg = safeProfile?.id === deletedUserId && safeProfile.registration_number != null
+              ? String(safeProfile.registration_number) : null;
 
             let signOutFailed = false;
             try {
@@ -179,7 +190,7 @@ export default function StudentSetting() {
     }).start();
   }, [fadeAnim]);
 
-  if (profileError && !profile) {
+  if (profileError && !safeProfile) {
     return (
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
         <View style={styles.loadingContainer}>
@@ -203,6 +214,7 @@ export default function StudentSetting() {
         <View style={styles.loadingContainer}>
           <Text style={styles.loadingText}>Loading your data...</Text>
         </View>
+        <PanelTabBar panel="student" active="settings" />
       </LinearGradient>
     );
   }
@@ -279,7 +291,7 @@ export default function StudentSetting() {
           <Text style={[styles.groupLab, { color: '#9D174D' }]}><Ionicons name="warning-outline" size={14} color="#9D174D" /> CRISIS SUPPORT</Text>
           <View style={styles.groupCard}>
             {row('call-outline', 'Helplines', () => router.push('/student/emergency' as never), undefined, '24/7 Professional Support')}
-            {row('help-circle-outline', 'Need Help', () => router.push('/help' as never), undefined, 'Message our support team')}
+            {row('help-circle-outline', 'Need Help?', () => router.push('/help' as never), undefined, 'Message our support team')}
           </View>
 
           <View style={{ width: '100%' }}>
@@ -320,16 +332,16 @@ export default function StudentSetting() {
             accessibilityRole="button" accessibilityLabel="Edit your profile photo">
             <Text style={styles.editPhotoText}>Edit your profile photo</Text>
           </TouchableOpacity>
-          <Text style={styles.profileName}>{profile?.name?.trim() || 'Your Profile'}</Text>
-          <Text style={styles.profileSub}>{profile?.bio?.trim() || (profile?.username ? `@${profile.username}` : 'Finding my peace')}</Text>
+          <Text style={styles.profileName}>{safeProfile?.name?.trim() || 'Your Profile'}</Text>
+          <Text style={styles.profileSub}>{safeProfile?.bio?.trim() || (safeProfile?.username ? `@${safeProfile.username}` : 'Finding my peace')}</Text>
 
           <View style={styles.statRow}>
             <View style={styles.statCard}>
-              <Text style={[styles.statVal, styles.statValReg]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{profile?.registration_number ?? '—'}</Text>
+              <Text style={[styles.statVal, styles.statValReg]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{safeProfile?.registration_number ?? '—'}</Text>
               <Text style={styles.statLab}><Ionicons name="id-card-outline" size={14} color="#4B4560" /> Registration No.</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#FBDCE6' }]}>
-              <Text style={[styles.statVal, { color: '#171233' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{roleLabel(profile?.type) || '—'}</Text>
+              <Text style={[styles.statVal, { color: '#171233' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{roleLabel(safeProfile?.type) || '—'}</Text>
               <Text style={styles.statLab}><Ionicons name="flag-outline" size={14} color="#4B4560" /> Account Type</Text>
             </View>
           </View>
@@ -344,13 +356,13 @@ export default function StudentSetting() {
               <Ionicons name="person-circle" size={24} color={'#5B4BC4'} />
               <Text style={styles.sectionTitle}>Profile Information</Text>
             </View>
-            {infoRow('person-outline', 'Full Name', profile?.name)}
-            {!!profile?.username && infoRow('at-outline', 'Username', `@${profile.username}`)}
-            {infoRow('id-card-outline', 'Registration Number', profile?.registration_number)}
-            {infoRow('mail-outline', 'Email', profile?.email)}
-            {infoRow('call-outline', 'Phone', profile?.phone_number)}
-            {!!facultyLabel(profile?.course) && infoRow('school-outline', 'Faculty', facultyLabel(profile?.course))}
-            {infoRow('chatbubble-ellipses-outline', 'Bio', profile?.bio?.trim() || 'No bio yet')}
+            {infoRow('person-outline', 'Full Name', safeProfile?.name)}
+            {!!safeProfile?.username && infoRow('at-outline', 'Username', `@${safeProfile.username}`)}
+            {infoRow('id-card-outline', 'Registration Number', safeProfile?.registration_number)}
+            {infoRow('mail-outline', 'Email', safeProfile?.email)}
+            {infoRow('call-outline', 'Phone', safeProfile?.phone_number)}
+            {!!facultyLabel(safeProfile?.course) && infoRow('school-outline', 'Faculty', facultyLabel(safeProfile?.course))}
+            {infoRow('chatbubble-ellipses-outline', 'Bio', safeProfile?.bio?.trim() || 'No bio yet')}
           </View>
         </>)}
 
@@ -362,10 +374,10 @@ export default function StudentSetting() {
           </TouchableOpacity>
           <View style={{ width: '100%', marginTop: 18 }}>
             <Text style={styles.editLab}>Full Name</Text>
-            <View style={styles.darkPill}><Text style={styles.darkPillText} numberOfLines={1}>{profile?.name ?? '—'}</Text></View>
+            <View style={styles.darkPill}><Text style={styles.darkPillText} numberOfLines={1}>{safeProfile?.name ?? '—'}</Text></View>
             <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="edit" />
             <Text style={styles.editLab}>Email</Text>
-            <View style={styles.darkPill}><Text style={styles.darkPillText} numberOfLines={1}>{profile?.email ?? '—'}</Text></View>
+            <View style={styles.darkPill}><Text style={styles.darkPillText} numberOfLines={1}>{safeProfile?.email ?? '—'}</Text></View>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setView('profile')}
               accessibilityRole="button" accessibilityLabel="Cancel">
               <Text style={styles.cancelText}>Cancel</Text>
@@ -389,7 +401,7 @@ export default function StudentSetting() {
         onSelect={(index) => { void handleSelectProfilePic(index); }}
         onClose={() => setChoosePicModal(false)}
       />
-      <PanelTabBar panel="student" active="settings" isPeer={profile?.type === 'PEER'} />
+      <PanelTabBar panel="student" active="settings" isPeer={safeProfile?.type === 'PEER'} />
     </LinearGradient>
   );
 }

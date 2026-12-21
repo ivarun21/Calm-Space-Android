@@ -2,12 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
-import Toast from 'react-native-toast-message';
 import { handleLogout } from '@/api/OtherMethods';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
@@ -36,6 +35,15 @@ export default function ChangePasswordScreen() {
   const submitInFlight = useRef(false);
 
   const email = session?.user?.email;
+  const displayName = profile?.id === session?.user.id ? profile?.name?.trim() : '';
+
+  // While the change is in flight, Android back must not leave the
+  // screen halfway through.
+  useEffect(() => {
+    if (!isSubmitting) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [isSubmitting]);
 
   async function signInWithEmail() {
     if (submitInFlight.current) return;
@@ -99,13 +107,11 @@ export default function ChangePasswordScreen() {
           { text: 'OK', onPress: () => { void handleLogout(); } },
         ]);
       } else {
-        Toast.show({
-          type: 'success',
-          text1: 'Password updated successfully!',
-          position: 'bottom',
-          visibilityTime: 2000,
-        });
-        handleLogout();
+        // Alert, not a toast: logging out right away buried the toast
+        // before it could be read. Log out only after OK.
+        Alert.alert('Password updated', 'Your password has been changed. You will now be logged out. Please log in again with your new password.', [
+          { text: 'OK', onPress: () => { void handleLogout(); } },
+        ]);
       }
     } catch {
       Alert.alert("Error", "Your password could not be updated. Please check your connection and try again.");
@@ -129,7 +135,7 @@ export default function ChangePasswordScreen() {
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={isSubmitting} />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
         <View style={styles.headerSpacer} />
       </View>
@@ -137,7 +143,8 @@ export default function ChangePasswordScreen() {
       {/* Main Content */}
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.welcomeText}>Hello, {profile?.name}!</Text>
+        <Text style={styles.welcomeText}>{displayName ? `Hello, ${displayName}!` : 'Hello!'}</Text>
+        <Text style={styles.warningText}>Please note: as soon as your password is changed, you will be logged out. You will need to log in again with your new password.</Text>
 
         {/* Current Password */}
         <View style={styles.inputContainer}>
@@ -276,7 +283,8 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' },
   headerSpacer: { width: 80 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 40, paddingBottom: 24, alignItems: 'center' },
-  welcomeText: { color: '#171233', fontSize: 22, fontWeight: 'bold', marginBottom: 40, textAlign: 'center' },
+  welcomeText: { color: '#171233', fontSize: 22, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
+  warningText: { color: '#4B4560', fontSize: 15, lineHeight: 21, marginBottom: 32, textAlign: 'center' },
 
   inputContainer: { width: '100%', marginBottom: 24 },
   inputLabel: { color: '#171233', fontSize: 16, fontWeight: '600', marginBottom: 8 },

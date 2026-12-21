@@ -22,9 +22,12 @@ export function BackButton({ onPress, style, disabled, accessibilityLabel = 'Go 
   // router.back() would do nothing and trap the user. Fall back to
   // the home screen of the area this route belongs to.
   const handlePress = () => {
+    // A custom onPress always wins, even on a deep link with no
+    // history: screens use it for discard confirms / flush-then-leave,
+    // and skipping it silently dropped that work.
+    if (onPress) { onPress(); return; }
     if (router.canGoBack()) {
-      if (onPress) onPress();
-      else router.back();
+      router.back();
       return;
     }
     const home = segments.includes('admin')

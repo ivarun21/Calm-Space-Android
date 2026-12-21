@@ -272,9 +272,28 @@ export async function getOwnKeyPair(userId: string): Promise<KeyPair | null> {
   return null;
 }
 
-export async function fetchPublicKey(userId: string): Promise<string | null> {
+// In-flight dedupe: parallel callers for the same user (a screen
+// decrypting many rows at once) share one query instead of each
+// firing their own.
+const publicKeyInFlight = new Map<string, Promise<string | null>>();
+
+export function fetchPublicKey(userId: string): Promise<string | null> {
   const cached = publicKeyCache.get(userId);
-  if (cached && Date.now() - cached.at < PUBLIC_KEY_CACHE_TTL_MS) return cached.key;
+  if (cached && Date.now() - cached.at < PUBLIC_KEY_CACHE_TTL_MS) {
+    return Promise.resolve(cached.key);
+  }
+  const inFlight = publicKeyInFlight.get(userId);
+  if (inFlight) return inFlight;
+  const request = fetchPublicKeyUncached(userId).finally(() => {
+    if (publicKeyInFlight.get(userId) === request) {
+      publicKeyInFlight.delete(userId);
+    }
+  });
+  publicKeyInFlight.set(userId, request);
+  return request;
+}
+
+async function fetchPublicKeyUncached(userId: string): Promise<string | null> {
   try {
     // public_profiles view first: profiles SELECT is own-or-admin
     // only (20 Dec 2026), the view carries public_key for everyone.
@@ -489,7 +508,9 @@ export async function reencryptPrivateDataForNewPassword(
   oldPassword: string,
   newPassword: string,
 ): Promise<void> {
-  const oldPair = deriveKeyPair(email, oldPassword);
+  // Async derivation: the sync version froze the UI for seconds on
+  // old phones while the password change looked stuck.
+  const oldPair = await deriveKeyPairAsync(email, oldPassword);
   await storeKeyPair(userId, oldPair);
   cachePublicKey(userId, bytesToBase64(oldPair.publicKey));
 

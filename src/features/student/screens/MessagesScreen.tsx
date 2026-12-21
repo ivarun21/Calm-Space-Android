@@ -40,11 +40,14 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function MessagesPage({ chatPathname = '/student/chat' }: { chatPathname?: string } = {}) {
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const signedInUserId = session?.user.id ?? null;
   const activeAccountRef = useRef(signedInUserId);
   activeAccountRef.current = signedInUserId;
-  const { data: profile, isError: profileError } = useProfile(signedInUserId);
+  const { data: profile, isError: profileError, isSuccess: profileFetched, refetch: refetchProfile } = useProfile(signedInUserId);
+  // Sequence guard: only the newest inbox load may write state, so a
+  // slow older snapshot cannot overwrite a fresher one.
+  const loadSequenceRef = useRef(0);
 
   const [searchText, setSearchText] = useState('');
   const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
@@ -76,6 +79,16 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       setSettledAccountId(signedInUserId);
     }
   }, [profileError, signedInUserId]);
+
+  // Profile row missing (fetch succeeded, no row): the inbox can never
+  // load, so settle into the retry state instead of skeleton forever.
+  const profileRowMissing = Boolean(signedInUserId && profileFetched && !profile);
+  useEffect(() => {
+    if (profileRowMissing && signedInUserId) {
+      setLoadError(true);
+      setSettledAccountId(signedInUserId);
+    }
+  }, [profileRowMissing, signedInUserId]);
 
   // Load once on focus, then poll only while the message inbox is visible.
   // Avoid three simultaneous initial fetches on a fresh inbox mount.
@@ -188,6 +201,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   };
 
   const loadSentMessages = async () => {
+    const sequence = ++loadSequenceRef.current;
+    const isLatest = () => sequence === loadSequenceRef.current;
     try {
       if (!profile || profile.id !== activeAccountRef.current) return;
 
@@ -198,6 +213,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
         .order('created_at', { ascending: false }).limit(1000);
 
+      if (!isLatest()) return;
       if (error) {
         logger.error('Error fetching messages:', error);
         if (profile.id === activeAccountRef.current) {
@@ -209,9 +225,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
       if (messages) {
         const cutoffs = await loadClearCutoffs(profile.id);
-        if (profile.id !== activeAccountRef.current) return;
+        if (!isLatest() || profile.id !== activeAccountRef.current) return;
         // Locally hidden conversations stay hidden until a newer message.
         const decryptedMessages = await decryptMessageRows(messages, profile.id);
+        if (!isLatest()) return;
         const visibleMessages = decryptedMessages.filter(msg => {
           const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
           return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
@@ -276,7 +293,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           }
         });
 
-        if (profile.id !== activeAccountRef.current) return;
+        if (!isLatest() || profile.id !== activeAccountRef.current) return;
         // Inbox ke messages se har chat ka cache bhar do: chat khulte
         // hi turant dikhega, server copy peeche se mil jaayegi.
         seedChatCacheFromInbox(profile.id, visibleMessages);
@@ -285,9 +302,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         const transformedMessages = Array.from(conversationMap.values())
           .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
         setSentMessages(transformedMessages);
-        void loadAliases(Array.from(participantIds));
+        void loadAliases(Array.from(participantIds), sequence);
       }
     } catch (error) {
+      if (!isLatest()) return;
       logger.error('Error loading messages:', error);
       if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
         logger.debug('Network error while loading messages');
@@ -416,7 +434,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   };
 
   // Load aliases for all participants
-  const loadAliases = async (participantIds: string[]) => {
+  const loadAliases = async (participantIds: string[], sequence?: number) => {
     const owner = profile?.id;
     if (!owner || owner !== activeAccountRef.current) return;
     try {
@@ -424,6 +442,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       const keys = participantIds.map(contact => chatAliasStorageKey(owner, contact));
       const entries = await AsyncStorage.multiGet(keys);
       if (owner !== activeAccountRef.current) return;
+      if (sequence !== undefined && sequence !== loadSequenceRef.current) return;
       entries.forEach((entry, index) => {
         if (entry[1]) aliasMap[participantIds[index]] = entry[1];
       });
@@ -507,6 +526,22 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const onRefresh = async () => {
     setRefreshing(true);
     try {
+      // No profile row yet: retrying messages alone can never succeed,
+      // so refetch the profile first.
+      if (!profile && signedInUserId) {
+        const result = await refetchProfile();
+        if (!result.data) {
+          setLoadError(true);
+          setSettledAccountId(signedInUserId);
+          return;
+        }
+        // Profile is back; this closure still holds the old null, so
+        // clear the error and let the focus effect load the inbox
+        // when the new profile renders.
+        setLoadError(false);
+        setSettledAccountId(null);
+        return;
+      }
       await loadSentMessages();
     } catch (error) {
       logger.error('Error refreshing messages:', error);
@@ -574,7 +609,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
             <Text style={styles.senderTypeLabel}>
               {isChatDeleteMode
-                ? 'Tap to delete all messages with this contact'
+                ? 'Tap to hide this conversation on this device'
                 : normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
                   normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
                   normalizeSenderType(item.sender_type) === 'admin' ? 'Support Team' : 'Contact'}
@@ -654,7 +689,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           style={[styles.chatDeleteButton, isChatDeleteMode && styles.chatDeleteButtonActive]}
         >
           <Text style={[styles.chatDeleteButtonText, isChatDeleteMode && styles.chatDeleteButtonTextActive]}>
-            {isChatDeleteMode ? 'Cancel' : 'Delete Chats'}
+            {isChatDeleteMode ? 'Cancel' : 'Hide Chats'}
           </Text>
         </TouchableOpacity>
 
@@ -675,7 +710,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                 style={styles.deleteButton}
               >
                 <Text style={styles.deleteButtonText}>
-                  Delete ({selectedMessages.length})
+                  Hide ({selectedMessages.length})
                 </Text>
               </TouchableOpacity>
             )}
@@ -688,27 +723,37 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         {isChatDeleteMode && filteredMessages.length > 0 && (
           <View style={[styles.footer, { backgroundColor: '#FDEBD7' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
-              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Tap on any message to delete all conversations with that contact
+              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Tap on any conversation to hide it on this device
             </Text>
           </View>
         )}
 
         {/* My Messages View */}
         {(isChatDeleteMode ? getUniqueContacts(filteredMessages) : filteredMessages).length === 0 ? (
-          resolveChatBodyState({
+          (authLoading || Boolean(signedInUserId)) && resolveChatBodyState({
             messageCount: 0,
-            initialLoadDone: settledAccountId === signedInUserId,
+            initialLoadDone: settledAccountId !== null && settledAccountId === signedInUserId,
             loadFailed: loadError,
           }) === 'skeleton' && searchText.length === 0 ? (
             <ChatLoadingSkeleton variant="inbox" />
           ) : (
             <View style={styles.emptyContainer}>
-              {loadError && searchText.length === 0 ? (
+              {!authLoading && !signedInUserId ? (
+                <>
+                  <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
+                  <Text style={styles.emptyTitle}>Not Logged In</Text>
+                  <Text style={styles.emptyText}>
+                    You are not logged in. Please log in again to see your conversations.
+                  </Text>
+                </>
+              ) : loadError && searchText.length === 0 ? (
                 <>
                   <Ionicons name="wifi-outline" size={44} color="#8B7AC8" />
                   <Text style={styles.emptyTitle}>Could Not Load Conversations</Text>
                   <Text style={styles.emptyText}>
-                    Check your connection and try again.
+                    {profileRowMissing
+                      ? 'Your profile could not be found yet. Please try again in a moment.'
+                      : 'Check your connection and try again.'}
                   </Text>
                   <TouchableOpacity
                     style={styles.chatButton}

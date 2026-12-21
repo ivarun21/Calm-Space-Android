@@ -545,14 +545,21 @@ export default function ToolkitBreathing() {
             <TouchableOpacity
               onPress={() => { if (isRunning) setIsRunning(false); else if (activeExercise) setIsRunning(true); else startExercise('box'); }}
               style={styles.controlBtn}
-              accessibilityRole="button" accessibilityLabel={isRunning ? 'Pause exercise' : 'Start or resume exercise'}>
-              <Ionicons name={isRunning ? 'pause-outline' : 'play-outline'} size={28} color="#171233" />
+              accessibilityRole="button" accessibilityLabel={isRunning ? 'Pause exercise' : activeExercise ? 'Restart exercise from the beginning' : 'Start exercise'}>
+              {/* Paused play does not resume mid-phase: the phase
+                  restarts from Inhale, so it is labelled Restart. */}
+              <Ionicons name={isRunning ? 'pause-outline' : activeExercise ? 'refresh-outline' : 'play-outline'} size={28} color="#171233" />
             </TouchableOpacity>
             <TouchableOpacity onPress={stopExercise} disabled={!activeExercise} style={styles.controlBtn}
               accessibilityRole="button" accessibilityLabel="Stop exercise" accessibilityState={{ disabled: !activeExercise }}>
               <Ionicons name="stop-outline" size={24} color="#171233" />
             </TouchableOpacity>
           </View>
+          {!!activeExercise && !isRunning && (
+            <Text style={{ color: '#4B4560', fontSize: 13, fontWeight: '600', marginTop: 8, textAlign: 'center' }}>
+              Paused — Restart begins again from Inhale.
+            </Text>
+          )}
         </View>
 
         <Text style={styles.description}>

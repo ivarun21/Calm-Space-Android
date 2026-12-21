@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -61,6 +62,8 @@ export default function ThreeMinuteGratitude() {
   const [gratitudeEntries, setGratitudeEntries] = useState<GratitudeEntry[]>([]);
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [visibleHistoryCount, setVisibleHistoryCount] = useState(30);
+  const gratitudeEntriesRef = useRef<GratitudeEntry[]>([]);
   const saveInFlight = useRef(false);
   // True when the server copy could not be fetched: saving then
   // could overwrite an unseen server entry, so re-check first.
@@ -133,23 +136,30 @@ export default function ThreeMinuteGratitude() {
         const localEntries = mergeGratitudeEntries(
           parseGratitudeEntries(unifiedRaw), parseGratitudeEntries(toolkitRaw),
         );
-        // The server copy must join before any save, or a save here
-        // would overwrite a newer entry from another device unseen.
+        // Local copy shows first; the server copy joins after. Until
+        // it lands, remoteUnknown stays true so a save re-checks the
+        // server first and cannot overwrite a newer entry unseen.
+        remoteUnknownRef.current = true;
+        gratitudeEntriesRef.current = localEntries;
+        setGratitudeEntries(localEntries);
+        prefillTodaysEntry(localEntries);
+        setLoadedUserId(userId);
         let entries = localEntries;
         try {
-          const remote = await fetchRemoteJournal(userId);
+          const remote = await withNetworkTimeout(fetchRemoteJournal(userId), 10_000, 'Loading gratitude');
           if (!mounted || activeUserRef.current !== userId) return;
-          entries = mergeGratitudeEntries(localEntries, remote.gratitude);
+          entries = mergeGratitudeEntries(gratitudeEntriesRef.current, remote.gratitude);
           remoteUnknownRef.current = false;
         } catch {
           if (!mounted || activeUserRef.current !== userId) return;
+          entries = gratitudeEntriesRef.current;
           remoteUnknownRef.current = true;
         }
         await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(entries));
         await AsyncStorage.removeItem(toolkitGratitudeKey(userId));
+        gratitudeEntriesRef.current = entries;
         setGratitudeEntries(entries);
         prefillTodaysEntry(entries);
-        setLoadedUserId(userId);
       } catch {
         if (mounted && activeUserRef.current === userId) {
           setLoadedUserId(null);
@@ -206,6 +216,7 @@ export default function ThreeMinuteGratitude() {
                   // Only delete legacy copy after successful scoped write.
                   await AsyncStorage.removeItem(legacyKey);
                   if (mounted && activeUserRef.current === userId) {
+                    gratitudeEntriesRef.current = validated;
                     setGratitudeEntries(validated);
                     prefillTodaysEntry(validated);
                   }
@@ -253,14 +264,20 @@ export default function ThreeMinuteGratitude() {
       if (!check.ok) { Alert.alert('Unable to save', check.error); return; }
     }
 
+    // Busy from the very start: the server re-check below can take
+    // seconds, and the button must show it (and block double taps).
+    saveInFlight.current = true;
+    setIsSaving(true);
+    try {
     // If the server copy was never fetched, check it now; saving
     // blind could overwrite a newer entry from another device.
     let baseEntries = gratitudeEntries;
     if (remoteUnknownRef.current) {
       try {
-        const remote = await fetchRemoteJournal(userId);
+        const remote = await withNetworkTimeout(fetchRemoteJournal(userId), 10_000, 'Checking saved entries');
         if (activeUserRef.current !== userId) return;
         baseEntries = mergeGratitudeEntries(gratitudeEntries, remote.gratitude);
+        gratitudeEntriesRef.current = baseEntries;
         setGratitudeEntries(baseEntries);
         remoteUnknownRef.current = false;
       } catch {
@@ -291,10 +308,16 @@ export default function ThreeMinuteGratitude() {
       return;
     }
     await writeGratitudeEntry(today, baseEntries);
+    } finally {
+      saveInFlight.current = false;
+      setIsSaving(false);
+    }
   };
 
   const writeGratitudeEntry = async (today: string, baseEntries: GratitudeEntry[] = gratitudeEntries) => {
-    if (saveInFlight.current || gratitudeSaved) return;
+    // saveInFlight is already set by saveGratitudeEntry (busy from
+    // the start); the Replace path sets it here instead.
+    if (gratitudeSaved) return;
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
     if (!gratitudeInputs.some(item => item.trim())) return; // blank save never wipes today's entry
     saveInFlight.current = true;
@@ -317,6 +340,7 @@ export default function ThreeMinuteGratitude() {
       await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));
       await syncGratitudeDay(userId, newEntry);
       if (activeUserRef.current !== userId) return;
+      gratitudeEntriesRef.current = updated;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);
       setIsTimerRunning(false);
@@ -359,7 +383,7 @@ export default function ThreeMinuteGratitude() {
           accessibilityLabel="Retry loading gratitude entries"
           style={{ backgroundColor: '#E7E4FB', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
         >
-          <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
+          <Text style={{ color: '#5B4BC4', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
         </TouchableOpacity>
       </View>
     );
@@ -412,6 +436,12 @@ export default function ThreeMinuteGratitude() {
                   const newInputs = [...gratitudeInputs];
                   newInputs[index] = stripControlChars(text);
                   setGratitudeInputs(newInputs);
+                  // Editing after a save cancels the auto-back: the
+                  // user is clearly not done yet.
+                  if (navigationTimeoutRef.current) {
+                    clearTimeout(navigationTimeoutRef.current);
+                    navigationTimeoutRef.current = null;
+                  }
                   // Save ke baad edit kare to Save phir chal sake,
                   // warna button hamesha band rehta tha.
                   if (gratitudeSaved) setGratitudeSaved(false);
@@ -435,7 +465,7 @@ export default function ThreeMinuteGratitude() {
             accessibilityState={{ disabled: !canSave, busy: isSaving }}
           >
             <Text style={[styles.saveButtonText, !canSave && styles.disabledButtonText]}>
-              <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color="#FFFFFF" /> {gratitudeSaved ? 'Saved!' : isSaving ? 'Saving...' : 'Save Entry'}
+              <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color={canSave ? '#FFFFFF' : '#171233'} /> {gratitudeSaved ? 'Saved!' : isSaving ? 'Saving...' : 'Save Entry'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -444,7 +474,7 @@ export default function ThreeMinuteGratitude() {
         {gratitudeEntries.length > 0 && (
           <View style={styles.historyCard}>
             <Text style={styles.historyTitle}><Ionicons name="book-outline" size={18} color="#171233" /> Your Gratitude Journey</Text>
-            {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry, index) => (
+            {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, visibleHistoryCount).map((entry, index) => (
               <View key={entry.id} style={styles.historyEntry}>
                 <Text style={styles.historyDate}>
                   {(() => {
@@ -462,6 +492,16 @@ export default function ThreeMinuteGratitude() {
                 ))}
               </View>
             ))}
+            {gratitudeEntries.length > visibleHistoryCount && (
+              <TouchableOpacity
+                onPress={() => setVisibleHistoryCount((count) => count + 30)}
+                style={{ minHeight: 48, borderRadius: 24, backgroundColor: '#E7E4FB', alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel="Load more gratitude entries"
+              >
+                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 15 }}>Load more</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 

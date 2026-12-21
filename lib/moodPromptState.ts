@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '@/lib/supabase';
 import { getLocalDateKey, MOOD_TIME_SLOTS } from '@/lib/moodSafety';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
 
 // A mood slot is asked exactly once. Saving, skipping or deleting the
 // entry all mark the slot handled, and that mark must survive logout,
@@ -86,11 +87,15 @@ export async function fetchServerMoodMarkers(
   entryDate: string,
 ): Promise<Set<string>> {
   try {
-    const { data, error } = await supabase
-      .from('mood_prompt_state')
-      .select('schedule_key')
-      .eq('user_id', userId)
-      .eq('entry_date', entryDate);
+    const { data, error } = await withNetworkTimeout(
+      supabase
+        .from('mood_prompt_state')
+        .select('schedule_key')
+        .eq('user_id', userId)
+        .eq('entry_date', entryDate),
+      8_000,
+      'Mood prompt check',
+    );
     if (error || !data) return new Set();
     return new Set(
       data
@@ -131,15 +136,19 @@ export async function recordMoodSlotHandled(
   if (!userId || !VALID_KEYS.has(scheduleKey)) return;
   await writeLocalMoodMarker(userId, entryDate, scheduleKey);
   try {
-    await supabase.from('mood_prompt_state').upsert(
-      {
-        user_id: userId,
-        entry_date: entryDate,
-        schedule_key: scheduleKey,
-        status,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id,entry_date,schedule_key' },
+    await withNetworkTimeout(
+      supabase.from('mood_prompt_state').upsert(
+        {
+          user_id: userId,
+          entry_date: entryDate,
+          schedule_key: scheduleKey,
+          status,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,entry_date,schedule_key' },
+      ),
+      8_000,
+      'Mood prompt save',
     );
   } catch {
     // Table not live yet — device mark above already applied.

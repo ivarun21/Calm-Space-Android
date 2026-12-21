@@ -89,6 +89,10 @@ export default function BuddyConnect() {
   const [selectedPostForComments, setSelectedPostForComments] = useState<CommunityPost | null>(null);
   const [comments, setComments] = useState<PostComment[]>([]);
   const [newComment, setNewComment] = useState('');
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsLoadError, setCommentsLoadError] = useState(false);
+  const [isCommenting, setIsCommenting] = useState(false);
+  const deletingComments = useRef(new Set<string>());
 
   const { blockedIds, block } = useBlockedUsers(viewerId);
   const { data: postPages, isLoading: loadingPosts, isError: postsError, refetch: refetchPosts, fetchNextPage, hasNextPage } = useInfiniteQuery({
@@ -144,6 +148,8 @@ export default function BuddyConnect() {
     setCommentsOwnerId(null);
     setSelectedPostForComments(null);
     setComments([]);
+    setCommentsLoading(false);
+    setCommentsLoadError(false);
     setNewComment('');
     setPostText('');
     setSelectedMedia(null);
@@ -305,6 +311,8 @@ export default function BuddyConnect() {
     const request = ++commentsRequest.current;
     setComments([]);
     if (!owner || selectedPostRef.current !== postId) return;
+    setCommentsLoading(true);
+    setCommentsLoadError(false);
     try {
       if (!await verifiedViewer(owner)) return;
       // Latest 200 comments only, reversed back to oldest-first: a
@@ -342,8 +350,11 @@ export default function BuddyConnect() {
       setComments(next);
     } catch {
       if (accountRef.current === owner && commentsRequest.current === request) {
+        setCommentsLoadError(true);
         Alert.alert('Comments unavailable', 'Please try again.');
       }
+    } finally {
+      if (commentsRequest.current === request) setCommentsLoading(false);
     }
   };
 
@@ -362,6 +373,7 @@ export default function BuddyConnect() {
       return;
     }
     commentingLock.current = true;
+    setIsCommenting(true);
     try {
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
       const { data, error } = await supabase.from('post_comment').insert([{
@@ -373,15 +385,47 @@ export default function BuddyConnect() {
       }
       if (accountRef.current !== owner || selectedPostRef.current !== postId) return;
       setNewComment(current => current === draft ? '' : current);
+      // No feed invalidation: no comment count is shown on the feed,
+      // so refetching every post after a comment only churned the list.
       void fetchComments(postId);
-      void queryClient.invalidateQueries({ queryKey: ['community_posts', owner] });
     } catch {
       if (accountRef.current === owner) {
         Alert.alert('Comment not confirmed', 'Your draft is still available. Please try again.');
       }
     } finally {
       commentingLock.current = false;
+      setIsCommenting(false);
     }
+  };
+
+  const deleteComment = (comment: PostComment) => {
+    const owner = viewerId;
+    if (!owner || comment.author_id !== owner) return;
+    Alert.alert('Delete Comment', 'Are you sure you want to delete your comment?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        if (deletingComments.current.has(comment.id)) return;
+        deletingComments.current.add(comment.id);
+        try {
+          if (!await verifiedViewer(owner)) throw new Error('Account changed');
+          const { data, error } = await supabase.from('post_comment')
+            .delete().eq('id', comment.id).eq('profile_id', owner)
+            .select('id').maybeSingle();
+          if (error || data?.id !== comment.id) {
+            throw new Error('Delete not confirmed');
+          }
+          if (accountRef.current === owner) {
+            setComments(current => current.filter(c => c.id !== comment.id));
+          }
+        } catch {
+          if (accountRef.current === owner) {
+            Alert.alert('Delete failed', 'Could not confirm that the comment was deleted. Please try again.');
+          }
+        } finally {
+          deletingComments.current.delete(comment.id);
+        }
+      }},
+    ]);
   };
 
   const deletePost = async (post: CommunityPost) => {
@@ -442,6 +486,8 @@ export default function BuddyConnect() {
     selectedPostRef.current = post.id;
     commentsRequest.current++;
     setComments([]);
+    setCommentsLoading(true);
+    setCommentsLoadError(false);
     setNewComment('');
     setSelectedPostForComments(post);
     setCommentsModalVisible(true);
@@ -455,6 +501,8 @@ export default function BuddyConnect() {
     setCommentsModalVisible(false);
     setSelectedPostForComments(null);
     setComments([]);
+    setCommentsLoading(false);
+    setCommentsLoadError(false);
     setNewComment('');
   };
 
@@ -531,6 +579,29 @@ export default function BuddyConnect() {
         maxToRenderPerBatch={8}
         windowSize={7}
         removeClippedSubviews
+        ListHeaderComponent={
+          // Cached posts stay visible on a refresh error; a small
+          // banner says they may be out of date instead of hiding it.
+          postsError && visiblePosts.length > 0 ? (
+            <View style={{
+              flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+              backgroundColor: '#FDEBD7', borderRadius: 16,
+              marginHorizontal: 10, marginTop: 10, paddingHorizontal: 14, paddingVertical: 8,
+            }}>
+              <Text style={{ color: '#4338A8', fontSize: 13, flex: 1 }}>
+                Could not refresh posts. Showing saved posts.
+              </Text>
+              <TouchableOpacity
+                onPress={() => void refetchPosts()}
+                accessibilityRole="button"
+                accessibilityLabel="Retry loading posts"
+                style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}
+              >
+                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 13 }}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null
+        }
         renderItem={({ item }) => (
           <View style={{
             backgroundColor: '#F7F0FE',
@@ -571,6 +642,10 @@ export default function BuddyConnect() {
                 <TouchableOpacity activeOpacity={0.85}
                   style={{
                     padding: 8,
+                    minWidth: 44,
+                    minHeight: 44,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     borderRadius: 24,
                     backgroundColor: '#C2436B',
                   }}
@@ -583,7 +658,7 @@ export default function BuddyConnect() {
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity activeOpacity={0.85}
-                  style={{ padding: 8, borderRadius: 24 }}
+                  style={{ padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 24 }}
                   onPress={() => openPostMenu(item)}
                   accessibilityRole="button"
                   accessibilityLabel="Report or block this post's author"
@@ -649,6 +724,8 @@ export default function BuddyConnect() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 padding: 8,
+                minHeight: 44,
+                minWidth: 44,
                 backgroundColor: '#EFE9FB',
                 borderRadius: 24,
                 alignSelf: 'flex-start',
@@ -734,7 +811,7 @@ export default function BuddyConnect() {
           { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.dismissTo('/student/student-home?tab=mood' as never) },
           { key: 'community', label: 'Community', icon: 'people', active: true, onPress: () => {} },
           ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: false, onPress: () => router.dismissTo('/student/student-home?tab=peer' as never) }] : []),
-          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.push((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
+          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.dismissTo((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
         ]}
       />
 
@@ -881,7 +958,7 @@ export default function BuddyConnect() {
               </Text>
               <TouchableOpacity
                 onPress={closeComments}
-                style={{ padding: 5 }}
+                style={{ padding: 5, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
                 accessibilityRole="button"
                 accessibilityLabel="Close comments"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -976,15 +1053,25 @@ export default function BuddyConnect() {
                     }}>
                       {item.content}
                     </Text>
-                    {item.author_id !== viewerId && (
+                    {item.author_id !== viewerId ? (
                       <TouchableOpacity
-                        style={{ padding: 6 }}
+                        style={{ padding: 6, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
                         onPress={() => openCommentMenu(item)}
                         accessibilityRole="button"
                         accessibilityLabel="Report or block this comment's author"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
                         <Ionicons name="ellipsis-horizontal" size={18} color={'#4B4560'} />
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity
+                        style={{ padding: 6, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+                        onPress={() => deleteComment(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete your comment"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons name="trash-outline" size={18} color={'#C2436B'} />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -995,12 +1082,34 @@ export default function BuddyConnect() {
                   padding: 20,
                   alignItems: 'center',
                 }}>
-                  <Text style={{
-                    color: '#4B4560',
-                    fontSize: 14,
-                  }}>
-                    No comments yet. Be the first to comment!
-                  </Text>
+                  {commentsLoading ? (
+                    <Text style={{ color: '#4B4560', fontSize: 14 }}>
+                      Loading comments...
+                    </Text>
+                  ) : commentsLoadError ? (
+                    <>
+                      <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginBottom: 8 }}>
+                        Could not load comments. Check your connection and try again.
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (selectedPostForComments) void fetchComments(selectedPostForComments.id);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Retry loading comments"
+                        style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}
+                      >
+                        <Text style={{ color: '#5B4BC4', fontWeight: '700' }}>Retry</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <Text style={{
+                      color: '#4B4560',
+                      fontSize: 14,
+                    }}>
+                      No comments yet. Be the first to comment!
+                    </Text>
+                  )}
                 </View>
               }
               contentContainerStyle={{ flexGrow: 1 }}
@@ -1043,10 +1152,13 @@ export default function BuddyConnect() {
                   minWidth: 44,
                   alignItems: 'center',
                   justifyContent: 'center',
+                  opacity: isCommenting ? 0.6 : 1,
                 }}
                 onPress={addComment}
+                disabled={isCommenting}
                 accessibilityRole="button"
                 accessibilityLabel="Send comment"
+                accessibilityState={{ disabled: isCommenting, busy: isCommenting }}
               >
                 <Ionicons name="send" size={16} color={'#FFFFFF'} />
               </TouchableOpacity>

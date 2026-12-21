@@ -8,7 +8,6 @@ import { Profile } from '@/types/Profile';
 import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
 import { validateEnum, validateText, validateTimeOfDay } from '@/lib/validation';
-import { Alert } from '@/lib/appAlert';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -18,6 +17,8 @@ interface BookingModalProps {
   type: 'EXPERT' | 'PEER';
   experts: Profile[];
   loadingExperts: boolean;
+  directoryError?: boolean;
+  onRetryDirectory?: () => void;
   onClose: () => void;
   onBook: (params: any) => Promise<boolean | { ok: boolean; reasonDropped?: boolean }>;
   loadSlots: (expertId: string, reg: string, date: string, type: 'EXPERT' | 'PEER') => Promise<void>;
@@ -30,6 +31,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   type,
   experts,
   loadingExperts,
+  directoryError,
+  onRetryDirectory,
   onClose,
   onBook,
   loadSlots,
@@ -44,6 +47,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [bookingMode, setBookingMode] = useState<'online' | 'offline' | null>(null);
   const [reason, setReason] = useState('');
   const [booking, setBooking] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [step, setStep] = useState<'directory' | 'profile' | 'booking' | 'confirmed'>('directory');
   const [search, setSearch] = useState('');
@@ -85,6 +89,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setBookingMode(null);
       setReason('');
       setBooking(false);
+      setBookingError(null);
       setSlotsError(null);
       setReasonDropped(false);
     }
@@ -98,12 +103,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     setSelectedDate(null);
     setSelectedTime(null); setSelectedSlotId(null);
     setBookingMode(null);
+    // Reason kisi aur ke liye likha tha to naye expert/peer ko nahi jayega.
+    setReason('');
+    setBookingError(null);
+    setSlotsError(null);
   };
 
   const handleDateSelect = (date: string) => {
     setSelectedDate(date);
     setSelectedTime(null); setSelectedSlotId(null);
     setSlotsError(null);
+    setBookingError(null);
     if (selectedExpert) {
       // Inline error, never Alert: an Alert over an open Modal can leave
       // a black overlay on Android.
@@ -124,7 +134,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (!dates.some((d) => d.value === selectedDate) || !normalizedTime ||
         !validateTimeOfDay(timeHour, timeMinute).ok ||
         (type === 'EXPERT' && !validateEnum(bookingMode, ['online', 'offline'] as const, 'Session mode').ok)) {
-      Alert.alert('Unable to book', 'Please choose a valid date and time again.');
+      setBookingError('Please choose a valid date and time again.');
       return;
     }
     const now = new Date();
@@ -132,17 +142,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     const nowTime = [now.getHours(), now.getMinutes(), now.getSeconds()]
       .map((part) => String(part).padStart(2, '0')).join(':');
     if (selectedDate === todayValue && normalizedTime <= nowTime) {
-      Alert.alert('Unable to book', 'That time has already passed. Please choose another time.');
+      setBookingError('That time has already passed. Please choose another time.');
       return;
     }
     const reasonCheck = validateText(reason, { label: 'Reason', maxLength: 500, required: false });
     if (!reasonCheck.ok) {
-      Alert.alert('Unable to book', reasonCheck.error);
+      setBookingError(reasonCheck.error);
       return;
     }
 
     bookingInFlight.current = true;
     setBooking(true);
+    setBookingError(null);
     try {
       const result = await onBook({
         slotId: selectedSlotId,
@@ -164,11 +175,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         setStep('confirmed');
       }
       if (!success) {
-        Alert.alert('Unable to book', 'The session could not be booked. Please try again.');
+        setBookingError('The session could not be booked. Please try again.');
       }
     } catch (error) {
-      Alert.alert(
-        'Unable to book',
+      // Modal ke andar Alert nahi: inline error hi dikhega.
+      setBookingError(
         error instanceof Error && error.message && !isInternalErrorText(error.message)
           ? error.message
           : 'The session could not be booked. Please try again.',
@@ -206,8 +217,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   })).filter((g) => g.slots.length > 0);
   const backStep = () => {
     if (booking) return;
-    if (step === 'booking') { setStep('profile'); setSelectedDate(null); setSelectedTime(null); setSelectedSlotId(null); setSlotsError(null); }
-    else if (step === 'profile' || step === 'confirmed') { setStep('directory'); setSelectedExpert(null); setSelectedDate(null); setSelectedTime(null); setSelectedSlotId(null); setSlotsError(null); }
+    if (step === 'booking') { setStep('profile'); setSelectedDate(null); setSelectedTime(null); setSelectedSlotId(null); setSlotsError(null); setReason(''); setBookingError(null); }
+    else if (step === 'profile' || step === 'confirmed') { setStep('directory'); setSelectedExpert(null); setSelectedDate(null); setSelectedTime(null); setSelectedSlotId(null); setSlotsError(null); setReason(''); setBookingError(null); }
     else onClose();
   };
 
@@ -256,11 +267,27 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading available people" />
                   <Text style={styles.infoText}>Loading...</Text>
                 </View>
+              ) : directoryError && experts.length === 0 ? (
+                <>
+                  <Text style={styles.infoText}>The list could not be loaded. Please check your connection and try again.</Text>
+                  {!!onRetryDirectory && (
+                    <TouchableOpacity onPress={onRetryDirectory} style={styles.retryBtn}
+                      accessibilityRole="button" accessibilityLabel="Retry loading the list">
+                      <Text style={styles.retryText}>Retry</Text>
+                    </TouchableOpacity>
+                  )}
+                </>
               ) : visibleExperts.length === 0 ? (
-                <Text style={styles.infoText}>No {type === 'EXPERT' ? 'psychologists' : 'peer listeners'} are available right now.</Text>
+                <Text style={styles.infoText}>
+                  {search.trim()
+                    ? `No one matches "${search.trim()}".`
+                    : chip === 'specialty'
+                      ? 'No one with a specialty listed is available right now.'
+                      : `No ${type === 'EXPERT' ? 'psychologists' : 'peer listeners'} are available right now.`}
+                </Text>
               ) : visibleExperts.map((e) => (
                 <View key={e.id} style={styles.dirCard}>
-                  <TouchableOpacity onPress={() => { setSelectedExpert(e); setStep('profile'); }}
+                  <TouchableOpacity onPress={() => { setSelectedExpert(e); setReason(''); setBookingError(null); setStep('profile'); }}
                     accessibilityRole="button" accessibilityLabel={`View profile of ${e.name || roleLabel}`}>
                     <View style={styles.dirTop}>
                       <Image source={picFor(e)} style={styles.dirPic} />
@@ -368,7 +395,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               ) : loadingSlots ? (
                 <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading available times" />
               ) : slotsError ? (
-                <Text style={styles.infoText}>{slotsError}</Text>
+                <>
+                  <Text style={styles.infoText}>{slotsError}</Text>
+                  <TouchableOpacity onPress={() => { if (selectedDate) handleDateSelect(selectedDate); }}
+                    style={styles.retryBtn} accessibilityRole="button"
+                    accessibilityLabel="Retry loading available times">
+                    <Text style={styles.retryText}>Retry</Text>
+                  </TouchableOpacity>
+                </>
               ) : availableSlots.length === 0 ? (
                 <Text style={styles.infoText}>No available times for this date.</Text>
               ) : slotGroups.map((group) => (
@@ -386,7 +420,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         : selectedTime === time;
                       return (
                         <TouchableOpacity key={slot.id || `${slot.start_time}-${slot.end_time}`}
-                          onPress={() => { setSelectedTime(time); setSelectedSlotId(slot.id != null ? String(slot.id) : null); }}
+                          onPress={() => { setSelectedTime(time); setSelectedSlotId(slot.id != null ? String(slot.id) : null); setBookingError(null); }}
                           style={[styles.slotPill, selected && styles.slotPillActive]}
                           accessibilityRole="button" accessibilityLabel={`Time ${label}`}
                           accessibilityState={{ selected }}>
@@ -402,7 +436,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <Text style={styles.sectionTitle}>Session Mode</Text>
                 <View style={styles.optionsWrap}>
                   {(['online', 'offline'] as const).map((mode) => (
-                    <TouchableOpacity key={mode} onPress={() => setBookingMode(mode)}
+                    <TouchableOpacity key={mode} onPress={() => { setBookingMode(mode); setBookingError(null); }}
                       style={[styles.slotPill, bookingMode === mode && styles.slotPillActive]}
                       accessibilityRole="button"
                       accessibilityLabel={mode === 'online' ? 'Online session' : 'In person session'}
@@ -422,6 +456,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   placeholderTextColor={'#4B4560'} style={styles.reasonInput}
                   multiline maxLength={500} accessibilityLabel="Reason for session, optional" />
               </>)}
+
+              {!!bookingError && (
+                <Text style={styles.bookingErrorText} accessibilityLiveRegion="polite">{bookingError}</Text>
+              )}
 
               <TouchableOpacity
                 style={[styles.confirmBtn, (!selectedTime || (type === 'EXPERT' && !bookingMode) || booking) && styles.disabledBtn]}
@@ -468,8 +506,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </View>
               </View>
               <TouchableOpacity onPress={onClose} style={styles.confirmBtn}
-                accessibilityRole="button" accessibilityLabel="Go to My Sessions">
-                <Text style={styles.confirmText}>Go to My Sessions</Text>
+                accessibilityRole="button" accessibilityLabel="Done">
+                <Text style={styles.confirmText}>Done</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => { onClose(); router.replace('/student/student-home' as never); }}
                 style={styles.backHomeBtn} accessibilityRole="button" accessibilityLabel="Back to Home">
@@ -503,6 +541,9 @@ const styles = StyleSheet.create({
   selectedOptionText: { color: '#FFFFFF', fontWeight: 'bold' },
   optionsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   infoText: { color: '#4B4560', marginBottom: 8 },
+  retryBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 28, borderRadius: 24, backgroundColor: '#5B4BC4', marginTop: 6, marginBottom: 8 },
+  retryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  bookingErrorText: { color: '#C2436B', fontSize: 14, fontWeight: '700', lineHeight: 20, marginTop: 18 },
   bookBtn: { backgroundColor: '#5B4BC4', padding: 15, minHeight: 52, justifyContent: 'center', borderRadius: 16, alignItems: 'center', marginTop: 20 },
   disabledBtn: { opacity: 0.5 },
   bookBtnText: { color: 'white', fontWeight: 'bold', fontSize: 16 },

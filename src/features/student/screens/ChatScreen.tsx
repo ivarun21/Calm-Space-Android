@@ -120,7 +120,7 @@ export default function Chat() {
     params.participantPictureIndex.trim() !== ''
     ? Number(params.participantPictureIndex) : null;
 
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const signedInUserId = session?.user.id ?? null;
   const activeAccountRef = useRef(signedInUserId);
   activeAccountRef.current = signedInUserId;
@@ -427,6 +427,10 @@ export default function Chat() {
     : routePictureIndex;
   const ownPictureIndex = typeof profile?.profile_picture_index === 'number'
     ? profile.profile_picture_index : null;
+  // Name gets the same key check as bio/type: without it, the previous
+  // contact's name flashed in the header after switching chats.
+  const participantPublicName = participantPublic?.key === chatKey
+    ? participantPublic.name : null;
   const participantBio = participantPublic?.key === chatKey
     ? cleanBio(participantPublic.bio) : '';
   const participantType = participantPublic?.key === chatKey
@@ -840,6 +844,9 @@ export default function Chat() {
     if (!owner || !contact || !key || profile?.id !== owner ||
         displayedChatKey !== key) return;
 
+    // Close the options sheet first so the confirmation is not hidden
+    // behind it.
+    setShowOptionsModal(false);
     Alert.alert(
       'Clear Chat',
       'Hide existing messages on this device? The other person keeps their messages. History may return on other devices or after reinstalling.',
@@ -931,6 +938,26 @@ export default function Chat() {
   // Memoized message key extractor for better FlatList performance
   const keyExtractor = useCallback((item: ChatListItem<ChatMessage>) => item.id, []);
 
+  // No session, or the participant is yourself: say so plainly with a
+  // way back instead of an endless "Loading chat...".
+  if ((!authLoading && !signedInUserId) ||
+      (signedInUserId && resolvedParticipantId === signedInUserId)) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={{ paddingHorizontal: 16, paddingTop: HEADER_TOP_PADDING }}>
+          <BackButton onPress={handleBackPress} style={styles.backButton} accessibilityLabel="Go back" />
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 }}>
+          <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>
+            {!signedInUserId
+              ? 'You are not logged in. Please log in again to open this chat.'
+              : 'This is your own account, so there is no chat to open here.'}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   // Show loading while resolving participant ID
   if (isResolvingId || !resolvedParticipantId) {
     return (
@@ -959,17 +986,17 @@ export default function Chat() {
           style={styles.headerCenter}
           onPress={() => setBioSheetOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`View profile of ${visibleAlias || participantName || participantPublic?.name || 'Chat'}`}
+          accessibilityLabel={`View profile of ${visibleAlias || participantName || participantPublicName || 'Chat'}`}
           activeOpacity={0.7}
         >
           <ChatAvatar
-            name={visibleAlias || participantName || participantPublic?.name || 'Chat'}
+            name={visibleAlias || participantName || participantPublicName || 'Chat'}
             pictureIndex={participantPictureIndex}
             size={36}
             style={styles.headerProfileImage}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName || participantPublic?.name || 'Chat'}</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName || participantPublicName || 'Chat'}</Text>
             {!!participantBio && (
               <Text style={styles.headerBio} numberOfLines={1}>{participantBio}</Text>
             )}
@@ -983,7 +1010,7 @@ export default function Chat() {
         </TouchableOpacity>
         <ProfileBioSheet
           visible={bioSheetOpen}
-          name={visibleAlias || participantName || participantPublic?.name}
+          name={visibleAlias || participantName || participantPublicName}
           type={participantType}
           bio={participantBio}
           pictureIndex={participantPictureIndex}
@@ -1102,12 +1129,9 @@ export default function Chat() {
         onRequestClose={handleOptionsClose}
         hardwareAccelerated={true}
       >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={handleOptionsClose}
-          delayPressIn={0}
-        >
+        {/* Empty-area taps do not dismiss this sheet; Cancel or the
+            Android back button closes it. */}
+        <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
             <TouchableOpacity
@@ -1150,7 +1174,7 @@ export default function Chat() {
                 if (isAdminViewer) {
                   toggleAdminBlock(
                     resolvedParticipantId,
-                    participantName || participantPublic?.name || 'this user');
+                    participantName || participantPublicName || 'this user');
                 } else if (isContactBlocked) {
                   void unblock(resolvedParticipantId).then((ok) => Alert.alert(
                     ok ? 'User unblocked' : 'Unblock not fully saved',
@@ -1184,7 +1208,7 @@ export default function Chat() {
             </TouchableOpacity>
             </ScrollView>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       {/* Change Name Modal */}

@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -86,10 +86,11 @@ export default function StudentHome() {
 
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
-  const { data: profile } = useProfile(session?.user.id);
+  const { data: profile, isError: isProfileError, refetch: refetchProfile } = useProfile(session?.user.id);
   const {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
-    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt
+    missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt,
+    isLoadingMoods, isMoodQueryError, loadMoodData
   } = useMoodTracking(session?.user.id, profile?.type);
   const router = useRouter();
 
@@ -165,7 +166,7 @@ export default function StudentHome() {
                 </View>
               )}
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push(settingsRoute as never)}>
-                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: '#FFFFFF' }} />
+                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FFFFFF' }} />
               </TouchableOpacity>
             </View>
             <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 }} numberOfLines={2}>{getGreeting()}</Text>
@@ -190,11 +191,11 @@ export default function StudentHome() {
                     accessibilityLabel={isSaved ? `${face.label} mood, saved` : `Save ${face.label} mood`}
                     accessibilityState={{ selected: isSaved }}
                     disabled={!!savingFace} onPress={() => void tapFace(face)}
-                    style={{ alignItems: 'center', width: 56, opacity: savingFace && savingFace !== face.emoji ? 0.5 : 1 }}>
+                    style={{ alignItems: 'center', flex: 1, minWidth: 0, opacity: savingFace && savingFace !== face.emoji ? 0.5 : 1 }}>
                     <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: face.circle, alignItems: 'center', justifyContent: 'center', borderWidth: isSaved ? 3 : 0, borderColor: face.stroke }}>
                       <MoodIcon kind={moodKindForLabel(face.label)} size={38} />
                     </View>
-                    <Text style={{ color: isSaved ? face.stroke : C.sub, fontSize: 11, fontWeight: isSaved ? '800' : '600', marginTop: 6 }}>{face.label}</Text>
+                    <Text style={{ color: isSaved ? face.stroke : C.sub, fontSize: 11, fontWeight: isSaved ? '800' : '600', marginTop: 6, maxWidth: '100%' }} numberOfLines={1}>{face.label}</Text>
                   </TouchableOpacity>
                   );
                 })}
@@ -203,6 +204,21 @@ export default function StudentHome() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
                   <Ionicons name="checkmark-circle" size={18} color="#2E9E4F" />
                   <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700' }}>Saved: {savedFace.label}</Text>
+                </View>
+              )}
+              {isLoadingMoods && !savedFace && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                  <ActivityIndicator size="small" color="#5B4BC4" accessibilityLabel="Loading your mood" />
+                  <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600' }}>Loading your mood…</Text>
+                </View>
+              )}
+              {isMoodQueryError && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                  <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600' }}>Could not load your mood.</Text>
+                  <TouchableOpacity onPress={() => { void loadMoodData(); }} accessibilityRole="button" accessibilityLabel="Retry loading your mood"
+                    style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.todayBg }}>
+                    <Text style={{ color: C.todayInk, fontSize: 13, fontWeight: '700' }}>Retry</Text>
+                  </TouchableOpacity>
                 </View>
               )}
             </View>
@@ -218,8 +234,8 @@ export default function StudentHome() {
                 </View>
               </View>
               <WindIcon />
-              <Text style={{ color: C.ink, fontSize: 23, fontWeight: '800', marginTop: 14 }}>Breathe</Text>
-              <Text style={{ color: '#5B4BC4', fontSize: 14, fontWeight: '600', marginTop: 4 }}>4-7-8 Technique • 5 min</Text>
+              <Text style={{ color: C.ink, fontSize: 23, fontWeight: '800', marginTop: 14, paddingRight: 112 }}>Breathe</Text>
+              <Text style={{ color: '#5B4BC4', fontSize: 14, fontWeight: '600', marginTop: 4, paddingRight: 112 }}>4-7-8 Technique • 5 min</Text>
               <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 16 }}>
                 <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>Start Session</Text>
                 <Ionicons name="arrow-forward" size={14} color="#5B4BC4" />
@@ -268,20 +284,46 @@ export default function StudentHome() {
             )}
             {/* Announcements: home page ke sabse neeche (Varun) */}
             <View style={{ marginTop: 12 }}>
-              <AnnouncementsCard profileType={profile?.type} />
+              {isProfileError && !profile ? (
+                <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, borderWidth: 1, borderColor: '#E7E4FB', padding: 16, marginBottom: 16 }}>
+                  <Text style={{ color: C.ink, fontSize: 16, fontWeight: 'bold', marginBottom: 6 }}>Announcements</Text>
+                  <Text style={{ color: C.sub }}>Could not load your details, so announcements cannot be shown yet.</Text>
+                  <TouchableOpacity onPress={() => { void refetchProfile(); }} accessibilityRole="button" accessibilityLabel="Retry loading your details"
+                    style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 16, borderRadius: 999, backgroundColor: C.todayBg, marginTop: 8 }}>
+                    <Text style={{ color: C.todayInk, fontWeight: '700' }}>Retry</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <AnnouncementsCard profileType={profile?.type} />
+              )}
             </View>
           </ScrollView>
         )}
 
         {activeTab === 'mood' && (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingBottom: TAB_SPACE }}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 4, paddingBottom: TAB_SPACE + Math.max(insets.bottom, 14) }}>
             <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
           </ScrollView>
         )}
         {activeTab === 'peer' && profile?.type === 'PEER' && <PeerScreen />}
         {activeTab === 'peer' && !profile && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-            <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center' }}>Loading...</Text>
+            {isProfileError ? (
+              <>
+                <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
+                  Could not load your details. Please try again.
+                </Text>
+                <TouchableOpacity onPress={() => { void refetchProfile(); }} accessibilityRole="button" accessibilityLabel="Retry loading your details"
+                  style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Retry</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading" />
+                <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginTop: 12 }}>Loading...</Text>
+              </>
+            )}
           </View>
         )}
         {activeTab === 'peer' && profile && profile.type !== 'PEER' && (

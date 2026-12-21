@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
-import { countCompletedMoodSlots } from '@/lib/moodSafety';
 import { getTodayKey } from '@/hooks/useMoodTracking';
 import { MoodGrid } from '@/components/student/MoodGrid';
 import { MoodIcon, moodKindForEmoji, moodLabelForEmoji } from '@/components/student/MoodIcon';
@@ -44,39 +43,8 @@ export const MoodCalendar = ({
     return moodHistory[dateKey] || '';
   };
 
-  const handleCalendarPress = (day: number) => {
-    const dateKey = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const dayEntries = dailyMoodEntries[dateKey];
-
-    if (dayEntries && dayEntries.length > 0) {
-      // Time order, and progress counts distinct slots, not raw rows.
-      const sortedEntries = [...dayEntries].sort((a: any, b: any) =>
-        String(a.time ?? '').localeCompare(String(b.time ?? '')));
-      let entriesText = `Mood check-ins for this day (${countCompletedMoodSlots(sortedEntries)}/6):\n\n`;
-      sortedEntries.forEach((entry: any, index: number) => {
-        entriesText += `${index + 1}. ${entry.label} at ${entry.time}${entry.notes ? ` — ${entry.notes}` : ''}\n`;
-      });
-
-      const last = sortedEntries[sortedEntries.length - 1];
-      const buttons: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [{ text: 'Close', style: 'cancel' }];
-      if (last?.id && onUpdateEntry) {
-        // Change-mood opens a picker with every mood visible at once
-        // (3 + 3 + 2), instead of a button list hiding half of them.
-        buttons.push({ text: 'Edit last', onPress: () => setChangeTarget({ id: last.id, notes: last.notes ?? '' }) });
-      }
-      if (last?.id && onDeleteEntry) {
-        buttons.push({ text: 'Delete last', style: 'destructive', onPress: () => {
-          Alert.alert('Delete this entry?', 'This mood entry will be removed. This cannot be undone.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Delete', style: 'destructive', onPress: () => { void onDeleteEntry(last.id); } },
-          ]);
-        } });
-      }
-      Alert.alert(`${dateKey}`, entriesText, buttons);
-    } else {
-      Alert.alert(`${dateKey}`, "No mood entries found for this date.");
-    }
-  };
+  // Tapping a day only selects it; the reflection card below shows
+  // that day and carries the edit/delete actions. No popup.
 
   const calendar = generateCalendar();
   const monthNames = [
@@ -119,6 +87,8 @@ export const MoodCalendar = ({
   const selectedEntries = [...(dailyMoodEntries[selectedKey] ?? [])]
     .sort((a: any, b: any) => String(a.time ?? '').localeCompare(String(b.time ?? '')));
   const selectedMood = moodHistory[selectedKey] || selectedEntries[selectedEntries.length - 1]?.emoji || '';
+  const lastSelectedEntry = selectedEntries[selectedEntries.length - 1];
+  const isSelectedToday = selectedKey === getTodayKey();
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i));
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -142,9 +112,6 @@ export const MoodCalendar = ({
         </View>
       </View>
 
-      <Text style={{ fontSize: 13, color: '#5B4BC4', fontWeight: '600', marginBottom: 14 }}>
-        {recommendation.title} — {recommendation.thought}
-      </Text>
       <View style={{ flexDirection: 'row', width: '100%', marginBottom: 8 }}>
         {['S','M','T','W','T','F','S'].map((d, i) => (
           <Text key={i} style={{ width: '14.28%', textAlign: 'center', fontSize: 12, color: '#4B4560', fontWeight: '600' }}>{d}</Text>
@@ -162,10 +129,10 @@ export const MoodCalendar = ({
               {day ? (
                 <TouchableOpacity activeOpacity={0.85}
                   disabled={isFuture}
-                  style={{ width: 44, height: 44, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
+                  style={{ width: '92%', aspectRatio: 1, maxWidth: 44, maxHeight: 44, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
                     backgroundColor: selected ? '#2E6BD8' : (MOOD_STYLE[mood]?.bg ?? '#F1EAF9'),
                     borderWidth: isToday && !selected ? 2 : 0, borderColor: '#2E6BD8', opacity: isFuture ? 0.35 : 1 }}
-                  onPress={() => { setSelectedDay(day); handleCalendarPress(day); }}
+                  onPress={() => setSelectedDay(day)}
                   accessibilityRole="button"
                   accessibilityLabel={`${day} ${monthNames[currentMonth]} ${currentYear}${mood ? `, mood ${moodLabelForEmoji(mood)}` : ', no mood recorded'}${isToday ? ', today' : ''}`}
                   accessibilityState={{ selected, disabled: isFuture }}
@@ -173,13 +140,15 @@ export const MoodCalendar = ({
                   <Text style={{ fontSize: 15, fontWeight: selected ? '800' : '600', color: selected ? '#FFFFFF' : '#4B4560' }}>{day}</Text>
                   {!!mood && <MoodIcon kind={moodKindForEmoji(mood)} size={14} />}
                 </TouchableOpacity>
-              ) : <View style={{ width: 44, height: 44 }} />}
+              ) : <View style={{ width: '92%', aspectRatio: 1, maxWidth: 44, maxHeight: 44 }} />}
             </View>
           );
         })}
       </View>
 
-      <View accessible accessibilityLabel={`${recommendation.title}. ${recommendation.thought} ${recommendation.suggestion}`}
+      {/* Not one accessible group: the edit/delete buttons inside
+          must stay separately reachable. */}
+      <View
         style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
         <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#4B4560', fontWeight: '700' }}>DAILY REFLECTION</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 }}>
@@ -191,7 +160,36 @@ export const MoodCalendar = ({
             ? selectedEntries.map((e: any) => `${e.label} at ${e.time}${e.notes ? ` — ${e.notes}` : ''}`).join('\n')
             : 'No mood entries for this day yet.'}
         </Text>
-        <Text style={{ fontSize: 13, color: '#5B4BC4', lineHeight: 19, marginTop: 10 }}>{recommendation.title} — {recommendation.suggestion}</Text>
+        {isSelectedToday && (
+          <Text style={{ fontSize: 13, color: '#5B4BC4', lineHeight: 19, marginTop: 10 }}>
+            Today's suggestion: {recommendation.title} — {recommendation.suggestion}
+          </Text>
+        )}
+        {!!lastSelectedEntry?.id && (onUpdateEntry || onDeleteEntry) && (
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            {!!onUpdateEntry && (
+              <TouchableOpacity
+                onPress={() => setChangeTarget({ id: lastSelectedEntry.id, notes: lastSelectedEntry.notes ?? '' })}
+                accessibilityRole="button" accessibilityLabel="Edit last mood entry"
+                style={{ flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
+                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>Edit last</Text>
+              </TouchableOpacity>
+            )}
+            {!!onDeleteEntry && (
+              <TouchableOpacity
+                onPress={() => {
+                  Alert.alert('Delete this entry?', 'This mood entry will be removed. This cannot be undone.', [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Delete', style: 'destructive', onPress: () => { void onDeleteEntry(lastSelectedEntry.id); } },
+                  ]);
+                }}
+                accessibilityRole="button" accessibilityLabel="Delete last mood entry"
+                style={{ flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: '#FBDCE6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
+                <Text style={{ color: '#B3261E', fontWeight: '700', fontSize: 14 }}>Delete last</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
       </View>
 
       <View style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>

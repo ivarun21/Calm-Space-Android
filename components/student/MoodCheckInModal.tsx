@@ -71,11 +71,14 @@ export const MoodCheckInModal = ({
   };
 
   return (
-    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) skipAndClose(); }}>
+    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={resetAndClose}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', }}>
+        {/* Backdrop / back only close the popup, even while saving:
+            they never mark the slot skipped. Skipping is the explicit
+            "Skip for now" button below. */}
         <Pressable
           style={StyleSheet.absoluteFillObject}
-          onPress={() => { if (!isSubmitting) skipAndClose(); }}
+          onPress={resetAndClose}
           accessibilityRole="button"
           accessibilityLabel="Close mood check-in"
         />
@@ -161,6 +164,14 @@ export const MoodCheckInModal = ({
               Tap a mood — it saves and closes by itself.
             </Text>
             {isSubmitting && <ActivityIndicator size="small" color={'#5B4BC4'} accessibilityLabel="Saving mood" />}
+            <Pressable
+              onPress={skipAndClose}
+              accessibilityRole="button"
+              accessibilityLabel="Skip for now"
+              style={{ minHeight: 48, minWidth: 160, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: '#D9CFF5', backgroundColor: '#FFFFFF', marginTop: 6 }}
+            >
+              <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: '700' }}>Skip for now</Text>
+            </Pressable>
             </ScrollView>
         </KeyboardAvoidingView>
       </View>

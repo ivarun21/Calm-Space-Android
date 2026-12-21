@@ -30,7 +30,8 @@ export function AnnouncementsCard({ profileType }: { profileType?: string | null
               <Text style={{ fontWeight: 'bold', color: '#171233' }} numberOfLines={2}>{item.title}</Text>
               <Text style={{ color: '#4B4560', marginTop: 2 }}>{item.message}</Text>
               <Text style={{ color: '#4B4560', fontSize: 12, marginTop: 4 }}>
-                {item.sender_name?.trim() || 'Support Team'} • {Number.isNaN(new Date(item.created_at).getTime()) ? '' : new Date(item.created_at).toLocaleDateString()}
+                {/* Support-side announcements show as the team, never a person's name. */}
+                {item.sender_type === 'ADMIN' ? 'Support Team' : (item.sender_name?.trim() || 'Support Team')} • {Number.isNaN(new Date(item.created_at).getTime()) ? '' : new Date(item.created_at).toLocaleDateString()}
               </Text>
             </View>
           ))}

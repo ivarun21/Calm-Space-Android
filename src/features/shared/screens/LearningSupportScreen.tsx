@@ -114,9 +114,10 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     setPreviewImageLoading(false);
   }, [selectedResource?.id, selectedResource?.file_url]);
 
-  // One guarded download path for both the list and the preview modal:
-  // the ref flips synchronously, so a double-tap cannot open two
-  // downloads before state re-renders.
+  // One guarded open-file path for both the list and the preview
+  // modal: the ref flips synchronously and downloadResource only
+  // resolves after its Alert is answered, so a double-tap cannot
+  // stack two Alerts or open the file twice.
   const handleDownload = async (resource: LearningResource) => {
     if (downloadInFlight.current) return;
     downloadInFlight.current = true;
@@ -271,10 +272,10 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           disabled={downloadingId !== null}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={`Download ${item.resource_title}`}
+          accessibilityLabel={`Open file ${item.resource_title}`}
           accessibilityState={{ disabled: downloadingId !== null, busy: downloadingId === item.id }}
         >
-          <Text style={styles.downloadButtonText} numberOfLines={1}><Ionicons name="download-outline" size={15} color="#2E6BD8" /> {downloadingId === item.id ? 'Opening...' : 'Download'}</Text>
+          <Text style={styles.downloadButtonText} numberOfLines={1}><Ionicons name="open-outline" size={15} color="#2E6BD8" /> {downloadingId === item.id ? 'Opening...' : 'Open file'}</Text>
         </TouchableOpacity>
 
         {canDelete && (
@@ -416,7 +417,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                           resizeMode="contain"
                           onLoadStart={() => setPreviewImageLoading(true)}
                           onLoadEnd={() => setPreviewImageLoading(false)}
-                          onError={() => { setPreviewImageLoading(false); setPreviewImageError(true); Alert.alert('Preview failed', 'The preview image could not be loaded. You can try downloading the file instead.'); }}
+                          onError={() => { setPreviewImageLoading(false); setPreviewImageError(true); Alert.alert('Preview failed', 'The preview image could not be loaded. You can try opening the file instead.'); }}
                           accessibilityLabel={`Preview of ${selectedResource.resource_title}`}
                         />
                         {previewImageLoading && (
@@ -442,7 +443,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                   {downloadingId !== null ? (
                     <View style={styles.downloadingContainer}>
                       <ActivityIndicator size="small" color="#8B7AC8" />
-                      <Text style={styles.downloadingText}>Downloading...</Text>
+                      <Text style={styles.downloadingText}>Opening...</Text>
                     </View>
                   ) : (
                     <TouchableOpacity
@@ -450,9 +451,9 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                       onPress={handleModalDownload}
                       activeOpacity={0.7}
                       accessibilityRole="button"
-                      accessibilityLabel={`Download ${selectedResource.resource_title}`}
+                      accessibilityLabel={`Open file ${selectedResource.resource_title}`}
                     >
-                      <Text style={styles.modalDownloadButtonText} numberOfLines={1}><Ionicons name="download-outline" size={16} color="#FFFFFF" /> Download to Device</Text>
+                      <Text style={styles.modalDownloadButtonText} numberOfLines={1}><Ionicons name="open-outline" size={16} color="#FFFFFF" /> Open file</Text>
                     </TouchableOpacity>
                   )}
                 </View>

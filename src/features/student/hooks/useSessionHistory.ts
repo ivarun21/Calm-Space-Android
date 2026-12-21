@@ -14,13 +14,20 @@ import {
 
 export const useSessionHistory = (profileId: string | undefined) => {
   const [sessionHistory, setSessionHistory] = useState<any[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
+  // Profile abhi na aaya ho to loading hi dikhega — khaali list ka
+  // jhooth nahi ("No sessions yet" jab asal mein pata hi nahi).
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
   const deleting = useRef(new Set<string>());
 
   const loadSessionHistory = useCallback(async () => {
-    if (!profileId) return;
+    if (!profileId) {
+      setLoadingHistory(true);
+      return;
+    }
     try {
       setLoadingHistory(true);
+      setHistoryError(false);
       const { data, error } = await supabase
         .from('book_request')
         .select('*')
@@ -34,10 +41,28 @@ export const useSessionHistory = (profileId: string | undefined) => {
         .limit(100);
 
       if (error) throw error;
-      setSessionHistory(visibleSessionHistory(await decryptBookingRows(data || [], profileId)));
+      const rows = visibleSessionHistory(await decryptBookingRows(data || [], profileId));
+      // Aane wale sessions pehle (date/time badhte kram mein), phir
+      // purane sessions naye-se-purane kram mein.
+      const today = new Date();
+      const todayValue = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+        .map((part) => String(part).padStart(2, '0')).join('-');
+      const stamp = (row: any) =>
+        `${String(row?.session_date ?? '')} ${normalizeSessionTime(row?.session_time) ?? ''}`;
+      rows.sort((a: any, b: any) => {
+        const aUpcoming = String(a?.session_date ?? '') >= todayValue;
+        const bUpcoming = String(b?.session_date ?? '') >= todayValue;
+        if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1;
+        return aUpcoming
+          ? stamp(a).localeCompare(stamp(b))
+          : stamp(b).localeCompare(stamp(a));
+      });
+      setSessionHistory(rows);
     } catch (error) {
       logger.error('Error loading session history', error);
-      setSessionHistory([]);
+      // Error ko khaali list mat bano: screen Retry dikhayegi.
+      // Purani list ho to woh rehti hai, uske upar Retry note aayega.
+      setHistoryError(true);
     } finally {
       setLoadingHistory(false);
     }
@@ -157,5 +182,5 @@ export const useSessionHistory = (profileId: string | undefined) => {
     return () => { void supabase.removeChannel(channel); };
   }, [loadSessionHistory, profileId]);
 
-  return { sessionHistory, loadingHistory, refreshHistory: loadSessionHistory, deleteSession };
+  return { sessionHistory, loadingHistory, historyError, refreshHistory: loadSessionHistory, deleteSession };
 };

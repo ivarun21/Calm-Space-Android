@@ -29,6 +29,15 @@ const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
+
+// Readable date for anything the user sees (never a raw 2026-12-21).
+const formatDateKey = (key: string) => {
+  const d = new Date(`${key}T00:00:00`);
+  return Number.isNaN(d.getTime())
+    ? key
+    : d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+};
 import { recordAudit } from '@/lib/integrity';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -50,11 +59,18 @@ export default function Journal() {
   const [loadRetryNonce, setLoadRetryNonce] = useState(0);
   const journalWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const journalSyncTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  // Latest unsynced text per date, so leaving the screen can flush
+  // exactly what the debounce timers were still holding.
+  const pendingJournalSync = useRef<Map<string, string>>(new Map());
+  const journalEntriesRef = useRef<JournalEntry[]>([]);
+  const gratitudeEntriesRef = useRef<GratitudeEntry[]>([]);
   const journalLoggedRef = useRef(false);
   const gratitudeSaveInFlight = useRef(false);
   const [journalText, setJournalText] = useState('');
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [selectedDate, setSelectedDate] = useState(getLocalDateKey());
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
   const [searchQuery, setSearchQuery] = useState('');
   const [gratitudeModal, setGratitudeModal] = useState(false);
   const [gratitudeInputs, setGratitudeInputs] = useState(['', '', '']);
@@ -119,20 +135,34 @@ export default function Journal() {
         // If the fetch fails we do NOT know the server state: show
         // the local copy only, and skip the merge/push entirely so
         // stale local entries cannot overwrite newer server ones.
+        // Local copy shows first: the screen must not sit on
+        // "Loading journal..." behind a slow server fetch.
+        journalEntriesRef.current = localEntries;
+        gratitudeEntriesRef.current = localGratitude;
+        setJournalEntries(localEntries);
+        const localToday = localEntries.find((e) => e.date === getLocalDateKey());
+        if (localToday) setJournalText(localToday.text);
+        setGratitudeEntries(localGratitude);
+        setLoadedUserId(userId);
         let remote: Awaited<ReturnType<typeof fetchRemoteJournal>> | null = null;
         try {
-          remote = await fetchRemoteJournal(userId);
+          remote = await withNetworkTimeout(fetchRemoteJournal(userId), 10_000, 'Loading journal');
         } catch {
           remote = null;
         }
         if (!active || activeUserRef.current !== userId) return;
+        // Merge against the latest on-screen copy, not the load-time
+        // snapshot, so typing during the fetch is never overwritten.
         const entries = remote
-          ? mergeJournalEntries(localEntries, remote.journal) : localEntries;
+          ? mergeJournalEntries(journalEntriesRef.current, remote.journal) : journalEntriesRef.current;
         const mergedGratitude = remote
-          ? mergeGratitudeEntries(localGratitude, remote.gratitude) : localGratitude;
+          ? mergeGratitudeEntries(gratitudeEntriesRef.current, remote.gratitude) : gratitudeEntriesRef.current;
+        journalEntriesRef.current = entries;
+        gratitudeEntriesRef.current = mergedGratitude;
         setJournalEntries(entries);
         const todayEntry = entries.find((e) => e.date === getLocalDateKey());
-        if (todayEntry) setJournalText(todayEntry.text);
+        if (todayEntry && !pendingJournalSync.current.size &&
+            selectedDateRef.current === getLocalDateKey()) setJournalText(todayEntry.text);
         setGratitudeEntries(mergedGratitude);
         if (remote) {
           void pushJournalEntries(userId, entries, mergedGratitude);
@@ -213,6 +243,8 @@ export default function Journal() {
     }
     setJournalText(text);
     const next = upsertJournalEntry(journalEntries, selectedDate, text);
+    journalEntriesRef.current = next;
+    pendingJournalSync.current.set(selectedDate, text);
     setJournalEntries(next);
     const entriesKey = journalEntriesKey(userId);
     const mirrorKey = journalStorageKey(userId, 'journal_text');
@@ -233,6 +265,9 @@ export default function Journal() {
         if (pending) clearTimeout(pending);
         journalSyncTimers.current.set(syncDate, setTimeout(() => {
           journalSyncTimers.current.delete(syncDate);
+          if (pendingJournalSync.current.get(syncDate) === text) {
+            pendingJournalSync.current.delete(syncDate);
+          }
           if (activeUserRef.current === syncUser) {
             void syncJournalDay(syncUser, syncDate, text);
           }
@@ -241,10 +276,54 @@ export default function Journal() {
       .catch(() => Alert.alert('Save failed', 'Your journal change could not be saved on this device.'));
   };
 
+  // Leaving must not drop the last typed lines: cancel the debounce
+  // timers, let queued device writes finish, then push every pending
+  // day now. Bounded by a timeout so Back/Save never hang on a slow
+  // network (the device copy is already saved either way).
+  const flushJournalSync = async () => {
+    if (!userId) return;
+    const syncUser = userId;
+    try {
+      await withNetworkTimeout(journalWriteQueue.current, 5_000, 'Saving journal');
+    } catch { /* device queue is best-effort here */ }
+    journalSyncTimers.current.forEach((timer) => clearTimeout(timer));
+    journalSyncTimers.current.clear();
+    const pending = [...pendingJournalSync.current.entries()];
+    pendingJournalSync.current.clear();
+    if (!pending.length || activeUserRef.current !== syncUser) return;
+    try {
+      await withNetworkTimeout(
+        Promise.all(pending.map(([date, text]) => syncJournalDay(syncUser, date, text))),
+        5_000,
+        'Saving journal',
+      );
+    } catch { /* timed out: device copy stays, next open re-syncs */ }
+  };
+
+  const leaveJournal = () => {
+    void (async () => {
+      await flushJournalSync();
+      router.replace('/student/student-home');
+    })();
+  };
+
   const openEntry = (entry: JournalEntry) => {
     setSelectedDate(entry.date);
     setJournalText(entry.text);
   };
+  // Month arrows keep the same day (21 Dec -> 21 Nov), clamped to
+  // the target month's last day and never past today.
+  const moveMonth = (delta: number) => {
+    const base = new Date(`${selectedDate}T00:00:00`);
+    const target = new Date(base.getFullYear(), base.getMonth() + delta, 1);
+    const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    target.setDate(Math.min(base.getDate(), lastDay));
+    let key = getLocalDateKey(target);
+    if (key > getLocalDateKey()) key = getLocalDateKey();
+    setSelectedDate(key);
+    setJournalText(journalEntries.find((e) => e.date === key)?.text ?? '');
+  };
+
   const openToday = () => {
     const today = getLocalDateKey();
     setSelectedDate(today);
@@ -287,7 +366,7 @@ export default function Journal() {
       existing.items.every((item, index) => item === nextItems[index]);
     if (existing && !isUnchanged) {
       Alert.alert(
-        today === getLocalDateKey() ? "Replace today's entry?" : `Replace entry for ${today}?`,
+        today === getLocalDateKey() ? "Replace today's entry?" : `Replace entry for ${formatDateKey(today)}?`,
         'You already saved a gratitude entry for this date. Saving will replace it.',
         [
           { text: 'Cancel', style: 'cancel' },
@@ -315,6 +394,7 @@ export default function Journal() {
       await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));
       await syncGratitudeDay(userId, newEntry);
       if (activeUserRef.current !== userId) return;
+      gratitudeEntriesRef.current = updated;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);
       // Stay open: the saved entry appears in the history list below
@@ -328,20 +408,41 @@ export default function Journal() {
 
   // Export journal as text file
   const exportJournal = async () => {
+    const hasContent =
+      journalEntries.some((e) => e.text.trim()) ||
+      gratitudeEntries.some((e) => e.items.some((i) => i.trim()));
+    if (!hasContent) {
+      Alert.alert('Nothing to export', 'Your journal is empty. Write an entry first, then export.');
+      return;
+    }
     try {
       const content = journalExportText(journalEntries, gratitudeEntries);
       Alert.alert('Journal Export', 'Choose an option:', [
         {
           text: 'Share',
-          onPress: async () => { await Share.share({ title: 'My Journal', message: content }); },
+          onPress: () => {
+            void (async () => {
+              try {
+                await Share.share({ title: 'My Journal', message: content });
+              } catch {
+                Alert.alert('Error', 'Could not share your journal. Please try again.');
+              }
+            })();
+          },
         },
         {
           text: 'Copy to Clipboard',
-          onPress: async () => {
-            await Clipboard.setStringAsync(content);
-            scheduleClipboardClear(Clipboard, content);
-            Alert.alert('Copied', 'Journal copied. For your privacy it will be cleared from the clipboard in 60 seconds.');
-          }
+          onPress: () => {
+            void (async () => {
+              try {
+                await Clipboard.setStringAsync(content);
+                scheduleClipboardClear(Clipboard, content);
+                Alert.alert('Copied', 'Journal copied. For your privacy it will be cleared from the clipboard in 60 seconds.');
+              } catch {
+                Alert.alert('Error', 'Could not copy your journal. Please try again.');
+              }
+            })();
+          },
         },
         { text: 'Cancel', style: 'cancel' }
       ]);
@@ -489,7 +590,7 @@ export default function Journal() {
       <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-            <BackButton onPress={() => router.replace('/student/student-home')} accessibilityLabel="Go back" />
+            <BackButton onPress={leaveJournal} accessibilityLabel="Go back" />
             <Text style={{ color: '#171233', fontSize: 28, fontWeight: '800' }} numberOfLines={1}>My Journal</Text>
           </View>
           <TouchableOpacity onPress={() => { if (searchOpen) { setSearchQuery(''); setVisibleCount(30); } setSearchOpen((v) => !v); }}
@@ -509,10 +610,10 @@ export default function Journal() {
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 22, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 22, paddingBottom: 180 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
           <TouchableOpacity
-            onPress={() => { const d = new Date(`${selectedDate}T00:00:00`); d.setDate(1); d.setMonth(d.getMonth() - 1); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d.getDate(), 28)).padStart(2, '0')}`; setSelectedDate(k); setJournalText(journalEntries.find((e) => e.date === k)?.text ?? ''); }}
+            onPress={() => moveMonth(-1)}
             style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
             accessibilityRole="button" accessibilityLabel="Previous month">
             <Ionicons name="chevron-back" size={20} color="#171233" />
@@ -522,7 +623,7 @@ export default function Journal() {
           </Text>
           <TouchableOpacity
             disabled={selectedDate.slice(0, 7) >= getLocalDateKey().slice(0, 7)}
-            onPress={() => { const d = new Date(`${selectedDate}T00:00:00`); d.setDate(1); d.setMonth(d.getMonth() + 1); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d.getDate(), 28)).padStart(2, '0')}`; if (k > getLocalDateKey()) return; setSelectedDate(k); setJournalText(journalEntries.find((e) => e.date === k)?.text ?? ''); }}
+            onPress={() => moveMonth(1)}
             style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: selectedDate.slice(0, 7) >= getLocalDateKey().slice(0, 7) ? 0.3 : 1 }}
             accessibilityRole="button" accessibilityLabel="Next month"
             accessibilityState={{ disabled: selectedDate.slice(0, 7) >= getLocalDateKey().slice(0, 7) }}>
@@ -579,7 +680,7 @@ export default function Journal() {
         {selectedDate !== getLocalDateKey() && (
           <TouchableOpacity onPress={openToday} style={{ minHeight: 48, justifyContent: 'center' }}
             accessibilityRole="button" accessibilityLabel="Write today's entry">
-            <Text style={{ color: '#5B4BC4', fontWeight: '700' }}><Ionicons name="create-outline" size={15} color="#5B4BC4" /> Write today's entry ({getLocalDateKey()})</Text>
+            <Text style={{ color: '#5B4BC4', fontWeight: '700' }}><Ionicons name="create-outline" size={15} color="#5B4BC4" /> Write today's entry ({formatDateKey(getLocalDateKey())})</Text>
           </TouchableOpacity>
         )}
 
@@ -616,7 +717,7 @@ export default function Journal() {
                 borderLeftWidth: 5, borderLeftColor: '#E8A33D',
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
               <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}><Ionicons name="heart" size={17} color="#C99536" /> Gratitude</Text>
-              <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>{entry.date}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
+              <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>{formatDateKey(entry.date)}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
               {entry.items.map((item, i) => (
                 <Text key={i} style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 6 }}>• {item}</Text>
               ))}
@@ -648,7 +749,7 @@ export default function Journal() {
           <Ionicons name="lock-closed-outline" size={22} color="#4B4560" />
         </TouchableOpacity>
         <View style={{ flex: 1 }} />
-        <TouchableOpacity onPress={() => router.replace('/student/student-home')}
+        <TouchableOpacity onPress={leaveJournal}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#171233', borderRadius: 28, paddingHorizontal: 26, minHeight: 56, justifyContent: 'center' }}
           accessibilityRole="button" accessibilityLabel="Save Entry">
           <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>Save Entry</Text>
@@ -656,12 +757,15 @@ export default function Journal() {
         </TouchableOpacity>
       </View>
       </KeyboardAvoidingView>
-      {/* Neeche plus sirf Gratitude ke liye hai. */}
+      {/* Neeche plus sirf Gratitude ke liye hai. Keyboard khula ho to
+          chhupa rahe, warna likhne wali jagah dhak leta hai. */}
+      {keyboardInset <= 0 && (
       <TouchableOpacity onPress={() => openGratitudeModal()}
         style={{ position: 'absolute', right: 24, bottom: 104, width: 64, height: 64, borderRadius: 32, backgroundColor: '#E8A33D', alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
         accessibilityRole="button" accessibilityLabel="Add gratitude">
         <Ionicons name="add" size={32} color="#FFFFFF" />
       </TouchableOpacity>
+      )}
 
       {/* Background Customization Modal */}
       <Modal visible={backgroundModal} transparent animationType="slide" onRequestClose={() => setBackgroundModal(false)}>
@@ -845,7 +949,7 @@ export default function Journal() {
               accessibilityState={{ disabled: gratitudeInputs.every(i => !i.trim()) || gratitudeSaved }}
             >
               <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 18 }}>
-                <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color="#FFFFFF" /> {gratitudeSaved ? 'Saved!' : 'Save Entry'}
+                <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color="#5B4BC4" /> {gratitudeSaved ? 'Saved!' : 'Save Entry'}
               </Text>
             </TouchableOpacity>
 
@@ -884,7 +988,7 @@ export default function Journal() {
                     elevation: 2,
                   }}>
                     <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15, marginBottom: 6 }}>
-                      <Ionicons name="calendar-outline" size={14} color="#4B4560" /> {entry.date}
+                      <Ionicons name="calendar-outline" size={14} color="#4B4560" /> {formatDateKey(entry.date)}
                     </Text>
                     {entry.items.map((item, i) => (
                       <Text key={i} style={{ color: colors.text, fontSize: 14, marginBottom: 3, lineHeight: 20, opacity: 0.9 }}>

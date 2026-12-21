@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { formatSlotTime } from '@/lib/bookingSlots';
 
 interface SessionHistoryItemProps {
   session: any;
@@ -9,13 +10,19 @@ interface SessionHistoryItemProps {
 }
 
 export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session, onDelete, deleting }) => {
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'approved': return '#5E9C76';
-      case 'pending': return '#D9A441';
-      default: return '#C2436B';
+  const statusKey = String(session.status ?? '').trim().toLowerCase();
+  const statusView = (() => {
+    switch (statusKey) {
+      case 'pending': return { label: 'Waiting for approval', color: '#9A6B14' };
+      case 'approved':
+      case 'confirmed': return { label: 'Confirmed', color: '#3F7A57' };
+      case 'completed': return { label: 'Completed', color: '#2E6BD8' };
+      case 'rejected':
+      case 'declined': return { label: 'Not accepted', color: '#C2436B' };
+      case 'cancelled': return { label: 'Cancelled', color: '#6E6A85' };
+      default: return { label: 'Status not available', color: '#6E6A85' };
     }
-  };
+  })();
 
   const parsedDate = session.session_date ? new Date(session.session_date) : null;
   const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
@@ -31,9 +38,9 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
             <Ionicons name={session.session_type === 'peer_listener' ? 'people-outline' : 'medkit-outline'} size={14} color="#5B4BC4" /> {session.session_type === 'peer_listener' ? 'Peer Listener Session' : 'Expert Consultation'}
           </Text>
           <Text style={styles.detail}>Date: {dateLabel}</Text>
-          <Text style={styles.detail} numberOfLines={2}>Time: {session.session_time || 'Unknown time'}</Text>
-          <Text style={[styles.status, { color: getStatusColor(session.status) }]}>
-            Status: {String(session.status || 'unknown').toUpperCase()}
+          <Text style={styles.detail} numberOfLines={2}>Time: {formatSlotTime(session.session_time)}</Text>
+          <Text style={[styles.status, { color: statusView.color }]}>
+            Status: {statusView.label}
           </Text>
         </View>
         <TouchableOpacity

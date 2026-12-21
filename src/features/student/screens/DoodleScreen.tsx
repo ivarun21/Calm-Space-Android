@@ -6,8 +6,8 @@ import { ReactNativeZoomableView } from '@openspacelabs/react-native-zoomable-vi
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View, StatusBar } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { doodlePathForCommit } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
@@ -17,7 +17,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
-// Conditional import for Skia to handle Expo Go limitations
+// Conditional import: drawing library may be unavailable
 let Canvas: any = null;
 let Path: any = null;
 
@@ -152,6 +152,18 @@ export default function EnhancedDoodle() {
     ]);
   };
 
+  // Hardware back asks before throwing the drawing away, same as
+  // the on-screen back button.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleClose();
+      return true;
+    });
+    return () => subscription.remove();
+    // handleClose reads the latest paths via this dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paths]);
+
   const handleClear = () => {
     if (paths.length === 0 && !currentPath) return;
     Alert.alert('Clear Doodle', 'Remove the whole drawing? This cannot be undone.', [
@@ -263,7 +275,7 @@ export default function EnhancedDoodle() {
     }
   };
 
-  // Show fallback UI if Skia is not available (e.g., in Expo Go)
+  // Fallback UI if the drawing library is not available
   if (!Canvas || !Path) {
     return (
       <View style={{ flex: 1, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
@@ -273,10 +285,7 @@ export default function EnhancedDoodle() {
           <Ionicons name="color-palette-outline" size={22} color="#171233" /> Doodle Feature
         </Text>
         <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#4B4560' }}>
-          The doodle feature requires a development build to work properly. It's not available in Expo Go.
-        </Text>
-        <Text style={{ fontSize: 14, marginBottom: 30, textAlign: 'center', color: '#4B4560' }}>
-          To use this feature, please create a development build or use a physical device build.
+          Drawing is not available on this device right now. Please try again later.
         </Text>
         <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
         </View>
@@ -529,12 +538,13 @@ export default function EnhancedDoodle() {
 
         <TouchableOpacity
           onPress={saveToGallery}
-          disabled={isSaving}
+          disabled={isSaving || (paths.length === 0 && !currentPath)}
           accessibilityRole="button"
           accessibilityLabel="Share doodle"
-          accessibilityState={{ disabled: isSaving, busy: isSaving }}
+          accessibilityState={{ disabled: isSaving || (paths.length === 0 && !currentPath), busy: isSaving }}
           style={{
-            backgroundColor: '#A7F3D0',
+            backgroundColor: paths.length === 0 && !currentPath ? Colors.surface : isSaving ? '#6EE7B7' : '#A7F3D0',
+            opacity: isSaving ? 0.65 : 1,
             flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
             elevation: 2,
             shadowColor: '#8B7AC8',
@@ -543,7 +553,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Ionicons name="share-outline" size={20} color="#5B4BC4" /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' }}>Share</Text>
+          <Ionicons name={isSaving ? 'hourglass-outline' : 'share-outline'} size={20} color="#5B4BC4" style={{ opacity: paths.length === 0 && !currentPath ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 && !currentPath ? 0.3 : 1 }}>{isSaving ? 'Sharing…' : 'Share'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleUndo}

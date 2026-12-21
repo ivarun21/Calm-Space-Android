@@ -61,7 +61,8 @@ export function planSessionReminders(
   for (const row of rows) {
     const bookingId = row.id == null ? '' : String(row.id);
     if (!bookingId || seen.has(bookingId)) continue;
-    if (typeof row.status !== 'string' || !REMINDER_STATUSES.has(row.status)) {
+    if (typeof row.status !== 'string' ||
+        !REMINDER_STATUSES.has(row.status.trim().toLowerCase())) {
       continue;
     }
     if (typeof row.session_date !== 'string') continue;
@@ -126,6 +127,15 @@ export async function syncSessionReminders(userId: string): Promise<void> {
   if (!Notifications || !userId) return;
   try {
     if ((await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') {
+      // Notifications band hain to pehle se scheduled reminders bhi
+      // cancel karo — band karne ke baad purana reminder na baje.
+      const stored = await readStoredMap(userId);
+      for (const entry of Object.values(stored)) {
+        await Notifications.cancelScheduledNotificationAsync(entry.id).catch(
+          () => undefined,
+        );
+      }
+      await AsyncStorage.removeItem(reminderMapKey(userId)).catch(() => undefined);
       return;
     }
     const permission = (await Notifications.getPermissionsAsync()) as {
@@ -143,6 +153,7 @@ export async function syncSessionReminders(userId: string): Promise<void> {
       .or(`student_id.eq.${userId},expert_id.eq.${userId}`)
       .gte('session_date', from)
       .lte('session_date', to)
+      .order('session_date', { ascending: true })
       .limit(50);
     if (error) {
       logger.warn('Session reminders could not load bookings');

@@ -9,6 +9,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
 import { useEffect, useState } from "react";
 import { ensureAutoSlots } from "@/lib/autoSchedule";
+import { PanelTabBar } from '@/components/PanelTabBar';
 
 const PeerScreen = () => {
     const router = useRouter();
@@ -59,6 +60,7 @@ const PeerScreen = () => {
     };
 
     return (
+      <>
         <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
             {/* Header */}
             <View style={styles.header}>
@@ -114,6 +116,9 @@ const PeerScreen = () => {
                 </Text>
             </View>
         </LinearGradient>
+        {/* Fixed tab bar, baaki tab screens jaisa hi — dead-end nahi. */}
+        <PanelTabBar panel="student" active="peer" isPeer registration={profile?.registration_number ? String(profile.registration_number) : undefined} />
+      </>
     );
 };
 

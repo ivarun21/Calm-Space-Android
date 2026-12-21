@@ -30,7 +30,9 @@ export function mapLibraryResources(rows: LibraryRow[] | null | undefined): Lear
   const mapped = (rows ?? []).map((item, index) => {
     const title = text(item.resource_title || item.title || item.name) || 'Untitled Resource';
     const fileUrl = text(item.file_url || item.url);
-    const category = text(item.category) || 'REMEMBER BETTER';
+    // Category na ho to blank: screen use chhupa deti hai, koi
+    // bana hua label ("REMEMBER BETTER") sach nahi hota.
+    const category = text(item.category).trim();
     const rawId = item.id;
     const id =
       rawId != null && String(rawId).length > 0

@@ -79,11 +79,11 @@ export default function ToolkitFocus() {
   const scannerTypes = [
     { challenge: "Name all the RED things around you", color: "#C2436B", icon: "ellipse" as const },
     { challenge: "Name all the BLUE things around you", color: "#5B4BC4", icon: "ellipse" as const },
-    { challenge: "Name all the GREEN things around you", color: "#5E9C76", icon: "ellipse" as const },
+    { challenge: "Name all the GREEN things around you", color: "#3E7A55", icon: "ellipse" as const },
     { challenge: "Name all the ROUND things around you", color: "#4B4560", icon: "ellipse-outline" as const },
-    { challenge: "Name all the SQUARE things around you", color: "#B3A6E6", icon: "square-outline" as const },
+    { challenge: "Name all the SQUARE things around you", color: "#6D5BD0", icon: "square-outline" as const },
     { challenge: "Name all the SOFT things around you", color: "#4B4560", icon: "heart-outline" as const },
-    { challenge: "Name all the SHINY things around you", color: "#E7E4FB", icon: "sparkles-outline" as const },
+    { challenge: "Name all the SHINY things around you", color: "#B8860B", icon: "sparkles-outline" as const },
     { challenge: "Name all the WOODEN things around you", color: "#4B4560", icon: "leaf-outline" as const }
   ];
 
@@ -329,7 +329,7 @@ export default function ToolkitFocus() {
                 <TouchableOpacity
                   key={index}
                   style={{
-                    backgroundColor: selectedCategory === index ? '#B3A6E6' : '#E7E4FB',
+                    backgroundColor: selectedCategory === index ? '#6D5BD0' : '#E7E4FB',
                     borderRadius: 20,
                     padding: 15,
                     marginHorizontal: 5,
@@ -364,7 +364,7 @@ export default function ToolkitFocus() {
                 {alphabet.map((letter) => (
                   <View key={letter} style={{ width: '48%', marginBottom: 10 }}>
                     <View style={{
-                      backgroundColor: wordAnswers[letter] ? '#B3A6E6' : '#FFFFFF',
+                      backgroundColor: wordAnswers[letter] ? '#6D5BD0' : '#FFFFFF',
                       borderRadius: 16,
                       padding: 12,
                       borderWidth: 1,
@@ -373,7 +373,7 @@ export default function ToolkitFocus() {
                       <Text style={{
                         fontSize: 18,
                         fontWeight: 'bold',
-                        color: wordAnswers[letter] ? '#fff' : '#B3A6E6',
+                        color: wordAnswers[letter] ? '#fff' : '#6D5BD0',
                         marginBottom: 5
                       }}>
                         {letter}
@@ -400,7 +400,7 @@ export default function ToolkitFocus() {
 
               <TouchableOpacity
                 style={{
-                  backgroundColor: '#B3A6E6',
+                  backgroundColor: '#6D5BD0',
                   borderRadius: 20,
                   padding: 15,
                   margin: 20,
@@ -425,7 +425,7 @@ export default function ToolkitFocus() {
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingTop: 20, paddingBottom: 20 + wordBuilderScroll.keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '92%', flexShrink: 1 }}>
             <TouchableOpacity onPress={() => { setShowScanner(false); resetStates(); }} style={{ alignSelf: 'flex-end', marginBottom: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close Name All Things">
-              <Ionicons name="close" size={18} color="#B3A6E6" />
+              <Ionicons name="close" size={18} color="#6D5BD0" />
             </TouchableOpacity>
 
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
@@ -537,7 +537,7 @@ export default function ToolkitFocus() {
               accessibilityRole="button"
               accessibilityLabel={scannerActive ? 'Pause challenge' : scannerStarted ? 'Resume challenge' : 'Start challenge'}
               style={{
-                backgroundColor: scannerActive ? '#C2436B' : '#8B7AC8',
+                backgroundColor: scannerActive ? '#C2436B' : '#6D5BD0',
                 borderRadius: 16,
                 padding: 15,
                 minHeight: 44,
