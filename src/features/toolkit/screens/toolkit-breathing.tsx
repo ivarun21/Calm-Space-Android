@@ -213,10 +213,10 @@ function BreathPacerWithAudio() {
       <Text style={{ color: '#5B4BC4', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
       <View style={{ flexDirection: 'row', marginTop: 16 }}>
         <TouchableOpacity activeOpacity={0.85} onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#5B4BC4', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
-          <Text style={{ color: '#FFFFFF', fontSize: 18 }}>+</Text>
+          <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#F7F0FE', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
-          <Text style={{ color: '#171233', fontSize: 18 }}>▼</Text>
+          <Ionicons name={showList ? 'chevron-up' : 'chevron-down'} size={20} color="#171233" />
         </TouchableOpacity>
       </View>
       {showList && (

@@ -740,6 +740,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               maxToRenderPerBatch={10}
               windowSize={9}
               removeClippedSubviews
+              keyboardShouldPersistTaps="handled"
               style={styles.messagesList}
               refreshControl={
                 <RefreshControl

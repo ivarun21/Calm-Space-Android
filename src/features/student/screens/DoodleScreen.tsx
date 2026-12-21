@@ -555,7 +555,7 @@ export default function EnhancedDoodle() {
             flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
           }}
         >
-          <Text style={{ fontSize: 20, opacity: paths.length === 0 ? 0.3 : 1 }}>↩️</Text><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 ? 0.3 : 1 }}>Undo</Text>
+          <Ionicons name="arrow-undo-outline" size={20} color="#171233" style={{ opacity: paths.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 ? 0.3 : 1 }}>Undo</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -568,7 +568,7 @@ export default function EnhancedDoodle() {
             flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
           }}
         >
-          <Text style={{ fontSize: 20, opacity: redoStack.length === 0 ? 0.3 : 1 }}>↪️</Text><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: redoStack.length === 0 ? 0.3 : 1 }}>Redo</Text>
+          <Ionicons name="arrow-redo-outline" size={20} color="#171233" style={{ opacity: redoStack.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: redoStack.length === 0 ? 0.3 : 1 }}>Redo</Text>
         </TouchableOpacity>
 
       </View>

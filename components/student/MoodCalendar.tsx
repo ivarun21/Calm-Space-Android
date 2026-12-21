@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View, Text, TouchableOpacity 
 import { countCompletedMoodSlots } from '@/lib/moodSafety';
 import { getTodayKey } from '@/hooks/useMoodTracking';
 import { MoodGrid } from '@/components/student/MoodGrid';
+import { MoodIcon, moodKindForEmoji, moodLabelForEmoji } from '@/components/student/MoodIcon';
 import Svg, { Circle as SvgCircle, Polyline } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '@/lib/appAlert';
@@ -166,11 +167,11 @@ export const MoodCalendar = ({
                     borderWidth: isToday && !selected ? 2 : 0, borderColor: '#2E6BD8', opacity: isFuture ? 0.35 : 1 }}
                   onPress={() => { setSelectedDay(day); handleCalendarPress(day); }}
                   accessibilityRole="button"
-                  accessibilityLabel={`${day} ${monthNames[currentMonth]} ${currentYear}${mood ? `, mood ${mood}` : ', no mood recorded'}${isToday ? ', today' : ''}`}
+                  accessibilityLabel={`${day} ${monthNames[currentMonth]} ${currentYear}${mood ? `, mood ${moodLabelForEmoji(mood)}` : ', no mood recorded'}${isToday ? ', today' : ''}`}
                   accessibilityState={{ selected, disabled: isFuture }}
                 >
                   <Text style={{ fontSize: 15, fontWeight: selected ? '800' : '600', color: selected ? '#FFFFFF' : '#4B4560' }}>{day}</Text>
-                  {!!mood && <Text style={{ fontSize: 9, lineHeight: 10 }}>{mood}</Text>}
+                  {!!mood && <MoodIcon kind={moodKindForEmoji(mood)} size={14} />}
                 </TouchableOpacity>
               ) : <View style={{ width: 44, height: 44 }} />}
             </View>
@@ -183,7 +184,7 @@ export const MoodCalendar = ({
         <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#4B4560', fontWeight: '700' }}>DAILY REFLECTION</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 }}>
           <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', flex: 1 }} numberOfLines={1}>{monthNames[currentMonth]} {clampedSelectedDay}</Text>
-          {!!selectedMood && <Text style={{ fontSize: 13, color: '#4B4560' }}>{selectedMood} {selectedEntries[selectedEntries.length - 1]?.label ?? ''}</Text>}
+          {!!selectedMood && (<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><MoodIcon kind={moodKindForEmoji(selectedMood)} size={20} /><Text style={{ fontSize: 13, color: '#171233', fontWeight: '600' }}>{selectedEntries[selectedEntries.length - 1]?.label ?? moodLabelForEmoji(selectedMood)}</Text></View>)}
         </View>
         <Text style={{ fontSize: 14, color: '#4B4560', lineHeight: 20, marginTop: 8 }}>
           {selectedEntries.length

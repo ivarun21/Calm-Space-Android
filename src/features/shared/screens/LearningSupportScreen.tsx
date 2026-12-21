@@ -297,7 +297,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           accessibilityRole="button"
           accessibilityLabel="Upload resource"
         >
-          <Text style={styles.uploadButtonText}>＋ Upload Resource</Text>
+          <Text style={styles.uploadButtonText}>+ Upload Resource</Text>
         </TouchableOpacity>
       )}
 

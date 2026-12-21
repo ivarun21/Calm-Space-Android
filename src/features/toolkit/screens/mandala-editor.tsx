@@ -195,13 +195,14 @@ const SampleMandala = () => {
             <Text style={styles.sectionTitle}>Colours</Text>
             <View style={styles.selectedColourWrap}>
               <View style={[styles.selectedColourDot, { backgroundColor: selectedColor }]} />
-              <Text style={styles.selectedColourText}>{selectedColor}</Text>
+              <Text style={styles.selectedColourText}>Selected</Text>
             </View>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.colourRow}>
             {predefinedColors.map((color) => (
               <TouchableOpacity
                 key={color}
+                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 onPress={() => setSelectedColor(color)}
                 style={[
                   styles.colorCircle,
@@ -214,6 +215,7 @@ const SampleMandala = () => {
               />
             ))}
             <TouchableOpacity
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
               onPress={() => setShowColorPicker(true)}
               style={[styles.colorCircle, styles.addColorCircle]}
               accessibilityRole="button"
@@ -416,8 +418,8 @@ const styles = StyleSheet.create({
     height: "100%",
   },
   templateName: {
-    fontSize: 9.5,
-    lineHeight: 11,
+    fontSize: 10.5,
+    lineHeight: 12,
     color: '#4B4560',
     textAlign: "center",
     fontWeight: "600",
@@ -440,9 +442,9 @@ const styles = StyleSheet.create({
     borderColor: '#E2D5F0',
   },
   selectedColourText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: "700",
-    color: '#4B4560',
+    color: '#171233',
   },
   colourRow: {
     alignItems: "center",

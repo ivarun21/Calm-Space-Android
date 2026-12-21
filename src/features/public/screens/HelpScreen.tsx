@@ -161,7 +161,7 @@ export default function Help() {
               <TextInput
                 style={styles.fieldInput}
                 placeholder="Enter your full name"
-                placeholderTextColor="#8A84A3"
+                placeholderTextColor="#6E6A85"
                 value={name}
                 onChangeText={setName}
                 autoCapitalize="words"
@@ -174,7 +174,7 @@ export default function Help() {
               <TextInput
                 style={styles.fieldInput}
                 placeholder="e.g., name@example.com"
-                placeholderTextColor="#8A84A3"
+                placeholderTextColor="#6E6A85"
                 value={email}
                 onChangeText={(text) => setEmail(text.toLowerCase().trim())}
                 keyboardType="email-address"
@@ -188,7 +188,7 @@ export default function Help() {
               <TextInput
                 style={styles.fieldInput}
                 placeholder="Enter if you have one"
-                placeholderTextColor="#8A84A3"
+                placeholderTextColor="#6E6A85"
                 value={registrationNumber}
                 onChangeText={(text) => setRegistrationNumber(text.replace(/[^0-9]/g, ''))}
                 keyboardType="numeric"
@@ -203,7 +203,7 @@ export default function Help() {
               <TextInput
                 style={styles.textInput}
                 placeholder="Describe your issue or question..."
-                placeholderTextColor="#8A84A3"
+                placeholderTextColor="#6E6A85"
                 value={message}
                 onChangeText={setMessage}
                 multiline

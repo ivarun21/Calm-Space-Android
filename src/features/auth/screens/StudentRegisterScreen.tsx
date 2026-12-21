@@ -404,27 +404,27 @@ export default function StudentRegister() {
             <Text style={styles.noticeText}>Please fill the form carefully. Multiple registration attempts may trigger a security cooldown.</Text>
 
             <Text style={styles.label}>Full Name</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={name} onChangeText={handleNameChange} placeholder="e.g. Alex Smith" placeholderTextColor="#8A84A3" autoCapitalize="words" maxLength={INPUT_LIMITS.name} accessibilityLabel="Full Name" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={name} onChangeText={handleNameChange} placeholder="e.g. Alex Smith" placeholderTextColor="#6E6A85" autoCapitalize="words" maxLength={INPUT_LIMITS.name} accessibilityLabel="Full Name" />
 
             <Text style={styles.label}>Email-Id</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={email} onChangeText={handleEmailChange} placeholder="e.g.@example.com" placeholderTextColor="#8A84A3" keyboardType="email-address" autoCapitalize="none" maxLength={INPUT_LIMITS.email} accessibilityLabel="Email-Id" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={email} onChangeText={handleEmailChange} placeholder="e.g.@example.com" placeholderTextColor="#6E6A85" keyboardType="email-address" autoCapitalize="none" maxLength={INPUT_LIMITS.email} accessibilityLabel="Email-Id" />
 
             <Text style={styles.label}>Registration No.</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={registrationNumber} onChangeText={handleRegistrationChange} placeholder="@registration no." placeholderTextColor="#8A84A3" keyboardType="numeric" maxLength={INPUT_LIMITS.registrationNumber} accessibilityLabel="Registration number" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={registrationNumber} onChangeText={handleRegistrationChange} placeholder="@registration no." placeholderTextColor="#6E6A85" keyboardType="numeric" maxLength={INPUT_LIMITS.registrationNumber} accessibilityLabel="Registration number" />
 
             <Text style={styles.label}>Password</Text>
             <View style={styles.passwordWrapper}>
-              <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} value={password} onChangeText={setPassword} placeholder="••••••••" placeholderTextColor="#8A84A3" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
+              <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} value={password} onChangeText={setPassword} placeholder="••••••••" placeholderTextColor="#6E6A85" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
               <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.passwordToggle} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
-                <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A84A3" />
+                <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#6E6A85" />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.label}>Confirm Password</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#8A84A3" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#6E6A85" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
 
             <View style={styles.consentRow}>
-              <TouchableOpacity onPress={() => setConsentAccepted((v) => !v)} accessibilityRole="checkbox" accessibilityLabel="Accept Terms and Privacy Policy" accessibilityState={{ checked: consentAccepted }} style={[styles.checkbox, consentAccepted && styles.checkboxChecked]}>
+              <TouchableOpacity onPress={() => setConsentAccepted((v) => !v)} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }} accessibilityRole="checkbox" accessibilityLabel="Accept Terms and Privacy Policy" accessibilityState={{ checked: consentAccepted }} style={[styles.checkbox, consentAccepted && styles.checkboxChecked]}>
                 {consentAccepted && <Ionicons name="checkmark" size={16} color="#fff" />}
               </TouchableOpacity>
               <Text style={styles.consentText}>

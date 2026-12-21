@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   },
   monthLabel: { fontSize: 15, fontWeight: 'bold', color: '#171233' },
   navButton: {
-    width: 40, height: 40, borderRadius: 24, alignItems: 'center',
+    width: 44, height: 44, borderRadius: 24, alignItems: 'center',
     justifyContent: 'center', backgroundColor: '#EFE9FB',
   },
   navDisabled: { opacity: 0.5 },

@@ -247,7 +247,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   style={[styles.chip, chip === 'specialty' && styles.chipActive]}
                   accessibilityRole="button" accessibilityLabel="Specialty"
                   accessibilityState={{ selected: chip === 'specialty' }}>
-                  <Text style={[styles.chipText, chip === 'specialty' && styles.chipTextActive]}>Specialty ▾</Text>
+                  <Text style={[styles.chipText, chip === 'specialty' && styles.chipTextActive]}>Specialty</Text>
                 </TouchableOpacity>
               </View>
               {loadingExperts ? (

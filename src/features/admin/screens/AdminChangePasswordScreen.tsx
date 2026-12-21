@@ -163,7 +163,7 @@ export default function AdminChangePassword() {
               value={password}
               onChangeText={setPassword}
               placeholder="Enter your current password"
-              placeholderTextColor="#8A84A3"
+              placeholderTextColor="#6E6A85"
               maxLength={INPUT_LIMITS.existingPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowCurrent(!showCurrent)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showCurrent ? 'Hide current password' : 'Show current password'}>
@@ -186,7 +186,7 @@ export default function AdminChangePassword() {
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="Enter your new password"
-              placeholderTextColor="#8A84A3"
+              placeholderTextColor="#6E6A85"
               maxLength={INPUT_LIMITS.newPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNew(!showNew)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showNew ? 'Hide new password' : 'Show new password'}>
@@ -209,7 +209,7 @@ export default function AdminChangePassword() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Confirm new password"
-              placeholderTextColor="#8A84A3"
+              placeholderTextColor="#6E6A85"
               maxLength={INPUT_LIMITS.newPassword}
             />
             <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowConfirm(!showConfirm)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={showConfirm ? 'Hide confirm password' : 'Show confirm password'}>

@@ -22,6 +22,25 @@ export function moodKindForLabel(label: string): MoodKind {
   return LABEL_KIND[label] ?? 'neutral';
 }
 
+// Purani entries mood ko emoji key se rakhti hain; screen par hamesha
+// apna yellow MoodIcon dikhta hai, emoji kabhi nahi.
+const EMOJI_KIND: Record<string, MoodKind> = {
+  '😄': 'happy', '🙂': 'good', '😐': 'neutral', '😔': 'sad',
+  '😡': 'angry', '😰': 'anxious', '😖': 'stressed', '🥱': 'tired',
+};
+const EMOJI_LABEL: Record<string, string> = {
+  '😄': 'Happy', '🙂': 'Good', '😐': 'Neutral', '😔': 'Sad',
+  '😡': 'Angry', '😰': 'Anxious', '😖': 'Stressed', '🥱': 'Tired',
+};
+
+export function moodKindForEmoji(emoji: string): MoodKind {
+  return EMOJI_KIND[emoji] ?? 'neutral';
+}
+
+export function moodLabelForEmoji(emoji: string): string {
+  return EMOJI_LABEL[emoji] ?? '';
+}
+
 const INK = '#7A4A12';
 const FILL = '#FFD94D';
 const CREAM = '#FFB84D';

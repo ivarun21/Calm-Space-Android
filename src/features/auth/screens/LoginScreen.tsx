@@ -519,13 +519,13 @@ useEffect(() => {
           <Text style={styles.welcomeTitle}>Welcome Back</Text>
 
           <Text style={styles.inputLabel}>Email-Id / Registration No.</Text>
-          <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#8A84A3" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
+          <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#6E6A85" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
 
           <Text style={styles.inputLabel}>Password</Text>
           <View style={styles.passwordContainer}>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#8A84A3" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#6E6A85" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
             <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
-              <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#8A84A3" />
+              <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#6E6A85" />
             </TouchableOpacity>
           </View>
 

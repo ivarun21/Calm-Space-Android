@@ -340,7 +340,7 @@ export default function Emergency() {
         onConfirm={onRationaleConfirm}
         onCancel={() => setIsRationaleVisible(false)}
         title="Location Access Required"
-        description="To provide immediate help during an emergency, we need to share your precise location coordinates with authorized responders. Your location is ONLY shared when you tap 'Share My Location' and is stored securely in our database (Supabase) for safety tracking. We NEVER track your location in the background."
+        description="To provide immediate help during an emergency, we need to share your precise location coordinates with authorized responders. Your location is ONLY shared when you tap 'Share My Location' and is stored securely for safety tracking. We NEVER track your location in the background."
         iconName="pin"
         buttonText="Allow Location Access"
       />

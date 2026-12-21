@@ -174,6 +174,11 @@ export const ExpertCommunityTab = ({
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         keyExtractor={(item, index) => String(item.id ?? index)}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        removeClippedSubviews
         renderItem={({ item }) => (
           <CommunityPost
             item={item}

@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
   },
   avatarText: { color: '#5B4BC4', fontWeight: 'bold', fontSize: 17 },
   squareName: { fontWeight: 'bold', color: '#171233', fontSize: 12, textAlign: 'center' },
-  squareEmail: { color: '#4B4560', fontSize: 10, textAlign: 'center', marginTop: 2 },
+  squareEmail: { color: '#4B4560', fontSize: 11, textAlign: 'center', marginTop: 2 },
   deleteButton: {
     minHeight: 48, alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#FBDCE6', borderRadius: 999, marginBottom: 10, paddingHorizontal: 10,

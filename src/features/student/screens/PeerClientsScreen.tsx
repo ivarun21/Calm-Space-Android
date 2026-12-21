@@ -660,6 +660,7 @@ export default function PeerClientsPage() {
 
       {/* Filter Tabs */}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.filterContainer}

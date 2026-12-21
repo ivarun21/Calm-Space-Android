@@ -612,6 +612,10 @@ export default function AdminHome() {
         onEndReached={loadMorePosts}
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        removeClippedSubviews
         contentContainerStyle={{ flexGrow: 1, paddingBottom: GLASS_TAB_BAR_SPACE }}
         ListEmptyComponent={(
           <Text style={styles.infoText}>{loadingPosts ? 'Loading posts...' : 'No posts yet'}</Text>

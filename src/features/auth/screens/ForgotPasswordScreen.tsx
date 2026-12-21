@@ -178,7 +178,7 @@ export default function ForgotPasswordScreen() {
       <TextInput
         style={styles.input}
         placeholder={placeholder}
-        placeholderTextColor="#8A84A3"
+        placeholderTextColor="#6E6A85"
         value={value}
         onChangeText={set}
         autoCapitalize="none"
