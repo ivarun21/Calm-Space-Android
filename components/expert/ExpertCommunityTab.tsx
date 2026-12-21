@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { profilePics } from '@/constants/ProfilePhotos';
 import type { CommunityPost as CommunityPostType } from '@/types/Community';
-import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
+import { SignedCommunityImage, SignedCommunityVideo } from '@/components/community/SignedCommunityMedia';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { authorRoleLabel } from '@/lib/expertCommunityAuthor';
 import { useQueryClient } from '@tanstack/react-query';
@@ -73,15 +73,13 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
       {!!item.content && <Text style={styles.content}>{item.content}</Text>}
 
       {!!item.media_url && isVideo && (
-        <CommunityVideoPlayer uri={item.media_url} style={styles.video} />
+        <SignedCommunityVideo uri={item.media_url} style={styles.video} />
       )}
       {!!item.media_url && !isVideo && !mediaFailed && (
-        <Image
-          source={{ uri: item.media_url }}
+        <SignedCommunityImage
+          uri={item.media_url}
           style={styles.media}
-          resizeMode="contain"
           onError={() => setFailedMediaUri(item.media_url)}
-          accessibilityLabel="Post image"
         />
       )}
       {!!item.media_url && !isVideo && mediaFailed && (

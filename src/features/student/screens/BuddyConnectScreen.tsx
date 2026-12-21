@@ -17,7 +17,7 @@ import { filterBlockedContent } from '@/lib/userSafety';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
-import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
+import { SignedCommunityImage, SignedCommunityVideo } from '@/components/community/SignedCommunityMedia';
 import {
   captureCommunityMedia,
   friendlyCommunityMediaError,
@@ -705,21 +705,19 @@ export default function BuddyConnect() {
             {!!item.media_url && (
               <View style={{ marginBottom: 10 }}>
                 {item.media_type === 'image' ? (
-                  <ExpoImage
-                    source={{ uri: item.media_url }}
-                    style={{
-                      width: '78%',
-                      aspectRatio: 1,
-                      alignSelf: 'center',
-                      borderRadius: 20,
-                      backgroundColor: '#EFE9FB',
-                    }}
-                    contentFit="contain"
-                    cachePolicy="memory-disk"
-                    transition={200}
-                  />
+                  <SignedCommunityImage
+                      expo
+                      uri={item.media_url}
+                      style={{
+                        width: '78%',
+                        aspectRatio: 1,
+                        alignSelf: 'center',
+                        borderRadius: 20,
+                        backgroundColor: '#EFE9FB',
+                      }}
+                    />
                 ) : (
-                  <CommunityVideoPlayer uri={item.media_url} />
+                  <SignedCommunityVideo uri={item.media_url} />
                 )}
               </View>
             )}

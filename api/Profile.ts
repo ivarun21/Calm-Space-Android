@@ -8,6 +8,12 @@ import { storageService } from "@/lib/storageService";
 import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
 import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
 import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
+
+// Hardening ke baad profiles ke gupt column (PIN hash, band key)
+// API se nahi milenge: select("*") chalega hi nahi. Hamesha ye
+// saaf column list mango.
+export const OWN_PROFILE_COLUMNS =
+  "id, name, username, type, registration_number, course, phone_number, date_of_birth, email, profile_picture_index, bio";
 import { deletionFailureMessage, isAccountGoneAfterDelete, isDeletionServiceMissing } from "@/lib/accountDeletion";
 
 export const useGetProfileList = (user_type: string) => {
@@ -55,7 +61,7 @@ export const useProfile = (userId: string | null | undefined) => {
       }
       const { data, error } = await supabase
         .from("profiles")
-        .select("*")
+        .select(OWN_PROFILE_COLUMNS)
         .eq("id", userId)
         .maybeSingle();
 
@@ -86,7 +92,7 @@ export const useSaveProfileChanges = () => {
           name: data.name,
         })
         .eq("id", data.id)
-        .select()
+        .select(OWN_PROFILE_COLUMNS)
         .maybeSingle();
 
       if (error) throw new Error('Profile changes could not be saved');
@@ -129,7 +135,7 @@ export const useUpdateProfilePicture = () => {
           profile_picture_index: data.profilePictureIndex,
         })
         .eq("id", data.id)
-        .select()
+        .select(OWN_PROFILE_COLUMNS)
         .maybeSingle();
 
       if (error) throw new Error('Profile photo update failed');
@@ -340,7 +346,7 @@ export const useUpdateProfileDetails = () => {
       if (data.dateOfBirth !== undefined) patch.date_of_birth = data.dateOfBirth;
       if (!Object.keys(patch).length) throw new Error('Nothing to save');
       const { data: updated, error } = await supabase
-        .from("profiles").update(patch).eq("id", data.id).select().maybeSingle();
+        .from("profiles").update(patch).eq("id", data.id).select(OWN_PROFILE_COLUMNS).maybeSingle();
       if (error || !updated) throw new Error('Profile details could not be saved');
       if (data.phoneNumber !== undefined && String(updated.phone_number) !== data.phoneNumber) throw new Error('Profile details could not be saved');
       if (data.username !== undefined && updated.username !== data.username) throw new Error('Profile details could not be saved');
@@ -393,7 +399,7 @@ export const useUpdateBio = () => {
         .from("profiles")
         .update({ bio: bio || null })
         .eq("id", data.id)
-        .select()
+        .select(OWN_PROFILE_COLUMNS)
         .maybeSingle();
       if (error || !updated || (updated.bio ?? '') !== bio) {
         throw new Error('Bio could not be saved');

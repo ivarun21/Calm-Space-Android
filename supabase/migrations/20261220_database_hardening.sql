@@ -1,24 +1,18 @@
--- Database hardening (20 Dec 2026, Varun approved, live apply pending).
--- Maksad: database/API kisi unknown ke haath lage to private data na
--- padh paye, chhedkhani na kar paye. User details sirf admin ko.
+-- Database hardening SAFE version (21 Dec 2026).
+-- Pehle signed-URL wala app build phone par check ho, PHIR ye chalao.
+-- Bucket public band isi SQL mein hai: purane app build mein photo
+-- tootegi, naye build mein signed URL se chalegi.
 --
--- 1. profiles ke secret column (recovery PIN hash, band key copies)
---    API se kisi ko nahi dikhenge, khud user ko bhi nahi. Sirf
---    security-definer RPC unhe chhoote hain.
--- 2. Anon (bina login) ko public tables par koi adhikaar nahi,
---    sirf help form insert bacha hai (login se pehle help).
--- 3. Anon sirf wahi function chala sakta hai jo login se pehle
---    chahiye: login email lookup, username/registration check,
---    forgot-password details check. Baaki sab band.
--- 4. Storage media/library sirf login ke baad padha jayega.
---    NOTE: bucket ka "public" flag dashboard mein alag se band
---    karna hoga, warna public URL policy ko bypass karta hai.
---    App ke image URL signed/authenticated hone chahiye, ye phone
---    par check karke hi live karna.
+-- 1. profiles ke gupt column (PIN hash, band key) API se band.
+-- 2. Bina login (anon) ko table/view band, sirf help insert.
+-- 3. Bina login sirf login-se-pehle wale function; login ke baad
+--    wale saare function authenticated ko wapas diye gaye hain
+--    (purana SQL ye nahi karta tha, app ke RPC toot sakte the).
+-- 4. media/library_pdfs bucket private, sirf login ke baad read.
 
 begin;
 
--- 1. Secret columns chhupao: table SELECT hata kar baaki column do.
+-- 1. Secret columns chhupao.
 do $$
 declare cols text;
 begin
@@ -33,19 +27,24 @@ begin
   execute format('grant select (%s) on table public.profiles to authenticated', cols);
 end $$;
 
--- 2. Anon ko tables se bahar, help insert ke alawa.
+-- 2. Anon ko tables + views se bahar, help insert ke alawa.
 do $$
 declare t record;
 begin
-  for t in
-    select tablename from pg_tables where schemaname = 'public'
-  loop
+  for t in select tablename from pg_tables where schemaname = 'public' loop
     execute format('revoke all on table public.%I from anon', t.tablename);
+  end loop;
+  for t in select viewname from pg_views where schemaname = 'public' loop
+    execute format('revoke all on table public.%I from anon', t.viewname);
+  end loop;
+  for t in select sequence_name from information_schema.sequences
+           where sequence_schema = 'public' loop
+    execute format('grant usage on sequence public.%I to anon', t.sequence_name);
   end loop;
 end $$;
 grant insert on table public.help to anon;
 
--- 3. Anon function allowlist.
+-- 3. Function: anon allowlist, baaki authenticated.
 do $$
 declare f record;
 begin
@@ -54,23 +53,38 @@ begin
       from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public'
-       and p.proname not in (
-         'get_login_email', 'check_username_exists',
-         'check_registration_exists', 'verify_password_reset_details'
-       )
   loop
     execute format('revoke execute on function %s from anon, public', f.sig);
+    execute format('grant execute on function %s to authenticated', f.sig);
+    if f.proname in (
+      'get_login_email', 'check_username_exists',
+      'check_registration_exists', 'check_phone_exists',
+      'verify_password_reset_details',
+      'login_block_status', 'record_login_attempt',
+      'create_password_reset_otp', 'reveal_password_reset_otp',
+      'verify_password_reset_otp', 'reset_password_with_otp'
+    ) then
+      execute format('grant execute on function %s to anon', f.sig);
+    end if;
   end loop;
 end $$;
 
--- 4. Storage sirf authenticated.
+-- 4. Storage private: policy + bucket public flag band.
 drop policy if exists "media_public_read" on storage.objects;
+drop policy if exists "media_authenticated_read" on storage.objects;
 create policy "media_authenticated_read" on storage.objects
   for select to authenticated
   using (bucket_id = 'media');
 drop policy if exists "library_pdfs_public_read" on storage.objects;
+drop policy if exists "library_pdfs_authenticated_read" on storage.objects;
 create policy "library_pdfs_authenticated_read" on storage.objects
   for select to authenticated
   using (bucket_id = 'library_pdfs');
+update storage.buckets set public = false
+ where id in ('media', 'library_pdfs');
 
 commit;
+
+-- Verify (alag chalao):
+-- select id, public from storage.buckets where id in ('media','library_pdfs');
+-- dono public = false aana chahiye.

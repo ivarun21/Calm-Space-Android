@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CommunityPost } from '@/types/Community';
 import { formatRelativeTime } from '@/lib/utils';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { CommunityVideoPlayer } from '@/components/community/CommunityVideoPlayer';
+import { SignedCommunityImage, SignedCommunityVideo } from '@/components/community/SignedCommunityMedia';
 
 interface CommunityPostCardProps {
   post: CommunityPost;
@@ -123,12 +123,10 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
       {!!post.media_url && (
         <View style={styles.mediaContainer}>
           {mediaKind === 'image' && !mediaFailed ? (
-            <Image
-              source={{ uri: post.media_url }}
+            <SignedCommunityImage
+              uri={post.media_url}
               style={styles.media}
-              resizeMode="contain"
               onError={() => setFailedMediaUri(post.media_url ?? null)}
-              accessibilityLabel="Post image"
             />
           ) : mediaKind === 'image' ? (
             <View style={styles.videoPlaceholder} accessibilityLabel="Post image could not be loaded">
@@ -136,7 +134,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
               <Text style={styles.videoText}>Image unavailable</Text>
             </View>
           ) : mediaKind === 'video' ? (
-            <CommunityVideoPlayer uri={post.media_url} style={styles.video} />
+            <SignedCommunityVideo uri={post.media_url} style={styles.video} />
           ) : (
             <View style={styles.videoPlaceholder} accessibilityLabel="Post media could not be shown">
               <Ionicons name="document-outline" size={48} color="white" />

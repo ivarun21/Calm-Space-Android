@@ -6,6 +6,7 @@ import { Alert, Linking } from "react-native";
 import { logger } from "@/lib/logger";
 import { isSafeExternalUrl, openExternalUrl } from "@/lib/externalLinkSafety";
 import { mapLibraryResources } from "@/lib/learningResources";
+import { resolveSignedStorageUrl } from "@/lib/signedStorageUrl";
 
 
 interface PreviewHandlers {
@@ -78,13 +79,7 @@ export const downloadResource = async (
               try {
                 let fileUrl = resource.file_url;
 
-                if (!fileUrl?.startsWith("http")) {
-                  const { data } = supabase.storage
-                    .from("library_pdfs")
-                    .getPublicUrl(fileUrl);
-
-                  fileUrl = data.publicUrl;
-                }
+                fileUrl = (await resolveSignedStorageUrl(fileUrl, "library_pdfs")) ?? fileUrl;
 
                 const supported = isSafeExternalUrl(fileUrl) && await Linking.canOpenURL(fileUrl);
                 if (!supported || !(await openExternalUrl(fileUrl))) {
@@ -118,13 +113,7 @@ export const previewResource = async (
   try {
     let fileUrl = resource.file_url;
 
-    if (!fileUrl.startsWith("http")) {
-      const { data } = supabase.storage
-        .from("library_pdfs")
-        .getPublicUrl(fileUrl);
-
-      fileUrl = data.publicUrl;
-    }
+    fileUrl = (await resolveSignedStorageUrl(fileUrl, "library_pdfs")) ?? fileUrl;
 
     if (resource.file_type?.startsWith("image/")) {
       setSelectedResource({ ...resource, file_url: fileUrl });
