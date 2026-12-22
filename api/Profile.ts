@@ -51,6 +51,11 @@ export const useProfile = (userId: string | null | undefined) => {
     queryKey: ["profile", userId],
     queryFn: async () => {
       if (!userId) return null;
+      // Session gaya ho (logout/account delete) to RPC/table ko
+      // haath hi mat lagao: anon call database log me
+      // "permission denied" deti hai aur profile milta bhi nahi.
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session?.user?.id !== userId) return null;
 
       // Own full profile via RPC once the migration is applied;
       // fall back to the direct own-row read until then.

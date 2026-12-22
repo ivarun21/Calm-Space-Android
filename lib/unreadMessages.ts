@@ -162,8 +162,10 @@ export function startUnreadMessageWatcher(userId: string): void {
       void refreshUnreadCount(userId);
     })
     .on('postgres_changes', {
+      // DELETE par filter mat lagao: purani row me receiver_id
+      // pakka nahi milta aur database "invalid column for
+      // filter" deta hai. Count refresh waise bhi apna hi hai.
       event: 'DELETE', schema: 'public', table: 'messages',
-      filter: `receiver_id=eq.${userId}`,
     }, () => {
       void refreshUnreadCount(userId);
     })
