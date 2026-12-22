@@ -11,7 +11,6 @@ import { decryptMessageRows } from '@/lib/privateData';
 import { ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
-import { RefreshConfig } from '@/constants/RefreshConfig';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { seedChatCacheFromInbox } from '@/lib/chatMessageCache';
 import { logger } from '@/lib/logger';
@@ -48,6 +47,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   // Sequence guard: only the newest inbox load may write state, so a
   // slow older snapshot cannot overwrite a fresher one.
   const loadSequenceRef = useRef(0);
+  // Realtime burst (kai messages ek saath) par ek hi inbox reload:
+  // har event par full reload ki jagah 300ms debounce.
+  const realtimeReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [searchText, setSearchText] = useState('');
   const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
@@ -91,6 +93,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   }, [profileRowMissing, signedInUserId]);
 
   // Load once on focus, then poll only while the message inbox is visible.
+  // Realtime primary hai; poll sirf 60s fallback hai agar socket miss ho jaye.
   // Avoid three simultaneous initial fetches on a fresh inbox mount.
   useFocusEffect(
     useCallback(() => {
@@ -100,7 +103,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
       const refreshInterval = setInterval(() => {
         void loadSentMessages();
-      }, RefreshConfig.MESSAGES_REFRESH_INTERVAL);
+      }, 60000);
 
       return () => clearInterval(refreshInterval);
     }, [profile?.id])
@@ -131,12 +134,19 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
     // Postgres Changes supports a single-column filter per binding; an
     // or(...) filter never matches. Subscribe to each direction separately.
-    const onInsert = () => {
-      loadSentMessages();
+    // Debounce: ek saath kai realtime events aayein to 300ms me
+    // sirf ek reload; akela message bhi 300ms ke andar dikh jata hai.
+    const scheduleReload = () => {
+      if (realtimeReloadTimerRef.current) {
+        clearTimeout(realtimeReloadTimerRef.current);
+      }
+      realtimeReloadTimerRef.current = setTimeout(() => {
+        realtimeReloadTimerRef.current = null;
+        loadSentMessages();
+      }, 300);
     };
-    const onUpdate = () => {
-      loadSentMessages();
-    };
+    const onInsert = scheduleReload;
+    const onUpdate = scheduleReload;
     const channel = supabase
       .channel(uniqueChannelName(`conversations_${profile.id}`))
       .on('postgres_changes', {
@@ -156,10 +166,15 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         filter: `sender_id=eq.${profile.id}`,
       }, onUpdate)
       .subscribe((status) => {
-        if (shouldCatchUp(status) || shouldRetry(status)) onInsert();
+        // Reconnect catch-up turant, debounce ke bina.
+        if (shouldCatchUp(status) || shouldRetry(status)) loadSentMessages();
       });
 
     return () => {
+      if (realtimeReloadTimerRef.current) {
+        clearTimeout(realtimeReloadTimerRef.current);
+        realtimeReloadTimerRef.current = null;
+      }
       void supabase.removeChannel(channel);
     };
     }, [profile?.id])
