@@ -1,3 +1,4 @@
+import { useAppRefresh } from '@/lib/useAppRefresh';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
@@ -145,11 +146,17 @@ export default function AdminSetting() {
     return () => { void supabase.removeChannel(channel); };
   }, [adminId, fetchHelpMessages]);
 
-  const onRefresh = () => {
+  const { refreshing: appRefreshing, onRefresh: refreshWholeApp } = useAppRefresh();
+  const onRefresh = async () => {
     if (!adminId || refreshing) return;
     setRefreshing(true);
     setChildRefreshKey((key) => key + 1);
-    void fetchHelpMessages(true);
+    try {
+      // Poori app ka data sync; circle tab tak ghoomta rahega.
+      await Promise.all([fetchHelpMessages(true), refreshWholeApp()]);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const [deletingHelpId, setDeletingHelpId] = useState<string | null>(null);
@@ -326,7 +333,7 @@ export default function AdminSetting() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#F7F0FE" />
+          <RefreshControl refreshing={refreshing || appRefreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#F7F0FE" />
         }
       >
         {/* Quick Actions Section */}
