@@ -134,13 +134,6 @@ export function AppVersionSettingsSection() {
   return (
     <View style={styles.card}>
       <Text style={styles.title}>App Update Setting</Text>
-      <Text style={styles.help}>
-        This phone is on version {current.name} (code {current.code}). After a new version
-        reaches the Play Store, set the latest and minimum codes both to the new code to make
-        the update compulsory: older apps will stop and only show Update Now. Later, raise
-        only the latest code for a normal update banner, and raise the minimum again when an
-        old version must stop.
-      </Text>
       {loading ? (
         <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading app update setting" />
       ) : (
@@ -219,7 +212,6 @@ const styles = StyleSheet.create({
     shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
   title: { color: '#171233', fontSize: 17, fontWeight: 'bold', marginBottom: 6 },
-  help: { color: '#4B4560', fontSize: 13, lineHeight: 19, marginBottom: 12 },
   note: {
     color: '#C2610C',
     backgroundColor: '#FDEBD7',
