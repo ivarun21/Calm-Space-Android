@@ -78,6 +78,9 @@ export function GlassTabBar({
   const pendingTokenRef = useRef(0);
   const pendingRef = useRef(false);
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
+  // Touch-down aur release dono handlePress bulate hain; dusri
+  // baar wahi tap dobara navigation na kare, isliye yaad rakho.
+  const lastTapRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
 
   const itemWidth = barWidth > 0 && items.length > 0 ? (barWidth - 16) / items.length : 0;
 
@@ -154,6 +157,10 @@ export function GlassTabBar({
   }, [activeIndex, activeKey, itemWidth, slideBubbleTo]);
 
   const handlePress = (item: GlassTabItem, index: number) => {
+    // Ek hi tap ke touch-down aur release me se sirf pehla chale.
+    const now = Date.now();
+    if (lastTapRef.current.key === item.key && now - lastTapRef.current.at < 1000) return;
+    lastTapRef.current = { key: item.key, at: now };
     if (item.key === selectedKey && !pendingRef.current) {
       item.onPress();
       return;
@@ -166,12 +173,14 @@ export function GlassTabBar({
     const token = pendingTokenRef.current + 1;
     pendingTokenRef.current = token;
     pendingRef.current = true;
+    // Pehle screen badlo, phir bubble: bar ka re-render navigation
+    // ko ek frame bhi peeche na kare.
+    item.onPress();
     setSelectedKey(item.key);
     slideBubbleTo(index, () => {
       if (pendingTokenRef.current !== token) return;
       pendingRef.current = false;
     });
-    item.onPress();
   };
 
   if (keyboardVisible) return null;
@@ -233,6 +242,8 @@ export function GlassTabBar({
                 <TouchableOpacity
                   activeOpacity={0.7}
                   key={item.key}
+                  delayPressIn={0}
+                  onPressIn={() => handlePress(item, index)}
                   onPress={() => handlePress(item, index)}
                   accessibilityRole="tab"
                   accessibilityLabel={item.badge ? `${item.label}, ${item.badge} unread messages` : item.label}

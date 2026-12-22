@@ -23,7 +23,7 @@ import AppUpdateGate from '@/components/AppUpdateGate';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { hideNavigationBar, keepNavigationBarHidden } from '@/lib/immersiveNavigation';
+import { keepNavigationBarHidden } from '@/lib/immersiveNavigation';
 import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -271,11 +271,11 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         {/* Tab screens cross-fade instead of sliding, so the fixed
             glass tab bar stays in one place and only the page
             behind it changes (Varun, 21 Dec 2026). */}
-        <Stack.Screen name="student/(home)/student-home" options={{ animation: 'fade', animationDuration: 180 }} />
-        <Stack.Screen name="student/(home)/peer-screen" options={{ animation: 'fade', animationDuration: 180 }} />
-        <Stack.Screen name="student/(community)/buddy-connect" options={{ animation: 'fade', animationDuration: 180 }} />
-        <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'fade', animationDuration: 180 }} />
-        <Stack.Screen name="student/(support)/emergency" options={{ animation: 'fade', animationDuration: 180 }} />
+        <Stack.Screen name="student/(home)/student-home" options={{ animation: 'fade', animationDuration: 90 }} />
+        <Stack.Screen name="student/(home)/peer-screen" options={{ animation: 'fade', animationDuration: 90 }} />
+        <Stack.Screen name="student/(community)/buddy-connect" options={{ animation: 'fade', animationDuration: 90 }} />
+        <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'fade', animationDuration: 90 }} />
+        <Stack.Screen name="student/(support)/emergency" options={{ animation: 'fade', animationDuration: 90 }} />
       </Stack>
       {decision.action !== 'allow' && (
         <LinearGradient
@@ -442,12 +442,6 @@ export default function RootLayout() {
   // an edge swipe reveals them briefly. Keyboard/dialogs/scrolling on
   // older phones can show them again, so keep putting them back.
   useEffect(() => keepNavigationBarHidden(), []);
-
-  // Screen badalne par bhi dobara hide karo, picker/camera se wapas
-  // aane par Android aksar navigation buttons dikha deta hai.
-  useEffect(() => {
-    void hideNavigationBar();
-  }, [segments]);
 
   useEffect(() => {
     const checkSecurity = async () => {

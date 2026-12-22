@@ -388,7 +388,7 @@ useEffect(() => {
         Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
         return;
       }
-      Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 1000 });
+      Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 2000 });
       // Password se private key banti hai: dusre phone par wahi login
       // se messages/journal khul jate hain. Purane booking reason
       // plain hain to encrypt migration bhi yahin se chalta hai.

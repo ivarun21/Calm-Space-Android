@@ -8,9 +8,9 @@ export default function ExpertLayout() {
     <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }}>
       {/* Tab screens cross-fade so the fixed glass tab bar stays
           in one place and only the page behind it changes. */}
-      <Stack.Screen name="(home)/expert-home" options={{ animation: 'fade', animationDuration: 180 }} />
-      <Stack.Screen name="(settings)/expert-setting" options={{ animation: 'fade', animationDuration: 180 }} />
-      <Stack.Screen name="(support)/emergency" options={{ animation: 'fade', animationDuration: 180 }} />
+      <Stack.Screen name="(home)/expert-home" options={{ animation: 'fade', animationDuration: 90 }} />
+      <Stack.Screen name="(settings)/expert-setting" options={{ animation: 'fade', animationDuration: 90 }} />
+      <Stack.Screen name="(support)/emergency" options={{ animation: 'fade', animationDuration: 90 }} />
     </Stack>
   );
 }
