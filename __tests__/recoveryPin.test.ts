@@ -44,8 +44,8 @@ describe('recovery PIN', () => {
     expect(migration).toContain('password_reset_otp_uses');
     expect(migration).toContain('mark_reset_otp_used');
     const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
-    expect(screen).toContain('verifyResetOtp');
-    expect(screen).toContain('verifyResetDetails');
+    expect(screen).toContain('checkInAppResetOtp');
+    expect(screen).toContain('requestInAppResetOtp');
     // PIN Forgot Password ke andar nahi, app entry wale gate par hai.
     expect(screen).not.toContain('restoreKeyPairWithPin');
     const gate = read('components/RecoveryPinGate.tsx');
@@ -102,8 +102,9 @@ describe('recovery PIN gate, registration and PIN forgot', () => {
     expect(migration).toContain('password_reset_otp_uses');
     expect(migration).toContain("interval '15 minutes'");
     const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
-    expect(screen).toContain('Send a New Code');
-    expect(screen).toContain('Go to My Account');
-    expect(screen).toContain('nothing is deleted');
+    expect(screen).toContain('Get a New OTP');
+    expect(screen).toContain('Go to Log-In');
+    expect(screen).toContain('markKeyRecoveryNeeded');
+    expect(screen).toContain('nothing is');
   });
 });

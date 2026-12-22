@@ -278,13 +278,131 @@ export function maskEmail(email: string): string {
 
 
 
-// OTP sirf email par jata hai (20 Dec 2026, Varun ka order): code
-// app mein kabhi nahi dikhta. Supabase Auth recovery email bhejta
-// hai, usi email mein 6-digit code likha aata hai. User email app
-// mein code dekh kar yahan daalta hai. Password tabhi badalta hai
-// jab New Password screen poori karke Update dabaye. Code sahi ho,
-// New screen tak pahunche aur back kar jaye to password nahi
-// badalta, purana password hi rehta hai.
+// Forgot Password OTP app mein dikhta hai (23 Dec 2026, Varun ka
+// pakka faisla). Saare security sawal aur email theek hon tabhi
+// server OTP banakar table mein save karta hai aur app ko deta
+// hai. User neeche wale box mein wahi OTP daalta hai, sahi ho to
+// New Password aur Confirm Password aata hai. Password tabhi
+// badalta hai jab woh screen poori karke Update dabaye. Back
+// karne par purana password hi rehta hai. Forgot PIN wala email
+// code isse alag hai, woh waisa hi rehta hai.
+export type InAppOtpRequest =
+  | { status: 'ok'; otp: string }
+  | { status: 'mismatch' | 'rate_limited' | 'not_ready' | 'error' };
+
+export async function requestInAppResetOtp(
+  details: ForgotPasswordDetails,
+  client: any = supabase,
+): Promise<InAppOtpRequest> {
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('request_password_reset_otp', {
+        p_email: details.email,
+        p_registration_number: Number(details.registrationNumber),
+        p_date_of_birth: details.dateOfBirth,
+        p_phone_number: details.phoneNumber,
+      }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password reset OTP',
+    )) as { data: any; error: unknown };
+    if (error) {
+      return { status: isMissingRpc(error) ? 'not_ready' : 'error' };
+    }
+    if (data?.status === 'ok' && /^\d{6}$/.test(String(data.otp ?? ''))) {
+      return { status: 'ok', otp: String(data.otp) };
+    }
+    if (data?.status === 'mismatch' || data?.status === 'rate_limited') {
+      return { status: data.status };
+    }
+    return { status: 'error' };
+  } catch {
+    return { status: 'error' };
+  }
+}
+
+export type InAppOtpCheck =
+  'ok' | 'wrong' | 'expired' | 'too_many_attempts' | 'not_ready' | 'error';
+
+export function inAppOtpMessage(status: InAppOtpCheck): string {
+  switch (status) {
+    case 'wrong':
+      return 'That OTP is not correct. Please check the OTP shown above and try again.';
+    case 'expired':
+      return 'This OTP has expired. Please get a new OTP.';
+    case 'too_many_attempts':
+      return 'Too many wrong tries. This OTP is closed. Please get a new OTP.';
+    case 'not_ready':
+      return 'The OTP service is not ready yet. Please contact the Support Team.';
+    case 'error':
+      return 'We could not check the OTP right now. Please check your connection and try again.';
+    default:
+      return '';
+  }
+}
+
+export async function checkInAppResetOtp(
+  email: string,
+  otp: string,
+  client: any = supabase,
+): Promise<InAppOtpCheck> {
+  if (!/^\d{6}$/.test(otp.trim())) return 'wrong';
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('check_password_reset_otp', {
+        p_email: email.trim().toLowerCase(),
+        p_otp: otp.trim(),
+      }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password reset OTP check',
+    )) as { data: unknown; error: unknown };
+    if (error) return isMissingRpc(error) ? 'not_ready' : 'error';
+    if (data === 'ok' || data === 'wrong' || data === 'expired'
+        || data === 'too_many_attempts') return data;
+    return 'error';
+  } catch {
+    return 'error';
+  }
+}
+
+export type InAppPasswordReset =
+  | { status: 'ok'; userId: string | null }
+  | { status: Exclude<InAppOtpCheck, 'ok'> | 'weak_password' };
+
+export async function resetPasswordWithInAppOtp(
+  email: string,
+  otp: string,
+  newPassword: string,
+  client: any = supabase,
+): Promise<InAppPasswordReset> {
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('reset_password_with_otp_v2', {
+        p_email: email.trim().toLowerCase(),
+        p_otp: otp.trim(),
+        p_new_password: newPassword,
+      }),
+      AUTH_TIMEOUTS.authMs,
+      'Password update',
+    )) as { data: any; error: unknown };
+    if (error) {
+      return { status: isMissingRpc(error) ? 'not_ready' : 'error' };
+    }
+    if (data?.status === 'ok') {
+      return {
+        status: 'ok',
+        userId: typeof data.user_id === 'string' ? data.user_id : null,
+      };
+    }
+    if (data?.status === 'wrong' || data?.status === 'expired'
+        || data?.status === 'too_many_attempts'
+        || data?.status === 'weak_password') {
+      return { status: data.status };
+    }
+    return { status: 'error' };
+  } catch {
+    return { status: 'error' };
+  }
+}
 export async function updatePasswordAfterOtp(
   newPassword: string,
   client: any = supabase,

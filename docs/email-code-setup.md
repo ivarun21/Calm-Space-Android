@@ -1,9 +1,16 @@
-# Email code setup (Forgot Password / Forgot PIN)
+# Email code setup (Forgot PIN)
 
-App ka code sahi hai: security details match hone par
-`resetPasswordForEmail` se Supabase recovery email bhejta hai aur
-user 6-digit code daalta hai. Code na aane ki wajah Supabase ki
-email setting hai, app nahi:
+Forgot Password ka OTP ab app mein dikhta hai (23 Dec 2026,
+Varun ka faisla): security sawal aur email theek hon to OTP
+table mein nayi row bankar app mein dikhta hai, iske liye email
+sender nahi chahiye. Uske liye sirf
+`supabase/migrations/20261223_forgot_password_otp_in_app.sql`
+live lagani hai, Varun ki haan se.
+
+Forgot PIN ab bhi email code se chalta hai: security details
+match hone par `resetPasswordForEmail` se Supabase recovery
+email bhejta hai aur user 6-digit code daalta hai. Code na aane
+ki wajah Supabase ki email setting hai, app nahi:
 
 1. **Custom SMTP lagao.** Supabase ka apna email sender sirf
    project team ke email par bhejta hai, student ke Gmail par

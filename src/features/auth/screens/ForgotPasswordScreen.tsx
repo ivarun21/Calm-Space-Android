@@ -9,40 +9,39 @@ import {
 import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import {
-  abandonPasswordReset,
-  maskEmail,
-  resetOtpErrorMessage,
-  sendResetOtpDetailed,
-  updatePasswordAfterOtp,
+  checkInAppResetOtp,
+  inAppOtpMessage,
+  requestInAppResetOtp,
+  resetPasswordWithInAppOtp,
   validateForgotPasswordDetails,
   validateForgotSecurityDetails,
-  verifyResetDetails,
-  verifyResetOtp,
 } from '@/lib/forgotPassword';
+import { markKeyRecoveryNeeded } from '@/lib/privateData';
 import PinBoxes from '@/components/PinBoxes';
 import { DateField } from '@/components/DateField';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 type Step = 'details' | 'email' | 'otp' | 'password' | 'done';
 
-// Forgot Password kram (Varun, 22 Dec 2026): pehle security
+// Forgot Password kram (Varun, 23 Dec 2026): pehle security
 // details (registration, DOB, phone) ke sawal -> phir email ->
-// details account se match hon tabhi Send Code se 6-digit code
-// email par jata hai, app mein code kabhi nahi dikhta -> user
-// email app mein code dekh kar yahan daalta hai -> code match ->
-// new password screen poori karne par hi password badalta hai,
-// back karne par purana password hi rehta hai. PIN yahan nahi
-// maanga jata: password ho jane ke baad account mein entry par
-// app security PIN maangta hai, aur PIN bhool jaye to wahi
-// Forgot PIN aata hai. Data delete kabhi nahi.
+// saare sawal aur email account se theek match hon tabhi OTP
+// banta hai, table mein save hota hai aur app mein dikhta hai ->
+// user neeche wale box mein wahi OTP daalta hai -> OTP sahi ho
+// to New Password aur Confirm Password aata hai -> woh screen
+// poori karne par hi password badalta hai, back karne par purana
+// password hi rehta hai. Login par app Security PIN ek baar
+// maangta hai, aur PIN bhool jaye to wahi Forgot PIN aata hai.
+// Data delete kabhi nahi.
 export default function ForgotPasswordScreen() {
   const router = useRouter();
-  // Email box aur Send Code keyboard ke upar rahen: manual inset +
+  // Email box aur Get OTP keyboard ke upar rahen: manual inset +
   // focus-scroll, Login/Register wala hi pattern.
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const [step, setStep] = useState<Step>('details');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [shownOtp, setShownOtp] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -66,8 +65,8 @@ export default function ForgotPasswordScreen() {
   };
 
   // Pehle security sawal, phir email. Pehle page par sirf format
-  // check hota hai; account se match email wale page par Send Code
-  // dabane par hota hai, aur code tabhi jata hai jab match ho.
+  // check hota hai; account se match email wale page par Get OTP
+  // dabane par hota hai, aur OTP tabhi dikhta hai jab match ho.
   const submitDetails = () => run(async () => {
     const checked = validateForgotSecurityDetails({
       registrationNumber, dateOfBirth, phoneNumber,
@@ -87,8 +86,8 @@ export default function ForgotPasswordScreen() {
       Toast.show({ type: 'error', text1: checked.error });
       return;
     }
-    const matched = await verifyResetDetails(checked.value);
-    if (matched === 'rate_limited') {
+    const result = await requestInAppResetOtp(checked.value);
+    if (result.status === 'rate_limited') {
       Toast.show({
         type: 'error',
         text1: 'Too many tries.',
@@ -96,15 +95,14 @@ export default function ForgotPasswordScreen() {
       });
       return;
     }
-    if (matched === 'error') {
+    if (result.status === 'not_ready' || result.status === 'error') {
       Toast.show({
         type: 'error',
-        text1: 'We could not check your details right now.',
-        text2: 'Please check your connection and try again.',
+        text1: inAppOtpMessage(result.status),
       });
       return;
     }
-    if (matched !== 'matched') {
+    if (result.status !== 'ok') {
       Toast.show({
         type: 'error',
         text1: 'Those details do not match this account.',
@@ -112,29 +110,40 @@ export default function ForgotPasswordScreen() {
       });
       return;
     }
-    const result = await sendResetOtpDetailed(checked.value.email);
-    if (!result.sent) {
-      Toast.show({ type: 'error', text1: resetOtpErrorMessage(result) });
-      return;
-    }
+    setShownOtp(result.otp);
     setOtp('');
     setStep('otp');
   });
 
   const resendOtp = () => run(async () => {
-    const result = await sendResetOtpDetailed(email);
-    if (!result.sent) {
-      Toast.show({ type: 'error', text1: resetOtpErrorMessage(result) });
+    const checked = validateForgotPasswordDetails({
+      email, registrationNumber, dateOfBirth, phoneNumber,
+    });
+    if (!checked.ok) {
+      Toast.show({ type: 'error', text1: checked.error });
       return;
     }
+    const result = await requestInAppResetOtp(checked.value);
+    if (result.status !== 'ok') {
+      Toast.show({
+        type: 'error',
+        text1: result.status === 'rate_limited'
+          ? 'Too many tries. Please wait for some time and try again.'
+          : result.status === 'mismatch'
+            ? 'Those details do not match this account.'
+            : inAppOtpMessage(result.status),
+      });
+      return;
+    }
+    setShownOtp(result.otp);
     setOtp('');
-    Toast.show({ type: 'success', text1: 'A new code has been sent to your email.' });
+    Toast.show({ type: 'success', text1: 'A new OTP is shown above.' });
   });
 
   const submitOtp = () => run(async () => {
-    const ok = await verifyResetOtp(email, otp).catch(() => false);
-    if (!ok) {
-      Toast.show({ type: 'error', text1: 'That code is not valid. Check the code and try again.' });
+    const status = await checkInAppResetOtp(email, otp);
+    if (status !== 'ok') {
+      Toast.show({ type: 'error', text1: inAppOtpMessage(status) });
       return;
     }
     setStep('password');
@@ -153,25 +162,32 @@ export default function ForgotPasswordScreen() {
     // Password sirf yahan badalta hai, New Password screen poori
     // karke Update dabane par. Isse pehle back karne par purana
     // password hi rehta hai.
-    const ok = await updatePasswordAfterOtp(newPassword);
-    if (!ok) {
-      Toast.show({ type: 'error', text1: 'Your password could not be updated. Please try again.' });
+    const result = await resetPasswordWithInAppOtp(email, otp, newPassword);
+    if (result.status !== 'ok') {
+      Toast.show({
+        type: 'error',
+        text1: result.status === 'weak_password'
+          ? 'Please choose a stronger password.'
+          : inAppOtpMessage(result.status),
+      });
+      if (result.status === 'expired' || result.status === 'too_many_attempts') {
+        setOtp('');
+        setStep('otp');
+      }
       return;
     }
-    // PIN yahan nahi: account mein entry par app khud security
-    // PIN maangega (RecoveryPinGate).
+    // Login par Security PIN ek baar poochha jaye, purana niyam.
+    if (result.userId) await markKeyRecoveryNeeded(result.userId);
     setStep('done');
   });
 
-  // Password badal gaya aur session chalu hai to seedha account par
-  // jao, login screen role ke hisaab se home bhej degi. Entry par
-  // app security PIN maangega; PIN bhool jaye to wahi Forgot PIN
-  // milega, yahan nahi.
+  // Password badal gaya, ab naye password se login karo. Login
+  // par app Security PIN ek baar maangega; PIN bhool jaye to wahi
+  // Forgot PIN milega, yahan nahi.
   const goToAccount = () => router.replace('/');
-  const finish = async () => {
-    // Back karne par password nahi badalta, sirf recovery session
-    // band hota hai aur purana password hi rehta hai.
-    await abandonPasswordReset();
+  const finish = () => {
+    // Back karne par password nahi badalta, purana password hi
+    // rehta hai. Yahan koi session banta hi nahi.
     router.replace('/');
   };
 
@@ -180,7 +196,7 @@ export default function ForgotPasswordScreen() {
   useEffect(() => {
     if (step !== 'otp' && step !== 'password') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      void finish();
+      finish();
       return true;
     });
     return () => subscription.remove();
@@ -252,14 +268,14 @@ export default function ForgotPasswordScreen() {
           {step === 'email' && (
             <>
               <Text style={styles.subtitle}>
-                Now enter the email you use to log in. Tap Send Code, and
-                your 6-digit code will be sent to this email only after
+                Now enter the email you use to log in. Tap Get OTP, and
+                your 6-digit OTP will be shown in the app only after
                 your security details match this account.
               </Text>
               {field('Email-Id', email, setEmail, 'Your email address', {
                 keyboardType: 'email-address', maxLength: INPUT_LIMITS.loginId,
               })}
-              {button('Send Code', submitEmail)}
+              {button('Get OTP', submitEmail)}
               <TouchableOpacity
                 style={styles.backWrap}
                 onPress={() => setStep('details')}
@@ -275,29 +291,32 @@ export default function ForgotPasswordScreen() {
           {step === 'otp' && (
             <>
               <Text style={styles.subtitle}>
-                Your details matched. A 6-digit code has been sent to
-                your email {maskEmail(email)}. Open your email app,
-                see the code there and enter it below. The code works
-                for 5 minutes and only once.
+                Your details matched. Your OTP is shown below. Enter
+                the same OTP in the box. The OTP works for 5 minutes
+                and only once.
               </Text>
+              <View style={styles.codeCard}>
+                <Text style={styles.codeLabel}>Your OTP</Text>
+                <Text style={styles.codeText}>{shownOtp}</Text>
+              </View>
               <PinBoxes
-                label="Email Code"
+                label="Enter OTP"
                 value={otp}
                 onChange={setOtp}
                 autoFocus
                 showDigits
                 onFocus={scrollFocusedIntoView}
               />
-              {button('Verify Code', submitOtp)}
+              {button('Verify OTP', submitOtp)}
               <TouchableOpacity
                 style={styles.backWrap}
                 onPress={resendOtp}
                 disabled={isLoading}
                 accessibilityRole="button"
-                accessibilityLabel="Send a New Code"
+                accessibilityLabel="Get a New OTP"
               >
                 <Text style={styles.backText}>
-                  Send a New Code
+                  Get a New OTP
                 </Text>
               </TouchableOpacity>
             </>
@@ -307,7 +326,7 @@ export default function ForgotPasswordScreen() {
             <>
               <Text style={styles.subtitle}>
                 First answer these security questions. Then we will ask
-                for your email, and your code will be sent only after
+                for your email, and your OTP will be shown only after
                 these details match your account.
               </Text>
               {field('Registration No.', registrationNumber, setRegistrationNumber,
@@ -343,20 +362,20 @@ export default function ForgotPasswordScreen() {
             <View style={styles.doneCard}>
               <Text style={styles.doneText}>Your password has been updated.</Text>
               <Text style={styles.doneText}>
-                Go to your account. The app will ask for your security
-                PIN there to open your older locked journal entries and
-                private messages. Forgot the PIN too? The Forgot PIN option is
-                right there in the same box. Answer the security questions, enter the code
-                sent to your email, and set a new PIN. Your private
-                data comes back and nothing is deleted.
+                Log in with your new password. The app will ask for
+                your security PIN once to open your older locked
+                journal entries and private messages. Forgot the PIN
+                too? The Forgot PIN option is right there in the same
+                box. Your private data comes back and nothing is
+                deleted.
               </Text>
-              {button('Go to My Account', goToAccount)}
+              {button('Go to Log-In', goToAccount)}
             </View>
           )}
 
           <TouchableOpacity
             style={styles.backWrap}
-            onPress={() => { void finish(); }}
+            onPress={finish}
             accessibilityRole="button"
             accessibilityLabel="Back to Log-In"
           >
@@ -367,11 +386,11 @@ export default function ForgotPasswordScreen() {
             <View style={styles.noteCard}>
               <Text style={styles.noteTitle}>A small note</Text>
               <Text style={styles.noteText}>
-                After the reset, the app will ask for your security PIN
-                when you enter your account, so your older locked
-                journal entries and private messages open again. Forgot
-                the PIN too? The Forgot PIN option is right there in
-                the same box.
+                After the reset, log in with your new password. The
+                app will ask for your security PIN once, so your older
+                locked journal entries and private messages open again.
+                Forgot the PIN too? The Forgot PIN option is right
+                there in the same box.
               </Text>
             </View>
           )}
@@ -417,6 +436,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: 8, marginTop: 6, minHeight: 58,
   },
   buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  codeCard: {
+    backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18,
+    borderWidth: 1, borderColor: '#E7E0F5', alignItems: 'center',
+    marginBottom: 18,
+  },
+  codeLabel: { fontSize: 14, color: '#4B4560', marginBottom: 4 },
+  codeText: {
+    fontSize: 34, fontWeight: '800', color: '#171233',
+    letterSpacing: 6,
+  },
   doneCard: {
     backgroundColor: '#F7F0FE', borderRadius: 24, padding: 20,
     borderWidth: 1, borderColor: '#E7E0F5',
