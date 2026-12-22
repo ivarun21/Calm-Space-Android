@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
@@ -18,10 +19,11 @@ export const ExpertMoodTab = ({
   onUpdateEntry,
   onDeleteEntry
 }: ExpertMoodTabProps) => {
+  const insets = useSafeAreaInsets();
   return (
     <ScrollView
       style={{ flex: 1, width: '100%' }}
-      contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}
+      contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: insets.top + 28, paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}
       keyboardShouldPersistTaps="handled"
     >
       <MoodCalendar

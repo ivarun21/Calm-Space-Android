@@ -35,8 +35,9 @@ describe('mood calendar centered in every panel', () => {
     expect(home).toContain("alignItems: 'center', justifyContent: 'center'");
   });
 
-  it('expert mood tab centers content', () => {
+  it('expert mood tab upar se shuru hota hai, notification bar se chipka nahi', () => {
     const expert = read('components/expert/ExpertMoodTab.tsx');
-    expect(expert).toContain("alignItems: 'center', justifyContent: 'center'");
+    expect(expert).toContain("alignItems: 'center', justifyContent: 'flex-start'");
+    expect(expert).toContain('paddingTop: insets.top + 28');
   });
 });

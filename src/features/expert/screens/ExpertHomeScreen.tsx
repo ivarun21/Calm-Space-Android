@@ -1,8 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { profilePics } from '@/constants/ProfilePhotos';
+import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -17,7 +20,6 @@ import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
-import { AnimatedBackground } from '@/components/AnimatedBackground';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
 import { useCommunity } from '@/hooks/useCommunity';
@@ -46,10 +48,28 @@ import { Alert } from '@/lib/appAlert';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
 
 
-// Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
+// Same header offset as the student front page, grown on devices
+// with a taller status bar/notch so nothing touches it.
+const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
+
+// Greeting and the small icon beside the date follow the time of
+// day, same as the student front page.
+function getGreeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? 'Morning Calm' : hour < 17 ? 'Afternoon Calm' : hour < 21 ? 'Evening Calm' : 'Night Calm';
+}
+
+function timeOfDayIcon() {
+  const now = new Date();
+  const time = now.getHours() + now.getMinutes() / 60;
+  if (time >= 5 && time < 8) return { name: 'weather-sunset-up' as const, color: '#E08A2E' };
+  if (time >= 8 && time < 17) return { name: 'weather-sunny' as const, color: '#E8A812' };
+  if (time >= 17 && time < 19.5) return { name: 'weather-sunset-down' as const, color: '#D96C4A' };
+  return { name: 'weather-night' as const, color: '#6E6A85' };
+}
 
 export default function ExpertHome() {
+  const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardComposerInset();
   const blurTargetRef = useRef<View>(null);
   const router = useRouter();
@@ -68,6 +88,9 @@ export default function ExpertHome() {
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
   const { data: profile } = useProfile(session?.user.id);
+  const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
+    ? profile.profile_picture_index
+    : facultyProfilePictureIndex(profile?.course, null, profilePics.length);
 
   // Expert slots for the next 30 days appear automatically.
   useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
@@ -317,42 +340,45 @@ export default function ExpertHome() {
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      {activeTab === 'home' && <AnimatedBackground />}
 
       <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
         <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
         {activeTab === 'home' && (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: HEADER_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-            <View style={{ marginBottom: 20, paddingRight: 56 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="moon" size={16} color="#6E6A85" />
-                <Text style={{ color: '#4B4560', fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingTop: Math.max(HEADER_TOP_PADDING, insets.top + 20), paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
+                <MaterialCommunityIcons name={timeOfDayIcon().name} size={19} color={timeOfDayIcon().color} />
+                <Text style={{ color: '#4B4560', fontSize: 14, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
               </View>
-              <Text style={{ fontSize: 32, fontWeight: '800', color: '#171233', maxWidth: '100%', marginTop: 10 }} numberOfLines={1} adjustsFontSizeToFit>Expert Dashboard</Text>
-              <Text style={{ fontSize: 15, color: '#4B4560', maxWidth: '100%', marginTop: 6 }} numberOfLines={1}>Welcome, {profile?.name}</Text>
               <TouchableOpacity
                 onPress={() => setAnnouncementsOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel={announcements.length ? `Announcements, ${announcements.length}` : 'Announcements'}
-                style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(247, 240, 254, 0.94)', borderWidth: 1, borderColor: '#EFE9FB' }}
+                style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#EFE9FB' }}
               >
-                <Ionicons name="notifications-outline" size={24} color={'#5B4BC4'} />
+                <Ionicons name="notifications-outline" size={22} color={'#5B4BC4'} />
                 {announcements.length > 0 && (
-                  <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' }}>
+                  <View style={{ position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' }}>
                     <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>{announcements.length > 99 ? '99+' : announcements.length}</Text>
                   </View>
                 )}
               </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push('/expert/expert-setting')}>
+                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FEFCFF' }} />
+              </TouchableOpacity>
             </View>
+            <Text style={{ color: '#171233', fontSize: 32, fontWeight: '800', marginTop: 12 }} numberOfLines={2}>{getGreeting()}</Text>
+            <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6, marginBottom: 22 }} numberOfLines={2}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
 
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
 
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', marginTop: 8, marginBottom: 14 }}>Your Space</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
               <ActionButton icon="people" label="My Clients" tint="#EFE9FB" ink="#5B4BC4" onPress={() => router.push('/expert/expert-client')} />
               <ActionButton icon="chatbubbles" label="Consultations" tint="#FBDCE6" ink="#9D174D" badge={unreadMessages} onPress={() => router.push(`/expert/consultation`)} />
               <ActionButton icon="calendar" label="Schedule" tint="#E3EAFB" ink="#2E6BD8" onPress={() => router.push("/expert/schedule")} />
               <ActionButton icon="book" label="Support" tint="#FFFFFF" ink="#5B4BC4" onPress={() => router.push(`/expert/support`)} />
-              <ActionButton icon="sparkles" label="Toolkit" tint="#E4F3E8" ink="#2F6B45" onPress={() => setToolkitOpen(true)} />
+              <ActionButton icon="sparkles" label="Toolkit" tint="#E4F3E8" ink="#2F6B45" wide onPress={() => setToolkitOpen(true)} />
             </View>
           </ScrollView>
         )}
@@ -515,18 +541,18 @@ export default function ExpertHome() {
   );
 }
 
-const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5B4BC4' }: any) => (
+const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5B4BC4', wide = false }: any) => (
   <TouchableOpacity
-    style={{ width: 148, maxWidth: '43%', minHeight: 128, backgroundColor: tint, borderRadius: 28, justifyContent: 'center', alignItems: 'center', margin: 8, paddingHorizontal: 8, paddingVertical: 14, borderWidth: 1, borderColor: '#D9CFF5', shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 4 }}
+    style={{ width: wide ? '100%' : '48%', minHeight: 112, backgroundColor: tint, borderRadius: 28, justifyContent: 'center', alignItems: 'center', marginBottom: 14, paddingHorizontal: 8, paddingVertical: 14, borderWidth: 1, borderColor: '#E7E4FB' }}
     onPress={onPress}
     accessibilityRole="button"
     accessibilityLabel={badge ? `${label}, ${badge} unread messages` : label}
   >
-    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
-      <Ionicons name={icon} size={34} color={ink} />
+    <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: '#FEFCFF', alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
+      <Ionicons name={icon} size={30} color={ink} />
       <UnreadBadge count={badge ?? 0} />
     </View>
-    <Text style={{ color: ink === '#FFFFFF' ? '#171233' : ink, fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
+    <Text style={{ color: '#171233', fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
   </TouchableOpacity>
 );
 
