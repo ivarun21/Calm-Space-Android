@@ -10,16 +10,86 @@ const read = (rel: string) => fs.readFileSync(path.join(__dirname, '..', rel), '
 describe('activity logs per-user redesign', () => {
   const logs = read('components/admin/ActivityLogs.tsx');
 
-  it('list mein 3 column grid, sirf naam aur email', () => {
-    expect(logs).toContain('styles.grid');
-    expect(logs).toContain("width: '31.5%'");
-    // Bandha aspectRatio text ko overlap karata tha; unchai ab
-    // content ke hisaab se badhti hai.
-    expect(logs).toContain('minHeight: 136');
-    expect(logs).not.toContain('aspectRatio: 1');
+  it('search par hi user dikhta hai, lambi list nahi', () => {
+    expect(logs).not.toContain('styles.grid');
+    expect(logs).toContain('Search a user to see their log');
+    expect(logs).toContain('shownUsers.map');
     expect(logs).toContain('{user.name}');
     expect(logs).toContain('{user.email}');
     expect(logs).toContain('setSelectedId(user.id)');
+  });
+
+  it('neeche Recently Logs saare, ending tak, koi limit nahi', () => {
+    expect(logs).toContain('Recently Logs');
+    expect(logs).toContain('Load more logs');
+    expect(logs).toContain('.range(from, from + RECENT_PAGE - 1)');
+    expect(logs).toContain('recentHasMore');
+  });
+
+  it('search naam, registration, email aur phone se hota hai', () => {
+    expect(logs).toContain('Search name, registration number, email or phone number...');
+    expect(logs).toContain("(user.phone ?? '').toLowerCase().includes(q)");
+    expect(logs).toContain("(user.registration ?? '').toLowerCase().includes(q)");
+    expect(logs).toContain('user.email.toLowerCase().includes(q)');
+  });
+
+  it('usage Home ke sabse upar, daily wise bottle bar ke saath', () => {
+    const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
+    expect(home).toContain('<AppUsageCard />');
+    expect(home.indexOf('<AppUsageCard />'))
+      .toBeLessThan(home.indexOf('styles.sectionSwitch'));
+    const card = read('components/admin/AppUsageCard.tsx');
+    expect(card).toContain('App Usage');
+    expect(card).toContain('minutes this week');
+    expect(card).toContain('styles.bottleBody');
+    expect(card).toContain('styles.bottleFill');
+    expect(card).toContain("supabase.rpc('admin_app_usage_daily')");
+    expect(card).toContain('day by day');
+  });
+
+  it('user khulne par last used dikhta hai, Admin shabd nahi', () => {
+    expect(logs).toContain("'Last used'");
+    expect(logs).toContain("supabase.rpc('admin_user_app_usage'");
+    expect(logs).toContain("case 'ADMIN': return 'Support Team';");
+    expect(logs).not.toContain('an admin can delete');
+  });
+
+  it('usage naapna app me chalu hai, SQL file taiyaar hai', () => {
+    const usage = read('lib/appUsage.ts');
+    expect(usage).toContain("supabase.rpc('record_app_usage'");
+    expect(usage).toContain('AppState.addEventListener');
+    const layout = read('app/_layout.tsx');
+    expect(layout).toContain('useAppUsageTracking(userId)');
+    const sql = read('supabase/migrations/20261222_app_usage_time.sql');
+    expect(sql).toContain('create table if not exists public.app_usage_daily');
+    // Account delete par bhi usage rahe: koi foreign key nahi.
+    expect(sql).not.toContain('references public.profiles');
+    expect(sql).not.toContain('references auth.users');
+    expect(sql).toContain('create or replace function public.record_app_usage');
+    expect(sql).toContain('create or replace function public.admin_app_usage_daily');
+    expect(sql).toContain('create or replace function public.admin_user_app_usage');
+  });
+
+  it('user page waisa hi, calendar wise usage add hai', () => {
+    expect(logs).toContain('User Details');
+    expect(logs).toContain('App Usage Calendar');
+    expect(logs).toContain("supabase.rpc(");
+    expect(logs).toContain("'admin_user_app_usage_daily'");
+    expect(logs).toContain('Total this month:');
+    expect(logs).toContain('Previous month');
+    const sql = read('supabase/migrations/20261222_app_usage_time.sql');
+    expect(sql).toContain('create or replace function public.admin_user_app_usage_daily');
+  });
+
+  it('App Update Setting ka note hata, function waisa hi', () => {
+    const section = read('components/admin/AppVersionSettingsSection.tsx');
+    expect(section).not.toContain('This phone is on version');
+    expect(section).not.toContain('styles.help');
+    expect(section).toContain('App Update Setting');
+    expect(section).toContain('Latest version code');
+    expect(section).toContain('Minimum version code');
+    expect(section).toContain('Save Setting');
+    expect(section).toContain('saveAppVersionConfig');
   });
 
   it('only two delete options in English, one-month rule in UI', () => {

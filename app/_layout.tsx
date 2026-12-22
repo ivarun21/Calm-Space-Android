@@ -33,6 +33,7 @@ import PinBoxes from '@/components/PinBoxes';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { verifyPlayIntegrityOnServer } from '@/lib/playIntegrity';
 import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
+import { useAppUsageTracking } from '@/lib/appUsage';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -67,6 +68,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   const router = useRouter();
   const navigationState = useRootNavigationState();
   const userId = session?.user.id ?? null;
+  // App kitna use hua, Support Team panel ke liye naapte raho.
+  useAppUsageTracking(userId);
   // A new access token means a new session assurance level may apply
   // (sign-in, token refresh, MFA verify, or the aal2->aal1 downgrade a
   // password re-sign-in causes), so both the MFA gate and the role are

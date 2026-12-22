@@ -33,6 +33,17 @@ const safeActivityLabel = (action: string): string => {
   return label;
 };
 
+// Role ka naam screen par: Admin shabd user ko kabhi nahi dikhta.
+const roleLabel = (role: string | null | undefined): string => {
+  switch ((role ?? '').toUpperCase()) {
+    case 'ADMIN': return 'Support Team';
+    case 'EXPERT': return 'Mental Health Expert';
+    case 'PEER': return 'Peer Listener';
+    case 'STUDENT': return 'Student';
+    default: return role || 'Student';
+  }
+};
+
 interface LogUser {
   id: string;
   name: string;
@@ -79,19 +90,33 @@ const toUser = (p: Record<string, unknown>): LogUser => ({
 });
 
 /**
- * Admin activity logs, per user.
- * List: one square per user, name and email only.
- * Tap a square: user details on top, then that user's activity
- * (which action was used, and for messages, who it was with).
+ * Support Team activity logs.
+ * Upar search: user dhoondh kar tap karo, uska log aur last used
+ * dikhta hai. Neeche Recently Logs me saare log box me dikhte
+ * hain, ending tak, saare users ki lambi list nahi. App usage
+ * daily wise Support Team Home ke sabse upar dikhta hai.
  * Privacy: message, journal, mood and post content is never queried
  * here; only the action name, the time, and the other user's
- * name/role are shown. Activity is never auto-deleted; an admin can
- * delete it manually, but only activity older than one month.
+ * name/role are shown. Activity is never auto-deleted; the support
+ * team can delete it manually, but only activity older than one month.
  */
 export function ActivityLogs() {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const [data, setData] = useState<LogsData>({ users: [] });
+  const [recentRows, setRecentRows] = useState<ActivityRow[]>([]);
+  const [recentFailed, setRecentFailed] = useState(false);
+  const [recentHasMore, setRecentHasMore] = useState(false);
+  const [recentLoadingMore, setRecentLoadingMore] = useState(false);
+  const [selectedUsage, setSelectedUsage] = useState<
+    { lastUsedAt: string | null; weekMinutes: number } | null>(null);
+  // Calendar wise usage: chuna hua month aur uske har din ke minutes.
+  const [usageMonth, setUsageMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [usageDays, setUsageDays] = useState<Map<string, number>>(new Map());
+  const [usageCalendarReady, setUsageCalendarReady] = useState(false);
   const [selectedRows, setSelectedRows] = useState<ActivityRow[]>([]);
   const [rowsLoading, setRowsLoading] = useState(false);
   const [rowsFailed, setRowsFailed] = useState(false);
@@ -108,6 +133,31 @@ export function ActivityLogs() {
   // closure still holds the selection from when they started.
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
+
+  // Recently Logs: saare log, ending tak. Ek baar me ek page,
+  // neeche Load more dabane par agla page judta hai, koi limit nahi.
+  const RECENT_PAGE = 50;
+  const loadRecentLogs = useCallback(async (from: number) => {
+    try {
+      const { data: rows, error } = await withTimeout(supabase
+        .from('audit_log')
+        .select('id, actor_id, actor_name, actor_role, action, target_type, target_id, details, created_at')
+        .order('created_at', { ascending: false })
+        .range(from, from + RECENT_PAGE - 1));
+      if (error) throw error;
+      const page = (rows ?? []) as ActivityRow[];
+      setRecentRows((prev) => {
+        if (from === 0) return page;
+        const seen = new Set(prev.map((row) => row.id));
+        return [...prev, ...page.filter((row) => !seen.has(row.id))];
+      });
+      setRecentHasMore(page.length === RECENT_PAGE);
+      setRecentFailed(false);
+    } catch {
+      if (from === 0) setRecentFailed(true);
+    }
+  }, []);
+
 
   const load = useCallback(async () => {
     const cached = accountId
@@ -135,7 +185,8 @@ export function ActivityLogs() {
     } finally {
       setLoading(false);
     }
-  }, [accountId]);
+    await loadRecentLogs(0);
+  }, [accountId, loadRecentLogs]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -170,9 +221,56 @@ export function ActivityLogs() {
 
   useEffect(() => {
     setSelectedRows([]);
-    if (selectedId) void loadSelectedRows(selectedId);
-    else rowsSeq.current += 1;
+    setSelectedUsage(null);
+    setUsageDays(new Map());
+    setUsageCalendarReady(false);
+    const now = new Date();
+    setUsageMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+    if (selectedId) {
+      void loadSelectedRows(selectedId);
+      void (async () => {
+        try {
+          const { data: usage, error } = await withTimeout(
+            supabase.rpc('admin_user_app_usage', { p_user_id: selectedId }));
+          if (error) throw error;
+          const row = Array.isArray(usage) ? usage[0] : usage;
+          setSelectedUsage({
+            lastUsedAt: row?.last_used_at ?? null,
+            weekMinutes: Math.round(Number(row?.week_seconds ?? 0) / 60),
+          });
+        } catch {
+          // Usage wala hissa server par abhi nahi laga: last used
+          // taaza activity se dikha denge.
+          setSelectedUsage({ lastUsedAt: null, weekMinutes: 0 });
+        }
+      })();
+    } else rowsSeq.current += 1;
   }, [selectedId, loadSelectedRows]);
+
+  // Calendar wise usage load karo, month badle to phir se.
+  useEffect(() => {
+    if (!selectedId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const monthKey = `${usageMonth.getFullYear()}-${String(usageMonth.getMonth() + 1).padStart(2, '0')}-01`;
+        const { data: rows, error } = await withTimeout(supabase.rpc(
+          'admin_user_app_usage_daily',
+          { p_user_id: selectedId, p_month: monthKey }));
+        if (error) throw error;
+        if (cancelled) return;
+        setUsageDays(new Map((Array.isArray(rows) ? rows : []).map(
+          (row: { day: string; total_seconds: number }) => [
+            String(row.day).slice(0, 10),
+            Math.round(Number(row.total_seconds ?? 0) / 60),
+          ])));
+        setUsageCalendarReady(true);
+      } catch {
+        if (!cancelled) setUsageCalendarReady(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedId, usageMonth]);
 
   const q = query.trim().toLowerCase();
   const shownUsers = q
@@ -180,7 +278,8 @@ export function ActivityLogs() {
         user.name.toLowerCase().includes(q)
         || user.email.toLowerCase().includes(q)
         || (user.registration ?? '').toLowerCase().includes(q)
-        || (user.username ?? '').toLowerCase().includes(q))
+        || (user.username ?? '').toLowerCase().includes(q)
+        || (user.phone ?? '').toLowerCase().includes(q))
     : data.users;
 
   // Safe description of one activity row: never any content.
@@ -190,7 +289,7 @@ export function ActivityLogs() {
       const partnerName = partner?.name
         ?? (typeof row.details?.partner_name === 'string' ? row.details.partner_name : null);
       if (!partnerName) return 'With another user';
-      return `With ${partnerName}${partner?.role ? ` (${partner.role})` : ''}`;
+      return `With ${partnerName}${partner?.role ? ` (${roleLabel(partner.role)})` : ''}`;
     }
     // Role and block actions act on another user: name that user
     // from the loaded user list when we have them.
@@ -199,7 +298,7 @@ export function ActivityLogs() {
     const changedTo = typeof row.details?.to === 'string' && row.details.to
       ? `Changed to ${row.details.to}` : null;
     if (isRoleOrBlock && target) {
-      const who = `For ${target.name}${target.role ? ` (${target.role})` : ''}`;
+      const who = `For ${target.name}${target.role ? ` (${roleLabel(target.role)})` : ''}`;
       return changedTo ? `${who} · ${changedTo}` : who;
     }
     if (changedTo) return changedTo;
@@ -360,15 +459,23 @@ export function ActivityLogs() {
   );
 
   if (selected) {
+    // Last used: app kab use kiya tha. Usage wala record mile to
+    // wahi, warna taaza activity ka time.
+    const lastUsedAt = selectedUsage?.lastUsedAt
+      ?? selectedRows[0]?.created_at ?? null;
     const details: [string, string | null][] = [
       ['Name', selected.name],
       ['Email', selected.email],
       ['Registration number', selected.registration],
       ['Phone', selected.phone],
-      ['Role', selected.role],
+      ['Role', roleLabel(selected.role)],
       ['Faculty', selected.faculty],
       ['Username', selected.username],
       ['Date of birth', selected.dob],
+      ['Last used', lastUsedAt
+        ? new Date(lastUsedAt).toLocaleString() : 'Not recorded yet'],
+      ['App usage this week', selectedUsage
+        ? `${selectedUsage.weekMinutes} minutes` : null],
     ];
     return (
       <View style={styles.container}>
@@ -377,10 +484,10 @@ export function ActivityLogs() {
           onPress={() => setSelectedId(null)}
           disabled={deleting}
           accessibilityRole="button"
-          accessibilityLabel="Back to all users"
+          accessibilityLabel="Back to activity logs"
           accessibilityState={{ disabled: deleting, busy: deleting }}
         >
-          <Text style={styles.backText}>‹ All users</Text>
+          <Text style={styles.backText}>‹ Activity Logs</Text>
         </TouchableOpacity>
 
         <Text style={styles.heading}>User Details</Text>
@@ -391,6 +498,90 @@ export function ActivityLogs() {
               <Text style={styles.detailValue}>{value ?? 'Not added'}</Text>
             </View>
           ))}
+        </View>
+
+        <Text style={styles.heading}>App Usage Calendar</Text>
+        <View style={styles.card}>
+          <View style={styles.calendarHeader}>
+            <TouchableOpacity activeOpacity={0.85}
+              style={styles.calendarNav}
+              onPress={() => setUsageMonth(new Date(
+                usageMonth.getFullYear(), usageMonth.getMonth() - 1, 1))}
+              accessibilityRole="button"
+              accessibilityLabel="Previous month"
+            >
+              <Ionicons name="chevron-back" size={20} color="#5B4BC4" />
+            </TouchableOpacity>
+            <Text style={styles.calendarTitle}>
+              {usageMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+            </Text>
+            <TouchableOpacity activeOpacity={0.85}
+              style={styles.calendarNav}
+              disabled={usageMonth.getFullYear() === new Date().getFullYear()
+                && usageMonth.getMonth() === new Date().getMonth()}
+              onPress={() => setUsageMonth(new Date(
+                usageMonth.getFullYear(), usageMonth.getMonth() + 1, 1))}
+              accessibilityRole="button"
+              accessibilityLabel="Next month"
+            >
+              <Ionicons name="chevron-forward" size={20} color="#5B4BC4" />
+            </TouchableOpacity>
+          </View>
+          {!usageCalendarReady ? (
+            <Text style={styles.note}>
+              Usage counting is not switched on yet. Once it is
+              switched on, daily usage will show on this calendar.
+            </Text>
+          ) : (
+            <>
+              <View style={styles.calendarRow}>
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => (
+                  <Text key={name} style={styles.calendarDayName}>{name}</Text>
+                ))}
+              </View>
+              {(() => {
+                const year = usageMonth.getFullYear();
+                const month = usageMonth.getMonth();
+                const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const today = new Date();
+                const cells: (number | null)[] = [
+                  ...Array.from({ length: firstWeekday }, () => null),
+                  ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+                ];
+                const weeks: (number | null)[][] = [];
+                for (let i = 0; i < cells.length; i += 7) {
+                  weeks.push(cells.slice(i, i + 7));
+                }
+                return weeks.map((week, weekIndex) => (
+                  <View key={weekIndex} style={styles.calendarRow}>
+                    {week.map((date, dayIndex) => {
+                      if (date === null) {
+                        return <View key={dayIndex} style={styles.calendarCell} />;
+                      }
+                      const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+                      const minutes = usageDays.get(key) ?? 0;
+                      const isToday = year === today.getFullYear()
+                        && month === today.getMonth() && date === today.getDate();
+                      return (
+                        <View key={dayIndex}
+                          style={[styles.calendarCell, isToday && styles.calendarToday]}
+                          accessibilityLabel={`${date} ${usageMonth.toLocaleDateString(undefined, { month: 'long' })}: ${minutes} minutes`}>
+                          <Text style={styles.calendarDate}>{date}</Text>
+                          <Text style={minutes > 0 ? styles.calendarMinutes : styles.calendarNoUse}>
+                            {minutes > 0 ? `${minutes}m` : '·'}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ));
+              })()}
+              <Text style={styles.meta}>
+                Total this month: {[...usageDays.values()].reduce((sum, m) => sum + m, 0)} minutes
+              </Text>
+            </>
+          )}
         </View>
 
         <Text style={styles.heading}>Activity (latest 500)</Text>
@@ -429,14 +620,12 @@ export function ActivityLogs() {
     <View style={styles.container}>
       <Text style={styles.heading}>Activity Logs</Text>
       <Text style={styles.note}>
-        Each square is one user. Tap a square to see that user's details
-        and activity. Activity is never deleted automatically; an admin
-        can delete activity older than one month below.
+        Search a user to see their log and when they last used the app.
       </Text>
       <TextInput
         value={query}
         onChangeText={(text) => setQuery(stripSearchControlChars(text))}
-        placeholder="Search name, email, registration number or username..."
+        placeholder="Search name, registration number, email or phone number..."
         placeholderTextColor={'#4B4560'}
         style={styles.search}
         maxLength={INPUT_LIMITS.search}
@@ -450,28 +639,79 @@ export function ActivityLogs() {
           <Text style={styles.empty}>Logs could not be loaded.</Text>
           <AutoRetry onRetry={() => { void load(); }} />
         </View>
-      ) : shownUsers.length === 0 ? (
-        <Text style={styles.empty}>{q ? 'No user matches your search.' : 'No users yet.'}</Text>
-      ) : (
-        <View style={styles.grid}>
-          {shownUsers.map((user) => (
-            <TouchableOpacity activeOpacity={0.85}
-              key={user.id}
-              style={styles.square}
-              onPress={() => setSelectedId(user.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`View activity of ${user.name}`}
-            >
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {user.name.trim().charAt(0).toUpperCase() || 'U'}
-                </Text>
-              </View>
-              <Text style={styles.squareName} numberOfLines={2}>{user.name}</Text>
-              <Text style={styles.squareEmail} numberOfLines={2}>{user.email}</Text>
-            </TouchableOpacity>
-          ))}
+      ) : q ? (
+        shownUsers.length === 0 ? (
+          <Text style={styles.empty}>No user matches your search.</Text>
+        ) : shownUsers.map((user) => (
+          <TouchableOpacity activeOpacity={0.85}
+            key={user.id}
+            style={styles.resultRow}
+            onPress={() => setSelectedId(user.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`View activity of ${user.name}`}
+          >
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {user.name.trim().charAt(0).toUpperCase() || 'U'}
+              </Text>
+            </View>
+            <View style={styles.resultInfo}>
+              <Text style={styles.resultName} numberOfLines={1}>{user.name}</Text>
+              <Text style={styles.resultMeta} numberOfLines={1}>
+                {roleLabel(user.role)}{user.registration ? ` · ${user.registration}` : ''}
+              </Text>
+              <Text style={styles.resultMeta} numberOfLines={1}>{user.email}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#5B4BC4" />
+          </TouchableOpacity>
+        ))
+      ) : null}
+
+      <Text style={styles.heading}>Recently Logs</Text>
+      {recentFailed ? (
+        <View>
+          <Text style={styles.empty}>Recent logs could not be loaded.</Text>
+          <AutoRetry onRetry={() => { void load(); }} />
         </View>
+      ) : recentRows.length === 0 ? (
+        <Text style={styles.empty}>No activity recorded yet.</Text>
+      ) : recentRows.map((row) => {
+        const actor = row.actor_id ? userById.get(row.actor_id) : undefined;
+        const actorName = actor?.name ?? row.actor_name ?? 'A user';
+        const line = describe(row);
+        return (
+          <TouchableOpacity activeOpacity={0.85}
+            key={row.id}
+            style={styles.card}
+            disabled={!actor}
+            onPress={() => { if (actor) setSelectedId(actor.id); }}
+            accessibilityRole="button"
+            accessibilityLabel={`View activity of ${actorName}`}
+          >
+            <Text style={styles.action}>{actorName} · {safeActivityLabel(row.action)}</Text>
+            {line ? <Text style={styles.meta}>{line}</Text> : null}
+            <Text style={styles.meta}>{new Date(row.created_at).toLocaleString()}</Text>
+          </TouchableOpacity>
+        );
+      })}
+      {recentHasMore && (
+        <TouchableOpacity activeOpacity={0.85}
+          style={styles.loadMoreButton}
+          disabled={recentLoadingMore}
+          onPress={() => {
+            void (async () => {
+              setRecentLoadingMore(true);
+              await loadRecentLogs(recentRows.length);
+              setRecentLoadingMore(false);
+            })();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Load more logs"
+        >
+          <Text style={styles.loadMoreText}>
+            {recentLoadingMore ? 'Loading...' : 'Load more logs'}
+          </Text>
+        </TouchableOpacity>
       )}
 
       {renderDeleteSection(null, null)}
@@ -494,25 +734,28 @@ const styles = StyleSheet.create({
     backgroundColor: '#2E6BD8', borderRadius: 999, marginTop: 8,
   },
   retryText: { color: '#fff', fontWeight: 'bold' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 4 },
-  // aspectRatio bandha tha, naam+email do-do line hone par text
-  // square se bahar nikal kar neeche wale hisse par chadh jata tha.
-  // Ab unchai content ke hisaab se badhti hai, overlap nahi hota.
-  square: {
-    width: '31.5%', minHeight: 136, alignItems: 'center', justifyContent: 'flex-start',
-    backgroundColor: '#F7F0FE', borderRadius: 20, borderWidth: 1,
-    borderColor: '#D9CFF5', padding: 8, paddingTop: 14, marginBottom: 10,
+  resultRow: {
+    flexDirection: 'row', alignItems: 'center', minHeight: 64,
+    backgroundColor: '#EFE9FB', borderRadius: 18, borderWidth: 1,
+    borderColor: '#D9CFF5', padding: 12, marginBottom: 10,
   },
+  resultInfo: { flex: 1, minWidth: 0, marginHorizontal: 10 },
+  resultName: { fontWeight: 'bold', color: '#171233', fontSize: 15 },
+  resultMeta: { color: '#4B4560', fontSize: 12, marginTop: 2 },
+  loadMoreButton: {
+    minHeight: 48, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#EFE9FB', borderRadius: 999, marginTop: 4, marginBottom: 10,
+    borderWidth: 1, borderColor: '#D9CFF5',
+  },
+  loadMoreText: { color: '#5B4BC4', fontWeight: 'bold', fontSize: 14 },
   deleteSection: {
     marginTop: 14, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#D9CFF5',
   },
   avatar: {
-    width: 40, height: 40, borderRadius: 24, alignItems: 'center',
-    justifyContent: 'center', backgroundColor: '#E7E4FB', marginBottom: 6,
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: '#E7E4FB',
   },
   avatarText: { color: '#5B4BC4', fontWeight: 'bold', fontSize: 17 },
-  squareName: { fontWeight: 'bold', color: '#171233', fontSize: 12, textAlign: 'center' },
-  squareEmail: { color: '#4B4560', fontSize: 11, textAlign: 'center', marginTop: 2 },
   deleteButton: {
     minHeight: 48, alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#FBDCE6', borderRadius: 999, marginBottom: 10, paddingHorizontal: 10,
@@ -541,6 +784,27 @@ const styles = StyleSheet.create({
   },
   detailLabel: { color: '#4B4560', fontSize: 13, flex: 1 },
   detailValue: { color: '#171233', fontSize: 13, fontWeight: '600', flex: 1, textAlign: 'right' },
+  calendarHeader: {
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', marginBottom: 10,
+  },
+  calendarNav: {
+    width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
+  },
+  calendarTitle: { fontSize: 15, fontWeight: '800', color: '#171233' },
+  calendarRow: { flexDirection: 'row' },
+  calendarDayName: {
+    flex: 1, textAlign: 'center', color: '#4B4560',
+    fontSize: 12, fontWeight: '700', paddingVertical: 4,
+  },
+  calendarCell: {
+    flex: 1, alignItems: 'center', paddingVertical: 6,
+    borderRadius: 12, minHeight: 52,
+  },
+  calendarToday: { backgroundColor: '#E7E4FB', borderWidth: 1, borderColor: '#5B4BC4' },
+  calendarDate: { color: '#171233', fontSize: 13, fontWeight: '700' },
+  calendarMinutes: { color: '#5B4BC4', fontSize: 11, fontWeight: '800', marginTop: 2 },
+  calendarNoUse: { color: '#B9B3D6', fontSize: 11, marginTop: 2 },
   action: { fontWeight: 'bold', color: '#171233' },
   meta: { color: '#4B4560', fontSize: 13, marginTop: 2 },
 });

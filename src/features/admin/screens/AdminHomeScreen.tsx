@@ -42,6 +42,7 @@ import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { BlurTargetView } from 'expo-blur';
 import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
+import { AppUsageCard } from '@/components/admin/AppUsageCard';
 import { ContentReports } from '@/components/admin/ContentReports';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { NotificationSender } from '@/components/expert/NotificationSender';
@@ -440,6 +441,9 @@ export default function AdminHome() {
           )}
         </TouchableOpacity>
       </View>
+
+      {/* App usage daily wise, Home ke sabse upar. */}
+      <AppUsageCard />
 
       <View style={styles.sectionSwitch}>
         {(['overview', 'users', 'mood'] as const).map((section) => (
