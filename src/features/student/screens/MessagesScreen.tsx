@@ -33,6 +33,10 @@ import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { PostMenuSheet } from '@/components/PostMenuSheet';
+import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
+import { promptReport } from '@/lib/reportPrompt';
+import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -58,7 +62,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   // Selection holds partner ids, not latest-message ids: a poll that
   // brings a newer message must not silently drop the selection.
   const [selectedMessages, setSelectedMessages] = useState<string[]>([]);
-  const [isChatDeleteMode, setIsChatDeleteMode] = useState(false);
+  const [menuTarget, setMenuTarget] = useState<ReceivedMessage | null>(null);
+  const [nicknameTarget, setNicknameTarget] = useState<ReceivedMessage | null>(null);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -109,25 +114,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     }, [profile?.id])
   );
 
-  // Group messages by contact for chat delete mode
-  const getUniqueContacts = (messages: ReceivedMessage[]) => {
-    const contactMap = new Map<string, ReceivedMessage>();
-
-    messages.forEach(message => {
-      const contactKey = message.sender_id; // This is now the conversation partner
-      if (!contactMap.has(contactKey)) {
-        contactMap.set(contactKey, message);
-      } else {
-        // Keep the most recent message for each contact
-        const existing = contactMap.get(contactKey)!;
-        if (new Date(message.created_at) > new Date(existing.created_at)) {
-          contactMap.set(contactKey, message);
-        }
-      }
-    });
-
-    return Array.from(contactMap.values());
-  };  // Set up real-time subscription for new messages
+  // Set up real-time subscription for new messages
   useFocusEffect(
     useCallback(() => {
     if (!profile?.id) return;
@@ -343,10 +330,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const toggleSelectMode = () => {
     setIsSelectMode(!isSelectMode);
     setSelectedMessages([]);
-    // Exit chat delete mode when entering message selection mode
-    if (!isSelectMode) {
-      setIsChatDeleteMode(false);
-    }
   };
 
   const toggleMessageSelection = (partnerId: string) => {
@@ -357,18 +340,17 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     );
   };
 
+  const allPartnerIds = [...new Set(filteredMessages.map(msg => msg.sender_id))];
+  const allSelected = allPartnerIds.length > 0 && selectedMessages.length === allPartnerIds.length;
   const selectAllMessages = () => {
-    if (selectedMessages.length === filteredMessages.length) {
-      setSelectedMessages([]);
-    } else {
-      setSelectedMessages(filteredMessages.map(msg => msg.sender_id));
-    }
+    setSelectedMessages(allSelected ? [] : allPartnerIds);
   };
 
-  // Delete in the inbox is a local hide on this device (the existing
-  // clear-chat cutoff). Server rows belong to both participants and are
-  // never deleted from here; the other person keeps their copy.
-  const hideConversationsLocally = async (
+  // Delete in the inbox removes the conversation from this device
+  // (the existing clear-chat cutoff). Server rows belong to both
+  // participants and are never deleted from here; the other person
+  // keeps their copy, and a new message shows the chat again.
+  const deleteConversationsLocally = async (
     partners: { partnerId: string; latestAt: string }[],
   ): Promise<boolean> => {
     const owner = profile?.id;
@@ -383,9 +365,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         await AsyncStorage.setItem(key, String(cutoff));
       }
       if (owner !== activeAccountRef.current) return false;
-      const hiddenIds = new Set(partners.map(partner => partner.partnerId));
-      setSentMessages(prev => prev.filter(msg => !hiddenIds.has(msg.sender_id)));
-      setFilteredMessages(prev => prev.filter(msg => !hiddenIds.has(msg.sender_id)));
+      const deletedIds = new Set(partners.map(partner => partner.partnerId));
+      setSentMessages(prev => prev.filter(msg => !deletedIds.has(msg.sender_id)));
+      setFilteredMessages(prev => prev.filter(msg => !deletedIds.has(msg.sender_id)));
       return true;
     } catch {
       return false;
@@ -396,23 +378,23 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     if (selectedMessages.length === 0) return;
     const selected = sentMessages.filter(msg => selectedMessages.includes(msg.sender_id));
     Alert.alert(
-      'Hide Conversations',
-      `Hide ${selected.length} conversation(s) on this device? The other person keeps their messages. A new message will show the conversation again.`,
+      allSelected ? 'Delete All Chats' : 'Delete Chats',
+      `Delete ${selected.length} conversation(s) from this device? The other person keeps their messages. A new message will show the conversation again.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Hide',
+          text: allSelected ? 'Delete All' : 'Delete',
           style: 'destructive',
           onPress: async () => {
-            const ok = await hideConversationsLocally(
+            const ok = await deleteConversationsLocally(
               selected.map(msg => ({ partnerId: msg.sender_id, latestAt: msg.created_at })),
             );
             if (ok) {
               setSelectedMessages([]);
               setIsSelectMode(false);
-              Alert.alert('Hidden', 'Conversation(s) hidden on this device.');
+              Alert.alert('Deleted', 'Conversation(s) deleted from this device.');
             } else {
-              Alert.alert('Error', 'Could not hide the conversation(s). Please try again.');
+              Alert.alert('Error', 'Could not delete the conversation(s). Please try again.');
             }
           },
         },
@@ -423,22 +405,21 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const deleteChatWithContact = async (partnerId: string, partnerName: string) => {
     const latest = sentMessages.find(msg => msg.sender_id === partnerId);
     Alert.alert(
-      'Hide Conversation',
-      `Hide your conversation with ${partnerName} on this device? ${partnerName} keeps their messages. A new message will show the conversation again.`,
+      'Delete Chat',
+      `Delete your conversation with ${partnerName} from this device? ${partnerName} keeps their messages. A new message will show the conversation again.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Hide Conversation',
+          text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            const ok = await hideConversationsLocally([
+            const ok = await deleteConversationsLocally([
               { partnerId, latestAt: latest?.created_at ?? new Date().toISOString() },
             ]);
             if (ok) {
-              setIsChatDeleteMode(false);
-              Alert.alert('Hidden', `Conversation with ${partnerName} hidden on this device.`);
+              Alert.alert('Deleted', `Conversation with ${partnerName} deleted from this device.`);
             } else {
-              Alert.alert('Error', 'Could not hide the conversation. Please try again.');
+              Alert.alert('Error', 'Could not delete the conversation. Please try again.');
             }
           },
         },
@@ -446,12 +427,23 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     );
   };
 
-  const toggleChatDeleteMode = () => {
-    setIsChatDeleteMode(!isChatDeleteMode);
-    // Exit message selection mode when entering chat delete mode
-    if (!isChatDeleteMode) {
-      setIsSelectMode(false);
-      setSelectedMessages([]);
+  // Nickname isi device par rehta hai, ChatScreen wala hi tareeka.
+  const saveNickname = async (partnerId: string, nickname: string) => {
+    const owner = profile?.id;
+    if (!owner || owner !== activeAccountRef.current) return;
+    try {
+      const key = chatAliasStorageKey(owner, partnerId);
+      if (nickname) await AsyncStorage.setItem(key, nickname);
+      else await AsyncStorage.removeItem(key);
+      if (owner !== activeAccountRef.current) return;
+      setAliases(prev => {
+        const next = { ...prev };
+        if (nickname) next[partnerId] = nickname;
+        else delete next[partnerId];
+        return next;
+      });
+    } catch {
+      Alert.alert('Error', 'Could not save the nickname. Please try again.');
     }
   };
 
@@ -580,13 +572,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         style={[
           styles.messageItem,
           isSelected && styles.selectedMessageItem,
-          isChatDeleteMode && styles.chatDeleteModeItem
         ]}
         onPress={() => {
           if (isSelectMode) {
             toggleMessageSelection(item.sender_id);
-          } else if (isChatDeleteMode) {
-            deleteChatWithContact(item.sender_id, item.sender_name);
           } else {
             handleChatWithSender(item);
           }
@@ -600,12 +589,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
             <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
               {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
             </View>
-          </View>
-        )}
-
-        {isChatDeleteMode && (
-          <View style={styles.deleteIndicator}>
-            <Ionicons name="trash-outline" size={18} color="#C2436B" />
           </View>
         )}
 
@@ -630,16 +613,25 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
             </Text>
 
             <Text style={styles.senderTypeLabel}>
-              {isChatDeleteMode
-                ? 'Tap to hide this conversation on this device'
-                : normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
-                  normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
-                  normalizeSenderType(item.sender_type) === 'admin' ? 'Support Team' : 'Contact'}
+              {normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
+                normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
+                normalizeSenderType(item.sender_type) === 'admin' ? 'Support Team' : 'Contact'}
             </Text>
           </View>
 
           {isUnreadIncomingMessage(item, profile?.id) && (
             <View style={styles.unreadIndicator} />
+          )}
+          {!isSelectMode && (
+            <TouchableOpacity
+              style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityRole="button"
+              accessibilityLabel={`Chat options for ${aliases[item.sender_id] || item.sender_name}`}
+              onPress={() => setMenuTarget(item)}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="ellipsis-vertical" size={20} color="#4B4560" />
+            </TouchableOpacity>
           )}
         </View>
 
@@ -695,23 +687,16 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         onSelect={handleChatWithPerson}
       />
 
-      {/* Select Mode Controls */}
+      {/* Delete controls: select karke delete, Select All se Delete All */}
       <View style={styles.selectModeControls}>
         <TouchableOpacity
           onPress={toggleSelectMode}
-          style={[styles.selectModeButton, isSelectMode && styles.selectModeButtonActive]}
+          style={[styles.chatDeleteButton, isSelectMode && styles.chatDeleteButtonActive]}
+          accessibilityRole="button"
+          accessibilityLabel={isSelectMode ? 'Cancel deleting chats' : 'Delete chats'}
         >
-          <Text style={[styles.selectModeButtonText, isSelectMode && styles.selectModeButtonTextActive]}>
-            {isSelectMode ? 'Cancel' : 'Select'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={toggleChatDeleteMode}
-          style={[styles.chatDeleteButton, isChatDeleteMode && styles.chatDeleteButtonActive]}
-        >
-          <Text style={[styles.chatDeleteButtonText, isChatDeleteMode && styles.chatDeleteButtonTextActive]}>
-            {isChatDeleteMode ? 'Cancel' : 'Hide Chats'}
+          <Text style={[styles.chatDeleteButtonText, isSelectMode && styles.chatDeleteButtonTextActive]}>
+            {isSelectMode ? 'Cancel' : 'Delete Chats'}
           </Text>
         </TouchableOpacity>
 
@@ -720,9 +705,11 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
             <TouchableOpacity
               onPress={selectAllMessages}
               style={styles.selectAllButton}
+              accessibilityRole="button"
+              accessibilityLabel={allSelected ? 'Deselect all chats' : 'Select all chats'}
             >
               <Text style={styles.selectAllButtonText}>
-                {selectedMessages.length === filteredMessages.length ? 'Deselect All' : 'Select All'}
+                {allSelected ? 'Deselect All' : 'Select All'}
               </Text>
             </TouchableOpacity>
 
@@ -730,9 +717,11 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               <TouchableOpacity
                 onPress={deleteSelectedMessages}
                 style={styles.deleteButton}
+                accessibilityRole="button"
+                accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedMessages.length} chats`}
               >
                 <Text style={styles.deleteButtonText}>
-                  Hide ({selectedMessages.length})
+                  {allSelected ? 'Delete All' : `Delete (${selectedMessages.length})`}
                 </Text>
               </TouchableOpacity>
             )}
@@ -742,16 +731,16 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
       {/* Content Area */}
       <View style={styles.messagesArea}>
-        {isChatDeleteMode && filteredMessages.length > 0 && (
+        {isSelectMode && filteredMessages.length > 0 && (
           <View style={[styles.footer, { backgroundColor: '#FDEBD7' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
-              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Tap on any conversation to hide it on this device
+              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Select chats to delete them from this device
             </Text>
           </View>
         )}
 
         {/* My Messages View */}
-        {(isChatDeleteMode ? getUniqueContacts(filteredMessages) : filteredMessages).length === 0 ? (
+        {filteredMessages.length === 0 ? (
           (authLoading || Boolean(signedInUserId)) && resolveChatBodyState({
             messageCount: 0,
             initialLoadDone: settledAccountId !== null && settledAccountId === signedInUserId,
@@ -808,9 +797,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           )
           ) : (
             <FlatList
-              data={isChatDeleteMode ? getUniqueContacts(filteredMessages) : filteredMessages}
+              data={filteredMessages}
               renderItem={renderReceivedMessage}
-              keyExtractor={(item) => isChatDeleteMode ? `chat_${item.sender_id}` : item.id}
+              keyExtractor={(item) => item.id}
               showsVerticalScrollIndicator={false}
               initialNumToRender={12}
               maxToRenderPerBatch={10}
@@ -834,13 +823,47 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       {/* Footer */}
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          {isChatDeleteMode
-            ? `${getUniqueContacts(filteredMessages).length} conversation${getUniqueContacts(filteredMessages).length === 1 ? '' : 's'}`
-            : searchText
+          {searchText
               ? `${filteredMessages.length} conversation${filteredMessages.length === 1 ? '' : 's'} found`
               : `${sentMessages.length} active conversation${sentMessages.length === 1 ? '' : 's'}`}
         </Text>
       </View>
+
+      <PostMenuSheet
+        visible={!!menuTarget}
+        title={menuTarget ? (aliases[menuTarget.sender_id] || menuTarget.sender_name) : 'Chat options'}
+        onClose={() => setMenuTarget(null)}
+        actions={menuTarget ? [
+          {
+            key: 'report', label: 'Report', icon: 'flag-outline',
+            onPress: () => {
+              if (signedInUserId) {
+                promptReport({
+                  reporterId: signedInUserId, targetType: 'user',
+                  targetId: menuTarget.sender_id, reportedUserId: menuTarget.sender_id,
+                });
+              }
+            },
+          },
+          {
+            key: 'delete', label: 'Delete', icon: 'trash-outline', destructive: true,
+            onPress: () => deleteChatWithContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name),
+          },
+          {
+            key: 'nickname', label: 'Change nickname', icon: 'create-outline',
+            onPress: () => setNicknameTarget(menuTarget),
+          },
+        ] : []}
+      />
+      <ChatNicknameModal
+        visible={!!nicknameTarget}
+        initialNickname={nicknameTarget ? (aliases[nicknameTarget.sender_id] ?? '') : ''}
+        onClose={() => setNicknameTarget(null)}
+        onSave={(nickname) => {
+          if (nicknameTarget) void saveNickname(nicknameTarget.sender_id, nickname);
+        }}
+      />
+      <ReportReasonHost />
     </View>
   );
 }
@@ -1153,26 +1176,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#EFE9FB',
   },
-  selectModeButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#7FB894',
-  },
-  selectModeButtonActive: {
-    backgroundColor: '#7FB894',
-  },
-  selectModeButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#7FB894',
-  },
-  selectModeButtonTextActive: {
-    color: '#FFFFFF',
-  },
   selectAllButton: {
     minHeight: 44,
     justifyContent: 'center',
@@ -1248,22 +1251,5 @@ const styles = StyleSheet.create({
   },
   chatDeleteButtonTextActive: {
     color: '#FFFFFF',
-  },
-  deleteIndicator: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    zIndex: 1,
-    backgroundColor: '#6D5BD0',
-    borderRadius: 16,
-    padding: 4,
-  },
-  deleteIcon: {
-    fontSize: 16,
-  },
-  chatDeleteModeItem: {
-    backgroundColor: '#F7F0FE',
-    borderLeftWidth: 4,
-    borderLeftColor: '#8B7AC8',
   },
 });

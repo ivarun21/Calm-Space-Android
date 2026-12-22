@@ -31,6 +31,11 @@ import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { PostMenuSheet } from '@/components/PostMenuSheet';
+import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
+import { promptReport } from '@/lib/reportPrompt';
+import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
+import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -56,6 +61,11 @@ export default function ConsultationPage() {
     const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [groupedConversations, setGroupedConversations] = useState<GroupedConversation[]>([]);
+    const [isSelectMode, setIsSelectMode] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [menuTarget, setMenuTarget] = useState<GroupedConversation | null>(null);
+    const [nicknameTarget, setNicknameTarget] = useState<GroupedConversation | null>(null);
+    const [aliases, setAliases] = useState<{ [participantId: string]: string }>({});
     const [isSearching, setIsSearching] = useState(false);
     const searchInFlight = useRef(false);
     const queuedSearchTerm = useRef<string | null>(null);
@@ -413,35 +423,99 @@ export default function ConsultationPage() {
         }
     };
 
-    const deleteConversation = async (senderId: string, senderName: string) => {
-        Alert.alert('Hide Conversation',
-            `Hide conversation with ${senderName} on this device? The other person keeps their messages.`,
+    // Nickname isi device par rehta hai, student Messages wala tareeka.
+    useEffect(() => {
+        const owner = profile?.id;
+        if (!owner || groupedConversations.length === 0) return;
+        void (async () => {
+            try {
+                const ids = groupedConversations.map(c => c.sender_id);
+                const entries = await AsyncStorage.multiGet(ids.map(id => chatAliasStorageKey(owner, id)));
+                const aliasMap: { [participantId: string]: string } = {};
+                entries.forEach((entry, index) => {
+                    if (entry[1]) aliasMap[ids[index]] = entry[1];
+                });
+                setAliases(aliasMap);
+            } catch {
+                // Nickname na mile to asal naam hi dikhta hai.
+            }
+        })();
+        // Sirf partner list badle tab dobara padho.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [profile?.id, groupedConversations.map(c => c.sender_id).join(',')]);
+
+    const saveNickname = async (partnerId: string, nickname: string) => {
+        const owner = profile?.id;
+        if (!owner) return;
+        try {
+            const key = chatAliasStorageKey(owner, partnerId);
+            if (nickname) await AsyncStorage.setItem(key, nickname);
+            else await AsyncStorage.removeItem(key);
+            setAliases(prev => {
+                const next = { ...prev };
+                if (nickname) next[partnerId] = nickname;
+                else delete next[partnerId];
+                return next;
+            });
+        } catch {
+            Alert.alert('Error', 'Could not save the nickname. Please try again.');
+        }
+    };
+
+    // Delete matlab is device se conversation hatana (clear-chat
+    // cutoff). Dusre ke messages uske paas rehte hain, naya message
+    // aane par chat wapas dikhti hai.
+    const deleteConversations = (targets: { senderId: string; senderName: string }[], all: boolean) => {
+        if (targets.length === 0) return;
+        const label = targets.length === 1
+            ? `your conversation with ${targets[0].senderName}`
+            : `${targets.length} conversations`;
+        Alert.alert(all ? 'Delete All Chats' : 'Delete Chat',
+            `Delete ${label} from this device? The other person keeps their messages. A new message will show the conversation again.`,
             [{ text: 'Cancel', style: 'cancel' },
-             { text: 'Hide', style: 'destructive', onPress: async () => {
+             { text: all ? 'Delete All' : 'Delete', style: 'destructive', onPress: async () => {
                 try {
                     if (!profile?.id) return;
                     const cutoff = Date.now();
-                    await AsyncStorage.setItem(chatClearStorageKey(profile.id, senderId), String(cutoff));
-                    clearCutoffsRef.current.set(senderId, cutoff);
-                    setGroupedConversations(prev => prev.filter(c => c.sender_id !== senderId));
-                    Alert.alert('Hidden', 'Conversation hidden on this device.');
-                } catch { Alert.alert('Error', 'Could not hide the conversation.'); }
+                    for (const target of targets) {
+                        await AsyncStorage.setItem(chatClearStorageKey(profile.id, target.senderId), String(cutoff));
+                        clearCutoffsRef.current.set(target.senderId, cutoff);
+                    }
+                    const deletedIds = new Set(targets.map(t => t.senderId));
+                    setGroupedConversations(prev => prev.filter(c => !deletedIds.has(c.sender_id)));
+                    setSelectedIds([]);
+                    setIsSelectMode(false);
+                    Alert.alert('Deleted', 'Conversation(s) deleted from this device.');
+                } catch { Alert.alert('Error', 'Could not delete the conversation(s). Please try again.'); }
              }}]);
     };
 
+    const allIds = groupedConversations.map(c => c.sender_id);
+    const allSelected = allIds.length > 0 && selectedIds.length === allIds.length;
+
     // Student Messages jaisi hi row: photo, naam + time, preview, role.
-    const renderConversationItem = ({ item }: { item: GroupedConversation }) => (
+    const renderConversationItem = ({ item }: { item: GroupedConversation }) => {
+        const displayName = aliases[item.sender_id] || item.sender_name;
+        const isSelected = selectedIds.includes(item.sender_id);
+        return (
         <TouchableOpacity
-            style={styles.messageItem}
+            style={[styles.messageItem, isSelected && { backgroundColor: '#EFE9FB' }]}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel={`Chat with ${item.sender_name}`}
+            accessibilityLabel={`Chat with ${displayName}`}
+            accessibilityState={isSelectMode ? { selected: isSelected } : undefined}
             onPress={() => {
+                if (isSelectMode) {
+                    setSelectedIds(prev => prev.includes(item.sender_id)
+                        ? prev.filter(id => id !== item.sender_id)
+                        : [...prev, item.sender_id]);
+                    return;
+                }
                 router.push({
                     pathname: '/expert/expert-chat',
                     params: {
                         studentId: item.sender_id,
-                        studentName: item.sender_name,
+                        studentName: displayName,
                         expertReg: profile?.registration_number,
                         expertName: profile?.name,
                         expertId: profile?.id
@@ -450,33 +524,46 @@ export default function ConsultationPage() {
             }}
         >
             <View style={styles.messageHeader}>
+                {isSelectMode && (
+                    <View style={{
+                        width: 24, height: 24, borderRadius: 12, marginRight: 12,
+                        borderWidth: 2, borderColor: '#5B4BC4',
+                        backgroundColor: isSelected ? '#5B4BC4' : 'transparent',
+                        alignItems: 'center', justifyContent: 'center',
+                    }}>
+                        {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                    </View>
+                )}
                 <View style={styles.profileContainer}>
-                    <ChatAvatar name={item.sender_name} pictureIndex={item.sender_profile_picture_index} size={50} />
+                    <ChatAvatar name={displayName} pictureIndex={item.sender_profile_picture_index} size={50} />
                     <View style={styles.senderTypeIndicator}>
                         <Ionicons name={senderTypeIcon(item.sender_type)} size={13} color="#5B4BC4" />
                     </View>
                 </View>
                 <View style={styles.messageContent}>
                     <View style={styles.messageTop}>
-                        <Text style={styles.senderName} numberOfLines={1}>{item.sender_name}</Text>
+                        <Text style={styles.senderName} numberOfLines={1}>{displayName}</Text>
                         <Text style={styles.timestamp}>{formatTimestamp(item.latest_timestamp)}</Text>
                     </View>
                     <Text style={styles.lastMessage} numberOfLines={2}>{item.latest_message}</Text>
                     <Text style={styles.senderTypeLabel}>{peopleRoleLabel(item.sender_type)}</Text>
                 </View>
                 {(item.unread_count ?? 0) > 0 && <View style={styles.unreadIndicator} />}
-                <TouchableOpacity
-                    style={styles.deleteButton}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Hide conversation with ${item.sender_name}`}
-                    onPress={() => deleteConversation(item.sender_id, item.sender_name)}
-                    activeOpacity={0.7}
-                >
-                    <Ionicons name="trash-outline" size={20} color="#CA3838" />
-                </TouchableOpacity>
+                {!isSelectMode && (
+                    <TouchableOpacity
+                        style={styles.deleteButton}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Chat options for ${displayName}`}
+                        onPress={() => setMenuTarget(item)}
+                        activeOpacity={0.7}
+                    >
+                        <Ionicons name="ellipsis-vertical" size={20} color="#4B4560" />
+                    </TouchableOpacity>
+                )}
             </View>
         </TouchableOpacity>
-    );
+        );
+    };
 
     // One clean list like student Messages: search on top, chats below.
     // While searching, matching chats and new people share the same list.
@@ -538,6 +625,55 @@ export default function ConsultationPage() {
                     )}
                 </View>
                 {isSearching && <Text style={styles.clearSearchText}>Searching...</Text>}
+            </View>
+
+            {/* Delete controls: select karke delete, Select All se Delete All */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingVertical: 12, alignItems: 'center' }}>
+                <TouchableOpacity
+                    onPress={() => { setIsSelectMode(!isSelectMode); setSelectedIds([]); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={isSelectMode ? 'Cancel deleting chats' : 'Delete chats'}
+                    style={{
+                        minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8,
+                        borderRadius: 24, borderWidth: 1, borderColor: '#C2436B',
+                        backgroundColor: isSelectMode ? '#C2436B' : 'transparent',
+                    }}
+                >
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: isSelectMode ? '#FFFFFF' : '#C2436B' }}>
+                        {isSelectMode ? 'Cancel' : 'Delete Chats'}
+                    </Text>
+                </TouchableOpacity>
+                {isSelectMode && (
+                    <>
+                        <TouchableOpacity
+                            onPress={() => setSelectedIds(allSelected ? [] : allIds)}
+                            accessibilityRole="button"
+                            accessibilityLabel={allSelected ? 'Deselect all chats' : 'Select all chats'}
+                            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: '#F7F0FE' }}
+                        >
+                            <Text style={{ fontSize: 12, fontWeight: '500', color: '#4B4560' }}>
+                                {allSelected ? 'Deselect All' : 'Select All'}
+                            </Text>
+                        </TouchableOpacity>
+                        {selectedIds.length > 0 && (
+                            <TouchableOpacity
+                                onPress={() => deleteConversations(
+                                    groupedConversations
+                                        .filter(c => selectedIds.includes(c.sender_id))
+                                        .map(c => ({ senderId: c.sender_id, senderName: aliases[c.sender_id] || c.sender_name })),
+                                    allSelected,
+                                )}
+                                accessibilityRole="button"
+                                accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedIds.length} chats`}
+                                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24, backgroundColor: '#C2436B' }}
+                            >
+                                <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF' }}>
+                                    {allSelected ? 'Delete All' : `Delete (${selectedIds.length})`}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
+                    </>
+                )}
             </View>
 
             <View style={styles.messagesArea}>
@@ -604,6 +740,45 @@ export default function ConsultationPage() {
                         : `${groupedConversations.length} active conversation${groupedConversations.length === 1 ? '' : 's'}`}
                 </Text>
             </View>
+
+            <PostMenuSheet
+                visible={!!menuTarget}
+                title={menuTarget ? (aliases[menuTarget.sender_id] || menuTarget.sender_name) : 'Chat options'}
+                onClose={() => setMenuTarget(null)}
+                actions={menuTarget ? [
+                    {
+                        key: 'report', label: 'Report', icon: 'flag-outline',
+                        onPress: () => {
+                            if (session?.user.id) {
+                                promptReport({
+                                    reporterId: session.user.id, targetType: 'user',
+                                    targetId: menuTarget.sender_id, reportedUserId: menuTarget.sender_id,
+                                });
+                            }
+                        },
+                    },
+                    {
+                        key: 'delete', label: 'Delete', icon: 'trash-outline', destructive: true,
+                        onPress: () => deleteConversations(
+                            [{ senderId: menuTarget.sender_id, senderName: aliases[menuTarget.sender_id] || menuTarget.sender_name }],
+                            false,
+                        ),
+                    },
+                    {
+                        key: 'nickname', label: 'Change nickname', icon: 'create-outline',
+                        onPress: () => setNicknameTarget(menuTarget),
+                    },
+                ] : []}
+            />
+            <ChatNicknameModal
+                visible={!!nicknameTarget}
+                initialNickname={nicknameTarget ? (aliases[nicknameTarget.sender_id] ?? '') : ''}
+                onClose={() => setNicknameTarget(null)}
+                onSave={(nickname) => {
+                    if (nicknameTarget) void saveNickname(nicknameTarget.sender_id, nickname);
+                }}
+            />
+            <ReportReasonHost />
         </KeyboardAvoidingView>
     );
 }

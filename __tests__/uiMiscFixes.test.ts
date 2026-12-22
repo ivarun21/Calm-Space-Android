@@ -205,3 +205,31 @@ describe('preferences notification button + blocked users (Varun, 22 Dec)', () =
     expect(box).toContain('Unblock');
   });
 });
+
+describe('messages delete + three dots (Varun, 22 Dec)', () => {
+  it('student/admin inbox: Hide ki jagah Delete, Select All, Delete All, three dots', () => {
+    const src = read('src/features/student/screens/MessagesScreen.tsx');
+    expect(src).not.toContain('Hide Chats');
+    expect(src).not.toContain('Hide Conversation');
+    expect(src).toContain("'Delete Chats'");
+    expect(src).toContain("'Select All'");
+    expect(src).toContain("'Delete All'");
+    expect(src).toContain('ellipsis-vertical');
+    expect(src).toContain("label: 'Report'");
+    expect(src).toContain("label: 'Delete'");
+    expect(src).toContain("label: 'Change nickname'");
+    // Delete se pehle pakka poochha jata hai
+    expect(src).toContain("'Delete All Chats'");
+  });
+
+  it('expert consultations me bhi wahi delete + three dots hai', () => {
+    const src = read('src/features/expert/screens/ConsultationScreen.tsx');
+    expect(src).not.toContain('Hide Conversation');
+    expect(src).toContain("'Delete Chats'");
+    expect(src).toContain("'Select All'");
+    expect(src).toContain("'Delete All'");
+    expect(src).toContain('ellipsis-vertical');
+    expect(src).toContain("label: 'Report'");
+    expect(src).toContain("label: 'Change nickname'");
+  });
+});
