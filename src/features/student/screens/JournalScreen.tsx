@@ -4,16 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { AutoRetry } from '@/components/AutoRetry';
 import { useAuth } from '@/providers/AuthProvider';
 import { journalEntriesKey, journalStorageKey, journalStorageKeys, toolkitGratitudeKey, unifiedGratitudeKey, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
 import {
-  journalExportText, mergeGratitudeEntries, migrateLegacyJournalText,
+  mergeGratitudeEntries, migrateLegacyJournalText,
   parseGratitudeEntries, parseJournalEntries, searchJournalEntries, upsertJournalEntry,
   type JournalEntry,
 } from '@/lib/journalEntries';
-import { scheduleClipboardClear } from '@/lib/clipboardSafety';
 import {
   fetchRemoteJournal, mergeJournalEntries, pushJournalEntries,
   syncGratitudeDay, syncJournalDay,
@@ -449,48 +447,20 @@ export default function Journal() {
     }
   };
 
-  // Export journal as text file
-  const exportJournal = async () => {
-    const hasContent =
-      journalEntries.some((e) => e.text.trim()) ||
-      gratitudeEntries.some((e) => e.items.some((i) => i.trim()));
-    if (!hasContent) {
-      Alert.alert('Nothing to export', 'Your journal is empty. Write an entry first, then export.');
+  // Share button: khuli hui entry phone ke share se bhejo.
+  const shareJournalEntry = async () => {
+    const text = journalText.trim();
+    if (!text) {
+      Alert.alert('Nothing to share', 'Write an entry first, then share it.');
       return;
     }
     try {
-      const content = journalExportText(journalEntries, gratitudeEntries);
-      Alert.alert('Journal Export', 'Choose an option:', [
-        {
-          text: 'Share',
-          onPress: () => {
-            void (async () => {
-              try {
-                await Share.share({ title: 'My Journal', message: content });
-              } catch {
-                Alert.alert('Error', 'Could not share your journal. Please try again.');
-              }
-            })();
-          },
-        },
-        {
-          text: 'Copy to Clipboard',
-          onPress: () => {
-            void (async () => {
-              try {
-                await Clipboard.setStringAsync(content);
-                scheduleClipboardClear(Clipboard, content);
-                Alert.alert('Copied', 'Journal copied. For your privacy it will be cleared from the clipboard in 60 seconds.');
-              } catch {
-                Alert.alert('Error', 'Could not copy your journal. Please try again.');
-              }
-            })();
-          },
-        },
-        { text: 'Cancel', style: 'cancel' }
-      ]);
+      await Share.share({
+        title: 'My Journal',
+        message: `${formatDateKey(selectedDate)}\n\n${text}`,
+      });
     } catch {
-      Alert.alert('Error', 'Failed to export journal');
+      Alert.alert('Could not share', 'Your entry could not be shared. Please try again.');
     }
   };
 
@@ -798,10 +768,10 @@ export default function Journal() {
           accessibilityRole="button" accessibilityLabel="Customize journal background">
           <Ionicons name="color-palette-outline" size={23} color="#4B4560" />
         </TouchableOpacity>
-        <TouchableOpacity onPress={exportJournal}
+        <TouchableOpacity onPress={() => void shareJournalEntry()}
           style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
-          accessibilityRole="button" accessibilityLabel="Export journal">
-          <Ionicons name="lock-closed-outline" size={22} color="#4B4560" />
+          accessibilityRole="button" accessibilityLabel="Share journal entry">
+          <Ionicons name="share-social-outline" size={22} color="#4B4560" />
         </TouchableOpacity>
         <View style={{ flex: 1 }} />
         {journalText.trim().length > 0 && (

@@ -34,6 +34,12 @@ describe('my journal page', () => {
     expect(journal).toContain('>Autosaved</Text>');
   });
 
+  it('lock ki jagah Share button hai, entry phone share se jaati hai', () => {
+    expect(journal).not.toContain('lock-closed-outline');
+    expect(journal).toContain('accessibilityLabel="Share journal entry"');
+    expect(journal).toContain('Share.share({');
+  });
+
   it('toolkit mein Breathing aur Free Doodling nahi hain', () => {
     const toolkit = read('components/student/ToolkitModal.tsx');
     expect(toolkit).not.toContain("name: 'Breathing'");
