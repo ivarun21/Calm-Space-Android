@@ -1143,7 +1143,7 @@ export default function Chat() {
       ) : null}
 
       {/* Input */}
-      <View style={[styles.inputContainer, { paddingBottom: composerPaddingBottom }]}>
+      <View style={[styles.inputContainer, { marginBottom: composerPaddingBottom }]}>
         <TextInput
           style={styles.messageInput}
           value={chatKey ? newMessage : ''}
@@ -1271,7 +1271,7 @@ export default function Chat() {
         <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.modalContent, { padding: 16, width: '85%', maxWidth: 400, maxHeight: '88%' }]}>
             <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Text style={[styles.modalOptionText, { fontWeight: '700', marginBottom: 8 }]}>Change Display Name</Text>
+            <Text style={[styles.modalOptionText, { fontWeight: '700', marginBottom: 8 }]}>Change nickname</Text>
             <TextInput
               value={tempAlias}
               onChangeText={setTempAlias}
@@ -1445,14 +1445,22 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    marginHorizontal: 18,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 8,
     backgroundColor: '#F7F0FE',
-    borderTopWidth: 1,
-    borderTopColor: '#EFE9FB',
+    borderWidth: 1,
+    borderColor: '#EFE9FB',
+    borderRadius: 32,
     minHeight: 60,
     position: 'relative',
     zIndex: 1000,
+    elevation: 2,
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
   },
   messageInput: {
     flex: 1,
