@@ -3,7 +3,7 @@ import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
-import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
@@ -69,43 +69,25 @@ export default function RecoveryPinGate({ userId, email }: {
         // Check kabhi loading par atke nahi: network latke ya error
         // aaye to retry screen aati hai. PIN set/restore kiye bina
         // aage nahi ja sakte, isliye gate khud nahi hatta.
-        // Ek jhatke ki network deri par error screen nahi: PIN check
-        // teen baar koshish karta hai, tab bhi jawab na aaye to retry.
-        let hasPin: boolean | null = null;
-        for (let attempt = 0; attempt < 3 && hasPin === null; attempt += 1) {
-          if (attempt > 0) {
-            await new Promise<void>((resolve) => setTimeout(resolve, 1000));
-            if (!alive) return;
-          }
-          hasPin = await withNetworkTimeout(
-            hasRecoveryPin(), AUTH_TIMEOUTS.guardMs, 'Recovery PIN check',
-          ).catch(() => null);
-        }
-        const recoveryNeeded = await getKeyRecoveryNeeded(userId);
+        // Dono check saath-saath, aur jawab 2.5 second me na aaye to
+        // ghumte circle ki jagah connection wala retry screen.
+        const [hasPin, recoveryNeeded] = await Promise.all([
+          withNetworkTimeout(
+            hasRecoveryPin(), 2500, 'Recovery PIN check',
+          ).catch(() => null),
+          getKeyRecoveryNeeded(userId),
+        ]);
         if (!alive) return;
         if (hasPin === null) { setMode('error'); return; }
         if (recoveryNeeded) { if (hasPin) { setMode('restore'); } else {
           setMode('forgot-details');
         } return; }
         if (!hasPin) {
-          // Key is phone par khuli ho tabhi PIN band sakta hai. Key na
-          // ho (purana session) to rokna galat hoga, agli login par
-          // phir check hoga.
-          // Login ke saath key banti hai aur purane phone par ismein
-          // samay lagta hai; gate session milte hi khul jata hai, isliye
-          // key ready hone ka intezaar karo. Pehle ek hi check par
-          // "could not check your security PIN" error aa jata tha,
-          // jabki PIN set hi nahi tha aur Set PIN screen aani thi.
-          let pair = await getOwnKeyPair(userId);
-          for (let waited = 0; !pair && waited < 20_000; waited += 500) {
-            await new Promise<void>((resolve) => setTimeout(resolve, 500));
-            if (!alive) return;
-            pair = await getOwnKeyPair(userId);
-          }
-          if (!alive) return;
-          // Key phir bhi na khule to bypass ki jagah retry, taaki PIN
-          // set kiye bina aage na jaye.
-          setMode(pair ? 'set' : 'error');
+          // Set PIN screen turant dikhao. Key login ke saath peeche
+          // banti rehti hai; PIN save wala kaam background me key
+          // ready hone ka intezaar karke khud retry karta hai, isliye
+          // yahan circle ghumane ki zaroorat nahi.
+          setMode('set');
           return;
         }
         // PIN hai aur data khula hai: dusri band copy na ho to bana do.
@@ -142,18 +124,34 @@ export default function RecoveryPinGate({ userId, email }: {
     }
   };
 
-  const submitSet = () => run(async () => {
+  const submitSet = () => {
+    if (busy) return;
     if (!isValidRecoveryPin(pin) || pin !== confirmPin) {
       setError('Enter the same 6-digit PIN twice.');
       return;
     }
-    const ok = await setRecoveryPin(userId, email, pin);
-    if (!ok) {
-      setError('The PIN could not be saved. Please try again.');
-      return;
-    }
+    setError(null);
+    // PIN save peeche chalta rahega, user turant home par jayega.
+    // Save asal me hona chahiye: key ready hone aur network ke liye
+    // kuch baar retry hoga, phir bhi fail ho to PIN page wapas
+    // aayega taaki jhootha bharosa na bane.
+    const pinToSave = pin;
     setMode('clear');
-  });
+    void (async () => {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const ok = await setRecoveryPin(userId, email, pinToSave)
+          .catch(() => false);
+        if (ok) return;
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 2000 * (attempt + 1));
+        });
+      }
+      setError(
+        'Your PIN could not be saved. Please check your connection and set it again.',
+      );
+      setMode('set');
+    })();
+  };
 
   const submitRestore = () => run(async () => {
     if (!isValidRecoveryPin(pin) && !/^\d{4}$/.test(pin)) {

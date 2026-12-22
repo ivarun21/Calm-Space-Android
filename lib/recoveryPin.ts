@@ -69,7 +69,9 @@ export async function setRecoveryPin(
     'Recovery PIN save',
   )) as { data: unknown; error: unknown };
   if (error || data !== true) return false;
-  await saveAccountRecoveryWrap(userId, client);
+  // Dusri band copy peeche banti rahegi, PIN save is par nahi rukega.
+  // Na bane to agli entry par ensureAccountRecoveryWrap phir try karega.
+  void saveAccountRecoveryWrap(userId, client).catch(() => false);
   return true;
 }
 
@@ -98,13 +100,28 @@ export async function restoreKeyPairWithPin(
 ): Promise<boolean> {
   // Purana 4-digit PIN set kiya ho to woh bhi khule, naya PIN hamesha 6 digit.
   if (!/^\d{6}$/.test(pin) && !/^\d{4}$/.test(pin)) return false;
+  // Key derivation aur server check saath-saath: dono ka time
+  // judne ki jagah bade wala hi lagega.
+  const pinPairPromise = deriveKeyPairAsync(email, `recovery-pin:${pin}`);
   const { data: wrapped, error } = (await withNetworkTimeout(
     client.rpc('get_recovery_wrap', { p_pin: pin }),
     AUTH_TIMEOUTS.lookupMs,
     'Recovery PIN check',
   )) as { data: unknown; error: unknown };
   if (error || typeof wrapped !== 'string' || !wrapped) return false;
-  const pair = await unwrapKeyPairWithPin(email, pin, wrapped);
+  const pinPair = await pinPairPromise;
+  const secretB64 = decryptFrom(
+    wrapped,
+    bytesToBase64(pinPair.publicKey),
+    pinPair.secretKey,
+  );
+  if (!secretB64) return false;
+  const secretKey = base64ToBytes(secretB64);
+  if (!secretKey || secretKey.length !== 32) return false;
+  const restored = (nacl.box.keyPair as unknown as {
+    fromSecretKey: (s: Uint8Array) => KeyPair;
+  }).fromSecretKey(secretKey);
+  const pair = { publicKey: restored.publicKey, secretKey: restored.secretKey };
   if (!pair) return false;
   await storeRestoredKeyPair(userId, pair);
   return true;
