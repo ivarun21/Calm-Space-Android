@@ -70,12 +70,16 @@ export function keyboardComposerInset(input: {
   // seedha naap hai: container ke neeche se keyboard top tak jitni
   // jagah keyboard gher raha hai, utna hi inset chahiye. Resize ho
   // gaya ho to ye lagbhag 0 aata hai, overlay ho to poori unchai.
-  if (typeof keyboardTopY === 'number' && Number.isFinite(keyboardTopY) && keyboardTopY > 0) {
-    const obstruction = Math.round(currentHeight - keyboardTopY);
-    return Math.min(Math.max(0, obstruction), Math.round(keyboardHeight) + 96);
-  }
   const alreadyResized = Math.max(0, baselineHeight - currentHeight);
-  return Math.max(0, Math.round(keyboardHeight - alreadyResized));
+  const byHeight = Math.max(0, Math.round(keyboardHeight - alreadyResized));
+  if (typeof keyboardTopY === 'number' && Number.isFinite(keyboardTopY) && keyboardTopY > 0) {
+    // Dono hisaab mein se bada lo: kisi phone par height wala sahi
+    // hota hai, Samsung par top wala. Chhota lene se input phir
+    // keyboard ke peeche reh sakta hai.
+    const obstruction = Math.round(currentHeight - keyboardTopY);
+    return Math.min(Math.max(byHeight, obstruction), Math.round(keyboardHeight) + 96);
+  }
+  return byHeight;
 }
 
 // Keyboard ki reported unchai kuch phone par suggestion strip jitni
