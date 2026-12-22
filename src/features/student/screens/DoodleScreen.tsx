@@ -20,11 +20,13 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 // Conditional import: drawing library may be unavailable
 let Canvas: any = null;
 let Path: any = null;
+let SkiaApi: any = null;
 
 try {
   const Skia = require('@shopify/react-native-skia');
   Canvas = Skia.Canvas;
   Path = Skia.Path;
+  SkiaApi = Skia.Skia;
 } catch (error) {
   logger.warn('Skia not available in this environment:', error instanceof Error ? error.message : String(error));
 }
@@ -56,6 +58,12 @@ export default function EnhancedDoodle() {
   // stale state (the source of ghost strokes), and guard saving
   // synchronously against double-taps before state re-renders.
   const currentPathRef = useRef('');
+  // Live stroke lives in a Skia path object, not React state: moving
+  // the finger only extends the path and redraws the canvas, so the
+  // whole screen does not re-render on every touch point.
+  const livePathRef = useRef<any>(null);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+  const skiaCanvasRef = useRef<any>(null);
   const drawingRef = useRef(false);
   const savingRef = useRef(false);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -74,6 +82,8 @@ export default function EnhancedDoodle() {
   const commitCurrentPath = () => {
     const committed = doodlePathForCommit(currentPathRef.current);
     currentPathRef.current = '';
+    livePathRef.current = null;
+    lastPointRef.current = null;
     drawingRef.current = false;
     setCurrentPath('');
     setDrawing(false);
@@ -96,7 +106,14 @@ export default function EnhancedDoodle() {
     if (e.nativeEvent.touches.length === 1) {
       if (currentPathRef.current) commitCurrentPath();
       const { locationX, locationY } = e.nativeEvent;
-      currentPathRef.current = `M${locationX},${locationY}`;
+      currentPathRef.current = `M${locationX.toFixed(1)},${locationY.toFixed(1)}`;
+      const live = SkiaApi?.Path?.Make?.();
+      if (live) {
+        live.moveTo(locationX, locationY);
+        live.lineTo(locationX + 0.01, locationY);
+      }
+      livePathRef.current = live ?? null;
+      lastPointRef.current = { x: locationX, y: locationY };
       drawingRef.current = true;
       setCurrentPath(currentPathRef.current);
       setDrawing(true);
@@ -109,8 +126,18 @@ export default function EnhancedDoodle() {
     if (!drawingRef.current) return;
     if (e.nativeEvent.touches.length !== 1) return; // ignore if multi-touch
     const { locationX, locationY } = e.nativeEvent;
-    currentPathRef.current += ` L${locationX},${locationY}`;
-    setCurrentPath(currentPathRef.current);
+    const last = lastPointRef.current;
+    // Skip points closer than a pixel: the line looks the same and
+    // the path stays short on slow phones.
+    if (last && Math.abs(locationX - last.x) < 1 && Math.abs(locationY - last.y) < 1) return;
+    lastPointRef.current = { x: locationX, y: locationY };
+    currentPathRef.current += ` L${locationX.toFixed(1)},${locationY.toFixed(1)}`;
+    if (livePathRef.current) {
+      livePathRef.current.lineTo(locationX, locationY);
+      skiaCanvasRef.current?.redraw?.();
+    } else {
+      setCurrentPath(currentPathRef.current);
+    }
   };
 
   const handleTouchEnd = () => {
@@ -172,6 +199,8 @@ export default function EnhancedDoodle() {
         setPaths([]);
         setRedoStack([]);
         currentPathRef.current = '';
+        livePathRef.current = null;
+        lastPointRef.current = null;
         drawingRef.current = false;
         setCurrentPath('');
         setDrawing(false);
@@ -469,6 +498,7 @@ export default function EnhancedDoodle() {
                   }}
                 >
                 <Canvas
+                  ref={skiaCanvasRef}
                   style={{ width: '100%', height: '100%', }}
                   onTouchStart={handleTouchStart}
                   onTouchMove={handleTouchMove}
@@ -488,7 +518,7 @@ export default function EnhancedDoodle() {
                   ))}
                   {drawing && currentPath ? (
                     <Path
-                      path={doodlePathForCommit(currentPath) ?? currentPath}
+                      path={livePathRef.current ?? doodlePathForCommit(currentPath) ?? currentPath}
                       color={isEraser ? '#fff' : currentColor}
                       style="stroke"
                       strokeWidth={isEraser ? eraserSize : brushSize}
