@@ -604,6 +604,7 @@ export default function PeerClientsPage() {
               }
 
               const freed = await freeBookedSlot(sessionData);
+              void requestEventPush('booking', clientId);
               Alert.alert(
                 freed ? 'Success' : 'Session Completed',
                 freed
