@@ -17,6 +17,7 @@ import {
   saveRecoveryPinInBackground,
 } from '@/lib/recoveryPin';
 import PinBoxes from '@/components/PinBoxes';
+import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { DateField } from '@/components/DateField';
 import {
   maskEmail, sendResetOtp,
@@ -59,10 +60,10 @@ export default function RecoveryPinGate({ userId, email }: {
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [pinWrong, setPinWrong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [checkNonce, setCheckNonce] = useState(0);
+  const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
 
   useEffect(() => {
     let alive = true;
@@ -158,7 +159,6 @@ export default function RecoveryPinGate({ userId, email }: {
     }
     const ok = await restoreKeyPairWithPin(userId, email, pin).catch(() => false);
     if (!ok) {
-      setPinWrong(true);
       setError('That PIN did not open your saved data. Try again, or use Forgot PIN below.');
       return;
     }
@@ -247,6 +247,7 @@ export default function RecoveryPinGate({ userId, email }: {
         autoCapitalize="none"
         autoCorrect={false}
         accessibilityLabel={label}
+        onFocus={scrollFocusedIntoView}
         {...extra}
       />
     </>
@@ -288,10 +289,13 @@ export default function RecoveryPinGate({ userId, email }: {
         style={styles.container}
       >
         <KeyboardAvoidingView
-          style={styles.keyboard}
+          style={[styles.keyboard, { paddingBottom: keyboardInset }]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
+            ref={scrollRef}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -325,8 +329,8 @@ export default function RecoveryPinGate({ userId, email }: {
                   password, this PIN brings your private data back.
                   Keep it safe and do not share it.
                 </Text>
-                <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus />
-                <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} />
+                <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} onFocus={scrollFocusedIntoView} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Save PIN and Continue', submitSet)}
               </>
@@ -340,10 +344,10 @@ export default function RecoveryPinGate({ userId, email }: {
                   recovery PIN you set earlier to open your older private
                   journal entries, gratitude notes and messages again.
                 </Text>
-                <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus />
+                <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Restore My Data', submitRestore)}
-                {pinWrong && link('Forgot PIN?', startForgotPin)}
+                {link('Forgot PIN?', startForgotPin)}
               </>
             )}
 
@@ -356,7 +360,7 @@ export default function RecoveryPinGate({ userId, email }: {
                   see the code there and enter it below. The code works
                   for 5 minutes and only once.
                 </Text>
-                <PinBoxes label="Email Code" value={otp} onChange={setOtp} autoFocus showDigits />
+                <PinBoxes label="Email Code" value={otp} onChange={setOtp} autoFocus showDigits onFocus={scrollFocusedIntoView} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Verify Code', submitForgotOtp)}
                 {link('Send a New Code', resendOtp)}
