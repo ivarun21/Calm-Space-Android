@@ -723,7 +723,7 @@ export default function AdminHome() {
   return (
     <SafeAreaView style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1 }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <BlurTargetView ref={blurTargetRef} style={styles.content}>
         <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
         {activeTab === 'home' && renderHomeContent()}

@@ -27,12 +27,14 @@ import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
 import { roleLabel } from '@/lib/profileBio';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 
 export default function StudentSetting() {
+  const keyboardInset = useKeyboardComposerInset();
   const [selectedProfilePic, setSelectedProfilePic] = useState(0);
   const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
   const photoSaveInFlight = useRef(false);
@@ -270,7 +272,7 @@ export default function StudentSetting() {
         ) : <View style={styles.headerBtn} />}
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={styles.settingContainer}>
 
         {view === 'settings' && (<>

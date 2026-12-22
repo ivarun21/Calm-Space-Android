@@ -7,9 +7,11 @@ import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { markKeyRecoveryNeeded } from '@/lib/privateData';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 export default function ResetPassword() {
   const router = useRouter();
+  const keyboardInset = useKeyboardComposerInset();
   const params = useLocalSearchParams();
 
   const [newPassword, setNewPassword] = useState('');
@@ -145,7 +147,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.modalContainer}>
         <Text style={styles.modalTitle}>Reset Password</Text>

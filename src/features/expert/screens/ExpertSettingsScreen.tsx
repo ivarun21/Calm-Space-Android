@@ -25,12 +25,14 @@ import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertSetting() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -211,7 +213,7 @@ export default function ExpertSetting() {
       {/* Profile Section with ScrollView */}
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
