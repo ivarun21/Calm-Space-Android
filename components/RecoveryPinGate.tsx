@@ -21,7 +21,7 @@ import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { DateField } from '@/components/DateField';
 import {
-  maskEmail, sendResetOtp,
+  maskEmail, resetOtpErrorMessage, sendResetOtpDetailed,
   validateForgotPasswordDetails,
   verifyResetDetails,
   verifyResetOtp,
@@ -199,9 +199,9 @@ export default function RecoveryPinGate({ userId, email }: {
       setError('Those details do not match this account. Check your registration number, date of birth and phone saved in your profile.');
       return;
     }
-    const sent = await sendResetOtp(email).catch(() => false);
-    if (!sent) {
-      setError('The code could not be sent to your email. Please wait a moment and try again.');
+    const result = await sendResetOtpDetailed(email);
+    if (!result.sent) {
+      setError(resetOtpErrorMessage(result));
       return;
     }
     setOtp('');
@@ -209,9 +209,9 @@ export default function RecoveryPinGate({ userId, email }: {
   });
 
   const resendOtp = () => run(async () => {
-    const sent = await sendResetOtp(email).catch(() => false);
-    if (!sent) {
-      setError('A new code could not be sent to your email. Please wait a moment and try again.');
+    const result = await sendResetOtpDetailed(email);
+    if (!result.sent) {
+      setError(resetOtpErrorMessage(result));
       return;
     }
     setOtp('');

@@ -50,7 +50,7 @@ describe('recovery PIN', () => {
     expect(screen).not.toContain('restoreKeyPairWithPin');
     const gate = read('components/RecoveryPinGate.tsx');
     expect(gate).toContain('restoreKeyPairWithPin');
-    expect(gate).toContain('sendResetOtp(email)');
+    expect(gate).toContain('sendResetOtpDetailed(email)');
   });
 });
 

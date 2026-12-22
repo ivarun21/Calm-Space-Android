@@ -11,7 +11,8 @@ import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import {
   abandonPasswordReset,
   maskEmail,
-  sendResetOtp,
+  resetOtpErrorMessage,
+  sendResetOtpDetailed,
   updatePasswordAfterOtp,
   validateForgotPasswordDetails,
   validateForgotSecurityDetails,
@@ -111,12 +112,9 @@ export default function ForgotPasswordScreen() {
       });
       return;
     }
-    const sent = await sendResetOtp(checked.value.email).catch(() => false);
-    if (!sent) {
-      Toast.show({
-        type: 'error',
-        text1: 'The code could not be sent to your email. Please wait a moment and try again.',
-      });
+    const result = await sendResetOtpDetailed(checked.value.email);
+    if (!result.sent) {
+      Toast.show({ type: 'error', text1: resetOtpErrorMessage(result) });
       return;
     }
     setOtp('');
@@ -124,12 +122,9 @@ export default function ForgotPasswordScreen() {
   });
 
   const resendOtp = () => run(async () => {
-    const sent = await sendResetOtp(email).catch(() => false);
-    if (!sent) {
-      Toast.show({
-        type: 'error',
-        text1: 'A new code could not be sent to your email. Please wait a moment and try again.',
-      });
+    const result = await sendResetOtpDetailed(email);
+    if (!result.sent) {
+      Toast.show({ type: 'error', text1: resetOtpErrorMessage(result) });
       return;
     }
     setOtp('');

@@ -275,18 +275,25 @@ useEffect(() => {
       // tab tak sirf loading circle dikhega. Error screen kabhi
       // nahi aati, user ko Retry dabana nahi padta.
       for (let attempt = 0; !cancelled; attempt++) {
-        // Admin-blocked account andar nahi jayega, chahe login kisi
-        // bhi raaste se hua ho (password/passkey/purana session).
-        if (await fetchAdminBlockedStatus(session.user.id)) {
+        // Blocked check aur profile check saath-saath chalao:
+        // pehle dono ek ke baad ek network par jate the aur Home
+        // dono ka time jod kar rukta tha. Blocked account phir
+        // bhi andar nahi jayega, chahe login kisi bhi raaste se
+        // hua ho (password/passkey/purana session).
+        const [blocked, profileType] = await Promise.all([
+          fetchAdminBlockedStatus(session.user.id),
+          // Self-heal a missing profile row from signup metadata
+          // and normalize the role case (legacy/web rows may be
+          // lowercase): both used to leave a correct login stuck
+          // on this screen.
+          ensureOwnProfile(session.user),
+        ]);
+        if (blocked) {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
           Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
           setIsRedirecting(false);
           return;
         }
-        // Self-heal a missing profile row from signup metadata and
-        // normalize the role case (legacy/web rows may be lowercase):
-        // both used to leave a correct login stuck on this screen.
-        const profileType = await ensureOwnProfile(session.user);
         if (cancelled) return;
 
         if (profileType === 'ACCOUNT_NOT_FOUND') {
@@ -435,21 +442,26 @@ useEffect(() => {
       // se messages/journal khul jate hain. Purane booking reason
       // plain hain to encrypt migration bhi yahin se chalta hai.
       if (signInData.user?.id) {
-        // Chunked derivation keeps the UI alive on old phones; the
-        // step is time-bounded and non-blocking because the user is
-        // already signed in — a slow key publish retries next login
-        // and must not turn a good login into a network error.
-        try {
-          await yieldToUi();
-          await withNetworkTimeout(
-            unlockPrivateData(signInData.user.id, email, password),
-            AUTH_TIMEOUTS.unlockMs,
-            'Private key setup',
-          );
-        } catch {
-          logger.warn('Private key setup deferred to next login');
-        }
-        void migratePlainBookingReasons(signInData.user.id);
+        // Private key banana bhaari kaam hai. Pehle ye Home khulne
+        // se pehle await hota tha, isliye login ke baad app atka
+        // aur slow lagta tha. Ab ye peeche chalta hai: Home turant
+        // khulta hai, key bante hi messages/journal khul jate
+        // hain, aur slow/failed publish agle login par retry hota
+        // hai. User pehle se signed in hai, isliye isse login
+        // fail nahi hona chahiye.
+        const userId = signInData.user.id;
+        void (async () => {
+          try {
+            await withNetworkTimeout(
+              unlockPrivateData(userId, email, password),
+              AUTH_TIMEOUTS.unlockMs,
+              'Private key setup',
+            );
+          } catch {
+            logger.warn('Private key setup deferred to next login');
+          }
+          void migratePlainBookingReasons(userId);
+        })();
       }
       void recordLoginAttempt(email, true);
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);

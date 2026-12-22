@@ -1,0 +1,12 @@
+<!--
+  Supabase dashboard -> Authentication -> Emails -> Reset Password
+  template me ye lagao. App 6-digit code maangta hai, isliye email
+  me {{ .Token }} hona zaroori hai. Supabase ka default template
+  sirf link bhejta hai, code nahi, isliye code email me dikhta
+  hi nahi tha.
+-->
+<h2>Calm Space password reset</h2>
+<p>Your 6-digit code is:</p>
+<p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">{{ .Token }}</p>
+<p>Enter this code in the Calm Space app. The code works for a short time and only once.</p>
+<p>If you did not ask for this code, ignore this email. Your password stays the same.</p>

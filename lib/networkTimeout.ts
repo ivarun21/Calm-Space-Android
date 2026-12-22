@@ -76,5 +76,5 @@ export const AUTH_TIMEOUTS = {
  * freeze the screen before the spinner/button text ever renders.
  */
 export function yieldToUi(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 50));
+  return new Promise((resolve) => setTimeout(resolve, 16));
 }

@@ -49,7 +49,7 @@ describe('no-internet sign', () => {
 describe('smooth animation', () => {
   it('screen transition halki aur tay samay ki hai', () => {
     const layout = read('app/_layout.tsx');
-    expect(layout).toContain("animationDuration: 240");
+    expect(layout).toContain("animationDuration: 170");
     expect(layout).toContain('gestureEnabled: true');
   });
 

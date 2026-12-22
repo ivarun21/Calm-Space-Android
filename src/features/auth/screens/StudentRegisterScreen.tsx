@@ -17,6 +17,7 @@ import { Alert } from '@/lib/appAlert';
 import { unlockPrivateData } from '@/lib/privateData';
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
+import { saveCachedRole } from '@/lib/roleCache';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -249,21 +250,21 @@ export default function StudentRegister() {
         return;
       }
 
-      // If we reach here, we have a session. Wait for trigger to complete just in case.
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      // Safety net: make sure the profile row exists even if the
-      // automatic profile creation hit a clash with older details.
-      // Supabase reports failures in the returned error (it does not
-      // throw), so check it, retry once, and be honest if the profile
-      // details still did not save — the account itself exists either
-      // way, so this must not block entering the app.
+      // Session mil gaya matlab account ban gaya. Profile safety
+      // net aur private key peeche chalte hain: pehle fixed 500ms
+      // ki neend, phir profile ke serial check, phir bhaari key
+      // wala kaam, sab Home khulne se pehle hota tha, isliye
+      // register ke baad app slow aur atka lagta tha. Ab Home
+      // turant khulta hai. Profile row trigger banata hai, guard
+      // bhi missing profile ko metadata se bana deta hai, aur
+      // safety net peeche retry karke details pakki kar deta hai.
+      const userId = authData.user.id;
       const profilePayload = {
-        id: authData.user.id,
+        id: userId,
         email: validated.email,
         name: validated.name,
         // Trigger wala hi default username, Settings se badal sakte hain.
-        username: `u_${authData.user.id.slice(0, 8)}`,
+        username: `u_${userId.slice(0, 8)}`,
         type: 'STUDENT',
         registration_number: Number(validated.registrationNumber),
         phone_number: null,
@@ -271,71 +272,48 @@ export default function StudentRegister() {
         date_of_birth: null,
         profile_picture_index: Math.floor(Math.random() * 20),
       };
-      // Session wala user wahi ho tabhi profile likho. Session
-      // na mile ya id alag ho (purana/deleted account) to upsert
-      // profiles_id_fkey todta hai, isliye pehle pakka karo aur
-      // row pehle se ho to dobara insert ki koshish hi mat karo.
-      let profileSaved = false;
-      const { data: sessionCheck } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-      if (sessionCheck.session?.user?.id === authData.user.id) {
+      void (async () => {
+        let profileSaved = false;
         const { data: existingProfile } = await supabase
-          .from('profiles').select('id').eq('id', authData.user.id).maybeSingle()
+          .from('profiles').select('id').eq('id', userId).maybeSingle()
           .then((r) => r, () => ({ data: null }));
         profileSaved = !!existingProfile;
-      } else {
-        profileSaved = true;
-      }
-      for (let attempt = 0; attempt < 2 && !profileSaved; attempt++) {
-        try {
-          const { error: profileError } = await withNetworkTimeout(
-            supabase.from('profiles').upsert(
-              profilePayload,
-              // Update on conflict: repairs a minimal profile row the
-              // signup trigger may have saved when a field clashed.
-              { onConflict: 'id' },
-            ),
-            AUTH_TIMEOUTS.profileMs,
-            'Profile creation',
-          );
-          if (!profileError) {
-            profileSaved = true;
-          } else {
-            logger.warn('Profile safety-net save failed', { code: profileError.code, attempt });
+        for (let attempt = 0; attempt < 2 && !profileSaved; attempt++) {
+          try {
+            const { error: profileError } = await withNetworkTimeout(
+              supabase.from('profiles').upsert(
+                profilePayload,
+                { onConflict: 'id' },
+              ),
+              AUTH_TIMEOUTS.profileMs,
+              'Profile creation',
+            );
+            if (!profileError) profileSaved = true;
+            else logger.warn('Profile safety-net save failed', { code: profileError.code, attempt });
+          } catch {
+            logger.warn('Profile safety-net save was skipped', { attempt });
           }
+          if (!profileSaved && attempt === 0) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+          }
+        }
+        // Naye account ki private key password se banti hai aur
+        // public key publish hoti hai. Slow/failed publish agle
+        // login par retry hota hai, register isse nahi rukta.
+        try {
+          await withNetworkTimeout(
+            unlockPrivateData(userId, validated.email, password),
+            AUTH_TIMEOUTS.unlockMs,
+            'Private key setup',
+          );
         } catch {
-          logger.warn('Profile safety-net save was skipped', { attempt });
+          logger.warn('Private key setup deferred to next login');
         }
-        if (!profileSaved && attempt === 0) {
-          await new Promise(resolve => setTimeout(resolve, 500));
-        }
-      }
-
-      // Naye account ki private key password se banti hai aur public
-      // key publish hoti hai, taaki pehla message bhi encrypted jaye.
-      // Derivation is chunked (UI stays alive) and the whole step is
-      // time-bounded and non-blocking: the account already exists, so
-      // a slow/failed key publish must not hang or fail registration;
-      // the next login retries the publish.
-      try {
-        await yieldToUi();
-        await withNetworkTimeout(
-          unlockPrivateData(authData.user.id, validated.email, password),
-          AUTH_TIMEOUTS.unlockMs,
-          'Private key setup',
-        );
-      } catch {
-        logger.warn('Private key setup deferred to next login');
-      }
-      // Account ban gaya. Security PIN ka ek hi page hai jo home
-      // khulte hi aata hai, isliye yahan alag PIN screen nahi hai.
-      if (!profileSaved) {
-        Alert.alert(
-          'Account created',
-          'Your account was created, but your profile details could not be saved yet. Please check them in Settings.',
-          [{ text: 'Continue', onPress: () => router.replace('/student/student-home') }],
-        );
-        return;
-      }
+      })();
+      // Role pehle se save kar do taaki guard bina network check
+      // ke Home turant khole. Security PIN ka ek hi page hai jo
+      // Home khulte hi aata hai.
+      void saveCachedRole(userId, 'STUDENT');
       Toast.show({
         type: 'success',
         text1: 'Registration successful!',

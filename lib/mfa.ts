@@ -62,18 +62,28 @@ export function decideMfaGate(state: {
   return verified ? { status: 'challenge', factorId: verified.id } : { status: 'error' };
 }
 
-export async function getMfaState(): Promise<{
+export async function getMfaState(includeFactors = false): Promise<{
   factors: MfaFactor[];
   needsChallenge: boolean;
   error: string | null;
 }> {
   try {
-    const [{ data: factorData, error: factorError }, { data: aal, error: aalError }] =
-      await Promise.all([
-        supabase.auth.mfa.listFactors(),
-        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-      ]);
-    if (factorError || aalError) {
+    // AAL session token se hi padha jata hai, network nahi lagta.
+    // Zyadaatar user ke paas authenticator hai hi nahi, unke liye
+    // listFactors ka network round trip har login par Home ko
+    // rokta tha. Factor list sirf tab maango jab sach me
+    // challenge chahiye. AAL na mile to fail-closed hi raho.
+    const { data: aal, error: aalError } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalError) {
+      return { factors: [], needsChallenge: false, error: 'Authenticator status could not be loaded.' };
+    }
+    if (!includeFactors && !needsMfaChallenge(aal)) {
+      return { factors: [], needsChallenge: false, error: null };
+    }
+    const { data: factorData, error: factorError } =
+      await supabase.auth.mfa.listFactors();
+    if (factorError) {
       return { factors: [], needsChallenge: false, error: 'Authenticator status could not be loaded.' };
     }
     const factors = (factorData?.totp ?? []).map((f) => ({
@@ -93,7 +103,7 @@ export async function startMfaEnrollment(): Promise<
 > {
   // Clear stale unverified factors first: Supabase keeps them forever
   // and a half-finished setup would otherwise pile up duplicates.
-  const { factors, error: stateError } = await getMfaState();
+  const { factors, error: stateError } = await getMfaState(true);
   // Unknown factor status must not start a duplicate enrollment on top
   // of a factor we failed to see.
   if (stateError) return { ok: false, error: stateError };

@@ -116,13 +116,52 @@ export async function requestPasswordReset(
 // Email OTP flow (20 Dec 2026): security details sahi hon tab
 // Supabase recovery email bhejta hai, 6-digit code usi email mein
 // aata hai, app mein code kabhi nahi dikhta.
-export async function sendResetOtp(
+export type ResetOtpResult =
+  | { sent: true }
+  | { sent: false; reason: 'rate_limited' | 'email_not_ready' | 'network' | 'failed' };
+
+// Code kyun nahi gaya, wajah saaf rakho. Supabase ka apna email
+// sender sirf team ke email par bhejta hai aur ghante me 2 email
+// ki limit hai: bina custom SMTP ke student ke Gmail par code
+// jayega hi nahi, aur pehle app har wajah ko ek hi "wait and try
+// again" bana deta tha, isliye asal dikkat dikhti hi nahi thi.
+function resetOtpFailure(error: unknown): ResetOtpResult {
+  const e = error as { code?: string; status?: number; message?: string } | null;
+  const text = `${e?.code ?? ''} ${e?.message ?? ''}`.toLowerCase();
+  if (e?.status === 429 || text.includes('rate limit')
+      || text.includes('over_email_send_rate_limit')) {
+    return { sent: false, reason: 'rate_limited' };
+  }
+  if (text.includes('email_address_not_authorized')
+      || text.includes('email address not authorized')
+      || text.includes('smtp')) {
+    return { sent: false, reason: 'email_not_ready' };
+  }
+  if (text.includes('network') || text.includes('fetch')
+      || text.includes('timed out')) {
+    return { sent: false, reason: 'network' };
+  }
+  return { sent: false, reason: 'failed' };
+}
+
+export function resetOtpErrorMessage(result: ResetOtpResult): string {
+  if (result.sent) return '';
+  switch (result.reason) {
+    case 'rate_limited':
+      return 'Too many codes asked for. Please wait some time and try again.';
+    case 'email_not_ready':
+      return 'The email code service is not ready yet. Please contact the Support Team.';
+    case 'network':
+      return 'No connection. Please check your internet and try again.';
+    default:
+      return 'The code could not be sent to your email. Please wait a moment and try again.';
+  }
+}
+
+export async function sendResetOtpDetailed(
   email: string,
   client: any = supabase,
-): Promise<boolean> {
-  // Sach batao: email bhejne wala raasta latke ya error de to false.
-  // Pehle error chhup jata tha aur screen jhootha "code bhej diya"
-  // bolti thi, jabki code gaya hi nahi hota tha.
+): Promise<ResetOtpResult> {
   try {
     const { error } = (await withNetworkTimeout(
       client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
@@ -131,10 +170,17 @@ export async function sendResetOtp(
       AUTH_TIMEOUTS.authMs,
       'Password reset email',
     )) as { error: unknown };
-    return !error;
-  } catch {
-    return false;
+    return error ? resetOtpFailure(error) : { sent: true };
+  } catch (error) {
+    return resetOtpFailure(error);
   }
+}
+
+export async function sendResetOtp(
+  email: string,
+  client: any = supabase,
+): Promise<boolean> {
+  return (await sendResetOtpDetailed(email, client)).sent;
 }
 
 export async function verifyResetOtp(

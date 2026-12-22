@@ -4,7 +4,9 @@ import {
   abandonPasswordReset,
   maskEmail,
   requestPasswordReset,
+  resetOtpErrorMessage,
   sendResetOtp,
+  sendResetOtpDetailed,
   updatePasswordAfterOtp,
   validateForgotPasswordDetails,
   validateForgotSecurityDetails,
@@ -136,6 +138,36 @@ describe('OTP email par, app mein nahi', () => {
     await expect(sendResetOtp(good.email, broken)).resolves.toBe(false);
   });
 
+  it('code na jaye to asli wajah dikhti hai, ek hi message nahi', async () => {
+    const clientWith = (error: unknown) => ({
+      auth: { resetPasswordForEmail: async () => ({ error }) },
+    });
+    // Bina custom SMTP ke Supabase team ke bahar email nahi bhejta.
+    const notReady = await sendResetOtpDetailed(good.email, clientWith(
+      Object.assign(new Error('Email address not authorized'),
+        { code: 'email_address_not_authorized', status: 400 }),
+    ));
+    expect(notReady).toEqual({ sent: false, reason: 'email_not_ready' });
+    expect(resetOtpErrorMessage(notReady)).toContain('Support Team');
+    const limited = await sendResetOtpDetailed(good.email, clientWith(
+      Object.assign(new Error('email rate limit exceeded'),
+        { code: 'over_email_send_rate_limit', status: 429 }),
+    ));
+    expect(limited).toEqual({ sent: false, reason: 'rate_limited' });
+    expect(resetOtpErrorMessage(limited)).toContain('Too many codes');
+    const offline = await sendResetOtpDetailed(good.email, {
+      auth: {
+        resetPasswordForEmail: async () => {
+          throw new Error('Network request failed');
+        },
+      },
+    });
+    expect(offline).toEqual({ sent: false, reason: 'network' });
+    // Template me code hona zaroori hai, default sirf link bhejta hai.
+    const template = read('supabase/email-templates/recovery-otp.html');
+    expect(template).toContain('{{ .Token }}');
+  });
+
   it('password sirf New screen poori karne par badalta hai, back par nahi', async () => {
     const calls: string[] = [];
     const client = {
@@ -264,7 +296,7 @@ describe('details check ki wajah saaf milti hai', () => {
     const details = screen.indexOf('const submitDetails');
     const email = screen.indexOf('const submitEmail');
     const verify = screen.indexOf('verifyResetDetails(checked.value)');
-    const send = screen.indexOf('sendResetOtp(checked.value.email)');
+    const send = screen.indexOf('sendResetOtpDetailed(checked.value.email)');
     expect(details).toBeGreaterThan(-1);
     expect(email).toBeGreaterThan(details);
     expect(verify).toBeGreaterThan(email);
