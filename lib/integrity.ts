@@ -115,7 +115,18 @@ export type AuditAction =
   | 'booking.create'
   | 'community.post'
   | 'mood.save'
-  | 'journal.save';
+  | 'journal.save'
+  | 'screen.open'
+  | 'breathing.select'
+  | 'settings.update'
+  | 'calendar.update'
+  | 'community.comment'
+  | 'community.reaction'
+  | 'gratitude.save'
+  | 'booking.cancel'
+  | 'booking.complete'
+  | 'auth.logout'
+  | 'sos.use';
 
 /** Plain label for the admin activity-log page. */
 export function activityLabel(action: string): string {
@@ -138,6 +149,17 @@ export function activityLabel(action: string): string {
     'community.post': 'Community post shared',
     'mood.save': 'Mood saved',
     'journal.save': 'Journal entry saved',
+    'screen.open': 'Opened',
+    'breathing.select': 'Breathing selected',
+    'settings.update': 'Settings updated',
+    'calendar.update': 'Calendar updated',
+    'community.comment': 'Community comment added',
+    'community.reaction': 'Community post reacted to',
+    'gratitude.save': 'Gratitude saved',
+    'booking.cancel': 'Session cancelled',
+    'booking.complete': 'Session completed',
+    'auth.logout': 'Signed out',
+    'sos.use': 'SOS used',
   };
   return labels[action] ?? action;
 }
@@ -148,6 +170,8 @@ export function activityLabel(action: string): string {
  * authoritative record for role/booking changes. Never put message
  * bodies, journal text or secrets in `details`.
  */
+let cachedActor: { id: string; name: string | null; role: string | null } | null = null;
+
 export async function recordAudit(
   action: AuditAction,
   targetType: string,
@@ -161,8 +185,12 @@ export async function recordAudit(
     // Stamp name/role so the admin log stays readable even after the
     // actor's account is gone. Pre-migration tables lack the columns,
     // so fall back to the plain row instead of losing the log.
-    const { data: profile } = await supabase
-      .from('profiles').select('name, type').eq('id', actorId).maybeSingle();
+    if (!cachedActor || cachedActor.id !== actorId) {
+      const { data: profile } = await supabase
+        .from('profiles').select('name, type').eq('id', actorId).maybeSingle();
+      cachedActor = { id: actorId, name: profile?.name ?? null, role: profile?.type ?? null };
+    }
+    const profile = { name: cachedActor.name, type: cachedActor.role };
     const { error } = await supabase.from('audit_log').insert([{
       actor_id: actorId,
       actor_name: profile?.name ?? null,

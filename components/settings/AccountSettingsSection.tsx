@@ -1,5 +1,6 @@
 // Profile edit, SOS/help, data export. Blocked users ab
 // BlockedUsersSection me hai, Logout ke upar.
+import { recordAudit } from '@/lib/integrity';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -142,6 +143,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
       } catch (err) {
         problems.push(err instanceof Error && err.message ? err.message : 'Your details could not be saved. Please try again.');
       }
+      if (saved || bioSaved) void recordAudit('settings.update', 'profiles', userId, {});
       if ((saved || bioSaved) && !problems.length) Alert.alert('Saved', 'Your profile details were updated.');
       else if (saved || bioSaved) Alert.alert('Partly saved', problems.join(' '));
       else Alert.alert('Save failed', problems.join(' ') || 'Please try again.');

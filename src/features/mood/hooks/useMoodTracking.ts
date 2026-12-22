@@ -450,6 +450,9 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
           userType: moodEntry.user_type,
         });
         setCurrentPromptInfo(null);
+        void recordAudit('mood.save', 'mood_entries', null, {
+          emoji: moodEntry.mood_emoji, label: moodEntry.mood_label,
+        });
         return true;
       }
       const inserted = savedId ? { id: savedId } : null;
@@ -467,8 +470,10 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         logger.warn('Mood entry saved; refreshing history failed');
       }
       setCurrentPromptInfo(null);
-      // Activity log: sirf mood save hua; mood ki value/notes kabhi nahi.
-      void recordAudit('mood.save', 'mood_entries', savedId ? String(savedId) : null, {});
+      // Activity log me mood ka emoji aur naam dikhega; notes kabhi nahi.
+      void recordAudit('mood.save', 'mood_entries', savedId ? String(savedId) : null, {
+        emoji: moodEntry.mood_emoji, label: moodEntry.mood_label,
+      });
       return inserted?.id ?? true;
     } catch {
       logger.warn('Unexpected failure while saving mood');
@@ -497,6 +502,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       return false;
     }
     await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
+    void recordAudit('mood.save', 'mood_entries', id, { emoji: mood, label: info.label });
     return true;
   };
 

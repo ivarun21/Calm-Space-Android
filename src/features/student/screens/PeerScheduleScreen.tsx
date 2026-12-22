@@ -1,3 +1,4 @@
+import { recordAudit } from '@/lib/integrity';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -292,7 +293,7 @@ export default function PeerSchedule() {
 
               if (error) throw error;
 
-              Alert.alert('Success', 'Custom slot added successfully!');
+              Alert.alert('Success', 'Custom slot added successfully!'); void recordAudit('calendar.update', 'schedule', null, {});
               setCustomSlotModalVisible(false);
               setCustomSlot({ startHour: '', startMinute: '', endHour: '', endMinute: '' });
               await loadSlotsForDate(selectedDate);
@@ -369,7 +370,7 @@ export default function PeerSchedule() {
 
               if (error) throw error;
 
-              Alert.alert('Success', `${slotsToAdd.length} default slot(s) added successfully!`);
+              Alert.alert('Success', `${slotsToAdd.length} default slot(s) added successfully!`); void recordAudit('calendar.update', 'schedule', null, {});
               await loadSlotsForDate(selectedDate);
               await loadAllSchedules();
             } catch (error) {
@@ -429,7 +430,7 @@ export default function PeerSchedule() {
                 if (selectedDate) await loadSlotsForDate(selectedDate);
               } else {
                 if (selectedDate) await markAutoGenerateOptOut(selectedDate);
-                Alert.alert('Success', 'Slot deleted successfully!');
+                Alert.alert('Success', 'Slot deleted successfully!'); void recordAudit('calendar.update', 'schedule', null, {});
                 if (selectedDate) {
                   await loadSlotsForDate(selectedDate);
                   await loadAllSchedules();
@@ -492,7 +493,7 @@ export default function PeerSchedule() {
                 await markAutoGenerateOptOut(selectedDate);
                 Alert.alert('Success', bookedCount > 0
                   ? 'Available slots deleted. Booked slots were kept.'
-                  : 'All slots deleted successfully!');
+                  : 'All slots deleted successfully!'); void recordAudit('calendar.update', 'schedule', null, {});
                 await loadSlotsForDate(selectedDate);
                 await loadAllSchedules();
               }

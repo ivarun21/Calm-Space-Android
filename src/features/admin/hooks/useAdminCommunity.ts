@@ -1,3 +1,4 @@
+import { recordAudit } from '@/lib/integrity';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -379,6 +380,7 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
         created_at: new Date().toISOString(),
       }]).select('id, post_id').maybeSingle();
       if (error || !isConfirmedCommunityWrite(data, postId) || !activeFor(viewer)) return false;
+      void recordAudit('community.comment', 'community_post', postId, {});
       if (selectedPostId.current === postId) void fetchComments(postId);
       return true;
     } catch {

@@ -1,3 +1,4 @@
+import { recordAudit } from '@/lib/integrity';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -309,7 +310,7 @@ export default function ExpertSchedulePage() {
                 logger.error('Error adding custom slot:', error);
                 Alert.alert('Error', 'Failed to add slot.');
               } else {
-                Alert.alert('Success', 'Custom slot added successfully!');
+                Alert.alert('Success', 'Custom slot added successfully!'); void recordAudit('calendar.update', 'schedule', null, {});
                 setCustomSlotModalVisible(false);
                 await loadSlotsForDate(selectedDate);
                 await loadAllSchedules();
@@ -400,7 +401,7 @@ export default function ExpertSchedulePage() {
                 if (skippedCount > 0) {
                   message += ` (${skippedCount} slot${skippedCount !== 1 ? 's' : ''} skipped: already there, overlapping, or time passed)`;
                 }
-                Alert.alert('Success', message);
+                Alert.alert('Success', message); void recordAudit('calendar.update', 'schedule', null, {});
                 await loadSlotsForDate(selectedDate);
                 await loadAllSchedules();
               }
@@ -462,7 +463,7 @@ export default function ExpertSchedulePage() {
                 if (profile?.id) {
                   await markAutoSlotDateCleared(profile.id, slot.date);
                 }
-                Alert.alert('Success', 'Slot deleted successfully!');
+                Alert.alert('Success', 'Slot deleted successfully!'); void recordAudit('calendar.update', 'schedule', null, {});
                 if (selectedDate) {
                   await loadSlotsForDate(selectedDate);
                   await loadAllSchedules();

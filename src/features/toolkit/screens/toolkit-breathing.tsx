@@ -1,3 +1,4 @@
+import { recordAudit } from '@/lib/integrity';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { starBreathingPhase } from '@/lib/toolkitLogic';
@@ -503,6 +504,10 @@ export default function ToolkitBreathing() {
     ballY.setValue(40);
     setActiveExercise(exerciseId);
     setIsRunning(true);
+    const chosen = breathingExercises.find((ex) => ex.id === exerciseId);
+    void recordAudit('breathing.select', 'toolkit', exerciseId, {
+      exercise: chosen ? chosen.title.trim() : exerciseId,
+    });
   };
 
   const stopExercise = () => {

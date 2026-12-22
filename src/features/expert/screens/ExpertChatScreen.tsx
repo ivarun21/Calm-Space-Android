@@ -379,7 +379,7 @@ export default function ExpertChatPage() {
                 return;
             }
             // Activity log: sirf kis se baat hui, message ka text kabhi nahi.
-            void recordAudit('message.send', 'profiles', studentId, {});
+            void recordAudit('message.send', 'profiles', studentId, { partner_name: visibleStudentProfile?.name ?? null });
             if (activeChatRef.current !== chatKey) return;
 
             if (data) {

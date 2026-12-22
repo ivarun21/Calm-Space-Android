@@ -34,6 +34,7 @@ import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { verifyPlayIntegrityOnServer } from '@/lib/playIntegrity';
 import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
 import { useAppUsageTracking } from '@/lib/appUsage';
+import { useScreenActivityLogging } from '@/lib/screenActivity';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -70,6 +71,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   const userId = session?.user.id ?? null;
   // App kitna use hua, Support Team panel ke liye naapte raho.
   useAppUsageTracking(userId);
+  // Har screen khulne ka log Activity Logs ke liye.
+  useScreenActivityLogging(userId);
   // A new access token means a new session assurance level may apply
   // (sign-in, token refresh, MFA verify, or the aal2->aal1 downgrade a
   // password re-sign-in causes), so both the MFA gate and the role are

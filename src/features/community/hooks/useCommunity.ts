@@ -308,6 +308,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
       if (error || !isConfirmedCommunityCommentInsert(data, owner, postId)) {
         throw new Error('Comment save not confirmed');
       }
+      void recordAudit('community.comment', 'community_post', postId, {});
       return activeAccount.current === owner;
     } catch {
       if (activeAccount.current === owner) {

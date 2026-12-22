@@ -284,12 +284,23 @@ export function ActivityLogs() {
 
   // Safe description of one activity row: never any content.
   const describe = (row: ActivityRow): string | null => {
+    if (row.action === 'screen.open') {
+      return typeof row.details?.screen === 'string' ? row.details.screen : null;
+    }
+    if (row.action === 'breathing.select') {
+      return typeof row.details?.exercise === 'string' ? row.details.exercise : null;
+    }
+    if (row.action === 'mood.save') {
+      const emoji = typeof row.details?.emoji === 'string' ? row.details.emoji : '';
+      const label = typeof row.details?.label === 'string' ? row.details.label : '';
+      return [emoji, label].filter(Boolean).join(' ') || null;
+    }
     if (row.action === 'message.send') {
       const partner = row.target_id ? userById.get(row.target_id) : undefined;
       const partnerName = partner?.name
         ?? (typeof row.details?.partner_name === 'string' ? row.details.partner_name : null);
       if (!partnerName) return 'With another user';
-      return `With ${partnerName}${partner?.role ? ` (${roleLabel(partner.role)})` : ''}`;
+      return `To ${partnerName}${partner?.role ? ` (${roleLabel(partner.role)})` : ''}`;
     }
     // Role and block actions act on another user: name that user
     // from the loaded user list when we have them.
