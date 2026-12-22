@@ -110,7 +110,8 @@ export default function BuddyConnect() {
       if (!id || !await verifiedViewer(id)) throw new Error('Community login required');
       const [from, to] = pageRange(pageParam);
       const { data, error } = await supabase.from('community_feed')
-        .select('*').order('created_at', { ascending: false }).range(from, to);
+        .select('id, author_id, author_profile_pic, author_type, content, media_url, media_type, created_at')
+        .order('created_at', { ascending: false }).range(from, to);
       let rows: CommunityPost[];
       if (error) {
         const { data: legacy, error: fallbackError } = await supabase.from('community_post')
@@ -323,7 +324,7 @@ export default function BuddyConnect() {
       // Latest 200 comments only, reversed back to oldest-first: a
       // viral post must not load and render thousands of rows.
       const { data, error } = await supabase.from('community_comments')
-        .select('*').eq('post_id', postId)
+        .select('id, post_id, author_id, author_profile_pic, author_type, content, created_at').eq('post_id', postId)
         .order('created_at', { ascending: false }).limit(200);
       let next: PostComment[];
       if (error) {
