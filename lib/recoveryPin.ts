@@ -75,6 +75,45 @@ export async function setRecoveryPin(
   return true;
 }
 
+// PIN save peeche chalta rahe to user ko wait na karna pade.
+// Gate ko pata rahe ki save chal raha hai, warna woh PIN set
+// screen dobara dikha dega. Fail ho jaye to gate ko khabar
+// milti hai aur PIN page saaf message ke saath wapas aata hai.
+let pinSavePendingFor: string | null = null;
+const pinSaveFailListeners = new Set<() => void>();
+
+export function isRecoveryPinSavePending(userId: string): boolean {
+  return pinSavePendingFor === userId;
+}
+
+export function onRecoveryPinSaveFailed(listener: () => void): () => void {
+  pinSaveFailListeners.add(listener);
+  return () => { pinSaveFailListeners.delete(listener); };
+}
+
+export function saveRecoveryPinInBackground(
+  userId: string,
+  email: string,
+  pin: string,
+): void {
+  pinSavePendingFor = userId;
+  void (async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const ok = await setRecoveryPin(userId, email, pin)
+        .catch(() => false);
+      if (ok) {
+        if (pinSavePendingFor === userId) pinSavePendingFor = null;
+        return;
+      }
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 2000 * (attempt + 1));
+      });
+    }
+    if (pinSavePendingFor === userId) pinSavePendingFor = null;
+    pinSaveFailListeners.forEach((listener) => listener());
+  })();
+}
+
 // null = pata nahi chala (network/migration pending). Gate aisi
 // haalat mein user ko rokta nahi, agli baar phir check hota hai.
 export async function hasRecoveryPin(

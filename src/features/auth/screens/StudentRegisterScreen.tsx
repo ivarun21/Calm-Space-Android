@@ -15,7 +15,9 @@ import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
 import { unlockPrivateData } from '@/lib/privateData';
-import { isValidRecoveryPin, setRecoveryPin } from '@/lib/recoveryPin';
+import {
+  isValidRecoveryPin, saveRecoveryPinInBackground,
+} from '@/lib/recoveryPin';
 import PinBoxes from '@/components/PinBoxes';
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
@@ -40,7 +42,6 @@ export default function StudentRegister() {
   const [confirmRecoveryPin, setConfirmRecoveryPin] = useState('');
   // Account banne ke baad PIN screen: form mein PIN nahi poochhte.
   const [pinSetup, setPinSetup] = useState<{ userId: string; email: string; profileSaved: boolean } | null>(null);
-  const [pinSaving, setPinSaving] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
   // Set only when Supabase rate-limits us; a normal failed attempt
@@ -338,22 +339,16 @@ export default function StudentRegister() {
   }
 
 
-  const submitRecoveryPin = async () => {
-    if (!pinSetup || pinSaving) return;
+  const submitRecoveryPin = () => {
+    if (!pinSetup) return;
     if (!isValidRecoveryPin(recoveryPin) || recoveryPin !== confirmRecoveryPin) {
       Alert.alert("Recovery PIN", "Set the same 6-digit recovery PIN twice. It brings your private data back if you forget your password.");
       return;
     }
-    setPinSaving(true);
-    try {
-      const ok = await setRecoveryPin(pinSetup.userId, pinSetup.email, recoveryPin);
-      if (!ok) throw new Error('pin');
-    } catch {
-      setPinSaving(false);
-      Alert.alert("Recovery PIN", "Your PIN could not be saved. Please try again.");
-      return;
-    }
-    setPinSaving(false);
+    // PIN save peeche chalta rahega, user turant home par jayega.
+    // Save fail ho to gate PIN page saaf message ke saath wapas
+    // layega, isliye yahan wait karne ki zaroorat nahi.
+    saveRecoveryPinInBackground(pinSetup.userId, pinSetup.email, recoveryPin);
     if (!pinSetup.profileSaved) {
       Alert.alert(
         'Account created',
@@ -383,8 +378,8 @@ export default function StudentRegister() {
               <Text style={styles.noticeText}>Your account is ready. Keep this PIN safe. If you forget your password, this PIN brings your private journal entries and messages back.</Text>
               <PinBoxes label="Recovery PIN" value={recoveryPin} onChange={setRecoveryPinValue} onFocus={scrollFocusedIntoView} />
               <PinBoxes label="Confirm Recovery PIN" value={confirmRecoveryPin} onChange={setConfirmRecoveryPin} onFocus={scrollFocusedIntoView} />
-              <TouchableOpacity style={[styles.registerButton, pinSaving && styles.registerButtonDisabled]} onPress={submitRecoveryPin} disabled={pinSaving} accessibilityRole="button" accessibilityLabel="Save PIN and Continue" accessibilityState={{ disabled: pinSaving, busy: pinSaving }}>
-                <Text style={styles.registerButtonText}>{pinSaving ? 'Saving...' : 'Save PIN and Continue'}</Text>
+              <TouchableOpacity style={styles.registerButton} onPress={submitRecoveryPin} accessibilityRole="button" accessibilityLabel="Save PIN and Continue">
+                <Text style={styles.registerButtonText}>Save PIN and Continue</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>

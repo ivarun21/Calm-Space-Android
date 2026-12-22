@@ -11,8 +11,10 @@ import {
   getKeyRecoveryNeeded, getOwnKeyPair, ownKeyMatchesPublished,
 } from '@/lib/privateData';
 import {
-  ensureAccountRecoveryWrap, hasRecoveryPin, isValidRecoveryPin,
-  restoreKeyPairWithDetails, restoreKeyPairWithPin, setRecoveryPin,
+  ensureAccountRecoveryWrap, hasRecoveryPin, isRecoveryPinSavePending,
+  isValidRecoveryPin, onRecoveryPinSaveFailed,
+  restoreKeyPairWithDetails, restoreKeyPairWithPin,
+  saveRecoveryPinInBackground,
 } from '@/lib/recoveryPin';
 import PinBoxes from '@/components/PinBoxes';
 import { DateField } from '@/components/DateField';
@@ -78,10 +80,13 @@ export default function RecoveryPinGate({ userId, email }: {
           getKeyRecoveryNeeded(userId),
         ]);
         if (!alive) return;
-        if (hasPin === null) { setMode('error'); return; }
         if (recoveryNeeded) { if (hasPin) { setMode('restore'); } else {
           setMode('forgot-details');
         } return; }
+        // PIN save peeche chal raha hai (register ya yahin se):
+        // set screen dobara mat dikhao, seedha aage jaane do.
+        if (isRecoveryPinSavePending(userId)) { setMode('clear'); return; }
+        if (hasPin === null) { setMode('error'); return; }
         if (!hasPin) {
           // Set PIN screen turant dikhao. Key login ke saath peeche
           // banti rehti hai; PIN save wala kaam background me key
@@ -99,6 +104,15 @@ export default function RecoveryPinGate({ userId, email }: {
     })();
     return () => { alive = false; };
   }, [userId, checkNonce]);
+
+  // Background PIN save fail ho jaye to PIN page wapas lao,
+  // taaki user ko lage nahi ki PIN lag gayi jab lagi hi nahi.
+  useEffect(() => onRecoveryPinSaveFailed(() => {
+    setError(
+      'Your PIN could not be saved. Please check your connection and set it again.',
+    );
+    setMode('set');
+  }), []);
 
   // Back dabane par PIN gate bypass nahi hota (Varun, 21 Dec
   // 2026): PIN set/restore kiye bina aage koi tab nahi khulega.
@@ -132,25 +146,9 @@ export default function RecoveryPinGate({ userId, email }: {
     }
     setError(null);
     // PIN save peeche chalta rahega, user turant home par jayega.
-    // Save asal me hona chahiye: key ready hone aur network ke liye
-    // kuch baar retry hoga, phir bhi fail ho to PIN page wapas
-    // aayega taaki jhootha bharosa na bane.
-    const pinToSave = pin;
+    // Save fail ho to upar wala listener PIN page wapas layega.
+    saveRecoveryPinInBackground(userId, email, pin);
     setMode('clear');
-    void (async () => {
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        const ok = await setRecoveryPin(userId, email, pinToSave)
-          .catch(() => false);
-        if (ok) return;
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, 2000 * (attempt + 1));
-        });
-      }
-      setError(
-        'Your PIN could not be saved. Please check your connection and set it again.',
-      );
-      setMode('set');
-    })();
   };
 
   const submitRestore = () => run(async () => {
