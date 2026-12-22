@@ -50,6 +50,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
+// Expert ke post par photo ke aage chhota sa badge, taaki student
+// ko pata chale ye expert ki post hai. Student/peer ke liye kuch
+// nahi, community anonymous hi rehti hai.
+function ExpertBadge({ authorType }: { authorType?: string | null }) {
+  if ((authorType ?? '').toUpperCase() !== 'EXPERT') return null;
+  return (
+    <View style={{
+      alignSelf: 'flex-start',
+      backgroundColor: '#E7E4FB',
+      borderRadius: 999,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      marginBottom: 3,
+    }}>
+      <Text style={{ fontSize: 11, fontWeight: '700', color: '#5B4BC4' }}>Expert</Text>
+    </View>
+  );
+}
+
 
 export default function BuddyConnect() {
   // Comments sheet keyboard inset: edge-to-edge Android par window
@@ -677,7 +696,8 @@ export default function BuddyConnect() {
                   borderColor: '#5B4BC4',
                 }}
               />
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <ExpertBadge authorType={item.author_type} />
                 <Text style={{
                   fontSize: 12,
                   color: '#4B4560',
@@ -1034,12 +1054,15 @@ export default function BuddyConnect() {
                       borderColor: '#5B4BC4',
                     }}
                   />
-                  <Text style={{
-                    fontSize: 12,
-                    color: '#4B4560',
-                  }}>
-                    {new Date(selectedPostForComments.created_at).toLocaleDateString()} • {new Date(selectedPostForComments.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                  </Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <ExpertBadge authorType={selectedPostForComments.author_type} />
+                    <Text style={{
+                      fontSize: 12,
+                      color: '#4B4560',
+                    }} numberOfLines={1}>
+                      {new Date(selectedPostForComments.created_at).toLocaleDateString()} • {new Date(selectedPostForComments.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                    </Text>
+                  </View>
                 </View>
                 {!!selectedPostForComments.content && (
                   <Text style={{
