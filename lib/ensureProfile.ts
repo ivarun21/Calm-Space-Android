@@ -86,6 +86,15 @@ export async function ensureOwnProfile(user: {
   // Every step is time-bounded: a hung request used to leave login on
   // a spinner forever. Any timeout/failure returns null and the
   // caller shows its Retry screen instead of guessing a destination.
+  // Session hi na ho ya dusre user ka ho to profiles ko haath
+  // mat lagao: anon call log me "permission denied" deti hai aur
+  // purani id se upsert foreign key todta hai.
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session?.user?.id !== user.id) return null;
+  } catch {
+    return null;
+  }
   let existing: { type?: unknown } | null;
   let error: unknown;
   try {

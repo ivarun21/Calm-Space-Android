@@ -59,6 +59,11 @@ export async function setRecoveryPin(
   client: any = supabase,
 ): Promise<boolean> {
   if (!isValidRecoveryPin(pin)) return false;
+  // Background save chalte-chalte logout ho jaye to RPC anon ban
+  // jata hai aur log me "permission denied" aata hai. Session
+  // usi user ka ho tabhi server ko bulao.
+  const session = await client.auth?.getSession?.().catch(() => null);
+  if (session && session.data?.session?.user?.id !== userId) return false;
   const pair = await getOwnKeyPair(userId);
   if (!pair) return false;
   const wrapped = await wrapKeyPairWithPin(email, pin, pair);
@@ -177,6 +182,8 @@ export async function saveAccountRecoveryWrap(
   userId: string,
   client: any = supabase,
 ): Promise<boolean> {
+  const session = await client.auth?.getSession?.().catch(() => null);
+  if (session && session.data?.session?.user?.id !== userId) return false;
   const pair = await getOwnKeyPair(userId);
   if (!pair) return false;
   try {

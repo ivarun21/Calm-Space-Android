@@ -1,12 +1,11 @@
 import { supabase } from '@/lib/supabase';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 
-// Registration number -> login email via get_login_email RPC (no anonymous
-// profile reads). Direct-select fallback only works while anon can still
-// read profiles; once RLS blocks it the fallback returns an empty result
-// with no error, which must be reported as lookupFailed (service not set
-// up yet) rather than "wrong credentials" — device test showed the right
-// password being rejected with a generic message for exactly this reason.
+// Registration number -> login email via get_login_email RPC only.
+// Login se pehle session nahi hota aur anon ko profiles padhne ki
+// permission nahi hai: direct select fallback database log me
+// "permission denied for table profiles" deta tha. RPC fail ho to
+// lookupFailed batao, "wrong credentials" nahi.
 export async function resolveLoginEmail(
   registrationNumber: string,
 ): Promise<{ email: string | null; lookupFailed: boolean }> {
@@ -25,13 +24,5 @@ export async function resolveLoginEmail(
     };
   }
 
-  const { data: profile, error: profileError } = await withNetworkTimeout(
-    supabase.from('profiles').select('email').eq('registration_number', reg).maybeSingle(),
-    AUTH_TIMEOUTS.lookupMs,
-    'Registration number lookup',
-  );
-  if (profileError || !profile?.email) {
-    return { email: null, lookupFailed: true };
-  }
-  return { email: profile.email, lookupFailed: false };
+  return { email: null, lookupFailed: true };
 }

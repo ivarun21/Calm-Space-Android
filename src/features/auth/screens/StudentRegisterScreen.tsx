@@ -269,7 +269,20 @@ export default function StudentRegister() {
         date_of_birth: null,
         profile_picture_index: Math.floor(Math.random() * 20),
       };
+      // Session wala user wahi ho tabhi profile likho. Session
+      // na mile ya id alag ho (purana/deleted account) to upsert
+      // profiles_id_fkey todta hai, isliye pehle pakka karo aur
+      // row pehle se ho to dobara insert ki koshish hi mat karo.
       let profileSaved = false;
+      const { data: sessionCheck } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      if (sessionCheck.session?.user?.id === authData.user.id) {
+        const { data: existingProfile } = await supabase
+          .from('profiles').select('id').eq('id', authData.user.id).maybeSingle()
+          .then((r) => r, () => ({ data: null }));
+        profileSaved = !!existingProfile;
+      } else {
+        profileSaved = true;
+      }
       for (let attempt = 0; attempt < 2 && !profileSaved; attempt++) {
         try {
           const { error: profileError } = await withNetworkTimeout(

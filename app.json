@@ -105,6 +105,17 @@
     "plugins": [
       "expo-router",
       [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Calm Space uses your microphone only when you speak to write your journal or record a video with sound.",
+          "speechRecognitionPermission": "Calm Space uses speech recognition only when you speak to write your journal.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts"
+          ]
+        }
+      ],
+      [
         "expo-navigation-bar",
         {
           "enforceContrast": false,

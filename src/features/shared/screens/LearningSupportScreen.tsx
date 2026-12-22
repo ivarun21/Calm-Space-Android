@@ -17,6 +17,29 @@ import { Alert } from '@/lib/appAlert';
 import { ResourceUploadError, uploadLearningResource, validateResourceInput } from '@/lib/resourceUpload';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+
+// Expert audio salah ka chhota player: play/pause yahi, bahar nahi.
+function ExpertAudioPlayer({ uri, title }: { uri: string; title: string }) {
+  const player = useAudioPlayer(uri);
+  const status = useAudioPlayerStatus(player);
+  return (
+    <TouchableOpacity
+      onPress={() => { if (status.playing) player.pause(); else player.play(); }}
+      accessibilityRole="button"
+      accessibilityLabel={status.playing ? `Pause ${title}` : `Play ${title}`}
+      style={{
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+        minHeight: 52, borderRadius: 26, backgroundColor: '#5B4BC4', marginTop: 14,
+        paddingHorizontal: 18,
+      }}>
+      <Ionicons name={status.playing ? 'pause' : 'play'} size={20} color="#FFFFFF" />
+      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>
+        {status.playing ? 'Pause expert audio' : 'Play expert audio'}
+      </Text>
+    </TouchableOpacity>
+  );
+}
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -51,7 +74,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     let result;
     try {
       result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/jpeg', 'image/png'],
+      type: ['application/pdf', 'image/jpeg', 'image/png', 'audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/x-m4a'],
         copyToCacheDirectory: true,
       });
     } catch {
@@ -73,7 +96,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     if (uploading) return;
     if (!session?.user.id) { Alert.alert('Please sign in again', 'Your session has ended. Sign in again to upload.'); return; }
     if (!uploadFile) {
-      Alert.alert('Choose a file', 'Pick a PDF, JPG or PNG file first.');
+      Alert.alert('Choose a file', 'Pick a PDF, JPG, PNG or audio file first.');
       return;
     }
     const checked = validateResourceInput({
@@ -233,16 +256,44 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 
   // Rows without a file cannot be previewed or downloaded: hide them
   // instead of showing dead Preview/Download buttons.
-  const visibleResources = (resources ?? []).filter((r) => r.file_url?.trim());
+  // Aaj ke mood ke hisaab se expert audio upar: title/description/
+  // category me mood ka naam ho to woh pehle dikhta hai.
+  const [latestMoodLabel, setLatestMoodLabel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    supabase.from('mood_entries').select('mood_label')
+      .eq('user_id', userId)
+      .order('entry_date', { ascending: false })
+      .order('entry_time', { ascending: false })
+      .limit(1).maybeSingle()
+      .then(({ data }) => { if (live) setLatestMoodLabel(data?.mood_label ?? null); });
+    return () => { live = false; };
+  }, [userId]);
+  const isMoodAudio = (r: LearningResource) => (
+    !!latestMoodLabel
+    && !!r.file_type?.startsWith('audio/')
+    && `${r.resource_title} ${r.description ?? ''} ${r.category ?? ''}`
+      .toLowerCase().includes(latestMoodLabel.toLowerCase())
+  );
+  const visibleResources = (resources ?? [])
+    .filter((r) => r.file_url?.trim())
+    .slice()
+    .sort((a, b) => Number(isMoodAudio(b)) - Number(isMoodAudio(a)));
 
   const renderResourceItem = ({ item }: { item: LearningResource }) => (
     <View style={styles.resourceCard}>
       <View style={styles.resourceHeader}>
         <View style={styles.resourceIcon}>
-          <Ionicons name="document-text-outline" size={24} color="#5B4BC4" />
+          <Ionicons name={item.file_type?.startsWith('audio/') ? 'headset-outline' : 'document-text-outline'} size={24} color="#5B4BC4" />
         </View>
         <View style={styles.resourceInfo}>
           <Text style={styles.resourceTitle} numberOfLines={2}>{item.resource_title}</Text>
+          {isMoodAudio(item) ? (
+            <Text style={{ color: '#2E7D52', fontSize: 12, fontWeight: '800', marginTop: 2 }}>
+              For your {latestMoodLabel} mood
+            </Text>
+          ) : null}
           {item.description?.trim() ? (
             <Text style={styles.resourceDescription} numberOfLines={2}>
               {item.description}
@@ -430,6 +481,10 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                   </View>
                 )}
 
+                {selectedResource.file_type?.startsWith('audio/') && (
+                  <ExpertAudioPlayer uri={selectedResource.file_url} title={selectedResource.resource_title} />
+                )}
+
                 <View style={styles.modalResourceDetails}>
                   {selectedResource.category?.trim() ? (
                     <Text style={styles.modalDetailText}>
@@ -437,7 +492,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                     </Text>
                   ) : null}
                   <Text style={styles.modalDetailText}>
-                    <Ionicons name="document-text-outline" size={15} color="#171233" /> Type: {selectedResource.file_type?.startsWith('image/') ? 'Image' : 'PDF file'}
+                    <Ionicons name="document-text-outline" size={15} color="#171233" /> Type: {selectedResource.file_type?.startsWith('image/') ? 'Image' : selectedResource.file_type?.startsWith('audio/') ? 'Expert audio' : 'PDF file'}
                   </Text>
                 </View>
 
@@ -479,7 +534,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
               <TextInput style={styles.uploadInput} placeholder="Description (optional)" placeholderTextColor="#6E6A85" value={uploadDescription} onChangeText={setUploadDescription} maxLength={300} multiline accessibilityLabel="Resource description" />
               <TextInput style={styles.uploadInput} placeholder="Category (optional)" placeholderTextColor="#6E6A85" value={uploadCategory} onChangeText={setUploadCategory} maxLength={60} accessibilityLabel="Resource category" />
               <TouchableOpacity style={styles.retryButton} onPress={() => { void pickResourceFile(); }} disabled={uploading} accessibilityRole="button" accessibilityLabel="Choose file" accessibilityState={{ disabled: uploading }}>
-                <Text style={styles.retryButtonText} numberOfLines={1}>{uploadFile ? uploadFile.name : 'Choose PDF / JPG / PNG'}</Text>
+                <Text style={styles.retryButtonText} numberOfLines={1}>{uploadFile ? uploadFile.name : 'Choose PDF / JPG / PNG / Audio'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.uploadButton, uploading && { opacity: 0.6 }]}

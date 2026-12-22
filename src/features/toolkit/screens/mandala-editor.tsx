@@ -12,7 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "@/constants/Colors";
 import { useRouter } from "expo-router";
 
-import { ReactNativeZoomableView } from "@openspacelabs/react-native-zoomable-view";
+import { PinchZoomView } from "@/components/PinchZoomView";
 import { Alert } from '@/lib/appAlert';
 
 // Surrounding UI only (header, template strip, colour tray, canvas card,
@@ -71,12 +71,10 @@ const MandalaPart = memo(function MandalaPart({ part, strokeWidth, register }: {
 }) {
   const [fill, setFill] = useState(part.defaultFill);
   useEffect(() => register(part.id, setFill, part.defaultFill), [part, register]);
-  return (
-    <>
-      <SkiaPath path={part.path} color={fill} style="fill" />
-      <SkiaPath path={part.path} color="black" style="stroke" strokeWidth={strokeWidth} />
-    </>
-  );
+  // Outline alag se ek combined path me banti hai: har part ke saath
+  // stroke rakhne se canvas par dugne node ban rahe the.
+  void strokeWidth;
+  return <SkiaPath path={part.path} color={fill} style="fill" />;
 });
 
 // Hint text keeps its own zoom state: pinch zoom must not
@@ -102,21 +100,18 @@ const SkiaMandalaCanvas = memo(function SkiaMandalaCanvas({ template, size, regi
   onTap: (x: number, y: number) => void;
 }) {
   const parts = getParsedParts(template);
-  // Double-size canvas scaled down: the zoom texture holds twice
-  // the detail, so pinch zoom stays sharp instead of blurring.
-  const scale = (size * 2) / 500;
+  // Normal-size canvas: double-size canvas chaar guna pixels bana
+  // raha tha, zoom karte hi phone ki haalat kharab ho jati thi.
+  const scale = size / 500;
+  const outline = (() => {
+    const combined = SkiaApi?.Path?.Make?.();
+    if (!combined) return null;
+    parts.forEach((part) => combined.addPath(part.path));
+    return combined;
+  })();
   return (
     <View style={{ width: size, height: size }}>
-      <SkiaCanvas
-        style={{
-          position: "absolute",
-          left: -size / 2,
-          top: -size / 2,
-          width: size * 2,
-          height: size * 2,
-          transform: [{ scale: 0.5 }],
-        }}
-      >
+      <SkiaCanvas style={{ position: "absolute", top: 0, left: 0, width: size, height: size }}>
         <SkiaGroup transform={[{ translateX: -5 * scale }, { translateY: -5 * scale }, { scale }]}>
           {parts.map((part) => (
             <MandalaPart
@@ -126,6 +121,9 @@ const SkiaMandalaCanvas = memo(function SkiaMandalaCanvas({ template, size, regi
               register={register}
             />
           ))}
+          {!!outline && (
+            <SkiaPath path={outline} color="black" style="stroke" strokeWidth={template.strokeWidth} />
+          )}
         </SkiaGroup>
       </SkiaCanvas>
       <View
@@ -475,18 +473,9 @@ const SampleMandala = () => {
           {selectedTemplate ? (
             <>
               <View style={[styles.canvasBox, { width: canvasSize, height: canvasSize }]}>
-                <ReactNativeZoomableView
+                <PinchZoomView
                   maxZoom={5}
-                  minZoom={1}
-                  zoomStep={0.5}
-                  initialZoom={1}
-                  bindToBorders={true}
-                  contentWidth={canvasSize}
-                  contentHeight={canvasSize}
-                  style={{ width: canvasSize, height: canvasSize }}
-                  onZoomAfter={(event, gestureState, zoomableViewEventObject) => {
-                    zoomHintRef.current?.(zoomableViewEventObject.zoomLevel);
-                  }}
+                  onZoomEnd={(zoom) => zoomHintRef.current?.(zoom)}
                 >
                   <View
                     ref={svgRef}
@@ -515,7 +504,7 @@ const SampleMandala = () => {
                       />
                     )}
                   </View>
-                </ReactNativeZoomableView>
+                </PinchZoomView>
               </View>
               <CanvasHint register={zoomHintRef} />
             </>

@@ -157,9 +157,14 @@ export default function AuthProvider({ children }: PropsWithChildren) {
                 filter: `id=eq.${sessionUserId}`,
             }, () => { void checkBlocked(); })
             .on('postgres_changes', {
+                // DELETE par filter nahi: purani row se filter
+                // match na ho to database "invalid column for
+                // filter id" deta hai. Check waise bhi apna hai.
                 event: 'DELETE', schema: 'public', table: 'profiles',
-                filter: `id=eq.${sessionUserId}`,
-            }, () => { void checkBlocked(); })
+            }, (payload) => {
+                const oldId = (payload.old as { id?: string } | null)?.id;
+                if (!oldId || oldId === sessionUserId) void checkBlocked();
+            })
             .subscribe((status) => {
                 // Socket toot ke jude to beech ka block change pakdo.
                 if (status === 'SUBSCRIBED') void checkBlocked();

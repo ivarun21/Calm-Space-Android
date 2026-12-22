@@ -62,7 +62,8 @@ export function PeopleSearchSection({ query, currentUserId, onSelect }: Props) {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.heading}>People</Text>
+      <Text style={styles.heading}>Start a new chat</Text>
+      <Text style={styles.note}>Tap Message to talk to this person.</Text>
       {state === 'loading' ? (
         <View style={styles.noteRow}>
           <ActivityIndicator color={Colors.primary} />
@@ -88,7 +89,7 @@ export function PeopleSearchSection({ query, currentUserId, onSelect }: Props) {
           </View>
           <View style={styles.messageButton}>
             <Ionicons name="chatbubble-ellipses-outline" size={16} color={Colors.white} />
-            <Text style={styles.messageText}>Message</Text>
+            <Text style={styles.messageText}>Chat</Text>
           </View>
         </TouchableOpacity>
       ))}

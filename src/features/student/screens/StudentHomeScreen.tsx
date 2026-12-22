@@ -16,6 +16,7 @@ import { PermissionRationaleModal } from '@/components/modals/PermissionRational
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
 import { MoodIcon, moodKindForLabel } from '@/components/student/MoodIcon';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
+import { BuddyCheckInCard } from '@/components/student/BuddyCheckInCard';
 import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
@@ -26,6 +27,8 @@ import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
 import showAppAlert from '@/lib/appAlert';
+import { isLowMood } from '@/lib/moodInsights';
+import { moodRecommendation } from '@/lib/moodRecommendation';
 
 // Home design (Varun screenshot 19 Dec "Evening Calm"): pale pink-lavender
 // gradient, white check-in card, lavender Breathe, pink Journal,
@@ -127,7 +130,23 @@ export default function StudentHome() {
     ? profile.profile_picture_index
     : facultyProfilePictureIndex(profile?.course, null, profilePics.length);
 
-  const handleSelectMood = async (mood: string, note?: string) => saveMood(mood, note ?? '');
+  // Bura mood select hote hi ek chhota suggestion, ek-tap raste ke
+  // saath: breathing, peer se connect, ya journal. Ek baar me ek hi.
+  const showLowMoodHelp = (emoji: string) => {
+    const tip = moodRecommendation(emoji);
+    showAppAlert.alert(tip.title, tip.suggestion, [
+      { text: 'Breathing', onPress: () => router.push('/student/toolkit-breathing' as never) },
+      { text: 'Talk to a peer', onPress: () => router.push('/student/student-calm' as never) },
+      { text: 'Write journal', onPress: () => router.push('/student/journal' as never) },
+      { text: 'Later', style: 'cancel' },
+    ]);
+  };
+
+  const handleSelectMood = async (mood: string, note?: string) => {
+    const ok = await saveMood(mood, note ?? '');
+    if (ok && isLowMood(mood)) showLowMoodHelp(mood);
+    return ok;
+  };
 
   // Which face is already saved: the current slot's entry inside
   // check-in hours, otherwise today's latest unscheduled entry.
@@ -153,7 +172,8 @@ export default function StudentHome() {
       const ok = await saveMood(face.emoji, '');
       if (ok) {
         setJustSavedFace({ emoji: face.emoji, key: savedKey });
-        showAppAlert.alert('Saved', `Mood saved: ${face.label}`);
+        if (isLowMood(face.emoji)) showLowMoodHelp(face.emoji);
+        else showAppAlert.alert('Saved', `Mood saved: ${face.label}`);
       }
     } finally { setSavingFace(null); }
   };
@@ -237,6 +257,12 @@ export default function StudentHome() {
                 </View>
               )}
             </View>
+
+            <BuddyCheckInCard
+              latestMood={savedFace ? { emoji: savedFace.emoji, label: savedFace.label } : null}
+              senderName={profile?.name}
+              senderType={profile?.type}
+            />
 
             <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', marginTop: 28, marginBottom: 14 }}>Your Space</Text>
 

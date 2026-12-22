@@ -40,6 +40,9 @@ const formatDateKey = (key: string) => {
 };
 import { recordAudit } from '@/lib/integrity';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  ExpoSpeechRecognitionModule, useSpeechRecognitionEvent,
+} from 'expo-speech-recognition';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(45, (StatusBar.currentHeight ?? 0) + 20);
@@ -67,6 +70,10 @@ export default function Journal() {
   const journalLoggedRef = useRef(false);
   const gratitudeSaveInFlight = useRef(false);
   const [journalText, setJournalText] = useState('');
+  const [listening, setListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<'hi-IN' | 'en-IN'>('hi-IN');
+  const journalTextRef = useRef('');
+  journalTextRef.current = journalText;
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [selectedDate, setSelectedDate] = useState(getLocalDateKey());
   const selectedDateRef = useRef(selectedDate);
@@ -232,6 +239,41 @@ export default function Journal() {
   }, []);
 
   // Serialize rapid typing writes to prevent late writes replacing newer text.
+  // Awaaz se journal: bolo, likha jaye. Likha hua text me judta hai,
+  // baad me haath se badal bhi sakte ho. Permission sirf mic dabane par.
+  useSpeechRecognitionEvent('start', () => setListening(true));
+  useSpeechRecognitionEvent('end', () => setListening(false));
+  useSpeechRecognitionEvent('result', (event: any) => {
+    const transcript = String(event.results?.[0]?.transcript ?? '').trim();
+    if (!event.isFinal || !transcript) return;
+    const current = journalTextRef.current.trimEnd();
+    saveJournalText(current ? `${current} ${transcript}` : transcript);
+  });
+  useSpeechRecognitionEvent('error', (event: any) => {
+    setListening(false);
+    if (event.error === 'not-allowed') {
+      Alert.alert('Microphone permission', 'Allow microphone permission to write your journal by voice.');
+    } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+      Alert.alert('Voice writing', 'Could not hear that clearly. Please try again.');
+    }
+  });
+  const toggleVoice = async () => {
+    if (listening) {
+      ExpoSpeechRecognitionModule.stop();
+      return;
+    }
+    const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Microphone permission', 'Allow microphone permission to write your journal by voice.');
+      return;
+    }
+    ExpoSpeechRecognitionModule.start({
+      lang: voiceLang,
+      interimResults: true,
+      continuous: true,
+    });
+  };
+
   const saveJournalText = (rawText: string) => {
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
     if (selectedDate > getLocalDateKey()) return; // no future-dated entries
@@ -677,6 +719,25 @@ export default function Journal() {
           multiline placeholder={selectedDate === getLocalDateKey() ? "What's on your mind today?..." : "What's on your mind?..."}
           placeholderTextColor="#4B4560" value={journalText} onChangeText={saveJournalText}
           maxLength={INPUT_LIMITS.journalEntry} accessibilityLabel="Journal entry text" />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+          <TouchableOpacity onPress={() => { void toggleVoice(); }}
+            accessibilityRole="button"
+            accessibilityLabel={listening ? 'Stop voice writing' : 'Write journal by voice'}
+            accessibilityState={{ selected: listening }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 18, borderRadius: 24, backgroundColor: listening ? '#B3261E' : '#5B4BC4' }}>
+            <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color="#FFFFFF" />
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>
+              {listening ? 'Listening… tap to stop' : 'Speak to write'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setVoiceLang(voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN')}
+            accessibilityRole="button" accessibilityLabel="Voice language"
+            style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>
+              {voiceLang === 'hi-IN' ? 'हिंदी' : 'English'}
+            </Text>
+          </TouchableOpacity>
+        </View>
         {selectedDate !== getLocalDateKey() && (
           <TouchableOpacity onPress={openToday} style={{ minHeight: 48, justifyContent: 'center' }}
             accessibilityRole="button" accessibilityLabel="Write today's entry">

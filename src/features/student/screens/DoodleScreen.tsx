@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ReactNativeZoomableView } from '@openspacelabs/react-native-zoomable-view';
+import { PinchZoomView } from '@/components/PinchZoomView';
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
@@ -540,19 +540,13 @@ export default function EnhancedDoodle() {
             borderColor: '#D9CFF5',
           }}
         >
-          <ReactNativeZoomableView
+          <PinchZoomView
             maxZoom={5.5}
-            minZoom={1}
-            zoomStep={0.5}
-            initialZoom={1}
-            bindToBorders={true}
-            panEnabled={false}
-            style={{ flex: 1, width: '100%' }}
-            onZoomAfter={(event, gestureState, zoomableViewEventObject) => {
-              zoomRef.current = zoomableViewEventObject.zoomLevel;
-              zoomLabelRef.current?.(zoomableViewEventObject.zoomLevel);
+            onZoomEnd={(zoom) => {
+              zoomRef.current = zoom;
+              zoomLabelRef.current?.(zoom);
             }}
-          >
+>
             <DoodleCanvas
               paths={paths}
               livePath={livePathRef.current}
@@ -564,7 +558,7 @@ export default function EnhancedDoodle() {
               onTouchEnd={handleTouchEnd}
               onTouchCancel={handleTouchCancel}
             />
-          </ReactNativeZoomableView>
+          </PinchZoomView>
         </View>
       </View>
 
