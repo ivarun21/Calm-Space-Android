@@ -17,6 +17,7 @@ import {
   removePostFromList,
 } from '@/lib/communityOptimistic';
 import { Alert } from '@/lib/appAlert';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { requestEventPush } from '@/lib/notificationService';
 import { FEED_MAX_POSTS, mergePages, pageRange, PAGE_SIZE, trimFeed } from '@/lib/pagination';
 import {
@@ -83,15 +84,19 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     setLoadingComments(false);
   }, []);
 
-  const fetchPosts = useCallback(async (page = 0) => {
+  const fetchPosts = useCallback(async (page = 0, silent = false) => {
     const viewer = accountId;
     if (!viewer || currentTab.current !== 'BuddyConnect') return;
     // Only the latest fetch may publish: a slow earlier fetch must
     // not overwrite a newer list, error, or loading state.
     const requestSeq = ++fetchPostsSeq.current;
     const isCurrent = () => fetchPostsSeq.current === requestSeq;
-    setLoadingPosts(true);
-    setPostsError(null);
+    // Peeche wala auto-refresh chup chaap ho: spinner na ghume,
+    // screen par rakhi list waisi hi dikhti rahe.
+    if (!silent) {
+      setLoadingPosts(true);
+      setPostsError(null);
+    }
     try {
       if (!await verifyViewer(viewer)) return;
       const [from, to] = pageRange(page);
@@ -141,7 +146,11 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
           setPosts([]);
           setPostsOwner(null);
         }
-        setPostsError('Posts could not be loaded. Please check your connection and try again.');
+        // Auto-refresh fail ho to rakhi hui list par error na
+        // chipke; agli baar apne aap phir koshish hogi.
+        if (!silent || postsOwnerRef.current !== viewer) {
+          setPostsError('Posts could not be loaded. Please check your connection and try again.');
+        }
       }
     } finally {
       if (isCurrent() && activeFor(viewer)) setLoadingPosts(false);
@@ -429,6 +438,36 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       setLoadingPosts(false);
     }
   }, [activeTab, accountId, clearComments, fetchPosts]);
+
+  // Nayi post apne aap dikhe, refresh dabana na pade: doosre
+  // panels ki tarah realtime par feed dobara bharo, aur realtime
+  // kabhi band/miss ho jaye to har 15 second ka poll fallback.
+  useEffect(() => {
+    if (activeTab !== 'BuddyConnect' || !accountId) return;
+    const viewer = accountId;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const refresh = () => {
+      if (currentAccount.current === viewer && currentTab.current === 'BuddyConnect') {
+        void fetchPosts(0, true);
+      }
+    };
+    const channel = supabase
+      .channel(uniqueChannelName('admin_community_posts_' + viewer))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
+        () => {
+          if (refreshTimer) clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(refresh, 800);
+        }).subscribe((status) => {
+          // Reconnect par beech ke post changes ke liye ek baar refresh.
+          if (status === 'SUBSCRIBED') refresh();
+        });
+    const pollTimer = setInterval(refresh, 15_000);
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      clearInterval(pollTimer);
+      void supabase.removeChannel(channel);
+    };
+  }, [activeTab, accountId, fetchPosts]);
 
   return {
     posts: postsOwner === accountId && activeTab === 'BuddyConnect' ? posts : [],

@@ -206,8 +206,17 @@ export default function BuddyConnect() {
             void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
           }
         });
+    // Realtime kabhi band/miss ho jaye to bhi nayi post apne aap
+    // aa jaye: screen khuli ho tab har 15 second me ek baar
+    // peeche se refresh, user ko kuch dabana nahi padta.
+    const pollTimer = setInterval(() => {
+      if (accountRef.current === id) {
+        void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
+      }
+    }, 15_000);
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
+      clearInterval(pollTimer);
       void supabase.removeChannel(channel);
     };
   }, [viewerId, queryClient]);

@@ -148,9 +148,21 @@ export const ExpertCommunityTab = ({
           refreshTimer = setTimeout(() => {
             void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
           }, 800);
-        }).subscribe();
+        }).subscribe((status) => {
+          // Reconnect par beech ke post changes ke liye ek baar refresh.
+          if (status === 'SUBSCRIBED') {
+            void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
+          }
+        });
+    // Realtime kabhi band/miss ho jaye to bhi nayi post apne aap
+    // aa jaye: tab khula ho tab har 15 second me ek baar peeche
+    // se refresh, user ko kuch dabana nahi padta.
+    const pollTimer = setInterval(() => {
+      void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
+    }, 15_000);
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
+      clearInterval(pollTimer);
       void supabase.removeChannel(channel);
     };
   }, [currentUserId, queryClient]);
