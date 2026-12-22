@@ -301,10 +301,7 @@ export default function RecoveryPinGate({ userId, email }: {
             showsVerticalScrollIndicator={false}
           >
             {mode === 'checking' && (
-              <>
-                <ActivityIndicator size="large" color="#5B4BC4" />
-                <Text style={[styles.subtitle, { marginTop: 16 }]}>Loading, please wait</Text>
-              </>
+              <ActivityIndicator size="large" color="#5B4BC4" />
             )}
 
             {mode === 'error' && (
