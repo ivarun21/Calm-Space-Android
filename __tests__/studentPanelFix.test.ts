@@ -39,9 +39,11 @@ describe('student panel fix 2026-12-21', () => {
     expect(settings).toContain('safeProfile');
   });
 
-  it('messages hide label sachha hai, comments loading dikhta hai', () => {
+  it('messages delete label sachha hai, comments loading dikhta hai', () => {
     expect(read('src/features/student/screens/MessagesScreen.tsx'))
-      .toContain('Hide Chats');
+      .toContain("'Delete Chats'");
+    expect(read('src/features/student/screens/MessagesScreen.tsx'))
+      .not.toContain('Hide Chats');
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx'))
       .toContain('Loading comments');
   });

@@ -33,6 +33,7 @@ import RecoveryPinGate from '@/components/RecoveryPinGate';
 import PinBoxes from '@/components/PinBoxes';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { verifyPlayIntegrityOnServer } from '@/lib/playIntegrity';
+import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -74,8 +75,6 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   const accessToken = session?.access_token ?? null;
   // undefined = not fetched for this user yet; null = fetched, unknown type.
   const [profileType, setProfileType] = useState<string | null | undefined>(undefined);
-  const [roleFetchFailed, setRoleFetchFailed] = useState(false);
-  const [roleRetryNonce, setRoleRetryNonce] = useState(0);
   const roleForUserRef = useRef<string | null>(null);
   const roleFetchSeqRef = useRef(0);
   const roleCacheRef = useRef<{ userId: string; type: string | null } | null>(null);
@@ -94,12 +93,11 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // not enough. The overlay below blocks protected screens while the
   // first check runs, on check failure (fail closed, with retry), and
   // until the code verifies (aal2).
-  const [mfaStatus, setMfaStatus] = useState<'checking' | 'clear' | 'challenge' | 'error'>('checking');
+  const [mfaStatus, setMfaStatus] = useState<'checking' | 'clear' | 'challenge'>('checking');
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
-  const [mfaRetryNonce, setMfaRetryNonce] = useState(0);
   // Only a successful check marks a session as checked; a failed one
   // leaves this unset so the next session/foreground change retries.
   const mfaCheckedKeyRef = useRef<string | null>(null);
@@ -129,39 +127,43 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     // a user blocks until it resolves.
     if (mfaClearForUserRef.current !== userId) setMfaStatus('checking');
     void (async () => {
-      // Timeout par error wala retry screen aata hai, loading circle
-      // kabhi hamesha nahi ghoomta. Gate fail-closed hi rehta hai.
-      const checkMfa = () => withNetworkTimeout(
-        getMfaState(), 3000, 'Authenticator check',
-      ).catch(() => ({
-        factors: [], needsChallenge: false,
-        error: 'Authenticator status could not be loaded.',
-      }));
-      let state = await checkMfa();
-      if (state.error) state = await checkMfa(); // one retry: a transient failure must not skip the OTP gate
-      if (cancelled) return;
-      const gate = decideMfaGate(state);
-      if (gate.status === 'error') {
-        // Fail closed: do not mark checked, show retry/back-to-login.
-        logger.warn('MFA status check failed after retry');
-        mfaClearForUserRef.current = null;
-        setMfaFactorId(null);
-        setMfaStatus('error');
-        return;
-      }
-      mfaCheckedKeyRef.current = checkKey;
-      if (gate.status === 'challenge') {
-        mfaClearForUserRef.current = null;
-        setMfaFactorId(gate.factorId);
-        setMfaStatus('challenge');
-      } else {
-        mfaClearForUserRef.current = userId;
-        setMfaFactorId(null);
-        setMfaStatus('clear');
+      // Slow network par check ka time kam pad jata tha aur error
+      // screen aa jati thi. Ab check apne aap dobara try karta hai,
+      // tab tak sirf loading circle dikhta hai. Gate fail-closed hi
+      // rehta hai: pakka jawab mile bina protected screen nahi
+      // khulti, lekin user ko Retry dabana bhi nahi padta.
+      const timeouts = [8000, 12000, 20000, 30000];
+      for (let attempt = 0; !cancelled; attempt++) {
+        const state = await withNetworkTimeout(
+          getMfaState(),
+          timeouts[Math.min(attempt, timeouts.length - 1)],
+          'Authenticator check',
+        ).catch(() => ({
+          factors: [], needsChallenge: false,
+          error: 'Authenticator status could not be loaded.',
+        }));
+        if (cancelled) return;
+        const gate = decideMfaGate(state);
+        if (gate.status !== 'error') {
+          mfaCheckedKeyRef.current = checkKey;
+          if (gate.status === 'challenge') {
+            mfaClearForUserRef.current = null;
+            setMfaFactorId(gate.factorId);
+            setMfaStatus('challenge');
+          } else {
+            mfaClearForUserRef.current = userId;
+            setMfaFactorId(null);
+            setMfaStatus('clear');
+          }
+          return;
+        }
+        // Thoda ruk kar dobara: network ko saans lene do, server
+        // par bheed bhi na lage.
+        await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** attempt, 15000)));
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, accessToken, mfaRetryNonce, foregroundNonce]);
+  }, [userId, accessToken, foregroundNonce]);
 
   const submitMfaCode = async () => {
     if (!mfaFactorId || mfaBusy) return;
@@ -179,31 +181,38 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
 
   const fetchRole = useCallback(async (forUserId: string, background: boolean) => {
     const seq = ++roleFetchSeqRef.current;
-    // Timeout/error par retry screen aata hai, app loading circle
-    // par kabhi atka nahi rehta.
-    const { data, error } = await withNetworkTimeout(
-      supabase.from('profiles').select('type').eq('id', forUserId).maybeSingle(),
-      4000,
-      'Account check',
-    ).catch(() => ({ data: null, error: new Error('Account check failed') }));
-    // Account changed mid-fetch, or a newer fetch superseded this one.
-    if (roleForUserRef.current !== forUserId || roleFetchSeqRef.current !== seq) return;
-    if (error) {
-      logger.warn('Navigation guard role fetch failed');
-      // A background refresh keeps the last known role; only a first
-      // fetch with nothing to fall back on surfaces the retry screen.
-      if (!background) setRoleFetchFailed(true);
-      return;
+    // Slow network par ek 4-second try haar maan kar error screen
+    // dikha deti thi aur app wahi atak jata tha. Ab check sahi time
+    // leta hai aur apne aap dobara try karta hai: peeche cache wala
+    // role ho to home khula rehta hai, na ho to sirf loading circle
+    // ghoomta hai. Error screen kabhi nahi aati.
+    const timeouts = [8000, 12000, 20000, 30000];
+    // Background refresh (role pehle se pata hai) kuch try karke ruk
+    // jata hai, agli foreground/session change par phir try hoga.
+    const maxAttempts = background ? 4 : Number.POSITIVE_INFINITY;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const { data, error } = await withNetworkTimeout(
+        supabase.from('profiles').select('type').eq('id', forUserId).maybeSingle(),
+        timeouts[Math.min(attempt, timeouts.length - 1)],
+        'Account check',
+      ).catch(() => ({ data: null, error: new Error('Account check failed') }));
+      // Account changed mid-fetch, or a newer fetch superseded this one.
+      if (roleForUserRef.current !== forUserId || roleFetchSeqRef.current !== seq) return;
+      if (!error) {
+        const type = typeof data?.type === 'string' ? data.type : null;
+        roleCacheRef.current = { userId: forUserId, type };
+        void saveCachedRole(forUserId, type);
+        setProfileType(type);
+        return;
+      }
+      logger.warn('Navigation guard role fetch failed, retrying');
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** attempt, 15000)));
+      if (roleForUserRef.current !== forUserId || roleFetchSeqRef.current !== seq) return;
     }
-    setRoleFetchFailed(false);
-    const type = typeof data?.type === 'string' ? data.type : null;
-    roleCacheRef.current = { userId: forUserId, type };
-    setProfileType(type);
   }, []);
 
   useEffect(() => {
     roleForUserRef.current = userId;
-    setRoleFetchFailed(false);
     // Never carry a role across accounts (or across sign-out/sign-in).
     if (roleCacheRef.current && roleCacheRef.current.userId !== userId) {
       roleCacheRef.current = null;
@@ -218,8 +227,23 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       return;
     }
     setProfileType(undefined);
-    void fetchRole(userId, false);
-  }, [userId, accessToken, roleRetryNonce, foregroundNonce, fetchRole]);
+    let cancelled = false;
+    void (async () => {
+      // App dobara khulne par phone par save purana sahi role pehle
+      // lagao: slow network par bhi home turant khulega, fresh
+      // check peeche chalega. Cache sirf isi user ka lagta hai.
+      const cached = await readCachedRole(userId);
+      if (cancelled || roleForUserRef.current !== userId) return;
+      if (cached) {
+        roleCacheRef.current = { userId, type: cached };
+        setProfileType(cached);
+        void fetchRole(userId, true);
+      } else {
+        void fetchRole(userId, false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [userId, accessToken, foregroundNonce, fetchRole]);
 
   // Admin account apna role switch kare to guard ka cache usi pal
   // naya type le le. Warna purana type naye panel ko galat area
@@ -227,8 +251,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   useEffect(() => subscribeProfileTypeChange((type) => {
     if (!userId) return;
     roleCacheRef.current = { userId, type };
+    void saveCachedRole(userId, type);
     loginRedirectRef.current = null;
-    setRoleFetchFailed(false);
     setProfileType(type);
   }), [userId]);
 
@@ -237,7 +261,6 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     sessionLoading,
     hasSession: !!userId,
     profileType,
-    roleFetchFailed,
   });
 
   useEffect(() => {
@@ -277,45 +300,13 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'fade', animationDuration: 90 }} />
         <Stack.Screen name="student/(support)/emergency" options={{ animation: 'fade', animationDuration: 90 }} />
       </Stack>
-      {decision.action !== 'allow' && decision.action !== 'role-error' && (
+      {decision.action !== 'allow' && (
         <AppLoadingScreen overlay />
-      )}
-      {decision.action === 'role-error' && (
-        <LinearGradient
-          colors={Colors.backgroundGradient}
-          locations={Colors.backgroundGradientLocations}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          accessibilityViewIsModal
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 80, elevation: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24 }}
-        >
-          <>
-              <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
-                We could not verify your account type. Please check your connection and try again.
-              </Text>
-              <TouchableOpacity
-                onPress={() => setRoleRetryNonce((nonce) => nonce + 1)}
-                accessibilityRole="button"
-                accessibilityLabel="Retry account check"
-                style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => router.replace('/')}
-                accessibilityRole="button"
-                accessibilityLabel="Go to login"
-                style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
-              >
-                <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: 'bold' }}>Go to Login</Text>
-              </TouchableOpacity>
-          </>
-        </LinearGradient>
       )}
       {userId && mfaStatus === 'checking' && decision.action === 'allow' && (
         <AppLoadingScreen overlay zIndex={90} elevation={28} />
       )}
-      {userId && (mfaStatus === 'error' || mfaStatus === 'challenge') && decision.action === 'allow' && (
+      {userId && mfaStatus === 'challenge' && decision.action === 'allow' && (
         <LinearGradient
           colors={Colors.backgroundGradient}
           locations={Colors.backgroundGradientLocations}
@@ -324,29 +315,6 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           accessibilityViewIsModal
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 90, elevation: 28, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24, paddingBottom: 24 + mfaKeyboardInset }}
         >
-          {mfaStatus === 'error' ? (
-            <>
-              <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
-                We could not verify your authenticator status. Please check your connection and try again.
-              </Text>
-              <TouchableOpacity
-                onPress={() => setMfaRetryNonce((nonce) => nonce + 1)}
-                accessibilityRole="button"
-                accessibilityLabel="Retry authenticator check"
-                style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => { void (async () => { if (userId) await clearLocalAccountData(userId).catch(() => undefined); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined); })(); }}
-                accessibilityRole="button"
-                accessibilityLabel="Back to login"
-                style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
-              >
-                <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Back to login</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
           <>
           <Text style={{ color: '#171233', fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
             Authenticator code
@@ -385,7 +353,6 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Back to login</Text>
           </TouchableOpacity>
           </>
-          )}
         </LinearGradient>
       )}
       {userId && mfaStatus === 'clear' && decision.action === 'allow'

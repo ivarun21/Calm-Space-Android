@@ -11,6 +11,7 @@ import {
   notificationsPrefKey, reminderHourKey, reminderNotificationIdKey,
 } from '@/lib/accountSettings';
 import { chatAliasPrefix } from '@/lib/chatAliasStorage';
+import { ROLE_CACHE_KEY } from '@/lib/roleCache';
 import { chatClearPrefix } from '@/lib/chatClearStorage';
 import { profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
@@ -68,6 +69,7 @@ export async function clearLocalAccountData(
       reminderNotificationIdKey(userId),
       profilePhotoStorageKey(userId),
       `blocked_users:${userId}`,
+      ROLE_CACHE_KEY,
       `mood_prompt_handled:${userId}`,
       `auto_slots_cleared:${userId}`,
       ...LEGACY_JOURNAL_KEYS,

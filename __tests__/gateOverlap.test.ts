@@ -15,7 +15,8 @@ describe('gate overlap', () => {
     expect(layout).not.toContain(
       "bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent'",
     );
-    expect(layout).toContain("zIndex: 80, elevation: 24");
+    // Role check fail par error screen nahi, sirf loading circle
+    expect(layout).not.toContain('We could not verify your account type');
     expect(layout).toContain("zIndex: 90, elevation: 28");
     expect(layout).toContain('Authenticator code');
   });

@@ -15,8 +15,8 @@ describe('Settings cleanup (Varun, 20 Dec 2026)', () => {
     expect(student).not.toContain('Announcements on home');
   });
 
-  it('keeps Notifications but drops Dark Mode and Language rows', () => {
-    expect(student).toContain("'Notifications'");
+  it('drops Notifications, Dark Mode and Language rows', () => {
+    expect(student).not.toContain("'Notifications'");
     expect(student).not.toContain('Dark Mode');
     expect(student).not.toContain("'Language'");
     expect(expert).not.toContain('Dark Mode');

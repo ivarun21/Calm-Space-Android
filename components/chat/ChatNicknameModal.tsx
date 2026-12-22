@@ -55,7 +55,9 @@ export function ChatNicknameModal({ visible, initialNickname, onClose, onSave }:
               placeholderTextColor="#6E6A85"
               accessibilityLabel="Nickname"
               style={{
-                backgroundColor: '#FFFFFF',
+                backgroundColor: '#EFE9FB',
+                borderWidth: 1,
+                borderColor: '#E7E0F5',
                 color: '#171233',
                 paddingHorizontal: 12,
                 paddingVertical: 8,

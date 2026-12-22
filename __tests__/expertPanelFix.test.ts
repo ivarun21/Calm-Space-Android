@@ -43,9 +43,10 @@ describe('expert panel fix 2026-12-21', () => {
     expect(chat).not.toContain('({visibleStudentProfile?.registration_number})');
   });
 
-  it('consultation hide ka label sachha, time kabhi ulta nahi', () => {
+  it('consultation delete ka label sachha, time kabhi ulta nahi', () => {
     const c = read('src/features/expert/screens/ConsultationScreen.tsx');
-    expect(c).toContain('Hide conversation with');
+    expect(c).toContain("'Delete Chats'");
+    expect(c).not.toContain('Hide Conversation');
     expect(c).toContain('Math.max(0,');
   });
 

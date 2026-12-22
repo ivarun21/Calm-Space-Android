@@ -16,6 +16,7 @@ import { validateEmail, validateRegistrationNumber } from '@/lib/validation';
 import { resolveLoginEmail } from '@/lib/loginEmail';
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { ensureOwnProfile } from '@/lib/ensureProfile';
+import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
 import { recordAudit } from '@/lib/integrity';
 import { migratePlainBookingReasons, unlockPrivateData } from '@/lib/privateData';
 import { checkLoginBlock, loginBlockMessage, recordLoginAttempt } from '@/lib/loginGuard';
@@ -46,8 +47,6 @@ export default function FrontPage() {
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const [isForgotPasswordLoading, setIsForgotPasswordLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [profileFetchFailed, setProfileFetchFailed] = useState(false);
-  const [profileRetryNonce, setProfileRetryNonce] = useState(0);
   // Synchronous guards prevent duplicate auth requests before React rerenders.
   const loginRequestInFlight = useRef(false);
   const redirectedForUserRef = useRef<string | null>(null);
@@ -215,86 +214,102 @@ export default function FrontPage() {
 };
 
 useEffect(() => {
+  let cancelled = false;
   const redirectUser = async () => {
     if (loading) return;
 
     if (!session?.user?.id) {
       redirectedForUserRef.current = null;
       setIsRedirecting(false);
-      setProfileFetchFailed(false);
       return;
     }
 
-    // One redirect attempt per signed-in user (Retry bumps the nonce).
-    // Re-running on every session refresh bounced login <-> home and
-    // made the login page blink.
-    if (redirectedForUserRef.current === session.user.id && profileRetryNonce === 0) return;
+    // One redirect loop per signed-in user. Re-running on every
+    // session refresh bounced login <-> home and made the login
+    // page blink.
+    if (redirectedForUserRef.current === session.user.id) return;
     redirectedForUserRef.current = session.user.id;
 
     if (isRedirecting || isProfileLoading) return;
 
     setIsRedirecting(true);
     setIsProfileLoading(true);
-    setProfileFetchFailed(false);
 
-    try {
-      // Admin-blocked account andar nahi jayega, chahe login kisi
-      // bhi raaste se hua ho (password/passkey/purana session).
-      if (await fetchAdminBlockedStatus(session.user.id)) {
-        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-        Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
-        setIsRedirecting(false);
-        return;
-      }
-      // Self-heal a missing profile row from signup metadata and
-      // normalize the role case (legacy/web rows may be lowercase):
-      // both used to leave a correct login stuck on this screen.
-      const profileType = await ensureOwnProfile(session.user);
-
-      if (profileType === 'ACCOUNT_NOT_FOUND') {
-        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-        Alert.alert(ACCOUNT_NOT_FOUND_MESSAGE);
-        setIsRedirecting(false);
-        return;
-      }
-
-      // Never guess a destination: only a verified type routes home.
-      if (!profileType) {
-        logger.error('Profile fetch error during redirect');
-        setProfileFetchFailed(true);
-        setIsRedirecting(false);
-        return;
-      }
-
+    const routeHome = (profileType: string) => {
       switch (profileType) {
         case 'STUDENT':
         case 'PEER':
           router.replace('/student/student-home');
-          break;
+          return true;
         case 'EXPERT':
           router.replace('/expert/expert-home');
-          break;
+          return true;
         case 'ADMIN':
           router.replace('/admin/admin-home');
-          break;
+          return true;
         default:
-          logger.error('Unknown profile type during redirect');
-          setProfileFetchFailed(true);
+          return false;
+      }
+    };
+
+    try {
+      // Purana sahi role cache me ho to home turant kholo: slow
+      // network par profile check ka wait hi woh error lata tha
+      // jisme app atak jata tha. Guard peeche fresh check karke
+      // role badla ho to sahi panel par le jata hai, account
+      // delete/block ho gaya ho to AuthProvider bahar nikal kar
+      // saaf message dikhata hai.
+      const cachedRole = await readCachedRole(session.user.id);
+      if (cancelled) return;
+      if (cachedRole && routeHome(cachedRole)) return;
+
+      // Cache nahi hai: check apne aap dobara try karta rahega,
+      // tab tak sirf loading circle dikhega. Error screen kabhi
+      // nahi aati, user ko Retry dabana nahi padta.
+      for (let attempt = 0; !cancelled; attempt++) {
+        // Admin-blocked account andar nahi jayega, chahe login kisi
+        // bhi raaste se hua ho (password/passkey/purana session).
+        if (await fetchAdminBlockedStatus(session.user.id)) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
           setIsRedirecting(false);
+          return;
+        }
+        // Self-heal a missing profile row from signup metadata and
+        // normalize the role case (legacy/web rows may be lowercase):
+        // both used to leave a correct login stuck on this screen.
+        const profileType = await ensureOwnProfile(session.user);
+        if (cancelled) return;
+
+        if (profileType === 'ACCOUNT_NOT_FOUND') {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          Alert.alert(ACCOUNT_NOT_FOUND_MESSAGE);
+          setIsRedirecting(false);
+          return;
+        }
+
+        // Never guess a destination: only a verified type routes home.
+        if (profileType && routeHome(profileType)) {
+          void saveCachedRole(session.user.id, profileType);
+          return;
+        }
+
+        logger.warn('Profile check did not finish, retrying');
+        await new Promise((resolve) => setTimeout(resolve, Math.min(2000 * 2 ** attempt, 15000)));
       }
     } catch (err) {
       logger.error('Redirect exception', err);
-      setProfileFetchFailed(true);
       setIsRedirecting(false);
     } finally {
-      setIsProfileLoading(false);
+      if (!cancelled) setIsProfileLoading(false);
     }
   };
 
-  redirectUser();
+  void redirectUser();
+  return () => { cancelled = true; };
   // isRedirecting/isProfileLoading are guards, not triggers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [session?.user?.id, loading, profileRetryNonce]);
+}, [session?.user?.id, loading]);
 
   async function signInWithEmail() {
     if (loginRequestInFlight.current || passwordResetInFlight.current) return;
@@ -449,72 +464,6 @@ useEffect(() => {
       loginRequestInFlight.current = false;
       setIsLoading(false);
     }
-  }
-
-  // Half-deleted account (profile gone, login bacha): let the user
-  // finish deleting from here instead of being stuck at login.
-  const finishDeletingAccount = () => {
-    Alert.alert(
-      'Delete this account?',
-      'Your profile could not be found. If you had asked to delete your account, this finishes deleting it permanently.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete account',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              const { data, error } = await withNetworkTimeout(
-                supabase.rpc('delete_my_account'),
-                AUTH_TIMEOUTS.authMs,
-                'Account deletion',
-              ).catch(() => ({ data: null, error: new Error('timeout') }));
-              if (error || data !== true) {
-                Alert.alert('Deletion failed', 'Your account could not be deleted. Please try again or contact the university help desk.');
-                return;
-              }
-              await supabase.auth.signOut({ scope: 'local' });
-              setProfileFetchFailed(false);
-              Alert.alert('Account deleted', 'Your account and associated data have been deleted.');
-            })();
-          },
-        },
-      ],
-    );
-  };
-
-  if (profileFetchFailed && session?.user?.id) {
-    return (
-      <View style={[styles.loaderContainer, { padding: 24 }]}>
-        <Text style={{ color: '#5B4BC4', fontSize: 16, textAlign: 'center', marginBottom: 16, fontFamily: 'Tinos' }}>
-          We could not load your profile. Please check your connection and try again.
-        </Text>
-        <TouchableOpacity
-          style={[styles.loginButton, { width: 'auto', paddingHorizontal: 40 }]}
-          onPress={() => setProfileRetryNonce((nonce) => nonce + 1)}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading profile"
-        >
-          <Text style={styles.loginButtonText}>Retry</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
-          onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
-          accessibilityRole="button"
-          accessibilityLabel="Back to login"
-        >
-          <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Back to login</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center' }}
-          onPress={finishDeletingAccount}
-          accessibilityRole="button"
-          accessibilityLabel="Delete this account"
-        >
-          <Text style={{ color: '#B3261E', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Delete This Account</Text>
-        </TouchableOpacity>
-      </View>
-    );
   }
 
   // App khulte hi sirf ek loading screen (AppLoadingScreen):
