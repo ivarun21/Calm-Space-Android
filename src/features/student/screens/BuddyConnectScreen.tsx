@@ -96,6 +96,7 @@ export default function BuddyConnect() {
   const [newComment, setNewComment] = useState('');
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsLoadError, setCommentsLoadError] = useState(false);
+  const [hasMoreComments, setHasMoreComments] = useState(false);
   const [isCommenting, setIsCommenting] = useState(false);
   const deletingComments = useRef(new Set<string>());
 
@@ -317,26 +318,32 @@ export default function BuddyConnect() {
 
 
 
-  const fetchComments = async (postId: string) => {
+  const fetchComments = async (postId: string, before?: string) => {
     const owner = viewerId;
     const request = ++commentsRequest.current;
-    setComments([]);
+    if (!before) { setComments([]); setHasMoreComments(false); }
     if (!owner || selectedPostRef.current !== postId) return;
     setCommentsLoading(true);
     setCommentsLoadError(false);
     try {
       if (!await verifiedViewer(owner)) return;
-      // Latest 200 comments only, reversed back to oldest-first: a
-      // viral post must not load and render thousands of rows.
-      const { data, error } = await supabase.from('community_comments')
-        .select('id, post_id, author_id, author_profile_pic, author_type, content, created_at').eq('post_id', postId)
+      // Page-page karke comments: pehle latest 200, phir button se
+      // purane aur. Hard limit nahi, poori history khulti hai.
+      let commentsQuery = supabase.from('community_comments')
+        .select('id, post_id, author_id, author_profile_pic, author_type, content, created_at').eq('post_id', postId);
+      if (before) commentsQuery = commentsQuery.lt('created_at', before);
+      const { data, error } = await commentsQuery
         .order('created_at', { ascending: false }).limit(200);
       let next: PostComment[];
+      let rawCount = data?.length ?? 0;
       if (error) {
-        const { data: fallback, error: fbError } = await supabase.from('post_comment')
+        let fallbackQuery = supabase.from('post_comment')
           .select('id, post_id, profile_id, content, created_at, profiles(profile_picture_index, type)')
-          .eq('post_id', postId)
+          .eq('post_id', postId);
+        if (before) fallbackQuery = fallbackQuery.lt('created_at', before);
+        const { data: fallback, error: fbError } = await fallbackQuery
           .order('created_at', { ascending: false }).limit(200);
+        rawCount = fallback?.length ?? 0;
         if (fbError) throw new Error('Comments unavailable');
         next = [...(fallback ?? [])].reverse().map(c => {
           const author = normalizeJoinedProfile(c.profiles);
@@ -358,7 +365,12 @@ export default function BuddyConnect() {
       }
       if (accountRef.current !== owner || commentsRequest.current !== request ||
           selectedPostRef.current !== postId || !await verifiedViewer(owner)) return;
-      setComments(next);
+      setHasMoreComments(rawCount >= 200);
+      setComments(current => {
+        if (!before) return next;
+        const seen = new Set(current.map(c => c.id));
+        return [...next.filter(c => !seen.has(c.id)), ...current];
+      });
     } catch {
       if (accountRef.current === owner && commentsRequest.current === request) {
         setCommentsLoadError(true);
@@ -1021,6 +1033,22 @@ export default function BuddyConnect() {
               data={visibleComments}
               keyboardShouldPersistTaps="handled"
               keyExtractor={(item) => item.id}
+              ListHeaderComponent={hasMoreComments && comments.length > 0 ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (selectedPostForComments && comments[0]) {
+                      void fetchComments(selectedPostForComments.id, comments[0].created_at);
+                    }
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="View older comments"
+                  style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 }}
+                >
+                  <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>
+                    {commentsLoading ? 'Loading...' : 'View older comments'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               renderItem={({ item }) => (
                 <View style={{
                   padding: 15,

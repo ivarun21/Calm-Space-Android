@@ -55,7 +55,8 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     queryKey: ['mood_entries', userId],
     queryFn: async () => {
       if (!userId) return [];
-      // Bounded history: last 366 days, explicit cap (calendar window).
+      // Bounded history: last 366 days (calendar window). Row cap nahi:
+      // din mein kai check-in hon to purani entry katni nahi chahiye.
       const since = new Date();
       since.setDate(since.getDate() - 366);
       const { data, error } = await withNetworkTimeout(
@@ -65,8 +66,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
           .eq('user_id', userId)
           .gte('entry_date', getLocalDateKey(since))
           .order('entry_date', { ascending: false })
-          .order('entry_time', { ascending: false })
-          .limit(1000),
+          .order('entry_time', { ascending: false }),
         MOOD_TIMEOUT_MS,
         'Loading mood history',
       );

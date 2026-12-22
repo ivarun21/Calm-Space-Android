@@ -151,6 +151,8 @@ export default function Chat() {
   const displayedChatKeyRef = useRef<string | null>(null);
   displayedChatKeyRef.current = displayedChatKey;
   const latestChatRequest = useRef(0);
+  const hasMoreOlderRef = useRef(false);
+  const loadingOlderRef = useRef(false);
   const latestStatusRequest = useRef(0);
   const clearCutoffRef = useRef<{ key: string; cutoff: number | null } | null>(null);
   const clearInFlightRef = useRef<string | null>(null);
@@ -584,6 +586,7 @@ export default function Chat() {
         .or(`and(sender_id.eq.${owner},receiver_id.eq.${contact}),and(sender_id.eq.${contact},receiver_id.eq.${owner})`)
         .order('created_at', { ascending: false }).limit(100);
       if (error) throw new Error('Chat unavailable');
+      hasMoreOlderRef.current = (data ?? []).length >= 100;
       if (activeAccountRef.current !== owner || activeChatKeyRef.current !== key ||
           request !== latestChatRequest.current || clearInFlightRef.current === key) return;
       const rawConversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
@@ -625,6 +628,42 @@ export default function Chat() {
           setFailedChatKey(key);
         }
       }
+    }
+  };
+
+  // Upar scroll par purane message: 100 ki hard limit nahi, page-page
+  // karke poori history khulti hai, order aur duplicate sahi rehte hain.
+  const loadOlderMessages = async () => {
+    const owner = signedInUserId;
+    const contact = resolvedParticipantId;
+    const key = chatKey;
+    const oldest = chatMessages[0];
+    if (!owner || !contact || !key || !oldest || !hasMoreOlderRef.current ||
+        loadingOlderRef.current || displayedChatKey !== key) return;
+    loadingOlderRef.current = true;
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .select('id,sender_id,receiver_id,sender_name,sender_type,message,created_at,is_read,reply_to')
+        .or(`and(sender_id.eq.${owner},receiver_id.eq.${contact}),and(sender_id.eq.${contact},receiver_id.eq.${owner})`)
+        .lt('created_at', oldest.created_at)
+        .order('created_at', { ascending: false }).limit(100);
+      if (error || activeChatKeyRef.current !== key) return;
+      hasMoreOlderRef.current = (data ?? []).length >= 100;
+      const cutoff = clearCutoffRef.current?.key === key ? clearCutoffRef.current.cutoff : null;
+      const rawOlder = ((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
+        isConversationMessage(msg, owner, contact) &&
+        isMessageVisibleAfterClear(msg, cutoff));
+      const older = await decryptMessageRows(rawOlder, owner);
+      if (activeChatKeyRef.current !== key) return;
+      setChatMessages(prev => {
+        const seen = new Set(prev.map(msg => msg.id));
+        return [...older.filter(msg => !seen.has(msg.id)), ...prev];
+      });
+    } catch {
+      // Purane load fail ho to screen par jo hai wahi rehta hai.
+    } finally {
+      loadingOlderRef.current = false;
     }
   };
 
@@ -1049,8 +1088,10 @@ export default function Chat() {
           getItemLayout={undefined}
           disableVirtualization={false}
           keyboardShouldPersistTaps="handled"
+          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
           onScroll={(event) => {
             const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+            if (contentOffset.y < 80) void loadOlderMessages();
             isNearBottomRef.current = isNearChatBottom({
               contentOffsetY: contentOffset.y,
               layoutHeight: layoutMeasurement.height,
@@ -1063,7 +1104,12 @@ export default function Chat() {
               <ChatLoadingSkeleton />
             ) : chatBodyState === 'error' ? (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
-                <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>Could not load messages. Pull down to try again.</Text>
+                <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>Could not load messages. Check your connection and try again.</Text>
+                <TouchableOpacity onPress={() => { void onRefresh(); }}
+                  accessibilityRole="button" accessibilityLabel="Retry loading messages"
+                  style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
+                  <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Retry</Text>
+                </TouchableOpacity>
               </View>
             ) : (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
@@ -1112,6 +1158,8 @@ export default function Chat() {
           onSubmitEditing={handleSendMessage}
         />
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
           onPress={handleSendMessage}
           style={[styles.sendButton, (isSending || !chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === '') && { opacity: 0.5 }]}
           activeOpacity={0.3}

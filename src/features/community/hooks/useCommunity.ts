@@ -234,22 +234,26 @@ export const useCommunity = (userRegNo: string | undefined) => {
   };
 
   /** Comments for one post, blocked authors hidden. Null on failure. */
-  const fetchComments = async (postId: string): Promise<PostComment[] | null> => {
+  const fetchComments = async (postId: string, before?: string): Promise<PostComment[] | null> => {
     const owner = viewerId;
     if (!owner || !postId) return null;
     try {
       if (!await verifiedViewer(owner)) return null;
-      // Latest 200 comments only, reversed back to oldest-first: a
-      // viral post must not load and render thousands of rows.
-      const { data, error } = await supabase.from('community_comments')
-        .select('id, post_id, author_id, author_name, author_username, author_profile_pic, author_type, content, created_at').eq('post_id', postId)
+      // Page-page karke comments: pehle latest 200, before dekar purane
+      // aur. Hard limit nahi, poori history khulti hai.
+      let commentsQuery = supabase.from('community_comments')
+        .select('id, post_id, author_id, author_name, author_username, author_profile_pic, author_type, content, created_at').eq('post_id', postId);
+      if (before) commentsQuery = commentsQuery.lt('created_at', before);
+      const { data, error } = await commentsQuery
         .order('created_at', { ascending: false }).limit(200);
       let next: PostComment[];
       if (error) {
-        const { data: fallback, error: fallbackError } = await supabase
+        let fallbackQuery = supabase
           .from('post_comment')
           .select('id, post_id, profile_id, content, created_at, profiles(name, username, profile_picture_index, type)')
-          .eq('post_id', postId)
+          .eq('post_id', postId);
+        if (before) fallbackQuery = fallbackQuery.lt('created_at', before);
+        const { data: fallback, error: fallbackError } = await fallbackQuery
           .order('created_at', { ascending: false }).limit(200);
         if (fallbackError) throw new Error('Comments unavailable');
         next = [...(fallback ?? [])].reverse().map(comment => {
