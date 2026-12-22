@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
+import { markKeyRecoveryNeeded } from '@/lib/privateData';
 
 export default function ResetPassword() {
   const router = useRouter();
@@ -117,11 +118,14 @@ export default function ResetPassword() {
     resetInFlight.current = true;
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      const { data, error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {
         Toast.show({ type: 'error', text1: friendlyErrorMessage(error, 'Unable to update password. Please try again.') });
         return;
       }
+      // Password badal gaya: agli login par ek baar security PIN
+      // maanga jayega, taaki purana private data wapas khul jaye.
+      if (data.user?.id) await markKeyRecoveryNeeded(data.user.id);
       Toast.show({ type: 'success', text1: 'Password updated successfully!' });
       await leaveWithSignOut();
     } catch {

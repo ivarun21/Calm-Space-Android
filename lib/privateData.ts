@@ -202,7 +202,9 @@ export async function unlockPrivateData(
     // PIN se wapas laayi purani key hi asal key hai, use mat badlo.
     ownCache.set(userId, stored);
     cachePublicKey(userId, bytesToBase64(stored.publicKey));
-    await setKeyRecoveryNeeded(userId, false);
+    // Recovery flag yahan saaf mat karo: password reset ke baad
+    // login par PIN page ek baar aana hai, sahi PIN daalne par
+    // hi flag hatega.
     return stored;
   }
   if (published && published !== bytesToBase64(pair.publicKey)) {
