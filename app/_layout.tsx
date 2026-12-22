@@ -472,10 +472,9 @@ export default function RootLayout() {
         const isRooted = JailMonkey.isJailBroken();
         const isEmulator = !Device.isDevice;
         const isHooked = JailMonkey.hookDetected();
-        await Promise.race([
-          JailMonkey.isDevelopmentSettingsMode(),
-          new Promise((resolve) => setTimeout(resolve, 2000)),
-        ]);
+        // Dev-settings mode ka result kahin use nahi hota tha, phir
+        // bhi uska wait (2 second tak) splash ko rokta tha. Woh wait
+        // hataya hai; rooted/hooked gate bilkul waisa hi hai.
 
         // Critical violations: Rooting or Hooking
         if (isRooted || isHooked) {
@@ -502,10 +501,13 @@ export default function RootLayout() {
       }
     };
 
-    if (isReady) {
-      checkSecurity();
-    }
-  }, [isReady]);
+    // Font load ke saath parallel chalao: pehle font ka wait khatam
+    // hone ke baad hi security check shuru hota tha, isliye splash
+    // dono ka time jod kar rukta tha. Splash tabhi hatega jab font
+    // ready ho AUR security check pass ho (neeche wali condition
+    // waisi hi hai), isliye rooted/hooked gate kamzor nahi hota.
+    void checkSecurity();
+  }, []);
 
   if (!isReady || !isSecurityCheckPassed) {
     return (
