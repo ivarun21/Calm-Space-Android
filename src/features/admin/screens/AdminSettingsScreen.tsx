@@ -16,6 +16,7 @@ import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
 import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { ContentReports } from '@/components/admin/ContentReports';
@@ -518,6 +519,8 @@ export default function AdminSetting() {
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
+
+          <BlockedUsersSection userId={adminId} />
 
           <TouchableOpacity
             style={styles.logoutButton}

@@ -15,6 +15,7 @@ import { legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { handleLogout } from '@/api/OtherMethods';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
@@ -314,6 +315,8 @@ export default function ExpertSetting() {
           <Text style={styles.menuText} numberOfLines={1}>Change Password</Text>
           <Ionicons name="chevron-forward" size={18} color={'#4B4560'} />
         </TouchableOpacity>
+
+        <BlockedUsersSection userId={currentUserId} />
 
         {/* Logout sits apart from the menu and asks first, so a stray
             tap never signs the user out. */}

@@ -12,6 +12,7 @@ import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profileP
 import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
 import { handleLogout } from '@/api/OtherMethods';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
@@ -56,7 +57,7 @@ export default function StudentSetting() {
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
-  const [view, setView] = useState<'settings' | 'profile' | 'edit' | 'prefs'>('settings');
+  const [view, setView] = useState<'settings' | 'profile' | 'edit'>('settings');
 
   // Android back from a sub-view returns to Settings instead of
   // leaving the screen altogether.
@@ -224,6 +225,12 @@ export default function StudentSetting() {
   }
 
 
+  const exportData = async () => {
+    if (!currentUserId || !safeProfile) return;
+    try { await exportMyData(currentUserId, safeProfile); }
+    catch { Alert.alert('Export failed', 'Your data could not be exported. Please try again.'); }
+  };
+
   const confirmLogout = () => {
     Alert.alert('Logout', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
@@ -265,7 +272,7 @@ export default function StudentSetting() {
           </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
         <Text style={styles.designHeaderTitle} numberOfLines={1}>
-          {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : view === 'edit' ? 'Edit Profile' : 'Notifications'}
+          {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : 'Edit Profile'}
         </Text>
         {view === 'settings' ? (
           <TouchableOpacity onPress={() => setView('profile')} accessibilityRole="button" accessibilityLabel="View profile">
@@ -281,15 +288,11 @@ export default function StudentSetting() {
           <Text style={styles.groupLab}>ACCOUNT</Text>
           <View style={styles.groupCard}>{row('person-outline', 'Personal Info', () => setView('profile'))}</View>
 
-          <Text style={styles.groupLab}>PREFERENCES</Text>
-          <View style={styles.groupCard}>
-            {row('notifications-outline', 'Notifications', () => setView('prefs'))}
-          </View>
-
           <Text style={styles.groupLab}>PRIVACY</Text>
           <View style={styles.groupCard}>
             {row('shield-checkmark-outline', 'Privacy Policy', () => router.push('/settings/privacy'))}
             {row('document-text-outline', 'Terms of Service', () => router.push('/term'))}
+            {row('download-outline', 'Export my data', () => { void exportData(); })}
           </View>
 
           <Text style={[styles.groupLab, { color: '#9D174D' }]}><Ionicons name="warning-outline" size={14} color="#9D174D" /> CRISIS SUPPORT</Text>
@@ -311,6 +314,8 @@ export default function StudentSetting() {
             <PasskeySettingsSection />
           </View>
 
+          <BlockedUsersSection userId={currentUserId} />
+
           <TouchableOpacity style={styles.logoutButton} onPress={confirmLogout} activeOpacity={0.8}
             accessibilityRole="button" accessibilityLabel="Logout">
             <View style={styles.logoutContent}>
@@ -330,12 +335,6 @@ export default function StudentSetting() {
             <Text style={styles.logoutText} numberOfLines={1}>Delete Account & Data</Text>
           </TouchableOpacity>
         </>)}
-
-        {view === 'prefs' && (
-          <View style={{ width: '100%' }}>
-            <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="prefs" />
-          </View>
-        )}
 
         {view === 'profile' && (<>
           <Animated.View style={{ opacity: fadeAnim, marginBottom: 16 }}>

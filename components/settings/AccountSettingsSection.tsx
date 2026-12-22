@@ -1,4 +1,5 @@
-// Profile edit, notification/reminder prefs, blocked users, data export.
+// Profile edit, SOS/help, data export. Blocked users ab
+// BlockedUsersSection me hai, Logout ke upar.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -10,8 +11,6 @@ import { FACULTY, facultyCourseValue, facultyLabel } from '@/constants/courses';
 import { dobToIso } from '@/lib/accountSettings';
 import { validateDateOfBirth } from '@/lib/validation';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
-import { supabase } from '@/lib/supabase';
-import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { exportMyData } from '@/lib/dataExport';
 import { normalizePhone } from '@/lib/accountSettings';
 import { validatePhone, validateText } from '@/lib/validation';
@@ -38,14 +37,12 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
   const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
   const updateDetails = useUpdateProfileDetails();
   const updateBio = useUpdateBio();
-  const { blockedIds, unblock } = useBlockedUsers(userId);
   const [phone, setPhone] = useState('');
   const [username, setUsername] = useState('');
   const [faculty, setFaculty] = useState('');
   const [showFaculty, setShowFaculty] = useState(false);
   const [dob, setDob] = useState('');
   const [bio, setBio] = useState('');
-  const [blockedNames, setBlockedNames] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const saveInFlight = useRef(false);
 
@@ -65,17 +62,6 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
   useEffect(() => {
     if (profile) { setBio(profile.bio ?? ''); }
   }, [profile?.id, profile?.bio]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const ids = [...blockedIds];
-    if (!ids.length) { setBlockedNames({}); return; }
-    void (async () => {
-      const { data } = await supabase.from('public_profiles').select('id, name').in('id', ids);
-      const names: Record<string, string> = {};
-      (data ?? []).forEach((row: { id: string; name: string }) => { names[row.id] = row.name; });
-      setBlockedNames(names);
-    })();
-  }, [blockedIds]);
 
   if (!userId || !profile) return null;
 
@@ -217,25 +203,6 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
 
       </>)}
       {section !== 'edit' && (<>
-      <Text style={labelStyle}>Blocked users</Text>
-      {blockedIds.size === 0 ? (
-        <Text style={{ color: '#4B4560', marginBottom: 16 }}>You have not blocked anyone.</Text>
-      ) : [...blockedIds].map((id) => (
-        <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginBottom: 6 }}>
-          <Text style={{ color: '#171233', flex: 1 }} numberOfLines={1}>{blockedNames[id] ?? 'Blocked user'}</Text>
-          <TouchableOpacity onPress={() => {
-              void unblock(id).then((ok) => {
-                if (!ok) Alert.alert('Could not unblock', 'This user could not be unblocked. Please check your connection and try again.');
-              }).catch(() => {
-                Alert.alert('Could not unblock', 'This user could not be unblocked. Please check your connection and try again.');
-              });
-            }} accessibilityRole="button"
-            accessibilityLabel={`Unblock ${blockedNames[id] ?? 'user'}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
-            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Unblock</Text>
-          </TouchableOpacity>
-        </View>
-      ))}
-
       <TouchableOpacity onPress={() => router.push(sosRoute as never)}
         accessibilityRole="button" accessibilityLabel="SOS emergency"
         style={{ backgroundColor: '#FBDCE6', borderRadius: 28, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>

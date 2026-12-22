@@ -176,3 +176,32 @@ describe('community expert badge + logout button (Varun, 22 Dec)', () => {
     }
   });
 });
+
+describe('preferences notification button + blocked users (Varun, 22 Dec)', () => {
+  it('student settings me Notifications/Preferences button nahi hai', () => {
+    const src = read('src/features/student/screens/StudentSettingsScreen.tsx');
+    expect(src).not.toContain("row('notifications-outline', 'Notifications'");
+    expect(src).not.toContain('PREFERENCES');
+    // Export my data ka function Privacy me bacha hai
+    expect(src).toContain("'Export my data'");
+  });
+
+  it('blocked users main settings par Logout ke theek upar hai, har panel me', () => {
+    for (const rel of [
+      'src/features/student/screens/StudentSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertSettingsScreen.tsx',
+      'src/features/admin/screens/AdminSettingsScreen.tsx',
+    ]) {
+      const src = read(rel);
+      expect(src).toContain('<BlockedUsersSection');
+      // Admin me Change Password bhi wahi button style hai, isliye aakhri wala Logout hai
+      expect(src.indexOf('<BlockedUsersSection')).toBeLessThan(src.lastIndexOf('styles.logoutButton'));
+    }
+    // Purani jagah (Preferences section) se hat gaya
+    const section = read('components/settings/AccountSettingsSection.tsx');
+    expect(section).not.toContain('>Blocked users</Text>');
+    const box = read('components/settings/BlockedUsersSection.tsx');
+    expect(box).toContain('Blocked Users');
+    expect(box).toContain('Unblock');
+  });
+});
