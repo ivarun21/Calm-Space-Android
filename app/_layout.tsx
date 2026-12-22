@@ -23,7 +23,7 @@ import AppUpdateGate from '@/components/AppUpdateGate';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { keepNavigationBarHidden } from '@/lib/immersiveNavigation';
+import { hideNavigationBar, keepNavigationBarHidden } from '@/lib/immersiveNavigation';
 import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -442,6 +442,12 @@ export default function RootLayout() {
   // an edge swipe reveals them briefly. Keyboard/dialogs/scrolling on
   // older phones can show them again, so keep putting them back.
   useEffect(() => keepNavigationBarHidden(), []);
+
+  // Screen badalne par bhi dobara hide karo, picker/camera se wapas
+  // aane par Android aksar navigation buttons dikha deta hai.
+  useEffect(() => {
+    void hideNavigationBar();
+  }, [segments]);
 
   useEffect(() => {
     const checkSecurity = async () => {

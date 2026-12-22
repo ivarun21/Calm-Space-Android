@@ -18,7 +18,8 @@ export async function hideNavigationBar(): Promise<void> {
   }
 }
 
-// Keyboard, dialogs and scrolling can make Android show the bar again,
+// Keyboard, dialogs, pickers, camera and scrolling can make Android
+// show the bar again,
 // mostly on older phones. Keep putting it back: right away after the
 // keyboard closes, and shortly after anything reveals it, so an edge
 // swipe still shows it for a moment before it hides itself.
@@ -42,7 +43,7 @@ export function keepNavigationBarHidden(): () => void {
   try {
     subs.push(
       NavigationBar.addVisibilityListener(({ visibility }) => {
-        if (visibility === 'visible') hideSoon(1600);
+        if (visibility === 'visible') hideSoon(1200);
       }),
     );
   } catch {
