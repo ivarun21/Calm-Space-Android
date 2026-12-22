@@ -36,6 +36,9 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     const table = type === 'EXPERT' ? 'expert_schedule' : 'student_schedule';
     const idField = type === 'EXPERT' ? 'expert_id' : 'peer_id';
     const regField = type === 'EXPERT' ? 'expert_registration_number' : 'peer_registration_number';
+    const slotColumns = type === 'EXPERT'
+      ? 'id, expert_id, expert_registration_number, date, start_time, end_time, is_available, is_booked, booked_by'
+      : 'id, peer_id, peer_registration_number, date, start_time, end_time, is_available, is_booked, booked_by';
 
     try {
       // Match by owner id first, then by registration number: legacy
@@ -44,11 +47,11 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
       // equality filter here — legacy NULLs must not hide every slot;
       // filterBookableSlots decides what is bookable.
       const queries = [
-        supabase.from(table).select('*').eq(idField, expertId).eq('date', date),
+        supabase.from(table).select(slotColumns).eq(idField, expertId).eq('date', date),
       ];
       if (registrationNumber) {
         queries.push(
-          supabase.from(table).select('*').eq(regField, registrationNumber).eq('date', date),
+          supabase.from(table).select(slotColumns).eq(regField, registrationNumber).eq('date', date),
         );
       }
       const results = await Promise.all(queries);
