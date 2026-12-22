@@ -35,8 +35,14 @@ if (!isExpoGo) {
   getNotificationsModule()?.setNotificationHandler({
     handleNotification: async (notification) => {
       // No banner for a message from the chat already on screen, or from
-      // a blocked sender.
-      if (shouldSuppressMessageNotification(
+      // a blocked sender. A message push while the app is open is also
+      // skipped: the realtime watcher already shows one local
+      // notification with the sender's name, so the push would only
+      // duplicate it. Background/killed app still gets the push.
+      const data = notification.request.content.data as
+        | { type?: unknown; local?: unknown }
+        | undefined;
+      if ((data?.type === 'message' && data?.local !== true) || shouldSuppressMessageNotification(
         notification.request.content.data,
       )) {
         return {
@@ -72,6 +78,28 @@ export interface PushNotificationToken {
 const pendingRegistrations = new Map<string, Promise<string | null>>();
 const loggingOutAccounts = new Set<string>();
 const savedTokens = new Map<string, string>();
+let lastRegisteredUserId: string | null = null;
+let tokenListenerStarted = false;
+
+/** Expo can rotate the push token while the app stays open for days.
+ * Re-register the fresh token for the signed-in account so closed-app
+ * notifications keep reaching this phone. */
+function watchPushTokenChanges(): void {
+  if (tokenListenerStarted) return;
+  const Notifications = getNotificationsModule();
+  if (!Notifications?.addPushTokenListener) return;
+  tokenListenerStarted = true;
+  try {
+    Notifications.addPushTokenListener(() => {
+      const userId = lastRegisteredUserId;
+      if (userId && !loggingOutAccounts.has(userId)) {
+        void registerForPushNotificationsAsync(userId).catch(() => undefined);
+      }
+    });
+  } catch {
+    tokenListenerStarted = false;
+  }
+}
 
 const expoProjectId = () =>
   Constants.expoConfig?.extra?.expoPushProjectId ??
@@ -81,6 +109,7 @@ const expoProjectId = () =>
 /** Stop new registrations while logout is revoking this account's device token. */
 export function beginPushLogout(userId: string): void {
   loggingOutAccounts.add(userId);
+  if (lastRegisteredUserId === userId) lastRegisteredUserId = null;
 }
 
 export function endPushLogout(userId: string): void {
@@ -209,6 +238,8 @@ async function registerPushToken(userId: string): Promise<string | null> {
       return null;
     }
     savedTokens.set(userId, token);
+    lastRegisteredUserId = userId;
+    watchPushTokenChanges();
     logger.info('Push token persisted to database');
 
   } catch {
@@ -361,7 +392,7 @@ export async function showIncomingMessageNotification(input: {
       content: {
         title: input.senderName,
         body: 'Sent you a message',
-        data: { type: 'message', senderId: input.senderId },
+        data: { type: 'message', senderId: input.senderId, local: true },
         sound: true,
         badge: Number.isFinite(input.badge) && input.badge > 0
           ? Math.floor(input.badge)

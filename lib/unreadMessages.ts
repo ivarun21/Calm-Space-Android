@@ -4,9 +4,9 @@
  * One module-level watcher per signed-in user: it counts unread rows
  * (receiver = me, is_read = false), keeps the count live over realtime
  * while the app is running, and puts a local notification in the
- * phone's notification centre for each new message. Closed-app push
- * needs the separate server setup, which is deliberately not done;
- * this covers the app open or in the background.
+ * phone's notification centre for each new message while the app is
+ * open. Background/killed app is covered by the server push, so the
+ * local one is skipped then to avoid two notifications per message.
  */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
@@ -107,6 +107,9 @@ async function refreshUnreadCount(userId: string): Promise<void> {
 }
 
 async function notifyIncoming(row: IncomingMessageRow, userId: string): Promise<void> {
+  // Background/killed: the server push already notifies. Showing the
+  // local one too would put two notifications in the tray.
+  if (AppState.currentState !== 'active') return;
   if (!shouldNotifyIncomingMessage(row, userId, notifiedIds)) return;
   notifiedIds.add(row.id as string);
   if (notifiedIds.size > 200) notifiedIds.clear();
