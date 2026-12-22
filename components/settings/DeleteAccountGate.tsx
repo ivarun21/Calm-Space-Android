@@ -82,7 +82,7 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
           </TouchableOpacity>
           {!email && (
             <Text style={{ color: '#B3261E', marginBottom: 14 }}>
-              We could not find the email for this account, so your password cannot be verified here. Sign out and back in, then try deleting again.
+              We could not find the email for this account, so your password cannot be verified here. Log out and back in, then try deleting again.
             </Text>
           )}
           <TextInput value={password} onChangeText={setPassword} secureTextEntry maxLength={INPUT_LIMITS.existingPassword}

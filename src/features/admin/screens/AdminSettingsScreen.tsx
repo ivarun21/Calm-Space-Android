@@ -529,7 +529,7 @@ export default function AdminSetting() {
               </View>
               <View style={styles.logoutTextContainer}>
                 <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>Sign out of your account</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
