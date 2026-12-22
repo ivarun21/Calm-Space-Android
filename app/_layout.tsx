@@ -142,7 +142,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       if (cancelled) return;
       const gate = decideMfaGate(state);
       if (gate.status === 'error') {
-        // Fail closed: do not mark checked, show retry/sign-out.
+        // Fail closed: do not mark checked, show retry/back-to-login.
         logger.warn('MFA status check failed after retry');
         mfaClearForUserRef.current = null;
         setMfaFactorId(null);
@@ -309,7 +309,10 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
               </TouchableOpacity>
             </>
           ) : (
-            <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking your session" />
+            <>
+              <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking your session" />
+              <Text style={{ color: '#4B4560', fontSize: 15, textAlign: 'center', marginTop: 16 }}>Sign in, please wait</Text>
+            </>
           )}
         </LinearGradient>
       )}
@@ -325,14 +328,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           {mfaStatus === 'checking' ? (
             <>
               <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking authenticator status" />
-              <TouchableOpacity
-                onPress={() => { void (async () => { if (userId) await clearLocalAccountData(userId).catch(() => undefined); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined); })(); }}
-                accessibilityRole="button"
-                accessibilityLabel="Sign out instead"
-                style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 16 }}
-              >
-                <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
-              </TouchableOpacity>
+              <Text style={{ color: '#4B4560', fontSize: 15, textAlign: 'center', marginTop: 16 }}>Sign in, please wait</Text>
             </>
           ) : mfaStatus === 'error' ? (
             <>
@@ -350,10 +346,10 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
               <TouchableOpacity
                 onPress={() => { void (async () => { if (userId) await clearLocalAccountData(userId).catch(() => undefined); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined); })(); }}
                 accessibilityRole="button"
-                accessibilityLabel="Sign out instead"
+                accessibilityLabel="Back to login"
                 style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
               >
-                <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
+                <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Back to login</Text>
               </TouchableOpacity>
             </>
           ) : (
@@ -389,10 +385,10 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           <TouchableOpacity
             onPress={() => { void (async () => { if (userId) await clearLocalAccountData(userId).catch(() => undefined); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined); })(); }}
             accessibilityRole="button"
-            accessibilityLabel="Sign out instead"
+            accessibilityLabel="Back to login"
             style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
           >
-            <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Sign out instead</Text>
+            <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Back to login</Text>
           </TouchableOpacity>
           </>
           )}
