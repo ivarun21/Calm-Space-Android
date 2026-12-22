@@ -749,12 +749,13 @@ export default function Journal() {
           <Ionicons name="lock-closed-outline" size={22} color="#4B4560" />
         </TouchableOpacity>
         <View style={{ flex: 1 }} />
-        <TouchableOpacity onPress={leaveJournal}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#171233', borderRadius: 28, paddingHorizontal: 26, minHeight: 56, justifyContent: 'center' }}
-          accessibilityRole="button" accessibilityLabel="Save Entry">
-          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>Save Entry</Text>
-          <Ionicons name="checkmark" size={18} color="#FFFFFF" />
-        </TouchableOpacity>
+        {journalText.trim().length > 0 && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8 }}
+            accessibilityLabel="Entry autosaved">
+            <Ionicons name="checkmark-circle-outline" size={16} color="#2E7D52" />
+            <Text style={{ color: '#4B4560', fontSize: 13, fontWeight: '600' }}>Autosaved</Text>
+          </View>
+        )}
       </View>
       </KeyboardAvoidingView>
       {/* Neeche plus sirf Gratitude ke liye hai. Keyboard khula ho to
