@@ -40,9 +40,10 @@ export const GLASS_TAB_BAR_SPACE = 104;
  *
  * Bubble indicator (Varun, 21 Dec 2026): a soft bubble sits behind
  * the active tab. Tapping another tab slides the bubble across
- * every tab in between, and the tab action runs only when the
- * bubble stops on that tab. Tapping again mid-slide retargets the
- * bubble, so only the tab it finally stops on opens. The bar
+ * every tab in between, and the tab action runs immediately on
+ * tap while the bubble is still sliding, so the page opens at
+ * once. Tapping again mid-slide retargets the bubble and opens
+ * that tab at once. The bar
  * itself never moves: tab screens cross-fade (see the layouts),
  * so only the page behind the bar changes.
  *
@@ -157,8 +158,11 @@ export function GlassTabBar({
       item.onPress();
       return;
     }
-    // Latest tap wins: the bubble retargets and only the tab it
-    // stops on runs its action.
+    // Latest tap wins: the bubble retargets to the tapped tab and
+    // the tab action runs immediately, in the same tap, while the
+    // bubble slide (same duration/design) plays alongside it.
+    // pendingRef only guards the focus/active sync effects until
+    // the bubble arrives; it no longer delays navigation.
     const token = pendingTokenRef.current + 1;
     pendingTokenRef.current = token;
     pendingRef.current = true;
@@ -166,8 +170,8 @@ export function GlassTabBar({
     slideBubbleTo(index, () => {
       if (pendingTokenRef.current !== token) return;
       pendingRef.current = false;
-      item.onPress();
     });
+    item.onPress();
   };
 
   if (keyboardVisible) return null;
