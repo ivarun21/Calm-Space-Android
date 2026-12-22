@@ -41,7 +41,7 @@ serve(async (req) => {
     // itself and uses fixed private-safe text.
     const event = (typeof data === 'object' && data !== null && !Array.isArray(data))
       ? data as Record<string, unknown> : null
-    if (event && (event.type === 'announcement' || event.type === 'booking')) {
+    if (event && (event.type === 'announcement' || event.type === 'booking' || event.type === 'community_post')) {
       if (typeof event.id !== 'string' || !UUID_PATTERN.test(event.id)) {
         return json(400, { error: 'INVALID_REQUEST' })
       }
@@ -81,6 +81,25 @@ serve(async (req) => {
         title = 'New announcement'
         body = 'Open Calm Space to read the latest announcement'
         channelId = 'announcements'
+      } else if (event.type === 'community_post') {
+        // Nayi community post: post likhne wale ko chhod kar sabko
+        // notification, app band ho tab bhi. Post ka content
+        // notification me nahi jaata.
+        const { data: row, error } = await supabase.from('community_post')
+          .select('profile_id, created_at').eq('id', event.id).maybeSingle()
+        if (error) return json(503, { error: 'SERVICE_UNAVAILABLE' })
+        if (!row || row.profile_id !== auth.user.id) return json(403, { error: 'PERMISSION_DENIED' })
+        const age = Date.now() - new Date(row.created_at).getTime()
+        if (!Number.isFinite(age) || age < -60_000 || age > MAX_MESSAGE_AGE_MS) {
+          return json(403, { error: 'PERMISSION_DENIED' })
+        }
+        const { data: profiles, error: pError } = await supabase.from('profiles')
+          .select('id').neq('id', auth.user.id).limit(1000)
+        if (pError) return json(503, { error: 'SERVICE_UNAVAILABLE' })
+        recipientIds = (profiles ?? []).map((r: { id: string }) => r.id)
+        title = 'New community post'
+        body = 'Open Calm Space to see the new post'
+        channelId = 'community'
       } else {
         const { data: row, error } = await supabase.from('book_request')
           .select('student_id, expert_id, status, updated_at, created_at')

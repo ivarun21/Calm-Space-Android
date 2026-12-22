@@ -31,7 +31,7 @@ interface HomeNotificationOptions {
   userId: string | null | undefined;
   onMessageTap: (senderId: string) => void;
   onMoodTap: () => void;
-  onEventTap?: (type: 'announcement' | 'booking') => void;
+  onEventTap?: (type: 'announcement' | 'booking' | 'community_post') => void;
 }
 
 export function useHomeNotifications({
@@ -72,7 +72,7 @@ export function useHomeNotifications({
         callbacksRef.current.onMoodTap();
         return;
       }
-      if (data?.type === 'announcement' || data?.type === 'booking') {
+      if (data?.type === 'announcement' || data?.type === 'booking' || data?.type === 'community_post') {
         callbacksRef.current.onEventTap?.(data.type);
         return;
       }

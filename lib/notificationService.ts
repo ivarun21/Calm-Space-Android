@@ -158,6 +158,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
         ['default', 'General'],
         ['messages', 'Messages'],
         ['announcements', 'Announcements'],
+        ['community', 'Community'],
         ['bookings', 'Sessions'],
         ['reminders', 'Reminders'],
       ] as const) {

@@ -52,6 +52,7 @@ import Toast from 'react-native-toast-message';
 import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
+import { useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -69,6 +70,7 @@ export default function AdminHome() {
   const router = useRouter();
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
+  const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
   const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email);
   const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
@@ -91,7 +93,10 @@ export default function AdminHome() {
         params: { participantId: senderId },
       } as never),
       onMoodTap: () => {},
-      onEventTap: () => setActiveTab('logs'),
+      onEventTap: (type) => {
+        if (type === 'community_post') { markCommunitySeen(); setActiveTab('BuddyConnect'); }
+        else setActiveTab('logs');
+      },
     });
   const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
   const [safetyTab, setSafetyTab] = useState<'users' | 'escalations'>('users');
@@ -730,7 +735,7 @@ export default function AdminHome() {
         blurTarget={blurTargetRef}
         items={[
           { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => { setHomeSection('overview'); setActiveTab('home'); } },
-          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
+          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect', badge: communityBadge, onPress: () => { markCommunitySeen(); setActiveTab('BuddyConnect'); } },
           { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },

@@ -28,6 +28,7 @@ import {
   type CommunityPages,
 } from '@/lib/communityOptimistic';
 import { Alert } from '@/lib/appAlert';
+import { requestEventPush } from '@/lib/notificationService';
 
 /** Community feed for the signed-in expert. Must not expose stale account data.
  * Database RLS remains responsible for reads and writes server-side. */
@@ -205,6 +206,8 @@ export const useCommunity = (userRegNo: string | undefined) => {
         }),
       );
       void recordAudit('community.post', 'community_post', String(data.id), {});
+      // Nayi post ka notification sabko, app band ho tab bhi.
+      void requestEventPush('community_post', String(data.id));
       return true;
     } catch (error) {
       // The post did not save: remove the uploaded file so it does

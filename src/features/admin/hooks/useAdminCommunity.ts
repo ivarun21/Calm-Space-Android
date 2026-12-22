@@ -16,6 +16,7 @@ import {
   removePostFromList,
 } from '@/lib/communityOptimistic';
 import { Alert } from '@/lib/appAlert';
+import { requestEventPush } from '@/lib/notificationService';
 import { FEED_MAX_POSTS, mergePages, pageRange, PAGE_SIZE, trimFeed } from '@/lib/pagination';
 import {
   isValidAdminCommunityPost,
@@ -284,6 +285,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       setPosts((prev) => confirmPostInList(prev, tempId, {
         ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
       }));
+      // Nayi post ka notification sabko, app band ho tab bhi.
+      void requestEventPush('community_post', String(data.id));
       return true;
     } catch (error) {
       if (activeFor(viewer)) {

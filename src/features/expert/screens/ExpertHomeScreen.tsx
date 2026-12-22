@@ -20,6 +20,7 @@ import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
+import { useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
@@ -88,6 +89,7 @@ export default function ExpertHome() {
 
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
+  const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: profile } = useProfile(session?.user.id);
   const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
     ? profile.profile_picture_index
@@ -289,6 +291,9 @@ export default function ExpertHome() {
       onEventTap: (type) => {
         if (type === 'booking') {
           router.push('/expert/expert-client');
+        } else if (type === 'community_post') {
+          markCommunitySeen();
+          setActiveTab('community');
         } else {
           setActiveTab('home');
           setAnnouncementsOpen(true);
@@ -469,7 +474,7 @@ export default function ExpertHome() {
         </SmoothFadeIn>
       </BlurTargetView>
 
-      <TabBar activeTab={activeTab} setActiveTab={setActiveTab} blurTarget={blurTargetRef} />
+      <TabBar activeTab={activeTab} setActiveTab={setActiveTab} blurTarget={blurTargetRef} communityBadge={communityBadge} markCommunitySeen={markCommunitySeen} />
 
       <MoodCheckInModal
         visible={moodModalVisible}
@@ -615,7 +620,7 @@ const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5
   </TouchableOpacity>
 );
 
-const TabBar = ({ activeTab, setActiveTab, blurTarget }: any) => {
+const TabBar = ({ activeTab, setActiveTab, blurTarget, communityBadge, markCommunitySeen }: any) => {
   const router = useRouter();
   return (
     <GlassTabBar
@@ -623,7 +628,7 @@ const TabBar = ({ activeTab, setActiveTab, blurTarget }: any) => {
       items={[
         { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
         { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
-        { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'community', onPress: () => setActiveTab('community') },
+        { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'community', badge: communityBadge, onPress: () => { markCommunitySeen?.(); setActiveTab('community'); } },
         { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/expert/expert-setting') },
       ]}
     />

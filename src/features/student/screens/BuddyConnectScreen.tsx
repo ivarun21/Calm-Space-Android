@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
+import { requestEventPush } from '@/lib/notificationService';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -307,6 +308,8 @@ export default function BuddyConnect() {
           ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
         }),
       );
+      // Nayi post ka notification sabko, app band ho tab bhi.
+      void requestEventPush('community_post', String(data.id));
     } catch (error) {
       // The post did not save: remove the uploaded file so it does
       // not stay behind as an orphan in storage.

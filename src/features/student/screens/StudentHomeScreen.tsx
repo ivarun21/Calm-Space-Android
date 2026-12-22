@@ -24,6 +24,7 @@ import { profilePics } from '@/constants/ProfilePhotos';
 import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
+import { useCommunityBadge } from '@/lib/useCommunityBadge';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
 import showAppAlert from '@/lib/appAlert';
 import { isLowMood } from '@/lib/moodInsights';
@@ -101,6 +102,7 @@ export default function StudentHome() {
 
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
+  const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: profile, isError: isProfileError, refetch: refetchProfile } = useProfile(session?.user.id);
   const {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
@@ -116,6 +118,7 @@ export default function StudentHome() {
       onMoodTap: () => { void (async () => { if (await checkForMoodPrompt()) setMoodModalVisible(true); })(); },
       onEventTap: (type) => {
         if (type === 'booking') router.push('/student/student-calm');
+        else if (type === 'community_post') { markCommunitySeen(); router.push('/student/buddy-connect'); }
         else setActiveTab('home');
       },
     });
@@ -377,7 +380,7 @@ export default function StudentHome() {
         items={[
           { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
           { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
-          { key: 'community', label: 'Community', icon: 'people', active: false, onPress: () => router.push('/student/buddy-connect') },
+          { key: 'community', label: 'Community', icon: 'people', active: false, badge: communityBadge, onPress: () => { markCommunitySeen(); router.push('/student/buddy-connect'); } },
           ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: activeTab === 'peer', onPress: () => setActiveTab('peer') }] : []),
           { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.push(settingsRoute as never) },
         ]}

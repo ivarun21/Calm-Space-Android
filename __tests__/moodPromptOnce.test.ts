@@ -132,6 +132,40 @@ describe('mood asked once per slot', () => {
     expect(fn).toContain("priority: 'high'");
   });
 
+  it('mood notification har slot par, app band ho tab bhi', () => {
+    const service = read('lib/notificationService.ts');
+    expect(service).toContain('ensureDailyMoodReminder');
+    expect(service).toContain('SchedulableTriggerInputTypes.DAILY');
+    const settings = read('lib/accountSettings.ts');
+    expect(settings).toContain('REMINDER_HOURS = [8, 11, 14, 16, 18, 20]');
+    // Login par schedule ho jata hai, har panel ke liye.
+    expect(read('src/providers/AuthProvider.tsx')).toContain('ensureDailyMoodReminder(session.user.id)');
+  });
+
+  it('community nayi post notification aur tab badge number', () => {
+    for (const file of [
+      'src/features/community/hooks/useCommunity.ts',
+      'src/features/student/screens/BuddyConnectScreen.tsx',
+      'src/features/admin/hooks/useAdminCommunity.ts',
+    ]) {
+      expect(read(file)).toContain("requestEventPush('community_post', String(data.id))");
+    }
+    const fn = read('supabase/functions/send-push/index.ts');
+    expect(fn).toContain("event.type === 'community_post'");
+    expect(fn).toContain("channelId = 'community'");
+    expect(fn).toContain("title = 'New community post'");
+    const badge = read('lib/useCommunityBadge.ts');
+    expect(badge).toContain("from('community_post')");
+    expect(badge).toContain('markCommunitySeen');
+    for (const screen of [
+      'src/features/student/screens/StudentHomeScreen.tsx',
+      'src/features/expert/screens/ExpertHomeScreen.tsx',
+      'src/features/admin/screens/AdminHomeScreen.tsx',
+    ]) {
+      expect(read(screen)).toContain('badge: communityBadge');
+    }
+  });
+
   it('migration enforces one entry per slot and server handled marks', () => {
     const sql = read('supabase/migrations/20261217_mood_slot_once.sql');
     expect(sql).toContain('mood_entries_one_per_slot');

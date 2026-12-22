@@ -246,7 +246,7 @@ export function GlassTabBar({
                   onPressIn={() => handlePress(item, index)}
                   onPress={() => handlePress(item, index)}
                   accessibilityRole="tab"
-                  accessibilityLabel={item.badge ? `${item.label}, ${item.badge} unread messages` : item.label}
+                  accessibilityLabel={item.badge ? `${item.label}, ${item.badge} new` : item.label}
                   accessibilityState={{ selected }}
                   style={styles.item}
                 >
