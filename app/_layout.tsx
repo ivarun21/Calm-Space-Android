@@ -31,7 +31,7 @@ import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
 import RecoveryPinGate from '@/components/RecoveryPinGate';
 import PinBoxes from '@/components/PinBoxes';
-import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { verifyPlayIntegrityOnServer } from '@/lib/playIntegrity';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
@@ -132,7 +132,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       // Timeout par error wala retry screen aata hai, loading circle
       // kabhi hamesha nahi ghoomta. Gate fail-closed hi rehta hai.
       const checkMfa = () => withNetworkTimeout(
-        getMfaState(), AUTH_TIMEOUTS.guardMs, 'Authenticator check',
+        getMfaState(), 3000, 'Authenticator check',
       ).catch(() => ({
         factors: [], needsChallenge: false,
         error: 'Authenticator status could not be loaded.',
@@ -183,7 +183,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     // par kabhi atka nahi rehta.
     const { data, error } = await withNetworkTimeout(
       supabase.from('profiles').select('type').eq('id', forUserId).maybeSingle(),
-      AUTH_TIMEOUTS.profileMs,
+      4000,
       'Account check',
     ).catch(() => ({ data: null, error: new Error('Account check failed') }));
     // Account changed mid-fetch, or a newer fetch superseded this one.
@@ -424,10 +424,10 @@ export default function RootLayout() {
 
   // Font load latak jaye (purana phone, kharab asset) to splash
   // hamesha ke liye atka rehta tha aur app crash jaisa lagta tha.
-  // Teen second baad system font se aage badho.
+  // Ek second baad system font se aage badho, font baad me lag jayega.
   const [fontTimedOut, setFontTimedOut] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setFontTimedOut(true), 3000);
+    const timer = setTimeout(() => setFontTimedOut(true), 1000);
     return () => clearTimeout(timer);
   }, []);
   const isReady = fontLoaded || fontError || fontTimedOut;

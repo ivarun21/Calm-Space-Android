@@ -69,7 +69,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         // session baad mein aaye to applySession use laga deta hai.
         const loadingFallback = setTimeout(() => {
             if (mounted) setLoading(false);
-        }, 10_000);
+        }, 2500);
 
         // Token refresh sirf app khula ho tab: background mein band,
         // wapas aate hi chalu, taaki pehli query purane token se na mare.
