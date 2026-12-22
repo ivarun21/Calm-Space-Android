@@ -90,6 +90,48 @@ describe('mood asked once per slot', () => {
     }
   });
 
+  it('mood compulsory hai: net band par bhi, app khula rahe to agle slot par bhi', () => {
+    const hook = read('src/features/mood/hooks/useMoodTracking.ts');
+    expect(hook).toContain('readLocalMoodMarkers(userId, today)');
+    expect(hook).not.toContain('Mood prompt check skipped');
+    for (const screen of [
+      'src/features/student/screens/StudentHomeScreen.tsx',
+      'src/features/expert/screens/ExpertHomeScreen.tsx',
+    ]) {
+      const src = read(screen);
+      expect(src).toContain('setInterval');
+      expect(src).toContain('checkForMoodPrompt()');
+    }
+    // Slot ke beech login: 9 baje bhi, 10:59 par bhi poochha jayega.
+    expect(promptableMoodSlot(new Date(2026, 11, 22, 9, 0), new Set())?.scheduleKey)
+      .toBe('slot_1');
+    expect(promptableMoodSlot(new Date(2026, 11, 22, 10, 59), new Set())?.scheduleKey)
+      .toBe('slot_1');
+    // Entry ho chuki ho to dobara kabhi nahi.
+    expect(promptableMoodSlot(new Date(2026, 11, 22, 10, 59), new Set(['slot_1'])))
+      .toBeNull();
+  });
+
+  it('message aur announcement notification app band par bhi jaate hain', () => {
+    // Har chat raaste se message push jaata hai.
+    expect(read('src/features/student/screens/ChatScreen.tsx'))
+      .toContain('notifyNewMessage(contact, owner, data.id)');
+    expect(read('src/features/expert/screens/ExpertChatScreen.tsx'))
+      .toContain('notifyNewMessage(studentId, expertId, data.id)');
+    // Announcement bante hi push jaata hai.
+    expect(read('api/Notifications.ts'))
+      .toContain("requestEventPush('announcement', String(data.id))");
+    // Login par permission popup aur push token register hota hai.
+    const home = read('lib/useHomeNotifications.ts');
+    expect(home).toContain("requestPermission('notifications')");
+    expect(home).toContain('registerForPushNotificationsAsync(userId)');
+    // Server dono ke liye channel ke saath push bhejta hai.
+    const fn = read('supabase/functions/send-push/index.ts');
+    expect(fn).toContain("channelId = 'announcements'");
+    expect(fn).toContain("channelId: 'messages'");
+    expect(fn).toContain("priority: 'high'");
+  });
+
   it('migration enforces one entry per slot and server handled marks', () => {
     const sql = read('supabase/migrations/20261217_mood_slot_once.sql');
     expect(sql).toContain('mood_entries_one_per_slot');

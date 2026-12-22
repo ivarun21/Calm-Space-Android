@@ -124,6 +124,19 @@ export default function StudentHome() {
     void (async () => { if (await checkForMoodPrompt()) setMoodModalVisible(true); })();
   }, [checkForMoodPrompt]);
 
+  // App khula rahe to agla mood slot aate hi poochho. Din me sirf
+  // chhe slot hain, har slot ek hi baar, duplicate nahi.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!moodModalVisible) {
+        void (async () => {
+          if (await checkForMoodPrompt()) setMoodModalVisible(true);
+        })();
+      }
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [checkForMoodPrompt, moodModalVisible]);
+
   // Top-right gola: user's chosen nayi profile pic (pic1-20);
   // faculty wali default jab tak chosen nahi hai.
   const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)

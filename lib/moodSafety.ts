@@ -47,14 +47,13 @@ export function currentMoodSlot(now: Date = new Date()): MoodTimeSlot | null {
   return MOOD_TIME_SLOTS.find((slot) => hour >= slot.start && hour < slot.end) ?? null;
 }
 
-/** How long after a slot starts its check-in may still be asked. */
-export const MOOD_PROMPT_GRACE_MS = 60 * 60 * 1000;
-
 /**
- * The slot to prompt for right now: only the current window, only if it
- * has no entry yet, and only within one hour of the slot starting. A
- * check-in missed by more than an hour is skipped for that slot — it is
- * never asked late, and expired earlier windows never prompt either.
+ * The slot to prompt for right now: din me sirf chhe slot hain, aur
+ * har slot me ek hi baar mood poochha jata hai. User slot ke beech
+ * me kabhi bhi login kare ya app khole, us slot ka mood poochha
+ * jayega. Slot khatm ho jaye to woh wala nahi poochha jata, agla
+ * slot apne time par aayega. Ek slot ki duplicate entry nahi banti:
+ * entry ya handled mark ho to dobara nahi poochha jata.
  */
 export function promptableMoodSlot(
   now: Date,
@@ -62,9 +61,6 @@ export function promptableMoodSlot(
 ): MoodTimeSlot | null {
   const slot = currentMoodSlot(now);
   if (!slot || completedScheduleKeys.has(slot.scheduleKey)) return null;
-  const slotStart = new Date(now);
-  slotStart.setHours(slot.start, 0, 0, 0);
-  if (now.getTime() - slotStart.getTime() > MOOD_PROMPT_GRACE_MS) return null;
   return slot;
 }
 

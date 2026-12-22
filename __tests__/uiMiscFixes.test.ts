@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { MOOD_PROMPT_GRACE_MS, promptableMoodSlot } from '@/lib/moodSafety';
+import { promptableMoodSlot } from '@/lib/moodSafety';
 
 // UI misc batch: mandala surrounding UI, journal background/gratitude,
 // smaller shared BackButton, home motivation line, one-tap mood popup
@@ -98,11 +98,11 @@ describe('mood popup: one tap saves and closes; >1h missed is skipped', () => {
     expect(src).toContain('Tap a mood — it saves and closes by itself.');
   });
 
-  it('grace window is exactly one hour from the slot start', () => {
-    expect(MOOD_PROMPT_GRACE_MS).toBe(60 * 60 * 1000);
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 13, 59), new Set())?.scheduleKey).toBe('slot_3');
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 14, 1), new Set())).toBeNull();
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 20, 30), new Set())).toBeNull();
+  it('slot ke beech kabhi bhi mood poochha jata hai, sirf chhe slot', () => {
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 14, 59), new Set())?.scheduleKey).toBe('slot_3');
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 20, 30), new Set())?.scheduleKey).toBe('slot_6');
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 20, 30), new Set(['slot_6']))).toBeNull();
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 21, 0), new Set())).toBeNull();
   });
 
   it('notification tap only opens the popup when a prompt is due', () => {

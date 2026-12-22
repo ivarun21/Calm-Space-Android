@@ -19,6 +19,7 @@ import {
 } from '@/lib/moodSafety';
 import {
   handledMoodScheduleKeys,
+  readLocalMoodMarkers,
   recordMoodSlotHandled,
 } from '@/lib/moodPromptState';
 import { Alert } from '@/lib/appAlert';
@@ -224,22 +225,18 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         'Mood check-in check',
       );
 
-      // If today's entries cannot be read, do not prompt: we cannot know
-      // whether this slot is already done, and a duplicate prompt/save
-      // is worse than a missed one.
-      if (error) {
-        logger.warn('Mood prompt check skipped: today entries unavailable');
-        setCurrentPromptInfo(null);
-        setMissedPromptsQueue([]);
-        return false;
-      }
-
+      // Mood poochhna compulsory hai, miss nahi hona chahiye. Net
+      // band ho ya entries na padh payein to bhi phone par lage
+      // handled mark se jaanch karke poochho; entry pehle se server
+      // par ho to save usi ko update karta hai, duplicate nahi banta.
       // A slot counts as handled when an entry exists for it OR it was
       // saved/skipped/deleted before (server + device marks). The marks
       // are what stop a re-ask after delete and after logout/login.
-      const handledSlots = await handledMoodScheduleKeys(userId, today);
+      const handledSlots = error
+        ? await readLocalMoodMarkers(userId, today)
+        : await handledMoodScheduleKeys(userId, today);
       const completedSlots = new Set([
-        ...completedMoodScheduleKeys(todayMoods ?? []),
+        ...completedMoodScheduleKeys(error ? [] : todayMoods ?? []),
         ...handledSlots,
       ]);
       const slot = promptableMoodSlot(now, completedSlots);
