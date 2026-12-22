@@ -19,6 +19,20 @@ describe('optimize + connections', () => {
     expect(breathing).toContain('assets/sounds/lofi.mp3');
     expect(breathing).toContain('Calm Lofi');
   });
+  it('breathing shapes saaf hain: box overlap nahi, triangle square nahi, star kinaara', () => {
+    const breathing = read('src/features/toolkit/screens/toolkit-breathing.tsx');
+    // Box ke bade hone ki jagah pehle se rakhi hai, text par nahi chadhta.
+    expect(breathing).toContain('width: 196, height: 196');
+    // Triangle ke peeche square shadow nahi hai.
+    const triangle = breathing.slice(breathing.indexOf('triangleShape: {'),
+      breathing.indexOf('topLabel: {'));
+    expect(triangle).not.toContain('elevation:');
+    expect(triangle).not.toContain('shadowColor:');
+    // Star ball wale points se bana hai, ball andar wale kono se bhi guzarti hai.
+    expect(breathing).toContain('points="110,30 129,83 186,85');
+    expect(breathing).toContain('{ x: 19, y: -27 }');
+    expect(breathing).not.toContain('name="star" size={22}');
+  });
   it('unused deps package.json mein nahi hain', () => {
     const pkg = JSON.parse(read('package.json'));
     expect(pkg.dependencies['expo-updates']).toBeUndefined();

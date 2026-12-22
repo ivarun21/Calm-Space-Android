@@ -10,7 +10,7 @@ import { Animated, AppState, Easing, ScrollView, StatusBar, StyleSheet, Text, To
 import { BackButton } from '@/components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Polygon } from 'react-native-svg';
 
 // Wind lines in the centre of the design's pale breathing circle.
 const WindIcon: React.FC = () => (
@@ -118,11 +118,14 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
   }, [duration, scale, isActive]);
 
   return (
-    <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 24, borderWidth: 4, borderColor: '#5B4BC4', backgroundColor: '#F7F0FE', justifyContent: 'center', alignItems: 'center' }}>
+    <View style={{ alignItems: 'center', marginVertical: 8 }}>
+      {/* Square 1.8 guna bada hota hai, isliye uski poori jagah
+          pehle se rakhi hai: bada hokar text par nahi chadhta. */}
+      <View style={{ width: 196, height: 196, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View style={{ position: 'absolute', width: 100, height: 100, transform: [{ scale }], borderRadius: 24, borderWidth: 4, borderColor: '#5B4BC4', backgroundColor: '#F7F0FE' }} />
         <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
-      </Animated.View>
-      <Text style={{ color: '#171233', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
+      </View>
+      <Text style={{ color: '#171233', marginTop: 4, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
     </View>
   );
 }
@@ -398,23 +401,29 @@ export default function ToolkitBreathing() {
 
         // Star breathing - ball moves around 5-pointed star
         if (activeExercise === 'equal') {
-          // 5-pointed star coordinates (5 peaks)
-          // Starting from top, going clockwise
+          // Star ke saare kone: 5 bahar wale peak aur unke beech ke
+          // 5 andar wale kone, upar se clockwise. Ball kinaare par
+          // chalti hai aur har kone par mudti hai, hawa me nahi.
+          // Neeche bane star ki aakriti bhi inhi points se hai.
           const starPoints = [
-            { x: 0, y: -80 },       // Top peak (Point 1)
-            { x: 76, y: -25 },      // Right upper peak (Point 2)
-            { x: 47, y: 65 },       // Right lower peak (Point 3)
-            { x: -47, y: 65 },      // Left lower peak (Point 4)
-            { x: -76, y: -25 },     // Left upper peak (Point 5)
+            { x: 0, y: -80 },       // Top peak
+            { x: 19, y: -27 },      // Andar wala kona
+            { x: 76, y: -25 },      // Right upper peak
+            { x: 31, y: 10 },       // Andar wala kona
+            { x: 47, y: 65 },       // Right lower peak
+            { x: 0, y: 33 },        // Andar wala kona
+            { x: -47, y: 65 },      // Left lower peak
+            { x: -31, y: 10 },      // Andar wala kona
+            { x: -76, y: -25 },     // Left upper peak
+            { x: -19, y: -27 },     // Andar wala kona
           ];
 
           const nextPointIndex = (currentPhaseIndex + 1) % starPoints.length;
           const targetPoint = starPoints[nextPointIndex];
 
-          // Phase alternates strictly by step: with 5 points, labelling
-          // points gave Inhale at both point 5 and point 1, i.e. two
-          // inhales in a row on the wrap.
-          setPhase(starBreathingPhase(starStepCount));
+          // Phase har peak par badalta hai (do kadam = ek peak se
+          // agla peak), pehle jaisa hi pattern.
+          setPhase(starBreathingPhase(Math.floor(starStepCount / 2)));
 
           // Start ball at first position if this is the first animation
           if (starStepCount === 0) {
@@ -427,8 +436,9 @@ export default function ToolkitBreathing() {
             currentAnimation.stop();
           }
 
-          // Use 6 seconds for each movement (matching the pattern duration)
-          const movementDuration = 6000;
+          // Peak se peak 6 second hi hai: aadha raasta andar wale
+          // kone tak, aadha wahan se agle peak tak.
+          const movementDuration = 3000;
 
           // Animate ball to next peak point
           currentAnimation = Animated.parallel([
@@ -633,7 +643,17 @@ export default function ToolkitBreathing() {
               <View style={styles.starContainer}>
                 {/* Static star background */}
                 <View style={styles.starWrapper}>
-                  <Ionicons name="star" size={22} color="#C99536" />
+                  {/* Star ball wale points se hi bana hai, isliye ball
+                      bilkul uske kinaare par chalti hai. */}
+                  <Svg width={220} height={220} viewBox="0 0 220 220" style={{ position: 'absolute' }}>
+                    <Polygon
+                      points="110,30 129,83 186,85 141,120 157,175 110,143 63,175 79,120 34,85 91,83"
+                      fill="#E7E4FB"
+                      stroke="#C99536"
+                      strokeWidth={3}
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
 
                   {/* Animated ball moving around star peaks */}
                   <Animated.View style={[
@@ -1000,11 +1020,8 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.9)',
     borderStyle: 'solid',
     top: 10,
-    shadowColor: '#8B7AC8',
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 4,
+    // Shadow/elevation nahi: border wale triangle par woh peeche
+    // ek square dabba bana deta tha.
   },
   topLabel: {
     position: 'absolute',
@@ -1058,8 +1075,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   starWrapper: {
-    width: 200,
-    height: 200,
+    width: 220,
+    height: 220,
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
