@@ -344,17 +344,17 @@ export default function AdminSetting() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#E3EAFB' }, refreshing && { opacity: 0.6 }]}
-              onPress={onRefresh}
+              style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
+              onPress={() => router.push('/admin/learning' as never)}
               activeOpacity={0.8}
-              disabled={refreshing}
-              accessibilityState={{ disabled: refreshing, busy: refreshing }}
+              accessibilityRole="button"
+              accessibilityLabel="Open learning support and resource upload"
             >
               <View style={styles.actionIconContainer}>
-                <Ionicons name="refresh" size={32} color="#2E6BD8" />
+                <Ionicons name="book-outline" size={32} color="#5B4BC4" />
               </View>
-              <Text style={styles.actionTitle} numberOfLines={2}>{refreshing ? 'Refreshing...' : 'Refresh'}</Text>
-              <Text style={styles.actionSubtitle} numberOfLines={2}>Update this page</Text>
+              <Text style={styles.actionTitle} numberOfLines={2}>Learning Support</Text>
+              <Text style={styles.actionSubtitle} numberOfLines={2}>Add, edit or delete resources</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -472,23 +472,6 @@ export default function AdminSetting() {
             har delete par confirm. Private content kabhi nahi. */}
         <View style={styles.section}>
           <DataCleanupSection key={`cleanup-${childRefreshKey}`} />
-        </View>
-
-        {/* Learning Support: yahin se resource edit/delete hota hai. */}
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
-            onPress={() => router.push('/admin/learning' as never)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Open learning support and resource upload"
-          >
-            <View style={styles.actionIconContainer}>
-              <Ionicons name="book-outline" size={32} color="#5B4BC4" />
-            </View>
-            <Text style={styles.actionTitle} numberOfLines={2}>Learning Support</Text>
-            <Text style={styles.actionSubtitle} numberOfLines={2}>Add, edit or delete resources</Text>
-          </TouchableOpacity>
         </View>
 
         {/* Account Section */}
