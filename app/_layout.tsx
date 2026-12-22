@@ -28,7 +28,6 @@ import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
-import { clearLocalAccountData } from '@/lib/sessionLogout';
 import RecoveryPinGate from '@/components/RecoveryPinGate';
 import PinBoxes from '@/components/PinBoxes';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
@@ -343,14 +342,6 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             style={{ backgroundColor: '#5B4BC4', paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, minHeight: 48, justifyContent: 'center', opacity: mfaBusy || mfaCode.length !== 6 ? 0.6 : 1 }}
           >
             <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => { void (async () => { if (userId) await clearLocalAccountData(userId).catch(() => undefined); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined); })(); }}
-            accessibilityRole="button"
-            accessibilityLabel="Back to login"
-            style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
-          >
-            <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: 'bold' }}>Back to login</Text>
           </TouchableOpacity>
           </>
         </LinearGradient>

@@ -68,3 +68,23 @@ describe('smooth animation', () => {
       .not.toContain('animationType="none"');
   });
 });
+
+describe('internet message sirf upar wali bar (Varun, 22 Dec)', () => {
+  it('slow internet (2G/3G) par slow, band par offline, warna online', () => {
+    const { connectionQuality } = require('../lib/networkStatus');
+    const base = { isConnected: true, isInternetReachable: true, type: 'cellular' };
+    expect(connectionQuality({ ...base, details: { cellularGeneration: '2g' } })).toBe('slow');
+    expect(connectionQuality({ ...base, details: { cellularGeneration: '3g' } })).toBe('slow');
+    expect(connectionQuality({ ...base, details: { cellularGeneration: '4g' } })).toBe('online');
+    expect(connectionQuality({ ...base, isConnected: false, details: null })).toBe('offline');
+    expect(connectionQuality(null)).toBe('online');
+  });
+
+  it('bar chhoti hai, app peeche chalta hai, full-screen error nahi', () => {
+    const banner = read('components/OfflineBanner.tsx');
+    expect(banner).toContain('Slow internet connection');
+    expect(banner).toContain("pointerEvents=\"none\"");
+    expect(banner).toContain("position: 'absolute'");
+    expect(banner).not.toContain('flex: 1');
+  });
+});

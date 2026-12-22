@@ -13,8 +13,25 @@ export function isOnlineState(
   return true;
 }
 
+// Connection ki haalat: offline, slow (2G/3G) ya online. Upar
+// wali chhoti bar isi se banti hai, full-screen error kabhi nahi
+// (Varun, 22 Dec 2026).
+export type ConnectionQuality = 'online' | 'slow' | 'offline';
+
+export function connectionQuality(
+  state: Pick<NetInfoState, 'isConnected' | 'isInternetReachable' | 'type' | 'details'> | null,
+): ConnectionQuality {
+  if (!isOnlineState(state)) return 'offline';
+  const generation = (state?.details as { cellularGeneration?: unknown } | null)
+    ?.cellularGeneration;
+  if (generation === '2g' || generation === '3g') return 'slow';
+  return 'online';
+}
+
 let currentOnline = true;
+let currentQuality: ConnectionQuality = 'online';
 const listeners = new Set<(online: boolean) => void>();
+const qualityListeners = new Set<(quality: ConnectionQuality) => void>();
 let subscribed = false;
 
 function ensureSubscription() {
@@ -24,19 +41,20 @@ function ensureSubscription() {
   // effect ke andar throw karke app gira deti thi. Offline banner
   // na chale to chalega, app crash nahi hona chahiye.
   try {
-  NetInfo.addEventListener((state) => {
-    const online = isOnlineState(state);
-    if (online === currentOnline) return;
-    currentOnline = online;
-    listeners.forEach((listener) => listener(online));
-  });
-  void NetInfo.fetch().then((state) => {
+  const apply = (state: NetInfoState) => {
     const online = isOnlineState(state);
     if (online !== currentOnline) {
       currentOnline = online;
       listeners.forEach((listener) => listener(online));
     }
-  }).catch(() => undefined);
+    const quality = connectionQuality(state);
+    if (quality !== currentQuality) {
+      currentQuality = quality;
+      qualityListeners.forEach((listener) => listener(quality));
+    }
+  };
+  NetInfo.addEventListener(apply);
+  void NetInfo.fetch().then(apply).catch(() => undefined);
   } catch {
     // Connectivity jaankari nahi mili: online hi maano.
   }
@@ -63,4 +81,22 @@ export function useOnline(): boolean {
     return subscribeOnline(setOnline);
   }, []);
   return online;
+}
+
+export function subscribeConnectionQuality(
+  listener: (quality: ConnectionQuality) => void,
+): () => void {
+  ensureSubscription();
+  qualityListeners.add(listener);
+  return () => { qualityListeners.delete(listener); };
+}
+
+export function useConnectionQuality(): ConnectionQuality {
+  const [quality, setQuality] = useState(currentQuality);
+  useEffect(() => {
+    ensureSubscription();
+    setQuality(currentQuality);
+    return subscribeConnectionQuality(setQuality);
+  }, []);
+  return quality;
 }

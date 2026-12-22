@@ -118,7 +118,8 @@ export default function RecoveryPinGate({ userId, email }: {
 
   // Back dabane par PIN gate bypass nahi hota (Varun, 21 Dec
   // 2026): PIN set/restore kiye bina aage koi tab nahi khulega.
-  // Bahar jaana ho to neeche Back to login hai.
+  // Sign out sirf Settings se hota hai, PIN screen par koi
+  // escape button nahi (Varun, 22 Dec 2026).
   useEffect(() => {
     if (mode === 'clear') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
@@ -396,9 +397,6 @@ export default function RecoveryPinGate({ userId, email }: {
               </>
             )}
 
-            {link('Back to login', () => {
-              void supabase.auth.signOut({ scope: 'local' });
-            })}
           </ScrollView>
         </KeyboardAvoidingView>
       </LinearGradient>

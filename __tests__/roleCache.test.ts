@@ -74,3 +74,21 @@ describe('verify-account error kabhi nahi dikhta', () => {
     expect(src).toContain('ROLE_CACHE_KEY');
   });
 });
+
+describe('sign out sirf Settings me (Varun, 22 Dec)', () => {
+  it('loading/PIN/MFA screen par Back to login escape button nahi', () => {
+    expect(read('app/_layout.tsx')).not.toContain('Back to login');
+    expect(read('components/RecoveryPinGate.tsx')).not.toContain('Back to login');
+    expect(read('components/RecoveryPinGate.tsx')).toContain('Forgot PIN?');
+  });
+
+  it('Logout button teeno Settings me hai', () => {
+    for (const rel of [
+      'src/features/student/screens/StudentSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertSettingsScreen.tsx',
+      'src/features/admin/screens/AdminSettingsScreen.tsx',
+    ]) {
+      expect(read(rel)).toContain('Logout');
+    }
+  });
+});

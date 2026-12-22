@@ -3,20 +3,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { subscribeOnline, useOnline } from '@/lib/networkStatus';
+import { subscribeOnline, useConnectionQuality } from '@/lib/networkStatus';
 
-// App-wide no-internet sign: soft pink bar while offline, soft
-// green "Back online" bar on reconnect, then it hides and data
-// refreshes. Light Evening Calm colours, ink text.
+// App-wide internet sign: upar chhoti si bar hi dikhti hai, poori
+// screen kabhi nahi rukti aur app peeche chalta rehta hai
+// (Varun, 22 Dec 2026). Offline par soft pink, slow internet
+// (2G/3G) par soft amber, wapas online par soft green "Back
+// online" thodi der, phir bar gayab aur data refresh.
 export default function OfflineBanner() {
-  const online = useOnline();
+  const quality = useConnectionQuality();
+  const online = quality !== 'offline';
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const [backOnline, setBackOnline] = useState(false);
   const wasOffline = useRef(false);
   const backOnlineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const slide = useRef(new Animated.Value(-80)).current;
-  const visible = !online || backOnline;
+  const visible = quality !== 'online' || backOnline;
 
   // The hide timer lives in a ref and is cleared on every state
   // change and on unmount. (Returning a cleanup from the subscribe
@@ -64,22 +67,28 @@ export default function OfflineBanner() {
       pointerEvents="none"
       style={[
         styles.banner,
-        online ? styles.bannerOnline : styles.bannerOffline,
+        backOnline && online
+          ? styles.bannerOnline
+          : quality === 'slow'
+            ? styles.bannerSlow
+            : styles.bannerOffline,
         { paddingTop: insets.top + 8, transform: [{ translateY: slide }] },
       ]}
       accessibilityRole="alert"
-      accessibilityLabel={online ? 'Back online' : 'No internet connection'}
+      accessibilityLabel={backOnline && online ? 'Back online' : quality === 'slow' ? 'Slow internet connection' : 'No internet connection'}
     >
       <View style={styles.row}>
         <Ionicons
-          name={online ? 'wifi' : 'cloud-offline-outline'}
+          name={backOnline && online ? 'wifi' : quality === 'slow' ? 'wifi-outline' : 'cloud-offline-outline'}
           size={18}
-          color={online ? '#2E7D52' : '#9D174D'}
+          color={backOnline && online ? '#2E7D52' : quality === 'slow' ? '#92400E' : '#9D174D'}
         />
-        <Text style={[styles.text, online ? styles.textOnline : styles.textOffline]}>
-          {online
+        <Text style={[styles.text, backOnline && online ? styles.textOnline : quality === 'slow' ? styles.textSlow : styles.textOffline]}>
+          {backOnline && online
             ? 'Back online'
-            : 'No internet connection. Check your connection.'}
+            : quality === 'slow'
+              ? 'Slow internet connection'
+              : 'No internet connection'}
         </Text>
       </View>
     </Animated.View>
@@ -104,6 +113,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   bannerOffline: { backgroundColor: '#FBDCE6' },
+  bannerSlow: { backgroundColor: '#FDEBD3' },
   bannerOnline: { backgroundColor: '#DDF0E2' },
   text: {
     fontSize: 14,
@@ -111,5 +121,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   textOffline: { color: '#9D174D' },
+  textSlow: { color: '#92400E' },
   textOnline: { color: '#2E7D52' },
 });

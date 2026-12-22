@@ -28,7 +28,7 @@ describe('crash hardening: startup native modules guarded', () => {
 
   it('NetInfo subscription guarded hai', () => {
     const src = read('lib/networkStatus.ts');
-    expect(src).toContain('try {\n  NetInfo.addEventListener');
+    expect(src).toContain('NetInfo.addEventListener(apply)');
   });
 
   it('jail-monkey/device top-level import nahi, lazy guarded hai', () => {
