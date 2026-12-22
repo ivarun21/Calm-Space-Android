@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Calm Space",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "icon": "./assets/images/logo2.png",
     "scheme": "calmspace",
     "userInterfaceStyle": "light",
@@ -58,7 +58,7 @@
     },
     "android": {
       "package": "com.calmspace.helpdeskapp",
-      "versionCode": 21,
+      "versionCode": 22,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",

@@ -9,38 +9,85 @@ export interface ForgotPasswordDetails {
   phoneNumber: string;
 }
 
+export type ForgotSecurityDetails = Omit<ForgotPasswordDetails, 'email'>;
+
 export type ForgotPasswordCheck =
   | { ok: true; value: ForgotPasswordDetails }
   | { ok: false; error: string };
 
+export type ForgotSecurityCheck =
+  | { ok: true; value: ForgotSecurityDetails }
+  | { ok: false; error: string };
+
+// DOB calendar se DD/MM/YYYY aati hai (Settings wala hi format),
+// purani YYYY-MM-DD bhi chalegi. Database ko hamesha YYYY-MM-DD
+// jati hai, isliye format ki wajah se sahi DOB reject nahi hogi.
+function normalizeDateOfBirth(input: string): string | null {
+  const text = input.trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const indian = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  const [year, month, day] = iso
+    ? [Number(iso[1]), Number(iso[2]), Number(iso[3])]
+    : indian
+      ? [Number(indian[3]), Number(indian[2]), Number(indian[1])]
+      : [0, 0, 0];
+  if (!year) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    year < 1900
+    || date.getUTCFullYear() !== year
+    || date.getUTCMonth() !== month - 1
+    || date.getUTCDate() !== day
+    || date.getTime() > Date.now()
+  ) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+// Phone +91, 91, 0 ya spaces ke saath aaye to bhi wahi 10 digit
+// bante hain jo profile mein save hote hain.
+function normalizePhoneNumber(input: string): string | null {
+  let digits = input.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return /^\d{10}$/.test(digits) ? digits : null;
+}
+
 // Format checks only. Whether the details match an account is decided
 // by the database RPC, and the screen shows one generic message for
 // every mismatch so nothing about an account is revealed.
+export function validateForgotSecurityDetails(
+  input: ForgotSecurityDetails,
+): ForgotSecurityCheck {
+  const registrationNumber = input.registrationNumber.replace(/[\s-]/g, '');
+  const reg = validateRegistrationNumber(registrationNumber);
+  if (!reg.ok || !/^\d+$/.test(reg.value)) {
+    return { ok: false, error: 'Enter a valid registration number.' };
+  }
+  const dateOfBirth = normalizeDateOfBirth(input.dateOfBirth);
+  if (!dateOfBirth) {
+    return { ok: false, error: 'Select your date of birth from the calendar.' };
+  }
+  const phoneNumber = normalizePhoneNumber(input.phoneNumber);
+  if (!phoneNumber) {
+    return { ok: false, error: 'Enter a valid 10-digit phone number.' };
+  }
+  return {
+    ok: true,
+    value: { registrationNumber: reg.value, dateOfBirth, phoneNumber },
+  };
+}
+
 export function validateForgotPasswordDetails(
   input: ForgotPasswordDetails,
 ): ForgotPasswordCheck {
   const email = validateEmail(input.email.trim());
   if (!email.ok) return { ok: false, error: 'Enter a valid email address.' };
-  const reg = validateRegistrationNumber(input.registrationNumber.trim());
-  if (!reg.ok || !/^\d+$/.test(reg.value)) {
-    return { ok: false, error: 'Enter a valid registration number.' };
-  }
-  const dob = input.dateOfBirth.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || Number.isNaN(Date.parse(dob))) {
-    return { ok: false, error: 'Enter your date of birth as YYYY-MM-DD.' };
-  }
-  const phoneDigits = input.phoneNumber.replace(/\D/g, '');
-  if (phoneDigits.length < 10 || phoneDigits.length > 13) {
-    return { ok: false, error: 'Enter a valid phone number.' };
-  }
+  const security = validateForgotSecurityDetails(input);
+  if (!security.ok) return security;
   return {
     ok: true,
-    value: {
-      email: email.value.trim().toLowerCase(),
-      registrationNumber: reg.value,
-      dateOfBirth: dob,
-      phoneNumber: phoneDigits,
-    },
+    value: { email: email.value.trim().toLowerCase(), ...security.value },
   };
 }
 
@@ -53,17 +100,8 @@ export async function requestPasswordReset(
 ): Promise<{ sent: boolean }> {
   // Details must match the profile in the database first. A mismatch,
   // a missing account and a rate limit all look the same here.
-  const { data: matched, error: matchError } = (await withNetworkTimeout(
-    client.rpc('verify_password_reset_details', {
-      p_email: details.email,
-      p_registration_number: Number(details.registrationNumber),
-      p_date_of_birth: details.dateOfBirth,
-      p_phone_number: details.phoneNumber,
-    }),
-    AUTH_TIMEOUTS.lookupMs,
-    'Password reset details check',
-  )) as { data: unknown; error: unknown };
-  if (matchError || matched !== true) return { sent: false };
+  const matched = await verifyResetDetails(details, client);
+  if (matched !== 'matched') return { sent: false };
 
   const { error } = (await withNetworkTimeout(
     client.auth.resetPasswordForEmail(details.email, {
@@ -128,21 +166,59 @@ export async function verifyResetOtp(
   return true;
 }
 
+export type ResetDetailsResult =
+  | 'matched' | 'mismatch' | 'rate_limited' | 'error';
+
+function isMissingRpc(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  return e?.code === 'PGRST202' || e?.code === '42883'
+    || /function .* does not exist|could not find the function/i
+      .test(e?.message ?? '');
+}
+
+// Sahi details par bhi "galat information" isliye aata tha kyunki
+// har nakami ek hi message ban jati thi: rate limit, network ya
+// server error bhi mismatch dikhta tha. Ab wajah alag milti hai,
+// lekin kaunsi detail galat hai ye ab bhi nahi bataya jata.
 export async function verifyResetDetails(
   details: ForgotPasswordDetails,
   client: any = supabase,
-): Promise<boolean> {
-  const { data, error } = (await withNetworkTimeout(
-    client.rpc('verify_password_reset_details', {
-      p_email: details.email,
-      p_registration_number: Number(details.registrationNumber),
-      p_date_of_birth: details.dateOfBirth,
-      p_phone_number: details.phoneNumber,
-    }),
-    AUTH_TIMEOUTS.lookupMs,
-    'Password reset details check',
-  )) as { data: unknown; error: unknown };
-  return !error && data === true;
+): Promise<ResetDetailsResult> {
+  const args = {
+    p_email: details.email,
+    p_registration_number: Number(details.registrationNumber),
+    p_date_of_birth: details.dateOfBirth,
+    p_phone_number: details.phoneNumber,
+  };
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('verify_password_reset_details_v2', args),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password reset details check',
+    )) as { data: unknown; error: unknown };
+    if (!error) {
+      if (data === 'matched' || data === true) return 'matched';
+      if (data === 'rate_limited') return 'rate_limited';
+      if (data === 'mismatch' || data === false) return 'mismatch';
+      return 'error';
+    }
+    if (!isMissingRpc(error)) return 'error';
+  } catch {
+    return 'error';
+  }
+  // Naya check server par abhi na ho to purana boolean wala chalega,
+  // taaki app update aur server update alag-alag ho saken.
+  try {
+    const { data, error } = (await withNetworkTimeout(
+      client.rpc('verify_password_reset_details', args),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password reset details check',
+    )) as { data: unknown; error: unknown };
+    if (error) return 'error';
+    return data === true ? 'matched' : 'mismatch';
+  } catch {
+    return 'error';
+  }
 }
 
 // Screen par poori email kabhi nahi: pehla akshar, teen X, domain.

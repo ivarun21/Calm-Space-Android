@@ -14,6 +14,7 @@ import {
   sendResetOtp,
   updatePasswordAfterOtp,
   validateForgotPasswordDetails,
+  validateForgotSecurityDetails,
   verifyResetDetails,
   verifyResetOtp,
 } from '@/lib/forgotPassword';
@@ -21,24 +22,24 @@ import PinBoxes from '@/components/PinBoxes';
 import { DateField } from '@/components/DateField';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
-type Step = 'email' | 'details' | 'otp' | 'password' | 'done';
+type Step = 'details' | 'email' | 'otp' | 'password' | 'done';
 
-// Forgot Password kram: email -> security details (registration,
-// DOB, phone) ke sawal -> sawal sahi hon tabhi 6-digit code email
-// par jata hai, app mein code kabhi nahi dikhta -> user email app
-// mein code dekh kar yahan daalta hai -> code match -> new
-// password screen poori karne par hi password badalta hai, back
-// karne par purana password hi rehta hai. PIN yahan nahi
-// maanga jata (Varun, 20 Dec 2026): password ho jane ke baad
-// account mein entry par app security PIN maangta hai, aur PIN
-// bhool jaye to wahi Forgot PIN aata hai — security sawal aur
-// email code ke baad naya PIN banta hai. Data delete kabhi nahi.
+// Forgot Password kram (Varun, 22 Dec 2026): pehle security
+// details (registration, DOB, phone) ke sawal -> phir email ->
+// details account se match hon tabhi Send Code se 6-digit code
+// email par jata hai, app mein code kabhi nahi dikhta -> user
+// email app mein code dekh kar yahan daalta hai -> code match ->
+// new password screen poori karne par hi password badalta hai,
+// back karne par purana password hi rehta hai. PIN yahan nahi
+// maanga jata: password ho jane ke baad account mein entry par
+// app security PIN maangta hai, aur PIN bhool jaye to wahi
+// Forgot PIN aata hai. Data delete kabhi nahi.
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   // Email box aur Send Code keyboard ke upar rahen: manual inset +
   // focus-scroll, Login/Register wala hi pattern.
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
-  const [step, setStep] = useState<Step>('email');
+  const [step, setStep] = useState<Step>('details');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
@@ -63,17 +64,21 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  // Pehle email, phir security sawal. Code email par tabhi jayega
-  // jab sawal sahi honge, app mein code kabhi nahi dikhega.
-  const submitEmail = () => run(async () => {
-    if (!email.includes('@')) {
-      Toast.show({ type: 'error', text1: 'Enter a valid email address.' });
+  // Pehle security sawal, phir email. Pehle page par sirf format
+  // check hota hai; account se match email wale page par Send Code
+  // dabane par hota hai, aur code tabhi jata hai jab match ho.
+  const submitDetails = () => run(async () => {
+    const checked = validateForgotSecurityDetails({
+      registrationNumber, dateOfBirth, phoneNumber,
+    });
+    if (!checked.ok) {
+      Toast.show({ type: 'error', text1: checked.error });
       return;
     }
-    setStep('details');
+    setStep('email');
   });
 
-  const submitDetails = () => run(async () => {
+  const submitEmail = () => run(async () => {
     const checked = validateForgotPasswordDetails({
       email, registrationNumber, dateOfBirth, phoneNumber,
     });
@@ -81,15 +86,32 @@ export default function ForgotPasswordScreen() {
       Toast.show({ type: 'error', text1: checked.error });
       return;
     }
-    const matched = await verifyResetDetails(checked.value).catch(() => false);
-    if (!matched) {
+    const matched = await verifyResetDetails(checked.value);
+    if (matched === 'rate_limited') {
       Toast.show({
         type: 'error',
-        text1: 'Those details do not match. Please check and try again.',
+        text1: 'Too many tries.',
+        text2: 'Please wait for some time and try again.',
       });
       return;
     }
-    const sent = await sendResetOtp(email).catch(() => false);
+    if (matched === 'error') {
+      Toast.show({
+        type: 'error',
+        text1: 'We could not check your details right now.',
+        text2: 'Please check your connection and try again.',
+      });
+      return;
+    }
+    if (matched !== 'matched') {
+      Toast.show({
+        type: 'error',
+        text1: 'Those details do not match this account.',
+        text2: 'Check your registration number, date of birth, phone saved in your profile, and the email you log in with.',
+      });
+      return;
+    }
+    const sent = await sendResetOtp(checked.value.email).catch(() => false);
     if (!sent) {
       Toast.show({
         type: 'error',
@@ -235,12 +257,23 @@ export default function ForgotPasswordScreen() {
           {step === 'email' && (
             <>
               <Text style={styles.subtitle}>
-                Enter your email and tap Send Code. Then answer a few security questions, and your 6-digit code will be sent to your email.
+                Now enter the email you use to log in. Tap Send Code, and
+                your 6-digit code will be sent to this email only after
+                your security details match this account.
               </Text>
               {field('Email-Id', email, setEmail, 'Your email address', {
                 keyboardType: 'email-address', maxLength: INPUT_LIMITS.loginId,
               })}
               {button('Send Code', submitEmail)}
+              <TouchableOpacity
+                style={styles.backWrap}
+                onPress={() => setStep('details')}
+                disabled={isLoading}
+                accessibilityRole="button"
+                accessibilityLabel="Back to Security Questions"
+              >
+                <Text style={styles.backText}>Back to Security Questions</Text>
+              </TouchableOpacity>
             </>
           )}
 
@@ -278,19 +311,21 @@ export default function ForgotPasswordScreen() {
           {step === 'details' && (
             <>
               <Text style={styles.subtitle}>
-                Answer these security questions. Your code will be sent to your email only after these match.
+                First answer these security questions. Then we will ask
+                for your email, and your code will be sent only after
+                these details match your account.
               </Text>
               {field('Registration No.', registrationNumber, setRegistrationNumber,
                 'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
               <Text style={styles.inputLabel}>Date of Birth</Text>
               <DateField label="Date of Birth" value={dateOfBirth}
-                onChange={setDateOfBirth} format="YYYY-MM-DD"
-                placeholder="YYYY-MM-DD" initialYearsAgo={20} />
+                onChange={setDateOfBirth} format="DD/MM/YYYY"
+                placeholder="DD/MM/YYYY" initialYearsAgo={20} />
               {field('Phone Number', phoneNumber, setPhoneNumber,
                 'Phone number saved in your profile', {
-                  keyboardType: 'phone-pad', maxLength: 15,
+                  keyboardType: 'phone-pad', maxLength: 16,
                 })}
-              {button('Confirm Details', submitDetails)}
+              {button('Continue', submitDetails)}
             </>
           )}
 
@@ -333,7 +368,7 @@ export default function ForgotPasswordScreen() {
             <Text style={styles.backText}>Back to Log-In</Text>
           </TouchableOpacity>
 
-          {step === 'email' && (
+          {step === 'details' && (
             <View style={styles.noteCard}>
               <Text style={styles.noteTitle}>A small note</Text>
               <Text style={styles.noteText}>

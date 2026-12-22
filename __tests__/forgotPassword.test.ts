@@ -7,6 +7,8 @@ import {
   sendResetOtp,
   updatePasswordAfterOtp,
   validateForgotPasswordDetails,
+  validateForgotSecurityDetails,
+  verifyResetDetails,
   verifyResetOtp,
 } from '@/lib/forgotPassword';
 
@@ -24,11 +26,33 @@ describe('forgot password', () => {
     expect(checked.ok).toBe(true);
     if (checked.ok) {
       expect(checked.value.email).toBe('student@example.com');
-      expect(checked.value.phoneNumber).toBe('919000000002');
+      expect(checked.value.phoneNumber).toBe('9000000002');
     }
     expect(validateForgotPasswordDetails({ ...good, email: 'nope' }).ok).toBe(false);
     expect(validateForgotPasswordDetails({ ...good, dateOfBirth: '06-05-2004' }).ok).toBe(false);
+    expect(validateForgotPasswordDetails({ ...good, dateOfBirth: '31/02/2004' }).ok).toBe(false);
     expect(validateForgotPasswordDetails({ ...good, phoneNumber: '123' }).ok).toBe(false);
+    // Sahi details format ki wajah se reject na hon: DD/MM/YYYY DOB,
+    // 0 wala phone aur spaces wala registration bhi chalega.
+    const indian = validateForgotPasswordDetails({
+      email: ' Student@Example.com ',
+      registrationNumber: '2413 00001',
+      dateOfBirth: '06/05/2004',
+      phoneNumber: '090000 00002',
+    });
+    expect(indian.ok).toBe(true);
+    if (indian.ok) {
+      expect(indian.value.dateOfBirth).toBe('2004-05-06');
+      expect(indian.value.phoneNumber).toBe('9000000002');
+      expect(indian.value.registrationNumber).toBe('241300001');
+    }
+    // Security sawal email se pehle aate hain, isliye unka check
+    // email ke bina bhi hota hai.
+    expect(validateForgotSecurityDetails({
+      registrationNumber: good.registrationNumber,
+      dateOfBirth: '06/05/2004',
+      phoneNumber: good.phoneNumber,
+    }).ok).toBe(true);
   });
 
   it('sends the reset email only when details match', async () => {
@@ -191,6 +215,68 @@ describe('OTP email par, app mein nahi', () => {
       expect(next).toBeGreaterThan(current);
       expect(confirm).toBeGreaterThan(next);
     }
+  });
+});
+
+
+describe('details check ki wajah saaf milti hai', () => {
+  const checked = validateForgotPasswordDetails(good);
+  if (!checked.ok) throw new Error('setup');
+
+  it('matched, mismatch, rate limit aur error alag hain', async () => {
+    const clientFor = (data: unknown, error: unknown = null) => ({
+      rpc: async () => ({ data, error }),
+    });
+    await expect(verifyResetDetails(checked.value, clientFor('matched')))
+      .resolves.toBe('matched');
+    await expect(verifyResetDetails(checked.value, clientFor('mismatch')))
+      .resolves.toBe('mismatch');
+    await expect(verifyResetDetails(checked.value, clientFor('rate_limited')))
+      .resolves.toBe('rate_limited');
+    await expect(verifyResetDetails(
+      checked.value, clientFor(null, { code: 'XX000', message: 'boom' }),
+    )).resolves.toBe('error');
+  });
+
+  it('naya check server par na ho to purana boolean wala chalta hai', async () => {
+    const calls: string[] = [];
+    const client = {
+      rpc: async (name: string) => {
+        calls.push(name);
+        return name.endsWith('_v2')
+          ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }
+          : { data: true, error: null };
+      },
+    };
+    await expect(verifyResetDetails(checked.value, client)).resolves.toBe('matched');
+    expect(calls).toEqual([
+      'verify_password_reset_details_v2',
+      'verify_password_reset_details',
+    ]);
+  });
+
+  it('order: security sawal pehle, email baad mein, phir code', () => {
+    const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
+    expect(screen).toContain("useState<Step>('details')");
+    expect(screen).toContain('First answer these security questions');
+    expect(screen).toContain('Now enter the email you use to log in');
+    expect(screen).toContain("button('Send Code', submitEmail)");
+    const details = screen.indexOf('const submitDetails');
+    const email = screen.indexOf('const submitEmail');
+    const verify = screen.indexOf('verifyResetDetails(checked.value)');
+    const send = screen.indexOf('sendResetOtp(checked.value.email)');
+    expect(details).toBeGreaterThan(-1);
+    expect(email).toBeGreaterThan(details);
+    expect(verify).toBeGreaterThan(email);
+    expect(send).toBeGreaterThan(verify);
+    // Galat details par code kabhi nahi jata.
+    expect(screen).toContain("matched !== 'matched'");
+    const migration = read(
+      'supabase/migrations/20261222_forgot_password_details_fix.sql',
+    );
+    expect(migration).toContain('verify_password_reset_details_v2');
+    expect(migration).toContain("'rate_limited'");
+    expect(migration).toContain('stored_dob is null');
   });
 });
 

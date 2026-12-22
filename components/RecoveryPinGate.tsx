@@ -176,9 +176,17 @@ export default function RecoveryPinGate({ userId, email }: {
       email, registrationNumber, dateOfBirth, phoneNumber,
     });
     if (!checked.ok) { setError(checked.error); return; }
-    const matched = await verifyResetDetails(checked.value).catch(() => false);
-    if (!matched) {
-      setError('Those details do not match. Please check and try again.');
+    const matched = await verifyResetDetails(checked.value);
+    if (matched === 'rate_limited') {
+      setError('Too many tries. Please wait for some time and try again.');
+      return;
+    }
+    if (matched === 'error') {
+      setError('We could not check your details right now. Please check your connection and try again.');
+      return;
+    }
+    if (matched !== 'matched') {
+      setError('Those details do not match this account. Check your registration number, date of birth and phone saved in your profile.');
       return;
     }
     const sent = await sendResetOtp(email).catch(() => false);
@@ -380,10 +388,10 @@ export default function RecoveryPinGate({ userId, email }: {
                   'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
                 <Text style={styles.label}>Date of Birth</Text>
                 <DateField label="Date of Birth" value={dateOfBirth}
-                  onChange={setDateOfBirth} format="YYYY-MM-DD"
-                  placeholder="YYYY-MM-DD" initialYearsAgo={20} />
+                  onChange={setDateOfBirth} format="DD/MM/YYYY"
+                  placeholder="DD/MM/YYYY" initialYearsAgo={20} />
                 {field('Phone Number', phoneNumber, setPhoneNumber,
-                  'Phone number saved in your profile', { keyboardType: 'phone-pad', maxLength: 15 })}
+                  'Phone number saved in your profile', { keyboardType: 'phone-pad', maxLength: 16 })}
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Confirm Details', submitForgotDetails)}
               </>
