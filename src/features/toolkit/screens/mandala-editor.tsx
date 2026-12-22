@@ -18,13 +18,17 @@ import { Alert } from '@/lib/appAlert';
 // action buttons) in the app's yellowish + purple forced-light theme.
 // The mandala artwork, its paths, the colour palette and the colouring
 // logic below are unchanged.
-// One memoised SVG path: a colour tap changes only the tapped
-// path's fill prop, so the other paths (up to ~1206) skip
-// re-rendering on old phones. Artwork/palette/logic unchanged.
-const MandalaPath = memo(function MandalaPath({ id, d, fill, strokeWidth, onPress }: {
-  id: number; d: string; fill: string; strokeWidth: number;
+// One SVG path with its own fill state: a colour tap updates only
+// the tapped part, so the other paths (up to ~1206) and the whole
+// screen skip re-rendering on old phones. Artwork/palette/logic
+// unchanged.
+const MandalaPath = memo(function MandalaPath({ id, d, defaultFill, strokeWidth, onPress, register }: {
+  id: number; d: string; defaultFill: string; strokeWidth: number;
   onPress: (id: number) => void;
+  register: (id: number, setFill: (fill: string) => void, defaultFill: string) => () => void;
 }) {
+  const [fill, setFill] = useState(defaultFill);
+  useEffect(() => register(id, setFill, defaultFill), [id, defaultFill, register]);
   return (
     <Path
       d={d}
@@ -33,6 +37,35 @@ const MandalaPath = memo(function MandalaPath({ id, d, fill, strokeWidth, onPres
       stroke="black"
       strokeWidth={strokeWidth}
     />
+  );
+});
+
+// The full mandala, memoised so colour taps and zoom text changes
+// never rebuild the path list.
+const MandalaCanvas = memo(function MandalaCanvas({ template, size, onPress, register }: {
+  template: MandalaTemplate; size: number;
+  onPress: (id: number) => void;
+  register: (id: number, setFill: (fill: string) => void, defaultFill: string) => () => void;
+}) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="5 5 500 500"
+      preserveAspectRatio="xMidYMid meet"
+    >
+      {template.path.map((p) => (
+        <MandalaPath
+          key={`${template.id}-${p.id}`}
+          id={p.id}
+          d={p.d}
+          onPress={onPress}
+          register={register}
+          defaultFill={p.defaultFill}
+          strokeWidth={template.strokeWidth}
+        />
+      ))}
+    </Svg>
   );
 });
 
@@ -53,7 +86,7 @@ const SampleMandala = () => {
     ),
   );
   const [selectedTemplate, setSelectedTemplate] = useState<MandalaTemplate | null>(null);
-  const [pathColors, setPathColors] = useState<Record<number, string>>({});
+  const [hasColouring, setHasColouring] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
 
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -68,7 +101,6 @@ const SampleMandala = () => {
 
   const [isSharing, setIsSharing] = useState(false);
   const sharingRef = useRef(false);
-  const hasColouring = Object.keys(pathColors).length > 0;
 
   // Switching template, clearing or closing throws the colouring
   // away, so confirm first whenever anything is coloured.
@@ -98,11 +130,32 @@ const SampleMandala = () => {
   selectedColorRef.current = selectedColor;
   const selectedTemplateRef = useRef(selectedTemplate);
   selectedTemplateRef.current = selectedTemplate;
+  // Fill setters of the mounted paths, so a tap recolours one part
+  // directly without re-rendering the screen.
+  const fillSettersRef = useRef(new Map<number, { setFill: (fill: string) => void; defaultFill: string }>());
+  const pathColorsRef = useRef<Record<number, string>>({});
+  const registerPath = useCallback((id: number, setFill: (fill: string) => void, defaultFill: string) => {
+    fillSettersRef.current.set(id, { setFill, defaultFill });
+    return () => {
+      if (fillSettersRef.current.get(id)?.setFill === setFill) {
+        fillSettersRef.current.delete(id);
+      }
+    };
+  }, []);
+  const clearColours = useCallback(() => {
+    Object.keys(pathColorsRef.current).forEach((key) => {
+      const entry = fillSettersRef.current.get(Number(key));
+      if (entry) entry.setFill(entry.defaultFill);
+    });
+    pathColorsRef.current = {};
+    setHasColouring(false);
+  }, []);
   const handlePress = useCallback((id: number) => {
     if (!selectedTemplateRef.current) return;
-    setPathColors((prev) => (prev[id] === selectedColorRef.current
-      ? prev
-      : { ...prev, [id]: selectedColorRef.current }));
+    if (pathColorsRef.current[id] === selectedColorRef.current) return;
+    pathColorsRef.current[id] = selectedColorRef.current;
+    fillSettersRef.current.get(id)?.setFill(selectedColorRef.current);
+    setHasColouring(true);
   }, []);
 
   // inside your component
@@ -180,8 +233,9 @@ const SampleMandala = () => {
                 onPress={() => {
                   if (selectedTemplate?.id === template.id) return;
                   confirmDiscard(() => {
+                    pathColorsRef.current = {};
+                    setHasColouring(false);
                     setSelectedTemplate(template);
-                    setPathColors({});
                   });
                 }}
                 accessibilityRole="button"
@@ -277,23 +331,12 @@ const SampleMandala = () => {
                       backgroundColor: "#FFFFFF",
                     }}
                   >
-                    <Svg
-                      width={canvasSize}
-                      height={canvasSize}
-                      viewBox="5 5 500 500"
-                      preserveAspectRatio="xMidYMid meet"
-                    >
-                      {selectedTemplate.path.map((p) => (
-                        <MandalaPath
-                          key={p.id}
-                          id={p.id}
-                          d={p.d}
-                          onPress={handlePress}
-                          fill={pathColors[p.id] || p.defaultFill}
-                          strokeWidth={selectedTemplate.strokeWidth}
-                        />
-                      ))}
-                    </Svg>
+                    <MandalaCanvas
+                      template={selectedTemplate}
+                      size={canvasSize}
+                      onPress={handlePress}
+                      register={registerPath}
+                    />
                   </View>
                 </ReactNativeZoomableView>
               </View>
@@ -330,7 +373,7 @@ const SampleMandala = () => {
             onPress={() => confirmDiscard(() => {
               // Clear removes only the colours; the chosen template
               // stays so the user can colour it again right away.
-              setPathColors({});
+              clearColours();
             })}
             disabled={!selectedTemplate || !hasColouring}
             accessibilityRole="button"
