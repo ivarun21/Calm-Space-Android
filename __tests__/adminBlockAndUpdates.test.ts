@@ -201,7 +201,9 @@ describe('block ke baad messages hide nahi (point 11+13)', () => {
   it('inbox, chat aur expert consultations mein blocked filter nahi hai', () => {
     const inbox = read('src/features/student/screens/MessagesScreen.tsx');
     expect(inbox).not.toContain('blockedIds.has(message.sender_id)');
-    expect(inbox).not.toContain('useBlockedUsers');
+    expect(inbox).not.toContain('filter(msg => !blockedIds.has(msg.sender_id))');
+    // Three dots me Block/Unblock hai, lekin conversation chhupti nahi
+    expect(inbox).toContain("'Unblock User' : 'Block User'");
     const chat = read('src/features/student/screens/ChatScreen.tsx');
     expect(chat).not.toContain('isContactBlocked && message.sender_id');
     expect(chat).toContain('Their old messages stay visible');

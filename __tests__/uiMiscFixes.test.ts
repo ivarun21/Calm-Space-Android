@@ -206,30 +206,44 @@ describe('preferences notification button + blocked users (Varun, 22 Dec)', () =
   });
 });
 
-describe('messages delete + three dots (Varun, 22 Dec)', () => {
-  it('student/admin inbox: Hide ki jagah Delete, Select All, Delete All, three dots', () => {
+describe('messages long-press select + three dots + pin (Varun, 22 Dec)', () => {
+  it('student/admin inbox: koi button nahi, long press se Select All/Delete All, pin, chat wale features', () => {
     const src = read('src/features/student/screens/MessagesScreen.tsx');
     expect(src).not.toContain('Hide Chats');
-    expect(src).not.toContain('Hide Conversation');
-    expect(src).toContain("'Delete Chats'");
-    expect(src).toContain("'Select All'");
+    // Select/Delete button pehle se nahi dikhta, long press se select shuru
+    expect(src).toContain('onLongPress={() => startSelecting(item.sender_id)}');
+    expect(src).toContain('>Select All</Text>');
     expect(src).toContain("'Delete All'");
     expect(src).toContain('ellipsis-vertical');
-    expect(src).toContain("label: 'Report'");
-    expect(src).toContain("label: 'Delete'");
-    expect(src).toContain("label: 'Change nickname'");
+    // Three dots me Pin + chat ke andar wale features bilkul waise hi
+    expect(src).toContain("label: pinnedIds.includes(menuTarget.sender_id) ? 'Unpin chat' : 'Pin chat'");
+    expect(src).toContain("label: 'Change Name'");
+    expect(src).toContain("label: 'Clear Chat'");
+    expect(src).toContain("label: 'Report User'");
+    expect(src).toContain("'Unblock User' : 'Block User'");
+    // Pin ki hui chat upar
+    expect(src).toContain('pinnedFirst');
+    // Pin limit 3, chauthi par saaf message
+    expect(src).toContain('pinnedIds.length >= 3');
+    expect(src).toContain('Unpin one chat first');
     // Delete se pehle pakka poochha jata hai
     expect(src).toContain("'Delete All Chats'");
   });
 
-  it('expert consultations me bhi wahi delete + three dots hai', () => {
+  it('expert consultations me bhi wahi long-press select, pin aur three dots hai', () => {
     const src = read('src/features/expert/screens/ConsultationScreen.tsx');
     expect(src).not.toContain('Hide Conversation');
-    expect(src).toContain("'Delete Chats'");
-    expect(src).toContain("'Select All'");
+    expect(src).toContain('onLongPress={() => startSelecting(item.sender_id)}');
+    expect(src).toContain('>Select All</Text>');
     expect(src).toContain("'Delete All'");
     expect(src).toContain('ellipsis-vertical');
-    expect(src).toContain("label: 'Report'");
-    expect(src).toContain("label: 'Change nickname'");
+    expect(src).toContain("label: pinnedIds.includes(menuTarget.sender_id) ? 'Unpin chat' : 'Pin chat'");
+    expect(src).toContain("label: 'Change Name'");
+    expect(src).toContain("label: 'Clear Chat'");
+    expect(src).toContain("label: 'Report User'");
+    expect(src).toContain("'Unblock User' : 'Block User'");
+    expect(src).toContain('pinnedFirst');
+    expect(src).toContain('pinnedIds.length >= 3');
+    expect(src).toContain('Unpin one chat first');
   });
 });

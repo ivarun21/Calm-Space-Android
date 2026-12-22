@@ -41,7 +41,7 @@ describe('student panel fix 2026-12-21', () => {
 
   it('messages delete label sachha hai, comments loading dikhta hai', () => {
     expect(read('src/features/student/screens/MessagesScreen.tsx'))
-      .toContain("'Delete Chats'");
+      .toContain('onLongPress={() => startSelecting(item.sender_id)}');
     expect(read('src/features/student/screens/MessagesScreen.tsx'))
       .not.toContain('Hide Chats');
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx'))

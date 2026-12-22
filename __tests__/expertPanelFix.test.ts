@@ -45,7 +45,7 @@ describe('expert panel fix 2026-12-21', () => {
 
   it('consultation delete ka label sachha, time kabhi ulta nahi', () => {
     const c = read('src/features/expert/screens/ConsultationScreen.tsx');
-    expect(c).toContain("'Delete Chats'");
+    expect(c).toContain('onLongPress={() => startSelecting(item.sender_id)}');
     expect(c).not.toContain('Hide Conversation');
     expect(c).toContain('Math.max(0,');
   });

@@ -33,7 +33,7 @@ import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
-import { promptReport } from '@/lib/reportPrompt';
+import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 
@@ -64,13 +64,15 @@ export default function ConsultationPage() {
     const [isSelectMode, setIsSelectMode] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [menuTarget, setMenuTarget] = useState<GroupedConversation | null>(null);
+    // Pin ki hui chat sabse upar rehti hai, isi device par yaad rehta hai.
+    const [pinnedIds, setPinnedIds] = useState<string[]>([]);
     const [nicknameTarget, setNicknameTarget] = useState<GroupedConversation | null>(null);
     const [aliases, setAliases] = useState<{ [participantId: string]: string }>({});
     const [isSearching, setIsSearching] = useState(false);
     const searchInFlight = useRef(false);
     const queuedSearchTerm = useRef<string | null>(null);
     const notifiedMessageIds = useRef(new Set<string>());
-    const { blockedIds } = useBlockedUsers(session?.user.id ?? null);
+    const { blockedIds, block, unblock } = useBlockedUsers(session?.user.id ?? null);
     const blockedIdsRef = useRef(blockedIds);
     blockedIdsRef.current = blockedIds;
     const [loadError, setLoadError] = useState(false);
@@ -465,15 +467,17 @@ export default function ConsultationPage() {
     // Delete matlab is device se conversation hatana (clear-chat
     // cutoff). Dusre ke messages uske paas rehte hain, naya message
     // aane par chat wapas dikhti hai.
-    const deleteConversations = (targets: { senderId: string; senderName: string }[], all: boolean) => {
+    const deleteConversations = (targets: { senderId: string; senderName: string }[], all: boolean, clear = false) => {
         if (targets.length === 0) return;
         const label = targets.length === 1
             ? `your conversation with ${targets[0].senderName}`
             : `${targets.length} conversations`;
-        Alert.alert(all ? 'Delete All Chats' : 'Delete Chat',
-            `Delete ${label} from this device? The other person keeps their messages. A new message will show the conversation again.`,
+        Alert.alert(clear ? 'Clear Chat' : all ? 'Delete All Chats' : 'Delete Chat',
+            clear
+                ? 'Hide existing messages on this device? The other person keeps their messages. History may return on other devices or after reinstalling.'
+                : `Delete ${label} from this device? The other person keeps their messages. A new message will show the conversation again.`,
             [{ text: 'Cancel', style: 'cancel' },
-             { text: all ? 'Delete All' : 'Delete', style: 'destructive', onPress: async () => {
+             { text: clear ? 'Clear on this device' : all ? 'Delete All' : 'Delete', style: 'destructive', onPress: async () => {
                 try {
                     if (!profile?.id) return;
                     const cutoff = Date.now();
@@ -485,9 +489,87 @@ export default function ConsultationPage() {
                     setGroupedConversations(prev => prev.filter(c => !deletedIds.has(c.sender_id)));
                     setSelectedIds([]);
                     setIsSelectMode(false);
-                    Alert.alert('Deleted', 'Conversation(s) deleted from this device.');
-                } catch { Alert.alert('Error', 'Could not delete the conversation(s). Please try again.'); }
+                    if (clear) {
+                        Alert.alert('Chat cleared', 'Previous messages are hidden on this device only.');
+                    } else {
+                        Alert.alert('Deleted', 'Conversation(s) deleted from this device.');
+                    }
+                } catch {
+                    Alert.alert(clear ? 'Unable to clear chat' : 'Error',
+                        clear ? 'Please try again.' : 'Could not delete the conversation(s). Please try again.');
+                }
              }}]);
+    };
+
+    const pinStorageKey = (ownerId: string) => `chatPins:${ownerId}`;
+
+    useEffect(() => {
+        const owner = session?.user.id;
+        if (!owner) { setPinnedIds([]); return; }
+        void (async () => {
+            try {
+                const saved = await AsyncStorage.getItem(pinStorageKey(owner));
+                const parsed = saved ? JSON.parse(saved) : [];
+                if (Array.isArray(parsed)) {
+                    setPinnedIds(parsed.filter(id => typeof id === 'string'));
+                }
+            } catch {
+                // Pin na mile to koi chat pin nahi mani jayegi.
+            }
+        })();
+    }, [session?.user.id]);
+
+    const togglePin = async (partnerId: string) => {
+        const owner = session?.user.id;
+        if (!owner) return;
+        // WhatsApp jaisi limit: sirf 3 chat pin ho sakti hain.
+        if (!pinnedIds.includes(partnerId) && pinnedIds.length >= 3) {
+            Alert.alert('Pin limit reached', 'You can pin up to 3 chats. Unpin one chat first to pin this chat.');
+            return;
+        }
+        const next = pinnedIds.includes(partnerId)
+            ? pinnedIds.filter(id => id !== partnerId)
+            : [...pinnedIds, partnerId];
+        setPinnedIds(next);
+        try {
+            await AsyncStorage.setItem(pinStorageKey(owner), JSON.stringify(next));
+        } catch {
+            // Save na ho to pin is baar ke liye hi rahega.
+        }
+    };
+
+    // Block/Unblock chat ke andar wala hi hai.
+    const toggleBlockContact = (partnerId: string, partnerName: string) => {
+        if (blockedIds.has(partnerId)) {
+            void unblock(partnerId).then((ok) => Alert.alert(
+                ok ? 'User unblocked' : 'Unblock not fully saved',
+                ok
+                    ? 'You can send them messages again.'
+                    : 'The unblock could not be saved to your account. It may only apply on this device; please try again later.',
+            ));
+        } else {
+            promptBlock(partnerName, () => {
+                void block(partnerId).then((ok) => Alert.alert(
+                    ok ? 'User blocked' : 'Block not fully saved',
+                    ok
+                        ? 'You will not be able to send them new messages until you unblock them.'
+                        : 'The block could not be saved to your account. It may only apply on this device; please try again later.',
+                ));
+            });
+        }
+    };
+
+    // Koi Select/Delete button nahi dikhta: chat ko daba kar rakho
+    // (long press) to wahi chat select ho jati hai aur upar Select
+    // All + Delete wala box ban jata hai.
+    const startSelecting = (partnerId: string) => {
+        setIsSelectMode(true);
+        setSelectedIds(prev => prev.includes(partnerId) ? prev : [...prev, partnerId]);
+    };
+
+    const stopSelecting = () => {
+        setIsSelectMode(false);
+        setSelectedIds([]);
     };
 
     const allIds = groupedConversations.map(c => c.sender_id);
@@ -504,6 +586,9 @@ export default function ConsultationPage() {
             accessibilityRole="button"
             accessibilityLabel={`Chat with ${displayName}`}
             accessibilityState={isSelectMode ? { selected: isSelected } : undefined}
+            accessibilityHint="Long press to select chats to delete"
+            onLongPress={() => startSelecting(item.sender_id)}
+            delayLongPress={350}
             onPress={() => {
                 if (isSelectMode) {
                     setSelectedIds(prev => prev.includes(item.sender_id)
@@ -546,6 +631,11 @@ export default function ConsultationPage() {
                         <Text style={styles.timestamp}>{formatTimestamp(item.latest_timestamp)}</Text>
                     </View>
                     <Text style={styles.lastMessage} numberOfLines={2}>{item.latest_message}</Text>
+                    {pinnedIds.includes(item.sender_id) && (
+                        <Text style={styles.senderTypeLabel}>
+                            <Ionicons name="pin" size={12} color="#5B4BC4" /> Pinned
+                        </Text>
+                    )}
                     <Text style={styles.senderTypeLabel}>{peopleRoleLabel(item.sender_type)}</Text>
                 </View>
                 {(item.unread_count ?? 0) > 0 && <View style={styles.unreadIndicator} />}
@@ -569,9 +659,12 @@ export default function ConsultationPage() {
     // While searching, matching chats and new people share the same list.
     const searchTerm = searchText.trim().toLowerCase();
     const isSearchMode = searchTerm.length >= 2;
+    // Pin ki hui chat hamesha upar, baaki naye message ke hisaab se.
+    const pinnedFirst = [...groupedConversations].sort((a, b) =>
+        Number(pinnedIds.includes(b.sender_id)) - Number(pinnedIds.includes(a.sender_id)));
     const visibleConversations = isSearchMode
-        ? groupedConversations.filter(c => (c.sender_name ?? '').toLowerCase().includes(searchTerm))
-        : groupedConversations;
+        ? pinnedFirst.filter(c => (c.sender_name ?? '').toLowerCase().includes(searchTerm))
+        : pinnedFirst;
     const conversationIds = new Set(groupedConversations.map(c => c.sender_id));
     type ConsultationRow =
         | { kind: 'chat'; key: string; conversation: GroupedConversation }
@@ -627,54 +720,57 @@ export default function ConsultationPage() {
                 {isSearching && <Text style={styles.clearSearchText}>Searching...</Text>}
             </View>
 
-            {/* Delete controls: select karke delete, Select All se Delete All */}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingVertical: 12, alignItems: 'center' }}>
-                <TouchableOpacity
-                    onPress={() => { setIsSelectMode(!isSelectMode); setSelectedIds([]); }}
-                    accessibilityRole="button"
-                    accessibilityLabel={isSelectMode ? 'Cancel deleting chats' : 'Delete chats'}
-                    style={{
-                        minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8,
-                        borderRadius: 24, borderWidth: 1, borderColor: '#C2436B',
-                        backgroundColor: isSelectMode ? '#C2436B' : 'transparent',
-                    }}
-                >
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: isSelectMode ? '#FFFFFF' : '#C2436B' }}>
-                        {isSelectMode ? 'Cancel' : 'Delete Chats'}
-                    </Text>
-                </TouchableOpacity>
-                {isSelectMode && (
-                    <>
+            {/* Select box sirf long-press ke baad upar banta hai */}
+            {isSelectMode && (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingVertical: 12, alignItems: 'center' }}>
+                    <TouchableOpacity
+                        onPress={() => setSelectedIds(allSelected ? [] : allIds)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: allSelected }}
+                        accessibilityLabel={allSelected ? 'Deselect all chats' : 'Select all chats'}
+                        style={{
+                            minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8,
+                            paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
+                            backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB',
+                        }}
+                    >
+                        <View style={{
+                            width: 24, height: 24, borderRadius: 12,
+                            borderWidth: 2, borderColor: '#5B4BC4',
+                            backgroundColor: allSelected ? '#5B4BC4' : 'transparent',
+                            alignItems: 'center', justifyContent: 'center',
+                        }}>
+                            {allSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                        </View>
+                        <Text style={{ fontSize: 14, fontWeight: '600', color: '#4B4560' }}>Select All</Text>
+                    </TouchableOpacity>
+                    {selectedIds.length > 0 && (
                         <TouchableOpacity
-                            onPress={() => setSelectedIds(allSelected ? [] : allIds)}
+                            onPress={() => deleteConversations(
+                                groupedConversations
+                                    .filter(c => selectedIds.includes(c.sender_id))
+                                    .map(c => ({ senderId: c.sender_id, senderName: aliases[c.sender_id] || c.sender_name })),
+                                allSelected,
+                            )}
                             accessibilityRole="button"
-                            accessibilityLabel={allSelected ? 'Deselect all chats' : 'Select all chats'}
-                            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: '#F7F0FE' }}
+                            accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedIds.length} chats`}
+                            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24, backgroundColor: '#C2436B' }}
                         >
-                            <Text style={{ fontSize: 12, fontWeight: '500', color: '#4B4560' }}>
-                                {allSelected ? 'Deselect All' : 'Select All'}
+                            <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF' }}>
+                                {allSelected ? 'Delete All' : `Delete (${selectedIds.length})`}
                             </Text>
                         </TouchableOpacity>
-                        {selectedIds.length > 0 && (
-                            <TouchableOpacity
-                                onPress={() => deleteConversations(
-                                    groupedConversations
-                                        .filter(c => selectedIds.includes(c.sender_id))
-                                        .map(c => ({ senderId: c.sender_id, senderName: aliases[c.sender_id] || c.sender_name })),
-                                    allSelected,
-                                )}
-                                accessibilityRole="button"
-                                accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedIds.length} chats`}
-                                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24, backgroundColor: '#C2436B' }}
-                            >
-                                <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF' }}>
-                                    {allSelected ? 'Delete All' : `Delete (${selectedIds.length})`}
-                                </Text>
-                            </TouchableOpacity>
-                        )}
-                    </>
-                )}
-            </View>
+                    )}
+                    <TouchableOpacity
+                        onPress={stopSelecting}
+                        accessibilityRole="button"
+                        accessibilityLabel="Cancel selecting chats"
+                        style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' }}
+                    >
+                        <Ionicons name="close" size={20} color="#4B4560" />
+                    </TouchableOpacity>
+                </View>
+            )}
 
             <View style={styles.messagesArea}>
                 {rows.length === 0 ? (
@@ -747,7 +843,24 @@ export default function ConsultationPage() {
                 onClose={() => setMenuTarget(null)}
                 actions={menuTarget ? [
                     {
-                        key: 'report', label: 'Report', icon: 'flag-outline',
+                        key: 'pin',
+                        label: pinnedIds.includes(menuTarget.sender_id) ? 'Unpin chat' : 'Pin chat',
+                        icon: 'pin-outline',
+                        onPress: () => void togglePin(menuTarget.sender_id),
+                    },
+                    {
+                        key: 'nickname', label: 'Change Name', icon: 'create-outline',
+                        onPress: () => setNicknameTarget(menuTarget),
+                    },
+                    {
+                        key: 'clear', label: 'Clear Chat', icon: 'trash-outline', destructive: true,
+                        onPress: () => deleteConversations(
+                            [{ senderId: menuTarget.sender_id, senderName: aliases[menuTarget.sender_id] || menuTarget.sender_name }],
+                            false, true,
+                        ),
+                    },
+                    {
+                        key: 'report', label: 'Report User', icon: 'flag-outline',
                         onPress: () => {
                             if (session?.user.id) {
                                 promptReport({
@@ -758,15 +871,10 @@ export default function ConsultationPage() {
                         },
                     },
                     {
-                        key: 'delete', label: 'Delete', icon: 'trash-outline', destructive: true,
-                        onPress: () => deleteConversations(
-                            [{ senderId: menuTarget.sender_id, senderName: aliases[menuTarget.sender_id] || menuTarget.sender_name }],
-                            false,
-                        ),
-                    },
-                    {
-                        key: 'nickname', label: 'Change nickname', icon: 'create-outline',
-                        onPress: () => setNicknameTarget(menuTarget),
+                        key: 'block',
+                        label: blockedIds.has(menuTarget.sender_id) ? 'Unblock User' : 'Block User',
+                        icon: 'ban-outline', destructive: !blockedIds.has(menuTarget.sender_id),
+                        onPress: () => toggleBlockContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name),
                     },
                 ] : []}
             />

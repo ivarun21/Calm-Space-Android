@@ -35,7 +35,9 @@ import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
-import { promptReport } from '@/lib/reportPrompt';
+import { promptBlock, promptReport } from '@/lib/reportPrompt';
+import { useBlockedUsers } from '@/lib/useBlockedUsers';
+import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -48,6 +50,11 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const activeAccountRef = useRef(signedInUserId);
   activeAccountRef.current = signedInUserId;
   const { data: profile, isError: profileError, isSuccess: profileFetched, refetch: refetchProfile } = useProfile(signedInUserId);
+  const { blockedIds, block, unblock } = useBlockedUsers(signedInUserId);
+  // Admin yahan se block kare to wo admin-block hai, chat ke andar jaisa hi.
+  const isAdminViewer = String(profile?.type ?? '').toUpperCase() === 'ADMIN';
+  const { toggleBlock: toggleAdminBlock } = useAdminBlockToggle(
+    isAdminViewer ? signedInUserId : null);
   // Sequence guard: only the newest inbox load may write state, so a
   // slow older snapshot cannot overwrite a fresher one.
   const loadSequenceRef = useRef(0);
@@ -63,6 +70,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   // brings a newer message must not silently drop the selection.
   const [selectedMessages, setSelectedMessages] = useState<string[]>([]);
   const [menuTarget, setMenuTarget] = useState<ReceivedMessage | null>(null);
+  // Pin ki hui chat sabse upar rehti hai, isi device par yaad rehta hai.
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [nicknameTarget, setNicknameTarget] = useState<ReceivedMessage | null>(null);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
   const [refreshing, setRefreshing] = useState(false);
@@ -76,6 +85,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     setSentMessages([]);
     setFilteredMessages([]);
     setSelectedMessages([]);
+    setIsSelectMode(false);
+    setPinnedIds([]);
     setSettledAccountId(null);
   }, [signedInUserId]);
 
@@ -179,10 +190,13 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     // Block ke baad bhi purani conversations dikhti rehti hain —
     // kisi panel mein message hide nahi hota, admin ko to bilkul nahi.
     const term = searchText.trim().toLowerCase();
+    // Pin ki hui chat hamesha upar, baaki naye message ke hisaab se.
+    const pinnedFirst = [...sentMessages].sort((a, b) =>
+      Number(pinnedIds.includes(b.sender_id)) - Number(pinnedIds.includes(a.sender_id)));
     if (term === '') {
-      setFilteredMessages(sentMessages);
+      setFilteredMessages(pinnedFirst);
     } else {
-      const filteredMsgs = sentMessages.filter(message =>
+      const filteredMsgs = pinnedFirst.filter(message =>
         // Legacy rows can carry a null sender_name/message; searching
         // must not crash the inbox on one. Nickname se bhi dhoondho.
         (message.sender_name ?? '').toLowerCase().includes(term) ||
@@ -193,7 +207,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     }
     // Selection is intentionally kept across polls and filtering; it is
     // cleared only by the user's own actions (toggle/delete).
-  }, [searchText, sentMessages, aliases]);
+  }, [searchText, sentMessages, aliases, pinnedIds]);
 
 
   // Local-hide cutoffs (delete-chat / clear-chat) for this account.
@@ -327,8 +341,16 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     }
   };
 
-  const toggleSelectMode = () => {
-    setIsSelectMode(!isSelectMode);
+  // Koi Select/Delete button nahi dikhta: chat ko daba kar rakho
+  // (long press) to wahi chat select ho jati hai aur upar Select
+  // All + Delete wala box ban jata hai.
+  const startSelecting = (partnerId: string) => {
+    setIsSelectMode(true);
+    setSelectedMessages(prev => prev.includes(partnerId) ? prev : [...prev, partnerId]);
+  };
+
+  const stopSelecting = () => {
+    setIsSelectMode(false);
     setSelectedMessages([]);
   };
 
@@ -402,29 +424,54 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     );
   };
 
-  const deleteChatWithContact = async (partnerId: string, partnerName: string) => {
+  // Chat ke andar wala Clear Chat hi hai: is device par purane
+  // messages chhup jate hain, dusre ke paas rehte hain.
+  const clearChatWithContact = async (partnerId: string, partnerName: string) => {
     const latest = sentMessages.find(msg => msg.sender_id === partnerId);
     Alert.alert(
-      'Delete Chat',
-      `Delete your conversation with ${partnerName} from this device? ${partnerName} keeps their messages. A new message will show the conversation again.`,
+      'Clear Chat',
+      'Hide existing messages on this device? The other person keeps their messages. History may return on other devices or after reinstalling.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete',
+          text: 'Clear on this device',
           style: 'destructive',
           onPress: async () => {
             const ok = await deleteConversationsLocally([
               { partnerId, latestAt: latest?.created_at ?? new Date().toISOString() },
             ]);
             if (ok) {
-              Alert.alert('Deleted', `Conversation with ${partnerName} deleted from this device.`);
+              Alert.alert('Chat cleared', 'Previous messages are hidden on this device only.');
             } else {
-              Alert.alert('Error', 'Could not delete the conversation. Please try again.');
+              Alert.alert('Unable to clear chat', 'Please try again.');
             }
           },
         },
       ],
     );
+  };
+
+  // Block/Unblock bhi chat ke andar wala hi hai.
+  const toggleBlockContact = (partnerId: string, partnerName: string) => {
+    if (isAdminViewer) {
+      toggleAdminBlock(partnerId, partnerName);
+    } else if (blockedIds.has(partnerId)) {
+      void unblock(partnerId).then((ok) => Alert.alert(
+        ok ? 'User unblocked' : 'Unblock not fully saved',
+        ok
+          ? 'You can send them messages again.'
+          : 'The unblock could not be saved to your account. It may only apply on this device; please try again later.',
+      ));
+    } else {
+      promptBlock(partnerName, () => {
+        void block(partnerId).then((ok) => Alert.alert(
+          ok ? 'User blocked' : 'Block not fully saved',
+          ok
+            ? 'You will not be able to send them new messages until you unblock them.'
+            : 'The block could not be saved to your account. It may only apply on this device; please try again later.',
+        ));
+      });
+    }
   };
 
   // Nickname isi device par rehta hai, ChatScreen wala hi tareeka.
@@ -444,6 +491,43 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       });
     } catch {
       Alert.alert('Error', 'Could not save the nickname. Please try again.');
+    }
+  };
+
+  const pinStorageKey = (ownerId: string) => `chatPins:${ownerId}`;
+
+  useEffect(() => {
+    const owner = signedInUserId;
+    if (!owner) return;
+    void (async () => {
+      try {
+        const saved = await AsyncStorage.getItem(pinStorageKey(owner));
+        const parsed = saved ? JSON.parse(saved) : [];
+        if (owner === activeAccountRef.current && Array.isArray(parsed)) {
+          setPinnedIds(parsed.filter(id => typeof id === 'string'));
+        }
+      } catch {
+        // Pin na mile to koi chat pin nahi mani jayegi.
+      }
+    })();
+  }, [signedInUserId]);
+
+  const togglePin = async (partnerId: string) => {
+    const owner = signedInUserId;
+    if (!owner) return;
+    // WhatsApp jaisi limit: sirf 3 chat pin ho sakti hain.
+    if (!pinnedIds.includes(partnerId) && pinnedIds.length >= 3) {
+      Alert.alert('Pin limit reached', 'You can pin up to 3 chats. Unpin one chat first to pin this chat.');
+      return;
+    }
+    const next = pinnedIds.includes(partnerId)
+      ? pinnedIds.filter(id => id !== partnerId)
+      : [...pinnedIds, partnerId];
+    setPinnedIds(next);
+    try {
+      await AsyncStorage.setItem(pinStorageKey(owner), JSON.stringify(next));
+    } catch {
+      // Save na ho to pin is baar ke liye hi rahega.
     }
   };
 
@@ -580,9 +664,13 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
             handleChatWithSender(item);
           }
         }}
+        onLongPress={() => startSelecting(item.sender_id)}
+        delayLongPress={350}
         activeOpacity={0.7}
         accessibilityRole="button"
         accessibilityLabel={`Chat with ${aliases[item.sender_id] || item.sender_name}`}
+        accessibilityHint="Long press to select chats to delete"
+        accessibilityState={isSelectMode ? { selected: isSelected } : undefined}
       >
         {isSelectMode && (
           <View style={styles.selectionCheckbox}>
@@ -612,6 +700,11 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               {item.message}
             </Text>
 
+            {pinnedIds.includes(item.sender_id) && (
+              <Text style={styles.senderTypeLabel}>
+                <Ionicons name="pin" size={12} color="#5B4BC4" /> Pinned
+              </Text>
+            )}
             <Text style={styles.senderTypeLabel}>
               {normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
                 normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
@@ -687,54 +780,52 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         onSelect={handleChatWithPerson}
       />
 
-      {/* Delete controls: select karke delete, Select All se Delete All */}
-      <View style={styles.selectModeControls}>
-        <TouchableOpacity
-          onPress={toggleSelectMode}
-          style={[styles.chatDeleteButton, isSelectMode && styles.chatDeleteButtonActive]}
-          accessibilityRole="button"
-          accessibilityLabel={isSelectMode ? 'Cancel deleting chats' : 'Delete chats'}
-        >
-          <Text style={[styles.chatDeleteButtonText, isSelectMode && styles.chatDeleteButtonTextActive]}>
-            {isSelectMode ? 'Cancel' : 'Delete Chats'}
-          </Text>
-        </TouchableOpacity>
+      {/* Select box sirf long-press ke baad upar banta hai */}
+      {isSelectMode && (
+        <View style={styles.selectModeControls}>
+          <TouchableOpacity
+            onPress={selectAllMessages}
+            style={styles.selectAllBox}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: allSelected }}
+            accessibilityLabel={allSelected ? 'Deselect all chats' : 'Select all chats'}
+          >
+            <View style={[styles.checkbox, allSelected && styles.checkboxSelected]}>
+              {allSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+            </View>
+            <Text style={styles.selectAllButtonText}>Select All</Text>
+          </TouchableOpacity>
 
-        {isSelectMode && (
-          <>
+          {selectedMessages.length > 0 && (
             <TouchableOpacity
-              onPress={selectAllMessages}
-              style={styles.selectAllButton}
+              onPress={deleteSelectedMessages}
+              style={styles.deleteButton}
               accessibilityRole="button"
-              accessibilityLabel={allSelected ? 'Deselect all chats' : 'Select all chats'}
+              accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedMessages.length} chats`}
             >
-              <Text style={styles.selectAllButtonText}>
-                {allSelected ? 'Deselect All' : 'Select All'}
+              <Text style={styles.deleteButtonText}>
+                {allSelected ? 'Delete All' : `Delete (${selectedMessages.length})`}
               </Text>
             </TouchableOpacity>
+          )}
 
-            {selectedMessages.length > 0 && (
-              <TouchableOpacity
-                onPress={deleteSelectedMessages}
-                style={styles.deleteButton}
-                accessibilityRole="button"
-                accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedMessages.length} chats`}
-              >
-                <Text style={styles.deleteButtonText}>
-                  {allSelected ? 'Delete All' : `Delete (${selectedMessages.length})`}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </>
-        )}
-      </View>
+          <TouchableOpacity
+            onPress={stopSelecting}
+            style={styles.selectCancelButton}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel selecting chats"
+          >
+            <Ionicons name="close" size={20} color="#4B4560" />
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Content Area */}
       <View style={styles.messagesArea}>
         {isSelectMode && filteredMessages.length > 0 && (
           <View style={[styles.footer, { backgroundColor: '#FDEBD7' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
-              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Select chats to delete them from this device
+              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Tap more chats to select them, then Delete
             </Text>
           </View>
         )}
@@ -835,7 +926,21 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         onClose={() => setMenuTarget(null)}
         actions={menuTarget ? [
           {
-            key: 'report', label: 'Report', icon: 'flag-outline',
+            key: 'pin',
+            label: pinnedIds.includes(menuTarget.sender_id) ? 'Unpin chat' : 'Pin chat',
+            icon: 'pin-outline',
+            onPress: () => void togglePin(menuTarget.sender_id),
+          },
+          {
+            key: 'nickname', label: 'Change Name', icon: 'create-outline',
+            onPress: () => setNicknameTarget(menuTarget),
+          },
+          {
+            key: 'clear', label: 'Clear Chat', icon: 'trash-outline', destructive: true,
+            onPress: () => clearChatWithContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name),
+          },
+          {
+            key: 'report', label: 'Report User', icon: 'flag-outline',
             onPress: () => {
               if (signedInUserId) {
                 promptReport({
@@ -846,12 +951,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
             },
           },
           {
-            key: 'delete', label: 'Delete', icon: 'trash-outline', destructive: true,
-            onPress: () => deleteChatWithContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name),
-          },
-          {
-            key: 'nickname', label: 'Change nickname', icon: 'create-outline',
-            onPress: () => setNicknameTarget(menuTarget),
+            key: 'block',
+            label: blockedIds.has(menuTarget.sender_id) ? 'Unblock User' : 'Block User',
+            icon: 'ban-outline', destructive: !blockedIds.has(menuTarget.sender_id),
+            onPress: () => toggleBlockContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name),
           },
         ] : []}
       />
@@ -1176,13 +1279,24 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#EFE9FB',
   },
-  selectAllButton: {
+  selectAllBox: {
     minHeight: 44,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
     backgroundColor: '#F7F0FE',
+    borderWidth: 1,
+    borderColor: '#E7E4FB',
+  },
+  selectCancelButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 'auto',
   },
   selectAllButtonText: {
     fontSize: 12,
@@ -1231,25 +1345,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
-  },
-  chatDeleteButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#8B7AC8',
-  },
-  chatDeleteButtonActive: {
-    backgroundColor: '#6D5BD0',
-  },
-  chatDeleteButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#4B4560',
-  },
-  chatDeleteButtonTextActive: {
-    color: '#FFFFFF',
   },
 });
