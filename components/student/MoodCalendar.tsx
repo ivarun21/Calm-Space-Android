@@ -98,7 +98,7 @@ export const MoodCalendar = ({
   const trendPoints = weekDays.map((d, i) => d.score === null ? null : `${20 + i * 43},${78 - d.score * 13}`).filter(Boolean).join(' ');
 
   return (
-    <View style={{ backgroundColor: '#F7F0FE', borderRadius: 28, paddingVertical: 20, paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
+    <View style={{ backgroundColor: '#F7F0FE', borderRadius: 28, paddingVertical: 20, paddingHorizontal: 20, width: '92%', maxWidth: 560, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
         <Text style={{ color: '#171233', fontSize: 17, fontWeight: '800', flex: 1 }} numberOfLines={1}>Mood History Calendar</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
