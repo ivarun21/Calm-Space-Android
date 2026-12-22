@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 import { normalizeRole, type Role } from '@/lib/rbac';
 import { facultyProfilePictureIndex, randomProfilePictureIndex } from '@/lib/profilePhotoStorage';
+import { isAccountNotFoundError } from '@/lib/userError';
 
 export type ProfileSeed = {
   id: string;
@@ -81,7 +82,7 @@ export async function ensureOwnProfile(user: {
   id: string;
   email?: string | null;
   user_metadata?: Record<string, unknown> | null;
-}): Promise<Role | null> {
+}): Promise<Role | 'ACCOUNT_NOT_FOUND' | null> {
   // Every step is time-bounded: a hung request used to leave login on
   // a spinner forever. Any timeout/failure returns null and the
   // caller shows its Retry screen instead of guessing a destination.
@@ -97,7 +98,24 @@ export async function ensureOwnProfile(user: {
     return null;
   }
   if (!error && existing) return normalizeRole(existing.type as string);
+  if (isAccountNotFoundError(error)) return 'ACCOUNT_NOT_FOUND';
   if (error) return null; // fetch failed: do not guess, caller retries
+
+  // Profile row nahi hai. Admin/database se account hi delete ho
+  // gaya ho to profile dobara banana galat hoga: pehle server se
+  // pakka karo ki auth account ab bhi hai. Network fail par null
+  // (retry screen), pakka delete par ACCOUNT_NOT_FOUND.
+  try {
+    const { data, error: userError } = await withNetworkTimeout(
+      supabase.auth.getUser(),
+      AUTH_TIMEOUTS.profileMs,
+      'Account check',
+    );
+    if (isAccountNotFoundError(userError)) return 'ACCOUNT_NOT_FOUND';
+    if (userError || !data.user || data.user.id !== user.id) return null;
+  } catch (err) {
+    return isAccountNotFoundError(err) ? 'ACCOUNT_NOT_FOUND' : null;
+  }
 
   const seed = profileSeedFromUser(user);
   if (!seed) return null;

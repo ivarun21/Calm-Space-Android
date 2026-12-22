@@ -17,7 +17,10 @@ import { filterBlockedContent } from '@/lib/userSafety';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
-import { SignedCommunityImage, SignedCommunityVideo } from '@/components/community/SignedCommunityMedia';
+import {
+  COMMUNITY_IMAGE_WIDTH, SignedCommunityImage, SignedCommunityVideo,
+} from '@/components/community/SignedCommunityMedia';
+import { resolveSignedStorageUrl } from '@/lib/signedStorageUrl';
 import {
   captureCommunityMedia,
   friendlyCommunityMediaError,
@@ -535,6 +538,26 @@ export default function BuddyConnect() {
   );
   const visibleComments = filterBlockedContent(comments, blockedIds, viewerId);
 
+  // Upar wali photos scroll se pehle hi cache mein lao, taaki
+  // Community khulte hi photo turant dikhe, intezaar na ho.
+  const prefetchedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const urls = visiblePosts
+      .filter((post) => post.media_url && post.media_type === 'image')
+      .slice(0, 8)
+      .map((post) => post.media_url as string)
+      .filter((url) => !prefetchedRef.current.has(url));
+    if (!urls.length) return;
+    urls.forEach((url) => prefetchedRef.current.add(url));
+    void (async () => {
+      const signed = await Promise.all(
+        urls.map((url) => resolveSignedStorageUrl(url, 'media', COMMUNITY_IMAGE_WIDTH)),
+      );
+      const ready = signed.filter((url): url is string => !!url);
+      if (ready.length) await ExpoImage.prefetch(ready, 'memory-disk').catch(() => false);
+    })();
+  }, [visiblePosts]);
+
   const [menuTarget, setMenuTarget] = useState<
     | { kind: 'post'; post: CommunityPost }
     | { kind: 'comment'; comment: PostComment }
@@ -609,7 +632,7 @@ export default function BuddyConnect() {
             <View style={{
               flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
               backgroundColor: '#FDEBD7', borderRadius: 16,
-              marginHorizontal: 10, marginTop: 10, paddingHorizontal: 14, paddingVertical: 8,
+              marginHorizontal: 16, marginTop: 10, paddingHorizontal: 14, paddingVertical: 8,
             }}>
               <Text style={{ color: '#4338A8', fontSize: 13, flex: 1 }}>
                 Could not refresh posts. Showing saved posts.
@@ -628,7 +651,8 @@ export default function BuddyConnect() {
         renderItem={({ item }) => (
           <View style={{
             backgroundColor: '#F7F0FE',
-            margin: 10,
+            marginHorizontal: 16,
+            marginVertical: 8,
             borderRadius: 24,
             padding: 16,
             shadowColor: '#8B7AC8',

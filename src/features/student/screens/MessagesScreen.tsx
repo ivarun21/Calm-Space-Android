@@ -47,8 +47,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   // Sequence guard: only the newest inbox load may write state, so a
   // slow older snapshot cannot overwrite a fresher one.
   const loadSequenceRef = useRef(0);
-  // Realtime burst (kai messages ek saath) par ek hi inbox reload:
-  // har event par full reload ki jagah 300ms debounce.
+  // Realtime par pehla message turant dikhe (hand-to-hand); uske
+  // peeche aane wala burst ek hi reload me sama jaye.
   const realtimeReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [searchText, setSearchText] = useState('');
@@ -134,15 +134,22 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
     // Postgres Changes supports a single-column filter per binding; an
     // or(...) filter never matches. Subscribe to each direction separately.
-    // Debounce: ek saath kai realtime events aayein to 300ms me
-    // sirf ek reload; akela message bhi 300ms ke andar dikh jata hai.
+    // Pehla event bina rukawat turant reload; 300ms ke andar aane
+    // wale baaki events ek trailing reload me mil jate hain, taaki
+    // burst par baar-baar full reload na ho aur der bhi na lage.
+    let trailingReload = false;
     const scheduleReload = () => {
       if (realtimeReloadTimerRef.current) {
-        clearTimeout(realtimeReloadTimerRef.current);
+        trailingReload = true;
+        return;
       }
+      loadSentMessages();
       realtimeReloadTimerRef.current = setTimeout(() => {
         realtimeReloadTimerRef.current = null;
-        loadSentMessages();
+        if (trailingReload) {
+          trailingReload = false;
+          scheduleReload();
+        }
       }, 300);
     };
     const onInsert = scheduleReload;

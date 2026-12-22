@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import SplashLogo from '@/components/SplashLogo';
+import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar } from 'react-native';
@@ -22,8 +23,10 @@ import { isPasskeyAvailable, signInWithPasskey } from '@/lib/passkey';
 import { Alert } from '@/lib/appAlert';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ADMIN_BLOCKED_MESSAGE, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus,
+  ACCOUNT_NOT_FOUND_NOTICE_KEY, ADMIN_BLOCKED_MESSAGE,
+  ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus,
 } from '@/lib/adminUpdates';
+import { ACCOUNT_NOT_FOUND_MESSAGE } from '@/lib/userError';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -56,13 +59,23 @@ export default function FrontPage() {
   useEffect(() => {
     if (loading || session?.user?.id) return;
     let active = true;
-    void AsyncStorage.getItem(ADMIN_BLOCKED_NOTICE_KEY).then(async (notice) => {
+    void (async () => {
+      const deleted = await AsyncStorage.getItem(ACCOUNT_NOT_FOUND_NOTICE_KEY)
+        .catch(() => null);
+      if (deleted) {
+        await AsyncStorage.removeItem(ACCOUNT_NOT_FOUND_NOTICE_KEY)
+          .catch(() => undefined);
+        if (active) Alert.alert(ACCOUNT_NOT_FOUND_MESSAGE);
+        return;
+      }
+      const notice = await AsyncStorage.getItem(ADMIN_BLOCKED_NOTICE_KEY)
+        .catch(() => null);
       if (!active || !notice) return;
       await AsyncStorage.removeItem(ADMIN_BLOCKED_NOTICE_KEY).catch(() => undefined);
       if (active) {
         Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
       }
-    }).catch(() => undefined);
+    })();
     return () => { active = false; };
   }, [loading, session?.user?.id]);
 
@@ -238,6 +251,13 @@ useEffect(() => {
       // both used to leave a correct login stuck on this screen.
       const profileType = await ensureOwnProfile(session.user);
 
+      if (profileType === 'ACCOUNT_NOT_FOUND') {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        Alert.alert(ACCOUNT_NOT_FOUND_MESSAGE);
+        setIsRedirecting(false);
+        return;
+      }
+
       // Never guess a destination: only a verified type routes home.
       if (!profileType) {
         logger.error('Profile fetch error during redirect');
@@ -320,11 +340,10 @@ useEffect(() => {
         if (!profileData) {
           logger.info('Login attempt with non-existent registration number');
           Toast.show({
-            type: 'error', 
-            text1: 'Authentication failed',
-            text2: 'Unable to sign in. Please check your credentials.',
-            position: 'top', 
-            visibilityTime: 2000 
+            type: 'error',
+            text1: ACCOUNT_NOT_FOUND_MESSAGE,
+            position: 'top',
+            visibilityTime: 2000
           });
           setIsLoading(false);
           return;
@@ -498,16 +517,10 @@ useEffect(() => {
     );
   }
 
-  // App khulte hi sirf ek loading screen: wahi gradient aur sirf
-  // circle jo guard/MFA/PIN check par dikhta hai, koi text nahi.
-  // Pehle yahan "Sign in, please wait" likha aata tha aur phir
-  // dusri loading screen, isliye do screen lagti thin.
+  // App khulte hi sirf ek loading screen (AppLoadingScreen):
+  // guard/MFA/PIN check par bhi wahi dikhti hai, koi text nahi.
   if (loading || isRedirecting || isProfileLoading) {
-    return (
-      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Loading" />
-      </LinearGradient>
-    );
+    return <AppLoadingScreen />;
   }
 
   return (

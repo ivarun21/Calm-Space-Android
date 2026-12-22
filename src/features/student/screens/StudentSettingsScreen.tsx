@@ -17,6 +17,8 @@ import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
+import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
+import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { exportMyData } from '@/lib/dataExport';
 import { logger } from '@/lib/logger';
 import { friendlyErrorMessage } from '@/lib/userError';
@@ -187,7 +189,7 @@ export default function StudentSetting() {
   useEffect(() => {
     Animated.timing(fadeAnim, {
       toValue: 1,
-      duration: 800,
+      duration: 250,
       useNativeDriver: true,
     }).start();
   }, [fadeAnim]);
@@ -327,8 +329,10 @@ export default function StudentSetting() {
         )}
 
         {view === 'profile' && (<>
-          <Animated.View style={[styles.profilePicContainer, { opacity: fadeAnim }]}>
-            <Image source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
+          <Animated.View style={{ opacity: fadeAnim, marginBottom: 16 }}>
+            <ProfileProgressRing percent={profileCompletionPercent(safeProfile)}>
+              <Image source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
+            </ProfileProgressRing>
           </Animated.View>
           <TouchableOpacity style={styles.editPhotoBtn} onPress={() => setChoosePicModal(true)}
             accessibilityRole="button" accessibilityLabel="Edit your profile photo">
@@ -371,7 +375,9 @@ export default function StudentSetting() {
         {view === 'edit' && (<>
           <TouchableOpacity onPress={() => setChoosePicModal(true)} style={{ alignItems: 'center' }}
             accessibilityRole="button" accessibilityLabel="Change Photo">
-            <Image source={profilePics[visibleProfilePhoto]} style={styles.editPic} />
+            <ProfileProgressRing percent={profileCompletionPercent(safeProfile)} size={120}>
+              <Image source={profilePics[visibleProfilePhoto]} style={styles.editPic} />
+            </ProfileProgressRing>
             <Text style={styles.changePhotoText}>Change{'\n'}Photo</Text>
           </TouchableOpacity>
           <View style={{ width: '100%', marginTop: 18 }}>

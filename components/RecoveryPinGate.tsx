@@ -17,6 +17,7 @@ import {
   saveRecoveryPinInBackground,
 } from '@/lib/recoveryPin';
 import PinBoxes from '@/components/PinBoxes';
+import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { DateField } from '@/components/DateField';
 import {
@@ -125,6 +126,8 @@ export default function RecoveryPinGate({ userId, email }: {
   }, [mode]);
 
   if (mode === 'clear') return null;
+  // PIN check par bhi wahi ek loading screen jo app open par dikhti hai.
+  if (mode === 'checking') return <AppLoadingScreen overlay zIndex={85} elevation={26} />;
 
   const run = async (work: () => Promise<void>) => {
     if (busy) return;
@@ -308,10 +311,6 @@ export default function RecoveryPinGate({ userId, email }: {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {mode === 'checking' && (
-              <ActivityIndicator size="large" color="#5B4BC4" />
-            )}
-
             {mode === 'error' && (
               <>
                 <Text style={styles.title}>Please Try Again</Text>
@@ -397,7 +396,7 @@ export default function RecoveryPinGate({ userId, email }: {
               </>
             )}
 
-            {mode !== 'checking' && link('Back to login', () => {
+            {link('Back to login', () => {
               void supabase.auth.signOut({ scope: 'local' });
             })}
           </ScrollView>

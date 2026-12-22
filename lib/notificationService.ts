@@ -138,28 +138,12 @@ export function registerForPushNotificationsAsync(userId: string): Promise<strin
   return job;
 }
 
-/** The in-app notifications toggle. Default (unset) is on; only an
- * explicit 'false' opts out. A storage read failure must not block
- * registration for users who never opted out. */
-async function notificationsTurnedOff(userId: string): Promise<boolean> {
-  try {
-    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-    const { notificationsPrefKey } = require('./accountSettings');
-    return (await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false';
-  } catch {
-    return false;
-  }
-}
-
 /** Register for push notifications and persist only to the verified account. */
 async function registerPushToken(userId: string): Promise<string | null> {
   let token: string | null = null;
   const Notifications = getNotificationsModule();
 
   try {
-    // Respect the settings toggle no matter who asks (AuthProvider on
-    // sign-in, home screen, or the toggle itself turning back on).
-    if (await notificationsTurnedOff(userId)) return null;
     // Skip push notifications in Expo Go since they're not supported in SDK 53+
     if (!Notifications) {
       logger.info('Push notifications are not available in Expo Go. Use a development build for full functionality.');
@@ -219,9 +203,6 @@ async function registerPushToken(userId: string): Promise<string | null> {
     if (authError || authData.user?.id !== userId || loggingOutAccounts.has(userId)) {
       return null;
     }
-    // The toggle may have been turned off while this registration was in
-    // flight; persisting now would undo its token revocation.
-    if (await notificationsTurnedOff(userId)) return null;
 
     // Save token to Supabase only for the authenticated account.
     const { error: dbError } = await supabase
@@ -481,43 +462,42 @@ export async function requestEventPush(
   }
 }
 
-/** Daily mood reminder (local, fires with the app closed). Scheduled
- * once per account unless the user turned notifications off; the
- * settings screen can change the hour afterwards. */
+/** Mood reminder by-default 6 slots par: subah 8, 11, dopahar 2,
+ * shaam 4, 6 aur raat 8 baje (9 se pehle). User ko kuch set nahi
+ * karna, setting bhi nahi hai. Local schedule hai, isliye app
+ * band ho tab bhi har slot par notification aata hai. */
 export async function ensureDailyMoodReminder(userId: string): Promise<void> {
   const Notifications = getNotificationsModule();
   if (!Notifications || !userId) return;
   try {
     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-    const { notificationsPrefKey, reminderHourKey, reminderNotificationIdKey } =
+    const { REMINDER_HOURS, reminderNotificationIdKey } =
       require('./accountSettings');
-    if ((await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') return;
-    const existingId = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
-    if (existingId) {
-      // A stored ID whose notification is no longer scheduled (cancelled
-      // elsewhere, permission revoked, OS cleanup) must not block
-      // rescheduling forever. If the schedule cannot be read, trust the
-      // stored ID rather than risk a duplicate reminder.
+    const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
+    if (!permission.granted) return;
+    // Pehle se saare 6 slot schedule hon to dobara mat banao.
+    const stored = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
+    let storedIds: string[] = [];
+    try {
+      const parsed = stored ? JSON.parse(stored) : [];
+      storedIds = Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+    } catch {
+      storedIds = stored ? [stored] : [];
+    }
+    if (storedIds.length === REMINDER_HOURS.length) {
       let scheduled;
       try {
         scheduled = await Notifications.getAllScheduledNotificationsAsync();
       } catch {
         return;
       }
-      if (scheduled.some((n) => n.identifier === existingId)) return;
-      await AsyncStorage.removeItem(reminderNotificationIdKey(userId));
+      const live = new Set(scheduled.map((n: { identifier: string }) => n.identifier));
+      if (storedIds.every((id) => live.has(id))) return;
     }
-    const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
-    if (!permission.granted) return;
-    // Number(null) and Number('') are both 0, which would silently mean
-    // a midnight reminder instead of the 18:00 default.
-    const rawHour = await AsyncStorage.getItem(reminderHourKey(userId));
-    const storedHour = rawHour == null || rawHour.trim() === '' ? NaN : Number(rawHour);
-    const hour = Number.isInteger(storedHour) && storedHour >= 0 && storedHour <= 23
-      ? storedHour : 18;
-    // The reminders channel is normally created during push registration,
-    // which runs concurrently with this; create it here too so the
-    // channelId below always resolves on Android.
+    // Purana ek-slot wala ya aadha schedule saaf karke 6 naye lagao.
+    for (const id of storedIds) {
+      await Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
+    }
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('reminders', {
         name: 'Reminders',
@@ -526,39 +506,50 @@ export async function ensureDailyMoodReminder(userId: string): Promise<void> {
         lightColor: '#7452C2',
       });
     }
-    const id = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'Mood check-in',
-        body: 'How are you feeling right now?',
-        data: { type: 'mood_reminder' },
-        sound: true,
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour,
-        minute: 0,
-        channelId: 'reminders',
-      },
-    });
-    await AsyncStorage.setItem(reminderNotificationIdKey(userId), id);
+    const ids: string[] = [];
+    for (const hour of REMINDER_HOURS) {
+      ids.push(await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Mood check-in',
+          body: 'How are you feeling right now?',
+          data: { type: 'mood_reminder' },
+          sound: true,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DAILY,
+          hour,
+          minute: 0,
+          channelId: 'reminders',
+        },
+      }));
+    }
+    await AsyncStorage.setItem(reminderNotificationIdKey(userId), JSON.stringify(ids));
   } catch {
     logger.warn('Daily mood reminder could not be scheduled');
   }
 }
 
-/** Cancel the daily mood reminder and clear its stored ID, so turning
- * notifications back on (or ensureDailyMoodReminder) can reschedule it.
- * The ID is only cleared once the cancel succeeds; keeping it on failure
- * lets a retry still reach the scheduled notification. */
+/** Cancel saare mood reminder slots (logout par). */
 export async function cancelDailyMoodReminder(userId: string): Promise<boolean> {
   if (!userId) return false;
   try {
     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
     const { reminderNotificationIdKey } = require('./accountSettings');
-    const id = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
-    if (!id) return true;
+    const stored = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
+    if (!stored) return true;
+    let ids: string[] = [stored];
+    try {
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed)) ids = parsed.filter((id) => typeof id === 'string');
+    } catch {
+      // Purana ek id wala format.
+    }
     const Notifications = getNotificationsModule();
-    if (Notifications) await Notifications.cancelScheduledNotificationAsync(id);
+    if (Notifications) {
+      for (const id of ids) {
+        await Notifications.cancelScheduledNotificationAsync(id);
+      }
+    }
     await AsyncStorage.removeItem(reminderNotificationIdKey(userId));
     return true;
   } catch {

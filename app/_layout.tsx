@@ -3,9 +3,9 @@ import { useFonts } from 'expo-font';
 import { router, Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
+import { View, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import SplashLogo from '@/components/SplashLogo';
+import AppLoadingScreen from '@/components/AppLoadingScreen';
 import AppBackground from '@/components/AppBackground';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -277,7 +277,10 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'fade', animationDuration: 90 }} />
         <Stack.Screen name="student/(support)/emergency" options={{ animation: 'fade', animationDuration: 90 }} />
       </Stack>
-      {decision.action !== 'allow' && (
+      {decision.action !== 'allow' && decision.action !== 'role-error' && (
+        <AppLoadingScreen overlay />
+      )}
+      {decision.action === 'role-error' && (
         <LinearGradient
           colors={Colors.backgroundGradient}
           locations={Colors.backgroundGradientLocations}
@@ -286,8 +289,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           accessibilityViewIsModal
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 80, elevation: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24 }}
         >
-          {decision.action === 'role-error' ? (
-            <>
+          <>
               <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
                 We could not verify your account type. Please check your connection and try again.
               </Text>
@@ -307,15 +309,13 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
               >
                 <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: 'bold' }}>Go to Login</Text>
               </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking your session" />
-            </>
-          )}
+          </>
         </LinearGradient>
       )}
-      {userId && mfaStatus !== 'clear' && decision.action === 'allow' && (
+      {userId && mfaStatus === 'checking' && decision.action === 'allow' && (
+        <AppLoadingScreen overlay zIndex={90} elevation={28} />
+      )}
+      {userId && (mfaStatus === 'error' || mfaStatus === 'challenge') && decision.action === 'allow' && (
         <LinearGradient
           colors={Colors.backgroundGradient}
           locations={Colors.backgroundGradientLocations}
@@ -324,11 +324,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           accessibilityViewIsModal
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 90, elevation: 28, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24, paddingBottom: 24 + mfaKeyboardInset }}
         >
-          {mfaStatus === 'checking' ? (
-            <>
-              <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking authenticator status" />
-            </>
-          ) : mfaStatus === 'error' ? (
+          {mfaStatus === 'error' ? (
             <>
               <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
                 We could not verify your authenticator status. Please check your connection and try again.
@@ -500,12 +496,7 @@ export default function RootLayout() {
   if (!isReady || !isSecurityCheckPassed) {
     return (
       <SafeAreaProvider>
-        <LinearGradient
-          colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
-          style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}
-        >
-          <SplashLogo size={180} />
-        </LinearGradient>
+        <AppLoadingScreen />
       </SafeAreaProvider>
     );
   }

@@ -9,8 +9,8 @@ export function ChatLoadingSkeleton({ variant = 'chat' }: { variant?: 'chat' | '
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.9, duration: 650, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.45, duration: 650, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.9, duration: 450, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.45, duration: 450, useNativeDriver: true }),
       ]),
     );
     loop.start();

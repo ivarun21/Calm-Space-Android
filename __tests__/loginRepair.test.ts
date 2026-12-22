@@ -46,6 +46,18 @@ describe('login repair', () => {
     expect(screen).not.toContain('switch (profile.type)');
   });
 
+  it('deleted account login par atakta nahi, saaf message milta hai', () => {
+    const screen = read('src/features/auth/screens/LoginScreen.tsx');
+    expect(screen).toContain("profileType === 'ACCOUNT_NOT_FOUND'");
+    expect(screen).toContain('ACCOUNT_NOT_FOUND_MESSAGE');
+    expect(screen).not.toContain('cannot identify your authentication');
+    const ensure = read('lib/ensureProfile.ts');
+    expect(ensure).toContain('supabase.auth.getUser()');
+    const provider = read('src/providers/AuthProvider.tsx');
+    expect(provider).toContain('ACCOUNT_NOT_FOUND_NOTICE_KEY');
+    expect(provider).toContain("event: 'DELETE'");
+  });
+
   it('migration returns the real auth email and own-profile policies', () => {
     const sql = read('supabase/migrations/20261216_login_repair.sql');
     expect(sql).toContain('coalesce(u.email, p.email)');

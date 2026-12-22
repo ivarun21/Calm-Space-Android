@@ -335,7 +335,7 @@ export default function EnhancedDoodle() {
       </View>
 
       {/* Color Palette - Pastel Colors */}
-      <View style={{ marginBottom: 8, marginHorizontal: 8, backgroundColor: Colors.cardLavender, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingVertical: 8, paddingHorizontal: 6 }}>
+      <View style={{ marginBottom: 8, marginHorizontal: 16, backgroundColor: Colors.cardLavender, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingVertical: 8, paddingHorizontal: 6 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
         {colors.map((color, idx) => (
           <TouchableOpacity
@@ -417,7 +417,7 @@ export default function EnhancedDoodle() {
       </View>
 
       {/* Brush/Eraser Size Controls */}
-      <View style={{ marginHorizontal: 8, marginBottom: 8, backgroundColor: Colors.cardBlue, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingHorizontal: 14, paddingVertical: 4 }}>
+      <View style={{ marginHorizontal: 16, marginBottom: 8, backgroundColor: Colors.cardBlue, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingHorizontal: 14, paddingVertical: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ color: '#5B4BC4', fontSize: 14, width: 80, fontWeight: '600' }}>
             {isEraser ? 'Eraser' : 'Brush'} Size:
@@ -445,7 +445,7 @@ export default function EnhancedDoodle() {
       </View>
 
       {/* Enhanced Canvas Area with Two-Finger Zoom */}
-      <View style={{ flex: 1, paddingHorizontal: 8, paddingBottom: 8 }}>
+      <View style={{ flex: 1, paddingHorizontal: 16, paddingBottom: 8 }}>
         <ScrollView
           ref={scrollViewRef}
           style={{ flex: 1 }}

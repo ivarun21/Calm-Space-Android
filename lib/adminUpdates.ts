@@ -362,6 +362,9 @@ export const ADMIN_BLOCKED_MESSAGE =
 /** Blocked hone par login screen par dikhne wala sandesh, device par. */
 export const ADMIN_BLOCKED_NOTICE_KEY = 'admin_blocked_notice';
 
+/** Account delete ho jaye to login screen par dikhne wala notice. */
+export const ACCOUNT_NOT_FOUND_NOTICE_KEY = 'account_not_found_notice';
+
 export interface AnnouncementEdit {
   id: string;
   title: string;

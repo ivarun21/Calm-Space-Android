@@ -23,7 +23,7 @@ export default function QueryProvider({ children }: PropsWithChildren) {
             // every time; pull-to-refresh and invalidation still
             // force an update.
             staleTime: 15_000,
-            gcTime: 5 * 60_000,
+            gcTime: 30 * 60_000,
           },
         },
       }),

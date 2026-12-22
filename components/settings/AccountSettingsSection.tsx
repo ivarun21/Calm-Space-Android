@@ -1,7 +1,7 @@
 // Profile edit, notification/reminder prefs, blocked users, data export.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,15 +13,8 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { supabase } from '@/lib/supabase';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { exportMyData } from '@/lib/dataExport';
-import {
-  normalizePhone,
-  notificationsPrefKey, REMINDER_HOURS, reminderHourKey, reminderNotificationIdKey,
-} from '@/lib/accountSettings';
+import { normalizePhone } from '@/lib/accountSettings';
 import { validatePhone, validateText } from '@/lib/validation';
-import {
-  cancelDailyMoodReminder, ensureDailyMoodReminder, registerForPushNotificationsAsync,
-  revokeCurrentDevicePushToken, waitForPushRegistration,
-} from '@/lib/notificationService';
 import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
 import { isAdminAccountEmail } from '@/lib/adminRoleSwitch';
@@ -52,8 +45,6 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
   const [showFaculty, setShowFaculty] = useState(false);
   const [dob, setDob] = useState('');
   const [bio, setBio] = useState('');
-  const [notificationsOn, setNotificationsOn] = useState(true);
-  const [reminderHour, setReminderHour] = useState<number>(18);
   const [blockedNames, setBlockedNames] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const saveInFlight = useRef(false);
@@ -74,26 +65,6 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
   useEffect(() => {
     if (profile) { setBio(profile.bio ?? ''); }
   }, [profile?.id, profile?.bio]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (!userId) return;
-    // Account guard: a slow read for the previous account must not
-    // overwrite this account's preferences after a switch.
-    let active = true;
-    void (async () => {
-      try {
-        const [pref, hour] = await AsyncStorage.multiGet([notificationsPrefKey(userId), reminderHourKey(userId)])
-          .then((rows) => rows.map(([, v]) => v));
-        if (!active) return;
-        setNotificationsOn(pref !== 'false');
-        const parsed = Number(hour);
-        if (REMINDER_HOURS.includes(parsed as typeof REMINDER_HOURS[number])) setReminderHour(parsed);
-      } catch {
-        // Keep the defaults if the saved preference cannot be read.
-      }
-    })();
-    return () => { active = false; };
-  }, [userId]);
 
   useEffect(() => {
     const ids = [...blockedIds];
@@ -194,113 +165,6 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
     }
   };
 
-  const toggleNotifications = async (value: boolean) => {
-    if (busy) return;
-    setNotificationsOn(value);
-    setBusy(true);
-    let prefSaved = false;
-    try {
-      // Save the preference first: registration checks it before
-      // persisting a token, so an in-flight registration cannot undo
-      // turning notifications off.
-      await AsyncStorage.setItem(notificationsPrefKey(userId), String(value));
-      prefSaved = true;
-      if (!value) {
-        await waitForPushRegistration(userId).catch(() => {});
-        const revoked = await revokeCurrentDevicePushToken(userId);
-        const reminderCancelled = await cancelDailyMoodReminder(userId);
-        const failures = [
-          ...(revoked ? [] : ['removal of this device\'s push token could not be confirmed']),
-          ...(reminderCancelled ? [] : ['the daily reminder could not be cancelled']),
-        ];
-        if (failures.length) {
-          Alert.alert('Notifications off',
-            `Notifications are off, but ${failures.join(' and ')}. Please turn notifications on and off again to retry.`);
-        }
-      } else {
-        // Let any registration started while off settle first, otherwise
-        // the deduplicated in-flight job would swallow this re-register.
-        await waitForPushRegistration(userId).catch(() => {});
-        const token = await registerForPushNotificationsAsync(userId);
-        await ensureDailyMoodReminder(userId);
-        if (!token) {
-          Alert.alert('Notifications on',
-            'Notifications are on, but this device could not be registered for push yet. Check notification permission in your phone settings, then turn notifications off and on again.');
-        }
-      }
-    } catch {
-      if (!prefSaved) setNotificationsOn(!value);
-      Alert.alert('Notifications',
-        prefSaved
-          ? 'Your notification setting was saved, but it could not be fully applied. Please turn notifications off and on again to retry.'
-          : 'Your notification setting could not be saved. Please try again.');
-    } finally { setBusy(false); }
-  };
-
-  const chooseReminder = async (hour: number) => {
-    if (busy) return;
-    if (!(REMINDER_HOURS as readonly number[]).includes(hour)) return;
-    const previousHour = reminderHour;
-    setBusy(true);
-    try {
-      if (notificationsOn) {
-        // Native module missing ho to Settings screen crash na ho.
-        const Notifications = (() => {
-          try { return require('expo-notifications'); } catch { return null; }
-        })();
-        if (!Notifications) {
-          Alert.alert('Notifications off', 'Notifications are not available on this device right now.');
-          return;
-        }
-        // Check permission before touching the existing reminder or the
-        // saved hour, so a denied permission leaves both as they were.
-        const permission = await Notifications.getPermissionsAsync();
-        if (!permission.granted) {
-          Alert.alert('Notifications off', 'Allow notifications in your phone settings to get the daily reminder.');
-          return;
-        }
-        if (Platform.OS === 'android') {
-          await Notifications.setNotificationChannelAsync('reminders', {
-            name: 'Reminders',
-            importance: Notifications.AndroidImportance.MAX,
-            vibrationPattern: [0, 250, 250, 250],
-            lightColor: '#5B4BC4',
-          });
-        }
-        // Schedule the replacement before cancelling the old reminder, so
-        // a scheduling failure never leaves the user with no reminder.
-        const id = await Notifications.scheduleNotificationAsync({
-          content: { title: 'Mood check-in', body: 'How are you feeling right now?', data: { type: 'mood_reminder' }, sound: true },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute: 0, channelId: 'reminders' },
-        });
-        const oldId = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
-        try {
-          await AsyncStorage.multiSet([
-            [reminderHourKey(userId), String(hour)],
-            [reminderNotificationIdKey(userId), id],
-          ]);
-        } catch (error) {
-          // Roll back the new reminder; the old one is still scheduled
-          // and its stored ID/hour still describe it.
-          await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
-          throw error;
-        }
-        setReminderHour(hour);
-        if (oldId && oldId !== id) {
-          await Notifications.cancelScheduledNotificationAsync(oldId).catch(() => {});
-        }
-      } else {
-        // Notifications are off: just remember the hour for when they
-        // are turned back on; ensureDailyMoodReminder will use it.
-        await AsyncStorage.setItem(reminderHourKey(userId), String(hour));
-        setReminderHour(hour);
-      }
-    } catch {
-      setReminderHour(previousHour);
-      Alert.alert('Reminder not updated', 'Your daily reminder could not be updated. Please try again.');
-    } finally { setBusy(false); }
-  };
-
   const exportData = async () => {
     setBusy(true);
     try { await exportMyData(userId, profile); }
@@ -353,24 +217,6 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
 
       </>)}
       {section !== 'edit' && (<>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginBottom: 8 }}>
-        <Text style={{ color: '#171233', fontWeight: '600', flex: 1 }}>Notifications</Text>
-        <Switch value={notificationsOn} onValueChange={(v) => { void toggleNotifications(v); }}
-          disabled={busy} accessibilityLabel="Notifications"
-          trackColor={{ false: '#E7E4FB', true: '#5B4BC4' }} thumbColor="#FFFFFF" />
-      </View>
-      <Text style={labelStyle}>Daily mood reminder</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
-        {REMINDER_HOURS.map((hour) => (
-          <TouchableOpacity key={hour} onPress={() => { void chooseReminder(hour); }} disabled={busy}
-            accessibilityRole="button" accessibilityLabel={`Reminder at ${hour}:00`}
-            accessibilityState={{ selected: reminderHour === hour }}
-            style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 999, minHeight: 48, minWidth: 64, alignItems: 'center', justifyContent: 'center', marginRight: 8, marginBottom: 8, backgroundColor: reminderHour === hour ? '#EFE9FB' : '#FFFFFF' }}>
-            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>{hour}:00</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
       <Text style={labelStyle}>Blocked users</Text>
       {blockedIds.size === 0 ? (
         <Text style={{ color: '#4B4560', marginBottom: 16 }}>You have not blocked anyone.</Text>

@@ -16,6 +16,8 @@ import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
+import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { ContentReports } from '@/components/admin/ContentReports';
 import { AppVersionSettingsSection } from '@/components/admin/AppVersionSettingsSection';
 import { DataCleanupSection } from '@/components/admin/DataCleanupSection';
@@ -477,6 +479,22 @@ export default function AdminSetting() {
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
+          {!!adminProfile && (
+            <View style={{ alignItems: 'center', marginVertical: 16 }}>
+              <ProfileProgressRing percent={profileCompletionPercent(adminProfile)}>
+                <Image
+                  source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
+                  style={{ width: '100%', height: '100%', borderRadius: 65 }}
+                  accessibilityLabel="Profile photo"
+                />
+              </ProfileProgressRing>
+              {!!adminProfile.name && (
+                <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginTop: 10 }} numberOfLines={1}>
+                  {adminProfile.name}
+                </Text>
+              )}
+            </View>
+          )}
           <AccountSettingsSection
             profile={adminProfile?.id === adminId ? adminProfile : null}
             userId={adminId} />

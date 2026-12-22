@@ -32,8 +32,8 @@ export function AppIcon({ name, size = 46 }: { name: AppIconName; size?: number 
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(float, { toValue: -2, duration: 1600, useNativeDriver: true }),
-        Animated.timing(float, { toValue: 0, duration: 1600, useNativeDriver: true }),
+        Animated.timing(float, { toValue: -2, duration: 700, useNativeDriver: true }),
+        Animated.timing(float, { toValue: 0, duration: 700, useNativeDriver: true }),
       ]),
     );
     loop.start();

@@ -4,8 +4,9 @@ import { Session } from "@supabase/supabase-js";
 import { createContext, PropsWithChildren, useContext, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
-import { registerForPushNotificationsAsync } from "@/lib/notificationService";
-import { ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
+import { ensureDailyMoodReminder, registerForPushNotificationsAsync } from "@/lib/notificationService";
+import { ACCOUNT_NOT_FOUND_NOTICE_KEY, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
+import { isAccountNotFoundError } from "@/lib/userError";
 import { uniqueChannelName } from "@/lib/realtimeChannel";
 import { clearLocalAccountData } from "@/lib/sessionLogout";
 import { runAppMaintenance } from "@/lib/appMaintenance";
@@ -94,6 +95,9 @@ export default function AuthProvider({ children }: PropsWithChildren) {
     useEffect(() => {
         if (session?.user.id) {
             void registerForPushNotificationsAsync(session.user.id).catch(() => undefined);
+            // Mood reminder pehle se schedule ho jaye, app band ho
+            // tab bhi slot par notification aaye.
+            void ensureDailyMoodReminder(session.user.id).catch(() => undefined);
             // Cache khud limit mein rahe (chat/screen/image), din
             // mein ek baar, peeche se — startup slow nahi hota.
             void runAppMaintenance(session.user.id).catch(() => false);
@@ -115,6 +119,24 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         let signingOut = false;
         const checkBlocked = async () => {
             if (!active || signingOut) return;
+            // Account database/admin se delete ho gaya ho to app
+            // andar atka na rahe: saaf notice ke saath login page.
+            // Sirf pakka delete wala jawab hi bahar nikalega,
+            // network fail par kuch nahi hoga.
+            const { error: userError } = await supabase.auth.getUser()
+                .catch((err: unknown) => ({ error: err }));
+            if (!active || signingOut) return;
+            if (isAccountNotFoundError(userError)) {
+                signingOut = true;
+                try {
+                    await AsyncStorage.setItem(ACCOUNT_NOT_FOUND_NOTICE_KEY, '1');
+                } catch {
+                    // Notice na save ho to bhi logout nahi rukega.
+                }
+                await clearLocalAccountData(sessionUserId).catch(() => undefined);
+                await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+                return;
+            }
             const blocked = await fetchAdminBlockedStatus(sessionUserId);
             if (!active || !blocked || signingOut) return;
             signingOut = true;
@@ -132,6 +154,10 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             .channel(uniqueChannelName(`admin_block_watch_${sessionUserId}`))
             .on('postgres_changes', {
                 event: 'UPDATE', schema: 'public', table: 'profiles',
+                filter: `id=eq.${sessionUserId}`,
+            }, () => { void checkBlocked(); })
+            .on('postgres_changes', {
+                event: 'DELETE', schema: 'public', table: 'profiles',
                 filter: `id=eq.${sessionUserId}`,
             }, () => { void checkBlocked(); })
             .subscribe((status) => {

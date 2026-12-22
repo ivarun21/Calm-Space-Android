@@ -53,7 +53,7 @@ export default function SupportPage() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
 
         {/* Support Tools Grid - 2x2 Layout */}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => { void openExternalUrl('https://sgtuniversity.knimbus.com/user#/').then((opened) => { if (!opened) Alert.alert('Could not open E Library', 'Please check your connection and try again.'); }); }} accessibilityRole="button" accessibilityLabel="E Library">
             <SupportIcon name="library" label="E Library" />
             <Text style={styles.supportButtonText} numberOfLines={2}>E Library</Text>
@@ -63,7 +63,7 @@ export default function SupportPage() {
             <Text style={styles.supportButtonText} numberOfLines={2}>SOS</Text>
           </TouchableOpacity>
         </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('learning')} accessibilityRole="button" accessibilityLabel="Learning Support">
             <SupportIcon name="learning" label="Learning Support" />
             <Text style={styles.supportButtonText} numberOfLines={2}>Learning Support</Text>
@@ -79,7 +79,7 @@ export default function SupportPage() {
             the shelf too, not only from Settings. Admin area keeps
             its own help handling (separate change). */}
         {area !== 'admin' && (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 10 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => router.push('/help' as Href)} accessibilityRole="button" accessibilityLabel="Help">
             <SupportIcon name="help" label="Help" />
             <Text style={styles.supportButtonText} numberOfLines={2}>Help</Text>

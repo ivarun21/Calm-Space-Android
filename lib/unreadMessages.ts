@@ -12,7 +12,6 @@ import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
-import { notificationsPrefKey } from './accountSettings';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
 import {
   showIncomingMessageNotification,
@@ -113,13 +112,6 @@ async function notifyIncoming(row: IncomingMessageRow, userId: string): Promise<
   if (!shouldNotifyIncomingMessage(row, userId, notifiedIds)) return;
   notifiedIds.add(row.id as string);
   if (notifiedIds.size > 200) notifiedIds.clear();
-  try {
-    // Settings toggle off means no phone notification either; the
-    // in-app badge still counts.
-    if ((await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') return;
-  } catch {
-    // A storage read failure must not silence notifications.
-  }
   if (watcherUserId !== userId) return;
   const senderName = typeof row.sender_name === 'string' && row.sender_name.trim()
     ? row.sender_name.trim()

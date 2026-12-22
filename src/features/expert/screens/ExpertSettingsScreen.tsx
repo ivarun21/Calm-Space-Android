@@ -19,6 +19,8 @@ import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
+import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
+import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
@@ -142,7 +144,7 @@ export default function ExpertSetting() {
   }, [currentUserId, profile?.id, profile?.profile_picture_index]);
 
   useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }).start();
+    Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
   }, [fadeAnim]);
 
   const handleSelectExpertProfilePic = async (index: number) => {
@@ -218,15 +220,10 @@ export default function ExpertSetting() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.settingContainer}>
-          <Animated.View style={[styles.profilePicContainer, { opacity: fadeAnim }]}>
-            <View style={{
-              shadowColor: '#8B7AC8',
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.12,
-              shadowRadius: 10,
-            }}>
+          <Animated.View style={{ opacity: fadeAnim, marginBottom: 16 }}>
+            <ProfileProgressRing percent={profileCompletionPercent(safeProfile)}>
               <Image source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.profilePic} accessibilityLabel="Profile photo" />
-            </View>
+            </ProfileProgressRing>
           </Animated.View>
 
           <TouchableOpacity style={[styles.editPhotoBtn, loading && { opacity: 0.6 }]} onPress={() => setChoosePicModal(true)} disabled={loading} accessibilityState={{ disabled: loading, busy: loading }}>

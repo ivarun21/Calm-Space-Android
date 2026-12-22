@@ -1,8 +1,9 @@
 /**
  * Home-screen notification wiring, shared by student and
- * expert homes: rationale modal while permission is undetermined,
- * immediate push registration on grant, and message-push taps (including
- * the cold-start response) routed to the chat.
+ * expert homes: login ke turant baad Android notification
+ * permission ka popup (ek baar), grant par immediate push
+ * registration, and message-push taps (including the cold-start
+ * response) routed to the chat.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePermissions } from '@/lib/useAppPermissions';
@@ -20,7 +21,6 @@ import {
 } from '@/lib/notificationNavigation';
 import { logger } from '@/lib/logger';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { notificationsPrefKey } from '@/lib/accountSettings';
 import { syncSessionReminders } from '@/lib/sessionReminders';
 import {
   startUnreadMessageWatcher,
@@ -83,20 +83,24 @@ export function useHomeNotifications({
     };
 
     const init = async () => {
-      const prefOff = userId && (await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false';
-      if (prefOff) {
-        const lastResponse = await getLastNotificationResponse();
-        if (active && lastResponse) { handleResponse(lastResponse); clearLastNotificationResponse(); }
-        return;
-      }
       const { status } = await checkPermissionStatus('notifications');
       if (!active) return;
-      if (status === 'undetermined') {
-        // Ask once per mount/account; "Not Now" must not reopen it.
-        const key = userId ?? 'signed-out';
-        if (rationaleShownFor.current !== key) {
-          rationaleShownFor.current = key;
-          setIsRationaleVisible(true);
+      if (status === 'undetermined' && userId) {
+        // Login ke turant baad seedha Android permission popup,
+        // beech me koi modal nahi. Ek baar hi maango: mana kar de
+        // to app atke nahi aur baar-baar tang bhi na kare.
+        const askedKey = 'notification_permission_asked.' + userId;
+        const alreadyAsked = await AsyncStorage.getItem(askedKey)
+          .catch(() => null);
+        if (!alreadyAsked && rationaleShownFor.current !== userId) {
+          rationaleShownFor.current = userId;
+          await AsyncStorage.setItem(askedKey, '1').catch(() => undefined);
+          const granted = await requestPermission('notifications');
+          if (granted && active) {
+            void registerForPushNotificationsAsync(userId).catch(() => undefined);
+            void ensureDailyMoodReminder(userId).catch(() => undefined);
+            void syncSessionReminders(userId).catch(() => undefined);
+          }
         }
       } else if (status === 'granted' && userId) {
         void registerForPushNotificationsAsync(userId).catch(() => undefined);
@@ -122,7 +126,7 @@ export function useHomeNotifications({
       active = false;
       removeNotificationListeners(listeners);
     };
-  }, [checkPermissionStatus, userId]);
+  }, [checkPermissionStatus, requestPermission, userId]);
 
   const confirmRationale = useCallback(async () => {
     setIsRationaleVisible(false);

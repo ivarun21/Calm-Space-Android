@@ -25,41 +25,66 @@ export function parseStorageUrl(
 }
 
 const cache = new Map<string, { url: string; expiresAt: number }>();
+const inFlight = new Map<string, Promise<string | null>>();
 
+/**
+ * Signed URL banao. width diya ho to server se utni chaudi chhoti
+ * preview maango: community photo asal mein 10 MB tak ki hoti hai,
+ * feed mein poori download karne se photo der se dikhti thi.
+ * Transform na chale to caller original par fallback karta hai.
+ */
 export async function resolveSignedStorageUrl(
   urlOrPath: string | null | undefined,
   fallbackBucket?: string,
+  width?: number,
 ): Promise<string | null> {
   if (!urlOrPath) return null;
   const parsed = parseStorageUrl(urlOrPath);
   const bucket = parsed?.bucket ?? fallbackBucket;
   const path = parsed?.path ?? (urlOrPath.startsWith('http') ? null : urlOrPath);
   if (!bucket || !path) return urlOrPath;
-  const key = bucket + '/' + path;
+  const key = bucket + '/' + path + (width ? '@' + width : '');
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now() + 60_000) return hit.url;
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .createSignedUrl(path, SIGNED_URL_SECONDS);
-  if (error || !data?.signedUrl) return urlOrPath;
-  cache.set(key, { url: data.signedUrl, expiresAt: Date.now() + SIGNED_URL_SECONDS * 1000 });
-  return data.signedUrl;
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+  const request = (async () => {
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .createSignedUrl(path, SIGNED_URL_SECONDS, width
+        ? { transform: { width, quality: 75, resize: 'contain' } }
+        : undefined);
+    if (error || !data?.signedUrl) return urlOrPath;
+    cache.set(key, { url: data.signedUrl, expiresAt: Date.now() + SIGNED_URL_SECONDS * 1000 });
+    return data.signedUrl;
+  })();
+  inFlight.set(key, request);
+  try {
+    return await request;
+  } finally {
+    inFlight.delete(key);
+  }
 }
 
 export function useSignedStorageUrl(
   url: string | null | undefined,
   fallbackBucket = 'media',
+  width?: number,
+  enabled = true,
 ): string | null {
-  const [resolved, setResolved] = useState<string | null>(url ?? null);
+  const [resolved, setResolved] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    setResolved(url ?? null);
-    if (url && parseStorageUrl(url)) {
-      void resolveSignedStorageUrl(url, fallbackBucket).then((signed) => {
-        if (alive && signed) setResolved(signed);
-      });
+    setResolved(null);
+    if (!enabled || !url) return () => { alive = false; };
+    if (!parseStorageUrl(url)) {
+      setResolved(url);
+      return () => { alive = false; };
     }
+    void resolveSignedStorageUrl(url, fallbackBucket, width).then((signed) => {
+      if (alive && signed) setResolved(signed);
+    });
     return () => { alive = false; };
-  }, [url, fallbackBucket]);
+  }, [url, fallbackBucket, width, enabled]);
   return resolved;
 }

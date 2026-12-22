@@ -11,7 +11,6 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { normalizeSessionTime, localDateString } from './bookingSlots';
-import { notificationsPrefKey } from './accountSettings';
 import { logger } from './logger';
 
 const isExpoGo =
@@ -126,18 +125,6 @@ export async function syncSessionReminders(userId: string): Promise<void> {
   const Notifications = getNotificationsModule();
   if (!Notifications || !userId) return;
   try {
-    if ((await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') {
-      // Notifications band hain to pehle se scheduled reminders bhi
-      // cancel karo — band karne ke baad purana reminder na baje.
-      const stored = await readStoredMap(userId);
-      for (const entry of Object.values(stored)) {
-        await Notifications.cancelScheduledNotificationAsync(entry.id).catch(
-          () => undefined,
-        );
-      }
-      await AsyncStorage.removeItem(reminderMapKey(userId)).catch(() => undefined);
-      return;
-    }
     const permission = (await Notifications.getPermissionsAsync()) as {
       granted: boolean;
     };

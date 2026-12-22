@@ -32,11 +32,18 @@ describe('community images square, cut nahi', () => {
   });
 
   it('signed image contain hai, placeholder bhi utni hi square jagah leta hai', () => {
-    // Asli contain ab shared SignedCommunityImage mein hai (expo +
-    // RN dono); signed URL aane tak placeholder same style rakhta hai
+    // Asli contain shared SignedCommunityImage mein hai; signed URL
+    // aane tak placeholder same style rakhta hai. Photo jaldi dikhe
+    // isliye screen-size preview, stable cacheKey aur cache policy.
     const signed = read('components/community/SignedCommunityMedia.tsx');
     expect(signed).toContain('contentFit="contain"');
-    expect(signed).toContain('resizeMode="contain"');
+    expect(signed).toContain('COMMUNITY_IMAGE_WIDTH');
+    expect(signed).toContain('cacheKey');
+    expect(signed).toContain('cachePolicy="memory-disk"');
+    const lib = read('lib/signedStorageUrl.ts');
+    expect(lib).toContain('transform: { width, quality: 75');
+    const feed = read('src/features/student/screens/BuddyConnectScreen.tsx');
+    expect(feed).toContain('ExpoImage.prefetch');
     expect(signed).not.toContain('cover');
     expect(signed).toContain("backgroundColor: '#EFE9FB'");
   });

@@ -22,6 +22,23 @@ function rawMessage(error: unknown): string {
   return typeof candidate?.message === 'string' ? candidate.message : '';
 }
 
+export const ACCOUNT_NOT_FOUND_MESSAGE = 'Your account does not exist';
+
+/**
+ * Account database/admin se delete ho chuka hai. Server ke purane
+ * "user does not exist" / "We cannot identify your authentication"
+ * jaise shabdon ko screen par kabhi mat dikhao (Varun, 22 Dec 2026).
+ */
+export function isAccountNotFoundError(error: unknown): boolean {
+  const message = rawMessage(error).toLowerCase();
+  const code = rawCode(error).toLowerCase();
+  return code === 'user_not_found'
+    || message.includes('user does not exist')
+    || message.includes('user from sub claim')
+    || message.includes('cannot identify your authentication')
+    || message.includes('could not identify your authentication');
+}
+
 function rawCode(error: unknown): string {
   const candidate = error as ErrorLike;
   return typeof candidate?.code === 'string' ? candidate.code : '';
@@ -40,6 +57,9 @@ export function friendlyErrorMessage(
   const code = rawCode(error);
   const status = (error as ErrorLike)?.status;
 
+  if (isAccountNotFoundError(error)) {
+    return ACCOUNT_NOT_FOUND_MESSAGE;
+  }
   if (
     message.includes('already registered') ||
     message.includes('already exists') ||

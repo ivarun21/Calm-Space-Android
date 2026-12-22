@@ -13,6 +13,9 @@ export const CommunityVideoPlayer: React.FC<{
 }> = ({ uri, style }) => {
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
+    // Poora video buffer hone ka intezaar na ho: thoda sa aage ka
+    // buffer rakh kar play turant shuru ho jata hai.
+    instance.bufferOptions = { preferredForwardBufferDuration: 5 };
   });
   const [failed, setFailed] = useState(false);
   useEffect(() => {
