@@ -483,9 +483,9 @@ useEffect(() => {
           style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
           onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
           accessibilityRole="button"
-          accessibilityLabel="Sign out"
+          accessibilityLabel="Back to login"
         >
-          <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Sign Out</Text>
+          <Text style={{ color: '#5B4BC4', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Back to login</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center' }}
@@ -504,6 +504,7 @@ useEffect(() => {
     return (
       <View style={styles.loaderContainer}>
         <ActivityIndicator size="large" color="#5B4BC4" />
+        <Text style={{ color: '#5B4BC4', fontSize: 16, textAlign: 'center', marginTop: 16, fontFamily: 'Tinos' }}>Sign in, please wait</Text>
       </View>
     );
   }
