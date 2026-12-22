@@ -72,6 +72,26 @@ describe('expert consultations, badge, resource upload', () => {
     expect(screen).toContain('router.push(newChatPathname');
   });
 
+  it('expert home announcement ke neeche Breathe, Journal, Create student jaise', () => {
+    const home = read('src/features/expert/screens/ExpertHomeScreen.tsx');
+    expect(home.indexOf('<NotificationSender'))
+      .toBeLessThan(home.indexOf('>Breathe</Text>'));
+    expect(home.indexOf('>Breathe</Text>'))
+      .toBeLessThan(home.indexOf('Your Space'));
+    for (const text of ['Breathe', '4-7-8 Technique • 5 min', 'Start Session',
+      'Journal', 'Write your thoughts', 'Write today',
+      'Create', 'Free Canvas', 'Doodle & unwind']) {
+      expect(home).toContain(text);
+    }
+    expect(home).toContain("router.push('/expert/toolkit/toolkit-breathing'");
+    expect(home).toContain("router.push('/expert/journal'");
+    expect(home).toContain("router.push('/expert/doodle'");
+    // Baaki page waisa hi hai.
+    expect(home).toContain('Your Space');
+    expect(home).toContain('My Clients');
+    expect(home).toContain('Toolkit');
+  });
+
   it('unread badge present in student/peer, expert and admin homes', () => {
     for (const file of [
       'src/features/student/screens/StudentHomeScreen.tsx',

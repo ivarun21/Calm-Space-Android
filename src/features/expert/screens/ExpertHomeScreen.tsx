@@ -3,6 +3,7 @@ import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
@@ -302,6 +303,19 @@ export default function ExpertHome() {
     void init();
   }, [checkForMoodPrompt]);
 
+  // App khula rahe to agla mood slot aate hi poochho. Din me sirf
+  // chhe slot hain, har slot ek hi baar, duplicate nahi.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!moodModalVisible) {
+        void (async () => {
+          if (await checkForMoodPrompt()) setMoodModalVisible(true);
+        })();
+      }
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [checkForMoodPrompt, moodModalVisible]);
+
   const handleSelectMood = async (mood: string, note?: string) => saveMood(mood, note ?? '');
 
   const handleSendNotification = async (formData: AnnouncementForm): Promise<boolean> => {
@@ -371,6 +385,51 @@ export default function ExpertHome() {
             <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6, marginBottom: 22 }} numberOfLines={2}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
 
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
+
+            {/* Student Home jaisa hi design, colour aur naam same to same. */}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Breathe, 4-7-8 technique, 5 minutes, start session"
+              activeOpacity={0.85} onPress={() => router.push('/expert/toolkit/toolkit-breathing' as never)}
+              style={{ backgroundColor: '#EFE9FB', borderWidth: 1, borderColor: '#D9CFF5', borderRadius: 28, padding: 22, minHeight: 168, overflow: 'hidden', marginTop: 16 }}>
+              <View style={{ position: 'absolute', right: 18, top: 24, width: 118, height: 118, borderRadius: 59, backgroundColor: '#E4D8FA', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: '#D3BDF6', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#B388F0' }} />
+                </View>
+              </View>
+              <WindIcon />
+              <Text style={{ color: '#171233', fontSize: 23, fontWeight: '800', marginTop: 14, paddingRight: 112 }}>Breathe</Text>
+              <Text style={{ color: '#5B4BC4', fontSize: 14, fontWeight: '600', marginTop: 4, paddingRight: 112 }}>4-7-8 Technique • 5 min</Text>
+              <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 16 }}>
+                <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>Start Session</Text>
+                <Ionicons name="arrow-forward" size={14} color="#5B4BC4" />
+              </View>
+            </TouchableOpacity>
+
+            <View style={{ flexDirection: 'row', gap: 14, marginTop: 16 }}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Journal, write your thoughts"
+                onPress={() => router.push('/expert/journal' as never)}
+                style={{ flex: 1, backgroundColor: '#FBDCE6', borderRadius: 26, padding: 18, minHeight: 168 }}>
+                <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center' }}>
+                  <JournalIcon />
+                </View>
+                <Text style={{ color: '#9D174D', fontSize: 21, fontWeight: '800', marginTop: 14 }}>Journal</Text>
+                <Text style={{ color: '#9D174D', fontSize: 13, fontWeight: '600', marginTop: 3 }}>Write your thoughts</Text>
+                <View style={{ alignSelf: 'flex-start', backgroundColor: '#F6C3D4', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 }}>
+                  <Text style={{ color: '#9D174D', fontSize: 11, fontWeight: '700' }}>Write today</Text>
+                </View>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create, free canvas, doodle and unwind"
+                onPress={() => router.push('/expert/doodle' as never)}
+                style={{ flex: 1, backgroundColor: '#E3EAFB', borderRadius: 26, padding: 18, minHeight: 168 }}>
+                <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center' }}>
+                  <CreateIcon />
+                </View>
+                <Text style={{ color: '#171233', fontSize: 21, fontWeight: '800', marginTop: 14 }}>Create</Text>
+                <Text style={{ color: '#4B4560', fontSize: 13, fontWeight: '600', marginTop: 3 }}>Free Canvas</Text>
+                <View style={{ alignSelf: 'flex-start', backgroundColor: '#C9D6F6', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 }}>
+                  <Text style={{ color: '#35509E', fontSize: 11, fontWeight: '700' }}>Doodle & unwind</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
 
             <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', marginTop: 8, marginBottom: 14 }}>Your Space</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
@@ -570,3 +629,28 @@ const TabBar = ({ activeTab, setActiveTab, blurTarget }: any) => {
     />
   );
 };
+
+// Student Home wale hi icon, design same to same rahe.
+const WindIcon: React.FC = () => (
+  <Svg width={44} height={34} viewBox="0 0 48 36">
+    <Path d="M4 10h22a6 6 0 1 0-6-6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+    <Path d="M2 19h30a6 6 0 1 1-6 6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+    <Path d="M6 28h14" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+  </Svg>
+);
+
+const JournalIcon: React.FC = () => (
+  <Svg width={30} height={34} viewBox="0 0 30 34">
+    <Rect x="5" y="3" width="19" height="28" rx="3" fill="none" stroke="#9D174D" strokeWidth="2" />
+    <Path d="M9 3v28M18 3v7l-2.5-2L13 10V3" fill="none" stroke="#9D174D" strokeWidth="1.8" strokeLinejoin="round" />
+  </Svg>
+);
+
+const CreateIcon: React.FC = () => (
+  <Svg width={28} height={28} viewBox="0 0 32 32">
+    <Path d="M16 4a12 12 0 1 0 0 24c2 0 2.5-1.6 2.5-3s.8-2.5 3-2.5H24a5 5 0 0 0 4-6C26.5 8 22 4 16 4Z" fill="none" stroke="#5B4A7A" strokeWidth="2" strokeLinejoin="round" />
+    <Circle cx="11" cy="11" r="2" fill="#5B4A7A" />
+    <Circle cx="19" cy="9" r="2" fill="#5B4A7A" />
+    <Circle cx="10" cy="19" r="2" fill="#5B4A7A" />
+  </Svg>
+);
