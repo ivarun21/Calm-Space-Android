@@ -498,13 +498,15 @@ useEffect(() => {
     );
   }
 
-  // Show loader while determining destination to prevent UI flash
+  // App khulte hi sirf ek loading screen: wahi gradient aur sirf
+  // circle jo guard/MFA/PIN check par dikhta hai, koi text nahi.
+  // Pehle yahan "Sign in, please wait" likha aata tha aur phir
+  // dusri loading screen, isliye do screen lagti thin.
   if (loading || isRedirecting || isProfileLoading) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#5B4BC4" />
-        <Text style={{ color: '#5B4BC4', fontSize: 16, textAlign: 'center', marginTop: 16, fontFamily: 'Tinos' }}>Sign in, please wait</Text>
-      </View>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.loaderContainer}>
+        <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Loading" />
+      </LinearGradient>
     );
   }
 

@@ -311,7 +311,6 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           ) : (
             <>
               <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking your session" />
-              <Text style={{ color: '#4B4560', fontSize: 15, textAlign: 'center', marginTop: 16 }}>Sign in, please wait</Text>
             </>
           )}
         </LinearGradient>
@@ -328,7 +327,6 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           {mfaStatus === 'checking' ? (
             <>
               <ActivityIndicator size="large" color="#5B4BC4" accessibilityLabel="Checking authenticator status" />
-              <Text style={{ color: '#4B4560', fontSize: 15, textAlign: 'center', marginTop: 16 }}>Sign in, please wait</Text>
             </>
           ) : mfaStatus === 'error' ? (
             <>
