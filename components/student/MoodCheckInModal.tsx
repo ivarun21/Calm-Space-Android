@@ -168,7 +168,7 @@ export const MoodCheckInModal = ({
               onPress={skipAndClose}
               accessibilityRole="button"
               accessibilityLabel="Skip for now"
-              style={{ minHeight: 48, minWidth: 160, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: '#D9CFF5', backgroundColor: '#FFFFFF', marginTop: 6 }}
+              style={{ minHeight: 48, minWidth: 160, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: '#D9CFF5', backgroundColor: '#EFE9FB', marginTop: 6 }}
             >
               <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: '700' }}>Skip for now</Text>
             </Pressable>

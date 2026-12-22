@@ -59,19 +59,21 @@ export function validateCustomSlot(input: CustomSlotInput): string | null {
     return 'Enter a valid start and end time.';
   }
   if (normalizedStart >= normalizedEnd) return 'End time must be after start time.';
-  // Slots subah 9:00 AM se pehle nahi, aur Sunday ko bilkul nahi.
-  if (normalizedStart < '09:00:00') return 'Slots start from 9:00 AM. Choose 9:00 AM or later.';
-  const [slotYear, slotMonth, slotDay] = date.split('-').map(Number);
-  if (slotYear && slotMonth && slotDay &&
-      new Date(slotYear, slotMonth - 1, slotDay).getDay() === 0) {
-    return 'Sunday slots are not available. Choose another day.';
-  }
 
+  // Past check pehle: guzra hua Sunday/early slot bhi "already
+  // passed" hi hai. Normalized time se, taaki "2:00 PM" 2 AM na bane.
   const [year, month, day] = date.split('-').map(Number);
-  const [hour, minute] = start_time.split(':').map(Number);
+  const [hour, minute] = normalizedStart.split(':').map(Number);
   const startsAt = new Date(year, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0);
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() <= now.getTime()) {
     return 'This time has already passed. Choose a future time.';
+  }
+
+  // Slots subah 9:00 AM se pehle nahi, aur Sunday ko bilkul nahi.
+  if (normalizedStart < '09:00:00') return 'Slots start from 9:00 AM. Choose 9:00 AM or later.';
+  if (year && month && day &&
+      new Date(year, month - 1, day).getDay() === 0) {
+    return 'Sunday slots are not available. Choose another day.';
   }
 
   if (existingSlots.some((slot) => slotsOverlap({ start_time, end_time }, slot))) {

@@ -315,9 +315,8 @@ export default function ForgotPasswordScreen() {
               <Text style={styles.doneText}>
                 Go to your account. The app will ask for your security
                 PIN there to open your older locked journal entries and
-                private messages. Forgot the PIN too? Enter it once,
-                and if it is wrong the Forgot PIN option will appear
-                there. Answer the security questions, enter the code
+                private messages. Forgot the PIN too? The Forgot PIN option is
+                right there in the same box. Answer the security questions, enter the code
                 sent to your email, and set a new PIN. Your private
                 data comes back and nothing is deleted.
               </Text>
@@ -341,8 +340,8 @@ export default function ForgotPasswordScreen() {
                 After the reset, the app will ask for your security PIN
                 when you enter your account, so your older locked
                 journal entries and private messages open again. Forgot
-                the PIN too? The Forgot PIN option appears there after
-                a wrong PIN.
+                the PIN too? The Forgot PIN option is right there in
+                the same box.
               </Text>
             </View>
           )}

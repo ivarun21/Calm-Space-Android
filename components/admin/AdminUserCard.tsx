@@ -372,9 +372,9 @@ const styles = StyleSheet.create({
 
   reviewerNote: { fontSize: 12, color: '#B3261E', fontWeight: 'bold', marginTop: 2 },
   detailsButton: {
-    // Section (#EFE9FB) se alag saaf dikhe: safed background aur
-    // gehri border, warna button section mein ghul jata tha.
-    backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#5B4BC4',
+    // Section (#EFE9FB) se alag saaf dikhe: neela pastel background
+    // aur gehri border, warna button section mein ghul jata tha.
+    backgroundColor: '#E3EAFB', borderWidth: 1.5, borderColor: '#5B4BC4',
     minHeight: 48, paddingVertical: 12,
     paddingHorizontal: 16, borderRadius: 999, marginTop: 10,
     alignItems: 'center', justifyContent: 'center',

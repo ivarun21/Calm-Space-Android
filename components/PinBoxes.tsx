@@ -41,6 +41,7 @@ export default function PinBoxes({ value, onChange, label, autoFocus, onFocus, s
         autoComplete="one-time-code"
         maxLength={6}
         autoFocus={autoFocus}
+        showSoftInputOnFocus
         onFocus={onFocus}
         accessibilityLabel={label}
         caretHidden
