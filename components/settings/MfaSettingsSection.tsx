@@ -15,6 +15,7 @@ import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { scheduleAutoFocus, useAutoFocusInput } from '@/lib/useAutoFocusInput';
 import PinBoxes from '@/components/PinBoxes';
+import { AutoRetry } from '@/components/AutoRetry';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
@@ -147,11 +148,7 @@ export function MfaSettingsSection() {
           <Text style={{ color: '#B3261E', marginBottom: 12, lineHeight: 20 }}>
             {loadError} Your authenticator may already be on — please try again before setting up a new one.
           </Text>
-          <TouchableOpacity style={buttonStyle} disabled={busy}
-            onPress={() => { setLoading(true); void refresh(); }}
-            accessibilityRole="button" accessibilityLabel="Retry loading authenticator status">
-            <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Retry</Text>
-          </TouchableOpacity>
+          <AutoRetry onRetry={() => { setLoading(true); void refresh(); }} />
         </>
       ) : verified && !enrollment ? (
         <>

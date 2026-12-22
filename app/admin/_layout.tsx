@@ -6,12 +6,12 @@ export default function AdminLayout() {
   const reducedMotion = useReducedMotion();
   return (
     <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }}>
-      {/* Tab screens cross-fade so the fixed glass tab bar stays
-          in one place and only the page behind it changes. */}
-      <Stack.Screen name="(dashboard)/admin-home" options={{ animation: 'fade', animationDuration: 90 }} />
-      <Stack.Screen name="(messages)/message" options={{ animation: 'fade', animationDuration: 90 }} />
-      <Stack.Screen name="(settings)/admin-setting" options={{ animation: 'fade', animationDuration: 90 }} />
-      <Stack.Screen name="(settings)/location" options={{ animation: 'fade', animationDuration: 90 }} />
+      {/* Tab screens turant aur saaf badalti hain, koi
+          cross-fade nahi, warna purani screen ghuli dikhti hai. */}
+      <Stack.Screen name="(dashboard)/admin-home" options={{ animation: 'none' }} />
+      <Stack.Screen name="(messages)/message" options={{ animation: 'none' }} />
+      <Stack.Screen name="(settings)/admin-setting" options={{ animation: 'none' }} />
+      <Stack.Screen name="(settings)/location" options={{ animation: 'none' }} />
     </Stack>
   );
 }

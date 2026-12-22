@@ -12,6 +12,7 @@ import { authorRoleLabel } from '@/lib/expertCommunityAuthor';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { AutoRetry } from '@/components/AutoRetry';
 
 const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPostMenu, onOpenAuthor }: {
   item: CommunityPostType;
@@ -192,10 +193,7 @@ export const ExpertCommunityTab = ({
         ListHeaderComponent={postsError && posts.length > 0 ? (
           <View style={styles.errorWrap}>
             <Text style={styles.errorText}>Posts could not be refreshed.</Text>
-            <TouchableOpacity onPress={onRetryPosts} style={styles.retryButton}
-              accessibilityRole="button" accessibilityLabel="Retry loading posts">
-              <Text style={styles.retryText}>Retry</Text>
-            </TouchableOpacity>
+            <AutoRetry onRetry={onRetryPosts} />
           </View>
         ) : null}
         ListEmptyComponent={
@@ -207,10 +205,7 @@ export const ExpertCommunityTab = ({
           ) : postsError ? (
             <View style={styles.emptyWrap}>
               <Text style={styles.emptyText}>Could not load posts. Check your connection and try again.</Text>
-              <TouchableOpacity onPress={onRetryPosts} style={styles.retryButton}
-                accessibilityRole="button" accessibilityLabel="Retry loading posts">
-                <Text style={styles.retryText}>Retry</Text>
-              </TouchableOpacity>
+              <AutoRetry onRetry={onRetryPosts} />
             </View>
           ) : (
             <Text style={styles.emptyText}>No posts yet</Text>

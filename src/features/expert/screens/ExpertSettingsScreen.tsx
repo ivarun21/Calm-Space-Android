@@ -44,7 +44,7 @@ export default function ExpertSetting() {
   const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
   const [choosePicModal, setChoosePicModal] = useState(false);
   const photoSaveInFlight = useRef(false);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(1)).current;
 
   const { session } = useAuth();
   const currentUserId = session?.user.id ?? null;

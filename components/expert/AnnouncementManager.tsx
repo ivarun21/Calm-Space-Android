@@ -9,6 +9,7 @@ import {
 import type { Notification } from '@/types/Notification';
 import { Alert } from '@/lib/appAlert';
 import { FIELD_LIMITS, validateAnnouncement } from '@/lib/validation';
+import { AutoRetry } from '@/components/AutoRetry';
 
 /** All announcements: any expert/admin may edit or delete any of them.
  * Every change is recorded in the admin activity log. */
@@ -88,18 +89,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
       ) : isError && data.length === 0 ? (
         <View>
           <Text style={styles.empty}>Announcements could not be loaded. Please check your connection and try again.</Text>
-          <TouchableOpacity
-            style={[styles.button, { marginTop: 10 }]}
-            onPress={() => { void refetch(); }}
-            disabled={isRefetching}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading announcements"
-            accessibilityState={{ disabled: isRefetching, busy: isRefetching }}
-          >
-            {isRefetching
-              ? <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Retrying" />
-              : <Text style={styles.editText}>Retry</Text>}
-          </TouchableOpacity>
+          <AutoRetry onRetry={() => { void refetch(); }} />
         </View>
       ) : data.length === 0 ? (
         <Text style={styles.empty}>No recent announcements.</Text>

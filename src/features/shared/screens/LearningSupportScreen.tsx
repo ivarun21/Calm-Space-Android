@@ -18,6 +18,7 @@ import { ResourceUploadError, uploadLearningResource, validateResourceInput } fr
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Expert audio salah ka chhota player: play/pause yahi, bahar nahi.
 function ExpertAudioPlayer({ uri, title }: { uri: string; title: string }) {
@@ -391,14 +392,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     <Text style={styles.emptyText}>
       Something went wrong while loading learning resources.
     </Text>
-    <TouchableOpacity
-      style={styles.retryButton}
-      onPress={() => refetchResources()}
-      accessibilityRole="button"
-      accessibilityLabel="Retry loading resources"
-    >
-      <Text style={styles.retryButtonText} numberOfLines={1}>Retry</Text>
-    </TouchableOpacity>
+    <AutoRetry onRetry={() => refetchResources()} />
   </View>
 ) : visibleResources.length === 0 ? (
   <View style={styles.emptyContainer}>

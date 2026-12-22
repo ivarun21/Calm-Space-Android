@@ -55,6 +55,7 @@ import { PermissionRationaleModal } from '@/components/modals/PermissionRational
 import SmoothFadeIn from '@/components/SmoothFadeIn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { AutoRetry } from '@/components/AutoRetry';
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
@@ -541,10 +542,7 @@ export default function AdminHome() {
       {usersLoadFailed ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>Users could not be loaded. Please check your connection and try again.</Text>
-          <TouchableOpacity activeOpacity={0.85} onPress={() => { void retryUsers(); }}
-            style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry loading users">
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </TouchableOpacity>
+          <AutoRetry onRetry={() => { void retryUsers(); }} />
         </View>
       ) : (
       <>
@@ -632,11 +630,7 @@ export default function AdminHome() {
               </Text>
             </View>
             {usersLoadFailed ? (
-            <TouchableOpacity activeOpacity={0.85} onPress={() => { void retryUsers(); }}
-              accessibilityRole="button" accessibilityLabel="Retry loading experts"
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
-              <Text style={{ color: '#171233', fontWeight: '800' }}>Retry</Text>
-            </TouchableOpacity>
+            <AutoRetry onRetry={() => { void retryUsers(); }} />
             ) : (
             <TouchableOpacity activeOpacity={0.85} onPress={() => {
               setUserTypeFilter('EXPERT');
@@ -684,12 +678,7 @@ export default function AdminHome() {
         ListHeaderComponent={postsError && posts.length > 0 ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{postsError}</Text>
-            <TouchableOpacity activeOpacity={0.85} onPress={() => { void fetchPosts(); }}
-              disabled={loadingPosts}
-              style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry loading posts"
-              accessibilityState={{ disabled: loadingPosts, busy: loadingPosts }}>
-              <Text style={styles.retryBtnText}>{loadingPosts ? 'Loading...' : 'Retry'}</Text>
-            </TouchableOpacity>
+            <AutoRetry onRetry={() => { void fetchPosts(); }} />
           </View>
         ) : null}
         ListEmptyComponent={loadingPosts ? (
@@ -697,10 +686,7 @@ export default function AdminHome() {
         ) : postsError ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{postsError}</Text>
-            <TouchableOpacity activeOpacity={0.85} onPress={() => { void fetchPosts(); }}
-              style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry loading posts">
-              <Text style={styles.retryBtnText}>Retry</Text>
-            </TouchableOpacity>
+            <AutoRetry onRetry={() => { void fetchPosts(); }} />
           </View>
         ) : (
           <Text style={styles.infoText}>No posts yet</Text>

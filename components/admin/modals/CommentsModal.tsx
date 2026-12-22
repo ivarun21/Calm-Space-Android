@@ -8,6 +8,7 @@ import { FIELD_LIMITS, validateCommunityComment } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { AutoRetry } from '@/components/AutoRetry';
 
 interface CommentsModalProps {
   visible: boolean;
@@ -104,16 +105,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               <View style={styles.errorBox}>
                 <Text style={styles.errorText}>{error}</Text>
                 {!!onRetry && (
-                  <TouchableOpacity activeOpacity={0.85}
-                    onPress={onRetry}
-                    disabled={loading}
-                    style={styles.retryBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="Retry loading comments"
-                    accessibilityState={{ disabled: loading, busy: loading }}
-                  >
-                    <Text style={styles.retryBtnText}>{loading ? 'Loading...' : 'Retry'}</Text>
-                  </TouchableOpacity>
+                  <AutoRetry onRetry={onRetry} />
                 )}
               </View>
             ) : null}

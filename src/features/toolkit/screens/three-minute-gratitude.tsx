@@ -20,6 +20,7 @@ import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -377,14 +378,7 @@ export default function ThreeMinuteGratitude() {
         <Text style={{ textAlign: 'center', marginBottom: 16 }}>
           Unable to load your gratitude entries safely. Please try again.
         </Text>
-        <TouchableOpacity
-          onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading gratitude entries"
-          style={{ backgroundColor: '#E7E4FB', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
-        >
-          <Text style={{ color: '#5B4BC4', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
-        </TouchableOpacity>
+        <AutoRetry onRetry={() => setLoadRetryNonce((nonce) => nonce + 1)} />
       </View>
     );
   }

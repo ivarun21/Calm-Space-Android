@@ -5,6 +5,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '@/lib/appAlert';
 import { useAuth } from '@/providers/AuthProvider';
+import { AutoRetry } from '@/components/AutoRetry';
 import { verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import {
   CLEANUP_CATEGORIES, fetchCleanupCount, runDataCleanup,
@@ -160,15 +161,7 @@ export function DataCleanupSection() {
             Your admin sign-in or the counts could not be checked, so
             delete is switched off. Check your connection and try again.
           </Text>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => void loadCounts()}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading cleanup counts"
-            style={styles.retryBtn}
-          >
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
+          <AutoRetry onRetry={() => void loadCounts()} />
         </View>
       ) : CLEANUP_CATEGORIES.map((category) => {
         const count = counts[category.key];

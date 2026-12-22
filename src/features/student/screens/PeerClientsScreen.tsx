@@ -21,6 +21,7 @@ import { BackButton } from '@/components/BackButton';
 import { requestEventPush } from '@/lib/notificationService';
 import { facultyLabel } from '@/constants/courses';
 import { sessionsForStudent } from '@/lib/providerSummary';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -759,11 +760,7 @@ export default function PeerClientsPage() {
                 : 'Client session requests will appear here'}
           </Text>
           {loadError && !searchQuery && (
-            <TouchableOpacity onPress={() => { void loadClients(false); }}
-              accessibilityRole="button" accessibilityLabel="Retry loading clients"
-              style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
-              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Retry</Text>
-            </TouchableOpacity>
+            <AutoRetry onRetry={() => { void loadClients(false); }} />
           )}
         </View>
       ) : (

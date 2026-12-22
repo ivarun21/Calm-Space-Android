@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated } from 'react-native';
 
-// Halka fade + upar ki taraf slide: tab/screen badalte time
-// jhatka nahi lagta, purane phone par bhi bhaari nahi hai.
+// Tab badalte hi nayi screen turant aur saaf dikhti hai.
+// Opacity fade nahi hai, warna purani screen nayi ke upar
+// ghuli hui dikhti hai. Sirf halka sa upar slide rehta hai.
 export default function SmoothFadeIn({
   children,
   style,
@@ -15,7 +16,7 @@ export default function SmoothFadeIn({
   useEffect(() => {
     const anim = Animated.timing(progress, {
       toValue: 1,
-      duration: 220,
+      duration: 120,
       useNativeDriver: true,
     });
     anim.start();
@@ -28,11 +29,10 @@ export default function SmoothFadeIn({
         { flex: 1 },
         style,
         {
-          opacity: progress,
           transform: [{
             translateY: progress.interpolate({
               inputRange: [0, 1],
-              outputRange: [8, 0],
+              outputRange: [4, 0],
             }),
           }],
         },

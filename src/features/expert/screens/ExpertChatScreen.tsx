@@ -48,6 +48,7 @@ import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
+import { AutoRetry } from '@/components/AutoRetry';
 
 
 
@@ -576,18 +577,11 @@ export default function ExpertChatPage() {
                         <Text style={styles.emptyText}>
                             Check your connection and try again.
                         </Text>
-                        <TouchableOpacity
-                            style={styles.sendButton}
-                            onPress={() => {
+                        <AutoRetry onRetry={() => {
                                 setLoadFailed(false);
                                 setLoading(true);
                                 setRetryCount(count => count + 1);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel="Retry loading messages"
-                        >
-                            <Text style={styles.sendButtonText}>Retry</Text>
-                        </TouchableOpacity>
+                            }} />
                     </View>
                 ) : visibleMessages.length === 0 ? (
                     <View style={styles.emptyContainer}>

@@ -20,8 +20,8 @@ describe('black/dark text', () => {
     // Saara main text dark hai; purple sirf bold action labels
     // (Retry / Load more) par hai, halka muted text kahin nahi
     expect(screen.split("color: '#171233'").length - 1).toBeGreaterThanOrEqual(8);
-    expect(screen.split("color: '#5B4BC4'").length - 1).toBe(2);
-    expect(screen).toContain('>Retry</Text>');
+    expect(screen.split("color: '#5B4BC4'").length - 1).toBe(1);
+    expect(screen).toContain('<AutoRetry');
     expect(screen).toContain('>Load more</Text>');
   });
 });

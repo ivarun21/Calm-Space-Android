@@ -39,6 +39,7 @@ import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -871,14 +872,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                       ? 'Your profile could not be found yet. Please try again in a moment.'
                       : 'Check your connection and try again.'}
                   </Text>
-                  <TouchableOpacity
-                    style={styles.chatButton}
-                    onPress={() => void onRefresh()}
-                    accessibilityRole="button"
-                    accessibilityLabel="Retry loading conversations"
-                  >
-                    <Text style={styles.chatButtonText}>Retry</Text>
-                  </TouchableOpacity>
+                  <AutoRetry onRetry={() => void onRefresh()} />
                 </>
               ) : searchText.length > 0 ? (
                 <>

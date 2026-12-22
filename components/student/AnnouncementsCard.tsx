@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { useAnnouncements } from '@/api/Notifications';
 import { Ionicons } from '@expo/vector-icons';
+import { AutoRetry } from '@/components/AutoRetry';
 
 export function AnnouncementsCard({ profileType }: { profileType?: string | null }) {
   const { data = [], isLoading, isError, refetch } = useAnnouncements(profileType);
@@ -18,9 +19,7 @@ export function AnnouncementsCard({ profileType }: { profileType?: string | null
         <View>
           <Text style={{ color: '#4B4560' }}>{isError ? 'Could not load announcements.' : 'No recent announcements.'}</Text>
           {isError && (
-            <TouchableOpacity onPress={() => { void refetch(); }} accessibilityRole="button" accessibilityLabel="Retry loading announcements" style={{ minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Retry</Text>
-            </TouchableOpacity>
+            <AutoRetry onRetry={() => { void refetch(); }} />
           )}
         </View>
       ) : (

@@ -11,6 +11,7 @@ import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { Alert } from '@/lib/appAlert';
 import { Ionicons } from '@expo/vector-icons';
 import { DatePickerModal } from '@/components/DatePickerModal';
+import { AutoRetry } from '@/components/AutoRetry';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
@@ -403,14 +404,7 @@ export function ActivityLogs() {
         ) : rowsFailed ? (
           <View>
             <Text style={styles.empty}>Activity could not be loaded.</Text>
-            <TouchableOpacity activeOpacity={0.85}
-              style={styles.retry}
-              onPress={() => { void loadSelectedRows(selected.id); }}
-              accessibilityRole="button"
-              accessibilityLabel="Retry loading user activity"
-            >
-              <Text style={styles.retryText}>Retry</Text>
-            </TouchableOpacity>
+            <AutoRetry onRetry={() => { void loadSelectedRows(selected.id); }} />
           </View>
         ) : selectedRows.length === 0 ? (
           <Text style={styles.empty}>No activity recorded for this user yet.</Text>
@@ -454,14 +448,7 @@ export function ActivityLogs() {
       ) : failed ? (
         <View>
           <Text style={styles.empty}>Logs could not be loaded.</Text>
-          <TouchableOpacity activeOpacity={0.85}
-            style={styles.retry}
-            onPress={() => { void load(); }}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading activity logs"
-          >
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
+          <AutoRetry onRetry={() => { void load(); }} />
         </View>
       ) : shownUsers.length === 0 ? (
         <Text style={styles.empty}>{q ? 'No user matches your search.' : 'No users yet.'}</Text>

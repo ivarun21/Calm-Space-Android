@@ -46,6 +46,7 @@ import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -656,14 +657,7 @@ export default function BuddyConnect() {
               <Text style={{ color: '#4338A8', fontSize: 13, flex: 1 }}>
                 Could not refresh posts. Showing saved posts.
               </Text>
-              <TouchableOpacity
-                onPress={() => void refetchPosts()}
-                accessibilityRole="button"
-                accessibilityLabel="Retry loading posts"
-                style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}
-              >
-                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 13 }}>Retry</Text>
-              </TouchableOpacity>
+              <AutoRetry onRetry={() => void refetchPosts()} />
             </View>
           ) : null
         }
@@ -825,19 +819,7 @@ export default function BuddyConnect() {
               }}>
                 Could not load posts. Check your connection and try again.
               </Text>
-              <TouchableOpacity
-                style={{
-                  backgroundColor: '#5B4BC4',
-                  paddingHorizontal: 24,
-                  paddingVertical: 12,
-                  borderRadius: 16,
-                }}
-                onPress={() => void refetchPosts()}
-                accessibilityRole="button"
-                accessibilityLabel="Retry loading posts"
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>Retry</Text>
-              </TouchableOpacity>
+              <AutoRetry onRetry={() => void refetchPosts()} />
             </View>
           ) : loadingPosts ? (
             <View style={{
@@ -872,11 +854,11 @@ export default function BuddyConnect() {
           render above it, so comments sheet opens over the bar. */}
       <GlassTabBar
         items={[
-          { key: 'home', label: 'Home', icon: 'home', active: false, onPress: () => router.dismissTo('/student/student-home?tab=home' as never) },
-          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.dismissTo('/student/student-home?tab=mood' as never) },
+          { key: 'home', label: 'Home', icon: 'home', active: false, onPress: () => router.replace('/student/student-home?tab=home' as never) },
+          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.replace('/student/student-home?tab=mood' as never) },
           { key: 'community', label: 'Community', icon: 'people', active: true, onPress: () => {} },
-          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: false, onPress: () => router.dismissTo('/student/student-home?tab=peer' as never) }] : []),
-          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.dismissTo((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
+          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: false, onPress: () => router.replace('/student/student-home?tab=peer' as never) }] : []),
+          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.replace((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
         ]}
       />
 
@@ -1176,16 +1158,9 @@ export default function BuddyConnect() {
                       <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginBottom: 8 }}>
                         Could not load comments. Check your connection and try again.
                       </Text>
-                      <TouchableOpacity
-                        onPress={() => {
+                      <AutoRetry onRetry={() => {
                           if (selectedPostForComments) void fetchComments(selectedPostForComments.id);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Retry loading comments"
-                        style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}
-                      >
-                        <Text style={{ color: '#5B4BC4', fontWeight: '700' }}>Retry</Text>
-                      </TouchableOpacity>
+                        }} />
                     </>
                   ) : (
                     <Text style={{

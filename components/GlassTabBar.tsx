@@ -43,9 +43,9 @@ export const GLASS_TAB_BAR_SPACE = 104;
  * every tab in between, and the tab action runs immediately on
  * tap while the bubble is still sliding, so the page opens at
  * once. Tapping again mid-slide retargets the bubble and opens
- * that tab at once. The bar
- * itself never moves: tab screens cross-fade (see the layouts),
- * so only the page behind the bar changes.
+ * that tab at once. The bar itself never moves: tab screens
+ * turant badalti hain (see the layouts), koi cross-fade nahi,
+ * isliye purani screen ka ghost nayi ke upar nahi dikhta.
  *
  * Android blur needs the content wrapped in a BlurTargetView and
  * handed over as blurTarget. Real blur runs on Android 12+; older
@@ -159,7 +159,7 @@ export function GlassTabBar({
   const handlePress = (item: GlassTabItem, index: number) => {
     // Ek hi tap ke touch-down aur release me se sirf pehla chale.
     const now = Date.now();
-    if (lastTapRef.current.key === item.key && now - lastTapRef.current.at < 1000) return;
+    if (lastTapRef.current.key === item.key && now - lastTapRef.current.at < 300) return;
     lastTapRef.current = { key: item.key, at: now };
     if (item.key === selectedKey && !pendingRef.current) {
       item.onPress();

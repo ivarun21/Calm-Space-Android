@@ -46,7 +46,7 @@ export default class AppErrorBoundary extends React.Component<Props, State> {
       <View style={styles.wrap}>
         <Text style={styles.title}>Something went wrong</Text>
         <Text style={styles.body}>
-          This screen could not be shown. Please go back and try again.
+          This screen could not be shown. Please go back.
         </Text>
         <TouchableOpacity
           style={styles.button}

@@ -64,9 +64,9 @@ describe('fetch timeout', () => {
 });
 
 describe('query defaults', () => {
-  it('fails fast, reuses fresh data, refreshes on foreground', () => {
+  it('khud dobara try karta hai, fresh data reuse, foreground refresh', () => {
     const provider = read('src/providers/QueryProvider.tsx');
-    expect(provider).toContain('retry: 1');
+    expect(provider).toContain('retry: true');
     expect(provider).toContain('staleTime: 15_000');
     expect(provider).toContain('focusManager.setFocused');
   });

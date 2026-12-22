@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { AutoRetry } from '@/components/AutoRetry';
 import { useAuth } from '@/providers/AuthProvider';
 import { journalEntriesKey, journalStorageKey, journalStorageKeys, toolkitGratitudeKey, unifiedGratitudeKey, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
 import {
@@ -594,14 +595,7 @@ export default function Journal() {
         <Text style={{ textAlign: 'center', marginBottom: 16 }}>
           Unable to load your journal safely. Please try again.
         </Text>
-        <TouchableOpacity
-          onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading journal"
-          style={{ backgroundColor: '#E7E4FB', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24, borderWidth: 1, borderColor: '#D9CFF5', minHeight: 44, justifyContent: 'center' }}
-        >
-          <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 16 }}>Retry</Text>
-        </TouchableOpacity>
+        <AutoRetry onRetry={() => setLoadRetryNonce((nonce) => nonce + 1)} />
       </View>
     );
   }

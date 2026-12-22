@@ -10,6 +10,7 @@ import { isInternalErrorText } from '@/lib/userError';
 import { validateEnum, validateText, validateTimeOfDay } from '@/lib/validation';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { AutoRetry } from '@/components/AutoRetry';
 
 interface BookingModalProps {
   visible: boolean;
@@ -277,10 +278,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <>
                   <Text style={styles.infoText}>The list could not be loaded. Please check your connection and try again.</Text>
                   {!!onRetryDirectory && (
-                    <TouchableOpacity onPress={onRetryDirectory} style={styles.retryBtn}
-                      accessibilityRole="button" accessibilityLabel="Retry loading the list">
-                      <Text style={styles.retryText}>Retry</Text>
-                    </TouchableOpacity>
+                    <AutoRetry onRetry={onRetryDirectory} />
                   )}
                 </>
               ) : visibleExperts.length === 0 ? (
@@ -403,11 +401,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               ) : slotsError ? (
                 <>
                   <Text style={styles.infoText}>{slotsError}</Text>
-                  <TouchableOpacity onPress={() => { if (selectedDate) handleDateSelect(selectedDate); }}
-                    style={styles.retryBtn} accessibilityRole="button"
-                    accessibilityLabel="Retry loading available times">
-                    <Text style={styles.retryText}>Retry</Text>
-                  </TouchableOpacity>
+                  <AutoRetry onRetry={() => { if (selectedDate) handleDateSelect(selectedDate); }} />
                 </>
               ) : availableSlots.length === 0 ? (
                 <Text style={styles.infoText}>No available times for this date.</Text>

@@ -9,11 +9,11 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 // Varun: PIN gate back/network fail par bypass nahi hoga, retry
 // screen aayegi, PIN set/restore kiye bina aage nahi.
 describe('loading kabhi atke nahi', () => {
-  it('PIN gate check timeout/error par retry screen, loader nahi', () => {
+  it('PIN gate check fail par khud dobara try, Try Again screen nahi', () => {
     const gate = read('components/RecoveryPinGate.tsx');
     expect(gate).toContain('withNetworkTimeout');
-    expect(gate).toContain("if (alive) setMode('error')");
-    expect(gate).toContain('Please Try Again');
+    expect(gate).not.toContain('Please Try Again');
+    expect(gate).toContain('while (alive)');
     // Purana checkedFor trap gaya: remount par check dobara chalta hai.
     expect(gate).not.toContain('checkedFor');
   });

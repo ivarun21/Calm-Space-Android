@@ -28,12 +28,12 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
   const go = (href: string) => () => {
     if (href) router.replace(href as never);
   };
-  // Home tabs: dismiss back to the home screen already in the stack
-  // instead of replacing SOS/Settings with a second copy of home
-  // (which left a duplicate home underneath). dismissTo also
-  // navigates normally when home is not in the stack (deep link).
+  // Tab dabate hi seedha woh screen khulti hai. dismissTo purani
+  // screen ko stack me dhoondhta tha; tab param alag hone par woh
+  // milti nahi thi aur click atak jata tha (Community se Home
+  // nahi khulta tha, Varun 22 Dec 2026). replace hamesha chalta hai.
   const goHome = (href: string) => () => {
-    router.dismissTo(href as never);
+    router.replace(href as never);
   };
 
   let items: GlassTabItem[] = [];

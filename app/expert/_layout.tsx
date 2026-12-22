@@ -6,11 +6,11 @@ export default function ExpertLayout() {
   const reducedMotion = useReducedMotion();
   return (
     <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }}>
-      {/* Tab screens cross-fade so the fixed glass tab bar stays
-          in one place and only the page behind it changes. */}
-      <Stack.Screen name="(home)/expert-home" options={{ animation: 'fade', animationDuration: 90 }} />
-      <Stack.Screen name="(settings)/expert-setting" options={{ animation: 'fade', animationDuration: 90 }} />
-      <Stack.Screen name="(support)/emergency" options={{ animation: 'fade', animationDuration: 90 }} />
+      {/* Tab screens turant aur saaf badalti hain, koi
+          cross-fade nahi, warna purani screen ghuli dikhti hai. */}
+      <Stack.Screen name="(home)/expert-home" options={{ animation: 'none' }} />
+      <Stack.Screen name="(settings)/expert-setting" options={{ animation: 'none' }} />
+      <Stack.Screen name="(support)/emergency" options={{ animation: 'none' }} />
     </Stack>
   );
 }

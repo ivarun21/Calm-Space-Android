@@ -21,6 +21,7 @@ import { validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -794,11 +795,7 @@ export default function PeerSchedule() {
             <View style={styles.infoTextContainer}>
               <Text style={styles.infoTitle}>Could Not Load Schedule</Text>
               <Text style={styles.infoText}>Check your connection and try again.</Text>
-              <TouchableOpacity onPress={() => { void loadAllSchedules(); if (selectedDate) void loadSlotsForDate(selectedDate); }}
-                accessibilityRole="button" accessibilityLabel="Retry loading schedule"
-                style={{ minHeight: 44, justifyContent: 'center' }}>
-                <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Retry</Text>
-              </TouchableOpacity>
+              <AutoRetry onRetry={() => { void loadAllSchedules(); if (selectedDate) void loadSlotsForDate(selectedDate); }} />
             </View>
           </View>
         )}

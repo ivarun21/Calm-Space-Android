@@ -54,6 +54,7 @@ import {
 import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
@@ -1105,11 +1106,7 @@ export default function Chat() {
             ) : chatBodyState === 'error' ? (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
                 <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>Could not load messages. Check your connection and try again.</Text>
-                <TouchableOpacity onPress={() => { void onRefresh(); }}
-                  accessibilityRole="button" accessibilityLabel="Retry loading messages"
-                  style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
-                  <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Retry</Text>
-                </TouchableOpacity>
+                <AutoRetry onRetry={() => { void onRefresh(); }} />
               </View>
             ) : (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>

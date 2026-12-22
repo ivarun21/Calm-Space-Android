@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { InteractionManager, Text, View } from 'react-native';
 
 import { parseJournalEntries } from '@/lib/journalEntries';
 import { journalEntriesKey } from '@/lib/journalStorage';
@@ -19,6 +19,13 @@ export function MoodInsightsCard({
 }) {
   const { session } = useAuth();
   const [journalDates, setJournalDates] = useState<string[]>([]);
+  // Stats tab turant khule: summary/report ka hisaab screen
+  // khulne ke baad peeche banta hai, tab click nahi rukta.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const task = InteractionManager.runAfterInteractions(() => setReady(true));
+    return () => task.cancel();
+  }, []);
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -45,10 +52,10 @@ export function MoodInsightsCard({
     ))
   ), [dailyMoodEntries]);
 
-  const summary = useMemo(() => smartMoodSummary(entries), [entries]);
+  const summary = useMemo(() => (ready ? smartMoodSummary(entries) : null), [entries, ready]);
   const report = useMemo(
-    () => weeklyReport(entries, journalDates),
-    [entries, journalDates],
+    () => (ready ? weeklyReport(entries, journalDates) : null),
+    [entries, journalDates, ready],
   );
 
   const card = {
@@ -67,7 +74,7 @@ export function MoodInsightsCard({
             Smart Mood Summary
           </Text>
         </View>
-        {summary.lines.map((text) => (
+        {(summary?.lines ?? ['Loading your summary...']).map((text) => (
           <Text key={text} style={line}>{text}</Text>
         ))}
       </View>
@@ -80,19 +87,20 @@ export function MoodInsightsCard({
           </Text>
         </View>
         <Text style={line}>
-          {report.checkIns} check-in{report.checkIns === 1 ? '' : 's'} on {report.activeDays} day{report.activeDays === 1 ? '' : 's'}
-          {report.journalDays ? ` · journal on ${report.journalDays} day${report.journalDays === 1 ? '' : 's'}` : ''}
+          {report
+            ? `${report.checkIns} check-in${report.checkIns === 1 ? '' : 's'} on ${report.activeDays} day${report.activeDays === 1 ? '' : 's'}${report.journalDays ? ` · journal on ${report.journalDays} day${report.journalDays === 1 ? '' : 's'}` : ''}`
+            : 'Loading your report...'}
         </Text>
         <Text style={{ fontSize: 12, letterSpacing: 1.1, fontWeight: '700', color: '#2E7D52', marginTop: 14 }}>
           WHAT WENT WELL
         </Text>
-        {report.goodThings.map((text) => (
+        {(report?.goodThings ?? []).map((text) => (
           <Text key={text} style={line}>• {text}</Text>
         ))}
         <Text style={{ fontSize: 12, letterSpacing: 1.1, fontWeight: '700', color: '#5B4BC4', marginTop: 14 }}>
           NEXT WEEK
         </Text>
-        {report.nextSteps.map((text) => (
+        {(report?.nextSteps ?? []).map((text) => (
           <Text key={text} style={line}>• {text}</Text>
         ))}
       </View>

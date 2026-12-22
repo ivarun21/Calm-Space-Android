@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { Alert } from '@/lib/appAlert';
+import { AutoRetry } from '@/components/AutoRetry';
 
 interface ReportRow {
   id: string;
@@ -229,14 +230,7 @@ export function ContentReports() {
           <Text style={styles.errorText}>
             Reports could not be loaded. Check your connection and try again.
           </Text>
-          <TouchableOpacity activeOpacity={0.85}
-            style={styles.retry}
-            onPress={() => { void load(); }}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading reports"
-          >
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
+          <AutoRetry onRetry={() => { void load(); }} />
         </View>
       ) : null}
       {loading ? (

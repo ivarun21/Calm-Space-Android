@@ -68,8 +68,8 @@ const CommittedStrokes = memo(function CommittedStrokes({ paths }: { paths: Stro
   );
 });
 
-const DoodleCanvas = memo(function DoodleCanvas({ paths, livePath, liveColor, liveWidth, liveCanvasRef, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }: {
-  paths: Stroke[]; livePath: any; liveColor: string; liveWidth: number;
+const DoodleCanvas = memo(function DoodleCanvas({ paths, livePath, liveTick, liveColor, liveWidth, liveCanvasRef, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }: {
+  paths: Stroke[]; livePath: any; liveTick: number; liveColor: string; liveWidth: number;
   liveCanvasRef: any;
   onTouchStart: (e: any) => void; onTouchMove: (e: any) => void;
   onTouchEnd: () => void; onTouchCancel: () => void;
@@ -86,6 +86,7 @@ const DoodleCanvas = memo(function DoodleCanvas({ paths, livePath, liveColor, li
         onTouchCancel={onTouchCancel}
       >
         <Path
+          key={liveTick}
           path={livePath}
           color={liveColor}
           style="stroke"
@@ -105,6 +106,10 @@ export default function EnhancedDoodle() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [paths, setPaths] = useState<Stroke[]>([]);
+  // Live stroke har frame dikhe: tick badhne par sirf live canvas
+  // dobara banta hai. Sirf redraw() par bharosa karne se kuch
+  // phone par line finger uthane ke baad hi dikhti thi.
+  const [liveTick, setLiveTick] = useState(0);
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [currentColor, setCurrentColor] = useState<string>('#222222');
   const [brushSize, setBrushSize] = useState<number>(5);
@@ -139,6 +144,7 @@ export default function EnhancedDoodle() {
     redrawQueuedRef.current = true;
     requestAnimationFrame(() => {
       redrawQueuedRef.current = false;
+      setLiveTick((tick) => tick + 1);
       liveCanvasRef.current?.redraw?.();
     });
   }, []);
@@ -550,6 +556,7 @@ export default function EnhancedDoodle() {
             <DoodleCanvas
               paths={paths}
               livePath={livePathRef.current}
+              liveTick={liveTick}
               liveColor={isEraser ? '#fff' : currentColor}
               liveWidth={isEraser ? eraserSize : brushSize}
               liveCanvasRef={liveCanvasRef}

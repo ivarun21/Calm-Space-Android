@@ -15,6 +15,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { AutoRetry } from '@/components/AutoRetry';
 
 interface TimeSlot {
   id?: string;
@@ -829,14 +830,7 @@ export default function ExpertSchedulePage() {
             <View style={styles.infoTextContainer}>
               <Text style={styles.infoTitle}>Slots could not be loaded</Text>
               <Text style={styles.infoText}>Check your connection, then tap Retry. Your slots are not deleted.</Text>
-              <TouchableOpacity
-                onPress={() => { void loadAllSchedules(); if (selectedDate) void loadSlotsForDate(selectedDate); }}
-                accessibilityRole="button"
-                accessibilityLabel="Retry loading slots"
-                style={{ minHeight: 44, justifyContent: 'center' }}
-              >
-                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 15 }}>Retry</Text>
-              </TouchableOpacity>
+              <AutoRetry onRetry={() => { void loadAllSchedules(); if (selectedDate) void loadSlotsForDate(selectedDate); }} />
             </View>
           </View>
         )}

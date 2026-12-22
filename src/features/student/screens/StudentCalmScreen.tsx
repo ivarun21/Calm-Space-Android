@@ -12,6 +12,7 @@ import { SessionHistoryItem } from '@/components/student/SessionHistoryItem';
 import { BookingModal } from '@/components/student/modals/BookingModal';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -87,20 +88,14 @@ export default function StudentCalm() {
           {(profileError || (!profileLoading && session?.user.id)) && !profile ? (
             <>
               <Text style={styles.infoText}>Your account could not be loaded, so your sessions cannot be shown yet.</Text>
-              <TouchableOpacity style={styles.retryBtn} onPress={() => { void refetchProfile(); }}
-                accessibilityRole="button" accessibilityLabel="Retry loading your account">
-                <Text style={styles.retryText}>Retry</Text>
-              </TouchableOpacity>
+              <AutoRetry onRetry={() => { void refetchProfile(); }} />
             </>
           ) : loadingHistory || profileLoading || !profile ? (
             <Text style={styles.infoText}>Loading...</Text>
           ) : historyError && sessionHistory.length === 0 ? (
             <>
               <Text style={styles.infoText}>Your sessions could not be loaded. Please check your connection and try again.</Text>
-              <TouchableOpacity style={styles.retryBtn} onPress={() => { void refreshHistory(); }}
-                accessibilityRole="button" accessibilityLabel="Retry loading session history">
-                <Text style={styles.retryText}>Retry</Text>
-              </TouchableOpacity>
+              <AutoRetry onRetry={() => { void refreshHistory(); }} />
             </>
           ) : sessionHistory.length === 0 ? (
             <Text style={styles.infoText}>No sessions yet.</Text>
@@ -109,10 +104,7 @@ export default function StudentCalm() {
               {historyError && (
                 <>
                   <Text style={styles.infoText}>Your sessions could not be refreshed. Showing the last loaded list.</Text>
-                  <TouchableOpacity style={styles.retryBtn} onPress={() => { void refreshHistory(); }}
-                    accessibilityRole="button" accessibilityLabel="Retry loading session history">
-                    <Text style={styles.retryText}>Retry</Text>
-                  </TouchableOpacity>
+                  <AutoRetry onRetry={() => { void refreshHistory(); }} />
                 </>
               )}
               {sessionHistory.map(session => (

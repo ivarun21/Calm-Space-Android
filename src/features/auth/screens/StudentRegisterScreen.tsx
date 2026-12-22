@@ -357,7 +357,7 @@ export default function StudentRegister() {
           "Account creation did not finish in time. Your account may already be created, so please try signing in with the same email and password first. If sign-in says the account does not exist, check your connection and register again.",
           [
             { text: "Go to Login", onPress: () => router.replace('/') },
-            { text: "Try Again", style: "cancel" },
+            { text: "OK", style: "cancel" },
           ],
         );
       } else {

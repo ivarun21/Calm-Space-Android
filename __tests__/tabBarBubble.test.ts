@@ -33,22 +33,30 @@ describe('glass tab bar bubble', () => {
     expect(student).not.toContain('BlurView');
   });
 
-  it('tab screens cross-fade so the bar stays in one place', () => {
+  it('tab screens turant badalti hain, purani screen ka ghost nahi dikhta', () => {
     const root = read('app/_layout.tsx');
     for (const name of [
       'student/(home)/student-home',
+      'student/(home)/peer-screen',
       'student/(community)/buddy-connect',
       'student/(settings)/student-setting',
       'student/(support)/emergency',
     ]) {
-      expect(root).toContain(`name="${name}" options={{ animation: 'fade'`);
+      expect(root).toContain(`name="${name}" options={{ animation: 'none'`);
     }
     const expert = read('app/expert/_layout.tsx');
-    expect(expert).toContain('name="(home)/expert-home" options={{ animation: \'fade\'');
-    expect(expert).toContain('name="(settings)/expert-setting" options={{ animation: \'fade\'');
+    expect(expert).toContain('name="(home)/expert-home" options={{ animation: \'none\'');
+    expect(expert).toContain('name="(settings)/expert-setting" options={{ animation: \'none\'');
     const admin = read('app/admin/_layout.tsx');
-    expect(admin).toContain('name="(dashboard)/admin-home" options={{ animation: \'fade\'');
-    expect(admin).toContain('name="(settings)/admin-setting" options={{ animation: \'fade\'');
-    expect(admin).toContain('name="(messages)/message" options={{ animation: \'fade\'');
+    expect(admin).toContain('name="(dashboard)/admin-home" options={{ animation: \'none\'');
+    expect(admin).toContain('name="(settings)/admin-setting" options={{ animation: \'none\'');
+    expect(admin).toContain('name="(messages)/message" options={{ animation: \'none\'');
+    expect(admin).toContain('name="(settings)/location" options={{ animation: \'none\'');
+    expect(expert).toContain('name="(support)/emergency" options={{ animation: \'none\'');
+    // Cross-fade kahin bacha nahi: wahi purani screen ko nayi
+    // ke upar ghula kar dikhata tha.
+    expect(root).not.toContain("animation: 'fade'");
+    expect(expert).not.toContain("animation: 'fade'");
+    expect(admin).not.toContain("animation: 'fade'");
   });
 });

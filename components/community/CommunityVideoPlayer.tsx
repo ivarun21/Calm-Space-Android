@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
 /**
@@ -25,6 +25,16 @@ export const CommunityVideoPlayer: React.FC<{
     });
     return () => { sub?.remove?.(); };
   }, [player, uri]);
+  // Video load fail ho to app khud dobara try karta hai,
+  // tap karne wala Retry button nahi dikhta.
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setTimeout(() => {
+      setFailed(false);
+      (player as any).replace?.(uri);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [failed, player, uri]);
   return (
     <View style={[styles.container, style]}>
       <VideoView
@@ -35,18 +45,10 @@ export const CommunityVideoPlayer: React.FC<{
         accessibilityLabel="Post video"
       />
       {failed && (
-        <TouchableOpacity
-          onPress={() => {
-            setFailed(false);
-            (player as any).replace?.(uri);
-            player.play();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading video"
-          style={styles.retry}
-        >
-          <Text style={styles.retryText}>Video could not load. Tap to retry</Text>
-        </TouchableOpacity>
+        <View style={styles.retry} accessibilityLabel="Loading video">
+          <ActivityIndicator color="#FFFFFF" />
+          <Text style={styles.retryText}>Loading video...</Text>
+        </View>
       )}
     </View>
   );

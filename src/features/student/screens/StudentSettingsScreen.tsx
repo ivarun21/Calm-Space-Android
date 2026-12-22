@@ -31,6 +31,7 @@ import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
 import { roleLabel } from '@/lib/profileBio';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -43,7 +44,7 @@ export default function StudentSetting() {
   const photoSaveInFlight = useRef(false);
   const [choosePicModal, setChoosePicModal] = useState(false);
   const router = useRouter();
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(1)).current;
 
   const { session } = useAuth();
   const currentUserId = session?.user.id ?? null;
@@ -200,10 +201,7 @@ export default function StudentSetting() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
         <View style={styles.loadingContainer}>
           <Text style={styles.loadingText}>Could not load your profile. Please check your connection.</Text>
-          <TouchableOpacity onPress={() => { void refetchProfile(); }} accessibilityRole="button" accessibilityLabel="Retry loading profile"
-            style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
-            <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Retry</Text>
-          </TouchableOpacity>
+          <AutoRetry onRetry={() => { void refetchProfile(); }} />
         </View>
         <PanelTabBar panel="student" active="settings" />
       </LinearGradient>

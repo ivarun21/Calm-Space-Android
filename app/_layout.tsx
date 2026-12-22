@@ -290,14 +290,14 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     <View style={{ flex: 1 }}>
       <AppBackground />
       <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 240, gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }}>
-        {/* Tab screens cross-fade instead of sliding, so the fixed
-            glass tab bar stays in one place and only the page
-            behind it changes (Varun, 21 Dec 2026). */}
-        <Stack.Screen name="student/(home)/student-home" options={{ animation: 'fade', animationDuration: 90 }} />
-        <Stack.Screen name="student/(home)/peer-screen" options={{ animation: 'fade', animationDuration: 90 }} />
-        <Stack.Screen name="student/(community)/buddy-connect" options={{ animation: 'fade', animationDuration: 90 }} />
-        <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'fade', animationDuration: 90 }} />
-        <Stack.Screen name="student/(support)/emergency" options={{ animation: 'fade', animationDuration: 90 }} />
+        {/* Tab screens badalte hi turant aur saaf aati hain,
+            koi cross-fade nahi, warna purani screen nayi ke
+            upar ghuli hui dikhti hai (Varun, 22 Dec 2026). */}
+        <Stack.Screen name="student/(home)/student-home" options={{ animation: 'none' }} />
+        <Stack.Screen name="student/(home)/peer-screen" options={{ animation: 'none' }} />
+        <Stack.Screen name="student/(community)/buddy-connect" options={{ animation: 'none' }} />
+        <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'none' }} />
+        <Stack.Screen name="student/(support)/emergency" options={{ animation: 'none' }} />
       </Stack>
       {decision.action !== 'allow' && (
         <AppLoadingScreen overlay />
@@ -471,7 +471,7 @@ export default function RootLayout() {
             crashes first so providers (and the query cache) survive,
             and its recovery navigates home instead of re-rendering
             the screen that just crashed. */}
-        <AppErrorBoundary recoverLabel="Try again">
+        <AppErrorBoundary recoverLabel="Go back">
           <AuthProvider>
             <QueryProvider>
               <AppErrorBoundary

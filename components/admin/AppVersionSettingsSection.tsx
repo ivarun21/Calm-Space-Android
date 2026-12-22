@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { AutoRetry } from '@/components/AutoRetry';
 import { Alert } from '@/lib/appAlert';
 import {
   currentAppVersion,
@@ -151,14 +152,7 @@ export function AppVersionSettingsSection() {
                 connection problem. The values below may not be the
                 saved ones, so please retry before saving.
               </Text>
-              <TouchableOpacity activeOpacity={0.85}
-                onPress={() => { void loadConfig(); }}
-                accessibilityRole="button"
-                accessibilityLabel="Retry loading app update setting"
-                style={[styles.saveButton, { marginBottom: 14 }]}
-              >
-                <Text style={styles.saveButtonText}>Retry</Text>
-              </TouchableOpacity>
+              <AutoRetry onRetry={() => { void loadConfig(); }} />
             </>
           ) : loadState === 'empty' ? (
             <Text style={styles.note}>

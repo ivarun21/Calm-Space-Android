@@ -36,6 +36,7 @@ import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
+import { AutoRetry } from '@/components/AutoRetry';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -801,14 +802,7 @@ export default function ConsultationPage() {
                                     <Ionicons name="cloud-offline-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={styles.emptyTitle}>Could not load chats</Text>
                                     <Text style={styles.emptyText}>Check your connection and try again.</Text>
-                                    <TouchableOpacity
-                                        style={[styles.searchButton, { marginTop: 16, marginLeft: 0 }]}
-                                        onPress={() => void loadMessages()}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Retry loading conversations"
-                                    >
-                                        <Text style={styles.searchButtonText}>Retry</Text>
-                                    </TouchableOpacity>
+                                    <AutoRetry onRetry={() => void loadMessages()} />
                                 </>
                             ) : isSearchMode ? (
                                 <>

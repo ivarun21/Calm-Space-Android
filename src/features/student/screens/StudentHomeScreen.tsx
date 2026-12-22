@@ -16,7 +16,6 @@ import { PermissionRationaleModal } from '@/components/modals/PermissionRational
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
 import { MoodIcon, moodKindForLabel } from '@/components/student/MoodIcon';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
-import { BuddyCheckInCard } from '@/components/student/BuddyCheckInCard';
 import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
@@ -29,6 +28,7 @@ import SmoothFadeIn from '@/components/SmoothFadeIn';
 import showAppAlert from '@/lib/appAlert';
 import { isLowMood } from '@/lib/moodInsights';
 import { moodRecommendation } from '@/lib/moodRecommendation';
+import { AutoRetry } from '@/components/AutoRetry';
 
 // Home design (Varun screenshot 19 Dec "Evening Calm"): pale pink-lavender
 // gradient, white check-in card, lavender Breathe, pink Journal,
@@ -250,19 +250,10 @@ export default function StudentHome() {
               {isMoodQueryError && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
                   <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600' }}>Could not load your mood.</Text>
-                  <TouchableOpacity onPress={() => { void loadMoodData(); }} accessibilityRole="button" accessibilityLabel="Retry loading your mood"
-                    style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.todayBg }}>
-                    <Text style={{ color: C.todayInk, fontSize: 13, fontWeight: '700' }}>Retry</Text>
-                  </TouchableOpacity>
+                  <AutoRetry onRetry={() => { void loadMoodData(); }} />
                 </View>
               )}
             </View>
-
-            <BuddyCheckInCard
-              latestMood={savedFace ? { emoji: savedFace.emoji, label: savedFace.label } : null}
-              senderName={profile?.name}
-              senderType={profile?.type}
-            />
 
             <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', marginTop: 28, marginBottom: 14 }}>Your Space</Text>
 
@@ -329,10 +320,7 @@ export default function StudentHome() {
                 <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, borderWidth: 1, borderColor: '#E7E4FB', padding: 16, marginBottom: 16 }}>
                   <Text style={{ color: C.ink, fontSize: 16, fontWeight: 'bold', marginBottom: 6 }}>Announcements</Text>
                   <Text style={{ color: C.sub }}>Could not load your details, so announcements cannot be shown yet.</Text>
-                  <TouchableOpacity onPress={() => { void refetchProfile(); }} accessibilityRole="button" accessibilityLabel="Retry loading your details"
-                    style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 16, borderRadius: 999, backgroundColor: C.todayBg, marginTop: 8 }}>
-                    <Text style={{ color: C.todayInk, fontWeight: '700' }}>Retry</Text>
-                  </TouchableOpacity>
+                  <AutoRetry onRetry={() => { void refetchProfile(); }} />
                 </View>
               ) : (
                 <AnnouncementsCard profileType={profile?.type} />
@@ -354,10 +342,7 @@ export default function StudentHome() {
                 <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
                   Could not load your details. Please try again.
                 </Text>
-                <TouchableOpacity onPress={() => { void refetchProfile(); }} accessibilityRole="button" accessibilityLabel="Retry loading your details"
-                  style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}>
-                  <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Retry</Text>
-                </TouchableOpacity>
+                <AutoRetry onRetry={() => { void refetchProfile(); }} />
               </>
             ) : (
               <>

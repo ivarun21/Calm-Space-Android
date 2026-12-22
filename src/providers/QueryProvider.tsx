@@ -15,10 +15,11 @@ export default function QueryProvider({ children }: PropsWithChildren) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            // One retry, not the default three: on a poor connection
-            // the error state (with its retry button) should arrive
-            // in seconds, not after a long backoff chain.
-            retry: 1,
+            // Load fail ho to app khud dobara try karta rehta hai,
+            // Retry button kahin nahi dikhta (Varun, 22 Dec 2026).
+            retry: true,
+            retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 15000),
+            refetchOnReconnect: true,
             // Tab switches reuse fresh data instead of refetching
             // every time; pull-to-refresh and invalidation still
             // force an update.
