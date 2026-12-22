@@ -58,7 +58,7 @@ describe('glass tab bar blur overlay', () => {
   });
 });
 
-describe('chat composer touches the bottom', () => {
+describe('chat composer floats above the bottom', () => {
   it('padding follows the bottom inset, and shrinks with the keyboard open', () => {
     // 16 Dec baad wala fix: composer thoda upar (14) taaki har phone
     // par poora dikhe; keyboard khula ho to safe-area ka hissa (cap
@@ -73,8 +73,8 @@ describe('chat composer touches the bottom', () => {
   it('student/admin and expert composers use it, with no strip under the input', () => {
     const student = read('src/features/student/screens/ChatScreen.tsx');
     const expert = read('src/features/expert/screens/ExpertChatScreen.tsx');
-    expect(student).toContain('paddingBottom: composerPaddingBottom');
-    expect(expert).toContain('paddingBottom: composerPaddingBottom');
+    expect(student).toContain('marginBottom: composerPaddingBottom');
+    expect(expert).toContain('marginBottom: composerPaddingBottom');
     // Android resize mode already shrinks the window; KAV 'height'
     // double-counts and floats the composer off the bottom.
     expect(student).not.toContain("behavior={Platform.OS === 'ios' ? 'padding' : 'height'}");

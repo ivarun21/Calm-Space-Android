@@ -1155,13 +1155,21 @@ export default function BuddyConnect() {
 
             <View style={{
               flexDirection: 'row',
-              padding: 15,
+              alignItems: 'flex-end',
+              marginHorizontal: 18,
               // Keyboard khula ho to inset hi jagah deta hai; band ho
-              // to navigation/gesture bar ke upar input rakho.
-              paddingBottom: commentsKeyboardInset > 0 ? 15 : 15 + safeInsets.bottom,
-              borderTopWidth: 1,
-              borderTopColor: '#E7E4FB',
+              // to navigation/gesture bar ke upar floating input rakho.
+              marginBottom: commentsKeyboardInset > 0 ? 12 : Math.max(safeInsets.bottom, 12),
+              padding: 8,
+              borderWidth: 1,
+              borderColor: '#E7E4FB',
+              borderRadius: 32,
               backgroundColor: '#F7F0FE',
+              elevation: 2,
+              shadowColor: '#8B7AC8',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.12,
+              shadowRadius: 4,
             }}>
               <TextInput
                 style={{
