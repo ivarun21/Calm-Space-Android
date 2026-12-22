@@ -307,13 +307,6 @@ export default function StudentHome() {
               <HomeButton icon="support" label="Support" onPress={() => router.push('/student/support')} />
               <HomeButton icon="messages" label="Messages" badge={unreadMessages} onPress={() => router.push(messagesRoute as never)} />
             </View>
-            {profile?.type === 'PEER' && (
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Peer" onPress={() => setActiveTab('peer')}
-                style={{ backgroundColor: C.create, borderRadius: 24, padding: 16, alignItems: 'center', marginTop: 4 }}>
-                <Ionicons name="people" size={26} color="#5B4A7A" />
-                <Text style={{ color: C.ink, fontWeight: '800', marginTop: 6 }}>Peer</Text>
-              </TouchableOpacity>
-            )}
             {/* Announcements: home page ke sabse neeche (Varun) */}
             <View style={{ marginTop: 12 }}>
               {isProfileError && !profile ? (
