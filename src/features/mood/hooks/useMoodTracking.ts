@@ -61,7 +61,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       const { data, error } = await withNetworkTimeout(
         supabase
           .from('mood_entries')
-          .select('*')
+          .select('id, entry_date, entry_time, mood_emoji, mood_label, notes, scheduled_label, schedule_key')
           .eq('user_id', userId)
           .gte('entry_date', getLocalDateKey(since))
           .order('entry_date', { ascending: false })
