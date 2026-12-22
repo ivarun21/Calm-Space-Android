@@ -23,7 +23,7 @@ import AppUpdateGate from '@/components/AppUpdateGate';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { hideNavigationBar } from '@/lib/immersiveNavigation';
+import { keepNavigationBarHidden } from '@/lib/immersiveNavigation';
 import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -438,16 +438,10 @@ export default function RootLayout() {
     void verifyPlayIntegrityOnServer().catch(() => null);
   }, []);
 
-  // Immersive mode: hide the Android navigation bar (edge swipe reveals
-  // it briefly). Re-hide whenever the app returns to the foreground,
-  // since dialogs/keyboard can make Android show it again.
-  useEffect(() => {
-    void hideNavigationBar();
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void hideNavigationBar();
-    });
-    return () => sub.remove();
-  }, []);
+  // Immersive mode: Android navigation buttons stay hidden app-wide,
+  // an edge swipe reveals them briefly. Keyboard/dialogs/scrolling on
+  // older phones can show them again, so keep putting them back.
+  useEffect(() => keepNavigationBarHidden(), []);
 
   useEffect(() => {
     const checkSecurity = async () => {
