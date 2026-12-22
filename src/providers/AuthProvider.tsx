@@ -90,7 +90,8 @@ export default function AuthProvider({ children }: PropsWithChildren) {
 
     // Admin block: chalu session mein block lage to turant bahar.
     // Jaanch session aate hi, profile badalte hi (realtime), aur
-    // har 30 second mein — realtime band ho tab bhi pakda jaye.
+    // har 3 minute mein (slow fallback) — realtime band ho tab
+    // bhi pakda jaye; realtime chalu ho to block turant lagta hai.
     // Database taraf session pehle hi khatm ho chuka hota hai; ye
     // app taraf ki pakki jaanch hai. Admin account kabhi block
     // nahi hota, isliye use jaanch se bahar rakha hai.
@@ -114,7 +115,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
         };
         void checkBlocked();
-        const timer = setInterval(() => { void checkBlocked(); }, 30_000);
+        const timer = setInterval(() => { void checkBlocked(); }, 180_000);
         const channel = supabase
             .channel(uniqueChannelName(`admin_block_watch_${sessionUserId}`))
             .on('postgres_changes', {
