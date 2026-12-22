@@ -61,7 +61,8 @@ export default function ToolkitMovement() {
       if (finished || shakeEndTimeRef.current === null) return;
       const now = Date.now();
       const leftMs = remainingMs(shakeEndTimeRef.current, now);
-      setShakeTimer(remainingSeconds(shakeEndTimeRef.current, now));
+      const secs = remainingSeconds(shakeEndTimeRef.current, now);
+      setShakeTimer(prev => (prev === secs ? prev : secs));
       if (leftMs > 0) return;
       if (shakeStep < shakeSteps.length - 1) {
         const nextDuration = shakeSteps[shakeStep + 1]?.duration || 10;

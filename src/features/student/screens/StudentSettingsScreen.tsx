@@ -246,7 +246,7 @@ export default function StudentSetting() {
       <View style={styles.statIcon}><Ionicons name={icon as never} size={22} color={'#5B4BC4'} /></View>
       <View style={styles.statContent}>
         <Text style={styles.infoLabel}>{label}</Text>
-        <Text style={styles.infoValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value ?? '—'}</Text>
+        <Text style={styles.infoValue}>{value ?? '—'}</Text>
       </View>
     </View>
   );
@@ -337,7 +337,7 @@ export default function StudentSetting() {
 
           <View style={styles.statRow}>
             <View style={styles.statCard}>
-              <Text style={[styles.statVal, styles.statValReg]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{safeProfile?.registration_number ?? '—'}</Text>
+              <Text style={[styles.statVal, styles.statValReg]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.65}>{safeProfile?.registration_number ?? '—'}</Text>
               <Text style={styles.statLab}><Ionicons name="id-card-outline" size={14} color="#4B4560" /> Registration No.</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#FBDCE6' }]}>
@@ -374,10 +374,10 @@ export default function StudentSetting() {
           </TouchableOpacity>
           <View style={{ width: '100%', marginTop: 18 }}>
             <Text style={styles.editLab}>Full Name</Text>
-            <View style={styles.darkPill}><Text style={styles.darkPillText} numberOfLines={1}>{safeProfile?.name ?? '—'}</Text></View>
+            <View style={styles.darkPill}><Text style={styles.darkPillText}>{safeProfile?.name ?? '—'}</Text></View>
             <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="edit" />
             <Text style={styles.editLab}>Email</Text>
-            <View style={styles.darkPill}><Text style={styles.darkPillText} numberOfLines={1}>{safeProfile?.email ?? '—'}</Text></View>
+            <View style={styles.darkPill}><Text style={styles.darkPillText}>{safeProfile?.email ?? '—'}</Text></View>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setView('profile')}
               accessibilityRole="button" accessibilityLabel="Cancel">
               <Text style={styles.cancelText}>Cancel</Text>
@@ -688,7 +688,7 @@ const styles = StyleSheet.create({
   designRowText: { fontSize: 16, fontWeight: '600', color: '#171233' },
   designRowSub: { fontSize: 13, color: '#4B4560', marginTop: 2 },
   logoutTextBtn: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 26 },
-  profileName: { fontSize: 26, fontWeight: '800', color: '#171233', textAlign: 'center' },
+  profileName: { fontSize: 26, fontWeight: '800', color: '#171233', textAlign: 'center', paddingHorizontal: 16 },
   profileSub: { fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 6, marginBottom: 22, paddingHorizontal: 16 },
   statRow: { flexDirection: 'row', gap: 14, width: '100%', marginBottom: 20 },
   statCard: { flex: 1, backgroundColor: '#E3EAFB', borderRadius: 24, padding: 20, alignItems: 'center', minHeight: 104, justifyContent: 'center' },
@@ -700,7 +700,7 @@ const styles = StyleSheet.create({
   editPic: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: '#171233' },
   changePhotoText: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: '#171233', marginTop: 10, lineHeight: 19 },
   editLab: { fontSize: 13, fontWeight: '600', color: '#4B4560', marginBottom: 6 },
-  darkPill: { backgroundColor: '#EFE9FB', borderRadius: 26, borderWidth: 1, borderColor: '#E7E0F5', minHeight: 56, justifyContent: 'center', paddingHorizontal: 22, marginBottom: 14 },
+  darkPill: { backgroundColor: '#EFE9FB', borderRadius: 26, borderWidth: 1, borderColor: '#E7E0F5', minHeight: 56, justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 10, marginBottom: 14 },
   darkPillText: { color: '#171233', fontSize: 15 },
   cancelBtn: { minHeight: 54, borderRadius: 27, borderWidth: 1.5, borderColor: '#D5DEF5', backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   cancelText: { fontSize: 15, fontWeight: '700', color: '#4B4560' },

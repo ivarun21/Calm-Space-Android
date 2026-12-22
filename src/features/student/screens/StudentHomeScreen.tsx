@@ -1,6 +1,6 @@
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -146,6 +146,9 @@ export default function StudentHome() {
     } finally { setSavingFace(null); }
   };
 
+  const { width: screenWidth } = useWindowDimensions();
+  // Chhoti screen par mood gole squeeze na hon: jagah ke hisaab se size.
+  const moodCircle = Math.max(40, Math.min(52, Math.floor((screenWidth - 44 - 40) / FACES.length) - 4));
   const settingsRoute = params.registration ? `/student/student-setting?registration=${params.registration}` : '/student/student-setting';
   const messagesRoute = params.registration ? `/student/message?registration=${params.registration}` : '/student/message';
 
@@ -192,10 +195,10 @@ export default function StudentHome() {
                     accessibilityState={{ selected: isSaved }}
                     disabled={!!savingFace} onPress={() => void tapFace(face)}
                     style={{ alignItems: 'center', flex: 1, minWidth: 0, opacity: savingFace && savingFace !== face.emoji ? 0.5 : 1 }}>
-                    <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: face.circle, alignItems: 'center', justifyContent: 'center', borderWidth: isSaved ? 3 : 0, borderColor: face.stroke }}>
-                      <MoodIcon kind={moodKindForLabel(face.label)} size={38} />
+                    <View style={{ width: moodCircle, height: moodCircle, borderRadius: moodCircle / 2, backgroundColor: face.circle, alignItems: 'center', justifyContent: 'center', borderWidth: isSaved ? 3 : 0, borderColor: face.stroke }}>
+                      <MoodIcon kind={moodKindForLabel(face.label)} size={Math.round(moodCircle * 0.73)} />
                     </View>
-                    <Text style={{ color: isSaved ? face.stroke : C.sub, fontSize: 11, fontWeight: isSaved ? '800' : '600', marginTop: 6, maxWidth: '100%' }} numberOfLines={1}>{face.label}</Text>
+                    <Text style={{ color: isSaved ? face.stroke : C.sub, fontSize: 11, fontWeight: isSaved ? '800' : '600', marginTop: 6, maxWidth: '100%' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{face.label}</Text>
                   </TouchableOpacity>
                   );
                 })}

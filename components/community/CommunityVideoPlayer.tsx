@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
 /**
@@ -14,6 +14,14 @@ export const CommunityVideoPlayer: React.FC<{
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
   });
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+    const sub = (player as any).addListener?.('statusChange', (event: any) => {
+      if (event?.status === 'error') setFailed(true);
+    });
+    return () => { sub?.remove?.(); };
+  }, [player, uri]);
   return (
     <View style={[styles.container, style]}>
       <VideoView
@@ -23,6 +31,20 @@ export const CommunityVideoPlayer: React.FC<{
         contentFit="contain"
         accessibilityLabel="Post video"
       />
+      {failed && (
+        <TouchableOpacity
+          onPress={() => {
+            setFailed(false);
+            (player as any).replace?.(uri);
+            player.play();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading video"
+          style={styles.retry}
+        >
+          <Text style={styles.retryText}>Video could not load. Tap to retry</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 };
@@ -37,5 +59,20 @@ const styles = StyleSheet.create({
   },
   video: {
     flex: 1,
+  },
+  retry: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    textAlign: 'center',
   },
 });

@@ -114,7 +114,8 @@ export default function ToolkitFocus() {
       if (finished || scannerEndTimeRef.current === null) return;
       const now = Date.now();
       const leftMs = remainingMs(scannerEndTimeRef.current, now);
-      setScannerTimer(remainingSeconds(scannerEndTimeRef.current, now));
+      const secs = remainingSeconds(scannerEndTimeRef.current, now);
+      setScannerTimer(prev => (prev === secs ? prev : secs));
       if (leftMs > 0) return;
       finished = true;
       scannerEndTimeRef.current = null;
