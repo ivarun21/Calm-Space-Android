@@ -1,7 +1,7 @@
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassTabBar } from '@/components/GlassTabBar';
@@ -56,6 +56,18 @@ const FACES = [
 function getGreeting() {
   const hour = new Date().getHours();
   return hour < 12 ? 'Morning Calm' : hour < 17 ? 'Afternoon Calm' : hour < 21 ? 'Evening Calm' : 'Night Calm';
+}
+
+// Small icon beside the date follows the time of day: rising sun
+// in the morning, sun through the day, setting sun in the evening,
+// moon at night.
+function timeOfDayIcon() {
+  const now = new Date();
+  const time = now.getHours() + now.getMinutes() / 60;
+  if (time >= 5 && time < 8) return { name: 'weather-sunset-up' as const, color: '#E08A2E' };
+  if (time >= 8 && time < 17) return { name: 'weather-sunny' as const, color: '#E8A812' };
+  if (time >= 17 && time < 19.5) return { name: 'weather-sunset-down' as const, color: '#D96C4A' };
+  return { name: 'weather-night' as const, color: '#6E6A85' };
 }
 
 function todayLabel() {
@@ -157,21 +169,21 @@ export default function StudentHome() {
       <SmoothFadeIn key={activeTab} style={{ flex: 1 }}>
         {activeTab === 'home' && (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
-                <Ionicons name="moon" size={16} color="#6E6A85" />
-                <Text style={{ color: C.sub, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{todayLabel()}</Text>
+                <MaterialCommunityIcons name={timeOfDayIcon().name} size={19} color={timeOfDayIcon().color} />
+                <Text style={{ color: C.sub, fontSize: 14, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{todayLabel()}</Text>
               </View>
-              {streak >= 2 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.streakBg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, marginRight: 10 }}>
-                  <Ionicons name="flame" size={14} color={C.streakInk} />
-                  <Text style={{ color: C.streakInk, fontSize: 12, fontWeight: '700' }}>{streak}-Day Streak</Text>
-                </View>
-              )}
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push(settingsRoute as never)}>
                 <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FFFFFF' }} />
               </TouchableOpacity>
             </View>
+            {streak >= 2 && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: C.streakBg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, marginTop: 8 }}>
+                <Ionicons name="flame" size={14} color={C.streakInk} />
+                <Text style={{ color: C.streakInk, fontSize: 12, fontWeight: '700' }}>{streak}-Day Streak</Text>
+              </View>
+            )}
             <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 }} numberOfLines={2}>{getGreeting()}</Text>
             <Text style={{ color: C.sub, fontSize: 15, marginTop: 6 }}>Take a gentle breath and check in with yourself.</Text>
 

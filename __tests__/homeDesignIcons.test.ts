@@ -32,6 +32,21 @@ describe('home design (Varun Evening Calm screenshot, 19 Dec)', () => {
     expect(src).not.toContain('5-Day Streak');
   });
 
+  it('streak pill sits below the date and the date icon follows the time', () => {
+    // Date wali row mein sirf date + profile; streak uske neeche,
+    // taaki pill date ko kaate nahi
+    expect(src.indexOf('{todayLabel()}')).toBeLessThan(src.indexOf('-Day Streak'));
+    expect(src.indexOf('-Day Streak')).toBeLessThan(src.indexOf('{getGreeting()}'));
+    expect(src).toContain("alignSelf: 'flex-start'");
+    expect(src).toContain('adjustsFontSizeToFit');
+    // Subah ugta suraj, din suraj, shaam doobta suraj, raat moon
+    expect(src).toContain("'weather-sunset-up'");
+    expect(src).toContain("'weather-sunny'");
+    expect(src).toContain("'weather-sunset-down'");
+    expect(src).toContain("'weather-night'");
+    expect(src).not.toContain('name="moon"');
+  });
+
   it('check-in faces use new labels on the same saved mood values', () => {
     for (const label of ['Stressed', 'Restless', 'Neutral', 'Calm', 'Joyful']) {
       expect(src).toContain(`label: '${label}'`);
