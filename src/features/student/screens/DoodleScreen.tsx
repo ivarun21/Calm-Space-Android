@@ -6,10 +6,9 @@ import { ReactNativeZoomableView } from '@openspacelabs/react-native-zoomable-vi
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View, StatusBar } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
-import { doodlePathForCommit } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -32,41 +31,119 @@ try {
 }
 
 
+type Stroke = { id: number; path: any; color: string; strokeWidth: number };
+
+// Zoom text keeps its own state: pinch zoom must not re-render the
+// whole screen (palette, slider, canvas) just to update "1.5x".
+function ZoomLabel({ register }: { register: { current: ((zoom: number) => void) | null } }) {
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    register.current = setZoom;
+    return () => { register.current = null; };
+  }, [register]);
+  return <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>{zoom.toFixed(1)}x</Text>;
+}
+
+// Two stacked canvases: finished strokes below (redrawn only on
+// commit/undo/redo/clear), the live stroke above (the only thing
+// redrawn while the finger moves). Memoised so slider/palette
+// renders never rebuild the stroke list either.
+// Finished strokes alone: colour/brush changes must not rebuild
+// this list either, only commit/undo/redo/clear may.
+const CommittedStrokes = memo(function CommittedStrokes({ paths }: { paths: Stroke[] }) {
+  return (
+    <Canvas style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
+      {paths.map((stroke) => (
+        <Path
+          key={stroke.id}
+          path={stroke.path}
+          color={stroke.color}
+          style="stroke"
+          strokeWidth={stroke.strokeWidth}
+          strokeCap="round"
+          strokeJoin="round"
+        />
+      ))}
+    </Canvas>
+  );
+});
+
+const DoodleCanvas = memo(function DoodleCanvas({ paths, livePath, liveColor, liveWidth, liveCanvasRef, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }: {
+  paths: Stroke[]; livePath: any; liveColor: string; liveWidth: number;
+  liveCanvasRef: any;
+  onTouchStart: (e: any) => void; onTouchMove: (e: any) => void;
+  onTouchEnd: () => void; onTouchCancel: () => void;
+}) {
+  return (
+    <View style={{ width: '100%', height: '100%' }}>
+      <CommittedStrokes paths={paths} />
+      <Canvas
+        ref={liveCanvasRef}
+        style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
+      >
+        <Path
+          path={livePath}
+          color={liveColor}
+          style="stroke"
+          strokeWidth={liveWidth}
+          strokeCap="round"
+          strokeJoin="round"
+        />
+      </Canvas>
+    </View>
+  );
+});
+
 export default function EnhancedDoodle() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const [isSaving, setIsSaving] = useState(false);
 
-  const [paths, setPaths] = useState<{ d: string; color: string; strokeWidth: number }[]>([]);
-  const [redoStack, setRedoStack] = useState<{ d: string; color: string; strokeWidth: number }[]>([]);
-  const [zoomLevel, setZoomLevel] = useState(1);
-
-  const [currentPath, setCurrentPath] = useState<string>('');
+  const [paths, setPaths] = useState<Stroke[]>([]);
+  const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [currentColor, setCurrentColor] = useState<string>('#222222');
   const [brushSize, setBrushSize] = useState<number>(5);
   const [eraserSize, setEraserSize] = useState<number>(10);
   const [isEraser, setIsEraser] = useState<boolean>(false);
-  const [drawing, setDrawing] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [customColor, setCustomColor] = useState('#FF0000');
   const [hue, setHue] = useState(0);
   const [saturation, setSaturation] = useState(100);
   const [lightness, setLightness] = useState(50);
   const canvasRef = useRef<View>(null);
-  // Refs mirror the in-progress stroke so touch handlers never act on
-  // stale state (the source of ghost strokes), and guard saving
-  // synchronously against double-taps before state re-renders.
-  const currentPathRef = useRef('');
-  // Live stroke lives in a Skia path object, not React state: moving
-  // the finger only extends the path and redraws the canvas, so the
-  // whole screen does not re-render on every touch point.
+  // The live stroke is one stable Skia path object mutated in place:
+  // no React state, no path string rebuilt per touch point. Moving
+  // the finger extends it and redraws only the live canvas.
   const livePathRef = useRef<any>(null);
+  if (!livePathRef.current && SkiaApi) livePathRef.current = SkiaApi.Path.Make();
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
-  const skiaCanvasRef = useRef<any>(null);
+  const liveCanvasRef = useRef<any>(null);
   const drawingRef = useRef(false);
   const savingRef = useRef(false);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const strokeIdRef = useRef(0);
+  const zoomRef = useRef(1);
+  const zoomLabelRef = useRef<((zoom: number) => void) | null>(null);
+  // Touch handlers read the latest brush from refs, so they stay
+  // stable and the memoised canvas never rebuilds mid-stroke.
+  const brushRef = useRef({ color: '#222222', brushSize: 5, eraserSize: 10, isEraser: false });
+  const redrawQueuedRef = useRef(false);
+  const queueLiveRedraw = useCallback(() => {
+    // One redraw per frame at most, however many touch points the
+    // phone reports in between.
+    if (redrawQueuedRef.current) return;
+    redrawQueuedRef.current = true;
+    requestAnimationFrame(() => {
+      redrawQueuedRef.current = false;
+      liveCanvasRef.current?.redraw?.();
+    });
+  }, []);
+
+  brushRef.current = { color: currentColor, brushSize, eraserSize, isEraser };
 
   const colors = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#FFA500', '#800080'];
 
@@ -75,78 +152,77 @@ export default function EnhancedDoodle() {
   const CANVAS_WIDTH = width - 16;
   const CANVAS_HEIGHT = Math.max(260, height - HEADER_TOP_PADDING - 244);
 
-  // Commit the in-progress stroke (if any) and clear the ghost path.
-  // Every touch exit — end, cancel, second finger for zoom — goes
-  // through here so a half-drawn stroke is never left floating
-  // uncommitted on the canvas.
-  const commitCurrentPath = () => {
-    const committed = doodlePathForCommit(currentPathRef.current);
-    currentPathRef.current = '';
-    livePathRef.current = null;
-    lastPointRef.current = null;
+  // Commit the in-progress stroke (if any). Every touch exit —
+  // end, cancel, second finger for zoom — goes through here so a
+  // half-drawn stroke is never left floating uncommitted.
+  const commitCurrentPath = useCallback(() => {
+    if (!drawingRef.current) return;
     drawingRef.current = false;
-    setCurrentPath('');
-    setDrawing(false);
-    if (committed) {
-      setPaths((prev) => [
-        ...prev,
-        {
-          d: committed,
-          color: isEraser ? "#fff" : currentColor,
-          strokeWidth: isEraser ? eraserSize : brushSize,
-        },
-      ]);
+    lastPointRef.current = null;
+    const live = livePathRef.current;
+    if (live && !live.isEmpty()) {
+      const brush = brushRef.current;
+      const stroke: Stroke = {
+        id: ++strokeIdRef.current,
+        // Copy: the live path object is reset and reused for the
+        // next stroke, finished strokes keep their own geometry.
+        path: live.copy(),
+        color: brush.isEraser ? "#fff" : brush.color,
+        strokeWidth: brush.isEraser ? brush.eraserSize : brush.brushSize,
+      };
+      setPaths((prev) => [...prev, stroke]);
       setRedoStack([]);
     }
-  };
+    live?.reset();
+    queueLiveRedraw();
+  }, [queueLiveRedraw]);
 
-  const handleTouchStart = (e: any) => {
+  const handleTouchStart = useCallback((e: any) => {
     // Only start drawing if exactly one finger; a second finger means
     // zoom, so commit what was drawn instead of leaving a ghost.
-    if (e.nativeEvent.touches.length === 1) {
-      if (currentPathRef.current) commitCurrentPath();
-      const { locationX, locationY } = e.nativeEvent;
-      currentPathRef.current = `M${locationX.toFixed(1)},${locationY.toFixed(1)}`;
-      const live = SkiaApi?.Path?.Make?.();
-      if (live) {
-        live.moveTo(locationX, locationY);
-        live.lineTo(locationX + 0.01, locationY);
-      }
-      livePathRef.current = live ?? null;
-      lastPointRef.current = { x: locationX, y: locationY };
-      drawingRef.current = true;
-      setCurrentPath(currentPathRef.current);
-      setDrawing(true);
-    } else {
+    if (e.nativeEvent.touches.length !== 1) {
       commitCurrentPath();
+      return;
     }
-  };
+    if (drawingRef.current) commitCurrentPath();
+    const { locationX, locationY } = e.nativeEvent;
+    const live = livePathRef.current;
+    if (!live) return;
+    live.reset();
+    live.moveTo(locationX, locationY);
+    // Tiny first segment so a single tap still leaves a dot.
+    live.lineTo(locationX + 0.01, locationY);
+    lastPointRef.current = { x: locationX, y: locationY };
+    drawingRef.current = true;
+    queueLiveRedraw();
+  }, [commitCurrentPath, queueLiveRedraw]);
 
-  const handleTouchMove = (e: any) => {
+  const handleTouchMove = useCallback((e: any) => {
     if (!drawingRef.current) return;
     if (e.nativeEvent.touches.length !== 1) return; // ignore if multi-touch
     const { locationX, locationY } = e.nativeEvent;
     const last = lastPointRef.current;
-    // Skip points closer than a pixel: the line looks the same and
-    // the path stays short on slow phones.
-    if (last && Math.abs(locationX - last.x) < 1 && Math.abs(locationY - last.y) < 1) return;
-    lastPointRef.current = { x: locationX, y: locationY };
-    currentPathRef.current += ` L${locationX.toFixed(1)},${locationY.toFixed(1)}`;
-    if (livePathRef.current) {
-      livePathRef.current.lineTo(locationX, locationY);
-      skiaCanvasRef.current?.redraw?.();
-    } else {
-      setCurrentPath(currentPathRef.current);
+    // Skip points too close to see: the line looks the same and the
+    // path stays short. The gap shrinks as the user zooms in, so
+    // zoomed-in drawing keeps its detail.
+    const minGap = 1.2 / zoomRef.current;
+    if (last) {
+      const dx = locationX - last.x;
+      const dy = locationY - last.y;
+      if (dx * dx + dy * dy < minGap * minGap) return;
     }
-  };
+    lastPointRef.current = { x: locationX, y: locationY };
+    livePathRef.current?.lineTo(locationX, locationY);
+    queueLiveRedraw();
+  }, [queueLiveRedraw]);
 
-  const handleTouchEnd = () => {
+  const handleTouchEnd = useCallback(() => {
     commitCurrentPath();
-  };
+  }, [commitCurrentPath]);
 
-  const handleTouchCancel = () => {
+  const handleTouchCancel = useCallback(() => {
     commitCurrentPath();
-  };
+  }, [commitCurrentPath]);
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -172,7 +248,7 @@ export default function EnhancedDoodle() {
 
 
   const handleClose = () => {
-    if (paths.length === 0 && !currentPathRef.current) { router.back(); return; }
+    if (paths.length === 0 && !drawingRef.current) { router.back(); return; }
     Alert.alert('Discard doodle?', 'Your drawing will be lost.', [
       { text: 'Keep drawing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: () => router.back() },
@@ -192,18 +268,16 @@ export default function EnhancedDoodle() {
   }, [paths]);
 
   const handleClear = () => {
-    if (paths.length === 0 && !currentPath) return;
+    if (paths.length === 0 && !drawingRef.current) return;
     Alert.alert('Clear Doodle', 'Remove the whole drawing? This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Clear', style: 'destructive', onPress: () => {
         setPaths([]);
         setRedoStack([]);
-        currentPathRef.current = '';
-        livePathRef.current = null;
+        livePathRef.current?.reset();
         lastPointRef.current = null;
         drawingRef.current = false;
-        setCurrentPath('');
-        setDrawing(false);
+        queueLiveRedraw();
       } },
     ]);
   };
@@ -331,7 +405,7 @@ export default function EnhancedDoodle() {
         <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1 }} numberOfLines={1} adjustsFontSizeToFit>
           Digital Doodle
         </Text>
-        <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>{zoomLevel.toFixed(1)}x</Text>
+        <ZoomLabel register={zoomLabelRef} />
       </View>
 
       {/* Color Palette - Pastel Colors */}
@@ -444,94 +518,54 @@ export default function EnhancedDoodle() {
         </View>
       </View>
 
-      {/* Enhanced Canvas Area with Two-Finger Zoom */}
-      <View style={{ flex: 1, paddingHorizontal: 16, paddingBottom: 8 }}>
-        <ScrollView
-          ref={scrollViewRef}
-          style={{ flex: 1 }}
-          contentContainerStyle={{
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: '100%',
+      {/* Canvas with two-finger zoom. No scroll layer around it:
+          it only competed with the drawing touches. */}
+      <View style={{ flex: 1, paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          ref={canvasRef}
+          style={{
+            // White paper on purpose: the eraser paints white, so the
+            // sheet must stay white; only the frame is themed.
+            backgroundColor: '#fff',
+            borderRadius: 20,
+            overflow: 'hidden',
+            width: CANVAS_WIDTH,
+            height: CANVAS_HEIGHT,
+            elevation: 4,
+            shadowColor: '#8B7AC8',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.12,
+            shadowRadius: 4,
+            borderWidth: 2,
+            borderColor: '#D9CFF5',
           }}
-          minimumZoomScale={1}
-          maximumZoomScale={3}
-          bouncesZoom={true}
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
-          pinchGestureEnabled={true}
-          scrollEnabled={false}
-          centerContent={true}
-
         >
-          <View
-            ref={canvasRef}
-            style={{
-              // White paper on purpose: the eraser paints white, so the
-              // sheet must stay white; only the frame is themed.
-              backgroundColor: '#fff',
-              borderRadius: 20,
-              overflow: 'hidden',
-              width: CANVAS_WIDTH,
-              height: CANVAS_HEIGHT,
-              elevation: 4,
-              shadowColor: '#8B7AC8',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.12,
-              shadowRadius: 4,
-              borderWidth: 2,
-              borderColor: '#D9CFF5',
+          <ReactNativeZoomableView
+            maxZoom={5.5}
+            minZoom={1}
+            zoomStep={0.5}
+            initialZoom={1}
+            bindToBorders={true}
+            panEnabled={false}
+            style={{ flex: 1, width: '100%' }}
+            onZoomAfter={(event, gestureState, zoomableViewEventObject) => {
+              zoomRef.current = zoomableViewEventObject.zoomLevel;
+              zoomLabelRef.current?.(zoomableViewEventObject.zoomLevel);
             }}
           >
-            <TouchableWithoutFeedback>
-              <View style={{ width: '100%', height: '100%', }}>
-                <ReactNativeZoomableView
-                  maxZoom={5.5}
-                  minZoom={1}
-                  zoomStep={0.5}
-                  initialZoom={1}
-                  bindToBorders={true}
-                  panEnabled={false}
-                  style={{flex: 1, display: 'flex',  width: "100%"}}
-                  onZoomAfter={(event, gestureState, zoomableViewEventObject) => {
-                    setZoomLevel(zoomableViewEventObject.zoomLevel);
-                  }}
-                >
-                <Canvas
-                  ref={skiaCanvasRef}
-                  style={{ width: '100%', height: '100%', }}
-                  onTouchStart={handleTouchStart}
-                  onTouchMove={handleTouchMove}
-                  onTouchEnd={handleTouchEnd}
-                  onTouchCancel={handleTouchCancel}
-                >
-                  {paths.map((p, i) => (
-                    <Path
-                      key={i}
-                      path={p.d}
-                      color={p.color}
-                      style="stroke"
-                      strokeWidth={p.strokeWidth}
-                      strokeCap="round"
-                      strokeJoin="round"
-                    />
-                  ))}
-                  {drawing && currentPath ? (
-                    <Path
-                      path={livePathRef.current ?? doodlePathForCommit(currentPath) ?? currentPath}
-                      color={isEraser ? '#fff' : currentColor}
-                      style="stroke"
-                      strokeWidth={isEraser ? eraserSize : brushSize}
-                      strokeCap="round"
-                      strokeJoin="round"
-                    />
-                  ) : null}
-                </Canvas>
-                </ReactNativeZoomableView>
-              </View>
-            </TouchableWithoutFeedback>
-          </View>
-        </ScrollView>
+            <DoodleCanvas
+              paths={paths}
+              livePath={livePathRef.current}
+              liveColor={isEraser ? '#fff' : currentColor}
+              liveWidth={isEraser ? eraserSize : brushSize}
+              liveCanvasRef={liveCanvasRef}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchCancel}
+            />
+          </ReactNativeZoomableView>
+        </View>
       </View>
 
       {/* Bottom Controls */}
@@ -568,12 +602,12 @@ export default function EnhancedDoodle() {
 
         <TouchableOpacity
           onPress={saveToGallery}
-          disabled={isSaving || (paths.length === 0 && !currentPath)}
+          disabled={isSaving || paths.length === 0}
           accessibilityRole="button"
           accessibilityLabel="Share doodle"
-          accessibilityState={{ disabled: isSaving || (paths.length === 0 && !currentPath), busy: isSaving }}
+          accessibilityState={{ disabled: isSaving || paths.length === 0, busy: isSaving }}
           style={{
-            backgroundColor: paths.length === 0 && !currentPath ? Colors.surface : isSaving ? '#6EE7B7' : '#A7F3D0',
+            backgroundColor: paths.length === 0 ? Colors.surface : isSaving ? '#6EE7B7' : '#A7F3D0',
             opacity: isSaving ? 0.65 : 1,
             flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
             elevation: 2,
@@ -583,7 +617,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Ionicons name={isSaving ? 'hourglass-outline' : 'share-outline'} size={20} color="#5B4BC4" style={{ opacity: paths.length === 0 && !currentPath ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 && !currentPath ? 0.3 : 1 }}>{isSaving ? 'Sharing…' : 'Share'}</Text>
+          <Ionicons name={isSaving ? 'hourglass-outline' : 'share-outline'} size={20} color="#5B4BC4" style={{ opacity: paths.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 ? 0.3 : 1 }}>{isSaving ? 'Sharing…' : 'Share'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleUndo}

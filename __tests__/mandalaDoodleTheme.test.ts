@@ -52,7 +52,28 @@ describe('doodle drawing area', () => {
     expect(src).toContain('useKeyboardComposerInset()');
     expect(src).toContain("behavior={Platform.OS === 'ios' ? 'padding' : undefined}");
     expect(src).toContain('paddingBottom: keyboardInset');
-    expect(src).toContain("color: isEraser ? \"#fff\" : currentColor");
+    expect(src).toContain("color: brush.isEraser ? \"#fff\" : brush.color");
+  });
+});
+
+describe('drawing speed (Varun, 22 Dec)', () => {
+  it('doodle redraws only the live stroke while drawing', () => {
+    const src = read('src/features/student/screens/DoodleScreen.tsx');
+    // Finished strokes apne canvas par, live stroke alag canvas par
+    expect(src).toContain('const DoodleCanvas = memo(');
+    expect(src).toContain('path: live.copy()');
+    expect(src).toContain('requestAnimationFrame');
+    // Path string har touch point par dobara nahi banti
+    expect(src).not.toContain('currentPathRef');
+  });
+
+  it('mandala zooms one Skia canvas, parts parsed once and cached', () => {
+    const src = read('src/features/toolkit/screens/mandala-editor.tsx');
+    expect(src).toContain('MakeFromSVGString');
+    expect(src).toContain('parsedPartsCache');
+    expect(src).toContain('part.path.contains(x, y)');
+    // SVG wala purana canvas fallback ke roop mein bacha hai
+    expect(src).toContain('SvgMandalaCanvas');
   });
 });
 

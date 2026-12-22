@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useState, useRef } from "react";
+import { logger } from "@/lib/logger";
 import { LinearGradient } from 'expo-linear-gradient';
-import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions } from "react-native";
+import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions, InteractionManager } from "react-native";
 import * as Sharing from "expo-sharing";
 import Svg, { Path } from "react-native-svg";
 import { mandalaTemplates } from "@/constants/data/mandala-data";
@@ -18,6 +19,129 @@ import { Alert } from '@/lib/appAlert';
 // action buttons) in the app's yellowish + purple forced-light theme.
 // The mandala artwork, its paths, the colour palette and the colouring
 // logic below are unchanged.
+// The mandala is drawn on one Skia canvas instead of up to ~1206
+// separate SVG views: pinch zoom then scales one GPU texture
+// instead of redrawing every part on every frame, which was the
+// zoom lag. The canvas is rendered at double size and scaled down
+// so zooming in stays sharp. If Skia is unavailable the old SVG
+// canvas below is used unchanged.
+let SkiaCanvas: any = null;
+let SkiaPath: any = null;
+let SkiaGroup: any = null;
+let SkiaApi: any = null;
+try {
+  const Skia = require("@shopify/react-native-skia");
+  SkiaCanvas = Skia.Canvas;
+  SkiaPath = Skia.Path;
+  SkiaGroup = Skia.Group;
+  SkiaApi = Skia.Skia;
+} catch (error) {
+  logger.warn('Skia not available in this environment:', error instanceof Error ? error.message : String(error));
+}
+
+type MandalaPartData = {
+  id: number;
+  path: any;
+  defaultFill: string;
+  bounds: { x: number; y: number; width: number; height: number };
+};
+
+// Parsed parts are cached per template: switching back to a design
+// never parses its path strings again.
+const parsedPartsCache = new Map<number, MandalaPartData[]>();
+function getParsedParts(template: MandalaTemplate): MandalaPartData[] {
+  const cached = parsedPartsCache.get(template.id);
+  if (cached) return cached;
+  const parts: MandalaPartData[] = [];
+  for (const part of template.path) {
+    const path = SkiaApi?.Path?.MakeFromSVGString?.(part.d);
+    if (path) {
+      parts.push({ id: part.id, path, defaultFill: part.defaultFill, bounds: path.getBounds() });
+    }
+  }
+  parsedPartsCache.set(template.id, parts);
+  return parts;
+}
+
+// One mandala part on the Skia canvas, with its own fill state like
+// the SVG version: a tap recolours only this part.
+const MandalaPart = memo(function MandalaPart({ part, strokeWidth, register }: {
+  part: MandalaPartData; strokeWidth: number;
+  register: (id: number, setFill: (fill: string) => void, defaultFill: string) => () => void;
+}) {
+  const [fill, setFill] = useState(part.defaultFill);
+  useEffect(() => register(part.id, setFill, part.defaultFill), [part, register]);
+  return (
+    <>
+      <SkiaPath path={part.path} color={fill} style="fill" />
+      <SkiaPath path={part.path} color="black" style="stroke" strokeWidth={strokeWidth} />
+    </>
+  );
+});
+
+// Hint text keeps its own zoom state: pinch zoom must not
+// re-render the whole screen just to update "1.5x".
+const CanvasHint = memo(function CanvasHint({ register }: {
+  register: { current: ((zoom: number) => void) | null };
+}) {
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    register.current = setZoom;
+    return () => { register.current = null; };
+  }, [register]);
+  return (
+    <Text style={styles.canvasHint}>
+      Tap a part to colour it · Pinch to zoom{zoom > 1 ? ` · ${zoom.toFixed(1)}x` : ''}
+    </Text>
+  );
+});
+
+const SkiaMandalaCanvas = memo(function SkiaMandalaCanvas({ template, size, register, onTap }: {
+  template: MandalaTemplate; size: number;
+  register: (id: number, setFill: (fill: string) => void, defaultFill: string) => () => void;
+  onTap: (x: number, y: number) => void;
+}) {
+  const parts = getParsedParts(template);
+  // Double-size canvas scaled down: the zoom texture holds twice
+  // the detail, so pinch zoom stays sharp instead of blurring.
+  const scale = (size * 2) / 500;
+  return (
+    <View style={{ width: size, height: size }}>
+      <SkiaCanvas
+        style={{
+          position: "absolute",
+          left: -size / 2,
+          top: -size / 2,
+          width: size * 2,
+          height: size * 2,
+          transform: [{ scale: 0.5 }],
+        }}
+      >
+        <SkiaGroup transform={[{ translateX: -5 * scale }, { translateY: -5 * scale }, { scale }]}>
+          {parts.map((part) => (
+            <MandalaPart
+              key={`${template.id}-${part.id}`}
+              part={part}
+              strokeWidth={template.strokeWidth}
+              register={register}
+            />
+          ))}
+        </SkiaGroup>
+      </SkiaCanvas>
+      <View
+        style={{ position: "absolute", top: 0, left: 0, width: size, height: size }}
+        onTouchStart={(event) => {
+          if (event.nativeEvent.touches.length !== 1) return;
+          const { locationX, locationY } = event.nativeEvent;
+          // Screen point back into template coordinates (the old
+          // SVG viewBox was "5 5 500 500").
+          onTap((locationX * 500) / size + 5, (locationY * 500) / size + 5);
+        }}
+      />
+    </View>
+  );
+});
+
 // One SVG path with its own fill state: a colour tap updates only
 // the tapped part, so the other paths (up to ~1206) and the whole
 // screen skip re-rendering on old phones. Artwork/palette/logic
@@ -42,7 +166,7 @@ const MandalaPath = memo(function MandalaPath({ id, d, defaultFill, strokeWidth,
 
 // The full mandala, memoised so colour taps and zoom text changes
 // never rebuild the path list.
-const MandalaCanvas = memo(function MandalaCanvas({ template, size, onPress, register }: {
+const SvgMandalaCanvas = memo(function SvgMandalaCanvas({ template, size, onPress, register }: {
   template: MandalaTemplate; size: number;
   onPress: (id: number) => void;
   register: (id: number, setFill: (fill: string) => void, defaultFill: string) => () => void;
@@ -87,7 +211,7 @@ const SampleMandala = () => {
   );
   const [selectedTemplate, setSelectedTemplate] = useState<MandalaTemplate | null>(null);
   const [hasColouring, setHasColouring] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(1);
+  const zoomHintRef = useRef<((zoom: number) => void) | null>(null);
 
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [selectedColor, setSelectedColor] = useState<string>("#FF0000");
@@ -156,6 +280,50 @@ const SampleMandala = () => {
     pathColorsRef.current[id] = selectedColorRef.current;
     fillSettersRef.current.get(id)?.setFill(selectedColorRef.current);
     setHasColouring(true);
+  }, []);
+
+  // Tap on the Skia canvas: topmost part under the finger wins,
+  // same as the old SVG paths. Bounds are checked first so the
+  // exact shape test runs only for the few parts near the tap.
+  const handleTap = useCallback((x: number, y: number) => {
+    const template = selectedTemplateRef.current;
+    if (!template || !SkiaApi) return;
+    const parts = getParsedParts(template);
+    const pad = template.strokeWidth / 2 + 1;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const part = parts[i];
+      const b = part.bounds;
+      if (x < b.x - pad || x > b.x + b.width + pad || y < b.y - pad || y > b.y + b.height + pad) continue;
+      if (part.path.contains(x, y)) {
+        handlePress(part.id);
+        return;
+      }
+    }
+  }, [handlePress]);
+
+  // Parse every template once, quietly after the screen settles,
+  // one at a time: tapping a design then opens it instantly
+  // instead of parsing up to ~1206 paths on the tap.
+  useEffect(() => {
+    if (!SkiaApi) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const queue = mandalaTemplates.filter((template) => !parsedPartsCache.has(template.id));
+    const parseNext = () => {
+      if (cancelled) return;
+      const template = queue.shift();
+      if (!template) return;
+      getParsedParts(template);
+      timer = setTimeout(parseNext, 250);
+    };
+    const task = InteractionManager.runAfterInteractions(() => {
+      timer = setTimeout(parseNext, 400);
+    });
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      task.cancel();
+    };
   }, []);
 
   // inside your component
@@ -317,7 +485,7 @@ const SampleMandala = () => {
                   contentHeight={canvasSize}
                   style={{ width: canvasSize, height: canvasSize }}
                   onZoomAfter={(event, gestureState, zoomableViewEventObject) => {
-                    setZoomLevel(zoomableViewEventObject.zoomLevel);
+                    zoomHintRef.current?.(zoomableViewEventObject.zoomLevel);
                   }}
                 >
                   <View
@@ -331,18 +499,25 @@ const SampleMandala = () => {
                       backgroundColor: "#FFFFFF",
                     }}
                   >
-                    <MandalaCanvas
-                      template={selectedTemplate}
-                      size={canvasSize}
-                      onPress={handlePress}
-                      register={registerPath}
-                    />
+                    {SkiaCanvas ? (
+                      <SkiaMandalaCanvas
+                        template={selectedTemplate}
+                        size={canvasSize}
+                        register={registerPath}
+                        onTap={handleTap}
+                      />
+                    ) : (
+                      <SvgMandalaCanvas
+                        template={selectedTemplate}
+                        size={canvasSize}
+                        onPress={handlePress}
+                        register={registerPath}
+                      />
+                    )}
                   </View>
                 </ReactNativeZoomableView>
               </View>
-              <Text style={styles.canvasHint}>
-                Tap a part to colour it · Pinch to zoom{zoomLevel > 1 ? ` · ${zoomLevel.toFixed(1)}x` : ''}
-              </Text>
+              <CanvasHint register={zoomHintRef} />
             </>
           ) : (
             <View style={[styles.emptyCanvas, { width: canvasSize, height: canvasSize }]}>
