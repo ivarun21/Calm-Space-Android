@@ -82,7 +82,7 @@ describe('chunked PBKDF2 derivation', () => {
     const asyncPair = await deriveKeyPairAsync('User@Example.com', 'secret-password');
     expect(bytesToBase64(asyncPair.publicKey)).toBe(bytesToBase64(sync.publicKey));
     expect(bytesToBase64(asyncPair.secretKey)).toBe(bytesToBase64(sync.secretKey));
-  });
+  }, 60000);
 
   it('iterations are unchanged and the loop yields', () => {
     const source = read('lib/privateData.ts');

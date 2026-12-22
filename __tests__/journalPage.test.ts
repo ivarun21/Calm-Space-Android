@@ -22,7 +22,16 @@ describe('my journal page', () => {
 
   it('neeche plus sirf gratitude kholta hai', () => {
     expect(journal).toContain('accessibilityLabel="Add gratitude"');
-    expect(journal).not.toContain('Write today\'s entry"');
+    expect(journal).toContain('onPress={() => openGratitudeModal()}');
+    // "Write today's entry" plus nahi hai: purani date khuli ho tab
+    // aaj ki entry par wapas jaane ka link hai
+    expect(journal).toContain('selectedDate !== getLocalDateKey()');
+    expect(journal).toContain('onPress={openToday}');
+  });
+
+  it('entry autosave hoti hai, Save Entry button nahi hai', () => {
+    expect(journal).toContain('accessibilityLabel="Entry autosaved"');
+    expect(journal).toContain('>Autosaved</Text>');
   });
 
   it('toolkit mein Breathing aur Free Doodling nahi hain', () => {

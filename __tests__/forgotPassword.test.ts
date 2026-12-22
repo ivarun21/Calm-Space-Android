@@ -65,7 +65,8 @@ describe('forgot password', () => {
     expect(login).toContain("router.push('/forgot-password')");
     expect(login).toContain('Forgot Password?');
     const screen = read('src/features/auth/screens/ForgotPasswordScreen.tsx');
-    expect(screen).toContain('cannot be opened with the');
+    // Reset ke baad entry par security PIN ek baar manga jata hai.
+    expect(screen).toContain('ask for your security PIN');
     expect(screen).toContain('verifyResetOtp');
     expect(screen).toContain('5 minutes and only once');
     const migration = read(

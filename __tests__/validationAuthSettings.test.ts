@@ -113,8 +113,10 @@ describe('auth/settings screens wire the validators in', () => {
     const src = read('components/settings/MfaSettingsSection.tsx');
     expect(src).toContain('maxLength={INPUT_LIMITS.existingPassword}');
     expect(src).toContain('!password.trim()');
-    // Code fields stay digits-only, exactly 6.
-    expect(src).toContain("replace(/\\D/g, '').slice(0, 6)");
+    // Code fields PinBoxes se hain: digits-only, exactly 6 wahi rakhta hai.
+    expect(src).toContain('<PinBoxes');
+    expect(read('components/PinBoxes.tsx'))
+      .toContain("replace(/\\D/g, '').slice(0, 6)");
   });
 
   it('change-password screens treat a whitespace-only current password as empty', () => {

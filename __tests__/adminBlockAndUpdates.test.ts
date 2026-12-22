@@ -107,18 +107,43 @@ describe('admin block = login band (point 11+13)', () => {
     ]);
   });
 
-  it('migration baaki ho to user_blocks row fallback hai, duplicate bhi safal', async () => {
+  it('migration baaki ho to fallback jhoothi safalta nahi, duplicate par bhi notSwitchedOn', async () => {
+    const inserts: unknown[] = [];
     const client = {
       rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }),
-      from: () => ({
-        insert: async () => ({ error: { code: '23505', message: 'duplicate' } }),
-        delete: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
-      }),
+      from: (table: string) => table === 'profiles'
+        ? {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { id: USER, type: 'STUDENT', email: 'student@sgtuniversity.org' },
+                  error: null,
+                }),
+              }),
+            }),
+          }
+        : {
+            insert: async (rows: unknown) => {
+              inserts.push(rows);
+              return { error: { code: '23505', message: 'duplicate' } };
+            },
+            delete: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
+          },
     };
-    await expect(setAdminBlock(ADMIN, USER, true, client))
-      .resolves.toEqual({ ok: true, via: 'direct' });
-    await expect(setAdminBlock(ADMIN, USER, false, client))
-      .resolves.toEqual({ ok: true, via: 'direct' });
+    // Sirf user_blocks row se login band nahi hota, isliye Admin ko
+    // "blocked ho gaya" kabhi nahi dikhna chahiye; row phir bhi
+    // rakhi jaati hai taaki migration par backfill ho jaaye.
+    await expect(setAdminBlock(ADMIN, USER, true, client)).resolves.toEqual({
+      ok: false,
+      notSwitchedOn: true,
+      error: expect.stringContaining('not switched on'),
+    });
+    expect(inserts).toEqual([[{ blocker_id: ADMIN, blocked_id: USER }]]);
+    await expect(setAdminBlock(ADMIN, USER, false, client)).resolves.toEqual({
+      ok: false,
+      notSwitchedOn: true,
+      error: expect.stringContaining('not switched on'),
+    });
   });
 
   it('admin khud ko block nahi kar sakta', async () => {
@@ -157,7 +182,7 @@ describe('admin block = login band (point 11+13)', () => {
     const provider = read('src/providers/AuthProvider.tsx');
     expect(provider).toContain('fetchAdminBlockedStatus(sessionUserId)');
     expect(provider).toContain('admin_block_watch_');
-    expect(provider).toContain('30_000');
+    expect(provider).toContain('180_000');
     expect(provider).toContain("signOut({ scope: 'local' })");
   });
 
@@ -205,12 +230,12 @@ describe('admin messages proper (point 8)', () => {
     const inbox = read('src/features/student/screens/MessagesScreen.tsx');
     expect(inbox).not.toContain('loadConversations');
     expect(inbox).toContain('aliases[item.sender_id] || item.sender_name');
-    expect(inbox).toContain('void loadAliases(Array.from(participantIds))');
+    expect(inbox).toContain('void loadAliases(Array.from(participantIds), sequence)');
   });
 
   it('chat header naam profile se bhi aata hai, admin block chat se bhi admin-block hai', () => {
     const chat = read('src/features/student/screens/ChatScreen.tsx');
-    expect(chat).toContain('participantPublic?.name');
+    expect(chat).toContain('participantPublicName');
     expect(chat).toContain('toggleAdminBlock(');
     expect(chat).toContain("=== 'ADMIN'");
   });
@@ -231,9 +256,9 @@ describe('authenticator button sirf setup walon par (point 10)', () => {
 
   it('card par button hasAuthenticator se bandha hai, fallback note hai', () => {
     const card = read('components/admin/AdminUserCard.tsx');
-    expect(card).toContain('hasAuthenticator && user.type');
+    expect(card).toContain('hasAuthenticator && !isSelf && !isAdmin');
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
-    expect(home).toContain('hasAuthenticator={authenticatorIds?.has(user.id) ?? false}');
+    expect(home).toContain('hasAuthenticator={authenticatorIds ? authenticatorIds.has(user.id) : null}');
     expect(home).toContain('Remove Authenticator button is hidden');
     expect(home).toContain('markAuthenticatorRemoved(user.id)');
   });

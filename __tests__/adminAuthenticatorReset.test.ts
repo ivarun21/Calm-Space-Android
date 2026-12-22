@@ -68,7 +68,7 @@ describe('admin authenticator reset', () => {
   it('button sits on the user card with a confirm before removing', () => {
     const card = read('components/admin/AdminUserCard.tsx');
     expect(card).toContain('Remove Authenticator');
-    expect(card).toContain("hasAuthenticator && user.type !== 'ADMIN'");
+    expect(card).toContain('hasAuthenticator && !isSelf && !isAdmin');
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain("'Remove authenticator?'");
     expect(home).toContain('removeUserAuthenticator(adminId, user)');

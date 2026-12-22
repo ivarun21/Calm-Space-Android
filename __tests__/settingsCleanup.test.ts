@@ -25,8 +25,8 @@ describe('Settings cleanup (Varun, 20 Dec 2026)', () => {
 
   it('replaces Emergency Contacts with Need Help and a question mark', () => {
     expect(student).not.toContain('Emergency Contacts');
-    expect(student).toContain("'help-circle-outline', 'Need Help'");
-    expect(student).toContain("router.push('/help'");
+    expect(student).toContain("row('help-circle-outline', 'Need Help?'");
+    expect(student).toContain("router.push('/help' as never)");
     expect(expert).not.toContain('Emergency Contacts');
   });
 });

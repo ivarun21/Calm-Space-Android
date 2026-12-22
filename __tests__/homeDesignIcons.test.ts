@@ -12,8 +12,15 @@ describe('home design (Varun Evening Calm screenshot, 19 Dec)', () => {
     expect(src).toContain("icon: 'bar-chart'");
     expect(src).toContain("icon: 'people'");
     expect(src).toContain("icon: 'settings-outline'");
-    expect(src).toContain('Plain icon only, no circle background');
     expect(src).toContain("tabBar: '#F6F4FD'");
+    // Bar ab shared GlassTabBar hai: sliding bubble active tab ke
+    // peeche, icon plain (koi circle background nahi), active blue
+    expect(src).toContain('<GlassTabBar');
+    const bar = fs.readFileSync(
+      path.join(__dirname, '..', 'components/GlassTabBar.tsx'), 'utf8');
+    expect(bar).toContain('styles.bubble');
+    expect(bar).toContain("color={selected ? '#2E6BD8' : '#6E6A85'}");
+    expect(bar).toContain('rgba(246,244,253,0.55)');
   });
 
   it('header shows real date, time-based Calm heading and real streak only', () => {

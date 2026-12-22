@@ -16,8 +16,10 @@ describe('mandala canvas size', () => {
     expect(editor).toContain('width: canvasSize, height: canvasSize');
     expect(editor).toContain('contentWidth={canvasSize}');
     expect(editor).toContain('contentHeight={canvasSize}');
-    expect(editor).toContain('width={canvasSize}');
-    expect(editor).toContain('height={canvasSize}');
+    // Svg memoised MandalaCanvas mein hai, size wahi canvasSize jaata hai
+    expect(editor).toContain('size={canvasSize}');
+    expect(editor).toContain('width={size}');
+    expect(editor).toContain('height={size}');
   });
 
   it('never sizes the canvas by flex or percentage again', () => {
@@ -29,7 +31,8 @@ describe('mandala canvas size', () => {
   it('keeps the artwork, viewBox and palette as they were', () => {
     expect(editor).toContain('viewBox="5 5 500 500"');
     expect(editor).toContain('mandalaTemplates');
-    expect(editor).toContain('selectedTemplate.path.map');
-    expect(editor).toContain('fill={pathColors[p.id] || p.defaultFill}');
+    expect(editor).toContain('template.path.map');
+    expect(editor).toContain('defaultFill={p.defaultFill}');
+    expect(editor).toContain('fill={fill}');
   });
 });

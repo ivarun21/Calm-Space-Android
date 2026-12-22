@@ -41,7 +41,11 @@ describe('admin overview and student home labels', () => {
     expect(overview).not.toContain('onOpenMessages');
     expect(overview).not.toContain('Open messages');
     expect(overview).not.toContain('onOpenSupport');
-    expect(overview).toContain('Learning Support');
+    // Learning Support Overview se Admin Settings mein chala gaya.
+    expect(overview).not.toContain('Learning Support');
+    const adminSettings = readFileSync(
+      join(__dirname, '..', 'src/features/admin/screens/AdminSettingsScreen.tsx'), 'utf8');
+    expect(adminSettings).toContain('>Learning Support</Text>');
   });
 
   it('recent bookings start small with show more/less', () => {

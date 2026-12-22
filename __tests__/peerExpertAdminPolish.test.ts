@@ -15,11 +15,18 @@ describe('peer panel audit', () => {
   });
 
   it('approve/reject/complete sirf apni booking par, dusre peer ki nahi', () => {
-    const scoped = clients.match(
-      /\.eq\('expert_registration_number', profile\?\.registration_number\)/g,
-    ) ?? [];
-    // 3 reads (approve/reject/complete) + 4 writes.
+    // Legacy request ID ya registration, dono mein se kisi ek se
+    // judi ho sakti hai; ownerFilter dono ko apne profile se baandhta hai.
+    expect(clients).toContain('expert_id.eq.${profile.id}');
+    expect(clients).toContain('expert_registration_number.eq.${profile.registration_number}');
+    const scoped = clients.match(/\.or\(ownerFilter\)/g) ?? [];
+    // List + approve/reject/complete ke reads aur writes, sab scoped.
     expect(scoped.length).toBeGreaterThanOrEqual(7);
+    // Slot taraf bhi wahi bandish (slot fetch + booked slot free karna).
+    expect(clients).toContain('peer_id.eq.${profile.id}');
+    expect(clients).toContain('peer_registration_number.eq.${profile.registration_number}');
+    expect((clients.match(/\.or\(slotOwnerFilter\)/g) ?? []).length)
+      .toBeGreaterThanOrEqual(2);
   });
 
   it('background refresh silent hai: spinner flicker / alert spam nahi', () => {
@@ -72,8 +79,15 @@ describe('peer panel audit', () => {
 
   it('schedule delete sirf apna slot, stale load guard ke saath', () => {
     const schedule = read('src/features/student/screens/PeerScheduleScreen.tsx');
+    // Delete (single + delete-all) sirf apna slot: ownerFilter ID ya
+    // registration se, aur booked slot kabhi delete nahi hota.
+    expect(schedule).toContain('peer_id.eq.${profile.id}');
+    expect(schedule).toContain('peer_registration_number.eq.${profile.registration_number}');
     expect(schedule).toContain(
-      ".eq('peer_registration_number', profile?.registration_number)\n                .not('is_booked', 'is', true)\n                .is('booked_by', null)",
+      ".eq('id', slotId)\n                .or(ownerFilter)\n                .not('is_booked', 'is', true)\n                .is('booked_by', null)",
+    );
+    expect(schedule).toContain(
+      ".or(ownerFilter)\n                .eq('date', dateString)\n                .not('is_booked', 'is', true)\n                .is('booked_by', null)",
     );
     expect(schedule).toContain('scheduleLoadSeq');
     expect(schedule).toContain('slotLoadSeq');

@@ -20,11 +20,17 @@ describe('mood calendar recommendation', () => {
     expect(new Set(thoughts).size).toBe(3);
   });
 
-  it('mood na ho to bhi thought dikhta hai, calendar ke upar', () => {
+  it('mood na ho to bhi sujhaav milta hai, aaj ki reflection mein', () => {
     expect(moodRecommendation(null).title.length).toBeGreaterThan(0);
+    expect(moodRecommendation(null).thought.length).toBeGreaterThan(0);
     const calendar = read('components/student/MoodCalendar.tsx');
     expect(calendar).toContain('moodRecommendation(latestToday?.label');
-    expect(calendar.indexOf('recommendation.title')).toBeLessThan(calendar.indexOf('calendar.map'));
+    // Sujhaav calendar ke neeche Daily Reflection card mein hai,
+    // aur sirf jab aaj ka din chuna ho.
+    expect(calendar.indexOf('recommendation.title'))
+      .toBeGreaterThan(calendar.indexOf('calendar.map'));
+    expect(calendar).toContain('isSelectedToday && (');
+    expect(calendar).toContain("Today's suggestion: {recommendation.title}");
   });
 });
 

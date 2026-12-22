@@ -13,17 +13,23 @@ describe('mandala drawing area', () => {
   const src = read('src/features/toolkit/screens/mandala-editor.tsx');
 
   it('canvas is near-full-width and flexes into spare height', () => {
-    expect(src).toContain('windowWidth - 16');
+    // Measured card se sabse bada square; pehle frame par
+    // near-full-width fallback
+    expect(src).toContain('canvasArea.width - 12');
+    expect(src).toContain('windowWidth - 28');
     expect(src).not.toContain('windowWidth - 64');
     expect(src).toMatch(/canvasCard: \{\s*\n\s*flex: 1,/);
-    expect(src).toMatch(/canvasBox: \{\s*\n\s*flex: 1,/);
+    // Canvas box flex nahi: explicit square size (flex se collapse)
+    expect(src).toContain('{ width: canvasSize, height: canvasSize }');
     // No outer page scroll stealing canvas height.
     expect(src).not.toContain('styles.scrollContent');
   });
 
   it('keeps artwork, palette and colouring logic, drops the black card', () => {
     expect(src).toContain('viewBox="5 5 500 500"');
-    expect(src).toContain('fill={pathColors[p.id] || p.defaultFill}');
+    // Per-part fill: har path apna rang rakhta hai, default wahi purana
+    expect(src).toContain('defaultFill={p.defaultFill}');
+    expect(src).toContain('fill={fill}');
     for (const hex of ['"#F6C6B8"', '"#FF6B6B"', '"#800080"', '"#808080"']) {
       expect(src).toContain(hex);
     }

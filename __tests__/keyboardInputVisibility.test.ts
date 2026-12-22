@@ -59,7 +59,9 @@ describe('point 2: register form (password) keyboard ke upar', () => {
   });
 
   it('form ke har input par focus-scroll hai, password/confirm samet', () => {
-    const inputs = register.split('<TextInput').length - 1;
+    // TextInput + Recovery PIN ke PinBoxes, dono focus-scroll karte hain
+    const inputs = register.split('<TextInput').length - 1
+      + register.split('<PinBoxes').length - 1;
     const focusHandlers = register.split('onFocus={scrollFocusedIntoView}').length - 1;
     expect(inputs).toBeGreaterThanOrEqual(5);
     expect(focusHandlers).toBe(inputs);
@@ -76,9 +78,13 @@ describe('point 7: authenticator code box mein cursor', () => {
     expect(layout).toContain(
       "useAutoFocusInput(mfaInputRef, mfaStatus === 'challenge' && !mfaBusy)",
     );
-    expect(layout).toContain('showSoftInputOnFocus');
-    expect(layout).toContain('selectTextOnFocus');
-    expect(layout).toContain("textContentType=\"oneTimeCode\"");
+    // Code box ab shared PinBoxes hai: keyboard kholna aur
+    // oneTimeCode usi ke hidden input par hai
+    expect(layout).toContain('<PinBoxes');
+    const pinBoxes = read('components/PinBoxes.tsx');
+    expect(pinBoxes).toContain('showSoftInputOnFocus');
+    expect(pinBoxes).toContain('textContentType="oneTimeCode"');
+    expect(pinBoxes).toContain('autoFocus={autoFocus}');
     // Overlay bhi keyboard ke upar rehta hai
     expect(layout).toContain('paddingBottom: 24 + mfaKeyboardInset');
   });
@@ -108,7 +114,11 @@ describe('point 7: authenticator code box mein cursor', () => {
       'scheduleAutoFocus(() => disableCodeRef.current?.focus())',
     );
     expect(section.split('autoFocus').length - 1).toBeGreaterThanOrEqual(2);
-    expect(section.split('showSoftInputOnFocus').length - 1).toBeGreaterThanOrEqual(3);
+    // Password TextInput par showSoftInputOnFocus yahin hai; enroll aur
+    // disable code PinBoxes hain, unka keyboard PinBoxes kholta hai
+    expect(section.split('<PinBoxes').length - 1).toBe(2);
+    expect(section).toContain('showSoftInputOnFocus');
+    expect(read('components/PinBoxes.tsx')).toContain('showSoftInputOnFocus');
   });
 });
 
@@ -256,7 +266,10 @@ describe('comments sheet flicker / do input (Varun video 19 + 21 Dec)', () => {
 
   it('comments input navigation bar ke upar rehta hai', () => {
     const buddy = read('src/features/student/screens/BuddyConnectScreen.tsx');
-    expect(buddy).toContain('15 + safeInsets.bottom');
+    // Floating input box: side padding, keyboard band ho to
+    // navigation bar ke upar safe inset, khula ho to inset ke upar 12
+    expect(buddy).toContain('marginHorizontal: 18');
+    expect(buddy).toContain('marginBottom: commentsKeyboardInset > 0 ? 12 : Math.max(safeInsets.bottom, 12)');
     expect(buddy).toContain('keyboardShouldPersistTaps="handled"');
     const admin = read('components/admin/modals/CommentsModal.tsx');
     expect(admin).toContain('keyboardInset > 0 ? 20 : 20 + insets.bottom');

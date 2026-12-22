@@ -41,7 +41,7 @@ describe('crash hardening: startup native modules guarded', () => {
   it('font latke to splash timeout se aage badhta hai', () => {
     const src = read('app/_layout.tsx');
     expect(src).toContain('fontTimedOut');
-    expect(src).toContain('setTimeout(() => setFontTimedOut(true), 3000)');
+    expect(src).toContain('setTimeout(() => setFontTimedOut(true), 1000)');
   });
 
   it('R8 keep rules native libraries ko strip nahi karte', () => {

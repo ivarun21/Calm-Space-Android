@@ -22,8 +22,9 @@ describe('mandala surrounding UI (artwork untouched)', () => {
     expect(src).toContain('const MandalaPath = memo(');
     expect(src).toContain('onPressIn={() => onPress(id)}');
     expect(src).toContain('onPress={handlePress}');
-    expect(src).toContain('fill={pathColors[p.id] || p.defaultFill}');
-    expect(src).toContain('strokeWidth={selectedTemplate.strokeWidth}');
+    expect(src).toContain('defaultFill={p.defaultFill}');
+    expect(src).toContain('fill={fill}');
+    expect(src).toContain('strokeWidth={template.strokeWidth}');
   });
 
   it('has a themed header, cards, colour tray and responsive canvas', () => {
@@ -36,7 +37,8 @@ describe('mandala surrounding UI (artwork untouched)', () => {
     expect(src).toContain('Colors.sunGlowSoft');
     expect(src).toContain('Colors.buttonPrimary');
     expect(src).toContain('useWindowDimensions');
-    expect(src).toContain('windowWidth - 16'); // near-full-width canvas, compact tools
+    expect(src).toContain('canvasArea.width - 12'); // measured card ka sabse bada square
+    expect(src).toContain('windowWidth - 28'); // pehle frame ka near-full-width fallback
     expect(src).not.toContain('width: 400');
     // No plain system buttons left.
     expect(src).not.toContain('<Button');

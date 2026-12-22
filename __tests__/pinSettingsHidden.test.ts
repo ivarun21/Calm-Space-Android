@@ -26,7 +26,8 @@ describe('recovery PIN logic, Varun 21 Dec 2026', () => {
   it('naya account PIN set karta hai, gate login ke baad hi hai', () => {
     const register = read('src/features/auth/screens/StudentRegisterScreen.tsx');
     expect(register).toContain('Set Your Recovery PIN');
-    expect(register).toContain('setRecoveryPin(pinSetup.userId');
+    // PIN submit par turant home, save peeche chalta hai.
+    expect(register).toContain('saveRecoveryPinInBackground(pinSetup.userId');
     const layout = read('app/_layout.tsx');
     // Gate sirf signed-in protected area mein lagta hai, login se
     // pehle kabhi nahi.
@@ -39,15 +40,20 @@ describe('recovery PIN logic, Varun 21 Dec 2026', () => {
 
   it('PIN set na ho to set, forgot password ke baad restore, bypass nahi', () => {
     const gate = read('components/RecoveryPinGate.tsx');
-    expect(gate).toContain("setMode(pair ? 'set' : 'error')");
+    // PIN set na ho to set screen turant, key ka wait nahi;
+    // save peeche chal raha ho to dobara nahi dikhta.
+    expect(gate).toContain("if (!hasPin) {");
+    expect(gate).toContain("setMode('set');");
+    expect(gate).toContain('isRecoveryPinSavePending(userId)');
+    expect(gate).toContain('saveRecoveryPinInBackground(userId, email, pin)');
     expect(gate).toContain("if (recoveryNeeded) { if (hasPin) { setMode('restore'); }");
     // Back ya network fail par gate nahi hatta.
     expect(gate).toContain("BackHandler.addEventListener('hardwareBackPress', () => true)");
     expect(gate).toContain("if (hasPin === null) { setMode('error'); return; }");
     expect(gate).toContain('Please Try Again');
-    // Forgot PIN sirf ek galat PIN ke baad.
-    expect(gate).toContain('const [pinWrong, setPinWrong] = useState(false)');
-    expect(gate).toContain("{pinWrong && link('Forgot PIN?', startForgotPin)}");
+    // Forgot PIN button PIN box mein hi hamesha dikhta hai.
+    expect(gate).not.toContain('pinWrong');
+    expect(gate).toContain("{link('Forgot PIN?', startForgotPin)}");
     expect(gate).toContain('restoreKeyPairWithDetails');
     expect(gate).toContain("'forgot-newpin'");
   });

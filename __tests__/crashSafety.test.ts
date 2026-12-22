@@ -82,10 +82,14 @@ describe('crash/hang safety', () => {
     expect(inbox).toContain("(message.message ?? '').toLowerCase()");
   });
 
-  it('peer screens null registration par channel nahi kholte', () => {
-    expect(read('src/features/student/screens/PeerClientsScreen.tsx'))
-      .toContain('if (!isPeer || !profile?.registration_number) return;');
-    expect(read('src/features/student/screens/PeerScheduleScreen.tsx'))
-      .toContain('if (isPeer && profile?.registration_number) {');
+  it('peer screens null registration par dead channel nahi kholte', () => {
+    // Registration null ho to bhi ID wala channel chalta hai;
+    // registration filter eq.null ki jagah eq.-1 (kabhi match nahi).
+    const clients = read('src/features/student/screens/PeerClientsScreen.tsx');
+    expect(clients).toContain('if (!isPeer || !profile?.id) return;');
+    expect(clients).toContain('expert_registration_number=eq.${profile.registration_number ?? -1}');
+    const schedule = read('src/features/student/screens/PeerScheduleScreen.tsx');
+    expect(schedule).toContain('if (isPeer && profile?.id) {');
+    expect(schedule).toContain('peer_registration_number=eq.${profile.registration_number ?? -1}');
   });
 });

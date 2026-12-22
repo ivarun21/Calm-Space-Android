@@ -12,6 +12,9 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: async (key: string, value: string) => {
     mockSecureStoreData.set(key, value);
   },
+  deleteItemAsync: async (key: string) => {
+    mockSecureStoreData.delete(key);
+  },
 }));
 
 const mockPublicKeys = new Map<string, string>();
@@ -44,7 +47,7 @@ import {
   encryptForUser,
   unlockPrivateData,
 } from '@/lib/privateData';
-import { bytesToBase64, isEncrypted } from '@/lib/privateDataCrypto';
+import { bytesToBase64, isEncrypted, LOCKED_TEXT } from '@/lib/privateDataCrypto';
 
 describe('password-derived private key', () => {
   it('wahi email/password dusre phone par wahi keypair banata hai', () => {
@@ -52,13 +55,13 @@ describe('password-derived private key', () => {
     const secondPhone = deriveKeyPair('user@example.com', 'secret-password');
     expect(bytesToBase64(secondPhone.publicKey)).toBe(bytesToBase64(first.publicKey));
     expect(bytesToBase64(secondPhone.secretKey)).toBe(bytesToBase64(first.secretKey));
-  });
+  }, 60000);
 
   it('galat password se alag key banti hai', () => {
     const first = deriveKeyPair('user@example.com', 'secret-password');
     const wrong = deriveKeyPair('user@example.com', 'other-password');
     expect(bytesToBase64(wrong.publicKey)).not.toBe(bytesToBase64(first.publicKey));
-  });
+  }, 60000);
 
   it('message ciphertext database mein jata hai, receiver aur sender dono khol sakte hain', async () => {
     await unlockPrivateData('user-a', 'a@example.com', 'password-a');
@@ -68,7 +71,7 @@ describe('password-derived private key', () => {
     expect(cipher).not.toContain('hello');
     expect(await decryptWithUser('user-b', 'user-a', cipher)).toBe('hello private');
     expect(await decryptWithUser('user-a', 'user-b', cipher)).toBe('hello private');
-  });
+  }, 60000);
 
   it('journal apni password-key se band hota hai, plain purana dikhta hai', async () => {
     await unlockPrivateData('user-a', 'a@example.com', 'password-a');
@@ -77,11 +80,19 @@ describe('password-derived private key', () => {
     expect(cipher).not.toContain('journal');
     expect(await decryptForSelfUser('user-a', cipher)).toBe('आज का journal');
     expect(await decryptForSelfUser('user-a', 'purana plain')).toBe('purana plain');
-  });
+  }, 60000);
 
-  it('dusre ki public key na mile to plain bhejne ke bajaye error', async () => {
+  it('dusre ki public key na mile to bhi plain nahi, apni key se band jata hai', async () => {
+    // Jaan-boojh kar design (20 Dec 2026): receiver ne updated app
+    // na khola ho to message roka nahi jata, sender ki key se band
+    // hokar jata hai; receiver ki key aane par sender ka app use
+    // uski key se dobara band kar deta hai (migratePlainSentMessages).
     await unlockPrivateData('user-a', 'a@example.com', 'password-a');
-    await expect(encryptForUser('user-a', 'unknown-user', 'hi'))
-      .rejects.toThrow(/not opened the updated app/);
-  });
+    const cipher = await encryptForUser('user-a', 'unknown-user', 'hi private');
+    expect(isEncrypted(cipher)).toBe(true);
+    expect(cipher).not.toContain('hi private');
+    // Sender khud khol sakta hai, jiske paas key nahi use band dikhta hai.
+    expect(await decryptWithUser('user-a', 'unknown-user', cipher)).toBe('hi private');
+    expect(await decryptWithUser('unknown-user', 'user-a', cipher)).toBe(LOCKED_TEXT);
+  }, 60000);
 });

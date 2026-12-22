@@ -6,7 +6,8 @@ describe('workflow fixes',()=>{
   const s=read('src/features/student/screens/PeerClientsScreen.tsx');
   expect(s).toContain('reservedForStudent');
   expect(s).toContain('is_booked: false');
-  expect(s).toContain("sessionData.status === 'pending'");
+  expect(s).toContain("sessionData.status !== 'pending'");
+  expect(s).toContain(".eq('status', 'pending')");
  });
  it('student cancel frees slot',()=>{
   const s=read('src/features/student/hooks/useSessionHistory.ts');

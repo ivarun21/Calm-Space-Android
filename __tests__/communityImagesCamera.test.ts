@@ -11,7 +11,7 @@ describe('community images square, cut nahi', () => {
     const feed = read('src/features/student/screens/BuddyConnectScreen.tsx');
     expect(feed).toContain("width: '78%'");
     expect(feed).toContain('aspectRatio: 1');
-    expect(feed).toContain('contentFit="contain"');
+    expect(feed).toContain('<SignedCommunityImage');
     expect(feed).not.toContain('height: 200');
   });
 
@@ -19,13 +19,26 @@ describe('community images square, cut nahi', () => {
     for (const rel of [
       'components/expert/ExpertCommunityTab.tsx',
       'components/admin/CommunityPostCard.tsx',
-      'components/community/CommunityMediaPreview.tsx',
     ]) {
       const src = read(rel);
-      expect(src).toContain('resizeMode="contain"');
+      expect(src).toContain('<SignedCommunityImage');
       expect(src).toContain('aspectRatio: 1');
       expect(src).not.toContain('resizeMode="cover"');
+      expect(src).not.toContain('contentFit="cover"');
     }
+    const preview = read('components/community/CommunityMediaPreview.tsx');
+    expect(preview).toContain('resizeMode="contain"');
+    expect(preview).toContain('aspectRatio: 1');
+  });
+
+  it('signed image contain hai, placeholder bhi utni hi square jagah leta hai', () => {
+    // Asli contain ab shared SignedCommunityImage mein hai (expo +
+    // RN dono); signed URL aane tak placeholder same style rakhta hai
+    const signed = read('components/community/SignedCommunityMedia.tsx');
+    expect(signed).toContain('contentFit="contain"');
+    expect(signed).toContain('resizeMode="contain"');
+    expect(signed).not.toContain('cover');
+    expect(signed).toContain("backgroundColor: '#EFE9FB'");
   });
 });
 

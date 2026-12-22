@@ -10,10 +10,13 @@ const read = (rel: string) => fs.readFileSync(path.join(__dirname, '..', rel), '
 describe('activity logs per-user redesign', () => {
   const logs = read('components/admin/ActivityLogs.tsx');
 
-  it('list mein 3 column square grid, sirf naam aur email', () => {
+  it('list mein 3 column grid, sirf naam aur email', () => {
     expect(logs).toContain('styles.grid');
     expect(logs).toContain("width: '31.5%'");
-    expect(logs).toContain('aspectRatio: 1');
+    // Bandha aspectRatio text ko overlap karata tha; unchai ab
+    // content ke hisaab se badhti hai.
+    expect(logs).toContain('minHeight: 136');
+    expect(logs).not.toContain('aspectRatio: 1');
     expect(logs).toContain('{user.name}');
     expect(logs).toContain('{user.email}');
     expect(logs).toContain('setSelectedId(user.id)');
@@ -62,7 +65,7 @@ describe('activity logs per-user redesign', () => {
 
   it('click par do section: User Details aur Activity', () => {
     expect(logs).toContain('User Details');
-    expect(logs).toContain('>Activity<');
+    expect(logs).toContain('>Activity (latest 500)<');
     for (const label of ['Registration number', 'Phone', 'Role', 'Faculty', 'Email']) {
       expect(logs).toContain(label);
     }

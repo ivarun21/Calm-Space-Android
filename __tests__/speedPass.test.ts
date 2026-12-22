@@ -66,7 +66,8 @@ describe('speed fixes code mein hain', () => {
     const start = src.indexOf('const fetchStudentLocations');
     const fetchPart = src.slice(start, src.indexOf('useEffect', start));
     expect(fetchPart).not.toContain('getUser');
-    expect(fetchPart).toContain('.limit(100)');
+    expect(src).toContain('const MAX_LOCATIONS = 100;');
+    expect(fetchPart).toContain('.limit(MAX_LOCATIONS)');
     expect(fetchPart).not.toContain("select('*')");
   });
 
