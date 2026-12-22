@@ -632,7 +632,7 @@ export default function ExpertChatPage() {
             ) : null}
 
             {/* Message Input */}
-            <View style={[styles.inputContainer, { paddingBottom: composerPaddingBottom }]}>
+            <View style={[styles.inputContainer, { marginBottom: composerPaddingBottom }]}>
                 <TextInput
                     style={styles.messageInput}
                     placeholder="Type your message..."
@@ -872,11 +872,19 @@ const styles = StyleSheet.create({
     inputContainer: {
         flexDirection: 'row',
         backgroundColor: '#F7F0FE',
-        paddingHorizontal: 16,
-        paddingTop: 10,
-        borderTopWidth: 1,
-        borderTopColor: '#EFE9FB',
+        marginHorizontal: 18,
+        paddingHorizontal: 8,
+        paddingTop: 8,
+        paddingBottom: 8,
+        borderWidth: 1,
+        borderColor: '#EFE9FB',
+        borderRadius: 32,
         alignItems: 'flex-end',
+        elevation: 2,
+        shadowColor: '#8B7AC8',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.12,
+        shadowRadius: 4,
     },
     messageInput: {
         flex: 1,
