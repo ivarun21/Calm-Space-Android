@@ -3,7 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { decryptBookingRows } from '@/lib/privateData';
 import { useProfile } from '@/api/Profile';
@@ -102,6 +102,7 @@ export default function PeerClientsPage() {
   const hasLoadedRef = useRef(false);
   // Only the latest load may publish its list.
   const loadSeqRef = useRef(0);
+  const clientLimitRef = useRef(200);
 
   useEffect(() => {
     if (isPeer && profile) {
@@ -118,8 +119,9 @@ export default function PeerClientsPage() {
     }, [profile, isPeer])
   );
 
-  // Setup auto-refresh interval (every 45 seconds) + Real-time subscription
-  useEffect(() => {
+  // Setup auto-refresh interval (every 45 seconds) + Real-time subscription.
+  // Sirf screen focus par: band screen par poll/channel battery khata tha.
+  useFocusEffect(useCallback(() => {
     // A profile row can carry a null registration number; subscribing
     // with eq.null would open a dead channel and poll for nothing.
     if (!isPeer || !profile?.id) return;
@@ -131,7 +133,9 @@ export default function PeerClientsPage() {
         () => { loadClients(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'book_request', filter: `expert_registration_number=eq.${profile.registration_number ?? -1}` },
         () => { loadClients(); })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') loadClients();
+      });
 
     // Also keep polling as backup (every 45 seconds)
     autoRefreshIntervalRef.current = setInterval(() => {
@@ -144,7 +148,7 @@ export default function PeerClientsPage() {
         clearInterval(autoRefreshIntervalRef.current);
       }
     };
-  }, [profile, isPeer]);
+  }, [profile, isPeer]));
 
   useEffect(() => {
     filterClients();
@@ -166,7 +170,7 @@ export default function PeerClientsPage() {
         .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_course, created_at')
         .or(ownerFilter)
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(clientLimitRef.current);
 
       if (profileRegRef.current !== reg || loadSeqRef.current !== requestSeq) return;
       if (error) {
@@ -762,19 +766,32 @@ export default function PeerClientsPage() {
           )}
         </View>
       ) : (
-        <ScrollView
+        <FlatList
+          data={filteredClients}
+          keyExtractor={(client) => String(client.id)}
           style={styles.scrollView}
+          contentContainerStyle={{ paddingHorizontal: 20 }}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          onEndReachedThreshold={0.4}
+          onEndReached={() => {
+            if (clients.length >= clientLimitRef.current) {
+              clientLimitRef.current += 200;
+              void loadClients();
+            }
+          }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
           }
-        >
-          {filteredClients.map((client) => (
+          renderItem={({ item: client }) => (
             <TouchableOpacity
-              key={client.id}
               style={styles.clientCard}
               onPress={() => handleViewDetails(client)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Open session with ${client.studentName}`}
             >
               {/* Client Header */}
               <View style={styles.clientHeader}>
@@ -848,6 +865,8 @@ export default function PeerClientsPage() {
               {/* Chat Button - Always visible */}
               <TouchableOpacity
                 style={styles.chatButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Chat with ${client.studentName}`}
                 onPress={(e) => {
                   e.stopPropagation();
                   
@@ -927,8 +946,8 @@ export default function PeerClientsPage() {
                 </View>
               )}
             </TouchableOpacity>
-          ))}
-        </ScrollView>
+          )}
+        />
       )}
 
       {/* Client Details Modal */}
@@ -1271,7 +1290,6 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
-    paddingHorizontal: 20,
   },
   clientCard: {
     backgroundColor: '#F7F0FE',

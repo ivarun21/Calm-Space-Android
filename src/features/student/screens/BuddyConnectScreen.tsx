@@ -175,7 +175,12 @@ export default function BuddyConnect() {
               void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
             }
           }, 800);
-        }).subscribe();
+        }).subscribe((status) => {
+          // Reconnect par beech ke post changes ke liye ek baar refresh.
+          if (status === 'SUBSCRIBED' && accountRef.current === id) {
+            void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
+          }
+        });
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
       void supabase.removeChannel(channel);

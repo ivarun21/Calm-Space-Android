@@ -221,7 +221,9 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           refetchResources();
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') refetchResources();
+      });
 
     return () => {
       void supabase.removeChannel(channel);

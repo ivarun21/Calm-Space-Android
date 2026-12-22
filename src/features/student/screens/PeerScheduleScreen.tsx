@@ -125,7 +125,9 @@ export default function PeerSchedule() {
           () => { loadAllSchedules(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'student_schedule', filter: `peer_registration_number=eq.${profile.registration_number ?? -1}` },
           () => { loadAllSchedules(); })
-        .subscribe();
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') loadAllSchedules();
+        });
 
       return () => {
         supabase.removeChannel(channel);

@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { Session } from "@supabase/supabase-js";
 import { createContext, PropsWithChildren, useContext, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AppState } from "react-native";
 import { registerForPushNotificationsAsync } from "@/lib/notificationService";
 import { ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
 import { uniqueChannelName } from "@/lib/realtimeChannel";
@@ -70,9 +71,20 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             if (mounted) setLoading(false);
         }, 10_000);
 
+        // Token refresh sirf app khula ho tab: background mein band,
+        // wapas aate hi chalu, taaki pehli query purane token se na mare.
+        if (AppState.currentState === 'active') {
+            void supabase.auth.startAutoRefresh();
+        }
+        const appStateSub = AppState.addEventListener('change', (state) => {
+            if (state === 'active') void supabase.auth.startAutoRefresh();
+            else void supabase.auth.stopAutoRefresh();
+        });
+
         return () => {
             mounted = false;
             clearTimeout(loadingFallback);
+            appStateSub.remove();
             authListener.subscription.unsubscribe();
         };
     }, []);
@@ -122,7 +134,10 @@ export default function AuthProvider({ children }: PropsWithChildren) {
                 event: 'UPDATE', schema: 'public', table: 'profiles',
                 filter: `id=eq.${sessionUserId}`,
             }, () => { void checkBlocked(); })
-            .subscribe();
+            .subscribe((status) => {
+                // Socket toot ke jude to beech ka block change pakdo.
+                if (status === 'SUBSCRIBED') void checkBlocked();
+            });
         return () => {
             active = false;
             clearInterval(timer);
