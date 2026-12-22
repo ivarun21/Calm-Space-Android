@@ -311,9 +311,18 @@ export default function StudentSetting() {
             <PasskeySettingsSection />
           </View>
 
-          <TouchableOpacity style={styles.logoutTextBtn} onPress={confirmLogout}
+          <TouchableOpacity style={styles.logoutButton} onPress={confirmLogout} activeOpacity={0.8}
             accessibilityRole="button" accessibilityLabel="Logout">
-            <Text style={styles.logoutText}>Log Out</Text>
+            <View style={styles.logoutContent}>
+              <View style={styles.logoutIconContainer}>
+                <Ionicons name="log-out-outline" size={24} color="#D64570" />
+              </View>
+              <View style={styles.logoutTextContainer}>
+                <Text style={styles.logoutTitle} numberOfLines={1}>Logout</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
+            </View>
           </TouchableOpacity>
           <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount}
             accessibilityRole="button" accessibilityLabel="Delete Account and Data">
@@ -613,20 +622,49 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  logoutBtn: {
+  // Logout button waisa hi jaisa Admin panel mein hai: card par
+  // icon gola, Logout aur neeche chhoti line, aage chevron.
+  logoutButton: {
+    width: '100%',
+    minHeight: 44,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
+    overflow: 'hidden',
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    marginTop: 26,
+    marginBottom: 16,
+  },
+  logoutContent: {
     flexDirection: 'row',
     alignItems: 'center',
+    padding: 16,
+  },
+  logoutIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FBDCE6',
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    width: '100%',
-    minHeight: 56,
-    backgroundColor: '#F7F0FE',
-    borderRadius: 28,
-    borderWidth: 1,
-    borderColor: '#B3261E',
-    paddingHorizontal: 16,
-    marginTop: 28,
-    marginBottom: 10,
+    marginRight: 16,
+  },
+  logoutTextContainer: {
+    flex: 1,
+    minWidth: 0,
+  },
+  logoutTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#171233',
+    marginBottom: 2,
+  },
+  logoutSubtext: {
+    fontSize: 13,
+    color: '#4B4560',
   },
   deleteBtn: {
     flexDirection: 'row',
@@ -695,7 +733,6 @@ const styles = StyleSheet.create({
   designRowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' },
   designRowText: { fontSize: 16, fontWeight: '600', color: '#171233' },
   designRowSub: { fontSize: 13, color: '#4B4560', marginTop: 2 },
-  logoutTextBtn: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 26 },
   profileName: { fontSize: 26, fontWeight: '800', color: '#171233', textAlign: 'center', paddingHorizontal: 16 },
   profileSub: { fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 6, marginBottom: 22, paddingHorizontal: 16 },
   statRow: { flexDirection: 'row', gap: 14, width: '100%', marginBottom: 20 },

@@ -317,9 +317,17 @@ export default function ExpertSetting() {
 
         {/* Logout sits apart from the menu and asks first, so a stray
             tap never signs the user out. */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={confirmLogout} accessibilityRole="button" accessibilityLabel="Logout">
-          <Ionicons name="log-out-outline" size={20} color={'#B3261E'} />
-          <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
+        <TouchableOpacity style={styles.logoutButton} onPress={confirmLogout} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Logout">
+          <View style={styles.logoutContent}>
+            <View style={styles.logoutIconContainer}>
+              <Ionicons name="log-out-outline" size={24} color="#D64570" />
+            </View>
+            <View style={styles.logoutTextContainer}>
+              <Text style={styles.logoutTitle} numberOfLines={1}>Logout</Text>
+              <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
+          </View>
         </TouchableOpacity>
 
         {/* Delete Account Button (Compliance Required) */}
@@ -526,20 +534,49 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+  // Logout button waisa hi jaisa Admin panel mein hai: card par
+  // icon gola, Logout aur neeche chhoti line, aage chevron.
+  logoutButton: {
     width: '100%',
-    minHeight: 56,
+    minHeight: 44,
     backgroundColor: '#F7F0FE',
     borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#B3261E',
-    paddingHorizontal: 16,
-    marginTop: 28,
-    marginBottom: 10,
+    overflow: 'hidden',
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  logoutContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+  },
+  logoutIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FBDCE6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  logoutTextContainer: {
+    flex: 1,
+    minWidth: 0,
+  },
+  logoutTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#171233',
+    marginBottom: 2,
+  },
+  logoutSubtext: {
+    fontSize: 13,
+    color: '#4B4560',
   },
   deleteBtn: {
     flexDirection: 'row',

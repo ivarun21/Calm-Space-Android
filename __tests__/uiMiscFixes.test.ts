@@ -151,3 +151,28 @@ describe('select/picker popups scroll with capped height', () => {
     }
   });
 });
+
+describe('community expert badge + logout button (Varun, 22 Dec)', () => {
+  it('expert post par badge, student post par kuch nahi', () => {
+    const src = read('src/features/student/screens/BuddyConnectScreen.tsx');
+    expect(src).toContain('function ExpertBadge');
+    expect(src).toContain("!== 'EXPERT') return null");
+    expect(src).toContain('<ExpertBadge authorType={item.author_type} />');
+    // Naam ab bhi nahi dikhta, community anonymous hi hai
+    expect(src).toContain("author_name: '', author_username: ''");
+  });
+
+  it('logout har panel me Admin jaisa button hai, sirf text nahi', () => {
+    for (const rel of [
+      'src/features/student/screens/StudentSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertSettingsScreen.tsx',
+      'src/features/admin/screens/AdminSettingsScreen.tsx',
+    ]) {
+      const src = read(rel);
+      expect(src).toContain('styles.logoutButton');
+      expect(src).toContain('log-out-outline');
+      expect(src).toContain('Log out of your account');
+      expect(src).not.toContain('logoutTextBtn');
+    }
+  });
+});
