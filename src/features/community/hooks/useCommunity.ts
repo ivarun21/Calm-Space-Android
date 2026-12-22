@@ -63,7 +63,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
       const [from, to] = pageRange(pageParam);
       const { data, error } = await supabase
         .from('community_feed')
-        .select('*')
+        .select('id, author_id, author_name, author_username, author_profile_pic, author_type, content, media_url, media_type, created_at')
         .order('created_at', { ascending: false })
         .range(from, to);
 
@@ -242,7 +242,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
       // Latest 200 comments only, reversed back to oldest-first: a
       // viral post must not load and render thousands of rows.
       const { data, error } = await supabase.from('community_comments')
-        .select('*').eq('post_id', postId)
+        .select('id, post_id, author_id, author_name, author_username, author_profile_pic, author_type, content, created_at').eq('post_id', postId)
         .order('created_at', { ascending: false }).limit(200);
       let next: PostComment[];
       if (error) {
