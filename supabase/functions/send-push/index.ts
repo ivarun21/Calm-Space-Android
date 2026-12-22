@@ -54,6 +54,14 @@ serve(async (req) => {
           .select('sender_id, receiver_type, created_at').eq('id', event.id).maybeSingle()
         if (error) return json(503, { error: 'SERVICE_UNAVAILABLE' })
         if (!row || row.sender_id !== auth.user.id) return json(403, { error: 'PERMISSION_DENIED' })
+        // Announcements are expert/admin only. A student row that slipped
+        // past RLS must not turn into a broadcast push.
+        const { data: sender, error: senderError } = await supabase.from('profiles')
+          .select('type').eq('id', auth.user.id).maybeSingle()
+        if (senderError) return json(503, { error: 'SERVICE_UNAVAILABLE' })
+        if (!sender || !['EXPERT', 'ADMIN'].includes(String(sender.type))) {
+          return json(403, { error: 'PERMISSION_DENIED' })
+        }
         const age = Date.now() - new Date(row.created_at).getTime()
         if (!Number.isFinite(age) || age < -60_000 || age > MAX_MESSAGE_AGE_MS) {
           return json(403, { error: 'PERMISSION_DENIED' })
