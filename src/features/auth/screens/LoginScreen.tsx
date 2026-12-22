@@ -100,6 +100,14 @@ export default function FrontPage() {
 
     // Sanitize error messages for production to prevent user enumeration
     const lowerMessage = message.toLowerCase();
+    // Server session-guard blocked account ka login yahin rok de to
+    // generic galti ki jagah saaf blocked message dikhao.
+    if (lowerMessage.includes('account blocked')) {
+      return {
+        title: 'Account blocked',
+        message: ADMIN_BLOCKED_MESSAGE,
+      };
+    }
     if (
       lowerMessage.includes('invalid login credentials') ||
       lowerMessage.includes('email not confirmed') ||
@@ -407,7 +415,7 @@ useEffect(() => {
           text1: authError.title,
           text2: authError.message,
           position: 'top',
-          visibilityTime: 2000,
+          visibilityTime: authError.title === 'Account blocked' ? 4000 : 2000,
         });
         setIsLoading(false);
         return;

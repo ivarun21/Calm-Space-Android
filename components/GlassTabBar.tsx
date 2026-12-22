@@ -118,15 +118,15 @@ export function GlassTabBar({
         return;
       }
       animationRef.current?.stop();
-      // Bubble present position decides the travel time, so a jump
-      // from the first tab to the fourth visibly crosses the tabs
-      // in between instead of teleporting.
-      const current = (bubbleX as unknown as { __getValue?: () => number }).__getValue?.() ?? 0;
-      const steps = Math.max(1, Math.round(Math.abs(index * itemWidth - current) / itemWidth));
-      const duration = Math.min(420, 190 + 75 * steps);
+      // Har doori par ek hi tez time: pehle doori badhne par bubble
+      // dheere hota tha (1 se 4 par 415ms), isliye door wala tab
+      // lag karta lagta tha (Varun, 23 Dec 2026). Bubble ab bhi
+      // beech wale tab paar karke slide hota hai, bas speed
+      // doori ke saath badh jaati hai taaki time hamesha utna hi
+      // rahe aur screen single click me turant khule.
       const animation = Animated.timing(bubbleX, {
         toValue: index * itemWidth,
-        duration,
+        duration: 180,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       });

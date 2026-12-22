@@ -3,7 +3,7 @@ import { join } from 'path';
 import {
   changeUserRole, setAdminBlock, fetchAuthenticatorUserIds,
   fetchAdminBlockedStatus, updateAnnouncement, isMissingRpcError,
-  roleChangeErrorMessage,
+  roleChangeErrorMessage, ADMIN_BLOCKED_MESSAGE,
 } from '@/lib/adminUpdates';
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
@@ -186,7 +186,7 @@ describe('admin block = login band (point 11+13)', () => {
     expect(provider).toContain("signOut({ scope: 'local' })");
   });
 
-  it('peer/expert personal block alag hai, usse login band nahi', () => {
+  it('student/peer personal block alag hai, usse login band nahi', () => {
     const safety = read('lib/userSafety.ts');
     expect(safety).toContain('export async function blockUser');
     expect(safety).not.toContain('is_admin_blocked');
@@ -364,5 +364,43 @@ describe('admin role/block privacy fix (21 Dec)', () => {
       ok: false,
       error: 'This account does not have permission to block users. Sign in with the Support Team account and try again.',
     });
+  });
+});
+
+describe('expert block = account block (23 Dec)', () => {
+  const sql = read('supabase/migrations/20261223_expert_block_logout.sql');
+
+  it('blocked login message Support Team ke saath hai, Admin shabd nahi', () => {
+    expect(ADMIN_BLOCKED_MESSAGE).toBe(
+      'Your account is blocked. Please contact the Support Team.');
+    const login = read('src/features/auth/screens/LoginScreen.tsx');
+    // Server session-guard login roke to bhi wahi message.
+    expect(login).toContain("lowerMessage.includes('account blocked')");
+    expect(login).toContain('message: ADMIN_BLOCKED_MESSAGE');
+  });
+
+  it('expert ke dono block button account block ki chetaavni dete hain', () => {
+    const prompt = read('lib/reportPrompt.ts');
+    expect(prompt).toContain('They will be signed out and will not be able to sign in');
+    const consultations = read('src/features/expert/screens/ConsultationScreen.tsx');
+    expect(consultations).toContain("['STUDENT', 'PEER'].includes(partnerType.toUpperCase())");
+    expect(consultations).toContain('menuTarget.sender_type');
+    const expertHome = read('src/features/expert/screens/ExpertHomeScreen.tsx');
+    expect(expertHome).toContain("(menuPost.author_type ?? '').toUpperCase()");
+    expect(expertHome).toContain('They have been signed out and cannot sign in');
+  });
+
+  it('SQL: expert sirf student/peer ko account-block kare, session khatm', () => {
+    expect(sql).toContain('Varun ki haan ke bina live par mat lagao');
+    expect(sql).toContain("v_blocker_type = 'EXPERT'");
+    expect(sql).toContain("in ('STUDENT', 'PEER')");
+    expect(sql).toContain('kill_user_sessions(new.blocked_id)');
+    expect(sql).toContain('sync_admin_block_from_user_blocks');
+    expect(sql).toContain('admin_set_user_block');
+    // Guard expert ko type/personal details kabhi nahi deta.
+    expect(sql).toContain('PROFILE_DETAILS_ONLY_OWNER_CAN_CHANGE');
+    expect(sql).toContain('The Calm Space admin account cannot be blocked');
+    // Purane expert block backfill nahi hote.
+    expect(sql).toContain('Purane Expert block backfill nahi hote');
   });
 });

@@ -19,6 +19,13 @@ describe('glass tab bar bubble', () => {
     expect(bar).toContain('if (pendingTokenRef.current !== token) return;');
   });
 
+  it('door wala tab bhi utna hi tez hai, bubble time doori se nahi badhta', () => {
+    // 1 se 4 par pehle 415ms lagta tha, wahi lag lagta tha.
+    expect(bar).toContain('duration: 180');
+    expect(bar).not.toContain('190 + 75 * steps');
+    expect(bar).not.toContain('Math.min(420');
+  });
+
   it('keeps the app pastel colours, no screenshot colours copied', () => {
     expect(bar).toContain('rgba(246,244,253,0.55)');
     expect(bar).toContain('rgba(147,197,253,0.60)');

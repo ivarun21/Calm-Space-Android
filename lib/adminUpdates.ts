@@ -169,6 +169,9 @@ function blockErrorMessage(error: unknown): string {
     ? error.message
     : (error as AdminUpdateError | null)?.message ?? '';
   const message = raw.toLowerCase();
+  if (message.includes('cannot block this user')) {
+    return 'You can block students and peer listeners only.';
+  }
   if (message.includes('only admin can block') ||
       message.includes('permission denied') ||
       (error as AdminUpdateError | null)?.code === '42501') {
@@ -357,7 +360,7 @@ export async function fetchAdminBlockedStatus(
 }
 
 export const ADMIN_BLOCKED_MESSAGE =
-  'Your account has been blocked. Please contact the university help desk.';
+  'Your account is blocked. Please contact the Support Team.';
 
 /** Blocked hone par login screen par dikhne wala sandesh, device par. */
 export const ADMIN_BLOCKED_NOTICE_KEY = 'admin_blocked_notice';

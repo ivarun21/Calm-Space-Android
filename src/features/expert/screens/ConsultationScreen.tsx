@@ -407,13 +407,18 @@ export default function ConsultationPage() {
         }
     };
 
-    // Block/Unblock chat ke andar wala hi hai.
-    const toggleBlockContact = (partnerId: string, partnerName: string) => {
+    // Expert Student/Peer ko block kare to woh account block hai:
+    // user auto logout hoga aur unblock tak login nahi kar payega
+    // (server trigger, migration 20261223_expert_block_logout.sql).
+    const toggleBlockContact = (partnerId: string, partnerName: string, partnerType: string) => {
+        const accountBlock = ['STUDENT', 'PEER'].includes(partnerType.toUpperCase());
         if (blockedIds.has(partnerId)) {
             void unblock(partnerId).then((ok) => Alert.alert(
                 ok ? 'User unblocked' : 'Unblock not fully saved',
                 ok
-                    ? 'You can send them messages again.'
+                    ? accountBlock
+                        ? 'They can sign in and use the app again.'
+                        : 'You can send them messages again.'
                     : 'The unblock could not be saved to your account. It may only apply on this device; please try again later.',
             ));
         } else {
@@ -421,10 +426,12 @@ export default function ConsultationPage() {
                 void block(partnerId).then((ok) => Alert.alert(
                     ok ? 'User blocked' : 'Block not fully saved',
                     ok
-                        ? 'You will not be able to send them new messages until you unblock them.'
+                        ? accountBlock
+                            ? 'They have been signed out and cannot sign in until you unblock them.'
+                            : 'You will not be able to send them new messages until you unblock them.'
                         : 'The block could not be saved to your account. It may only apply on this device; please try again later.',
                 ));
-            });
+            }, accountBlock);
         }
     };
 
@@ -732,7 +739,7 @@ export default function ConsultationPage() {
                         key: 'block',
                         label: blockedIds.has(menuTarget.sender_id) ? 'Unblock User' : 'Block User',
                         icon: 'ban-outline', destructive: !blockedIds.has(menuTarget.sender_id),
-                        onPress: () => toggleBlockContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name),
+                        onPress: () => toggleBlockContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name, menuTarget.sender_type),
                     },
                 ] : []}
             />

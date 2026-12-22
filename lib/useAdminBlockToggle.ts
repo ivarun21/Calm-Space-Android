@@ -12,8 +12,9 @@ import { recordAudit } from '@/lib/integrity';
  * Admin block personal block se alag hai: blocked user logout ho
  * jata hai aur admin ke unblock karne tak login nahi kar pata
  * (database RPC + login jaanch). Uske purane message kahin hide
- * nahi hote — admin ko sab dikhta rehta hai. Peer/expert ka apna
- * personal block isse alag hai, usse login band nahi hota.
+ * nahi hote — admin ko sab dikhta rehta hai. Expert ka Student/
+ * Peer block bhi account block hai (server trigger); Student/
+ * Peer ka apna block personal hai, usse login band nahi hota.
  */
 export function useAdminBlockToggle(adminId: string | null) {
   const { blockedIds, reloadBlocked } = useBlockedUsers(adminId);

@@ -537,15 +537,23 @@ export default function ExpertHome() {
           },
           {
             key: 'block', label: 'Block author', icon: 'ban-outline', destructive: true,
-            onPress: () => promptBlock('this user', () => {
-              void block(menuPost.author_id).then((ok) => Toast.show({
-                type: ok ? 'success' : 'error',
-                text1: ok ? 'User blocked' : 'Block not fully saved',
-                text2: ok
-                  ? 'You will not be able to send them new messages until you unblock them.'
-                  : 'It may only apply on this device; please try again later.',
-              }));
-            }),
+            onPress: () => {
+              // Expert Student/Peer ko block kare to account block:
+              // user auto logout, unblock tak login band.
+              const accountBlock = ['STUDENT', 'PEER'].includes(
+                (menuPost.author_type ?? '').toUpperCase());
+              promptBlock('this user', () => {
+                void block(menuPost.author_id).then((ok) => Toast.show({
+                  type: ok ? 'success' : 'error',
+                  text1: ok ? 'User blocked' : 'Block not fully saved',
+                  text2: ok
+                    ? accountBlock
+                      ? 'They have been signed out and cannot sign in until you unblock them.'
+                      : 'You will not be able to send them new messages until you unblock them.'
+                    : 'It may only apply on this device; please try again later.',
+                }));
+              }, accountBlock);
+            },
           },
         ] : []}
       />
