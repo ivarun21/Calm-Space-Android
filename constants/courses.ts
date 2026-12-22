@@ -69,3 +69,18 @@ export function facultyLabel(course?: string | null): string | null {
   const words = course.replace(/_/g, ' ').trim().toLowerCase();
   return words ? words.replace(/\b\w/g, (c) => c.toUpperCase()) : null;
 }
+
+/** Course sirf list se hi chuna jaye (Varun ka niyam): key, database
+ * value ya poora naam mile to database wali value do, warna null. */
+export function courseValueFromList(course?: string | null): string | null {
+  if (!course) return null;
+  const raw = course.trim();
+  const key = raw.replace(/^FACULTY_OF_/i, '').toUpperCase();
+  if (key in FACULTY) return FACULTY_COURSE_VALUE[key as keyof typeof FACULTY];
+  const byValue = (Object.keys(FACULTY_COURSE_VALUE) as (keyof typeof FACULTY)[])
+    .find((k) => FACULTY_COURSE_VALUE[k] === raw.toUpperCase());
+  if (byValue) return FACULTY_COURSE_VALUE[byValue];
+  const byName = (Object.keys(FACULTY) as (keyof typeof FACULTY)[])
+    .find((k) => FACULTY[k].toLowerCase() === raw.toLowerCase());
+  return byName ? FACULTY_COURSE_VALUE[byName] : null;
+}

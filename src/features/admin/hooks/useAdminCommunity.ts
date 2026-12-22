@@ -254,8 +254,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     const optimistic = makeOptimisticPost({
       id: tempId,
       authorId: viewer,
-      authorName: author?.name || 'Admin',
-      authorUsername: author?.name || 'Admin',
+      authorName: author?.name || 'Support Team',
+      authorUsername: author?.name || 'Support Team',
       authorProfilePic: author?.profilePic ?? 0,
       authorType: 'ADMIN',
       content: text.trim(),

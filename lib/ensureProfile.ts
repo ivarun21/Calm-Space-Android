@@ -10,6 +10,8 @@ import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 import { normalizeRole, type Role } from '@/lib/rbac';
 import { facultyProfilePictureIndex, randomProfilePictureIndex } from '@/lib/profilePhotoStorage';
 import { isAccountNotFoundError } from '@/lib/userError';
+import { courseValueFromList } from '@/constants/courses';
+import { validateDateOfBirth } from '@/lib/validation';
 
 export type ProfileSeed = {
   id: string;
@@ -36,8 +38,9 @@ function isoDob(value: unknown): string | undefined {
   const raw = text(value);
   if (!raw) return undefined;
   const dmy = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
-  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined;
+  const iso = dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : raw;
+  // Sirf asal calendar date aur sahi umar wali DOB hi save ho.
+  return validateDateOfBirth(iso).ok ? iso : undefined;
 }
 
 /** Build the profile row for a signed-in user from signup metadata. */
@@ -53,7 +56,10 @@ export function profileSeedFromUser(user: {
     id: user.id,
     email: email.toLowerCase(),
     name: text(meta.name) ?? 'User',
-    username: text(meta.username) ?? `u_${user.id.slice(0, 8)}`,
+    username: (() => {
+      const wanted = (text(meta.username) ?? '').toLowerCase().replace(/\s/g, '');
+      return /^[a-z0-9][a-z0-9._]{2,49}$/.test(wanted) ? wanted : `u_${user.id.slice(0, 8)}`;
+    })(),
     // Naya account hamesha STUDENT; peer/expert admin banata hai.
     type: 'STUDENT',
   };
@@ -65,8 +71,9 @@ export function profileSeedFromUser(user: {
     seed.registration_number = reg;
   }
   const phone = digits(meta.phone_number);
-  if (phone !== undefined) seed.phone_number = phone;
-  const course = text(meta.course);
+  if (phone !== undefined && /^[6-9]\d{9}$/.test(String(phone))) seed.phone_number = phone;
+  // Course list me se hi ho, list ke bahar wala save nahi hoga.
+  const course = courseValueFromList(text(meta.course));
   if (course) seed.course = course;
   const dob = isoDob(meta.date_of_birth);
   if (dob) seed.date_of_birth = dob;

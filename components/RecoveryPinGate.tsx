@@ -158,7 +158,7 @@ export default function RecoveryPinGate({ userId, email }: {
 
   const submitRestore = () => run(async () => {
     if (!isValidRecoveryPin(pin) && !/^\d{4}$/.test(pin)) {
-      setError('Enter your 6-digit recovery PIN.');
+      setError('Enter your 6-digit Security PIN.');
       return;
     }
     const ok = await restoreKeyPairWithPin(userId, email, pin).catch(() => false);
@@ -329,15 +329,13 @@ export default function RecoveryPinGate({ userId, email }: {
             {(mode === 'set' || mode === 'forgot-newpin') && (
               <>
                 <Text style={styles.title}>
-                  {mode === 'set' ? 'Set Your Recovery PIN' : 'Set a New Recovery PIN'}
+                  {mode === 'set' ? 'Set Your Security PIN' : 'Set a New Security PIN'}
                 </Text>
                 <Text style={styles.subtitle}>
-                  This 6-digit PIN protects your private journal entries,
-                  gratitude notes and messages. If you ever forget your
-                  password, this PIN brings your private data back.
+                  This 6-digit PIN protects your private data.
                   Keep it safe and do not share it.
                 </Text>
-                <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
                 <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} onFocus={scrollFocusedIntoView} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Save PIN and Continue', submitSet)}
@@ -346,13 +344,11 @@ export default function RecoveryPinGate({ userId, email }: {
 
             {mode === 'restore' && (
               <>
-                <Text style={styles.title}>Enter Your Recovery PIN</Text>
+                <Text style={styles.title}>Enter Your Security PIN</Text>
                 <Text style={styles.subtitle}>
-                  You signed in with a new password. Enter the 6-digit
-                  recovery PIN you set earlier to open your older private
-                  journal entries, gratitude notes and messages again.
+                  Enter your 6-digit Security PIN to open your private data again.
                 </Text>
-                <PinBoxes label="Recovery PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Restore My Data', submitRestore)}
                 {link('Forgot PIN?', startForgotPin)}

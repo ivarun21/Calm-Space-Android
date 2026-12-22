@@ -131,7 +131,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           <Text style={styles.roleLockedNote}>
             {isSelf
               ? 'This is your own account, so its user type cannot be changed here.'
-              : 'Admin accounts cannot be changed to another user type here.'}
+              : 'Support Team accounts cannot be changed to another user type here.'}
           </Text>
         ) : (
         <TouchableOpacity activeOpacity={0.85}

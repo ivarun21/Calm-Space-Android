@@ -91,7 +91,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         } else {
           try {
             if (await checkUsernameExists(cleanUsername)) {
-              problems.push('Username is already taken. Try another one.');
+              problems.push('This username is already taken. Please choose another one.');
             } else patch.username = cleanUsername;
           } catch {
             problems.push('We could not verify the username. Please check your connection and try again.');
@@ -108,7 +108,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         if (!phoneCheck.ok) problems.push('Enter a valid 10-digit mobile number starting with 6-9.');
         else {
           try {
-            if (await checkPhoneExists(phoneCheck.value)) problems.push('This phone number is already registered.');
+            if (await checkPhoneExists(phoneCheck.value)) problems.push('This phone number is already used by another account.');
             else patch.phoneNumber = phoneCheck.value;
           } catch {
             problems.push('We could not verify the phone number. Please check your connection and try again.');
@@ -122,7 +122,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
       const rawDob = profile.date_of_birth ? String(profile.date_of_birth).slice(0, 10) : '';
       if (dob.trim()) {
         const iso = dobToIso(dob.trim());
-        if (!iso || iso > new Date().toISOString().slice(0, 10)) problems.push('Enter a valid date of birth as DD/MM/YYYY.');
+        if (!iso || iso > new Date().toISOString().slice(0, 10)) problems.push('Please pick your correct date of birth from the calendar.');
         else {
           const dobCheck = validateDateOfBirth(iso);
           if (!dobCheck.ok) problems.push(dobCheck.error);
@@ -139,8 +139,8 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
       try {
         if (detailsChanged) { await updateDetails.mutateAsync(patch); saved = true; }
         if (bioChanged && bioCheck.ok) { await updateBio.mutateAsync({ id: userId, bio: bioCheck.value }); bioSaved = true; }
-      } catch {
-        problems.push('Some details could not be saved. Please try again.');
+      } catch (err) {
+        problems.push(err instanceof Error && err.message ? err.message : 'Your details could not be saved. Please try again.');
       }
       if ((saved || bioSaved) && !problems.length) Alert.alert('Saved', 'Your profile details were updated.');
       else if (saved || bioSaved) Alert.alert('Partly saved', problems.join(' '));

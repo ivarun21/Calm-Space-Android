@@ -362,7 +362,7 @@ describe('admin role/block privacy fix (21 Dec)', () => {
     };
     await expect(setAdminBlock(ADMIN, USER, true, client)).resolves.toEqual({
       ok: false,
-      error: 'This account does not have permission to block users. Sign in with the Admin account and try again.',
+      error: 'This account does not have permission to block users. Sign in with the Support Team account and try again.',
     });
   });
 });

@@ -70,7 +70,7 @@ export function AdminRoleSwitchSection(
               marginRight: 8, marginBottom: 8,
               backgroundColor: current ? '#5B4BC4' : '#FFFFFF' }}>
             <Text style={{ color: current ? '#FFFFFF' : '#5B4BC4', fontWeight: 'bold' }}>
-              {role === 'ADMIN' ? 'Admin' : role === 'EXPERT' ? 'Expert' : role === 'PEER' ? 'Peer' : 'Student'}
+              {role === 'ADMIN' ? 'Support Team' : role === 'EXPERT' ? 'Expert' : role === 'PEER' ? 'Peer' : 'Student'}
             </Text>
           </TouchableOpacity>
         );

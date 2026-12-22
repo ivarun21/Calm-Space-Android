@@ -85,7 +85,7 @@ export default function AdminLocation() {
       if (error) {
         if (!cached) {
           setStudentLocations([]);
-          Alert.alert('Location unavailable', 'Unable to load locations. Check your connection or admin permissions.');
+          Alert.alert('Location unavailable', 'Unable to load locations. Check your connection and try again.');
         }
       } else {
         const fetched = (data ?? [])
@@ -209,7 +209,7 @@ export default function AdminLocation() {
       const { data: identity, error: authError } = await supabase.auth.getUser();
       if (activeAdminId.current !== adminId) return;
       if (authError || identity.user?.id !== adminId) {
-        Alert.alert('Access denied', 'Your admin session has changed. Please sign in again.');
+        Alert.alert('Access denied', 'Your session has changed. Please sign in again.');
         return;
       }
       const { data, error } = await supabase
@@ -250,7 +250,7 @@ export default function AdminLocation() {
     return (
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
         <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16 }}>
-          {session?.user.id && profileLoading ? 'Checking admin access...' : 'Admin access required.'}
+          {session?.user.id && profileLoading ? 'Checking access...' : 'Support Team access required.'}
         </Text>
       </LinearGradient>
     );

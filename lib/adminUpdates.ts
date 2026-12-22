@@ -76,13 +76,13 @@ export function roleChangeErrorMessage(
   if (message.includes('only admin can change') ||
       message.includes('only an admin can change') ||
       error?.code === '42501') {
-    return 'This account does not have permission to change roles. Sign in with the Admin account and try again.';
+    return 'This account does not have permission to change roles. Sign in with the Support Team account and try again.';
   }
   if (message.includes('own role')) {
     return 'You cannot change your own role from here.';
   }
   if (message.includes('admin account role cannot be changed')) {
-    return 'The Admin account role cannot be changed from here.';
+    return 'The Support Team account role cannot be changed from here.';
   }
   if (message.includes('user not found')) {
     return 'This user was not found. Refresh the list and try again.';
@@ -172,11 +172,11 @@ function blockErrorMessage(error: unknown): string {
   if (message.includes('only admin can block') ||
       message.includes('permission denied') ||
       (error as AdminUpdateError | null)?.code === '42501') {
-    return 'This account does not have permission to block users. Sign in with the Admin account and try again.';
+    return 'This account does not have permission to block users. Sign in with the Support Team account and try again.';
   }
   if (message.includes('admin account cannot be blocked') ||
       message.includes('cannot block themselves')) {
-    return 'The Admin account cannot be blocked from here.';
+    return 'The Support Team account cannot be blocked from here.';
   }
   if (message.includes('user not found')) {
     return 'This user was not found. Refresh the list and try again.';
@@ -245,7 +245,7 @@ export async function setAdminBlock(
     );
     if (targetError || !target) return { ok: false, error: BLOCK_FAILED };
     if (isAdminAccount(target)) {
-      return { ok: false, error: 'The Admin account cannot be blocked from here.' };
+      return { ok: false, error: 'The Support Team account cannot be blocked from here.' };
     }
   } catch (error) {
     return { ok: false, error: blockErrorMessage(error) };

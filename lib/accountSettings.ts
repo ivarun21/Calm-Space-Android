@@ -54,3 +54,15 @@ export function dobToIso(dob: string): string | null {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${year}-${pad(month)}-${pad(day)}`;
 }
+
+/** Duplicate par aasan shabdon wala message, technical shabd nahi. */
+export function duplicateMessage(error: unknown): string | null {
+  const e = error as { code?: string; message?: string; details?: string } | null;
+  const text = `${e?.message ?? ''} ${e?.details ?? ''}`.toLowerCase();
+  if (e?.code !== '23505' && !text.includes('duplicate') && !text.includes('already exists')) return null;
+  if (text.includes('username')) return 'This username is already taken. Please choose another one.';
+  if (text.includes('phone')) return 'This phone number is already used by another account.';
+  if (text.includes('registration')) return 'This registration number is already used by another account.';
+  if (text.includes('email')) return 'This email is already registered. Please log in instead.';
+  return 'These details are already used by another account.';
+}

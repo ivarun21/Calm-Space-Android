@@ -114,7 +114,7 @@ export default function AdminSetting() {
     } catch {
       if (isCurrent() && !cached) {
         setHelpMessages([]);
-        Alert.alert('Help messages unavailable', 'Check your connection or admin permissions and try again.');
+        Alert.alert('Help messages unavailable', 'Check your connection and try again.');
       }
     } finally {
       if (isCurrent()) {
@@ -288,7 +288,7 @@ export default function AdminSetting() {
     return (
       <View style={[styles.container, { justifyContent: 'center', padding: 24 }]}>
         <Text style={{ textAlign: 'center', color: '#171233' }}>
-          {session?.user.id && checkingAdmin ? 'Checking admin access...' : 'Admin access required.'}
+          {session?.user.id && checkingAdmin ? 'Checking access...' : 'Support Team access required.'}
         </Text>
       </View>
     );

@@ -112,7 +112,7 @@ export default function AdminHome() {
   const handleSendNotification = async (formData: AnnouncementForm): Promise<boolean> => {
     if (notificationInFlight.current) return false;
     if (!session?.user.id || !hasAdminAccess || adminProfile?.id !== session.user.id) {
-      Toast.show({ type: 'error', text1: 'Sign in as an admin to save an announcement' });
+      Toast.show({ type: 'error', text1: 'Sign in with the Support Team account to save an announcement' });
       return false;
     }
     notificationInFlight.current = true;
@@ -423,7 +423,7 @@ export default function AdminHome() {
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
         <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
-          {homeSection === 'users' ? 'Safety Log' : 'C.A.L.M Admin'}
+          {homeSection === 'users' ? 'Safety Log' : 'C.A.L.M Support Team'}
         </Text>
         <TouchableOpacity activeOpacity={0.85}
           onPress={() => setAnnouncementsOpen(true)}
@@ -595,7 +595,7 @@ export default function AdminHome() {
     <View style={{ flex: 1 }}>
       <View style={styles.communityHeader}>
         <TouchableOpacity activeOpacity={0.85} onPress={() => setActiveTab('home')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-          accessibilityRole="button" accessibilityLabel="Back to admin dashboard">
+          accessibilityRole="button" accessibilityLabel="Back to Support Team dashboard">
           <Ionicons name="arrow-back" size={21} color="#171233" />
         </TouchableOpacity>
         <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Moderation</Text>
@@ -714,7 +714,7 @@ export default function AdminHome() {
     return (
       <SafeAreaView style={styles.container}>
         <Text style={styles.infoText}>
-          {session?.user.id && checkingAdmin ? 'Checking admin access...' : 'Admin access required.'}
+          {session?.user.id && checkingAdmin ? 'Checking access...' : 'Support Team access required.'}
         </Text>
       </SafeAreaView>
     );

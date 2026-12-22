@@ -8,6 +8,7 @@ import { storageService } from "@/lib/storageService";
 import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
 import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
 import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
+import { duplicateMessage } from "@/lib/accountSettings";
 
 // Hardening ke baad profiles ke gupt column (PIN hash, band key)
 // API se nahi milenge: select("*") chalega hi nahi. Hamesha ye
@@ -352,7 +353,7 @@ export const useUpdateProfileDetails = () => {
       if (!Object.keys(patch).length) throw new Error('Nothing to save');
       const { data: updated, error } = await supabase
         .from("profiles").update(patch).eq("id", data.id).select(OWN_PROFILE_COLUMNS).maybeSingle();
-      if (error || !updated) throw new Error('Profile details could not be saved');
+      if (error || !updated) throw new Error(duplicateMessage(error) ?? 'Your details could not be saved. Please try again.');
       if (data.phoneNumber !== undefined && String(updated.phone_number) !== data.phoneNumber) throw new Error('Profile details could not be saved');
       if (data.username !== undefined && updated.username !== data.username) throw new Error('Profile details could not be saved');
       if (data.dateOfBirth !== undefined && String(updated.date_of_birth).slice(0, 10) !== data.dateOfBirth) throw new Error('Profile details could not be saved');

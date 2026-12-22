@@ -73,7 +73,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
         if (isCurrent()) {
           setUsers([]);
           setLoadedFor(null);
-          setUsersError('This account does not have permission to see the user list. Sign in with the Admin account and try again.');
+          setUsersError('This account does not have permission to see the user list. Sign in with the Support Team account and try again.');
         }
         return;
       }
@@ -183,7 +183,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     });
     try {
       if (!await verifyActiveAdminAccount(viewer)) {
-        throw new Error('This account does not have permission to change roles. Sign in with the Admin account and try again.');
+        throw new Error('This account does not have permission to change roles. Sign in with the Support Team account and try again.');
       }
       // Pakka raasta RPC hai; migration baaki ho to seedha update
       // fallback hai (purane type ki eq() shart ke bina — wahi

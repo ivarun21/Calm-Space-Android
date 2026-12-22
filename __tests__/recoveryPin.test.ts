@@ -57,11 +57,11 @@ describe('recovery PIN', () => {
 describe('recovery PIN gate, registration and PIN forgot', () => {
   it('registration sets PIN, login gate sets/restores, help same form all panels', () => {
     const register = read('src/features/auth/screens/StudentRegisterScreen.tsx');
-    expect(register).toContain('Recovery PIN');
+    expect(register).toContain('Security PIN');
     // PIN submit par turant home, save peeche chalta hai.
-    expect(register).toContain('saveRecoveryPinInBackground(pinSetup.userId');
+    expect(register).not.toContain('saveRecoveryPinInBackground');
     const gate = read('components/RecoveryPinGate.tsx');
-    expect(gate).toContain('Set Your Recovery PIN');
+    expect(gate).toContain('Set Your Security PIN');
     // PIN set na ho to set screen turant dikhti hai, key ka wait
     // nahi; save peeche retry ke saath chalta hai aur fail ho to
     // PIN page wapas aata hai.
@@ -69,7 +69,7 @@ describe('recovery PIN gate, registration and PIN forgot', () => {
     expect(gate).toContain('isRecoveryPinSavePending(userId)');
     expect(gate).toContain('onRecoveryPinSaveFailed');
     expect(gate).toContain('saveRecoveryPinInBackground(userId, email, pin)');
-    expect(gate).toContain('Enter Your Recovery PIN');
+    expect(gate).toContain('Enter Your Security PIN');
     expect(gate).toContain('Forgot PIN');
     expect(gate).toContain('restoreKeyPairWithDetails');
     expect(gate).toContain('Send a New Code');

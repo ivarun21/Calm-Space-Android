@@ -25,17 +25,17 @@ describe('recovery PIN logic, Varun 21 Dec 2026', () => {
 
   it('naya account PIN set karta hai, gate login ke baad hi hai', () => {
     const register = read('src/features/auth/screens/StudentRegisterScreen.tsx');
-    expect(register).toContain('Set Your Recovery PIN');
+    expect(register).not.toContain('Set Your Security PIN');
     // PIN submit par turant home, save peeche chalta hai.
-    expect(register).toContain('saveRecoveryPinInBackground(pinSetup.userId');
+    expect(register).not.toContain('saveRecoveryPinInBackground');
     const layout = read('app/_layout.tsx');
     // Gate sirf signed-in protected area mein lagta hai, login se
     // pehle kabhi nahi.
     expect(layout).toContain("['student', 'expert', 'admin'].includes(segments[0] ?? '')");
     expect(layout).toContain('<RecoveryPinGate');
     const gate = read('components/RecoveryPinGate.tsx');
-    expect(gate).toContain('Set Your Recovery PIN');
-    expect(gate).toContain('Enter Your Recovery PIN');
+    expect(gate).toContain('Set Your Security PIN');
+    expect(gate).toContain('Enter Your Security PIN');
   });
 
   it('PIN set na ho to set, forgot password ke baad restore, bypass nahi', () => {

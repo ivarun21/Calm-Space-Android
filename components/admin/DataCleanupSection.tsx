@@ -102,7 +102,7 @@ export function DataCleanupSection() {
               setBusyKey(category.key);
               try {
                 if (!await withTimeout(verifyActiveAdminAccount(adminId))) {
-                  Alert.alert('Delete failed', 'Your admin sign-in could not be checked. Nothing was deleted.');
+                  Alert.alert('Delete failed', 'Your sign-in could not be checked. Nothing was deleted.');
                   return;
                 }
                 const result = await withTimeout(

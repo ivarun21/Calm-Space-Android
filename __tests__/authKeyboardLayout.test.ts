@@ -47,10 +47,10 @@ describe('auth keyboard layout', () => {
     const register = fs.readFileSync(
       path.join(root, 'src/features/auth/screens/StudentRegisterScreen.tsx'), 'utf8');
     expect(register).toContain('paddingBottom: keyboardInset');
-    expect(register.match(/onFocus=\{scrollFocusedIntoView\}/g)).toHaveLength(7);
+    expect(register.match(/onFocus=\{scrollFocusedIntoView\}/g)).toHaveLength(5);
     // PIN register form mein nahi, account banne ke baad screen par.
-    expect(register).toContain('Set Your Recovery PIN');
-    expect(register).toContain('setPinSetup({ userId: authData.user.id');
+    expect(register).not.toContain('Set Your Security PIN');
+    expect(register).toContain("router.replace('/student/student-home')");
   });
 
   it('medical disclaimer only on Login, Terms and Help', () => {

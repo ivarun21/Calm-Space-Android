@@ -15,10 +15,6 @@ import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Alert } from '@/lib/appAlert';
 import { unlockPrivateData } from '@/lib/privateData';
-import {
-  isValidRecoveryPin, saveRecoveryPinInBackground,
-} from '@/lib/recoveryPin';
-import PinBoxes from '@/components/PinBoxes';
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
@@ -38,10 +34,6 @@ export default function StudentRegister() {
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [recoveryPin, setRecoveryPinValue] = useState('');
-  const [confirmRecoveryPin, setConfirmRecoveryPin] = useState('');
-  // Account banne ke baad PIN screen: form mein PIN nahi poochhte.
-  const [pinSetup, setPinSetup] = useState<{ userId: string; email: string; profileSaved: boolean } | null>(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
   // Set only when Supabase rate-limits us; a normal failed attempt
@@ -152,7 +144,7 @@ export default function StudentRegister() {
       return null;
     }
     if (registrationTaken) {
-      Alert.alert("Registration Number taken", "Registration number is already taken.");
+      Alert.alert("Registration number already used", "This registration number is already used by another account.");
       return null;
     }
     return { name: nameCheck.value, registrationNumber: registrationValue, email: emailCheck.value };
@@ -224,6 +216,16 @@ export default function StudentRegister() {
         } else {
           Alert.alert("Registration Failed", friendlyErrorMessage(authError, "We could not create your account. Please check your details and try again."));
         }
+        setLoading(false);
+        return;
+      }
+
+      // Email pehle se registered ho to Supabase naya account nahi
+      // banata aur identities khali aati hain: saaf bata do.
+      if (authData?.user && (authData.user.identities?.length ?? 1) === 0) {
+        Alert.alert("Email already registered", "This email is already registered. Please log in instead.", [
+          { text: "Go to Login", onPress: () => router.replace('/') }
+        ]);
         setLoading(false);
         return;
       }
@@ -324,8 +326,24 @@ export default function StudentRegister() {
       } catch {
         logger.warn('Private key setup deferred to next login');
       }
-      // Account ban gaya, ab PIN set karne ki screen aayegi.
-      setPinSetup({ userId: authData.user.id, email: validated.email, profileSaved });
+      // Account ban gaya. Security PIN ka ek hi page hai jo home
+      // khulte hi aata hai, isliye yahan alag PIN screen nahi hai.
+      if (!profileSaved) {
+        Alert.alert(
+          'Account created',
+          'Your account was created, but your profile details could not be saved yet. Please check them in Settings.',
+          [{ text: 'Continue', onPress: () => router.replace('/student/student-home') }],
+        );
+        return;
+      }
+      Toast.show({
+        type: 'success',
+        text1: 'Registration successful!',
+        text2: 'Welcome to CALM Space',
+        position: 'top',
+        visibilityTime: 2000,
+      });
+      router.replace('/student/student-home');
 
     } catch (err: any) {
       logger.error('Registration logic exception', err);
@@ -351,55 +369,6 @@ export default function StudentRegister() {
     }
   }
 
-
-  const submitRecoveryPin = () => {
-    if (!pinSetup) return;
-    if (!isValidRecoveryPin(recoveryPin) || recoveryPin !== confirmRecoveryPin) {
-      Alert.alert("Recovery PIN", "Set the same 6-digit recovery PIN twice. It brings your private data back if you forget your password.");
-      return;
-    }
-    // PIN save peeche chalta rahega, user turant home par jayega.
-    // Save fail ho to gate PIN page saaf message ke saath wapas
-    // layega, isliye yahan wait karne ki zaroorat nahi.
-    saveRecoveryPinInBackground(pinSetup.userId, pinSetup.email, recoveryPin);
-    if (!pinSetup.profileSaved) {
-      Alert.alert(
-        'Account created',
-        'Your account was created, but your profile details could not be saved yet. Please check them in Settings after signing in, and contact support if any details are missing.',
-        [{ text: 'Continue', onPress: () => router.replace('/student/student-home') }],
-      );
-      return;
-    }
-    Toast.show({
-      type: 'success',
-      text1: 'Registration successful!',
-      text2: 'Welcome to CALM Space',
-      position: 'top',
-      visibilityTime: 2000,
-    });
-    router.replace('/student/student-home');
-  };
-
-  if (pinSetup) {
-    return (
-      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
-        <KeyboardAvoidingView style={[styles.flex1, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.flex1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never">
-            <View style={[styles.scrollContainer, { paddingBottom: scrollPaddingAboveKeyboard(30, keyboardInset) }]}>
-              <View style={styles.logoWrap}><SplashLogo size={150} /></View>
-              <Text style={styles.title}>Set Your Recovery PIN</Text>
-              <Text style={styles.noticeText}>Your account is ready. Keep this PIN safe. If you forget your password, this PIN brings your private journal entries and messages back.</Text>
-              <PinBoxes label="Recovery PIN" value={recoveryPin} onChange={setRecoveryPinValue} onFocus={scrollFocusedIntoView} />
-              <PinBoxes label="Confirm Recovery PIN" value={confirmRecoveryPin} onChange={setConfirmRecoveryPin} onFocus={scrollFocusedIntoView} />
-              <TouchableOpacity style={styles.registerButton} onPress={submitRecoveryPin} accessibilityRole="button" accessibilityLabel="Save PIN and Continue">
-                <Text style={styles.registerButtonText}>Save PIN and Continue</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </LinearGradient>
-    );
-  }
 
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>

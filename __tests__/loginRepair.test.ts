@@ -16,7 +16,7 @@ describe('login repair', () => {
         type: 'expert',
         registration_number: '241302259',
         phone_number: '9999999999',
-        course: 'FACULTY_OF_ENGINEERING',
+        course: 'FACULTY_OF_ENGINEERING_TECHNOLOGY',
         date_of_birth: '01/02/2004',
       },
     });
@@ -28,7 +28,7 @@ describe('login repair', () => {
       type: 'STUDENT',
       registration_number: 241302259,
       phone_number: 9999999999,
-      course: 'FACULTY_OF_ENGINEERING',
+      course: 'FACULTY_OF_ENGINEERING_TECHNOLOGY',
       date_of_birth: '2004-02-01',
     });
   });
