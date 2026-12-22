@@ -63,7 +63,14 @@ export function subscribeAppAlert(fn: Listener): () => void {
   };
 }
 
-function show(title: string, message?: string, buttons?: AppAlertButton[]) {
+function show(
+  title: string,
+  message?: string,
+  buttons?: AppAlertButton[],
+  // Platform alert options (cancelable/onDismiss) are accepted so
+  // callers keep one call shape; the in-app host ignores them.
+  _options?: { cancelable?: boolean; onDismiss?: () => void },
+) {
   const request: AppAlertRequest = {
     id: nextId++,
     title: title ?? '',

@@ -221,9 +221,10 @@ export async function captureCommunityMedia(
     if (kind === 'video') {
       // Sound for the video; never block recording on the mic alone.
       try {
-        const mic = await ImagePicker.getMicrophonePermissionsAsync();
+        const Audio = await import('expo-audio');
+        const mic = await Audio.getRecordingPermissionsAsync();
         if (!mic.granted && mic.canAskAgain) {
-          await ImagePicker.requestMicrophonePermissionsAsync();
+          await Audio.requestRecordingPermissionsAsync();
         }
       } catch {
         // Camera still opens; the video simply records without sound.

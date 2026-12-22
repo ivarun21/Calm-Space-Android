@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
 /**
@@ -9,7 +9,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
  */
 export const CommunityVideoPlayer: React.FC<{
   uri: string;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }> = ({ uri, style }) => {
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;

@@ -5,12 +5,34 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
+    // Tests and build scripts run in Node, not in the app.
+    files: ['__tests__/**/*.{js,ts,tsx}', 'scripts/**/*.{js,cjs}', '*.config.js', 'babel.config.js', 'metro.config.js', 'jest.config.js'],
+    languageOptions: {
+      globals: {
+        __dirname: 'readonly',
+        __filename: 'readonly',
+        module: 'writable',
+        require: 'readonly',
+        process: 'readonly',
+        console: 'readonly',
+        jest: 'readonly',
+        describe: 'readonly',
+        test: 'readonly',
+        it: 'readonly',
+        expect: 'readonly',
+        beforeEach: 'readonly',
+        afterEach: 'readonly',
+        beforeAll: 'readonly',
+        afterAll: 'readonly',
+      },
+    },
+  },
+  {
     ignores: ['dist/*', 'node_modules/*'],
     rules: {
       // Disable path resolution checks as we use TypeScript for this
       'import/no-unresolved': 'off',
       // Reduce noise from unused vars in development
-      '@typescript-eslint/no-unused-vars': 'warn',
       // Allow unescaped entities in JSX (common in React Native)
       'react/no-unescaped-entities': 'warn',
       // Relax some React hooks rules for development

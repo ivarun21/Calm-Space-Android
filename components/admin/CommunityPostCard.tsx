@@ -158,6 +158,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
     </View>
   );
 });
+CommunityPostCard.displayName = 'CommunityPostCard';
 
 const styles = StyleSheet.create({
   card: {

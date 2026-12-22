@@ -101,6 +101,7 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
     </View>
   );
 });
+CommunityPost.displayName = 'CommunityPost';
 
 interface ExpertCommunityTabProps {
   posts: CommunityPostType[];
