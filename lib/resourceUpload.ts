@@ -6,13 +6,21 @@ import { logger } from './logger';
 // so students see it in Learning Support with no extra wiring.
 
 export const RESOURCE_MAX_BYTES = 20 * 1024 * 1024;
-export const RESOURCE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+export const RESOURCE_TYPES = [
+  'application/pdf', 'image/jpeg', 'image/png',
+  // Expert ki chhoti audio salah: sirf expert/admin upload karta hai,
+  // bahar ka music app me nahi ghusta (Play review suraksha).
+  'audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/x-m4a',
+];
 
 const EXT_MIME: Record<string, string> = {
   pdf: 'application/pdf',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/x-m4a',
+  wav: 'audio/wav',
 };
 
 const MIME_ALIASES: Record<string, string> = {
@@ -49,7 +57,7 @@ export function validateResourceInput(input: {
   }
   const mimeType = resolveResourceMimeType(input.mimeType, input.fileName);
   if (!mimeType) {
-    return { ok: false, error: 'Only PDF, JPG or PNG files can be uploaded.' };
+    return { ok: false, error: 'Only PDF, JPG, PNG or audio (MP3/M4A/WAV) files can be uploaded.' };
   }
   if (input.size != null && input.size > RESOURCE_MAX_BYTES) {
     return { ok: false, error: 'File is too large. Keep it under 20 MB.' };
@@ -81,7 +89,7 @@ export async function uploadLearningResource(input: {
 }): Promise<void> {
   const mimeType = resolveResourceMimeType(input.mimeType, input.fileName);
   if (!mimeType) {
-    throw new ResourceUploadError('Only PDF, JPG or PNG files can be uploaded.');
+    throw new ResourceUploadError('Only PDF, JPG, PNG or audio (MP3/M4A/WAV) files can be uploaded.');
   }
   // File padhna hi asal jaanch hai: fetch file:// (picker cache copy)
   // aur content:// dono sambhalta hai. Pehle response check hi nahi

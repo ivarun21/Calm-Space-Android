@@ -23,6 +23,60 @@ import {
 } from '@/lib/moodPromptState';
 import { Alert } from '@/lib/appAlert';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
+import { isOnlineNow, subscribeOnline } from '@/lib/networkStatus';
+import {
+  flushQueuedMoods, queueMood, type QueuedMood,
+} from '@/lib/offlineMoodQueue';
+
+// Offline queue wali entry server par bhejna: wahi din + slot ki
+// purani entry ho to update, warna nayi. Duplicate nahi banta.
+async function sendQueuedMood(userId: string, mood: QueuedMood): Promise<boolean> {
+  let query = supabase
+    .from('mood_entries')
+    .select('id, notes')
+    .eq('user_id', userId)
+    .eq('entry_date', mood.entryDate);
+  query = mood.scheduleKey
+    ? query.eq('schedule_key', mood.scheduleKey)
+    : query.or('schedule_key.eq.,schedule_key.is.null');
+  const { data: rows, error: readError } = await withNetworkTimeout(
+    query.order('created_at', { ascending: false }).limit(1),
+    MOOD_TIMEOUT_MS,
+    'Syncing your mood',
+  );
+  if (readError) return false;
+  const existing = rows?.[0];
+  if (existing?.id) {
+    const { error } = await withNetworkTimeout(
+      supabase.from('mood_entries').update({
+        mood_emoji: mood.emoji,
+        mood_label: mood.label,
+        entry_time: mood.entryTime,
+        scheduled_label: mood.scheduledLabel,
+        notes: mood.notes ?? existing.notes ?? null,
+      }).eq('id', existing.id).eq('user_id', userId),
+      MOOD_TIMEOUT_MS,
+      'Syncing your mood',
+    );
+    return !error;
+  }
+  const { error } = await withNetworkTimeout(
+    supabase.from('mood_entries').insert([{
+      user_id: userId,
+      user_type: mood.userType,
+      mood_emoji: mood.emoji,
+      mood_label: mood.label,
+      entry_date: mood.entryDate,
+      entry_time: mood.entryTime,
+      scheduled_label: mood.scheduledLabel,
+      schedule_key: mood.scheduleKey,
+      notes: mood.notes,
+    }]),
+    MOOD_TIMEOUT_MS,
+    'Syncing your mood',
+  );
+  return !error;
+}
 
 // Every mood network call is bounded: on a slow connection an
 // unbounded await left saving/loading spinning forever with no
@@ -80,6 +134,19 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
   });
+
+  // Internet wapas aate hi offline mood queue sync ho jati hai.
+  React.useEffect(() => {
+    if (!userId) return;
+    const flush = () => {
+      void flushQueuedMoods(userId, (mood) => sendQueuedMood(userId, mood))
+        .then((sent) => {
+          if (sent) void queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
+        });
+    };
+    if (isOnlineNow()) flush();
+    return subscribeOnline((online) => { if (online) flush(); });
+  }, [userId, queryClient]);
 
   // Derived state from cached moodData
   const moodHistory = React.useMemo(() => {
@@ -210,10 +277,15 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     try {
       // A mounted screen can outlive a sign-out or account switch. Do not
       // write personal wellness notes under a stale account identity.
-      const { data: identity, error: identityError } = await withNetworkTimeout(
-        supabase.auth.getUser(), MOOD_TIMEOUT_MS, 'Checking your account',
-      );
-      if (identityError || !isCurrentMoodAccount(userId, identity.user?.id)) {
+      // Offline me server se pehchan nahi ho sakti: login session
+      // phone par hai, mood queue me usi user ke naam save hoga aur
+      // sync ke time server khud jaanch lega.
+      const identity = isOnlineNow()
+        ? await withNetworkTimeout(
+          supabase.auth.getUser(), MOOD_TIMEOUT_MS, 'Checking your account',
+        )
+        : null;
+      if (identity && (identity.error || !isCurrentMoodAccount(userId, identity.data.user?.id))) {
         Alert.alert('Sign in required', 'Please sign in again before saving your mood.');
         return false;
       }
@@ -258,6 +330,39 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         schedule_key: finalScheduleKey,
         notes: notes.trim() || null,
       };
+
+      // Offline: mood phone par queue me save, internet aate hi
+      // sync. Screen par turant dikhe isliye cache me bhi daal do.
+      if (!isOnlineNow()) {
+        await queueMood(userId, {
+          emoji: moodEntry.mood_emoji,
+          label: moodEntry.mood_label,
+          entryDate: moodEntry.entry_date,
+          entryTime: moodEntry.entry_time,
+          scheduledLabel: moodEntry.scheduled_label,
+          scheduleKey: moodEntry.schedule_key,
+          notes: moodEntry.notes,
+          userType: moodEntry.user_type,
+        });
+        queryClient.setQueryData(['mood_entries', userId], (old: any[] = []) => [
+          ...old.filter((e: any) => !(
+            moodEntryDateKey(e.entry_date) === moodEntry.entry_date
+            && (e.schedule_key ?? '') === moodEntry.schedule_key
+          )),
+          {
+            id: `offline-${moodEntry.entry_date}-${moodEntry.schedule_key || 'unscheduled'}`,
+            entry_date: moodEntry.entry_date,
+            entry_time: moodEntry.entry_time,
+            mood_emoji: moodEntry.mood_emoji,
+            mood_label: moodEntry.mood_label,
+            notes: moodEntry.notes,
+            scheduled_label: moodEntry.scheduled_label,
+            schedule_key: moodEntry.schedule_key,
+          },
+        ]);
+        setCurrentPromptInfo(null);
+        return true;
+      }
 
       // One slot, one entry: saving again in the same slot updates the
       // existing row instead of inserting a duplicate. The same holds
@@ -334,9 +439,21 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       }
 
       if (saveError) {
-        logger.warn('Mood entry could not be saved');
-        Alert.alert('Save Failed', 'Unable to save your mood. Please try again.');
-        return false;
+        // Network beech me gaya ho to mood queue me rakh lo, data
+        // nahi udega, internet aate hi sync ho jayega.
+        logger.warn('Mood entry queued for sync');
+        await queueMood(userId, {
+          emoji: moodEntry.mood_emoji,
+          label: moodEntry.mood_label,
+          entryDate: moodEntry.entry_date,
+          entryTime: moodEntry.entry_time,
+          scheduledLabel: moodEntry.scheduled_label,
+          scheduleKey: moodEntry.schedule_key,
+          notes: moodEntry.notes,
+          userType: moodEntry.user_type,
+        });
+        setCurrentPromptInfo(null);
+        return true;
       }
       const inserted = savedId ? { id: savedId } : null;
       if (finalScheduleKey) {

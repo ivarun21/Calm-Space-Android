@@ -63,6 +63,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const realtimeReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [searchText, setSearchText] = useState('');
+  const searchInputRef = useRef<TextInput>(null);
   const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
   const [filteredMessages, setFilteredMessages] = useState<ReceivedMessage[]>([]);
   const [isSelectMode, setIsSelectMode] = useState(false);
@@ -743,16 +744,24 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Conversations</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
         </View>
-        <View style={{ width: 40 }} />
+        <TouchableOpacity
+          onPress={() => searchInputRef.current?.focus()}
+          accessibilityRole="button"
+          accessibilityLabel="Start a new chat"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
+          <Ionicons name="create-outline" size={17} color="#FFFFFF" />
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>New Chat</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Search Box */}
+      {/* Search Box: purani chat khojna aur nayi chat shuru karna, dono yahi se */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBox}>
           <Ionicons name="search-outline" size={18} color="#8B7AC8" />
           <TextInput
+            ref={searchInputRef}
             style={styles.searchInput}
-            placeholder="Search people or conversations..."
+            placeholder="Search a person to start a new chat..."
             placeholderTextColor="#6E6A85"
             value={searchText}
             onChangeText={setSearchText}
@@ -774,6 +783,11 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         </View>
       </View>
 
+      {searchText.trim().length < 2 && (
+        <Text style={{ color: '#4B4560', fontSize: 13, paddingHorizontal: 20, marginTop: 8 }}>
+          Search by name or registration number to talk to someone new.
+        </Text>
+      )}
       <PeopleSearchSection
         query={searchText}
         currentUserId={signedInUserId}

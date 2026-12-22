@@ -57,6 +57,7 @@ export default function ConsultationPage() {
     const { data: profile } = useProfile(session?.user.id);
 
     const [searchText, setSearchText] = useState('');
+    const searchInputRef = useRef<TextInput>(null);
     const [students, setStudents] = useState<Student[]>([]);
     const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -687,7 +688,14 @@ export default function ConsultationPage() {
                     <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultations</Text>
                     <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
                 </View>
-                <View style={{ width: 40 }} />
+                <TouchableOpacity
+                    onPress={() => searchInputRef.current?.focus()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Start a new chat"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
+                    <Ionicons name="create-outline" size={17} color="#FFFFFF" />
+                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>New Chat</Text>
+                </TouchableOpacity>
             </View>
 
             {/* Search on top, one clean list below (student Messages style) */}
@@ -695,8 +703,9 @@ export default function ConsultationPage() {
                 <View style={styles.searchBox}>
                     <Ionicons name="search" size={20} color="#7A68C8" style={styles.searchIcon} />
                     <TextInput
+                        ref={searchInputRef}
                         style={styles.searchInput}
-                        placeholder="Search people or conversations..."
+                        placeholder="Search a person to start a new chat..."
                         placeholderTextColor="#6E6A85"
                         value={searchText}
                         onChangeText={setSearchText}
@@ -717,6 +726,11 @@ export default function ConsultationPage() {
                         </TouchableOpacity>
                     )}
                 </View>
+                {searchText.trim().length < 2 && (
+                    <Text style={{ color: '#4B4560', fontSize: 13, marginTop: 8 }}>
+                        Search by name or registration number to talk to someone new.
+                    </Text>
+                )}
                 {isSearching && <Text style={styles.clearSearchText}>Searching...</Text>}
             </View>
 

@@ -7,6 +7,7 @@ import Svg, { Circle as SvgCircle, Polyline } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '@/lib/appAlert';
 import { moodRecommendation } from '@/lib/moodRecommendation';
+import { MoodInsightsCard } from '@/components/student/MoodInsightsCard';
 
 interface MoodCalendarProps {
   moodHistory: { [key: string]: string };
@@ -209,6 +210,7 @@ export const MoodCalendar = ({
           {weekDays.map((d, i) => <Text key={i} style={{ fontSize: 11, color: '#4B4560', width: 36, textAlign: 'center' }}>{d.label}</Text>)}
         </View>
       </View>
+      <MoodInsightsCard dailyMoodEntries={dailyMoodEntries} />
       <Modal statusBarTranslucent navigationBarTranslucent visible={!!changeTarget} transparent animationType="fade" onRequestClose={() => setChangeTarget(null)}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', padding: 20 }}>
           <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Close change mood" />

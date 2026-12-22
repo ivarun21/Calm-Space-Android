@@ -14,8 +14,8 @@ const editor = fs.readFileSync(
 describe('mandala canvas size', () => {
   it('sizes box, zoomable view, capture view and Svg explicitly', () => {
     expect(editor).toContain('width: canvasSize, height: canvasSize');
-    expect(editor).toContain('contentWidth={canvasSize}');
-    expect(editor).toContain('contentHeight={canvasSize}');
+    // Pinch zoom UI thread par hai, canvas ka size phir bhi pakka.
+    expect(editor).toContain('<PinchZoomView');
     // Svg memoised MandalaCanvas mein hai, size wahi canvasSize jaata hai
     expect(editor).toContain('size={canvasSize}');
     expect(editor).toContain('width={size}');

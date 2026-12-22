@@ -57,7 +57,7 @@ describe('expert consultations, badge, resource upload', () => {
     const screen = read('src/features/expert/screens/ConsultationScreen.tsx');
     expect(screen).not.toContain('People (');
     expect(screen).not.toContain('setActiveTab');
-    expect(screen).toContain('Search people or conversations...');
+    expect(screen).toContain('Search a person to start a new chat...');
     expect(screen).toContain("kind: 'chat'");
     expect(screen).toContain("kind: 'person'");
   });
