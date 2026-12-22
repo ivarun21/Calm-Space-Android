@@ -10,7 +10,6 @@ import { FIELD_LIMITS, validateChatMessage, validateText } from '@/lib/validatio
 import { ChatMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
-import { RefreshConfig } from '@/constants/RefreshConfig';
 import { notifyNewMessage } from '@/lib/backgroundNotifications';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import {isConversationMessage, isNearChatBottom, mergeChatMessages} from '@/lib/chatConversationSafety';
@@ -816,10 +815,12 @@ export default function Chat() {
         if (isOnline) void loadChatMessages();
       });
       const unsubscribe = setupRealtimeSubscription();
+      // Realtime se message turant append hota hai; poll sirf 60s
+      // fallback hai. Participant status sirf focus/initial (upar)
+      // aur pull-to-refresh par, har poll par nahi.
       autoRefreshIntervalRef.current = setInterval(() => {
         void loadChatMessages();
-        void updateParticipantStatusFromMessages();
-      }, RefreshConfig.CHAT_REFRESH_INTERVAL);
+      }, 60000);
 
       return () => {
         setActiveChatSenderId(null);
