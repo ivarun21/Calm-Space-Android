@@ -58,9 +58,22 @@ export function keyboardComposerInset(input: {
   keyboardHeight: number;
   baselineHeight: number;
   currentHeight: number;
+  keyboardTopY?: number;
 }): number {
-  const { keyboardHeight, baselineHeight, currentHeight } = input;
+  const { keyboardHeight, baselineHeight, currentHeight, keyboardTopY } = input;
   if (!Number.isFinite(keyboardHeight) || keyboardHeight <= 0) return 0;
+  // Samsung (One UI) par keyboard ki reported height aur window resize
+  // ka hisaab aksar mismatch hota hai: suggestion/toolbar strip height
+  // mein nahi aati, ya resize keyboard se zyada/kaam hota hai, isliye
+  // height-baseline wala inset kam pad jaata tha aur input/send button
+  // keyboard ke peeche chhup jaata tha. Keyboard ka top (screenY)
+  // seedha naap hai: container ke neeche se keyboard top tak jitni
+  // jagah keyboard gher raha hai, utna hi inset chahiye. Resize ho
+  // gaya ho to ye lagbhag 0 aata hai, overlay ho to poori unchai.
+  if (typeof keyboardTopY === 'number' && Number.isFinite(keyboardTopY) && keyboardTopY > 0) {
+    const obstruction = Math.round(currentHeight - keyboardTopY);
+    return Math.min(Math.max(0, obstruction), Math.round(keyboardHeight) + 96);
+  }
   const alreadyResized = Math.max(0, baselineHeight - currentHeight);
   return Math.max(0, Math.round(keyboardHeight - alreadyResized));
 }
@@ -94,6 +107,7 @@ export function shouldApplyInsetImmediately(keyboardHeight: number): boolean {
 export function useKeyboardComposerInset(): number {
   const { height: windowHeight } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [keyboardTopY, setKeyboardTopY] = useState(0);
   const baselineRef = useRef(windowHeight);
   // Keyboard band hone ke baad bhi kuch phone par changeFrame event
   // chhoti unchai ke saath baad mein aata hai; bina is guard ke woh
@@ -116,6 +130,7 @@ export function useKeyboardComposerInset(): number {
     const show = Keyboard.addListener('keyboardDidShow', (event) => {
       keyboardVisibleRef.current = true;
       setKeyboardHeight(event.endCoordinates?.height ?? 0);
+      setKeyboardTopY(event.endCoordinates?.screenY ?? 0);
     });
     // Emoji panel / suggestion bar khulne se keyboard ki unchai badal
     // jaati hai; bina iske composer nayi unchai ke peeche chhup jaata tha.
@@ -129,14 +144,18 @@ export function useKeyboardComposerInset(): number {
         // har chhota badlav lene se input jhatke khaata tha aur poori
         // chat screen baar-baar render hoti thi. Sirf saaf farq lo.
         setKeyboardHeight((prev) => (Math.abs(prev - height) > 24 ? height : prev));
+        const topY = event.endCoordinates?.screenY ?? 0;
+        if (topY > 0) setKeyboardTopY((prev) => (Math.abs(prev - topY) > 24 ? topY : prev));
       } else {
         keyboardVisibleRef.current = false;
         setKeyboardHeight(0);
+        setKeyboardTopY(0);
       }
     });
     const hide = Keyboard.addListener('keyboardDidHide', () => {
       keyboardVisibleRef.current = false;
       setKeyboardHeight(0);
+      setKeyboardTopY(0);
     });
     return () => {
       show.remove();
@@ -149,6 +168,7 @@ export function useKeyboardComposerInset(): number {
     keyboardHeight,
     baselineHeight: baselineRef.current,
     currentHeight: windowHeight,
+    keyboardTopY,
   });
   const targetInset = rawInset > 0 ? rawInset + KEYBOARD_COMPOSER_LIFT : 0;
 
