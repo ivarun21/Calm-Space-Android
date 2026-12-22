@@ -210,7 +210,7 @@ describe('block ke baad messages hide nahi (point 11+13)', () => {
     const expert = read('src/features/expert/screens/ConsultationScreen.tsx');
     expect(expert).not.toContain('filter(c => !blockedIds.has(c.sender_id))');
     expect(expert).not.toContain('!blockedIdsRef.current.has(partnerId)');
-    const search = read('components/chat/PeopleSearchSection.tsx');
+    const search = read('src/features/shared/screens/NewChatScreen.tsx');
     expect(search).not.toContain('blockedIds');
   });
 

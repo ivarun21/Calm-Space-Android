@@ -12,10 +12,8 @@ import { ChatMessage, GroupedConversation } from '@/types/Message';
 import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
-import { validateText } from '@/lib/validation';
-import { friendlyErrorMessage } from '@/lib/userError';
-import { fetchPublicProfilesByIds, searchPublicProfiles } from '@/lib/publicProfiles';
-import { peopleRoleLabel } from '@/components/chat/PeopleSearchSection';
+import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
+import { peopleRoleLabel } from '@/src/features/shared/screens/NewChatScreen';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { Alert } from '@/lib/appAlert';
@@ -42,14 +40,6 @@ import { AutoRetry } from '@/components/AutoRetry';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
-interface Student {
-    id: string; // uuid
-    name: string;
-    type?: string;
-    profile_picture_index?: number | null;
-}
-
-
 export default function ConsultationPage() {
   const keyboardInset = useKeyboardComposerInset();
     const router = useRouter();
@@ -58,9 +48,6 @@ export default function ConsultationPage() {
     const { data: profile } = useProfile(session?.user.id);
 
     const [searchText, setSearchText] = useState('');
-    const searchInputRef = useRef<TextInput>(null);
-    const [students, setStudents] = useState<Student[]>([]);
-    const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [groupedConversations, setGroupedConversations] = useState<GroupedConversation[]>([]);
     const [isSelectMode, setIsSelectMode] = useState(false);
@@ -70,9 +57,6 @@ export default function ConsultationPage() {
     const [pinnedIds, setPinnedIds] = useState<string[]>([]);
     const [nicknameTarget, setNicknameTarget] = useState<GroupedConversation | null>(null);
     const [aliases, setAliases] = useState<{ [participantId: string]: string }>({});
-    const [isSearching, setIsSearching] = useState(false);
-    const searchInFlight = useRef(false);
-    const queuedSearchTerm = useRef<string | null>(null);
     const notifiedMessageIds = useRef(new Set<string>());
     const { blockedIds, block, unblock } = useBlockedUsers(session?.user.id ?? null);
     const blockedIdsRef = useRef(blockedIds);
@@ -97,15 +81,6 @@ export default function ConsultationPage() {
     // Block ke baad bhi purani conversations dikhti rehti hain;
     // blocked list sirf notification chup rakhne ke kaam aati hai.
 
-
-    // Search people as the expert types (name or registration number).
-    useEffect(() => {
-        if (searchText.trim().length < 2) { queuedSearchTerm.current = null; setStudents([]); setFilteredStudents([]); return; }
-        const timer = setTimeout(() => { void handleSearch(searchText); }, 300);
-        return () => clearTimeout(timer);
-        // handleSearch reads the latest term passed to it.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchText]);
 
     // Set up real-time subscription for new messages
     useEffect(() => {
@@ -296,120 +271,12 @@ export default function ConsultationPage() {
         }
     };
 
-    const handleSearch = async (termOverride?: string) => {
-        const term = (termOverride ?? searchText).trim();
-        if (term.length < 2) return;
-        const checked = validateText(term, {
-            label: 'Search', maxLength: INPUT_LIMITS.userIdSearch,
-        });
-        if (!checked.ok) {
-            Alert.alert('Invalid search', checked.error);
-            return;
-        }
-
-        if (searchInFlight.current) {
-            // Latest term wins: queue it instead of dropping the search
-            // the user actually finished typing.
-            queuedSearchTerm.current = term;
-            return;
-        }
-        searchInFlight.current = true;
-        setIsSearching(true);
-        try {
-            logger.debug('Searching people');
-            
-            // Limited public columns only; search never matches email.
-            const { data: searchResults, error } = await searchPublicProfiles(term);
-
-            logger.debug('Search results:', searchResults?.length || 0);
-            if (queuedSearchTerm.current && queuedSearchTerm.current !== term) return;
-
-            if (error) {
-                logger.error('Error searching users:', error);
-                Alert.alert('Search Error', friendlyErrorMessage(error, 'Search could not be completed. Please try again.'));
-                return;
-            }
-
-            if (searchResults && searchResults.length > 0) {
-                // Convert search results to Student format
-                const foundStudents: Student[] = searchResults
-                    .filter(result => result.id !== profile?.id)
-                    .map(result => ({
-                        id: result.id,
-                        name: result.name || 'Calm Space member',
-                        type: result.type || undefined,
-                        profile_picture_index: result.profile_picture_index,
-                    }));
-
-                logger.debug('Found users:', foundStudents);
-                setStudents(foundStudents);
-                setFilteredStudents(foundStudents);
-
-            } else {
-                // No results found
-                setStudents([]);
-                setFilteredStudents([]);
-
-            }
-        } catch (error: any) {
-            if (queuedSearchTerm.current && queuedSearchTerm.current !== term) return;
-            logger.error('Error during search:', error);
-            if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch')) {
-                Alert.alert('Network Error', 'Unable to search. Please check your internet connection and try again.');
-            } else {
-                Alert.alert('Search Error', friendlyErrorMessage(error, 'Search could not be completed. Please try again.'));
-            }
-        } finally {
-            searchInFlight.current = false;
-            const queued = queuedSearchTerm.current;
-            queuedSearchTerm.current = null;
-            if (queued && queued !== term && queued.length >= 2) {
-                void handleSearch(queued);
-            } else {
-                setIsSearching(false);
-            }
-        }
-    };
-
-    const selectStudent = (student: Student) => {
-        router.push({
-            pathname: '/expert/expert-chat',
-            params: { studentId: student.id }
-        });
-    };
-
     const senderTypeIcon = (type?: string | null) => {
         const t = (type ?? '').toUpperCase();
         if (t === 'EXPERT') return 'medkit-outline' as const;
         if (t === 'PEER' || t === 'PEER_LISTENER') return 'people-outline' as const;
         return 'chatbubbles-outline' as const;
     };
-
-    // Student Messages jaisi hi row: photo, naam, role.
-    const renderStudentItem = ({ item }: { item: Student; index: number }) => (
-        <TouchableOpacity
-            style={styles.messageItem}
-            onPress={() => selectStudent(item)}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={`Chat with ${item.name}`}
-        >
-            <View style={styles.messageHeader}>
-                <View style={styles.profileContainer}>
-                    <ChatAvatar name={item.name} pictureIndex={item.profile_picture_index} size={50} />
-                    <View style={styles.senderTypeIndicator}>
-                        <Ionicons name={senderTypeIcon(item.type)} size={13} color="#5B4BC4" />
-                    </View>
-                </View>
-                <View style={styles.messageContent}>
-                    <View style={styles.messageTop}>
-                        <Text style={styles.senderName} numberOfLines={1}>{item.name}</Text>
-                    </View>
-                    <Text style={styles.senderTypeLabel}>{peopleRoleLabel(item.type)}</Text>
-                </View>
-            </View>
-        </TouchableOpacity>
-    );
 
     const formatTimestamp = (timestamp: string) => {
         const messageDate = new Date(timestamp);
@@ -657,27 +524,19 @@ export default function ConsultationPage() {
         );
     };
 
-    // One clean list like student Messages: search on top, chats below.
-    // While searching, matching chats and new people share the same list.
+    // Search sirf purani chats me dhoondhta hai; nayi chat upar
+    // wale New Chat se khulti hai, student Messages jaisa hi.
     const searchTerm = searchText.trim().toLowerCase();
-    const isSearchMode = searchTerm.length >= 2;
+    const isSearchMode = searchTerm.length > 0;
     // Pin ki hui chat hamesha upar, baaki naye message ke hisaab se.
     const pinnedFirst = [...groupedConversations].sort((a, b) =>
         Number(pinnedIds.includes(b.sender_id)) - Number(pinnedIds.includes(a.sender_id)));
     const visibleConversations = isSearchMode
-        ? pinnedFirst.filter(c => (c.sender_name ?? '').toLowerCase().includes(searchTerm))
+        ? pinnedFirst.filter(c =>
+            (c.sender_name ?? '').toLowerCase().includes(searchTerm) ||
+            (aliases[c.sender_id] ?? '').toLowerCase().includes(searchTerm) ||
+            (c.latest_message ?? '').toLowerCase().includes(searchTerm))
         : pinnedFirst;
-    const conversationIds = new Set(groupedConversations.map(c => c.sender_id));
-    type ConsultationRow =
-        | { kind: 'chat'; key: string; conversation: GroupedConversation }
-        | { kind: 'person'; key: string; student: Student; index: number };
-    const rows: ConsultationRow[] = [
-        ...visibleConversations.map(conversation => ({ kind: 'chat' as const, key: `chat-${conversation.sender_id}`, conversation })),
-        ...(isSearchMode
-            ? filteredStudents.filter(st => !conversationIds.has(st.id))
-                .map((student, index) => ({ kind: 'person' as const, key: `person-${student.id}`, student, index }))
-            : []),
-    ];
 
     return (
         <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -690,7 +549,7 @@ export default function ConsultationPage() {
                     <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
                 </View>
                 <TouchableOpacity
-                    onPress={() => searchInputRef.current?.focus()}
+                    onPress={() => router.push('/expert/new-chat' as never)}
                     accessibilityRole="button"
                     accessibilityLabel="Start a new chat"
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
@@ -699,26 +558,25 @@ export default function ConsultationPage() {
                 </TouchableOpacity>
             </View>
 
-            {/* Search on top, one clean list below (student Messages style) */}
+            {/* Search sirf purani chats ke liye (student Messages style) */}
             <View style={styles.searchContainer}>
                 <View style={styles.searchBox}>
                     <Ionicons name="search" size={20} color="#7A68C8" style={styles.searchIcon} />
                     <TextInput
-                        ref={searchInputRef}
                         style={styles.searchInput}
-                        placeholder="Search a person to start a new chat..."
+                        placeholder="Search your chats..."
                         placeholderTextColor="#6E6A85"
                         value={searchText}
                         onChangeText={setSearchText}
-                        maxLength={INPUT_LIMITS.userIdSearch}
+                        maxLength={INPUT_LIMITS.search}
                         returnKeyType="search"
                         autoCapitalize="none"
                         autoCorrect={false}
-                        accessibilityLabel="Search people or conversations"
+                        accessibilityLabel="Search your chats"
                     />
                     {searchText.length > 0 && (
                         <TouchableOpacity
-                            onPress={() => { setSearchText(''); setStudents([]); setFilteredStudents([]); }}
+                            onPress={() => setSearchText('')}
                             accessibilityRole="button"
                             accessibilityLabel="Clear search"
                             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
@@ -727,12 +585,6 @@ export default function ConsultationPage() {
                         </TouchableOpacity>
                     )}
                 </View>
-                {searchText.trim().length < 2 && (
-                    <Text style={{ color: '#4B4560', fontSize: 13, marginTop: 8 }}>
-                        Search by name or registration number to talk to someone new.
-                    </Text>
-                )}
-                {isSearching && <Text style={styles.clearSearchText}>Searching...</Text>}
             </View>
 
             {/* Select box sirf long-press ke baad upar banta hai */}
@@ -788,7 +640,7 @@ export default function ConsultationPage() {
             )}
 
             <View style={styles.messagesArea}>
-                {rows.length === 0 ? (
+                {visibleConversations.length === 0 ? (
                     resolveChatBodyState({
                         messageCount: 0,
                         initialLoadDone: settledAccountId === session?.user.id,
@@ -808,24 +660,22 @@ export default function ConsultationPage() {
                                 <>
                                     <Ionicons name="search-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={styles.emptyTitle}>No results</Text>
-                                    <Text style={styles.emptyText}>No one found for &quot;{searchText.trim()}&quot;.</Text>
+                                    <Text style={styles.emptyText}>No chats found for &quot;{searchText.trim()}&quot;. Tap New Chat above to talk to someone new.</Text>
                                 </>
                             ) : (
                                 <>
                                     <Ionicons name="chatbubbles-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={styles.emptyTitle}>No chats yet</Text>
-                                    <Text style={styles.emptyText}>Search above to start one.</Text>
+                                    <Text style={styles.emptyText}>Tap New Chat above to start one.</Text>
                                 </>
                             )}
                         </View>
                     )
                 ) : (
                     <FlatList
-                        data={rows}
-                        renderItem={({ item }) => item.kind === 'chat'
-                            ? renderConversationItem({ item: item.conversation })
-                            : renderStudentItem({ item: item.student, index: item.index })}
-                        keyExtractor={(item) => item.key}
+                        data={visibleConversations}
+                        renderItem={({ item }) => renderConversationItem({ item })}
+                        keyExtractor={(item) => item.sender_id}
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
                         initialNumToRender={12}
@@ -840,7 +690,7 @@ export default function ConsultationPage() {
             <View style={styles.footer}>
                 <Text style={styles.footerText}>
                     {searchText
-                        ? `${rows.length} conversation${rows.length === 1 ? '' : 's'} found`
+                        ? `${visibleConversations.length} conversation${visibleConversations.length === 1 ? '' : 's'} found`
                         : `${groupedConversations.length} active conversation${groupedConversations.length === 1 ? '' : 's'}`}
                 </Text>
             </View>
@@ -1022,11 +872,6 @@ const styles = StyleSheet.create({
         minHeight: 44,
         justifyContent: 'center',
         paddingHorizontal: 12,
-    },
-    clearSearchText: {
-        color: '#4B4560',
-        fontSize: 14,
-        fontWeight: 'bold',
     },
     messagesArea: {
         flex: 1,

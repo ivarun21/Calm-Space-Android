@@ -25,8 +25,6 @@ import {
   parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { Alert } from '@/lib/appAlert';
-import { PeopleSearchSection } from '@/components/chat/PeopleSearchSection';
-import type { PeopleSearchProfile } from '@/lib/publicProfiles';
 import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
@@ -44,7 +42,7 @@ import { AutoRetry } from '@/components/AutoRetry';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
-export default function MessagesPage({ chatPathname = '/student/chat' }: { chatPathname?: string } = {}) {
+export default function MessagesPage({ chatPathname = '/student/chat', newChatPathname = '/student/new-chat' }: { chatPathname?: string; newChatPathname?: string } = {}) {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
   const signedInUserId = session?.user.id ?? null;
@@ -64,7 +62,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
   const realtimeReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [searchText, setSearchText] = useState('');
-  const searchInputRef = useRef<TextInput>(null);
   const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
   const [filteredMessages, setFilteredMessages] = useState<ReceivedMessage[]>([]);
   const [isSelectMode, setIsSelectMode] = useState(false);
@@ -591,18 +588,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     });
   };
 
-  const handleChatWithPerson = (person: PeopleSearchProfile) => {
-    router.push({
-      pathname: chatPathname as never,
-      params: {
-        participantId: person.id,
-        participantName: person.name || 'Calm Space member',
-        participantType: person.type || 'STUDENT',
-        participantPictureIndex: person.profile_picture_index ?? '',
-      },
-    } as never);
-  };
-
   const markConversationAsRead = async (partnerId: string) => {
     const owner = profile?.id;
     if (!owner || owner !== activeAccountRef.current) return;
@@ -746,7 +731,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
         </View>
         <TouchableOpacity
-          onPress={() => searchInputRef.current?.focus()}
+          onPress={() => router.push(newChatPathname as never)}
           accessibilityRole="button"
           accessibilityLabel="Start a new chat"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
@@ -755,14 +740,13 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         </TouchableOpacity>
       </View>
 
-      {/* Search Box: purani chat khojna aur nayi chat shuru karna, dono yahi se */}
+      {/* Search Box: sirf purani chats me dhoondhta hai; nayi chat upar wale New Chat se */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBox}>
           <Ionicons name="search-outline" size={18} color="#8B7AC8" />
           <TextInput
-            ref={searchInputRef}
             style={styles.searchInput}
-            placeholder="Search a person to start a new chat..."
+            placeholder="Search your chats..."
             placeholderTextColor="#6E6A85"
             value={searchText}
             onChangeText={setSearchText}
@@ -783,17 +767,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           )}
         </View>
       </View>
-
-      {searchText.trim().length < 2 && (
-        <Text style={{ color: '#4B4560', fontSize: 13, paddingHorizontal: 20, marginTop: 8 }}>
-          Search by name or registration number to talk to someone new.
-        </Text>
-      )}
-      <PeopleSearchSection
-        query={searchText}
-        currentUserId={signedInUserId}
-        onSelect={handleChatWithPerson}
-      />
 
       {/* Select box sirf long-press ke baad upar banta hai */}
       {isSelectMode && (
@@ -879,7 +852,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
                   <Ionicons name="search-outline" size={44} color="#8B7AC8" />
                   <Text style={styles.emptyTitle}>No Conversations Found</Text>
                   <Text style={styles.emptyText}>
-                    No older conversations for "{searchText}". People matching your search appear above.
+                    No chats found for "{searchText}". Tap New Chat above to talk to someone new.
                   </Text>
                 </>
               ) : (

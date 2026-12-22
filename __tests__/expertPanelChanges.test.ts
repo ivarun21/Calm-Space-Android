@@ -53,13 +53,23 @@ describe('expert panel changes (16 Dec 2026)', () => {
 import { resourceStoragePath, validateResourceInput } from '@/lib/resourceUpload';
 
 describe('expert consultations, badge, resource upload', () => {
-  it('consultations is one list with search on top, no People tab', () => {
+  it('consultations search sirf purani chats me, New Chat alag screen kholta hai', () => {
     const screen = read('src/features/expert/screens/ConsultationScreen.tsx');
     expect(screen).not.toContain('People (');
     expect(screen).not.toContain('setActiveTab');
-    expect(screen).toContain('Search a person to start a new chat...');
-    expect(screen).toContain("kind: 'chat'");
-    expect(screen).toContain("kind: 'person'");
+    expect(screen).toContain('Search your chats...');
+    expect(screen).not.toContain('searchPublicProfiles');
+    expect(screen).toContain("router.push('/expert/new-chat'");
+    const newChat = read('src/features/shared/screens/NewChatScreen.tsx');
+    expect(newChat).toContain('searchPublicProfiles');
+    expect(newChat).toContain('Search by name or registration number');
+  });
+
+  it('messages search sirf purani chats me, New Chat alag screen kholta hai', () => {
+    const screen = read('src/features/student/screens/MessagesScreen.tsx');
+    expect(screen).toContain('Search your chats...');
+    expect(screen).not.toContain('PeopleSearchSection');
+    expect(screen).toContain('router.push(newChatPathname');
   });
 
   it('unread badge present in student/peer, expert and admin homes', () => {
