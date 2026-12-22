@@ -713,13 +713,13 @@ export default function Journal() {
         {filteredGratitude.slice(0, visibleCount).map((entry) => (
             <TouchableOpacity key={entry.id || entry.date} onPress={() => openGratitudeModal(entry.date)}
               accessibilityRole="button" accessibilityLabel={`Open gratitude entry ${entry.date}`}
-              style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
+              style={{ backgroundColor: '#F7F0FE', borderRadius: 20, padding: 14, marginBottom: 12,
                 borderLeftWidth: 5, borderLeftColor: '#E8A33D',
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}><Ionicons name="heart" size={17} color="#C99536" /> Gratitude</Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#171233' }}><Ionicons name="heart" size={15} color="#C99536" /> Gratitude</Text>
               <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>{formatDateKey(entry.date)}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
               {entry.items.map((item, i) => (
-                <Text key={i} style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 6 }}>• {item}</Text>
+                <Text key={i} style={{ fontSize: 14, color: '#4B4560', lineHeight: 20, marginTop: 4 }}>• {item}</Text>
               ))}
             </TouchableOpacity>
           ))}
@@ -886,20 +886,20 @@ export default function Journal() {
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{
             backgroundColor: colors.primary,
-            borderRadius: 28,
-            padding: 32,
-            width: '95%',
-            maxWidth: 450,
+            borderRadius: 24,
+            padding: 22,
+            width: '92%',
+            maxWidth: 430,
             alignItems: 'center',
             marginHorizontal: 10,
             borderWidth: 1,
             borderColor: colors.border,
             elevation: 4,
           }}>
-            <Text style={{ color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 15, textAlign: 'center' }}>
+            <Text style={{ color: colors.text, fontSize: 22, fontWeight: '700', marginBottom: 8, textAlign: 'center' }}>
               3 Things You're Grateful For
             </Text>
-            <Text style={{ color: colors.text, fontSize: 17, marginBottom: 25, textAlign: 'center', lineHeight: 24, opacity: 0.8 }}>
+            <Text style={{ color: colors.text, fontSize: 15, marginBottom: 16, textAlign: 'center', lineHeight: 21, opacity: 0.8 }}>
               {gratitudeDate === getLocalDateKey()
                 ? "Write up to 3 things you're grateful for today. Even one is enough."
                 : `Editing your entry for ${new Date(`${gratitudeDate}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Even one item is enough.`}
@@ -918,14 +918,16 @@ export default function Journal() {
                 style={{
                   width: '100%',
                   borderColor: colors.border,
-                  borderWidth: 2,
-                  borderRadius: 24,
-                  padding: 18,
-                  marginBottom: 16,
+                  borderWidth: 1.5,
+                  borderRadius: 18,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  marginBottom: 10,
                   color: colors.text,
-                  fontSize: 16,
+                  fontSize: 15,
+                  lineHeight: 21,
                   backgroundColor: colors.input,
-                  minHeight: 85,
+                  minHeight: 56,
                   textAlignVertical: 'top',
                 }}
                 maxLength={INPUT_LIMITS.gratitudeItem}
@@ -936,10 +938,10 @@ export default function Journal() {
               onPress={saveGratitudeEntry}
               style={{
                 backgroundColor: '#E7E4FB',
-                borderRadius: 24,
-                paddingVertical: 16,
-                paddingHorizontal: 42,
-                marginTop: 18,
+                borderRadius: 20,
+                paddingVertical: 13,
+                paddingHorizontal: 36,
+                marginTop: 8,
                 elevation: 4,
                 borderWidth: 2,
                 borderColor: '#D9CFF5',
@@ -948,7 +950,7 @@ export default function Journal() {
               disabled={gratitudeInputs.every(i => !i.trim()) || gratitudeSaved}
               accessibilityState={{ disabled: gratitudeInputs.every(i => !i.trim()) || gratitudeSaved }}
             >
-              <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 18 }}>
+              <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 16 }}>
                 <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color="#5B4BC4" /> {gratitudeSaved ? 'Saved!' : 'Save Entry'}
               </Text>
             </TouchableOpacity>
@@ -965,24 +967,24 @@ export default function Journal() {
             {/* Previous entries */}
             {gratitudeEntries.length > 0 && (
               <ScrollView style={{
-                marginTop: 28,
-                maxHeight: 220,
+                marginTop: 18,
+                maxHeight: 180,
                 width: '100%',
                 backgroundColor: colors.secondary,
-                borderRadius: 24,
-                padding: 18,
+                borderRadius: 20,
+                padding: 14,
                 borderWidth: 1,
                 borderColor: colors.border,
               }}>
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 18, marginBottom: 12, textAlign: 'center' }}>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16, marginBottom: 10, textAlign: 'center' }}>
                   Saved Entries
                 </Text>
                 {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry, idx) => (
                   <View key={idx} style={{
-                    marginBottom: 14,
+                    marginBottom: 10,
                     backgroundColor: isDarkMode ? '#EFE9FB' : '#FFFFFF',
-                    borderRadius: 20,
-                    padding: 15,
+                    borderRadius: 16,
+                    padding: 12,
                     borderLeftWidth: 5,
                     borderLeftColor: '#5B4BC4',
                     elevation: 2,
@@ -991,7 +993,7 @@ export default function Journal() {
                       <Ionicons name="calendar-outline" size={14} color="#4B4560" /> {formatDateKey(entry.date)}
                     </Text>
                     {entry.items.map((item, i) => (
-                      <Text key={i} style={{ color: colors.text, fontSize: 14, marginBottom: 3, lineHeight: 20, opacity: 0.9 }}>
+                      <Text key={i} style={{ color: colors.text, fontSize: 14, marginBottom: 2, lineHeight: 19, opacity: 0.9 }}>
                         • {item}
                       </Text>
                     ))}
