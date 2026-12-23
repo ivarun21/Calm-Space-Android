@@ -172,6 +172,7 @@
       "./plugins/withNetworkSecurityConfig",
       "./plugins/withProguardRules",
       "./plugins/withForceLightTheme",
+      "./plugins/withGradleVersion",
       [
         "expo-location",
         {
