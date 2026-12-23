@@ -5,7 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 export default function ExpertLayout() {
   const reducedMotion = useReducedMotion();
   return (
-    <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }}>
+    <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 170, freezeOnBlur: true }}>
       {/* Tab screens turant aur saaf badalti hain, koi
           cross-fade nahi, warna purani screen ghuli dikhti hai. */}
       <Stack.Screen name="(home)/expert-home" options={{ animation: 'none' }} />

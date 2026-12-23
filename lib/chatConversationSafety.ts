@@ -1,4 +1,5 @@
 import type { ChatMessage } from '@/types/Message';
+import { isLockedText } from '@/lib/privateDataCrypto';
 
 // Frontend checks prevent stale cached data from crossing account boundaries.
 // Supabase RLS must still enforce actual server-side access.
@@ -69,8 +70,23 @@ export function mergeChatMessages<T extends { id: string; created_at: string; se
         return Number.isFinite(time) && time > newestServerTime;
     });
 
+    // Key ready hone se pehle wala snapshot "Private" la sakta
+    // hai. Screen par asal text pehle se dikh raha ho to use
+    // "Private" se kabhi mat badlo.
+    const currentById = new Map(
+        currentMessages.map(message => [message.id, message]),
+    );
+    const serverWithOriginal = serverMessages.map(message => {
+        const current = currentById.get(message.id);
+        if (message.message && isLockedText(message.message)
+            && current?.message && !isLockedText(current.message)) {
+            return { ...message, message: current.message };
+        }
+        return message;
+    });
+
     const seen = new Set<string>();
-    return [...serverMessages, ...preserved]
+    return [...serverWithOriginal, ...preserved]
         .filter(message => {
             if (seen.has(message.id)) return false;
             seen.add(message.id);

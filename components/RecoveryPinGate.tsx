@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -8,7 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import {
-  getKeyRecoveryNeeded, getOwnKeyPair, ownKeyMatchesPublished,
+  getKeyRecoveryNeeded, getOwnKeyPair, isPrivateKeyUnlockInFlight,
+  onPrivateKeyUnlockSettled, ownKeyMatchesPublished,
 } from '@/lib/privateData';
 import {
   ensureAccountRecoveryWrap, hasRecoveryPin, isRecoveryPinSavePending,
@@ -55,6 +56,8 @@ export default function RecoveryPinGate({ userId, email }: {
   email: string;
 }) {
   const [mode, setMode] = useState<Mode>('checking');
+  const modeRef = useRef<Mode>('checking');
+  modeRef.current = mode;
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [otp, setOtp] = useState('');
@@ -99,6 +102,22 @@ export default function RecoveryPinGate({ userId, email }: {
             setMode('set');
             return;
           }
+          // Key band ho (password forgot ke baad purani key is
+          // phone par nahi, ya published key se nahi milti) to
+          // sahi PIN daalne par hi asal chat khulegi. Unlock
+          // peeche chal raha ho to abhi Home roko mat: woh khatm
+          // hote hi neeche wala listener dobara check karke PIN
+          // page le aayega. Galat PIN par data band hi rahega,
+          // chat "Private" dikhegi, delete kabhi nahi hoga.
+          if (!isPrivateKeyUnlockInFlight(userId)) {
+            const open = await ownKeyMatchesPublished(userId)
+              && (await getOwnKeyPair(userId)) !== null;
+            if (!alive) return;
+            if (!open) {
+              setMode('restore');
+              return;
+            }
+          }
           // PIN hai aur data khula hai: dusri band copy na ho to bana do.
           void ensureAccountRecoveryWrap(userId);
           setMode('clear');
@@ -112,6 +131,31 @@ export default function RecoveryPinGate({ userId, email }: {
     })();
     return () => { alive = false; };
   }, [userId]);
+
+  // Login wala unlock Home ke peeche chalta hai. Gate pehle clear
+  // ho gaya ho aur unlock ke baad pata chale ki key band hai
+  // (password forgot ke baad nayi password wali key purani chat
+  // nahi kholti), to PIN page yahin se wapas lao: sahi PIN par
+  // asal chat khulegi, galat PIN par "Private" hi rahega. User
+  // pehle se PIN page par ho to use beech mein mat badlo.
+  useEffect(() => onPrivateKeyUnlockSettled((settledUserId) => {
+    if (settledUserId !== userId || modeRef.current !== 'clear') return;
+    void (async () => {
+      const [hasPin, recoveryNeeded] = await Promise.all([
+        hasRecoveryPin().catch(() => null),
+        getKeyRecoveryNeeded(userId),
+      ]);
+      if (modeRef.current !== 'clear') return;
+      if (recoveryNeeded) {
+        setMode(hasPin ? 'restore' : 'forgot-details');
+        return;
+      }
+      if (hasPin !== true) return;
+      const open = await ownKeyMatchesPublished(userId)
+        && (await getOwnKeyPair(userId)) !== null;
+      if (!open && modeRef.current === 'clear') setMode('restore');
+    })();
+  }), [userId]);
 
   // Background PIN save fail ho jaye to PIN page wapas lao,
   // taaki user ko lage nahi ki PIN lag gayi jab lagi hi nahi.

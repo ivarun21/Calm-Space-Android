@@ -40,6 +40,7 @@ jest.mock('@/lib/supabase', () => ({
 }));
 
 import {
+  clearPrivateDataKeys,
   decryptForSelfUser,
   decryptWithUser,
   deriveKeyPair,
@@ -94,5 +95,39 @@ describe('password-derived private key', () => {
     // Sender khud khol sakta hai, jiske paas key nahi use band dikhta hai.
     expect(await decryptWithUser('user-a', 'unknown-user', cipher)).toBe('hi private');
     expect(await decryptWithUser('unknown-user', 'user-a', cipher)).toBe(LOCKED_TEXT);
+  }, 60000);
+
+  it('logout karke wahi password se login par asal chat khulti hai', async () => {
+    await unlockPrivateData('user-a', 'a@example.com', 'password-a');
+    await unlockPrivateData('user-b', 'b@example.com', 'password-b');
+    const cipher = await encryptForUser('user-a', 'user-b', 'logout ke baad bhi asal');
+    // Logout: phone se key hat gayi.
+    await clearPrivateDataKeys('user-b');
+    expect(await decryptWithUser('user-b', 'user-a', cipher)).toBe(LOCKED_TEXT);
+    // Wahi password se login: key peeche banti hai, chat usi
+    // beech khul jaye to decrypt intezaar karke asal text deta
+    // hai, "Private" cache nahi hota.
+    const unlocking = unlockPrivateData('user-b', 'b@example.com', 'password-b');
+    expect(await decryptWithUser('user-b', 'user-a', cipher))
+      .toBe('logout ke baad bhi asal');
+    await unlocking;
+  }, 60000);
+
+  it('dusre ki purani cached public key ho to taaza key se khulta hai', async () => {
+    await unlockPrivateData('user-a', 'a@example.com', 'password-a');
+    await unlockPrivateData('user-b', 'b@example.com', 'password-b');
+    const cipher = await encryptForUser('user-a', 'user-b', 'taaza key wala message');
+    const realKey = mockPublicKeys.get('user-a');
+    // Phone par galat/purani key cache ho gayi, server par sahi hai
+    // aisa haal banao: pehle galat key server se aakar cache ho,
+    // phir server sahi key de.
+    const wrongPair = deriveKeyPair('a@example.com', 'galat-password');
+    mockPublicKeys.set('user-a', bytesToBase64(wrongPair.publicKey));
+    await clearPrivateDataKeys('user-b');
+    await unlockPrivateData('user-b', 'b@example.com', 'password-b');
+    expect(await decryptWithUser('user-b', 'user-a', cipher)).toBe(LOCKED_TEXT);
+    mockPublicKeys.set('user-a', realKey as string);
+    expect(await decryptWithUser('user-b', 'user-a', cipher))
+      .toBe('taaza key wala message');
   }, 60000);
 });

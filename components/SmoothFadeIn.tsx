@@ -1,9 +1,11 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 
 // Tab badalte hi nayi screen turant aur saaf dikhti hai.
-// Opacity fade nahi hai, warna purani screen nayi ke upar
-// ghuli hui dikhti hai. Sirf halka sa upar slide rehta hai.
+// Koi fade/slide nahi: wohi purani screen ka ghost aur
+// ladkhadahat banata tha (Varun, 23 Dec 2026). Animation sirf
+// tab bubble ki hai, woh bhi chhoti aur tez, screen uska
+// intezaar kabhi nahi karti.
 export default function SmoothFadeIn({
   children,
   style,
@@ -11,34 +13,5 @@ export default function SmoothFadeIn({
   children: React.ReactNode;
   style?: object;
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const anim = Animated.timing(progress, {
-      toValue: 1,
-      duration: 120,
-      useNativeDriver: true,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [progress]);
-
-  return (
-    <Animated.View
-      style={[
-        { flex: 1 },
-        style,
-        {
-          transform: [{
-            translateY: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [4, 0],
-            }),
-          }],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
-  );
+  return <View style={[{ flex: 1 }, style]}>{children}</View>;
 }

@@ -361,7 +361,7 @@ export default function ExpertHome() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
 
       <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
-        <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
+        <SmoothFadeIn style={{ width: '100%' }}>
         {activeTab === 'home' && (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingTop: Math.max(HEADER_TOP_PADDING, insets.top + 20), paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>

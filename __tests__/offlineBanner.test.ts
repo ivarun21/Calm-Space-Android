@@ -53,13 +53,14 @@ describe('smooth animation', () => {
     expect(layout).toContain('gestureEnabled: true');
   });
 
-  it('teeno home panels ke tab smooth fade se badalte hain', () => {
+  it('teeno home panels ke tab bina ghost ke turant badalte hain', () => {
     for (const rel of [
       'src/features/student/screens/StudentHomeScreen.tsx',
       'src/features/expert/screens/ExpertHomeScreen.tsx',
       'src/features/admin/screens/AdminHomeScreen.tsx',
     ]) {
-      expect(read(rel)).toContain('<SmoothFadeIn key={activeTab}');
+      expect(read(rel)).toContain('<SmoothFadeIn');
+      expect(read(rel)).not.toContain('key={activeTab}');
     }
   });
 

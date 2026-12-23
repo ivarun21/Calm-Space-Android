@@ -1,0 +1,46 @@
+// On-air (OTA) update: chhoti JS/UI wali cheez Play Store gaye
+// bina sabke phone par pahunch jaye. App khulte hi aur wapas
+// foreground aane par peeche check + download hota hai, download
+// ho jaye to chhota sa message dikhta hai aur update agle app
+// restart par apne aap lag jata hai. App beech mein band ya
+// zabardasti restart kabhi nahi hota, aur slow/no internet par
+// ye chup-chaap ruk jata hai, app kabhi nahi rukti.
+//
+// Dhyaan: native change (naya native module, permission, SDK)
+// OTA se nahi ja sakta. Aisi cheez ke liye runtimeVersion badha
+// kar Play Store par naya AAB dena padega.
+
+import * as Updates from 'expo-updates';
+import Toast from 'react-native-toast-message';
+
+import { logger } from './logger';
+
+let checking = false;
+let downloadedToastShown = false;
+
+/** Peeche update check + download. Kabhi throw nahi karta. */
+export async function checkForOtaUpdateInBackground(): Promise<void> {
+  if (checking || __DEV__ || !Updates.isEnabled) return;
+  checking = true;
+  try {
+    const result = await Updates.checkForUpdateAsync();
+    if (!result.isAvailable) return;
+    const fetched = await Updates.fetchUpdateAsync();
+    if (fetched.isNew && !downloadedToastShown) {
+      downloadedToastShown = true;
+      Toast.show({
+        type: 'success',
+        text1: 'Update downloaded',
+        text2: 'It will apply next time you open the app.',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+    }
+  } catch {
+    // Slow/no internet ya update server na mile: app waise hi
+    // chalti rahegi, agli baar khulne par phir try hoga.
+    logger.warn('OTA update check skipped');
+  } finally {
+    checking = false;
+  }
+}

@@ -35,7 +35,8 @@ describe('optimize + connections', () => {
   });
   it('unused deps package.json mein nahi hain', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.dependencies['expo-updates']).toBeUndefined();
+    // expo-updates ab on-air update ke liye jaan-boojh kar hai.
+    expect(pkg.dependencies['expo-updates']).toBeDefined();
     expect(pkg.devDependencies['ts-jest']).toBeUndefined();
     expect(pkg.devDependencies['expo-module-scripts']).toBeUndefined();
   });

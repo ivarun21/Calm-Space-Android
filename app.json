@@ -6,7 +6,13 @@
     "scheme": "calmspace",
     "userInterfaceStyle": "light",
     "updates": {
-      "enabled": false
+      "enabled": true,
+      "url": "https://u.expo.dev/346bfa06-6746-4ad2-8bd2-54bfed189daa",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
     },
     "runtimeVersion": "1.0.1",
     "ios": {
@@ -191,6 +197,9 @@
     },
     "extra": {
       "router": {},
+      "eas": {
+        "projectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa"
+      },
       "expoPushProjectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa",
       "playIntegrityCloudProjectNumber": "188756484691"
     },

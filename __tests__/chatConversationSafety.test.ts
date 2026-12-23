@@ -56,6 +56,16 @@ describe('chat poll merge', () => {
         expect(mergeChatMessages([real], [temp]).map(m => m.id)).toEqual(['real']);
     });
 
+    it('asal text ko Private wale snapshot se nahi badalta', () => {
+        const locked = { id: 'a', created_at: '2026-12-14T10:00:00Z', message: 'Private' };
+        const original = { id: 'a', created_at: '2026-12-14T10:00:00Z', message: 'asal message' };
+        expect(mergeChatMessages([locked], [original])[0].message)
+            .toBe('asal message');
+        // Ulta ho to asal hi jeet-ta hai.
+        expect(mergeChatMessages([original], [locked])[0].message)
+            .toBe('asal message');
+    });
+
     it('dedupes and sorts by time', () => {
         const merged = mergeChatMessages(
             [msg('b', '2026-12-14T10:02:00Z'), msg('a', '2026-12-14T10:00:00Z')],

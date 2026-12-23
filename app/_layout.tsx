@@ -35,6 +35,7 @@ import { verifyPlayIntegrityOnServer } from '@/lib/playIntegrity';
 import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
 import { useAppUsageTracking } from '@/lib/appUsage';
 import { useScreenActivityLogging } from '@/lib/screenActivity';
+import { checkForOtaUpdateInBackground } from '@/lib/otaUpdate';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -295,7 +296,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <View style={{ flex: 1 }}>
       <AppBackground />
-      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 170, gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 170, gestureEnabled: true, freezeOnBlur: true, contentStyle: { backgroundColor: 'transparent' } }}>
         {/* Tab screens badalte hi turant aur saaf aati hain,
             koi cross-fade nahi, warna purani screen nayi ke
             upar ghuli hui dikhti hai (Varun, 22 Dec 2026). */}
@@ -305,7 +306,12 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'none' }} />
         <Stack.Screen name="student/(support)/emergency" options={{ animation: 'none' }} />
         <Stack.Screen name="expert/(home)/expert-home" options={{ animation: 'none' }} />
+        <Stack.Screen name="expert/(settings)/expert-setting" options={{ animation: 'none' }} />
+        <Stack.Screen name="expert/(support)/emergency" options={{ animation: 'none' }} />
         <Stack.Screen name="admin/(dashboard)/admin-home" options={{ animation: 'none' }} />
+        <Stack.Screen name="admin/(messages)/message" options={{ animation: 'none' }} />
+        <Stack.Screen name="admin/(settings)/admin-setting" options={{ animation: 'none' }} />
+        <Stack.Screen name="student/(chat)/message" options={{ animation: 'none' }} />
       </Stack>
       {decision.action !== 'allow' && (
         <AppLoadingScreen overlay />
@@ -396,6 +402,17 @@ export default function RootLayout() {
   // warna chup-chaap null. App kabhi is par rukta nahi.
   useEffect(() => {
     void verifyPlayIntegrityOnServer().catch(() => null);
+  }, []);
+
+  // On-air update peeche download ho jata hai, agle restart par
+  // lagta hai. App khulte hi aur wapas foreground aane par check
+  // hota hai; slow/no internet par app kabhi nahi rukti.
+  useEffect(() => {
+    void checkForOtaUpdateInBackground();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkForOtaUpdateInBackground();
+    });
+    return () => sub.remove();
   }, []);
 
   // Immersive mode: Android navigation buttons stay hidden app-wide,

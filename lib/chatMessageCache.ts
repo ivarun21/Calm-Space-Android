@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ChatMessage } from '@/types/Message';
 import { isConversationMessage } from '@/lib/chatConversationSafety';
+import { isLockedText } from '@/lib/privateDataCrypto';
 
 // Chat turant khule isliye aakhri messages phone par cache rehte hain:
 // chat khulte hi cache dikhta hai, server se taaza copy peeche se aakar
@@ -98,10 +99,24 @@ export function saveCachedMessages(
   contactId: string,
   messages: readonly ChatMessage[],
 ): void {
-  const clean = sanitizeCachedMessages(
-    [...messages], accountId, contactId);
-  if (clean.length === 0) return;
   const key = memoryKey(accountId, contactId);
+  // "Private" sirf band haalat ka placeholder hai. Cache mein
+  // asal text pehle se ho to use "Private" se overwrite mat
+  // karo, warna key khulne ke baad bhi chat band dikhti rahegi.
+  const previousById = new Map(
+    (memoryCache.get(key) ?? []).map(message => [message.id, message]),
+  );
+  const withOriginal = messages.map(message => {
+    const previous = previousById.get(message.id);
+    if (isLockedText(message.message) && previous
+        && !isLockedText(previous.message)) {
+      return { ...message, message: previous.message };
+    }
+    return message;
+  });
+  const clean = sanitizeCachedMessages(
+    [...withOriginal], accountId, contactId);
+  if (clean.length === 0) return;
   // Re-insert so Map order = least-recently-saved first, then trim
   // this account's memory cache to the conversation limit.
   memoryCache.delete(key);

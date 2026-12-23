@@ -138,6 +138,26 @@ async function setKeyRecoveryNeeded(userId: string, needed: boolean): Promise<vo
   }
 }
 const ownCache = new Map<string, KeyPair>();
+// Login ke baad key peeche banti hai (Home turant khulta hai).
+// Chat usi beech khul jaye to decrypt ko key ka intezaar karna
+// hai, warna har message "Private" bankar cache ho jata tha aur
+// logout karke wahi password se login karne par bhi asal chat
+// nahi dikhti thi. Isliye chalta hua unlock yahan rakha jata hai
+// aur decrypt/encrypt uske khatm hone ka intezaar karte hain.
+const unlockInFlight = new Map<string, Promise<KeyPair>>();
+const unlockSettledListeners = new Set<(userId: string) => void>();
+
+/** Unlock khatm hone par khabar (PIN gate dobara check karta hai). */
+export function onPrivateKeyUnlockSettled(
+  listener: (userId: string) => void,
+): () => void {
+  unlockSettledListeners.add(listener);
+  return () => { unlockSettledListeners.delete(listener); };
+}
+
+export function isPrivateKeyUnlockInFlight(userId: string): boolean {
+  return unlockInFlight.has(userId);
+}
 // Public keys are cached briefly only, and a missing key is never
 // cached: the other person may publish theirs a moment later, and
 // a cached null would keep private messages locked until restart.
@@ -180,7 +200,26 @@ async function publishPublicKey(userId: string, publicKeyB64: string): Promise<b
 }
 
 /** Login/signup par bulao: key banao, phone mein rakho, public publish. */
-export async function unlockPrivateData(
+export function unlockPrivateData(
+  userId: string,
+  email: string,
+  password: string,
+  options?: { requirePublish?: boolean },
+): Promise<KeyPair> {
+  const running = unlockInFlight.get(userId);
+  if (running) return running;
+  const work = unlockPrivateDataInner(userId, email, password, options)
+    .finally(() => {
+      if (unlockInFlight.get(userId) === work) {
+        unlockInFlight.delete(userId);
+      }
+      unlockSettledListeners.forEach((listener) => listener(userId));
+    });
+  unlockInFlight.set(userId, work);
+  return work;
+}
+
+async function unlockPrivateDataInner(
   userId: string,
   email: string,
   password: string,
@@ -192,11 +231,22 @@ export async function unlockPrivateData(
   // profile ki public key se milti hai, to use mat badlo, warna
   // purana encrypted data phir band ho jayega.
   const stored = await getOwnKeyPair(userId);
-  const { data: profile } = await supabase
+  const profileResult = await supabase
     .from('profiles').select('public_key').eq('id', userId).maybeSingle()
-    .then((r) => r, () => ({ data: null }));
+    .then((r) => r, () => ({ data: null, error: { code: 'network' } }));
+  const profile = profileResult.data;
   const published = typeof profile?.public_key === 'string' && profile.public_key
     ? profile.public_key : null;
+  if (profileResult.error && stored) {
+    // Published key padh hi nahi paye (network/server). Aisi haalat
+    // mein nayi derived key publish karke purani published key
+    // overwrite karna purani chat ko hamesha "Private" kar dega,
+    // isliye phone par rakhi asal key hi rakho. Agla login phir
+    // publish ki koshish karega.
+    ownCache.set(userId, stored);
+    cachePublicKey(userId, bytesToBase64(stored.publicKey));
+    return stored;
+  }
   if (stored && published === bytesToBase64(stored.publicKey)
       && bytesToBase64(stored.publicKey) !== bytesToBase64(pair.publicKey)) {
     // PIN se wapas laayi purani key hi asal key hai, use mat badlo.
@@ -278,6 +328,28 @@ export async function getOwnKeyPair(userId: string): Promise<KeyPair | null> {
   return null;
 }
 
+/**
+ * Apni key, aur login wala unlock chal raha ho to uska intezaar
+ * karke. Logout par key phone se hat jati hai; wahi password se
+ * dobara login par wahi key peeche banti hai. Chat pehle khul
+ * jaye to yahi intezaar asal message dikhata hai, "Private" nahi.
+ * Intezaar bandha hua hai: unlock atak jaye to chat hamesha ke
+ * liye nahi rukti, agli refresh par phir try hota hai.
+ */
+export async function waitForOwnKeyPair(
+  userId: string,
+): Promise<KeyPair | null> {
+  const own = await getOwnKeyPair(userId);
+  if (own) return own;
+  const running = unlockInFlight.get(userId);
+  if (!running) return null;
+  await Promise.race([
+    running.catch(() => null),
+    new Promise((resolve) => setTimeout(resolve, 30_000)),
+  ]);
+  return getOwnKeyPair(userId);
+}
+
 // In-flight dedupe: parallel callers for the same user (a screen
 // decrypting many rows at once) share one query instead of each
 // firing their own.
@@ -297,6 +369,14 @@ export function fetchPublicKey(userId: string): Promise<string | null> {
   });
   publicKeyInFlight.set(userId, request);
   return request;
+}
+
+/** Cache chhod kar taaza public key (purani cached key se na khule tab). */
+export async function fetchPublicKeyFresh(
+  userId: string,
+): Promise<string | null> {
+  publicKeyCache.delete(userId);
+  return fetchPublicKey(userId);
 }
 
 async function fetchPublicKeyUncached(userId: string): Promise<string | null> {
@@ -339,7 +419,7 @@ export async function encryptForUser(
   otherUserId: string,
   plainText: string,
 ): Promise<string> {
-  const own = await getOwnKeyPair(currentUserId);
+  const own = await waitForOwnKeyPair(currentUserId);
   if (!own) {
     throw new PrivateDataLockedError(
       'Please sign out and sign in again to unlock private messages.',
@@ -379,7 +459,7 @@ export async function decryptWithUser(
 ): Promise<string> {
   if (!value) return '';
   if (!isEncrypted(value)) return value;
-  const own = await getOwnKeyPair(currentUserId);
+  const own = await waitForOwnKeyPair(currentUserId);
   if (!own) return LOCKED_TEXT;
   const otherPublic = otherUserId === currentUserId
     ? bytesToBase64(own.publicKey)
@@ -387,6 +467,17 @@ export async function decryptWithUser(
   if (otherPublic) {
     const opened = decryptFrom(value, otherPublic, own.secretKey);
     if (opened !== null && opened !== undefined) return opened;
+    // Dusre ne password/PIN se key wapas laayi ho to phone par
+    // rakhi purani cached public key se message nahi khulega.
+    // Taaza key laakar ek baar phir try karo, warna sahi chat bhi
+    // "Private" dikhti rehti hai.
+    if (otherUserId !== currentUserId) {
+      const fresh = await fetchPublicKeyFresh(otherUserId);
+      if (fresh && fresh !== otherPublic) {
+        const reopened = decryptFrom(value, fresh, own.secretKey);
+        if (reopened !== null && reopened !== undefined) return reopened;
+      }
+    }
   }
   // Mera bheja message jo dusre ki key na hone par meri key se
   // band hua tha, woh mujhe yahan khulna chahiye.
