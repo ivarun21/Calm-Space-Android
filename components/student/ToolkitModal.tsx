@@ -50,7 +50,7 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
   const renderIcon = (item: typeof toolkitItems[number], size: number) => <AppIcon name={item.icon} size={Math.min(size, 72)} />;
 
   return (
-    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="none" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose}
           accessibilityRole="button" accessibilityLabel="Close self-help toolkit" />

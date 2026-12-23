@@ -652,7 +652,7 @@ export default function EnhancedDoodle() {
       <Modal statusBarTranslucent navigationBarTranslucent
         visible={showColorPicker}
         transparent={true}
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setShowColorPicker(false)}
       >
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(23, 18, 51, 0.45)', paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

@@ -45,7 +45,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
     };
 
     return (
-        <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+        <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={onClose}>
             <KeyboardAvoidingView
                 style={[styles.overlay, { paddingBottom: 16 + keyboardInset }]}
                 behavior={Platform.OS === "ios" ? "padding" : undefined}

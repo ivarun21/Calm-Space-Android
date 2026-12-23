@@ -34,7 +34,7 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
   const circleSize = Math.max(64, Math.min(84, Math.floor((contentWidth - 32) / 3)));
 
   return (
-    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={styles.content}>
           <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Choose Profile Photo</Text>

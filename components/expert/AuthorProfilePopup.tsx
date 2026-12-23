@@ -41,7 +41,7 @@ export function AuthorProfilePopup({
   const rows = authorDetailRows(details);
   const pic = details?.profile_picture_index ?? fallbackPic;
   return (
-    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Pressable
         style={styles.overlay}
         onPress={onClose}

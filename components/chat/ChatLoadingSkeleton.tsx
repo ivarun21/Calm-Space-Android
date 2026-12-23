@@ -47,19 +47,10 @@ export function ChatLoadingSkeleton({ variant = 'chat' }: { variant?: 'chat' | '
   );
 }
 
-// Messages aate hi halka fade: jhatke se screen nahi badalti.
+// Messages aate hi turant saaf dikhte hain. Fade se purani
+// screen ghuli hui lagti thi, wohi ghost wali dikkat hai.
 export function ChatFadeIn({ children }: { children: React.ReactNode }) {
-  const opacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const anim = Animated.timing(opacity, {
-      toValue: 1, duration: 220, useNativeDriver: true,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [opacity]);
-
-  return <Animated.View style={{ flex: 1, opacity }}>{children}</Animated.View>;
+  return <View style={{ flex: 1 }}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

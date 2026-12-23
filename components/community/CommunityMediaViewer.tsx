@@ -43,7 +43,7 @@ export function CommunityMediaViewer({ uri, type, visible, onClose }: {
   }));
 
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.page}>
         {type === 'image' ? (
           signed ? (

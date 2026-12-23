@@ -56,7 +56,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
     <Modal statusBarTranslucent navigationBarTranslucent
       visible={visible}
       transparent={true}
-      animationType="fade"
+      animationType="none"
       onRequestClose={() => { if (!changingType) onClose(); }}
     >
       <View style={styles.overlay}>

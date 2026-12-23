@@ -47,9 +47,12 @@ describe('no-internet sign', () => {
 });
 
 describe('smooth animation', () => {
-  it('screen transition halki aur tay samay ki hai', () => {
+  it('screen turant khulti hai, ghost nahi banta', () => {
+    // Slide transition me purani screen nayi ke peeche dikhti thi
+    // (Varun, 23 Dec 2026), isliye screen bina animation khulti hai.
     const layout = read('app/_layout.tsx');
-    expect(layout).toContain("animationDuration: 170");
+    expect(layout).toContain("animation: 'none'");
+    expect(layout).not.toContain('slide_from_right');
     expect(layout).toContain('gestureEnabled: true');
   });
 
@@ -64,9 +67,11 @@ describe('smooth animation', () => {
     }
   });
 
-  it('chat popup jhatke se nahi khulte', () => {
+  it('chat popup ghost bina turant khulte hain', () => {
+    // Fade se purani screen ghuli hui dikhti thi (Varun, 23 Dec 2026),
+    // isliye popup bina fade ke turant khulta hai.
     expect(read('src/features/student/screens/ChatScreen.tsx'))
-      .not.toContain('animationType="none"');
+      .not.toContain('animationType="fade"');
   });
 });
 

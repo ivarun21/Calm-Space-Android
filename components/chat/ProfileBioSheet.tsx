@@ -20,7 +20,7 @@ export function ProfileBioSheet({ visible, name, type, bio, pictureIndex, onClos
   const role = roleLabel(type);
   const text = cleanBio(bio);
   return (
-    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close profile">
         <Pressable style={styles.card} onPress={() => {}}>
           <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={72} />

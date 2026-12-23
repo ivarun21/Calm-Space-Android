@@ -36,7 +36,7 @@ export const PermissionRationaleModal: React.FC<PermissionRationaleModalProps> =
     <Modal statusBarTranslucent navigationBarTranslucent
       visible={isVisible}
       transparent={true}
-      animationType={reducedMotion ? "none" : "fade"}
+      animationType="none"
       onRequestClose={onCancel}
     >
       <View style={styles.overlay}>

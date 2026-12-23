@@ -1171,7 +1171,7 @@ export default function Chat() {
       <Modal statusBarTranslucent navigationBarTranslucent
         visible={showOptionsModal}
         transparent={true}
-        animationType="fade"
+        animationType="none"
         onRequestClose={handleOptionsClose}
         hardwareAccelerated={true}
       >
@@ -1261,7 +1261,7 @@ export default function Chat() {
       <Modal statusBarTranslucent navigationBarTranslucent
         visible={showChangeNameModal}
         transparent={true}
-        animationType="fade"
+        animationType="none"
         onRequestClose={handleChangeNameClose}
         hardwareAccelerated={true}
       >

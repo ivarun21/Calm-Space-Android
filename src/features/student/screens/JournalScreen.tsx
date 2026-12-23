@@ -907,7 +907,7 @@ export default function Journal() {
       </Modal>
 
       {/* Gratitude Modal */}
-      <Modal statusBarTranslucent navigationBarTranslucent visible={gratitudeModal} transparent animationType="fade" onRequestClose={() => setGratitudeModal(false)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={gratitudeModal} transparent animationType="none" onRequestClose={() => setGratitudeModal(false)}>
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: 'rgba(139, 122, 200, 0.3)', paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{

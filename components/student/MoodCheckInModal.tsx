@@ -71,7 +71,7 @@ export const MoodCheckInModal = ({
   };
 
   return (
-    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={resetAndClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="none" transparent onRequestClose={resetAndClose}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', }}>
         {/* Backdrop / back only close the popup, even while saving:
             they never mark the slot skipped. Skipping is the explicit

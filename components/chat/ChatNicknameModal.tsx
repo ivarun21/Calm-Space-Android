@@ -37,7 +37,7 @@ export function ChatNicknameModal({ visible, initialNickname, onClose, onSave }:
     <Modal statusBarTranslucent navigationBarTranslucent
       visible={visible}
       transparent
-      animationType="fade"
+      animationType="none"
       onRequestClose={onClose}
       hardwareAccelerated
     >

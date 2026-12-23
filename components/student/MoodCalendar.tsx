@@ -211,7 +211,7 @@ export const MoodCalendar = ({
         </View>
       </View>
       <MoodInsightsCard dailyMoodEntries={dailyMoodEntries} />
-      <Modal statusBarTranslucent navigationBarTranslucent visible={!!changeTarget} transparent animationType="fade" onRequestClose={() => setChangeTarget(null)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={!!changeTarget} transparent animationType="none" onRequestClose={() => setChangeTarget(null)}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', padding: 20 }}>
           <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Close change mood" />
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 25, padding: 18, width: '100%', maxWidth: 360, maxHeight: '88%', borderWidth: 1, borderColor: '#E7E4FB' }}>

@@ -450,7 +450,10 @@ useEffect(() => {
         // hai. User pehle se signed in hai, isliye isse login
         // fail nahi hona chahiye.
         const userId = signInData.user.id;
-        void (async () => {
+        // Toast aur Home ka pehla frame pehle saaf chal jaye,
+        // phir bhaari key wala kaam peeche shuru ho. Warna wohi
+        // kaam toast ko atak-atak ke lata tha (Varun, 23 Dec 2026).
+        setTimeout(() => { void (async () => {
           try {
             await withNetworkTimeout(
               unlockPrivateData(userId, email, password),
@@ -461,7 +464,7 @@ useEffect(() => {
             logger.warn('Private key setup deferred to next login');
           }
           void migratePlainBookingReasons(userId);
-        })();
+        })(); }, 650);
       }
       void recordLoginAttempt(email, true);
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);

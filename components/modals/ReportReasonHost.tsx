@@ -33,7 +33,7 @@ export const ReportReasonHost: React.FC = () => {
     <Modal statusBarTranslucent navigationBarTranslucent
       visible={pending !== null}
       transparent
-      animationType={reducedMotion ? 'none' : 'fade'}
+      animationType="none"
       onRequestClose={() => choose(null)}
     >
       <View style={styles.overlay}>
