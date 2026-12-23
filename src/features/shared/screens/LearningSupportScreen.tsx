@@ -383,7 +383,6 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 ) : isLoading ? (
   <View style={styles.loadingContainer}>
     <ActivityIndicator size="large" color="#8B7AC8" />
-    <Text style={styles.loadingText}><Ionicons name="library-outline" size={16} color="#4B4560" /> Loading resources...</Text>
   </View>
 ) : isError ? (
   <View style={styles.emptyContainer}>

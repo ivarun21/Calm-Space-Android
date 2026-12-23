@@ -818,10 +818,14 @@ export default function ExpertSchedulePage() {
           <View style={styles.infoCard}>
             <Ionicons name="person-outline" size={24} color={'#5B4BC4'} />
             <View style={styles.infoTextContainer}>
-              <Text style={styles.infoTitle}>{profileLoading ? 'Loading your schedule...' : 'Schedule unavailable'}</Text>
-              <Text style={styles.infoText}>
-                {profileLoading ? 'Please wait a moment.' : 'Please sign in again and reopen My Schedule.'}
-              </Text>
+              {profileLoading ? (
+                <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading your schedule" />
+              ) : (
+                <>
+                  <Text style={styles.infoTitle}>Schedule unavailable</Text>
+                  <Text style={styles.infoText}>Please sign in again and reopen My Schedule.</Text>
+                </>
+              )}
             </View>
           </View>
         )}
@@ -907,7 +911,6 @@ export default function ExpertSchedulePage() {
             {loading ? (
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color={'#5B4BC4'} />
-                <Text style={styles.loadingText}>Loading slots...</Text>
               </View>
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>

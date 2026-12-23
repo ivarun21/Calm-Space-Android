@@ -872,7 +872,6 @@ export default function PeerSchedule() {
             {loading ? (
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color={'#5B4BC4'} />
-                <Text style={styles.loadingText}>Loading slots...</Text>
               </View>
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>

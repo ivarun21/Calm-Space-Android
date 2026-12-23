@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { FIELD_LIMITS, validateChatMessage, validateText } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
@@ -1004,7 +1004,7 @@ export default function Chat() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ fontSize: 16, color: '#4B4560' }}>Loading chat...</Text>
+          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading chat" />
         </View>
       </SafeAreaView>
     );

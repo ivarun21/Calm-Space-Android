@@ -74,7 +74,6 @@ export function AuthorProfilePopup({
             {loading ? (
               <View style={styles.loadingWrap}>
                 <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading details" />
-                <Text style={styles.loadingText}>Loading details...</Text>
               </View>
             ) : rows.length > 0 ? (
               rows.map(row => (

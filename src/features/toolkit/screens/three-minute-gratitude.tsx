@@ -15,7 +15,7 @@ import { validateText } from '@/lib/validation';
 
 const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
@@ -386,7 +386,9 @@ export default function ThreeMinuteGratitude() {
   if (authLoading || !userId || loadedUserId !== userId) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Text>{authLoading || userId ? 'Loading gratitude...' : 'Sign in to view your gratitude entries.'}</Text>
+        {authLoading || userId
+          ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading gratitude" />
+          : <Text>Sign in to view your gratitude entries.</Text>}
       </View>
     );
   }

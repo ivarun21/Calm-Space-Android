@@ -384,7 +384,6 @@ export default function AdminSetting() {
           {isLoading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={'#5B4BC4'} />
-              <Text style={styles.loadingText}>Loading messages...</Text>
             </View>
           ) : helpMessages.length > 0 ? (
             <View style={styles.messageList}>

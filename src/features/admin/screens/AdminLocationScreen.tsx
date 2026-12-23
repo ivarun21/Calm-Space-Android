@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
 import { formatDateTime } from '@/lib/utils';
@@ -24,15 +24,16 @@ import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 type StudentLocation = NormalizedStudentLocation;
 
-// Emergency locations first, then newest first. The list is
-// capped at the latest 100, and the screen says so when full.
-const MAX_LOCATIONS = 100;
+// Emergency locations first, then newest first. Emergency rows
+// always load in full so an old SOS can never hide behind newer
+// rows; the rest arrive a page at a time.
+const LOCATION_PAGE_SIZE = 50;
+const LOCATION_SELECT = 'id, student_reg, student_name, latitude, longitude, address, shared_at, is_emergency, status';
 const sortLocations = (rows: StudentLocation[]): StudentLocation[] =>
   [...rows]
     .sort((a, b) =>
       Number(Boolean(b.is_emergency)) - Number(Boolean(a.is_emergency)) ||
-      String(b.shared_at).localeCompare(String(a.shared_at)))
-    .slice(0, MAX_LOCATIONS);
+      String(b.shared_at).localeCompare(String(a.shared_at)));
 
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
@@ -55,6 +56,10 @@ export default function AdminLocation() {
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [inactiveInFlightIds, setInactiveInFlightIds] = useState<Set<string>>(new Set());
+  const [hasMoreLocations, setHasMoreLocations] = useState(false);
+  const [loadingMoreLocations, setLoadingMoreLocations] = useState(false);
+  const regularLoaded = useRef(0);
+  const loadingMoreRef = useRef(false);
 
   // Client-side gating avoids cross-account cached data. Live RLS must
   // independently restrict location access to authorized ADMIN accounts.
@@ -75,12 +80,26 @@ export default function AdminLocation() {
       } else if (!refresh) {
         setIsLoading(true);
       }
-      const { data, error } = await supabase
-        .from('student_locations')
-        .select('id, student_reg, student_name, latitude, longitude, address, shared_at, is_emergency, status')
-        .eq('status', 'active')
-        .order('shared_at', { ascending: false })
-        .limit(MAX_LOCATIONS);
+      const emergencyRows: unknown[] = [];
+      let fetchError: unknown = null;
+      for (let from = 0; ; from += 500) {
+        const { data, error } = await supabase
+          .from('student_locations').select(LOCATION_SELECT)
+          .eq('status', 'active').eq('is_emergency', true)
+          .order('shared_at', { ascending: false }).range(from, from + 499);
+        if (error) { fetchError = error; break; }
+        emergencyRows.push(...(data ?? []));
+        if (!data || data.length < 500) break;
+      }
+      const wanted = Math.max(LOCATION_PAGE_SIZE, regularLoaded.current);
+      const { data: regularData, error: regularError } = fetchError
+        ? { data: null, error: fetchError }
+        : await supabase
+          .from('student_locations').select(LOCATION_SELECT)
+          .eq('status', 'active').eq('is_emergency', false)
+          .order('shared_at', { ascending: false }).range(0, wanted - 1);
+      const data = [...emergencyRows, ...(regularData ?? [])];
+      const error = regularError;
       if (!isCurrent()) return;
       if (error) {
         if (!cached) {
@@ -100,6 +119,8 @@ export default function AdminLocation() {
           else merged.delete(id);
         });
         const rows = sortLocations([...merged.values()]);
+        regularLoaded.current = regularData?.length ?? 0;
+        setHasMoreLocations((regularData?.length ?? 0) >= wanted);
         setStudentLocations(rows);
         saveScreenCache(viewerId, 'admin-locations', rows);
       }
@@ -121,6 +142,8 @@ export default function AdminLocation() {
     activeAdminId.current = adminId;
     inactiveRequests.current.clear();
     realtimeChanges.current.clear();
+    regularLoaded.current = 0;
+    setHasMoreLocations(false);
     fetchSeq.current += 1;
     setStudentLocations([]);
     if (!adminId) {
@@ -173,6 +196,40 @@ export default function AdminLocation() {
       void supabase.removeChannel(channel);
     };
   }, [adminId]);
+
+  const loadMoreLocations = async () => {
+    if (!adminId || activeAdminId.current !== adminId || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMoreLocations(true);
+    try {
+      const from = regularLoaded.current;
+      const { data, error } = await supabase
+        .from('student_locations').select(LOCATION_SELECT)
+        .eq('status', 'active').eq('is_emergency', false)
+        .order('shared_at', { ascending: false })
+        .range(from, from + LOCATION_PAGE_SIZE - 1);
+      if (error) throw error;
+      if (activeAdminId.current !== adminId) return;
+      const older = (data ?? [])
+        .map(normalizeStudentLocation)
+        .filter((row): row is StudentLocation => row?.status === 'active');
+      regularLoaded.current = from + (data?.length ?? 0);
+      setHasMoreLocations((data?.length ?? 0) >= LOCATION_PAGE_SIZE);
+      setStudentLocations((previous) => {
+        const seen = new Set(previous.map((row) => row.id));
+        const next = sortLocations([...previous, ...older.filter((row) => !seen.has(row.id))]);
+        saveScreenCache(adminId, 'admin-locations', next);
+        return next;
+      });
+    } catch {
+      if (activeAdminId.current === adminId) {
+        Alert.alert('Location unavailable', 'Older locations could not be loaded. Please try again.');
+      }
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMoreLocations(false);
+    }
+  };
 
   const onRefresh = () => {
     if (!adminId || activeAdminId.current !== adminId || refreshing) return;
@@ -249,9 +306,9 @@ export default function AdminLocation() {
   if (!adminId) {
     return (
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
-        <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16 }}>
-          {session?.user.id && profileLoading ? 'Checking access...' : 'Support Team access required.'}
-        </Text>
+        {session?.user.id && profileLoading
+          ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Checking access" />
+          : <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16 }}>Support Team access required.</Text>}
       </LinearGradient>
     );
   }
@@ -275,11 +332,9 @@ export default function AdminLocation() {
         <Text style={{ color: '#171233', fontSize: 16, fontWeight: '800', textAlign: 'center' }}>
           Active Locations: {studentLocations.length}
         </Text>
-        {studentLocations.length >= MAX_LOCATIONS ? (
-          <Text style={{ color: '#171233', fontSize: 13, textAlign: 'center', marginTop: 4 }}>
-            Showing the latest 100 locations. Emergency locations are shown first.
-          </Text>
-        ) : null}
+        <Text style={{ color: '#171233', fontSize: 13, textAlign: 'center', marginTop: 4 }}>
+          Emergency locations are shown first.
+        </Text>
       </View>
 
       {/* Student Locations List */}
@@ -292,7 +347,7 @@ export default function AdminLocation() {
       >
         {isLoading ? (
           <View style={{ backgroundColor: '#F7F0FE', padding: 20, borderRadius: 24, alignItems: 'center' }}>
-            <Text style={{ fontSize: 16, color: '#4B4560' }}>Loading student locations...</Text>
+            <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading student locations" />
           </View>
         ) : studentLocations.length > 0 ? (
           studentLocations.map((location, index) => (
@@ -414,6 +469,17 @@ export default function AdminLocation() {
             </Text>
           </View>
         )}
+        {hasMoreLocations && !isLoading ? (
+          <TouchableOpacity activeOpacity={0.85}
+            style={{ minHeight: 50, borderRadius: 999, backgroundColor: '#5B4BC4', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}
+            onPress={() => { void loadMoreLocations(); }} disabled={loadingMoreLocations}
+            accessibilityRole="button" accessibilityLabel="Load older locations"
+            accessibilityState={{ disabled: loadingMoreLocations, busy: loadingMoreLocations }}>
+            {loadingMoreLocations
+              ? <ActivityIndicator color="#FFFFFF" />
+              : <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Load older locations</Text>}
+          </TouchableOpacity>
+        ) : null}
       </ScrollView>
       <PanelTabBar panel="admin" active="sos" />
     </LinearGradient>

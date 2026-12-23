@@ -122,7 +122,6 @@ export default function ExpertChangePassword() {
         </View>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 }}>
           <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
-          <Text style={{ color: '#171233', fontSize: 18 }}>Loading...</Text>
         </View>
       </LinearGradient>
     );

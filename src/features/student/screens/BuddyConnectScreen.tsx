@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
-import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
+import { ActivityIndicator, View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -1085,9 +1085,9 @@ export default function BuddyConnect() {
                   accessibilityLabel="View older comments"
                   style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 }}
                 >
-                  <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>
-                    {commentsLoading ? 'Loading...' : 'View older comments'}
-                  </Text>
+                  {commentsLoading
+                    ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading older comments" />
+                    : <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>View older comments</Text>}
                 </TouchableOpacity>
               ) : null}
               renderItem={({ item }) => (

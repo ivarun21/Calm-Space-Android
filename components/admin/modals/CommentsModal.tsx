@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { ActivityIndicator, View, Text, TouchableOpacity, Modal, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PostComment, CommunityPost } from '@/types/Community';
@@ -110,8 +110,10 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
               </View>
             ) : null}
             {comments.length === 0 ? (
-              error ? null : (
-                <Text style={styles.emptyText}>{loading ? 'Loading comments...' : 'No comments yet'}</Text>
+              error ? null : loading ? (
+                <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading comments" />
+              ) : (
+                <Text style={styles.emptyText}>No comments yet</Text>
               )
             ) : (
               comments.map((comment) => (

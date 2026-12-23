@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Colors } from '@/constants/Colors';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
@@ -568,7 +568,7 @@ export default function AdminHome() {
         <Text style={styles.infoText}>Authenticator status is unavailable right now, so the Remove Authenticator button is hidden.</Text>
       ) : null}
       {loadingUsers || (!usersFetchSettled && users.length === 0) ? (
-        <Text style={styles.infoText}>Loading users...</Text>
+        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading users" />
       ) : filteredUsers.length === 0 ? (
         <Text style={styles.infoText}>No users found</Text>
       ) : (
@@ -694,7 +694,7 @@ export default function AdminHome() {
           </View>
         ) : null}
         ListEmptyComponent={loadingPosts ? (
-          <Text style={styles.infoText}>Loading posts...</Text>
+          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading posts" />
         ) : postsError ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{postsError}</Text>

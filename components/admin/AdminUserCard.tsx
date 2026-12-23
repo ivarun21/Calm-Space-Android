@@ -176,8 +176,8 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
               ['Request status', user.request_status || 'N/A'],
               ['Blocked', blocked === null || blocked === undefined ? 'Unavailable' : blocked ? 'Yes' : 'No'],
               ['Authenticator', hasAuthenticator === null || hasAuthenticator === undefined ? 'Unavailable' : hasAuthenticator ? 'Set up' : 'Not set up'],
-              ['Activity entries', counts ? (counts.activityCount ?? '—') : 'Loading...'],
-              ['Community posts', counts ? (counts.communityPostCount ?? '—') : 'Loading...'],
+              ['Activity entries', counts ? (counts.activityCount ?? '—') : '—'],
+              ['Community posts', counts ? (counts.communityPostCount ?? '—') : '—'],
             ] as [string, string | number][]).map(([label, value]) => (
               <View key={label} style={styles.detailRow}>
                 <Text style={styles.detailLabel}>{label}</Text>

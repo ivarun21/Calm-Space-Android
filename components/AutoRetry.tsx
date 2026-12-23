@@ -35,7 +35,6 @@ export function AutoRetry({
       accessibilityLabel="Loading"
     >
       <ActivityIndicator size="small" color="#5B4BC4" />
-      <Text style={[{ color: '#5B4BC4', fontWeight: '700' }, textStyle]}>Loading...</Text>
     </View>
   );
 }

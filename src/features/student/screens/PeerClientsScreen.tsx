@@ -744,7 +744,6 @@ export default function PeerClientsPage() {
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={'#5B4BC4'} />
-          <Text style={styles.loadingText}>Loading clients...</Text>
         </View>
       ) : filteredClients.length === 0 ? (
         <View style={styles.emptyContainer}>

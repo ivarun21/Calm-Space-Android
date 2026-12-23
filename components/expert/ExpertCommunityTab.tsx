@@ -212,7 +212,6 @@ export const ExpertCommunityTab = ({
           loadingPosts ? (
             <View style={styles.emptyWrap}>
               <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading posts" />
-              <Text style={styles.emptyText}>Loading...</Text>
             </View>
           ) : postsError ? (
             <View style={styles.emptyWrap}>

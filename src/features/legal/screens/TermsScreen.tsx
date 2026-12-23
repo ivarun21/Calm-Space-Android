@@ -23,7 +23,6 @@ export default function TermsPage() {
     return (
       <View style={{ flex: 1, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
         <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={{ marginTop: 12, color: Colors.text }}>Loading terms...</Text>
       </View>
     );
   }

@@ -303,7 +303,6 @@ export default function StudentHome() {
               {isLoadingMoods && !savedFace && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
                   <ActivityIndicator size="small" color="#5B4BC4" accessibilityLabel="Loading your mood" />
-                  <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600' }}>Loading your mood…</Text>
                 </View>
               )}
               {isMoodQueryError && (
@@ -399,7 +398,6 @@ export default function StudentHome() {
             ) : (
               <>
                 <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading" />
-                <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginTop: 12 }}>Loading...</Text>
               </>
             )}
           </View>

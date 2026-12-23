@@ -272,7 +272,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               {loadingExperts ? (
                 <View style={styles.loadingRow}>
                   <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading available people" />
-                  <Text style={styles.infoText}>Loading...</Text>
                 </View>
               ) : directoryError && experts.length === 0 ? (
                 <>

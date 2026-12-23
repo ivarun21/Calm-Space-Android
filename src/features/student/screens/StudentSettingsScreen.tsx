@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -217,7 +217,7 @@ export default function StudentSetting() {
         style={styles.container}
       >
         <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Loading your data...</Text>
+          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading your data" />
         </View>
         <PanelTabBar panel="student" active="settings" />
       </LinearGradient>

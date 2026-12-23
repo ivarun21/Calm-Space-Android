@@ -42,6 +42,10 @@ notes: string | null;
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+// Pending requests always load in full so an old one can never hide
+// behind newer rows; the rest arrive a page at a time.
+const SESSION_PAGE_SIZE = 50;
+const SESSION_SELECT = 'id, student_id, expert_id, student_name, student_registration_number, student_email, student_course, session_date, session_time, booking_mode, status, updated_at, created_at, notes, expert_name, expert_registration_number';
 
 export default function ExpertClientPage() {
   const keyboardInset = useKeyboardComposerInset();
@@ -55,6 +59,10 @@ export default function ExpertClientPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
+  const [hasMoreSessions, setHasMoreSessions] = useState(false);
+  const [loadingMoreSessions, setLoadingMoreSessions] = useState(false);
+  const nonPendingLoaded = useRef(0);
+  const loadingMoreRef = useRef(false);
   const actionInFlight = useRef<Set<string>>(new Set());
 
   // Synchronous lock so a double-tap cannot approve/reject/delete twice.
@@ -136,51 +144,99 @@ export default function ExpertClientPage() {
     };
   }, [profile]);
 
+  const toSessionRequests = async (rows: any[], expertId: string): Promise<SessionRequest[]> => {
+    const decryptedSessions = await decryptBookingRows(rows, expertId);
+    return decryptedSessions.map(session => ({
+      id: session.id,
+      student_id: session.student_id,
+      expert_id: session.expert_id,
+      student_name: session.student_name || 'Unknown Student',
+      student_registration_number: String(session.student_registration_number ?? 'N/A'),
+      student_email: session.student_email || '',
+      student_course: session.student_course || 'N/A',
+      session_date: session.session_date || '',
+      session_time: session.session_time || '',
+      booking_mode: session.booking_mode || 'online',
+      status: session.status || 'pending',
+      updated_at: session.updated_at || session.created_at || '',
+      notes: session.notes || '',
+      expert_name: session.expert_name || '',
+      expert_registration_number: String(session.expert_registration_number ?? '')
+    }));
+  };
+
+  // Pending first, then newest first.
+  const sortSessions = (rows: SessionRequest[]) => [...rows].sort((a, b) =>
+    Number(b.status === 'pending') - Number(a.status === 'pending') ||
+    String(b.updated_at).localeCompare(String(a.updated_at)));
+
   const loadSessionRequests = async () => {
     if (!profile) return;
     const requestSeq = ++loadRequestSeq.current;
     const expertId = profile.id;
     if (!hasLoadedOnce.current) setLoading(true);
     try {
-      const { data: sessionsData, error } = await supabase.from('book_request').select('id, student_id, expert_id, student_name, student_registration_number, student_email, student_course, session_date, session_time, booking_mode, status, updated_at, created_at, notes, expert_name, expert_registration_number').eq("expert_id", expertId).order('updated_at', { ascending: false }).limit(100);
+      // Every pending request, however old, plus the newest page of
+      // the rest (more pages stay loaded across refreshes).
+      const pendingRows: any[] = [];
+      for (let from = 0; ; from += 500) {
+        const { data, error } = await supabase.from('book_request').select(SESSION_SELECT)
+          .eq('expert_id', expertId).eq('status', 'pending')
+          .order('updated_at', { ascending: false }).range(from, from + 499);
+        if (error) throw error;
+        pendingRows.push(...(data ?? []));
+        if (!data || data.length < 500) break;
+      }
+      const wanted = Math.max(SESSION_PAGE_SIZE, nonPendingLoaded.current);
+      const { data: restData, error: restError } = await supabase.from('book_request').select(SESSION_SELECT)
+        .eq('expert_id', expertId).neq('status', 'pending')
+        .order('updated_at', { ascending: false }).range(0, wanted - 1);
+      if (restError) throw restError;
 
       // A slower earlier request must not overwrite a newer result.
       if (loadRequestSeq.current !== requestSeq) return;
-      if (error) {
-        logger.error('Error loading session requests:', error);
-        setLoadError(true);
-        // Keep the previous list on a failed refresh instead of blanking it.
-      } else if (sessionsData) {
-        const decryptedSessions = await decryptBookingRows(sessionsData, expertId);
-        const transformedSessions: SessionRequest[] = decryptedSessions.map(session => ({
-  id: session.id,
-  student_id: session.student_id,
-  expert_id: session.expert_id,
-  student_name: session.student_name || 'Unknown Student',
-  student_registration_number: String(session.student_registration_number ?? 'N/A'),
-  student_email: session.student_email || '',
-  student_course: session.student_course || 'N/A',
-  session_date: session.session_date || '',
-  session_time: session.session_time || '',
-  booking_mode: session.booking_mode || 'online',
-  status: session.status || 'pending',
-  updated_at: session.updated_at || session.created_at || '',
-  notes: session.notes || '',
-  expert_name: session.expert_name || '',
-  expert_registration_number: String(session.expert_registration_number ?? '')
-}));
-        setLoadError(false);
-        setSessionRequests(transformedSessions);
-      }
+      const sessions = await toSessionRequests([...pendingRows, ...(restData ?? [])], expertId);
+      if (loadRequestSeq.current !== requestSeq) return;
+      nonPendingLoaded.current = restData?.length ?? 0;
+      setHasMoreSessions((restData?.length ?? 0) >= wanted);
+      setLoadError(false);
+      setSessionRequests(sortSessions(sessions));
     } catch (error) {
       if (loadRequestSeq.current !== requestSeq) return;
       logger.error('Error loading session requests:', error);
       setLoadError(true);
+      // Keep the previous list on a failed refresh instead of blanking it.
     } finally {
       if (loadRequestSeq.current === requestSeq) {
         hasLoadedOnce.current = true;
         setLoading(false);
       }
+    }
+  };
+
+  const loadMoreSessions = async () => {
+    if (!profile || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMoreSessions(true);
+    try {
+      const from = nonPendingLoaded.current;
+      const { data, error } = await supabase.from('book_request').select(SESSION_SELECT)
+        .eq('expert_id', profile.id).neq('status', 'pending')
+        .order('updated_at', { ascending: false })
+        .range(from, from + SESSION_PAGE_SIZE - 1);
+      if (error) throw error;
+      const older = await toSessionRequests(data ?? [], profile.id);
+      nonPendingLoaded.current = from + (data?.length ?? 0);
+      setHasMoreSessions((data?.length ?? 0) >= SESSION_PAGE_SIZE);
+      setSessionRequests(prev => {
+        const seen = new Set(prev.map(row => row.id));
+        return sortSessions([...prev, ...older.filter(row => !seen.has(row.id))]);
+      });
+    } catch (error) {
+      logger.error('Error loading older session requests:', error);
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMoreSessions(false);
     }
   };
 
@@ -821,8 +877,7 @@ export default function ExpertClientPage() {
 
           {loading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={'#5B4BC4'} />
-              <Text style={styles.loadingText}>Loading session requests...</Text>
+              <ActivityIndicator size="large" color={'#5B4BC4'} accessibilityLabel="Loading session requests" />
             </View>
           ) : loadError && sessionRequests.length === 0 ? (
             <View style={styles.emptyContainer}>
@@ -851,6 +906,17 @@ export default function ExpertClientPage() {
           ) : (
             filteredSessions.map((session, index) => renderSessionCard(session, index))
           )}
+          {hasMoreSessions && !loading ? (
+            <TouchableOpacity activeOpacity={0.85} style={styles.loadMoreButton}
+              onPress={() => { void loadMoreSessions(); }}
+              disabled={loadingMoreSessions}
+              accessibilityRole="button" accessibilityLabel="Load older session requests"
+              accessibilityState={{ disabled: loadingMoreSessions, busy: loadingMoreSessions }}>
+              {loadingMoreSessions
+                ? <ActivityIndicator color="#FFFFFF" />
+                : <Text style={styles.loadMoreText}>Load older requests</Text>}
+            </TouchableOpacity>
+          ) : null}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -991,6 +1057,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#4B4560',
   },
+  loadMoreButton: {
+    minHeight: 50, borderRadius: 999, backgroundColor: '#5B4BC4',
+    alignItems: 'center', justifyContent: 'center', marginTop: 4,
+  },
+  loadMoreText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
   emptyContainer: {
     alignItems: 'center',
     padding: 40,

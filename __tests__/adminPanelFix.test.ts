@@ -20,10 +20,11 @@ describe('admin panel fix 2026-12-21', () => {
     expect(s).toContain('latest 50');
   });
 
-  it('reports reopen ho sakte hain, cap sachha likha hai', () => {
+  it('reports reopen ho sakte hain, purani reports load-more se dikhti hain', () => {
     const s = read('components/admin/ContentReports.tsx');
     expect(s).toContain('Reopen');
-    expect(s).toContain('latest 100 reports');
+    expect(s).toContain('Load older reports');
+    expect(s).not.toContain('.limit(100)');
   });
 
   it('activity log raw code nahi dikhata', () => {

@@ -21,6 +21,8 @@ interface ReportRow {
   created_at: string;
 }
 
+const REPORT_PAGE_SIZE = 50;
+
 const NEXT_STATUS: Record<string, string[]> = {
   pending: ['reviewed', 'actioned', 'dismissed'],
   reviewed: ['actioned', 'dismissed'],
@@ -42,6 +44,9 @@ export function ContentReports() {
   const [updatingIds, setUpdatingIds] = useState<Set<string>>(new Set());
   const updatingRef = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
   const [unavailable, setUnavailable] = useState(false);
   // Latest values for saving the copy kept on the phone: quick
   // successive status changes must build on the newest list, not
@@ -52,6 +57,62 @@ export function ContentReports() {
   useEffect(() => { rowsRef.current = rows; }, [rows]);
   useEffect(() => { namesRef.current = names; }, [names]);
   useEffect(() => { previewsRef.current = previews; }, [previews]);
+
+  // Names + reported-content previews for a page of reports.
+  const enrichReports = async (reports: ReportRow[]) => {
+    const ids = [...new Set(reports.flatMap((r) =>
+      [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))];
+    let nextNames: Record<string, string> = {};
+    if (ids.length) {
+      const { data: profiles } = await fetchPublicProfilesByIds(ids);
+      nextNames = Object.fromEntries(
+        profiles.map((p) => [p.id, p.name ?? 'User']));
+      setNames(nextNames);
+    }
+    // Reported content preview: fetch the actual post/comment
+    // text for post/comment reports so the admin can see what was
+    // reported. Best effort only — a deleted target or a table
+    // that is not live yet simply shows no preview.
+    const nextPreviews: Record<string, string> = {};
+    try {
+      const postIds = reports.filter((r) => r.target_type === 'post').map((r) => r.target_id);
+      const commentIds = reports.filter((r) => r.target_type === 'comment').map((r) => r.target_id);
+      const byTarget = new Map<string, string>();
+      if (postIds.length) {
+        let { data: posts, error: postError } = await supabase
+          .from('community_feed').select('id, content, media_type').in('id', postIds);
+        if (postError) {
+          ({ data: posts } = await supabase
+            .from('community_post').select('id, content, media_type').in('id', postIds));
+        }
+        (posts ?? []).forEach((post: { id: string; content?: string | null; media_type?: string | null }) => {
+          const text = typeof post.content === 'string' ? post.content.trim() : '';
+          byTarget.set(String(post.id),
+            text || (post.media_type ? `[${post.media_type} post]` : ''));
+        });
+      }
+      if (commentIds.length) {
+        let { data: comments, error: commentError } = await supabase
+          .from('community_comments').select('id, content').in('id', commentIds);
+        if (commentError) {
+          ({ data: comments } = await supabase
+            .from('post_comment').select('id, content').in('id', commentIds));
+        }
+        (comments ?? []).forEach((comment: { id: string; content?: string | null }) => {
+          byTarget.set(String(comment.id),
+            typeof comment.content === 'string' ? comment.content.trim() : '');
+        });
+      }
+      reports.forEach((r) => {
+        const preview = byTarget.get(String(r.target_id));
+        if (preview) nextPreviews[r.id] = preview;
+      });
+      setPreviews(nextPreviews);
+    } catch {
+      // Preview is optional; the report itself still shows.
+    }
+    return { names: nextNames, previews: nextPreviews };
+  };
 
   const load = useCallback(async () => {
     const cached = accountId
@@ -70,67 +131,21 @@ export function ContentReports() {
         .from('content_reports')
         .select('id, reporter_id, reported_user_id, target_type, target_id, reason, status, created_at')
         .order('created_at', { ascending: false })
-        .limit(100);
+        .range(0, REPORT_PAGE_SIZE - 1);
       if (error) throw error;
       const reports = (data ?? []) as ReportRow[];
+      setHasMore(reports.length >= REPORT_PAGE_SIZE);
       setUnavailable(false);
       setRows(reports);
       setLoading(false);
-      const ids = [...new Set(reports.flatMap((r) =>
-        [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))];
-      let nextNames: Record<string, string> = {};
-      if (ids.length) {
-        const { data: profiles } = await fetchPublicProfilesByIds(ids);
-        nextNames = Object.fromEntries(
-          profiles.map((p) => [p.id, p.name ?? 'User']));
-        setNames(nextNames);
-      }
-      // Reported content preview: fetch the actual post/comment
-      // text for post/comment reports so the admin can see what was
-      // reported. Best effort only — a deleted target or a table
-      // that is not live yet simply shows no preview.
-      const nextPreviews: Record<string, string> = {};
-      try {
-        const postIds = reports.filter((r) => r.target_type === 'post').map((r) => r.target_id);
-        const commentIds = reports.filter((r) => r.target_type === 'comment').map((r) => r.target_id);
-        const byTarget = new Map<string, string>();
-        if (postIds.length) {
-          let { data: posts, error: postError } = await supabase
-            .from('community_feed').select('id, content, media_type').in('id', postIds);
-          if (postError) {
-            ({ data: posts } = await supabase
-              .from('community_post').select('id, content, media_type').in('id', postIds));
-          }
-          (posts ?? []).forEach((post: { id: string; content?: string | null; media_type?: string | null }) => {
-            const text = typeof post.content === 'string' ? post.content.trim() : '';
-            byTarget.set(String(post.id),
-              text || (post.media_type ? `[${post.media_type} post]` : ''));
-          });
-        }
-        if (commentIds.length) {
-          let { data: comments, error: commentError } = await supabase
-            .from('community_comments').select('id, content').in('id', commentIds);
-          if (commentError) {
-            ({ data: comments } = await supabase
-              .from('post_comment').select('id, content').in('id', commentIds));
-          }
-          (comments ?? []).forEach((comment: { id: string; content?: string | null }) => {
-            byTarget.set(String(comment.id),
-              typeof comment.content === 'string' ? comment.content.trim() : '');
-          });
-        }
-        reports.forEach((r) => {
-          const preview = byTarget.get(String(r.target_id));
-          if (preview) nextPreviews[r.id] = preview;
-        });
-        setPreviews(nextPreviews);
-      } catch {
-        // Preview is optional; the report itself still shows.
-      }
+      const { names: nextNames, previews: nextPreviews } = await enrichReports(reports);
+      setNames(nextNames);
+      setPreviews(nextPreviews);
       if (accountId) {
         saveScreenCache(accountId, 'admin-reports',
           { rows: reports, names: nextNames, previews: nextPreviews });
       }
+
     } catch {
       // Loading failed: say so plainly with Retry. Never show a
       // failed load as "No reports", and keep any saved copy
@@ -145,6 +160,43 @@ export function ContentReports() {
   }, [accountId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const loadMore = async () => {
+    if (loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const from = rowsRef.current.length;
+      const { data, error } = await supabase
+        .from('content_reports')
+        .select('id, reporter_id, reported_user_id, target_type, target_id, reason, status, created_at')
+        .order('created_at', { ascending: false })
+        .range(from, from + REPORT_PAGE_SIZE - 1);
+      if (error) throw error;
+      const older = (data ?? []) as ReportRow[];
+      setHasMore(older.length >= REPORT_PAGE_SIZE);
+      if (!older.length) return;
+      const seen = new Set(rowsRef.current.map((r) => r.id));
+      const fresh = older.filter((r) => !seen.has(r.id));
+      const { names: moreNames, previews: morePreviews } = await enrichReports(fresh);
+      const nextRows = [...rowsRef.current, ...fresh];
+      const nextNames = { ...namesRef.current, ...moreNames };
+      const nextPreviews = { ...previewsRef.current, ...morePreviews };
+      rowsRef.current = nextRows;
+      setRows(nextRows);
+      setNames(nextNames);
+      setPreviews(nextPreviews);
+      if (accountId) {
+        saveScreenCache(accountId, 'admin-reports',
+          { rows: nextRows, names: nextNames, previews: nextPreviews });
+      }
+    } catch {
+      Alert.alert('Could not load', 'Older reports could not be loaded. Please try again.');
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  };
 
   const setStatus = async (row: ReportRow, status: string) => {
     if (updatingRef.current.has(row.id)) return;
@@ -224,7 +276,7 @@ export function ContentReports() {
   return (
     <View style={styles.container}>
       <Text style={styles.heading}>User Reports</Text>
-      <Text style={styles.note}>Showing the latest 100 reports.</Text>
+      <Text style={styles.note}>Newest reports first. Load more to see older reports.</Text>
       {unavailable && !loading ? (
         <View style={styles.errorCard}>
           <Text style={styles.errorText}>
@@ -298,6 +350,16 @@ export function ContentReports() {
           </View>
         </View>
       ))}
+      {hasMore && !loading ? (
+        <TouchableOpacity activeOpacity={0.85} style={styles.loadMore}
+          onPress={() => { void loadMore(); }} disabled={loadingMore}
+          accessibilityRole="button" accessibilityLabel="Load older reports"
+          accessibilityState={{ disabled: loadingMore, busy: loadingMore }}>
+          {loadingMore
+            ? <ActivityIndicator color="#FFFFFF" />
+            : <Text style={styles.buttonText}>Load older reports</Text>}
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
@@ -318,6 +380,10 @@ const styles = StyleSheet.create({
     borderRadius: 999, backgroundColor: '#2E6BD8',
   },
   buttonText: { color: '#FFFFFF', fontWeight: '700', textTransform: 'capitalize' },
+  loadMore: {
+    minHeight: 50, borderRadius: 999, backgroundColor: '#2E6BD8',
+    alignItems: 'center', justifyContent: 'center', marginBottom: 16,
+  },
   errorCard: {
     backgroundColor: '#FDEBD7', borderRadius: 20, borderWidth: 1,
     borderColor: '#F2C894', padding: 14, marginTop: 12, marginBottom: 4,

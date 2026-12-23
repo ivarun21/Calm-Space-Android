@@ -719,9 +719,9 @@ export function ActivityLogs() {
           accessibilityRole="button"
           accessibilityLabel="Load more logs"
         >
-          <Text style={styles.loadMoreText}>
-            {recentLoadingMore ? 'Loading...' : 'Load more logs'}
-          </Text>
+          {recentLoadingMore
+            ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading more logs" />
+            : <Text style={styles.loadMoreText}>Load more logs</Text>}
         </TouchableOpacity>
       )}
 

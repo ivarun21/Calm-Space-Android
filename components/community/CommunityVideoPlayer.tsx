@@ -47,7 +47,6 @@ export const CommunityVideoPlayer: React.FC<{
       {failed && (
         <View style={styles.retry} accessibilityLabel="Loading video">
           <ActivityIndicator color="#FFFFFF" />
-          <Text style={styles.retryText}>Loading video...</Text>
         </View>
       )}
     </View>
