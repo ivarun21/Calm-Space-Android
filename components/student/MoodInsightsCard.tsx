@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, InteractionManager, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+
+import { runAfterInteractions } from '@/lib/runAfterInteractions';
 
 import { parseJournalEntries } from '@/lib/journalEntries';
 import { journalEntriesKey } from '@/lib/journalStorage';
@@ -23,7 +25,7 @@ export function MoodInsightsCard({
   // khulne ke baad peeche banta hai, tab click nahi rukta.
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => setReady(true));
+    const task = runAfterInteractions(() => setReady(true));
     return () => task.cancel();
   }, []);
 

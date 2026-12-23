@@ -40,9 +40,9 @@ export function MfaSettingsSection() {
   const [password, setPassword] = useState('');
   const [disableCode, setDisableCode] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
-  const enrollCodeRef = useRef<TextInput | null>(null);
-  const disablePasswordRef = useRef<TextInput | null>(null);
-  const disableCodeRef = useRef<TextInput | null>(null);
+  const enrollCodeRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
+  const disablePasswordRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
+  const disableCodeRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
   // Turn-off mein aakhri focus wala box yaad rakho: authenticator
   // app se code lekar wapas aane par cursor code box mein hi rahe,
   // password par wapas na jaaye.

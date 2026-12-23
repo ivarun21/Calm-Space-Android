@@ -207,7 +207,7 @@ export const ExpertCommunityTab = ({
             <Text style={styles.errorText}>Posts could not be refreshed.</Text>
             <AutoRetry onRetry={onRetryPosts} />
           </View>
-        ) : null}
+        ) : undefined}
         ListEmptyComponent={
           loadingPosts ? (
             <View style={styles.emptyWrap}>

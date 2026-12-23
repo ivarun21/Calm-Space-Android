@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import type * as React from 'react';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -120,7 +121,7 @@ export default function EnhancedDoodle() {
   const [hue, setHue] = useState(0);
   const [saturation, setSaturation] = useState(100);
   const [lightness, setLightness] = useState(50);
-  const canvasRef = useRef<View>(null);
+  const canvasRef = useRef<React.ElementRef<typeof View>>(null);
   // The live stroke is one stable Skia path object mutated in place:
   // no React state, no path string rebuilt per touch point. Moving
   // the finger extends it and redraws only the live canvas.

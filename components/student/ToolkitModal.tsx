@@ -52,7 +52,7 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
   return (
     <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="none" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose}
           accessibilityRole="button" accessibilityLabel="Close self-help toolkit" />
         <View style={[styles.container, { paddingBottom: 22 + insets.bottom }]}>
           <View style={styles.header}>

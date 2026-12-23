@@ -58,7 +58,7 @@ export function GlassTabBar({
   blurTarget,
 }: {
   items: GlassTabItem[];
-  blurTarget?: React.RefObject<View | null>;
+  blurTarget?: React.RefObject<React.ElementRef<typeof View> | null>;
 }) {
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(false);

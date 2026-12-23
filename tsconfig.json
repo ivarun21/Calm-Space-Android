@@ -11,7 +11,8 @@
     "paths": {
       "@/*": ["./*"]
     },
-    "allowSyntheticDefaultImports": true
+    "allowSyntheticDefaultImports": true,
+    "types": ["jest", "node"]
   },
   "include": [
     "**/*.ts",

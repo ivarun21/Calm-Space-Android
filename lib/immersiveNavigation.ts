@@ -9,10 +9,8 @@ export async function hideNavigationBar(): Promise<void> {
   try {
     // Bright theme only: white bar with dark buttons even when the
     // phone is in dark mode (edge swipe reveals it briefly).
-    await NavigationBar.setBackgroundColorAsync('#FFFFFF');
-    await NavigationBar.setButtonStyleAsync('dark');
-    await NavigationBar.setBehaviorAsync('overlay-swipe');
-    await NavigationBar.setVisibilityAsync('hidden');
+    NavigationBar.NavigationBar.setStyle('dark');
+    NavigationBar.NavigationBar.setHidden(true);
   } catch {
     // Older devices / Expo Go may reject this; the bar simply stays visible.
   }
@@ -40,15 +38,6 @@ export function keepNavigationBarHidden(): () => void {
     Keyboard.addListener('keyboardDidShow', () => hideSoon(350)),
     Keyboard.addListener('keyboardDidHide', () => hideSoon(50)),
   ];
-  try {
-    subs.push(
-      NavigationBar.addVisibilityListener(({ visibility }) => {
-        if (visibility === 'visible') hideSoon(1200);
-      }),
-    );
-  } catch {
-    // Visibility events are a bonus; the listeners above still cover it.
-  }
 
   return () => {
     if (timer) clearTimeout(timer);

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type * as React from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -84,7 +85,7 @@ export default function Journal() {
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
   const [gratitudeDate, setGratitudeDate] = useState(getLocalDateKey());
   const [visibleCount, setVisibleCount] = useState(30);
-  const viewRef = useRef<View>(null);
+  const viewRef = useRef<React.ElementRef<typeof View>>(null);
 
   // Background customization state
   const [backgroundModal, setBackgroundModal] = useState(false);

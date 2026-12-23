@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import type * as React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 // Har digit ka alag box, OTP jaisa. Tap karne par keyboard khulta hai,
@@ -11,9 +12,9 @@ export default function PinBoxes({ value, onChange, label, autoFocus, onFocus, s
   onFocus?: (event: { target?: unknown }) => void;
   // Email/authenticator code mein digit dikhta hai, PIN mein band gola.
   showDigits?: boolean;
-  inputRef?: React.RefObject<TextInput | null>;
+  inputRef?: React.RefObject<React.ElementRef<typeof TextInput> | null>;
 }) {
-  const ownRef = useRef<TextInput>(null);
+  const ownRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const inputRef = outerRef ?? ownRef;
   return (
     <View style={styles.wrap}>

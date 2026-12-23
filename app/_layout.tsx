@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import type * as React from 'react';
 import { useFonts } from 'expo-font';
 import { router, Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -108,7 +109,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // Only a successful check marks a session as checked; a failed one
   // leaves this unset so the next session/foreground change retries.
   const mfaCheckedKeyRef = useRef<string | null>(null);
-  const mfaInputRef = useRef<TextInput | null>(null);
+  const mfaInputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
   const mfaKeyboardInset = useKeyboardComposerInset();
 
   // Sign-in ke baad challenge khulte hi keyboard apne aap khule aur
@@ -297,7 +298,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <View style={{ flex: 1 }}>
       <AppBackground />
-      <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true, freezeOnBlur: true, contentStyle: { backgroundColor: 'transparent' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }}>
         {/* Tab screens badalte hi turant aur saaf aati hain,
             koi cross-fade nahi, warna purani screen nayi ke
             upar ghuli hui dikhti hai (Varun, 22 Dec 2026). */}

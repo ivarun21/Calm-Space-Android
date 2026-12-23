@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type * as React from 'react';
 import {
   Dimensions, Keyboard, Platform, UIManager, useWindowDimensions,
   type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView,
@@ -222,7 +223,7 @@ export function scrollPaddingAboveKeyboard(basePadding: number, keyboardInset: n
  */
 export function useKeyboardSafeScroll() {
   const keyboardInset = useKeyboardComposerInset();
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
   const offsetRef = useRef(0);
   const insetRef = useRef(keyboardInset);
   insetRef.current = keyboardInset;

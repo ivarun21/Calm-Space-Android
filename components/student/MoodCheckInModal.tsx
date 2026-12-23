@@ -77,7 +77,7 @@ export const MoodCheckInModal = ({
             they never mark the slot skipped. Skipping is the explicit
             "Skip for now" button below. */}
         <Pressable
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
           onPress={resetAndClose}
           accessibilityRole="button"
           accessibilityLabel="Close mood check-in"

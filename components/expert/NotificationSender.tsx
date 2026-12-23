@@ -21,7 +21,7 @@ interface NotificationSenderProps {
 export const NotificationSender = ({ onSend, isSending }: NotificationSenderProps) => {
   const [form, setForm] = useState<AnnouncementForm>(emptyForm);
   const submitting = useRef(false);
-  const messageInputRef = useRef<TextInput>(null);
+  const messageInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
   const handleSend = async () => {
     if (isSending || submitting.current) return;

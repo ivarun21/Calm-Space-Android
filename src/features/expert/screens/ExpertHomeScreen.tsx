@@ -75,7 +75,7 @@ function timeOfDayIcon() {
 export default function ExpertHome() {
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardComposerInset();
-  const blurTargetRef = useRef<View>(null);
+  const blurTargetRef = useRef<React.ElementRef<typeof View>>(null);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>('home');
   usePrefetchRoutes(['/expert/expert-setting', '/expert/consultation', '/expert/expert-client', '/expert/schedule', '/expert/support', '/expert/journal', '/expert/doodle']);

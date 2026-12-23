@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { InteractionManager } from 'react-native';
+import { runAfterInteractions } from './runAfterInteractions';
 import { useRouter } from 'expo-router';
 
 /**
@@ -13,7 +13,7 @@ export function usePrefetchRoutes(routes: string[]) {
   const key = routes.join('|');
 
   useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => {
+    const task = runAfterInteractions(() => {
       key.split('|').forEach((route) => {
         if (route) router.prefetch(route as never);
       });

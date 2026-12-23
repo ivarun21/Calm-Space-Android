@@ -1,7 +1,9 @@
 import { memo, useCallback, useEffect, useState, useRef } from "react";
+import type * as React from 'react';
 import { logger } from "@/lib/logger";
 import { LinearGradient } from 'expo-linear-gradient';
-import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions, InteractionManager } from "react-native";
+import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions } from "react-native";
+import { runAfterInteractions } from "@/lib/runAfterInteractions";
 import * as Sharing from "expo-sharing";
 import Svg, { Path } from "react-native-svg";
 import { mandalaTemplates } from "@/constants/data/mandala-data";
@@ -314,7 +316,7 @@ const SampleMandala = () => {
       getParsedParts(template);
       timer = setTimeout(parseNext, 250);
     };
-    const task = InteractionManager.runAfterInteractions(() => {
+    const task = runAfterInteractions(() => {
       timer = setTimeout(parseNext, 400);
     });
     return () => {
@@ -325,7 +327,7 @@ const SampleMandala = () => {
   }, []);
 
   // inside your component
-  const svgRef = useRef<View | null>(null);
+  const svgRef = useRef<React.ElementRef<typeof View> | null>(null);
 
   // This opens the share sheet (no gallery permission is requested),
   // so every label says Share, not Save.

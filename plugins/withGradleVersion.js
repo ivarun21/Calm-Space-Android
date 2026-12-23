@@ -5,13 +5,13 @@
  * version the bundled Kotlin cannot compile with, which broke sync and
  * builds. The android/ folder is generated on every prebuild, so the
  * fix has to live here: pin the wrapper back to the Gradle version
- * Expo SDK 55 ships with, on every prebuild.
+ * Expo SDK 58 ships with, on every prebuild.
  */
 const fs = require('fs');
 const path = require('path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-const GRADLE_VERSION = '9.0.0';
+const GRADLE_VERSION = '9.4.1';
 const DISTRIBUTION_URL = `https\\://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip`;
 
 function pinGradleVersion(properties) {

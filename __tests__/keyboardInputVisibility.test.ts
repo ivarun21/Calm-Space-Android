@@ -91,7 +91,7 @@ describe('point 7: authenticator code box mein cursor', () => {
 
   it('auto-focus hook transition aur foreground return dono sambhalta hai', () => {
     const hook = read('lib/useAutoFocusInput.ts');
-    expect(hook).toContain('InteractionManager.runAfterInteractions');
+    expect(hook).toContain('runAfterInteractions(');
     expect(hook).toContain('AUTO_FOCUS_DELAYS_MS = [0, 150, 400, 800]');
     expect(hook).toContain("AppState.addEventListener('change'");
     expect(hook).toContain("state === 'active'");

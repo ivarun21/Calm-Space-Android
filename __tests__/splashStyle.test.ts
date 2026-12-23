@@ -6,8 +6,9 @@ const root = path.join(__dirname, '..');
 describe('splash screen style', () => {
   it('uses pale lavender background with transparent logo', () => {
     const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
-    expect(app.expo.splash.backgroundColor).toBe('#F0E7FA');
-    expect(app.expo.splash.image).toContain('logo-transparent');
+    // SDK 58 removed the legacy top-level splash field; the
+    // expo-splash-screen plugin config below is the source of truth.
+    expect(app.expo.splash).toBeUndefined();
     const plugin = app.expo.plugins.find(
       (p: unknown) => Array.isArray(p) && p[0] === 'expo-splash-screen'
     );

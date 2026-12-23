@@ -671,7 +671,7 @@ export default function BuddyConnect() {
               </Text>
               <AutoRetry onRetry={() => void refetchPosts()} />
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <View style={{
@@ -1089,7 +1089,7 @@ export default function BuddyConnect() {
                     ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading older comments" />
                     : <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>View older comments</Text>}
                 </TouchableOpacity>
-              ) : null}
+              ) : undefined}
               renderItem={({ item }) => (
                 <View style={{
                   padding: 15,

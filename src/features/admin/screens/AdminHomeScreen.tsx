@@ -68,7 +68,7 @@ const COMMUNITY_TOP_PADDING = Math.max(20, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function AdminHome() {
   const keyboardInset = useKeyboardComposerInset();
-  const blurTargetRef = useRef<View>(null);
+  const blurTargetRef = useRef<React.ElementRef<typeof View>>(null);
   const router = useRouter();
   usePrefetchRoutes(['/admin/admin-setting', '/admin/message', '/admin/location']);
   const { session } = useAuth();
@@ -692,7 +692,7 @@ export default function AdminHome() {
             <Text style={styles.errorText}>{postsError}</Text>
             <AutoRetry onRetry={() => { void fetchPosts(); }} />
           </View>
-        ) : null}
+        ) : undefined}
         ListEmptyComponent={loadingPosts ? (
           <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading posts" />
         ) : postsError ? (

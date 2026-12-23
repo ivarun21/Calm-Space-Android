@@ -15,12 +15,12 @@
         "expo-channel-name": "production"
       }
     },
-    "runtimeVersion": "1.0.1",
+    "runtimeVersion": "2.0.3",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.calmspace.helpdeskapp",
       "buildNumber": "20",
-      "icon": "./assets/images/icon-ios.png",
+      "icon": "./assets/images/logo2.png",
       "infoPlist": {
         "UIBackgroundModes": [
           "remote-notification"
@@ -100,9 +100,7 @@
         }
       ],
       "allowBackup": false,
-      "jsEngine": "hermes",
-      "softwareKeyboardLayoutMode": "resize",
-      "edgeToEdgeEnabled": true
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "bundler": "metro",
@@ -126,8 +124,8 @@
         "expo-navigation-bar",
         {
           "enforceContrast": false,
-          "barStyle": "dark",
-          "visibility": "hidden"
+          "style": "dark",
+          "hidden": true
         }
       ],
       [
@@ -136,7 +134,7 @@
           "android": {
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "compileSdkVersion": 36,
+            "compileSdkVersion": 37,
             "targetSdkVersion": 36,
             "minSdkVersion": 24,
             "enablePngCrunchInReleaseBuilds": true
@@ -192,11 +190,6 @@
     "experiments": {
       "typedRoutes": true
     },
-    "splash": {
-      "image": "./assets/images/logo-transparent.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F0E7FA"
-    },
     "extra": {
       "router": {},
       "eas": {
@@ -205,7 +198,6 @@
       "expoPushProjectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa",
       "playIntegrityCloudProjectNumber": "188756484691"
     },
-    "owner": "helpdeskcalm",
-    "jsEngine": "hermes"
+    "owner": "helpdeskcalm"
   }
 }
