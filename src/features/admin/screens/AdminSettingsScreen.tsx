@@ -290,10 +290,8 @@ export default function AdminSetting() {
                 // Authentication already signed out. Local legacy cache cleanup
                 // failure should not be misreported as a failed logout.
               }
+              void status;
               router.replace('/');
-              if (!status.pushTokenRemoved || !status.localNotificationsCleared) {
-                Alert.alert('Logout complete', 'Notification cleanup could not be fully confirmed.');
-              }
             } catch {
               // Keep the current screen rather than treating an error as logout.
               Alert.alert('Error', 'Logout could not be completed. Please try again.');

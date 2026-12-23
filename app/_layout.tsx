@@ -311,7 +311,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <View style={{ flex: 1 }}>
       <AppBackground />
-      <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true, contentStyle: { backgroundColor: '#F0E7FA' } }}>
         {/* Tab screens badalte hi turant aur saaf aati hain,
             koi cross-fade nahi, warna purani screen nayi ke
             upar ghuli hui dikhti hai (Varun, 22 Dec 2026). */}

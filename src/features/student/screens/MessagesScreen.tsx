@@ -38,6 +38,7 @@ import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { AutoRetry } from '@/components/AutoRetry';
+import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -65,7 +66,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   const realtimeReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [searchText, setSearchText] = useState('');
-  const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
+  const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>(() => signedInUserId ? peekScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox') ?? [] : []);
   const [isSelectMode, setIsSelectMode] = useState(false);
   // Selection holds partner ids, not latest-message ids: a poll that
   // brings a newer message must not silently drop the selection.
@@ -78,7 +79,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   // Pehla load pura hone tak "No Conversations" nahi: skeleton.
-  const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
+  const [settledAccountId, setSettledAccountId] = useState<string | null>(() => signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
 
   // A screen may stay mounted through account switching: account
   // badalte hi purana inbox render me hi saaf.
@@ -86,11 +87,11 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   if (prevAccountId !== signedInUserId) {
     setPrevAccountId(signedInUserId);
     setAliases({});
-    setSentMessages([]);
+    setSentMessages(signedInUserId ? peekScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox') ?? [] : []);
     setSelectedMessages([]);
     setIsSelectMode(false);
     setPinnedIds([]);
-    setSettledAccountId(null);
+    setSettledAccountId(signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
   }
 
   // Profile load fail ya profile row missing (fetch succeeded, no
@@ -243,6 +244,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         const transformedMessages = Array.from(conversationMap.values())
           .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
         setSentMessages(transformedMessages);
+        saveScreenCache(profileId, 'inbox', transformedMessages);
         void loadAliases(Array.from(participantIds), sequence);
       }
     } catch (error) {

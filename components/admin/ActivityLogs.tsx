@@ -131,7 +131,8 @@ export function ActivityLogs() {
   [accountId]);
   const [data, setData] = useState<LogsData>(
     () => cachedUsers() ?? { users: [] });
-  const [recentRows, setRecentRows] = useState<ActivityRow[]>([]);
+  const [recentRows, setRecentRows] = useState<ActivityRow[]>(() => accountId ? peekScreenCache<ActivityRow[]>(accountId, 'admin-recent-logs') ?? [] : []);
+  const [recentLoaded, setRecentLoaded] = useState(() => Boolean(accountId && peekScreenCache(accountId, 'admin-recent-logs')));
   const [recentFailed, setRecentFailed] = useState(false);
   const [recentHasMore, setRecentHasMore] = useState(false);
   const [recentLoadingMore, setRecentLoadingMore] = useState(false);
@@ -171,7 +172,9 @@ export function ActivityLogs() {
     });
     setRecentHasMore(page.length === RECENT_PAGE);
     setRecentFailed(false);
-  }, []);
+    setRecentLoaded(true);
+    if (from === 0 && accountId) saveScreenCache(accountId, 'admin-recent-logs', page);
+  }, [accountId]);
 
   const loadRecentLogs = useCallback(async (from: number) => {
     try {
@@ -747,6 +750,8 @@ export function ActivityLogs() {
           <Text style={styles.empty}>Recent logs could not be loaded.</Text>
           <AutoRetry onRetry={() => { void load(); }} />
         </View>
+      ) : recentRows.length === 0 && !recentLoaded ? (
+        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading recent logs" />
       ) : recentRows.length === 0 ? (
         <Text style={styles.empty}>No activity recorded yet.</Text>
       ) : recentRows.map((row) => {

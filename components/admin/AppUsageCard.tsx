@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { AutoRetry } from '@/components/AutoRetry';
+import { useAuth } from '@/providers/AuthProvider';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 // Support Team Home ke sabse upar: app usage daily wise, roz ka
 // alag, minutes me, leti hui bottle wali bar ke saath. Saare
@@ -54,13 +56,16 @@ const fetchWeekUsage = async (): Promise<DayUsage[] | null> => {
 };
 
 export function AppUsageCard() {
-  const [days, setDays] = useState<DayUsage[] | null>(null);
+  const { session } = useAuth();
+  const accountId = session?.user.id ?? null;
+  const [days, setDays] = useState<DayUsage[] | null>(() => accountId ? peekScreenCache<DayUsage[]>(accountId, 'admin-app-usage') : null);
   const [available, setAvailable] = useState(true);
   const [failed, setFailed] = useState(false);
 
   const applyUsage = useCallback((week: DayUsage[] | null) => {
     if (week) {
       setDays(week);
+      if (accountId) saveScreenCache(accountId, 'admin-app-usage', week, { persist: true });
       setAvailable(true);
       setFailed(false);
     } else {
@@ -68,7 +73,7 @@ export function AppUsageCard() {
       setAvailable(false);
       setFailed(true);
     }
-  }, []);
+  }, [accountId]);
 
   const load = useCallback(async () => {
     applyUsage(await fetchWeekUsage());
@@ -77,11 +82,15 @@ export function AppUsageCard() {
   useEffect(() => {
     let alive = true;
     void (async () => {
+      if (accountId) {
+        const cached = await loadScreenCache<DayUsage[]>(accountId, 'admin-app-usage');
+        if (alive && cached) setDays(cached);
+      }
       const week = await fetchWeekUsage();
       if (alive) applyUsage(week);
     })();
     return () => { alive = false; };
-  }, [applyUsage]);
+  }, [applyUsage, accountId]);
 
   const totalMinutes = (days ?? []).reduce((sum, day) => sum + day.minutes, 0);
   const maxMinutes = Math.max(60, ...(days ?? []).map((day) => day.minutes));

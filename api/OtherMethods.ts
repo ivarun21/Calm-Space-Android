@@ -5,14 +5,12 @@ import Toast from "react-native-toast-message";
 
 export const handleLogout = async () => {
   try {
-    const status = await signOutCurrentSession();
+    await signOutCurrentSession();
     logger.info("User logged out");
     router.replace("/");
     Toast.show({
-      type: status.pushTokenRemoved && status.localNotificationsCleared ? 'success' : 'info',
+      type: 'success',
       text1: 'Log out successful',
-      text2: status.pushTokenRemoved && status.localNotificationsCleared
-        ? undefined : 'Notification cleanup could not be fully confirmed.',
       position: 'bottom',
       visibilityTime: 2500,
     });

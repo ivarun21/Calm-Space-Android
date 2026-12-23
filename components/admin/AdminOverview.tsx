@@ -8,7 +8,7 @@ import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { useAuth } from '@/providers/AuthProvider';
-import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import {
   AdminBooking, BOOKING_STATUS_FILTERS, bookingStatusCounts,
   filterAdminBookings, isCancellableBooking, normalizeAdminBooking, todayIsoDate,
@@ -115,7 +115,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
       setBookingsUnavailable(false);
       if (accountId) {
         saveScreenCache(accountId, 'admin-overview',
-          { counts: nextCounts, bookings: nextBookings });
+          { counts: nextCounts, bookings: nextBookings }, { persist: true });
       }
     }
     if (loadSeq.current === requestSeq) {
@@ -139,8 +139,16 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
 
   useEffect(() => {
     const requestSeq = ++loadSeq.current;
-    void (async () => { await fetchOverview(requestSeq); })();
-  }, [fetchOverview]);
+    void (async () => {
+      if (accountId && !cachedOverview()) {
+        const cached = await loadScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(accountId, 'admin-overview');
+        if (cached && loadSeq.current === requestSeq) {
+          setCounts(cached.counts); setBookings(cached.bookings); setLoading(false);
+        }
+      }
+      await fetchOverview(requestSeq);
+    })();
+  }, [fetchOverview, accountId, cachedOverview]);
 
   const visible = useMemo(
     () => filterAdminBookings(bookings, statusFilter, query),

@@ -35,6 +35,7 @@ import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { AutoRetry } from '@/components/AutoRetry';
+import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -49,7 +50,7 @@ export default function ConsultationPage() {
     const profileId = profile?.id;
 
     const [searchText, setSearchText] = useState('');
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [messages, setMessages] = useState<ChatMessage[]>(() => session?.user.id ? peekScreenCache<ChatMessage[]>(session.user.id, 'expert-inbox') ?? [] : []);
     const [isSelectMode, setIsSelectMode] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [menuTarget, setMenuTarget] = useState<GroupedConversation | null>(null);
@@ -63,7 +64,7 @@ export default function ConsultationPage() {
     useLayoutEffect(() => { blockedIdsRef.current = blockedIds; }, [blockedIds]);
     const [loadError, setLoadError] = useState(false);
     // Pehla load pura hone tak "No Messages" nahi: skeleton.
-    const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
+    const [settledAccountId, setSettledAccountId] = useState<string | null>(() => session?.user.id && peekScreenCache(session.user.id, 'expert-inbox') ? session.user.id : null);
     // Hide cutoffs / partner profiles from the last load, so realtime
     // regrouping applies the same filters and names as loadMessages.
     const [clearCutoffs, setClearCutoffs] = useState(() => new Map<string, number>());
@@ -202,6 +203,7 @@ export default function ConsultationPage() {
         setLoadError(false);
         setSettledAccountId(result.ownerId);
         setMessages(result.messages);
+        saveScreenCache(result.ownerId, 'expert-inbox', result.messages);
     }, []);
 
     // Reload on focus so returning from a chat refreshes previews.

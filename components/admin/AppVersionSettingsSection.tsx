@@ -12,6 +12,7 @@ import { Alert } from '@/lib/appAlert';
 import {
   currentAppVersion,
   fetchAppVersionConfig,
+  readCachedAppVersionConfig,
   saveAppVersionConfig,
   validateAppVersionInput,
 } from '@/lib/appUpdate';
@@ -74,6 +75,8 @@ export function AppVersionSettingsSection() {
     let alive = true;
     void (async () => {
       try {
+        const cached = await readCachedAppVersionConfig();
+        if (alive && cached) { applyConfig(cached); setLoading(false); }
         const config = await withTimeout(fetchAppVersionConfig());
         if (alive) applyConfig(config);
       } catch {

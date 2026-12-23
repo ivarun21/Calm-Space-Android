@@ -13,5 +13,5 @@ export default function SmoothFadeIn({
   children: React.ReactNode;
   style?: object;
 }) {
-  return <View style={[{ flex: 1 }, style]}>{children}</View>;
+  return <View style={[{ flex: 1, position: 'relative' }, style]}>{children}</View>;
 }
