@@ -24,8 +24,8 @@ export const PLAY_STORE_WEB_URL =
 
 // Abhi ka release. Constants se asal version na mile to yehi maana
 // jata hai taaki purani setting se koi galti se block na ho.
-export const CURRENT_VERSION_FALLBACK_CODE = 22;
-export const CURRENT_VERSION_FALLBACK_NAME = '2.0.2';
+export const CURRENT_VERSION_FALLBACK_CODE = 23;
+export const CURRENT_VERSION_FALLBACK_NAME = '2.0.3';
 
 export interface AppVersionConfig {
   latestVersionCode: number;

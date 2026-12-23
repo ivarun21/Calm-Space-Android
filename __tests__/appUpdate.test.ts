@@ -110,11 +110,11 @@ describe('app update check', () => {
     expect(decideAppUpdate(20, cached).kind).toBe('force');
   });
 
-  it('agla version code 22 hai aur fallback usi se mila hai', () => {
+  it('agla version code 23 hai aur fallback usi se mila hai', () => {
     const appJson = JSON.parse(
       fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8'),
     ) as { expo: { version: string; android: { versionCode: number } } };
-    expect(appJson.expo.android.versionCode).toBe(22);
+    expect(appJson.expo.android.versionCode).toBe(23);
     expect(CURRENT_VERSION_FALLBACK_CODE).toBe(appJson.expo.android.versionCode);
     expect(CURRENT_VERSION_FALLBACK_NAME).toBe(appJson.expo.version);
   });
