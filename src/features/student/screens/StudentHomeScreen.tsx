@@ -169,7 +169,10 @@ export default function StudentHome() {
 
   // Which face is already saved: the current slot's entry inside
   // check-in hours, otherwise today's latest unscheduled entry.
-  const [justSavedFace, setJustSavedFace] = useState<{ emoji: string; key: string } | null>(null);
+  const [justSavedFace, setJustSavedFace] = useState<{ emoji: string; key: string; time: string } | null>(null);
+  // Mood save ho jaye to box me sirf saved mood dikhta hai, faces
+  // dobara nahi. Change dabane par hi faces khulte hain.
+  const [changingMood, setChangingMood] = useState(false);
   const todayEntries = dailyMoodEntries[getLocalDateKey()] ?? [];
   const activeSlot = currentMoodSlot();
   const savedEntry = activeSlot
@@ -178,19 +181,31 @@ export default function StudentHome() {
   const savedKey = `${getLocalDateKey()}:${activeSlot?.scheduleKey ?? 'unscheduled'}`;
   const savedFaceEmoji = (justSavedFace?.key === savedKey ? justSavedFace.emoji : null) ?? savedEntry?.emoji ?? null;
   const savedFace = FACES.find((f) => f.emoji === savedFaceEmoji);
+  const savedTimeRaw = (justSavedFace?.key === savedKey ? justSavedFace.time : null) ?? savedEntry?.time ?? null;
+  const savedTime = (() => {
+    const parts = String(savedTimeRaw ?? '').split(':');
+    const hour = Number(parts[0]);
+    if (!Number.isFinite(hour) || parts.length < 2) return null;
+    const minute = parts[1].padStart(2, '0');
+    const suffix = hour >= 12 ? 'PM' : 'AM';
+    return `${hour % 12 === 0 ? 12 : hour % 12}:${minute} ${suffix}`;
+  })();
   const streak = moodStreak(dailyMoodEntries);
+  // Naya slot aate hi Change wala khula box band, saved wala saaf dikhe.
+  useEffect(() => { setChangingMood(false); }, [savedKey]);
 
   const tapFace = async (face: typeof FACES[number]) => {
     if (savingFace) return;
     if (face.emoji === savedFaceEmoji) {
-      showAppAlert.alert('Already saved', `Your mood is already saved as ${face.label}.`);
+      setChangingMood(false);
       return;
     }
     setSavingFace(face.emoji);
     try {
       const ok = await saveMood(face.emoji, '');
       if (ok) {
-        setJustSavedFace({ emoji: face.emoji, key: savedKey });
+        setJustSavedFace({ emoji: face.emoji, key: savedKey, time: new Date().toLocaleTimeString('en-GB', { hour12: false }) });
+        setChangingMood(false);
         if (isLowMood(face.emoji)) showLowMoodHelp(face.emoji);
         else showAppAlert.alert('Saved', `Mood saved: ${face.label}`);
       }
@@ -236,7 +251,29 @@ export default function StudentHome() {
                   <Text style={{ color: C.todayInk, fontSize: 12, fontWeight: '700' }}>Today</Text>
                 </View>
               </View>
-              <Text style={{ color: C.sub, fontSize: 15, marginTop: 14 }}>How is your heart feeling right now?</Text>
+              {savedFace && !changingMood ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, backgroundColor: savedFace.circle, borderRadius: 20, padding: 14 }}>
+                  <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: savedFace.stroke }}>
+                    <MoodIcon kind={moodKindForLabel(savedFace.label)} size={42} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <Ionicons name="checkmark-circle" size={17} color="#2E9E4F" />
+                      <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>You feel {savedFace.label}</Text>
+                    </View>
+                    <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600', marginTop: 3 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                      {activeSlot ? `${activeSlot.label.split(' (')[0]} check-in saved` : 'Check-in saved'}{savedTime ? ` • ${savedTime}` : ''}
+                    </Text>
+                  </View>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Change your saved mood"
+                    onPress={() => setChangingMood(true)}
+                    style={{ backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 36, justifyContent: 'center' }}>
+                    <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>Change</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+              <>
+              <Text style={{ color: C.sub, fontSize: 15, marginTop: 14 }}>{changingMood ? 'Pick your new mood' : 'How is your heart feeling right now?'}</Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 }}>
                 {FACES.map((face) => {
                   const isSaved = face.emoji === savedFaceEmoji;
@@ -254,11 +291,14 @@ export default function StudentHome() {
                   );
                 })}
               </View>
-              {savedFace && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
-                  <Ionicons name="checkmark-circle" size={18} color="#2E9E4F" />
-                  <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700' }}>Saved: {savedFace.label}</Text>
-                </View>
+              {changingMood && savedFace && (
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Keep your saved mood"
+                  onPress={() => setChangingMood(false)}
+                  style={{ alignSelf: 'flex-start', marginTop: 12, minHeight: 36, justifyContent: 'center' }}>
+                  <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>Keep {savedFace.label}</Text>
+                </TouchableOpacity>
+              )}
+              </>
               )}
               {isLoadingMoods && !savedFace && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
