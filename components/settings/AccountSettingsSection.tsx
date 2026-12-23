@@ -1,20 +1,16 @@
 // Profile edit, SOS/help, data export. Blocked users ab
 // BlockedUsersSection me hai, Logout ke upar.
 import { recordAudit } from '@/lib/integrity';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { checkPhoneExists, checkUsernameExists, useUpdateBio, useUpdateProfileDetails } from '@/api/Profile';
 import { FACULTY, facultyCourseValue, facultyLabel } from '@/constants/courses';
-import { dobToIso } from '@/lib/accountSettings';
-import { validateDateOfBirth } from '@/lib/validation';
+import { dobToIso , normalizePhone } from '@/lib/accountSettings';
+import { validateDateOfBirth , validatePhone, validateText } from '@/lib/validation';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { exportMyData } from '@/lib/dataExport';
-import { normalizePhone } from '@/lib/accountSettings';
-import { validatePhone, validateText } from '@/lib/validation';
 import type { Profile } from '@/types/Profile';
 import { Alert } from '@/lib/appAlert';
 import { isAdminAccountEmail } from '@/lib/adminRoleSwitch';
@@ -31,38 +27,59 @@ const buttonStyle = {
   alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 16, paddingHorizontal: 12,
 };
 
+function facultyKeyFor(profile: Profile | null): string {
+  const label = profile ? facultyLabel(profile.course) : null;
+  if (!label) return '';
+  return Object.keys(FACULTY).find(
+    (k) => FACULTY[k as keyof typeof FACULTY] === label) ?? '';
+}
+
+function dobForForm(profile: Profile | null): string {
+  const rawDob = profile?.date_of_birth
+    ? String(profile.date_of_birth).slice(0, 10) : '';
+  const parts = rawDob.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
+}
+
 export function AccountSettingsSection({ profile, userId, section = 'all' }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs' }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
   // SOS Settings ke andar (Varun): helplines/location flow same route.
   const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
   const updateDetails = useUpdateProfileDetails();
   const updateBio = useUpdateBio();
-  const [phone, setPhone] = useState('');
-  const [username, setUsername] = useState('');
-  const [faculty, setFaculty] = useState('');
+  const [phone, setPhone] = useState(
+    () => (profile?.phone_number ? String(profile.phone_number) : ''));
+  const [username, setUsername] = useState(() => profile?.username ?? '');
+  const [faculty, setFaculty] = useState(() => facultyKeyFor(profile));
   const [showFaculty, setShowFaculty] = useState(false);
-  const [dob, setDob] = useState('');
-  const [bio, setBio] = useState('');
+  const [dob, setDob] = useState(() => dobForForm(profile));
+  const [bio, setBio] = useState(() => profile?.bio ?? '');
   const [busy, setBusy] = useState(false);
   const saveInFlight = useRef(false);
 
-  useEffect(() => {
+  // Profile ke ye fields badle (naya account, ya server se taaza
+  // copy) to form unhi se bharo; user ki typing tab tak nahi
+  // mit ti jab tak asal field na badle.
+  const detailsKey = JSON.stringify([
+    profile?.id, profile?.phone_number, profile?.username,
+    profile?.course, profile?.date_of_birth,
+  ]);
+  const [prevDetailsKey, setPrevDetailsKey] = useState(detailsKey);
+  if (prevDetailsKey !== detailsKey) {
+    setPrevDetailsKey(detailsKey);
     if (profile) {
       setPhone(profile.phone_number ? String(profile.phone_number) : '');
       setUsername(profile.username ?? '');
-      const label = facultyLabel(profile.course);
-      const key = label ? Object.keys(FACULTY).find((k) => FACULTY[k as keyof typeof FACULTY] === label) : '';
-      setFaculty(key ?? '');
-      const rawDob = profile.date_of_birth ? String(profile.date_of_birth).slice(0, 10) : '';
-      const parts = rawDob.split('-');
-      setDob(parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '');
+      setFaculty(facultyKeyFor(profile));
+      setDob(dobForForm(profile));
     }
-  }, [profile?.id, profile?.phone_number, profile?.username, profile?.course, profile?.date_of_birth]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (profile) { setBio(profile.bio ?? ''); }
-  }, [profile?.id, profile?.bio]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
+  const bioKey = JSON.stringify([profile?.id, profile?.bio]);
+  const [prevBioKey, setPrevBioKey] = useState(bioKey);
+  if (prevBioKey !== bioKey) {
+    setPrevBioKey(bioKey);
+    if (profile) setBio(profile.bio ?? '');
+  }
 
   if (!userId || !profile) return null;
 

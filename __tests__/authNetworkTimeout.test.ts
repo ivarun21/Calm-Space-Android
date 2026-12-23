@@ -3,6 +3,15 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import {
+  AUTH_TIMEOUTS,
+  NetworkTimeoutError,
+  isNetworkTimeoutError,
+  withNetworkTimeout,
+} from '@/lib/networkTimeout';
+import { deriveKeyPair, deriveKeyPairAsync } from '@/lib/privateData';
+import { bytesToBase64 } from '@/lib/privateDataCrypto';
+
 jest.mock('expo-crypto', () => ({
   getRandomBytes: (length: number) => new Uint8Array(length),
 }));
@@ -19,15 +28,6 @@ jest.mock('@/lib/supabase', () => ({
     }),
   },
 }));
-
-import {
-  AUTH_TIMEOUTS,
-  NetworkTimeoutError,
-  isNetworkTimeoutError,
-  withNetworkTimeout,
-} from '@/lib/networkTimeout';
-import { deriveKeyPair, deriveKeyPairAsync } from '@/lib/privateData';
-import { bytesToBase64 } from '@/lib/privateDataCrypto';
 
 const root = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');

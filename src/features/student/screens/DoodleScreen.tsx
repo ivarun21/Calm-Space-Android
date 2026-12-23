@@ -7,41 +7,30 @@ import { PinchZoomView } from '@/components/PinchZoomView';
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { Canvas, Path, Skia as SkiaApi } from '@shopify/react-native-skia';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
-
-// Conditional import: drawing library may be unavailable
-let Canvas: any = null;
-let Path: any = null;
-let SkiaApi: any = null;
-
-try {
-  const Skia = require('@shopify/react-native-skia');
-  Canvas = Skia.Canvas;
-  Path = Skia.Path;
-  SkiaApi = Skia.Skia;
-} catch (error) {
-  logger.warn('Skia not available in this environment:', error instanceof Error ? error.message : String(error));
-}
 
 
 type Stroke = { id: number; path: any; color: string; strokeWidth: number };
 
 // Zoom text keeps its own state: pinch zoom must not re-render the
 // whole screen (palette, slider, canvas) just to update "1.5x".
-function ZoomLabel({ register }: { register: { current: ((zoom: number) => void) | null } }) {
+function ZoomLabel({ onRegister }: {
+  onRegister: (setter: ((zoom: number) => void) | null) => void;
+}) {
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
-    register.current = setZoom;
-    return () => { register.current = null; };
-  }, [register]);
+    onRegister(setZoom);
+    return () => { onRegister(null); };
+  }, [onRegister]);
   return <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>{zoom.toFixed(1)}x</Text>;
 }
 
@@ -125,8 +114,7 @@ export default function EnhancedDoodle() {
   // The live stroke is one stable Skia path object mutated in place:
   // no React state, no path string rebuilt per touch point. Moving
   // the finger extends it and redraws only the live canvas.
-  const livePathRef = useRef<any>(null);
-  if (!livePathRef.current && SkiaApi) livePathRef.current = SkiaApi.Path.Make();
+  const [livePath] = useState<any>(() => SkiaApi.Path.Make());
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const liveCanvasRef = useRef<any>(null);
   const drawingRef = useRef(false);
@@ -150,7 +138,14 @@ export default function EnhancedDoodle() {
     });
   }, []);
 
-  brushRef.current = { color: currentColor, brushSize, eraserSize, isEraser };
+  useLayoutEffect(() => {
+    brushRef.current = { color: currentColor, brushSize, eraserSize, isEraser };
+  }, [currentColor, brushSize, eraserSize, isEraser]);
+
+  const registerZoomLabel = useCallback(
+    (setter: ((zoom: number) => void) | null) => {
+      zoomLabelRef.current = setter;
+    }, []);
 
   const colors = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#FFA500', '#800080'];
 
@@ -166,7 +161,7 @@ export default function EnhancedDoodle() {
     if (!drawingRef.current) return;
     drawingRef.current = false;
     lastPointRef.current = null;
-    const live = livePathRef.current;
+    const live = livePath;
     if (live && !live.isEmpty()) {
       const brush = brushRef.current;
       const stroke: Stroke = {
@@ -182,7 +177,7 @@ export default function EnhancedDoodle() {
     }
     live?.reset();
     queueLiveRedraw();
-  }, [queueLiveRedraw]);
+  }, [queueLiveRedraw, livePath]);
 
   const handleTouchStart = useCallback((e: any) => {
     // Only start drawing if exactly one finger; a second finger means
@@ -193,7 +188,7 @@ export default function EnhancedDoodle() {
     }
     if (drawingRef.current) commitCurrentPath();
     const { locationX, locationY } = e.nativeEvent;
-    const live = livePathRef.current;
+    const live = livePath;
     if (!live) return;
     live.reset();
     live.moveTo(locationX, locationY);
@@ -202,7 +197,7 @@ export default function EnhancedDoodle() {
     lastPointRef.current = { x: locationX, y: locationY };
     drawingRef.current = true;
     queueLiveRedraw();
-  }, [commitCurrentPath, queueLiveRedraw]);
+  }, [commitCurrentPath, queueLiveRedraw, livePath]);
 
   const handleTouchMove = useCallback((e: any) => {
     if (!drawingRef.current) return;
@@ -219,9 +214,9 @@ export default function EnhancedDoodle() {
       if (dx * dx + dy * dy < minGap * minGap) return;
     }
     lastPointRef.current = { x: locationX, y: locationY };
-    livePathRef.current?.lineTo(locationX, locationY);
+    livePath?.lineTo(locationX, locationY);
     queueLiveRedraw();
-  }, [queueLiveRedraw]);
+  }, [queueLiveRedraw, livePath]);
 
   const handleTouchEnd = useCallback(() => {
     commitCurrentPath();
@@ -254,13 +249,13 @@ export default function EnhancedDoodle() {
   };
 
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (paths.length === 0 && !drawingRef.current) { router.back(); return; }
     Alert.alert('Discard doodle?', 'Your drawing will be lost.', [
       { text: 'Keep drawing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: () => router.back() },
     ]);
-  };
+  }, [paths, router]);
 
   // Hardware back asks before throwing the drawing away, same as
   // the on-screen back button.
@@ -270,9 +265,7 @@ export default function EnhancedDoodle() {
       return true;
     });
     return () => subscription.remove();
-    // handleClose reads the latest paths via this dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paths]);
+  }, [handleClose]);
 
   const handleClear = () => {
     if (paths.length === 0 && !drawingRef.current) return;
@@ -281,7 +274,7 @@ export default function EnhancedDoodle() {
       { text: 'Clear', style: 'destructive', onPress: () => {
         setPaths([]);
         setRedoStack([]);
-        livePathRef.current?.reset();
+        livePath?.reset();
         lastPointRef.current = null;
         drawingRef.current = false;
         queueLiveRedraw();
@@ -376,7 +369,7 @@ export default function EnhancedDoodle() {
           Alert.alert("Error", "Sharing is not available on this device");
         }
       }
-    } catch (error) {
+    } catch {
       logger.warn('Doodle share failed');
       Alert.alert('Error', 'Failed to share your doodle. Please try again.');
     } finally {
@@ -412,7 +405,7 @@ export default function EnhancedDoodle() {
         <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1 }} numberOfLines={1} adjustsFontSizeToFit>
           Digital Doodle
         </Text>
-        <ZoomLabel register={zoomLabelRef} />
+        <ZoomLabel onRegister={registerZoomLabel} />
       </View>
 
       {/* Color Palette - Pastel Colors */}
@@ -556,7 +549,7 @@ export default function EnhancedDoodle() {
 >
             <DoodleCanvas
               paths={paths}
-              livePath={livePathRef.current}
+              livePath={livePath}
               liveTick={liveTick}
               liveColor={isEraser ? '#fff' : currentColor}
               liveWidth={isEraser ? eraserSize : brushSize}

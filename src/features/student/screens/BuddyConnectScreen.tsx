@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
@@ -88,7 +88,9 @@ export default function BuddyConnect() {
   const { data: profile } = useProfile(session?.user.id);
   const viewerId = session?.user?.id ?? null;
   const accountRef = useRef(viewerId);
-  accountRef.current = viewerId;
+  useLayoutEffect(() => {
+    accountRef.current = viewerId;
+  }, [viewerId]);
   const selectedPostRef = useRef<string | null>(null);
   const commentsRequest = useRef(0);
   const postingLock = useRef(false);
@@ -169,10 +171,11 @@ export default function BuddyConnect() {
 
   const posts = mergePages(postPages?.pages ?? []);
 
-  useEffect(() => {
-    // Avoid keeping another signed-in user's drafts and comments.
-    commentsRequest.current++;
-    selectedPostRef.current = null;
+  // Avoid keeping another signed-in user's drafts and comments:
+  // account badalte hi render me hi saaf, purana draft ek frame bhi nahi.
+  const [prevViewerId, setPrevViewerId] = useState(viewerId);
+  if (prevViewerId !== viewerId) {
+    setPrevViewerId(viewerId);
     setModalVisible(false);
     setDraftOwnerId(null);
     setCommentsModalVisible(false);
@@ -184,6 +187,11 @@ export default function BuddyConnect() {
     setNewComment('');
     setPostText('');
     setSelectedMedia(null);
+  }
+  useEffect(() => {
+    // In-flight comment loads for the old account must not publish.
+    commentsRequest.current++;
+    selectedPostRef.current = null;
   }, [viewerId]);
 
   useEffect(() => {

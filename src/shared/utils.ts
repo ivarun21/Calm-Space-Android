@@ -353,7 +353,7 @@ export const pickMediaFromGallery = async (): Promise<{ uri: string; type: 'imag
   try {
     // Force use of official Photo Picker via expo-image-picker
     // This API does NOT require broad media permissions on Android 13+
-    const ImagePicker = require('expo-image-picker');
+    const ImagePicker = await import('expo-image-picker');
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.All,
@@ -394,8 +394,7 @@ export const uploadMediaToSupabase = async (
   folder: string = 'community'
 ): Promise<string> => {
   try {
-    // Dynamic imports
-    const { supabase } = require('@/lib/supabase');
+    const { supabase } = await import('@/lib/supabase');
 
     // Uploads must land in the caller's own folder so Storage policies
     // and account deletion can scope them. No session, no upload.

@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View , Linking } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { usePermissions } from '@/lib/useAppPermissions';
@@ -10,7 +9,6 @@ import { PermissionRationaleModal } from '@/components/modals/PermissionRational
 import { useRef, useState } from 'react';
 import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib/emergencyLocationSharing';
 import { callHelpline } from '@/lib/callHelpline';
-import { Linking } from 'react-native';
 import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
@@ -22,7 +20,6 @@ const BACK_TOP = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
 const CONTENT_TOP_PADDING = Math.max(100, (StatusBar.currentHeight ?? 0) + 76);
 
 export default function Emergency() {
-  const router = useRouter();
   const { session } = useAuth();
   const { data: profile, isLoading: profileLoading } = useProfile(session?.user?.id);
   const { 

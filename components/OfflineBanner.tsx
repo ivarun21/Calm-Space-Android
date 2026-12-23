@@ -18,7 +18,7 @@ export default function OfflineBanner() {
   const [backOnline, setBackOnline] = useState(false);
   const wasOffline = useRef(false);
   const backOnlineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const slide = useRef(new Animated.Value(-80)).current;
+  const [slide] = useState(() => new Animated.Value(-80));
   const visible = quality !== 'online' || backOnline;
 
   // The hide timer lives in a ref and is cleared on every state

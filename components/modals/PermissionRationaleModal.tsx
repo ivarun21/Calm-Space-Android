@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useReducedMotion } from 'react-native-reanimated';
 
 interface PermissionRationaleModalProps {
   isVisible: boolean;
@@ -22,7 +21,6 @@ export const PermissionRationaleModal: React.FC<PermissionRationaleModalProps> =
   iconName,
   buttonText = "I Understand",
 }) => {
-  const reducedMotion = useReducedMotion();
   // A double-tap must not fire the permission request twice.
   const confirmingRef = useRef(false);
   useEffect(() => { if (isVisible) confirmingRef.current = false; }, [isVisible]);

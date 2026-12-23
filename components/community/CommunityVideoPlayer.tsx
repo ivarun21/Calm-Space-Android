@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
 /**
@@ -18,8 +18,12 @@ export const CommunityVideoPlayer: React.FC<{
     instance.bufferOptions = { preferredForwardBufferDuration: 5 };
   });
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  const [prevSource, setPrevSource] = useState({ player, uri });
+  if (prevSource.player !== player || prevSource.uri !== uri) {
+    setPrevSource({ player, uri });
     setFailed(false);
+  }
+  useEffect(() => {
     const sub = (player as any).addListener?.('statusChange', (event: any) => {
       if (event?.status === 'error') setFailed(true);
     });

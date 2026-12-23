@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {Modal, View, Text, TouchableOpacity, StyleSheet, Pressable, ScrollView} from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,9 +18,7 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
   const base = area === 'expert' ? '/expert/toolkit' : '/student';
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
   const navigationInProgress = useRef(false);
-  const [failedIcons, setFailedIcons] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (visible) navigationInProgress.current = false;

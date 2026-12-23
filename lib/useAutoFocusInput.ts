@@ -6,8 +6,7 @@
 // aur keyboard band reh jaata hai. Isliye interactions khatm hone ke
 // baad kuch baar focus try karo, aur app foreground mein wapas aane
 // par bhi cursor code box mein lao.
-import { useEffect, type RefObject } from 'react';
-import type * as React from 'react';
+import { useEffect, type ElementRef, type RefObject } from 'react';
 import { AppState, type TextInput } from 'react-native';
 
 import { runAfterInteractions } from './runAfterInteractions';
@@ -24,7 +23,7 @@ export function scheduleAutoFocus(
 }
 
 export function useAutoFocusInput(
-  inputRef: RefObject<React.ElementRef<typeof TextInput> | null>,
+  inputRef: RefObject<ElementRef<typeof TextInput> | null>,
   active: boolean,
 ): void {
   useEffect(() => {

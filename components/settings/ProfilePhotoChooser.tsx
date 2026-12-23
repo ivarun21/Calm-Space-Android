@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import {
@@ -20,9 +20,11 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
     genderForProfilePictureIndex(selectedIndex));
 
   // Open on the side the current photo belongs to.
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState({ visible, selectedIndex });
+  if (prevOpen.visible !== visible || prevOpen.selectedIndex !== selectedIndex) {
+    setPrevOpen({ visible, selectedIndex });
     if (visible) setGender(genderForProfilePictureIndex(selectedIndex));
-  }, [visible, selectedIndex]);
+  }
 
   const indices = profilePictureIndicesForGender(gender);
 

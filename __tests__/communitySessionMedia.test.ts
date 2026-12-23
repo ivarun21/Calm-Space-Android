@@ -3,10 +3,6 @@
  * row left in history), community photo/video limits with clear
  * messages for every role, and optimistic posting (no shaking box).
  */
-jest.mock('@/lib/supabase', () => ({
-  supabase: { storage: { from: jest.fn() } },
-}));
-
 import {
   friendlyCommunityMediaError,
   resolveCommunityMediaKind,
@@ -30,6 +26,10 @@ import {
   visibleSessionHistory,
 } from '@/lib/bookingDelete';
 import type { CommunityPost } from '@/types/Community';
+
+jest.mock('@/lib/supabase', () => ({
+  supabase: { storage: { from: jest.fn() } },
+}));
 
 const post = (id: string): CommunityPost => ({
   id,

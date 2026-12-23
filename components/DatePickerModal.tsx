@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Modal, Pressable, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
@@ -29,16 +29,19 @@ export function DatePickerModal({
 }: DatePickerModalProps) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const [month, setMonth] = useState(today.getMonth());
-  const [year, setYear] = useState(today.getFullYear());
+  const [month, setMonth] = useState(() => (value ?? today).getMonth());
+  const [year, setYear] = useState(() => (value ?? today).getFullYear());
 
   // Open on the month of the already picked date, else this month.
-  useEffect(() => {
-    if (!visible) return;
-    const start = value ?? new Date();
-    setMonth(start.getMonth());
-    setYear(start.getFullYear());
-  }, [visible, value]);
+  const [prevOpen, setPrevOpen] = useState({ visible, value });
+  if (prevOpen.visible !== visible || prevOpen.value !== value) {
+    setPrevOpen({ visible, value });
+    if (visible) {
+      const start = value ?? new Date();
+      setMonth(start.getMonth());
+      setYear(start.getFullYear());
+    }
+  }
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = new Date(year, month, 1).getDay();

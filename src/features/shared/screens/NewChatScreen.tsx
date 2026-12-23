@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { searchPublicProfiles, type PeopleSearchProfile } from '@/lib/publicProfiles';
 import { normalizeSenderType } from '@/lib/chatConversationSafety';
@@ -45,7 +45,7 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
   const requestRef = useRef(0);
   const term = searchText.trim();
 
-  const runSearch = (value: string) => {
+  const runSearch = useCallback((value: string) => {
     const request = ++requestRef.current;
     setState('loading');
     void searchPublicProfiles(value).then(({ data, error }) => {
@@ -62,21 +62,27 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
       setPeople([]);
       setState('error');
     });
-  };
+  }, [currentUserId]);
+
+  const searchKey = `${term}|${currentUserId ?? ''}`;
+  const [prevSearchKey, setPrevSearchKey] = useState(searchKey);
+  if (searchKey !== prevSearchKey) {
+    setPrevSearchKey(searchKey);
+    if (term.length < 2 || !currentUserId) {
+      setPeople([]);
+      setState('idle');
+    }
+  }
 
   // Jaise hi type karo, waise hi search ho.
   useEffect(() => {
     if (term.length < 2 || !currentUserId) {
       requestRef.current += 1;
-      setPeople([]);
-      setState('idle');
       return;
     }
     const timer = setTimeout(() => runSearch(term), 300);
     return () => clearTimeout(timer);
-    // runSearch har render par naya banta hai, term hi asal trigger hai.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term, currentUserId]);
+  }, [term, currentUserId, runSearch]);
 
   const openChat = (person: PeopleSearchProfile) => {
     if (expertChat) {

@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+
 import { buildHelpFallbackRow, buildHelpMessageRow, helpSendErrorMessage, validateHelpContact } from '@/lib/helpMessage';
 
 describe('help message', () => {
@@ -59,7 +61,6 @@ describe('help message', () => {
 });
 
 describe('signup registration compulsory + help form fields', () => {
-  const fs = require('fs');
   const register = fs.readFileSync(
     'src/features/auth/screens/StudentRegisterScreen.tsx', 'utf8');
   const help = fs.readFileSync('src/features/public/screens/HelpScreen.tsx', 'utf8');

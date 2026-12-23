@@ -177,7 +177,7 @@ describe('admin block = login band (point 11+13)', () => {
   it('login aur chalu session dono par blocked jaanch hai', () => {
     const login = read('src/features/auth/screens/LoginScreen.tsx');
     expect(login).toContain('fetchAdminBlockedStatus(signInData.user.id)');
-    expect(login).toContain('fetchAdminBlockedStatus(session.user.id)');
+    expect(login).toContain('fetchAdminBlockedStatus(sessionUserId)');
     expect(login).toContain('ADMIN_BLOCKED_MESSAGE');
     const provider = read('src/providers/AuthProvider.tsx');
     expect(provider).toContain('fetchAdminBlockedStatus(sessionUserId)');

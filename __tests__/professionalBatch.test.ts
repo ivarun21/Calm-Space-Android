@@ -4,6 +4,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import {
+  REQUEST_TIMEOUT_MS,
+  createTimeoutFetch,
+  isStorageRequestUrl,
+} from '@/lib/fetchTimeout';
+import { planSessionReminders } from '@/lib/sessionReminders';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
@@ -12,13 +19,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     removeItem: async () => undefined,
   },
 }));
-
-import {
-  REQUEST_TIMEOUT_MS,
-  createTimeoutFetch,
-  isStorageRequestUrl,
-} from '@/lib/fetchTimeout';
-import { planSessionReminders } from '@/lib/sessionReminders';
 
 const root = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');

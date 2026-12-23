@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState, FC } from "react";
+import { useState, FC } from "react";
 import { Modal, View, Text, TouchableOpacity, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import Slider from "@react-native-community/slider";
 import { useKeyboardComposerInset } from "@/lib/useComposerPadding";
@@ -26,15 +26,18 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
     const [lightness, setLightness] = useState(50);
 
     // Reopening must start from the caller's current color, not a stale pick.
-    useEffect(() => {
-        if (visible && /^#[0-9A-F]{6}$/i.test(initialColor)) {
-            setCustomColor(initialColor.toUpperCase());
-            const [h, s, l] = hexToHsl(initialColor);
+    const openedFor = visible ? initialColor : null;
+    const [prevOpenedFor, setPrevOpenedFor] = useState<string | null>(null);
+    if (openedFor !== prevOpenedFor) {
+        setPrevOpenedFor(openedFor);
+        if (openedFor && /^#[0-9A-F]{6}$/i.test(openedFor)) {
+            setCustomColor(openedFor.toUpperCase());
+            const [h, s, l] = hexToHsl(openedFor);
             setHue(h);
             setSaturation(s);
             setLightness(l);
         }
-    }, [visible, initialColor]);
+    }
 
     const isValidHex = /^#[0-9A-F]{6}$/i.test(customColor);
 

@@ -42,7 +42,7 @@ describe('login repair', () => {
 
   it('login screen self-heals instead of dead-ending', () => {
     const screen = read('src/features/auth/screens/LoginScreen.tsx');
-    expect(screen).toContain('ensureOwnProfile(session.user)');
+    expect(screen).toContain('ensureOwnProfile(sessionUser)');
     expect(screen).not.toContain('switch (profile.type)');
   });
 

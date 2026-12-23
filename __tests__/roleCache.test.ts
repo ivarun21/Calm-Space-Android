@@ -65,7 +65,7 @@ describe('verify-account error kabhi nahi dikhta', () => {
   it('login par profile fail screen nahi, cache se home ya auto-retry', () => {
     const src = read('src/features/auth/screens/LoginScreen.tsx');
     expect(src).not.toContain('We could not load your profile');
-    expect(src).toContain('readCachedRole(session.user.id)');
+    expect(src).toContain('readCachedRole(sessionUserId)');
     expect(src).toContain('ACCOUNT_NOT_FOUND_MESSAGE');
   });
 

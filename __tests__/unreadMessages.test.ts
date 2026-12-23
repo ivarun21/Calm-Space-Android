@@ -1,3 +1,9 @@
+import {
+  formatUnreadBadge,
+  shouldNotifyIncomingMessage,
+} from '@/lib/unreadMessages';
+import { setActiveChatSenderId, setBlockedSenderIds } from '@/lib/notificationNavigation';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: { getItem: jest.fn(async () => null) },
@@ -7,12 +13,6 @@ jest.mock('@/lib/notificationService', () => ({
   showIncomingMessageNotification: jest.fn(),
   syncAppBadgeCount: jest.fn(),
 }));
-
-import {
-  formatUnreadBadge,
-  shouldNotifyIncomingMessage,
-} from '@/lib/unreadMessages';
-import { setActiveChatSenderId, setBlockedSenderIds } from '@/lib/notificationNavigation';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';

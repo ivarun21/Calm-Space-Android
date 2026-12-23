@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
@@ -19,19 +19,24 @@ export async function markCommunitySeen(userId: string | null | undefined) {
 }
 
 export function useCommunityBadge(userId: string | null | undefined) {
-  const [count, setCount] = useState(0);
+  // Count kis user ka hai woh saath rakho: user badalte hi purana
+  // number apne aap 0 dikhega, effect mein reset nahi karna padega.
+  const [entry, setEntry] = useState<{ userId: string; count: number } | null>(null);
+  const count = userId && entry?.userId === userId ? entry.count : 0;
   const userRef = useRef(userId);
-  userRef.current = userId;
+  useLayoutEffect(() => {
+    userRef.current = userId;
+  });
 
   const recount = useCallback(async () => {
     const owner = userRef.current;
-    if (!owner) { setCount(0); return; }
+    if (!owner) return;
     try {
       let lastSeen = await AsyncStorage.getItem(seenKey(owner));
       if (!lastSeen) {
         // Pehli baar purani post badge me nahi ginni.
         await markCommunitySeen(owner);
-        setCount(0);
+        setEntry({ userId: owner, count: 0 });
         return;
       }
       const { count: rows, error } = await supabase
@@ -39,7 +44,9 @@ export function useCommunityBadge(userId: string | null | undefined) {
         .select('id', { count: 'exact', head: true })
         .gt('created_at', lastSeen)
         .neq('profile_id', owner);
-      if (!error && userRef.current === owner) setCount(rows ?? 0);
+      if (!error && userRef.current === owner) {
+        setEntry({ userId: owner, count: rows ?? 0 });
+      }
     } catch {
       // Net band ho to purana number hi rehne do.
     }
@@ -64,8 +71,9 @@ export function useCommunityBadge(userId: string | null | undefined) {
   }, [userId, recount]);
 
   const markSeen = useCallback(() => {
-    setCount(0);
-    void markCommunitySeen(userRef.current);
+    const owner = userRef.current;
+    setEntry(owner ? { userId: owner, count: 0 } : null);
+    void markCommunitySeen(owner);
   }, []);
 
   return { communityBadge: count, markCommunitySeen: markSeen };

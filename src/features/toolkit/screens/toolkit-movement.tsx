@@ -10,6 +10,13 @@ import { BackButton } from '@/components/BackButton';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
 
+const SHAKE_STEPS = [
+  { name: 'Shake Your Hands', duration: 10, instruction: 'Shake your hands vigorously! Let all the tension go!' },
+  { name: 'Shake Your Feet', duration: 10, instruction: 'Now shake your feet! Feel the energy moving!' },
+  { name: 'Shake Your Whole Body', duration: 30, instruction: 'Shake everything! Jump, wiggle, be silly! Let it all out!' },
+  { name: 'Deep Breath & Stillness', duration: 10, instruction: 'Stop and take three deep breaths. Notice how alive you feel!' }
+];
+
 export default function ToolkitMovement() {
   const router = useRouter();
 
@@ -42,14 +49,6 @@ export default function ToolkitMovement() {
 
   // Videos removed per request — showing instructions instead
 
-  // Shake it out steps
-  const shakeSteps = [
-    { name: 'Shake Your Hands', duration: 10, instruction: 'Shake your hands vigorously! Let all the tension go!' },
-    { name: 'Shake Your Feet', duration: 10, instruction: 'Now shake your feet! Feel the energy moving!' },
-    { name: 'Shake Your Whole Body', duration: 30, instruction: 'Shake everything! Jump, wiggle, be silly! Let it all out!' },
-    { name: 'Deep Breath & Stillness', duration: 10, instruction: 'Stop and take three deep breaths. Notice how alive you feel!' }
-  ];
-
   // Shake timer effect (end-time based; pauses preserve remaining time)
   useEffect(() => {
     if (!isShaking || !isScreenFocused || !isAppActive || !showShakeOut) return undefined;
@@ -64,8 +63,8 @@ export default function ToolkitMovement() {
       const secs = remainingSeconds(shakeEndTimeRef.current, now);
       setShakeTimer(prev => (prev === secs ? prev : secs));
       if (leftMs > 0) return;
-      if (shakeStep < shakeSteps.length - 1) {
-        const nextDuration = shakeSteps[shakeStep + 1]?.duration || 10;
+      if (shakeStep < SHAKE_STEPS.length - 1) {
+        const nextDuration = SHAKE_STEPS[shakeStep + 1]?.duration || 10;
         shakeRemainingMsRef.current = nextDuration * 1000;
         shakeEndTimeRef.current = now + nextDuration * 1000;
         setShakeStep(shakeStep + 1);
@@ -91,17 +90,15 @@ export default function ToolkitMovement() {
         shakeEndTimeRef.current = null;
       }
     };
-    // shakeSteps is a static literal defined in the component.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isShaking, shakeStep, isScreenFocused, isAppActive, showShakeOut]);
 
   const resetStates = () => {
     setShakeStep(0);
-    setShakeTimer(shakeSteps[0].duration);
+    setShakeTimer(SHAKE_STEPS[0].duration);
     setIsShaking(false);
     setShakeStarted(false);
     shakeEndTimeRef.current = null;
-    shakeRemainingMsRef.current = shakeSteps[0].duration * 1000;
+    shakeRemainingMsRef.current = SHAKE_STEPS[0].duration * 1000;
   };
 
   // Label and behaviour match: Pause keeps the step/remaining time,
@@ -113,9 +110,9 @@ export default function ToolkitMovement() {
       setIsShaking(true);
     } else {
       setShakeStep(0);
-      setShakeTimer(shakeSteps[0].duration);
+      setShakeTimer(SHAKE_STEPS[0].duration);
       shakeEndTimeRef.current = null;
-      shakeRemainingMsRef.current = shakeSteps[0].duration * 1000;
+      shakeRemainingMsRef.current = SHAKE_STEPS[0].duration * 1000;
       setShakeStarted(true);
       setIsShaking(true);
     }
@@ -162,11 +159,11 @@ export default function ToolkitMovement() {
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
             <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C2436B' }}>
-              {shakeSteps[shakeStep]?.name}
+              {SHAKE_STEPS[shakeStep]?.name}
             </Text>
 
             <Text style={{ fontSize: 16, textAlign: 'center', marginBottom: 20, color: '#171233', lineHeight: 24 }}>
-              {shakeSteps[shakeStep]?.instruction}
+              {SHAKE_STEPS[shakeStep]?.instruction}
             </Text>
 
             {(isShaking || shakeStarted) && (
@@ -211,7 +208,7 @@ export default function ToolkitMovement() {
             <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
               <View style={{ marginBottom: 20, backgroundColor: '#F7F0FE', padding: 16, borderRadius: 16 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 8, color: '#171233' }}>Movement Exercise 1</Text>
-                <Text style={{ color: '#171233' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in "Shake It Out" for structure.</Text>
+                <Text style={{ color: '#171233' }}>Guided movement prompt: Stand up, shake out your arms and legs, and move to your breath for 1 minute. Follow the steps in &quot;Shake It Out&quot; for structure.</Text>
               </View>
 
               <View style={{ marginBottom: 20, backgroundColor: '#F7F0FE', padding: 16, borderRadius: 16 }}>

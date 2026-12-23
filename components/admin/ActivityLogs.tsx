@@ -100,10 +100,37 @@ const toUser = (p: Record<string, unknown>): LogUser => ({
  * name/role are shown. Activity is never auto-deleted; the support
  * team can delete it manually, but only activity older than one month.
  */
+const RECENT_PAGE = 50;
+
+// Only the user list here. Activity rows are fetched per user
+// when a user is opened: one global "latest 500" query made
+// older/less-active users look like they had no activity.
+const fetchLogUsers = async (): Promise<LogsData> => {
+  const profiles = await withTimeout(fetchAdminProfileList());
+  if (profiles.error) throw profiles.error;
+  const users = (profiles.data ?? []).map(toUser)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { users };
+};
+
+const fetchRecentPage = async (from: number): Promise<ActivityRow[]> => {
+  const { data: rows, error } = await withTimeout(supabase
+    .from('audit_log')
+    .select('id, actor_id, actor_name, actor_role, action, target_type, target_id, details, created_at')
+    .order('created_at', { ascending: false })
+    .range(from, from + RECENT_PAGE - 1));
+  if (error) throw error;
+  return (rows ?? []) as ActivityRow[];
+};
+
 export function ActivityLogs() {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
-  const [data, setData] = useState<LogsData>({ users: [] });
+  const cachedUsers = useCallback(() => (accountId
+    ? peekScreenCache<LogsData>(accountId, 'admin-logs-users') : null),
+  [accountId]);
+  const [data, setData] = useState<LogsData>(
+    () => cachedUsers() ?? { users: [] });
   const [recentRows, setRecentRows] = useState<ActivityRow[]>([]);
   const [recentFailed, setRecentFailed] = useState(false);
   const [recentHasMore, setRecentHasMore] = useState(false);
@@ -121,7 +148,7 @@ export function ActivityLogs() {
   const [rowsLoading, setRowsLoading] = useState(false);
   const [rowsFailed, setRowsFailed] = useState(false);
   const rowsSeq = useRef(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedUsers());
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -136,32 +163,29 @@ export function ActivityLogs() {
 
   // Recently Logs: saare log, ending tak. Ek baar me ek page,
   // neeche Load more dabane par agla page judta hai, koi limit nahi.
-  const RECENT_PAGE = 50;
+  const applyRecentPage = useCallback((page: ActivityRow[], from: number) => {
+    setRecentRows((prev) => {
+      if (from === 0) return page;
+      const seen = new Set(prev.map((row) => row.id));
+      return [...prev, ...page.filter((row) => !seen.has(row.id))];
+    });
+    setRecentHasMore(page.length === RECENT_PAGE);
+    setRecentFailed(false);
+  }, []);
+
   const loadRecentLogs = useCallback(async (from: number) => {
     try {
-      const { data: rows, error } = await withTimeout(supabase
-        .from('audit_log')
-        .select('id, actor_id, actor_name, actor_role, action, target_type, target_id, details, created_at')
-        .order('created_at', { ascending: false })
-        .range(from, from + RECENT_PAGE - 1));
-      if (error) throw error;
-      const page = (rows ?? []) as ActivityRow[];
-      setRecentRows((prev) => {
-        if (from === 0) return page;
-        const seen = new Set(prev.map((row) => row.id));
-        return [...prev, ...page.filter((row) => !seen.has(row.id))];
-      });
-      setRecentHasMore(page.length === RECENT_PAGE);
-      setRecentFailed(false);
+      applyRecentPage(await fetchRecentPage(from), from);
     } catch {
       if (from === 0) setRecentFailed(true);
     }
-  }, []);
+  }, [applyRecentPage]);
 
-
-  const load = useCallback(async () => {
-    const cached = accountId
-      ? peekScreenCache<LogsData>(accountId, 'admin-logs-users') : null;
+  // Account badle to uski aakhri user copy turant dikhao.
+  const [prevAccountId, setPrevAccountId] = useState(accountId);
+  if (prevAccountId !== accountId) {
+    setPrevAccountId(accountId);
+    const cached = cachedUsers();
     if (cached) {
       setData(cached);
       setLoading(false);
@@ -169,26 +193,48 @@ export function ActivityLogs() {
       setLoading(true);
     }
     setFailed(false);
+  }
+
+  // Taaza user list + pehla recent page. State sirf jawab aane
+  // ke baad badalta hai; shuru wala cache/loading upar render
+  // me ya load() ke event hisse me hota hai.
+  const fetchLogs = useCallback(async (isAlive: () => boolean) => {
+    const cached = cachedUsers();
     try {
-      // Only the user list here. Activity rows are fetched per user
-      // when a user is opened: one global "latest 500" query made
-      // older/less-active users look like they had no activity.
-      const profiles = await withTimeout(fetchAdminProfileList());
-      if (profiles.error) throw profiles.error;
-      const users = (profiles.data ?? []).map(toUser)
-        .sort((a, b) => a.name.localeCompare(b.name));
-      const next: LogsData = { users };
+      const next = await fetchLogUsers();
+      if (!isAlive()) return;
       setData(next);
       if (accountId) saveScreenCache(accountId, 'admin-logs-users', next);
     } catch {
-      if (!cached) setFailed(true);
+      if (isAlive() && !cached) setFailed(true);
     } finally {
-      setLoading(false);
+      if (isAlive()) setLoading(false);
     }
-    await loadRecentLogs(0);
-  }, [accountId, loadRecentLogs]);
+    try {
+      const page = await fetchRecentPage(0);
+      if (isAlive()) applyRecentPage(page, 0);
+    } catch {
+      if (isAlive()) setRecentFailed(true);
+    }
+  }, [accountId, cachedUsers, applyRecentPage]);
 
-  useEffect(() => { void load(); }, [load]);
+  const load = useCallback(async () => {
+    const cached = cachedUsers();
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setFailed(false);
+    await fetchLogs(() => true);
+  }, [cachedUsers, fetchLogs]);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => { await fetchLogs(() => alive); })();
+    return () => { alive = false; };
+  }, [fetchLogs]);
 
   const userById = useMemo(
     () => new Map(data.users.map((user) => [user.id, user])),
@@ -196,38 +242,55 @@ export function ActivityLogs() {
   );
   const selected = selectedId ? userById.get(selectedId) ?? null : null;
 
+  // Chune hue user ke rows laakar lagao; state sirf jawab aane
+  // ke baad badalta hai.
+  const fetchSelectedRows = useCallback(
+    async (userId: string, requestSeq: number) => {
+      try {
+        const { data: rows, error } = await withTimeout(supabase
+          .from('audit_log')
+          .select('id, actor_id, actor_name, actor_role, action, target_type, target_id, details, created_at')
+          .eq('actor_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(500));
+        if (rowsSeq.current !== requestSeq) return;
+        if (error) throw error;
+        setSelectedRows((rows ?? []) as ActivityRow[]);
+      } catch {
+        if (rowsSeq.current !== requestSeq) return;
+        setSelectedRows([]);
+        setRowsFailed(true);
+      } finally {
+        if (rowsSeq.current === requestSeq) setRowsLoading(false);
+      }
+    }, []);
+
   const loadSelectedRows = useCallback(async (userId: string) => {
     const requestSeq = ++rowsSeq.current;
     setRowsLoading(true);
     setRowsFailed(false);
-    try {
-      const { data: rows, error } = await withTimeout(supabase
-        .from('audit_log')
-        .select('id, actor_id, actor_name, actor_role, action, target_type, target_id, details, created_at')
-        .eq('actor_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(500));
-      if (rowsSeq.current !== requestSeq) return;
-      if (error) throw error;
-      setSelectedRows((rows ?? []) as ActivityRow[]);
-    } catch {
-      if (rowsSeq.current !== requestSeq) return;
-      setSelectedRows([]);
-      setRowsFailed(true);
-    } finally {
-      if (rowsSeq.current === requestSeq) setRowsLoading(false);
-    }
-  }, []);
+    await fetchSelectedRows(userId, requestSeq);
+  }, [fetchSelectedRows]);
 
-  useEffect(() => {
+  // Dusra user chuna to purane rows/usage turant saaf, calendar
+  // is month par wapas.
+  const [prevSelectedId, setPrevSelectedId] = useState(selectedId);
+  if (prevSelectedId !== selectedId) {
+    setPrevSelectedId(selectedId);
     setSelectedRows([]);
     setSelectedUsage(null);
     setUsageDays(new Map());
     setUsageCalendarReady(false);
     const now = new Date();
     setUsageMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+    setRowsLoading(!!selectedId);
+    setRowsFailed(false);
+  }
+
+  useEffect(() => {
     if (selectedId) {
-      void loadSelectedRows(selectedId);
+      const requestSeq = ++rowsSeq.current;
+      void (async () => { await fetchSelectedRows(selectedId, requestSeq); })();
       void (async () => {
         try {
           const { data: usage, error } = await withTimeout(
@@ -245,7 +308,7 @@ export function ActivityLogs() {
         }
       })();
     } else rowsSeq.current += 1;
-  }, [selectedId, loadSelectedRows]);
+  }, [selectedId, fetchSelectedRows]);
 
   // Calendar wise usage load karo, month badle to phir se.
   useEffect(() => {

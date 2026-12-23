@@ -81,8 +81,12 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // password re-sign-in causes), so both the MFA gate and the role are
   // re-checked whenever it changes — not once per user forever.
   const accessToken = session?.access_token ?? null;
-  // undefined = not fetched for this user yet; null = fetched, unknown type.
-  const [profileType, setProfileType] = useState<string | null | undefined>(undefined);
+  // Role hamesha usi account ke saath bandha rehta hai jiske liye
+  // aaya tha: account badle ya sign out ho to purana role render
+  // me dikh hi nahi sakta. undefined = is user ke liye abhi
+  // fetched nahi; null = fetched, unknown type.
+  const [role, setRole] = useState<{ userId: string; type: string | null } | null>(null);
+  const profileType = userId && role?.userId === userId ? role.type : undefined;
   const roleForUserRef = useRef<string | null>(null);
   const roleFetchSeqRef = useRef(0);
   const roleCacheRef = useRef<{ userId: string; type: string | null } | null>(null);
@@ -101,14 +105,28 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // not enough. The overlay below blocks protected screens while the
   // first check runs, on check failure (fail closed, with retry), and
   // until the code verifies (aal2).
-  const [mfaStatus, setMfaStatus] = useState<'checking' | 'clear' | 'challenge'>('checking');
-  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  // Check ka result usi session (user + token + foreground) ke
+  // saath bandha hai jiske liye aaya tha. Naya session aate hi
+  // status render me hi 'checking' ho jata hai, siwaye us user
+  // ke jo pehle clear ho chuka ho: uski background re-check par
+  // app dikhta rehta hai (token refresh par loader flash nahi).
+  const [mfa, setMfa] = useState<{
+    checkKey: string | null;
+    status: 'checking' | 'clear' | 'challenge';
+    factorId: string | null;
+    clearedUserId: string | null;
+  }>({ checkKey: null, status: 'checking', factorId: null, clearedUserId: null });
+  const mfaCheckKey = userId
+    ? `${userId}:${accessToken ?? ''}:${foregroundNonce}` : null;
+  const mfaStatus: 'checking' | 'clear' | 'challenge' = !userId
+    ? 'clear'
+    : mfa.checkKey === mfaCheckKey
+      ? mfa.status
+      : mfa.clearedUserId === userId ? 'clear' : 'checking';
+  const mfaFactorId = mfa.checkKey === mfaCheckKey ? mfa.factorId : null;
   const [mfaCode, setMfaCode] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
-  // Only a successful check marks a session as checked; a failed one
-  // leaves this unset so the next session/foreground change retries.
-  const mfaCheckedKeyRef = useRef<string | null>(null);
   const mfaInputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
   const mfaKeyboardInset = useKeyboardComposerInset();
 
@@ -118,22 +136,21 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // cursor wapas box mein aa jayega. Authenticator app se wapas
   // aane par bhi hook dobara focus karta hai.
   useAutoFocusInput(mfaInputRef, mfaStatus === 'challenge' && !mfaBusy);
-  const mfaClearForUserRef = useRef<string | null>(null);
+
+  // Sign out par clear hua user bhi bhool jao: wahi account dobara
+  // sign in kare to pehli check phir se gate roke gi.
+  const [prevUserId, setPrevUserId] = useState(userId);
+  if (prevUserId !== userId) {
+    setPrevUserId(userId);
+    if (!userId) {
+      setMfa({ checkKey: null, status: 'checking', factorId: null, clearedUserId: null });
+      setRole(null);
+    }
+  }
 
   useEffect(() => {
-    if (!userId) {
-      mfaCheckedKeyRef.current = null;
-      mfaClearForUserRef.current = null;
-      setMfaFactorId(null);
-      setMfaStatus('clear');
-      return;
-    }
-    const checkKey = `${userId}:${accessToken ?? ''}`;
+    if (!userId) return;
     let cancelled = false;
-    // Background re-checks for a user already cleared keep the app
-    // visible (no loader flash on token refresh); the first check for
-    // a user blocks until it resolves.
-    if (mfaClearForUserRef.current !== userId) setMfaStatus('checking');
     void (async () => {
       // Slow network par check ka time kam pad jata tha aur error
       // screen aa jati thi. Ab check apne aap dobara try karta hai,
@@ -153,16 +170,12 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         if (cancelled) return;
         const gate = decideMfaGate(state);
         if (gate.status !== 'error') {
-          mfaCheckedKeyRef.current = checkKey;
-          if (gate.status === 'challenge') {
-            mfaClearForUserRef.current = null;
-            setMfaFactorId(gate.factorId);
-            setMfaStatus('challenge');
-          } else {
-            mfaClearForUserRef.current = userId;
-            setMfaFactorId(null);
-            setMfaStatus('clear');
-          }
+          setMfa({
+            checkKey: mfaCheckKey,
+            status: gate.status,
+            factorId: gate.status === 'challenge' ? gate.factorId : null,
+            clearedUserId: gate.status === 'clear' ? userId : null,
+          });
           return;
         }
         // Thoda ruk kar dobara: network ko saans lene do, server
@@ -171,7 +184,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, accessToken, foregroundNonce]);
+  }, [userId, accessToken, foregroundNonce, mfaCheckKey]);
 
   const submitMfaCode = async () => {
     if (!mfaFactorId || mfaBusy) return;
@@ -181,9 +194,10 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       const result = await verifyMfaCode(mfaFactorId, mfaCode);
       if (!result.ok) { setMfaError(result.error); return; }
       setMfaCode('');
-      setMfaFactorId(null);
-      mfaClearForUserRef.current = userId;
-      setMfaStatus('clear');
+      setMfa({
+        checkKey: mfaCheckKey, status: 'clear',
+        factorId: null, clearedUserId: userId,
+      });
     } finally { setMfaBusy(false); }
   };
 
@@ -210,7 +224,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         const type = typeof data?.type === 'string' ? data.type : null;
         roleCacheRef.current = { userId: forUserId, type };
         void saveCachedRole(forUserId, type);
-        setProfileType(type);
+        setRole({ userId: forUserId, type });
         return;
       }
       logger.warn('Navigation guard role fetch failed, retrying');
@@ -225,16 +239,15 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     if (roleCacheRef.current && roleCacheRef.current.userId !== userId) {
       roleCacheRef.current = null;
     }
-    if (!userId) { setProfileType(undefined); return; }
+    if (!userId) return;
     if (roleCacheRef.current?.userId === userId) {
-      // Show the known role immediately (no loader flash), but still
-      // refetch in the background on every session/foreground change
-      // so an admin role change is not stuck behind the cache forever.
-      setProfileType(roleCacheRef.current.type);
+      // Known role pehle se render me dikh raha hai (no loader
+      // flash); phir bhi har session/foreground change par
+      // background refetch, taaki admin role change cache ke
+      // peeche atka na rahe.
       void fetchRole(userId, true);
       return;
     }
-    setProfileType(undefined);
     let cancelled = false;
     void (async () => {
       // App dobara khulne par phone par save purana sahi role pehle
@@ -244,7 +257,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       if (cancelled || roleForUserRef.current !== userId) return;
       if (cached) {
         roleCacheRef.current = { userId, type: cached };
-        setProfileType(cached);
+        setRole({ userId, type: cached });
         void fetchRole(userId, true);
       } else {
         void fetchRole(userId, false);
@@ -261,7 +274,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     roleCacheRef.current = { userId, type };
     void saveCachedRole(userId, type);
     loginRedirectRef.current = null;
-    setProfileType(type);
+    setRole({ userId, type });
   }), [userId]);
 
   const decision = decideNavigationGuard({
@@ -442,8 +455,8 @@ export default function RootLayout() {
         // top-level import hi app ko khulte hi gira deta tha.
         // Isliye yahan lazy + guarded load hai: module na mile
         // to check chhod kar app normal chalega.
-        const JailMonkey = require('jail-monkey').default;
-        const Device = require('expo-device');
+        const JailMonkey = (await import('jail-monkey')).default;
+        const Device = await import('expo-device');
         const isRooted = JailMonkey.isJailBroken();
         const isEmulator = !Device.isDevice;
         const isHooked = JailMonkey.hookDetected();

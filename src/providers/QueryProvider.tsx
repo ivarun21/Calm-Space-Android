@@ -1,7 +1,25 @@
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
-import { PropsWithChildren, useEffect, useMemo } from 'react';
+import { PropsWithChildren, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
+
+const makeQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        // Load fail ho to app khud dobara try karta rehta hai,
+        // Retry button kahin nahi dikhta (Varun, 22 Dec 2026).
+        retry: true,
+        retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 15000),
+        refetchOnReconnect: true,
+        // Tab switches reuse fresh data instead of refetching
+        // every time; pull-to-refresh and invalidation still
+        // force an update.
+        staleTime: 15_000,
+        gcTime: 30 * 60_000,
+      },
+    },
+  });
 
 export default function QueryProvider({ children }: PropsWithChildren) {
   const { session } = useAuth();
@@ -10,26 +28,11 @@ export default function QueryProvider({ children }: PropsWithChildren) {
   // Give each signed-in identity a fresh query cache. Previously a global
   // QueryClient could display another account's cached profile/messages after
   // logout or account switching.
-  const client = useMemo(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            // Load fail ho to app khud dobara try karta rehta hai,
-            // Retry button kahin nahi dikhta (Varun, 22 Dec 2026).
-            retry: true,
-            retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 15000),
-            refetchOnReconnect: true,
-            // Tab switches reuse fresh data instead of refetching
-            // every time; pull-to-refresh and invalidation still
-            // force an update.
-            staleTime: 15_000,
-            gcTime: 30 * 60_000,
-          },
-        },
-      }),
-    [userId],
-  );
+  const [cache, setCache] = useState(() => ({ userId, client: makeQueryClient() }));
+  if (cache.userId !== userId) {
+    setCache({ userId, client: makeQueryClient() });
+  }
+  const client = cache.client;
 
   // React Native has no window focus: tell React Query the app is
   // "focused" again when it returns to the foreground, so stale

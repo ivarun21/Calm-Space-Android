@@ -3,7 +3,7 @@ import { Colors } from '@/constants/Colors';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
@@ -46,12 +46,14 @@ export default function StudentSetting() {
   const photoSaveInFlight = useRef(false);
   const [choosePicModal, setChoosePicModal] = useState(false);
   const router = useRouter();
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(1));
 
   const { session } = useAuth();
   const currentUserId = session?.user.id ?? null;
   const currentUserRef = useRef(currentUserId);
-  currentUserRef.current = currentUserId;
+  useLayoutEffect(() => {
+    currentUserRef.current = currentUserId;
+  }, [currentUserId]);
   const { data: profile, isLoading, isError: profileError, refetch: refetchProfile } = useProfile(currentUserId);
   const safeProfile = profile?.id === currentUserId ? profile : null;
   const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
@@ -73,18 +75,30 @@ export default function StudentSetting() {
     return () => sub.remove();
   }, [view]);
 
-  // Prefer the server photo; use only this authenticated user's local key.
-  useEffect(() => {
-    let active = true;
+  // Photo source badle (account ya server photo) to purani photo
+  // render me hi hata do; nayi neeche wale effect se aayegi.
+  const profilePicSourceKey =
+    `${currentUserId ?? ''}:${safeProfile?.id ?? ''}:${safeProfile?.profile_picture_index ?? ''}`;
+  const [prevProfilePicSourceKey, setPrevProfilePicSourceKey] =
+    useState(profilePicSourceKey);
+  if (prevProfilePicSourceKey !== profilePicSourceKey) {
+    setPrevProfilePicSourceKey(profilePicSourceKey);
     setSelectedProfilePic(0);
     setPhotoOwnerId(null);
     setChoosePicModal(false);
-    if (!currentUserId || !safeProfile) {
+  }
+
+  // Prefer the server photo; use only this authenticated user's local key.
+  const hasSafeProfile = Boolean(safeProfile);
+  const safeProfilePicIndex = safeProfile?.profile_picture_index;
+  useEffect(() => {
+    let active = true;
+    if (!currentUserId || !hasSafeProfile) {
       return () => { active = false; };
     }
 
     const loadProfilePic = async () => {
-      const remoteIndex = safeProfile.profile_picture_index;
+      const remoteIndex = safeProfilePicIndex;
       if (isValidProfilePhotoIndex(remoteIndex, profilePics.length)) {
         if (active && currentUserRef.current === currentUserId) {
           setSelectedProfilePic(remoteIndex);
@@ -110,7 +124,7 @@ export default function StudentSetting() {
     };
     void loadProfilePic();
     return () => { active = false; };
-  }, [currentUserId, safeProfile?.id, safeProfile?.profile_picture_index]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentUserId, hasSafeProfile, safeProfilePicIndex]);
 
   const handleSelectProfilePic = async (index: number) => {
     const owner = currentUserId;

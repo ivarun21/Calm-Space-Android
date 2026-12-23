@@ -7,13 +7,15 @@ type NotificationPermissionStatus = 'granted' | 'denied' | 'undetermined';
 
 const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient';
 
-function getNotificationsModule() {
+// Native module missing/mismatch ho to load yahin fail hoga, app
+// nahi girega: permission check band hona app band hone se behtar hai.
+async function loadNotificationsModule() {
   if (isExpoGo) {
     return null;
   }
 
   try {
-    return require('expo-notifications') as typeof import('expo-notifications');
+    return await import('expo-notifications');
   } catch {
     return null;
   }
@@ -27,7 +29,7 @@ export const usePermissions = () => {
   const checkPermissionStatus = useCallback(async (type: PermissionType) => {
     let status: NotificationPermissionStatus = 'undetermined';
     let canAskAgain = true;
-    const Notifications = getNotificationsModule();
+    const Notifications = await loadNotificationsModule();
 
     try {
       if (type === 'location') {
@@ -58,7 +60,7 @@ export const usePermissions = () => {
   const requestPermission = useCallback(async (type: PermissionType): Promise<boolean> => {
     try {
       let status: NotificationPermissionStatus = 'undetermined';
-      const Notifications = getNotificationsModule();
+      const Notifications = await loadNotificationsModule();
 
       if (type === 'location') {
         const result = await Location.requestForegroundPermissionsAsync();

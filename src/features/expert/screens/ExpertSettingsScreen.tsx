@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Image, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { supabase } from '@/lib/supabase';
@@ -46,12 +46,12 @@ export default function ExpertSetting() {
   const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
   const [choosePicModal, setChoosePicModal] = useState(false);
   const photoSaveInFlight = useRef(false);
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(1));
 
   const { session } = useAuth();
   const currentUserId = session?.user.id ?? null;
   const currentUserRef = useRef(currentUserId);
-  currentUserRef.current = currentUserId;
+  useLayoutEffect(() => { currentUserRef.current = currentUserId; }, [currentUserId]);
   const { data: profile, refetch: refetchProfile, isRefetching } = useProfile(currentUserId);
   const updateProfilePicture = useUpdateProfilePicture();
   const deleteAccount = useDeleteAccount();
@@ -106,45 +106,54 @@ export default function ExpertSetting() {
   };
 
   // Never display or import an avatar stored under a previous account.
-  useEffect(() => {
-    let active = true;
+  const profileId = profile?.id;
+  const profilePicIndex = profile?.profile_picture_index;
+  const photoKey = `${currentUserId ?? ''}|${profileId ?? ''}|${profilePicIndex ?? ''}`;
+  const [prevPhotoKey, setPrevPhotoKey] = useState<string | null>(null);
+  if (photoKey !== prevPhotoKey) {
+    setPrevPhotoKey(photoKey);
     setSelectedProfilePic(0);
     setPhotoOwnerId(null);
     setChoosePicModal(false);
+  }
 
-    if (!currentUserId || profile?.id !== currentUserId) {
-      return () => { active = false; };
+  const loadProfilePicData = useCallback(async (ownerId: string, remoteIndex: unknown) => {
+    if (isValidProfilePhotoIndex(remoteIndex, profilePics.length)) {
+      return { ownerId, index: remoteIndex, cacheIndex: remoteIndex };
     }
+    try {
+      const stored = await AsyncStorage.getItem(profilePhotoStorageKey(ownerId));
+      const candidate = stored === null ? NaN : Number(stored);
+      return {
+        ownerId,
+        index: isValidProfilePhotoIndex(candidate, profilePics.length) ? candidate : 0,
+        cacheIndex: null,
+      };
+    } catch {
+      return { ownerId, index: null, cacheIndex: null };
+    }
+  }, []);
 
-    const loadProfilePic = async () => {
-      const remoteIndex = profile.profile_picture_index;
-      if (isValidProfilePhotoIndex(remoteIndex, profilePics.length)) {
-        if (active && currentUserRef.current === currentUserId) {
-          setSelectedProfilePic(remoteIndex);
-          setPhotoOwnerId(currentUserId);
-        }
-        try {
-          await AsyncStorage.setItem(profilePhotoStorageKey(currentUserId), String(remoteIndex));
-        } catch {
-          logger.warn('Unable to cache expert profile photo');
-        }
-        return;
+  const applyProfilePic = useCallback(
+    (result: Awaited<ReturnType<typeof loadProfilePicData>>) => {
+      if (currentUserRef.current !== result.ownerId) return;
+      if (result.index !== null) setSelectedProfilePic(result.index);
+      setPhotoOwnerId(result.ownerId);
+      if (result.cacheIndex !== null) {
+        void AsyncStorage.setItem(
+          profilePhotoStorageKey(result.ownerId), String(result.cacheIndex),
+        ).catch(() => logger.warn('Unable to cache expert profile photo'));
       }
+    }, []);
 
-      try {
-        const stored = await AsyncStorage.getItem(profilePhotoStorageKey(currentUserId));
-        const candidate = stored === null ? NaN : Number(stored);
-        if (active && currentUserRef.current === currentUserId) {
-          setSelectedProfilePic(isValidProfilePhotoIndex(candidate, profilePics.length) ? candidate : 0);
-          setPhotoOwnerId(currentUserId);
-        }
-      } catch {
-        if (active && currentUserRef.current === currentUserId) setPhotoOwnerId(currentUserId);
-      }
-    };
-    void loadProfilePic();
+  useEffect(() => {
+    if (!currentUserId || profileId !== currentUserId) return;
+    let active = true;
+    void loadProfilePicData(currentUserId, profilePicIndex).then((result) => {
+      if (active) applyProfilePic(result);
+    });
     return () => { active = false; };
-  }, [currentUserId, profile?.id, profile?.profile_picture_index]);
+  }, [currentUserId, profileId, profilePicIndex, loadProfilePicData, applyProfilePic]);
 
   useEffect(() => {
     Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();

@@ -163,7 +163,7 @@ export const MoodCalendar = ({
         </Text>
         {isSelectedToday && (
           <Text style={{ fontSize: 13, color: '#5B4BC4', lineHeight: 19, marginTop: 10 }}>
-            Today's suggestion: {recommendation.title} — {recommendation.suggestion}
+            Today&apos;s suggestion: {recommendation.title} — {recommendation.suggestion}
           </Text>
         )}
         {!!lastSelectedEntry?.id && (onUpdateEntry || onDeleteEntry) && (

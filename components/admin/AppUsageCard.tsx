@@ -41,27 +41,47 @@ const weekDays = (rows: { day: string; total_seconds: number }[]): DayUsage[] =>
   });
 };
 
+// null = load nahi hua (SQL abhi nahi lagi ho sakti hai).
+const fetchWeekUsage = async (): Promise<DayUsage[] | null> => {
+  try {
+    const { data, error } = await withTimeout(
+      supabase.rpc('admin_app_usage_daily'));
+    if (error) throw error;
+    return weekDays(Array.isArray(data) ? data : []);
+  } catch {
+    return null;
+  }
+};
+
 export function AppUsageCard() {
   const [days, setDays] = useState<DayUsage[] | null>(null);
   const [available, setAvailable] = useState(true);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const { data, error } = await withTimeout(
-        supabase.rpc('admin_app_usage_daily'));
-      if (error) throw error;
-      setDays(weekDays(Array.isArray(data) ? data : []));
+  const applyUsage = useCallback((week: DayUsage[] | null) => {
+    if (week) {
+      setDays(week);
       setAvailable(true);
       setFailed(false);
-    } catch {
+    } else {
       // SQL abhi nahi lagi ho to saaf batao, error screen nahi.
       setAvailable(false);
       setFailed(true);
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  const load = useCallback(async () => {
+    applyUsage(await fetchWeekUsage());
+  }, [applyUsage]);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const week = await fetchWeekUsage();
+      if (alive) applyUsage(week);
+    })();
+    return () => { alive = false; };
+  }, [applyUsage]);
 
   const totalMinutes = (days ?? []).reduce((sum, day) => sum + day.minutes, 0);
   const maxMinutes = Math.max(60, ...(days ?? []).map((day) => day.minutes));

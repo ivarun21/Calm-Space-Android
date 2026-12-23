@@ -4,17 +4,16 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { useReducedMotion } from 'react-native-reanimated';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { INPUT_LIMITS } from '@/lib/inputSafety';
-
-const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { hasAnyText } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
+
+const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
@@ -23,9 +22,14 @@ export default function ToolkitGrounding() {
   const router = useRouter();
   // Dono input modals ke liye alag scroll: keyboard inset se card
   // keyboard ke upar uthta hai, focus par field scroll se dikhta hai.
-  const grounding54321Scroll = useKeyboardSafeScroll();
-  const describeWorldScroll = useKeyboardSafeScroll();
-  const reducedMotion = useReducedMotion();
+  const {
+    keyboardInset: groundingInset, scrollRef: groundingScrollRef,
+    onScroll: groundingOnScroll, scrollFocusedIntoView: groundingScrollFocused,
+  } = useKeyboardSafeScroll();
+  const {
+    keyboardInset: describeInset, scrollRef: describeScrollRef,
+    onScroll: describeOnScroll, scrollFocusedIntoView: describeScrollFocused,
+  } = useKeyboardSafeScroll();
   const saveInFlight = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -219,14 +223,14 @@ export default function ToolkitGrounding() {
 
       {/* 5-4-3-2-1 Modal */}
       <Modal statusBarTranslucent navigationBarTranslucent visible={show54321} animationType="none" transparent onRequestClose={() => { if (!isSaving) { setShow54321(false); resetStates(); } }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: grounding54321Scroll.keyboardInset }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: groundingInset }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
             <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
                 {steps54321[currentStep]?.title}
               </Text>
 
-              <ScrollView ref={grounding54321Scroll.scrollRef} onScroll={grounding54321Scroll.onScroll} scrollEventThrottle={16} style={{ maxHeight: 300, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+              <ScrollView ref={groundingScrollRef} onScroll={groundingOnScroll} scrollEventThrottle={16} style={{ maxHeight: 300, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
                 {steps54321[currentStep] && [...Array(steps54321[currentStep].count)].map((_, index) => (
                   <TextInput
                     key={index}
@@ -234,7 +238,7 @@ export default function ToolkitGrounding() {
                     placeholder={`${index + 1}. ${steps54321[currentStep].placeholder}`}
                     value={responses54321[steps54321[currentStep].key as keyof typeof responses54321][index]}
                     onChangeText={(text) => updateResponse(steps54321[currentStep].key, index, text)}
-                    onFocus={grounding54321Scroll.scrollFocusedIntoView}
+                    onFocus={groundingScrollFocused}
                     multiline
                     maxLength={INPUT_LIMITS.toolkitShortText}
                     accessibilityLabel={`${steps54321[currentStep].title}, item ${index + 1}`}
@@ -301,21 +305,21 @@ export default function ToolkitGrounding() {
 
       {/* Describe Your World Modal */}
       <Modal statusBarTranslucent navigationBarTranslucent visible={showDescribeWorld} animationType="none" transparent onRequestClose={() => { if (!isSaving) { setShowDescribeWorld(false); clearWorldDescription(); } }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: describeWorldScroll.keyboardInset }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: describeInset }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
             <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
               <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
                 <Ionicons name="globe-outline" size={20} color="#171233" /> Describe Your World
               </Text>
 
-              <ScrollView ref={describeWorldScroll.scrollRef} onScroll={describeWorldScroll.onScroll} scrollEventThrottle={16} style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+              <ScrollView ref={describeScrollRef} onScroll={describeOnScroll} scrollEventThrottle={16} style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
                 <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' }}>What sounds do you hear?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#8B7AC8', borderRadius: 16, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the sounds around you..."
                   value={worldDescription.sounds}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, sounds: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
-                  onFocus={describeWorldScroll.scrollFocusedIntoView}
+                  onFocus={describeScrollFocused}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -326,7 +330,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe any scents or smells..."
                   value={worldDescription.smells}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, smells: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
-                  onFocus={describeWorldScroll.scrollFocusedIntoView}
+                  onFocus={describeScrollFocused}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -337,7 +341,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe textures and physical sensations..."
                   value={worldDescription.textures}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, textures: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
-                  onFocus={describeWorldScroll.scrollFocusedIntoView}
+                  onFocus={describeScrollFocused}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -348,7 +352,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe the temperature and air..."
                   value={worldDescription.temperature}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, temperature: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
-                  onFocus={describeWorldScroll.scrollFocusedIntoView}
+                  onFocus={describeScrollFocused}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -359,7 +363,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe the colors and visual details..."
                   value={worldDescription.colors}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, colors: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
-                  onFocus={describeWorldScroll.scrollFocusedIntoView}
+                  onFocus={describeScrollFocused}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
@@ -370,7 +374,7 @@ export default function ToolkitGrounding() {
                   placeholder="Describe your current emotions and state..."
                   value={worldDescription.emotions}
                   onChangeText={(text) => setWorldDescription(prev => ({ ...prev, emotions: stripControlChars(text).slice(0, INPUT_LIMITS.toolkitLongText) }))}
-                  onFocus={describeWorldScroll.scrollFocusedIntoView}
+                  onFocus={describeScrollFocused}
                   multiline
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />

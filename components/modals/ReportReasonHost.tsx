@@ -1,6 +1,5 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { Colors } from '@/constants/Colors';
 import { REPORT_REASONS } from '@/lib/userSafety';
 import {
@@ -15,7 +14,6 @@ import {
  * PermissionRationaleModal (white card, primary actions).
  */
 export const ReportReasonHost: React.FC = () => {
-  const reducedMotion = useReducedMotion();
   const pending = useSyncExternalStore(subscribeReportPrompt, getPendingReport);
   const [submitting, setSubmitting] = useState(false);
 

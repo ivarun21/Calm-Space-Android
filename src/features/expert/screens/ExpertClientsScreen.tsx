@@ -47,11 +47,23 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 const SESSION_PAGE_SIZE = 50;
 const SESSION_SELECT = 'id, student_id, expert_id, student_name, student_registration_number, student_email, student_course, session_date, session_time, booking_mode, status, updated_at, created_at, notes, expert_name, expert_registration_number';
 
+const isFutureSession = (session: SessionRequest): boolean => {
+  const startTime = normalizeSessionTime(session.session_time);
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(session.session_date ?? '');
+  if (!startTime || !dateMatch) return false;
+  const [hour, minute] = startTime.split(':').map(Number);
+  const startsAt = new Date(
+    Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]),
+    hour ?? 0, minute ?? 0);
+  return startsAt.getTime() > Date.now();
+};
+
 export default function ExpertClientPage() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { session } = useAuth();
   const { data: profile } = useProfile(session?.user.id);
+  const profileId = profile?.id;
 
   const [sessionRequests, setSessionRequests] = useState<SessionRequest[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -90,61 +102,16 @@ export default function ExpertClientPage() {
   }, [sessionRequests, searchQuery]);
   // Spinner only on the very first load; background refreshes keep the
   // list on screen instead of flickering to a loading state.
-  const hasLoadedOnce = useRef(false);
+  const hasLoadedOnceRef = useRef(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const loadRequestSeq = useRef(0);
+  const [prevProfileId, setPrevProfileId] = useState<string | undefined>(undefined);
+  if (profileId !== prevProfileId) {
+    setPrevProfileId(profileId);
+    if (profileId && !hasLoadedOnce) setLoading(true);
+  }
 
-  useEffect(() => {
-    if (profile) {
-      loadSessionRequests();
-    }
-  }, [profile]);
-
-  // Auto-refresh on screen focus
-  useFocusEffect(
-    useCallback(() => {
-      if (profile) {
-        loadSessionRequests();
-      }
-    }, [profile])
-  );
-
-  // Setup auto-refresh interval (every 45 seconds) + Real-time subscription
-  useEffect(() => {
-    if (!profile) return;
-
-    // Set up real-time subscription for instant updates
-    const channel = supabase
-      .channel(uniqueChannelName(`expert_clients_${profile.id}`))
-      .on(
-        'postgres_changes',
-        {
-          event: '*', // Listen to INSERT, UPDATE, DELETE
-          schema: 'public',
-          table: 'book_request',
-          filter: `expert_id=eq.${profile.id}`,
-        },
-        (payload) => {
-          logger.debug('Session request changed');
-          // Reload data immediately on any change
-          loadSessionRequests();
-        }
-      )
-      .subscribe();
-
-    // Also keep polling as backup (every 45 seconds)
-    autoRefreshIntervalRef.current = setInterval(() => {
-      loadSessionRequests();
-    }, RefreshConfig.CLIENT_LIST_REFRESH_INTERVAL);
-
-    return () => {
-      supabase.removeChannel(channel);
-      if (autoRefreshIntervalRef.current) {
-        clearInterval(autoRefreshIntervalRef.current);
-      }
-    };
-  }, [profile]);
-
-  const toSessionRequests = async (rows: any[], expertId: string): Promise<SessionRequest[]> => {
+  const toSessionRequests = useCallback(async (rows: any[], expertId: string): Promise<SessionRequest[]> => {
     const decryptedSessions = await decryptBookingRows(rows, expertId);
     return decryptedSessions.map(session => ({
       id: session.id,
@@ -163,18 +130,15 @@ export default function ExpertClientPage() {
       expert_name: session.expert_name || '',
       expert_registration_number: String(session.expert_registration_number ?? '')
     }));
-  };
+  }, []);
 
   // Pending first, then newest first.
-  const sortSessions = (rows: SessionRequest[]) => [...rows].sort((a, b) =>
+  const sortSessions = useCallback((rows: SessionRequest[]) => [...rows].sort((a, b) =>
     Number(b.status === 'pending') - Number(a.status === 'pending') ||
-    String(b.updated_at).localeCompare(String(a.updated_at)));
+    String(b.updated_at).localeCompare(String(a.updated_at))), []);
 
-  const loadSessionRequests = async () => {
-    if (!profile) return;
+  const loadSessionData = useCallback(async (expertId: string) => {
     const requestSeq = ++loadRequestSeq.current;
-    const expertId = profile.id;
-    if (!hasLoadedOnce.current) setLoading(true);
     try {
       // Every pending request, however old, plus the newest page of
       // the rest (more pages stay loaded across refreshes).
@@ -194,25 +158,90 @@ export default function ExpertClientPage() {
       if (restError) throw restError;
 
       // A slower earlier request must not overwrite a newer result.
-      if (loadRequestSeq.current !== requestSeq) return;
+      if (loadRequestSeq.current !== requestSeq) return { kind: 'stale' as const };
       const sessions = await toSessionRequests([...pendingRows, ...(restData ?? [])], expertId);
-      if (loadRequestSeq.current !== requestSeq) return;
-      nonPendingLoaded.current = restData?.length ?? 0;
-      setHasMoreSessions((restData?.length ?? 0) >= wanted);
-      setLoadError(false);
-      setSessionRequests(sortSessions(sessions));
+      if (loadRequestSeq.current !== requestSeq) return { kind: 'stale' as const };
+      return {
+        kind: 'ok' as const, requestSeq, sessions,
+        restCount: restData?.length ?? 0, wanted,
+      };
     } catch (error) {
-      if (loadRequestSeq.current !== requestSeq) return;
+      if (loadRequestSeq.current !== requestSeq) return { kind: 'stale' as const };
       logger.error('Error loading session requests:', error);
-      setLoadError(true);
-      // Keep the previous list on a failed refresh instead of blanking it.
-    } finally {
-      if (loadRequestSeq.current === requestSeq) {
-        hasLoadedOnce.current = true;
-        setLoading(false);
-      }
+      return { kind: 'error' as const, requestSeq };
     }
-  };
+  }, [toSessionRequests]);
+
+  const applySessionRequests = useCallback(
+    (result: Awaited<ReturnType<typeof loadSessionData>>) => {
+      if (result.kind === 'stale' || loadRequestSeq.current !== result.requestSeq) return;
+      if (result.kind === 'ok') {
+        nonPendingLoaded.current = result.restCount;
+        setHasMoreSessions(result.restCount >= result.wanted);
+        setLoadError(false);
+        setSessionRequests(sortSessions(result.sessions));
+      } else {
+        // Keep the previous list on a failed refresh instead of blanking it.
+        setLoadError(true);
+      }
+      hasLoadedOnceRef.current = true;
+      setHasLoadedOnce(true);
+      setLoading(false);
+    }, [sortSessions]);
+
+  const loadSessionRequests = useCallback(async () => {
+    if (!profileId) return;
+    if (!hasLoadedOnceRef.current) setLoading(true);
+    applySessionRequests(await loadSessionData(profileId));
+  }, [profileId, loadSessionData, applySessionRequests]);
+
+
+  useEffect(() => {
+    if (profileId) void loadSessionData(profileId).then(applySessionRequests);
+  }, [profileId, loadSessionData, applySessionRequests]);
+
+  // Auto-refresh on screen focus
+  useFocusEffect(
+    useCallback(() => {
+      if (profileId) void loadSessionData(profileId).then(applySessionRequests);
+    }, [profileId, loadSessionData, applySessionRequests])
+  );
+
+  // Setup auto-refresh interval (every 45 seconds) + Real-time subscription
+  useEffect(() => {
+    if (!profileId) return;
+
+    // Set up real-time subscription for instant updates
+    const channel = supabase
+      .channel(uniqueChannelName(`expert_clients_${profileId}`))
+      .on(
+        'postgres_changes',
+        {
+          event: '*', // Listen to INSERT, UPDATE, DELETE
+          schema: 'public',
+          table: 'book_request',
+          filter: `expert_id=eq.${profileId}`,
+        },
+        (payload) => {
+          logger.debug('Session request changed');
+          // Reload data immediately on any change
+          void loadSessionRequests();
+        }
+      )
+      .subscribe();
+
+    // Also keep polling as backup (every 45 seconds)
+    autoRefreshIntervalRef.current = setInterval(() => {
+      void loadSessionRequests();
+    }, RefreshConfig.CLIENT_LIST_REFRESH_INTERVAL);
+
+    return () => {
+      supabase.removeChannel(channel);
+      if (autoRefreshIntervalRef.current) {
+        clearInterval(autoRefreshIntervalRef.current);
+      }
+    };
+  }, [profileId, loadSessionRequests]);
 
   const loadMoreSessions = async () => {
     if (!profile || loadingMoreRef.current) return;
@@ -446,17 +475,9 @@ export default function ExpertClientPage() {
     });
     if (!decision.ok) { Alert.alert('Cannot complete', decision.error); return; }
     // A future session cannot be completed before it happens.
-    const startTime = normalizeSessionTime(session.session_time);
-    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(session.session_date ?? '');
-    if (startTime && dateMatch) {
-      const [hour, minute] = startTime.split(':').map(Number);
-      const startsAt = new Date(
-        Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]),
-        hour ?? 0, minute ?? 0);
-      if (startsAt.getTime() > Date.now()) {
-        Alert.alert('Session not started', 'This session can be marked as completed after it starts.');
-        return;
-      }
+    if (isFutureSession(session)) {
+      Alert.alert('Session not started', 'This session can be marked as completed after it starts.');
+      return;
     }
     Alert.alert(
       'Mark as Completed',
@@ -899,7 +920,7 @@ export default function ExpertClientPage() {
               <Ionicons name="search-outline" size={80} color="#D9CFF5" />
               <Text style={styles.emptyTitle}>No Results Found</Text>
               <Text style={styles.emptyText}>
-                No session requests match your search for "{searchQuery}".{'\n'}
+                No session requests match your search for &quot;{searchQuery}&quot;.{'\n'}
                 Try searching by student name, ID, or status.
               </Text>
             </View>

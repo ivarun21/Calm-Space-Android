@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { useRef } from 'react';
-import { Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { logger } from '@/lib/logger';
 import { isSafeExternalUrl, openExternalUrl } from '@/lib/externalLinkSafety';
@@ -80,11 +80,6 @@ export default function MoodPlaylists() {
     morning: ['#F2B183', '#FDEBD7'], angry: ['#8E3B46', '#E9A5B4'], stress: ['#2E6BD8', '#D3E2F7'],
   };
   const openingRef = useRef(false);
-  const { width: windowWidth } = useWindowDimensions();
-  // On narrow screens the icon + text + Spotify pill row squeezes the
-  // title/description; let the pill wrap under the text instead.
-  const isNarrow = windowWidth < 380;
-
   const openPlaylist = async (playlist: typeof playlists[0]) => {
     if (openingRef.current) return;
     openingRef.current = true;
@@ -197,7 +192,7 @@ export default function MoodPlaylists() {
           <Text style={styles.infoTitle}>How to Use</Text>
           <Text style={styles.infoText}>• Tap any playlist card to open it in Spotify</Text>
           <Text style={styles.infoText}>• Make sure you have Spotify installed on your device</Text>
-          <Text style={styles.infoText}>• Create a free Spotify account if you don't have one</Text>
+          <Text style={styles.infoText}>• Create a free Spotify account if you don&apos;t have one</Text>
           <Text style={styles.infoText}>• Follow the playlists to access them anytime</Text>
           <Text style={styles.infoText}>• Use headphones for the best experience</Text>
         </View>

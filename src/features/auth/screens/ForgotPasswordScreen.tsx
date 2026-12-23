@@ -1,7 +1,7 @@
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -33,6 +33,27 @@ type Step = 'details' | 'email' | 'otp' | 'password' | 'done';
 // password hi rehta hai. Login par app Security PIN ek baar
 // maangta hai, aur PIN bhool jaye to wahi Forgot PIN aata hai.
 // Data delete kabhi nahi.
+// Asli component: pehle ye render ke beech function call tha, isliye
+// onPress handler (jo in-flight ref padhta hai) render me chalta hua
+// lagta tha. Component me onPress sirf dabane par chalta hai.
+function SubmitButton({ label, onPress, isLoading }: {
+  label: string; onPress: () => void; isLoading: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.button, isLoading && { opacity: 0.6 }]}
+      onPress={onPress}
+      disabled={isLoading}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isLoading, busy: isLoading }}
+    >
+      {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
+      <Text style={styles.buttonText}>{isLoading ? 'Please wait...' : label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   // Email box aur Get OTP keyboard ke upar rahen: manual inset +
@@ -50,7 +71,7 @@ export default function ForgotPasswordScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const inFlight = useRef(false);
 
-  const run = async (work: () => Promise<void>) => {
+  const run = useCallback(async (work: () => Promise<void>) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setIsLoading(true);
@@ -62,12 +83,12 @@ export default function ForgotPasswordScreen() {
       inFlight.current = false;
       setIsLoading(false);
     }
-  };
+  }, []);
 
   // Pehle security sawal, phir email. Pehle page par sirf format
   // check hota hai; account se match email wale page par Get OTP
   // dabane par hota hai, aur OTP tabhi dikhta hai jab match ho.
-  const submitDetails = () => run(async () => {
+  const submitDetails = useCallback(() => run(async () => {
     const checked = validateForgotSecurityDetails({
       registrationNumber, dateOfBirth, phoneNumber,
     });
@@ -76,9 +97,9 @@ export default function ForgotPasswordScreen() {
       return;
     }
     setStep('email');
-  });
+  }), [run, registrationNumber, dateOfBirth, phoneNumber]);
 
-  const submitEmail = () => run(async () => {
+  const submitEmail = useCallback(() => run(async () => {
     const checked = validateForgotPasswordDetails({
       email, registrationNumber, dateOfBirth, phoneNumber,
     });
@@ -113,9 +134,9 @@ export default function ForgotPasswordScreen() {
     setShownOtp(result.otp);
     setOtp('');
     setStep('otp');
-  });
+  }), [run, email, registrationNumber, dateOfBirth, phoneNumber]);
 
-  const resendOtp = () => run(async () => {
+  const resendOtp = useCallback(() => run(async () => {
     const checked = validateForgotPasswordDetails({
       email, registrationNumber, dateOfBirth, phoneNumber,
     });
@@ -138,18 +159,18 @@ export default function ForgotPasswordScreen() {
     setShownOtp(result.otp);
     setOtp('');
     Toast.show({ type: 'success', text1: 'A new OTP is shown above.' });
-  });
+  }), [run, email, registrationNumber, dateOfBirth, phoneNumber]);
 
-  const submitOtp = () => run(async () => {
+  const submitOtp = useCallback(() => run(async () => {
     const status = await checkInAppResetOtp(email, otp);
     if (status !== 'ok') {
       Toast.show({ type: 'error', text1: inAppOtpMessage(status) });
       return;
     }
     setStep('password');
-  });
+  }), [run, email, otp]);
 
-  const submitPassword = () => run(async () => {
+  const submitPassword = useCallback(() => run(async () => {
     const check = validateNewPassword(newPassword);
     if (!check.ok) {
       Toast.show({ type: 'error', text1: check.error });
@@ -179,17 +200,17 @@ export default function ForgotPasswordScreen() {
     // Login par Security PIN ek baar poochha jaye, purana niyam.
     if (result.userId) await markKeyRecoveryNeeded(result.userId);
     setStep('done');
-  });
+  }), [run, email, otp, newPassword, confirmPassword]);
 
   // Password badal gaya, ab naye password se login karo. Login
   // par app Security PIN ek baar maangega; PIN bhool jaye to wahi
   // Forgot PIN milega, yahan nahi.
-  const goToAccount = () => router.replace('/');
-  const finish = () => {
+  const goToAccount = useCallback(() => router.replace('/'), [router]);
+  const finish = useCallback(() => {
     // Back karne par password nahi badalta, purana password hi
     // rehta hai. Yahan koi session banta hi nahi.
     router.replace('/');
-  };
+  }, [router]);
 
   // Phone ka back button bhi wahi kare: New Password screen se
   // back matlab password change nahi hua.
@@ -200,8 +221,7 @@ export default function ForgotPasswordScreen() {
       return true;
     });
     return () => subscription.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, finish]);
 
   const field = (
     label: string, value: string, set: (v: string) => void,
@@ -222,20 +242,6 @@ export default function ForgotPasswordScreen() {
         {...extra}
       />
     </>
-  );
-
-  const button = (label: string, onPress: () => void) => (
-    <TouchableOpacity
-      style={[styles.button, isLoading && { opacity: 0.6 }]}
-      onPress={onPress}
-      disabled={isLoading}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: isLoading, busy: isLoading }}
-    >
-      {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
-      <Text style={styles.buttonText}>{isLoading ? 'Please wait...' : label}</Text>
-    </TouchableOpacity>
   );
 
   return (
@@ -275,7 +281,7 @@ export default function ForgotPasswordScreen() {
               {field('Email-Id', email, setEmail, 'Your email address', {
                 keyboardType: 'email-address', maxLength: INPUT_LIMITS.loginId,
               })}
-              {button('Get OTP', submitEmail)}
+              <SubmitButton label="Get OTP" onPress={submitEmail} isLoading={isLoading} />
               <TouchableOpacity
                 style={styles.backWrap}
                 onPress={() => setStep('details')}
@@ -307,7 +313,7 @@ export default function ForgotPasswordScreen() {
                 showDigits
                 onFocus={scrollFocusedIntoView}
               />
-              {button('Verify OTP', submitOtp)}
+              <SubmitButton label="Verify OTP" onPress={submitOtp} isLoading={isLoading} />
               <TouchableOpacity
                 style={styles.backWrap}
                 onPress={resendOtp}
@@ -339,7 +345,7 @@ export default function ForgotPasswordScreen() {
                 'Phone number saved in your profile', {
                   keyboardType: 'phone-pad', maxLength: 16,
                 })}
-              {button('Continue', submitDetails)}
+              <SubmitButton label="Continue" onPress={submitDetails} isLoading={isLoading} />
             </>
           )}
 
@@ -354,7 +360,7 @@ export default function ForgotPasswordScreen() {
                 'Confirm new password', {
                   secureTextEntry: true, maxLength: INPUT_LIMITS.newPassword,
                 })}
-              {button('Update Password', submitPassword)}
+              <SubmitButton label="Update Password" onPress={submitPassword} isLoading={isLoading} />
             </>
           )}
 
@@ -369,7 +375,7 @@ export default function ForgotPasswordScreen() {
                 box. Your private data comes back and nothing is
                 deleted.
               </Text>
-              {button('Go to Log-In', goToAccount)}
+              <SubmitButton label="Go to Log-In" onPress={goToAccount} isLoading={isLoading} />
             </View>
           )}
 

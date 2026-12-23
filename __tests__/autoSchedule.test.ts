@@ -1,10 +1,13 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { planAutoSlots, DEFAULT_SLOT_TIMES } from '@/lib/autoSchedule';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
   setItem: jest.fn(async () => undefined),
 }));
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
-
-import { planAutoSlots, DEFAULT_SLOT_TIMES } from '@/lib/autoSchedule';
 
 describe('auto slot planning (next 30 days)', () => {
   const now = new Date(2026, 11, 15, 7, 0, 0); // 15 Dec 2026, 7 AM local
@@ -106,8 +109,6 @@ describe('auto slots respect time overlap, not only exact start', () => {
 
 describe('expert single-slot delete tombstones the date', () => {
   it('ExpertScheduleScreen does not only tombstone the last slot', () => {
-    const { readFileSync } = require('fs');
-    const { join } = require('path');
     const screen = readFileSync(
       join(__dirname, '..', 'src', 'features', 'expert', 'screens', 'ExpertScheduleScreen.tsx'),
       'utf8',

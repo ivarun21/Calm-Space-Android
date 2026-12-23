@@ -72,19 +72,20 @@ export function useSignedStorageUrl(
   width?: number,
   enabled = true,
 ): string | null {
-  const [resolved, setResolved] = useState<string | null>(null);
+  // Kis url ke liye signed mila hai, woh saath rakho: url badalte hi
+  // purana signed apne aap bekaar ho jaata hai, effect mein reset
+  // karke dobara render nahi karna padta.
+  const [entry, setEntry] = useState<{ key: string; url: string } | null>(null);
+  const key = enabled && url ? `${url}|${fallbackBucket}|${width ?? ''}` : null;
   useEffect(() => {
+    if (!key || !url || !parseStorageUrl(url)) return undefined;
     let alive = true;
-    setResolved(null);
-    if (!enabled || !url) return () => { alive = false; };
-    if (!parseStorageUrl(url)) {
-      setResolved(url);
-      return () => { alive = false; };
-    }
     void resolveSignedStorageUrl(url, fallbackBucket, width).then((signed) => {
-      if (alive && signed) setResolved(signed);
+      if (alive && signed) setEntry({ key, url: signed });
     });
     return () => { alive = false; };
-  }, [url, fallbackBucket, width, enabled]);
-  return resolved;
+  }, [key, url, fallbackBucket, width]);
+  if (!enabled || !url) return null;
+  if (!parseStorageUrl(url)) return url;
+  return entry?.key === key ? entry.url : null;
 }

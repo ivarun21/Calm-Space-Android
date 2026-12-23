@@ -1,12 +1,3 @@
-const mockStorage = new Map<string, string>();
-jest.mock('@react-native-async-storage/async-storage', () => ({
-  getItem: jest.fn(async (key: string) => mockStorage.get(key) ?? null),
-  setItem: jest.fn(async (key: string, value: string) => {
-    mockStorage.set(key, value);
-  }),
-}));
-jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
-
 import * as fs from 'fs';
 import * as path from 'path';
 import {
@@ -22,6 +13,15 @@ import {
   readCachedAppVersionConfig,
   validateAppVersionInput,
 } from '@/lib/appUpdate';
+
+const mockStorage = new Map<string, string>();
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async (key: string) => mockStorage.get(key) ?? null),
+  setItem: jest.fn(async (key: string, value: string) => {
+    mockStorage.set(key, value);
+  }),
+}));
+jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 
 const config = {
   latestVersionCode: 23,

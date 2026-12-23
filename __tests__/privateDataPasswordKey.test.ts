@@ -1,3 +1,14 @@
+import {
+  clearPrivateDataKeys,
+  decryptForSelfUser,
+  decryptWithUser,
+  deriveKeyPair,
+  encryptForSelfUser,
+  encryptForUser,
+  unlockPrivateData,
+} from '@/lib/privateData';
+import { bytesToBase64, isEncrypted, LOCKED_TEXT } from '@/lib/privateDataCrypto';
+
 jest.mock('expo-crypto', () => ({
   getRandomBytes: (length: number) => {
     const bytes = new Uint8Array(length);
@@ -38,17 +49,6 @@ jest.mock('@/lib/supabase', () => ({
     }),
   },
 }));
-
-import {
-  clearPrivateDataKeys,
-  decryptForSelfUser,
-  decryptWithUser,
-  deriveKeyPair,
-  encryptForSelfUser,
-  encryptForUser,
-  unlockPrivateData,
-} from '@/lib/privateData';
-import { bytesToBase64, isEncrypted, LOCKED_TEXT } from '@/lib/privateDataCrypto';
 
 describe('password-derived private key', () => {
   it('wahi email/password dusre phone par wahi keypair banata hai', () => {

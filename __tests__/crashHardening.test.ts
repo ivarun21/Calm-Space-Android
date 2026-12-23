@@ -16,14 +16,14 @@ describe('crash hardening: startup native modules guarded', () => {
       'lib/useAppPermissions.ts',
     ]) {
       const src = read(file);
-      expect(src).toContain("try {\n    return require('expo-notifications')");
-      expect(src).toContain('catch {\n    return null;');
+      expect(src).toContain("import('expo-notifications')");
+      expect(src).toContain('return null;');
     }
   });
 
   it('notification handler top-level par guarded hai', () => {
     const src = read('lib/notificationService.ts');
-    expect(src).toContain('try {\n  getNotificationsModule()?.setNotificationHandler({');
+    expect(src).toContain('Notifications?.setNotificationHandler({');
   });
 
   it('NetInfo subscription guarded hai', () => {
@@ -35,7 +35,7 @@ describe('crash hardening: startup native modules guarded', () => {
     const src = read('app/_layout.tsx');
     expect(src).not.toContain("from 'jail-monkey'");
     expect(src).not.toContain("from 'expo-device'");
-    expect(src).toContain("require('jail-monkey')");
+    expect(src).toContain("await import('jail-monkey')");
   });
 
   it('font latke to splash timeout se aage badhta hai', () => {

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
@@ -13,6 +13,10 @@ export default function ResetPassword() {
   const router = useRouter();
   const keyboardInset = useKeyboardComposerInset();
   const params = useLocalSearchParams();
+  const accessTokenParam = params.access_token;
+  const refreshTokenParam = params.refresh_token;
+  const codeParam = params.code;
+  const typeParam = params.type;
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -35,10 +39,10 @@ export default function ResetPassword() {
 
     const firstParam = (value: string | string[] | undefined) =>
       Array.isArray(value) ? value[0] : value;
-    const accessToken = firstParam(params.access_token);
-    const refreshToken = firstParam(params.refresh_token);
-    const code = firstParam(params.code);
-    const isRecoveryLink = params.type === 'recovery' && !!accessToken && !!refreshToken;
+    const accessToken = firstParam(accessTokenParam);
+    const refreshToken = firstParam(refreshTokenParam);
+    const code = firstParam(codeParam);
+    const isRecoveryLink = typeParam === 'recovery' && !!accessToken && !!refreshToken;
 
     const fail = () => {
       Toast.show({ type: 'error', text1: 'Invalid or expired link' });
@@ -67,9 +71,9 @@ export default function ResetPassword() {
       }
     };
     void exchange();
-    // Params are read once on mount; the credential is single-use.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // The credential is single-use: exchangeStarted keeps later param
+    // changes from exchanging it again.
+  }, [accessTokenParam, refreshTokenParam, codeParam, typeParam, router]);
 
   // Hardware back and unmount must end the recovery session too,
   // not just Cancel/success: a recovery session left signed in is a
@@ -96,7 +100,9 @@ export default function ResetPassword() {
   };
 
   const leaveRef = useRef(leaveWithSignOut);
-  leaveRef.current = leaveWithSignOut;
+  useLayoutEffect(() => {
+    leaveRef.current = leaveWithSignOut;
+  });
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       void leaveRef.current();

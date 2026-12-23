@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ActivityIndicator,
-  Modal, Pressable, StyleSheet, Text, View,
+  Modal, Pressable, StyleSheet, View,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';

@@ -26,6 +26,22 @@ const withTimeout = <T,>(request: PromiseLike<T>, ms = 20000): Promise<T> =>
  * dialog per delete. Private user content (messages, journal, mood,
  * gratitude, booking reasons) is never listed or deleted here.
  */
+// null = admin check ya counts verify nahi hue.
+const fetchCounts = async (
+  adminId: string,
+): Promise<Partial<Record<CleanupCategoryKey, number | null>> | null> => {
+  try {
+    if (!await withTimeout(verifyActiveAdminAccount(adminId))) return null;
+    const entries = await withTimeout(Promise.all(
+      CLEANUP_CATEGORIES.map(async (category) =>
+        [category.key, await fetchCleanupCount(category)] as const),
+    ));
+    return Object.fromEntries(entries);
+  } catch {
+    return null;
+  }
+};
+
 export function DataCleanupSection() {
   const { session } = useAuth();
   const adminId = session?.user.id ?? null;
@@ -43,39 +59,51 @@ export function DataCleanupSection() {
     return () => { mounted.current = false; };
   }, []);
 
+  const applyCounts = useCallback(
+    (result: Partial<Record<CleanupCategoryKey, number | null>> | null) => {
+      if (result) {
+        setVerifyFailed(false);
+        setCounts(result);
+      } else {
+        setVerifyFailed(true);
+        setCounts({});
+      }
+    }, []);
+
   const loadCounts = useCallback(async () => {
     if (!adminId) {
       setLoading(false);
       return;
     }
     setLoading(true);
-    try {
-      if (!await withTimeout(verifyActiveAdminAccount(adminId))) {
-        if (mounted.current) {
-          setVerifyFailed(true);
-          setCounts({});
-        }
-        return;
-      }
-      const entries = await withTimeout(Promise.all(
-        CLEANUP_CATEGORIES.map(async (category) =>
-          [category.key, await fetchCleanupCount(category)] as const),
-      ));
-      if (mounted.current) {
-        setVerifyFailed(false);
-        setCounts(Object.fromEntries(entries));
-      }
-    } catch {
-      if (mounted.current) {
-        setVerifyFailed(true);
-        setCounts({});
-      }
-    } finally {
-      if (mounted.current) setLoading(false);
+    const result = await fetchCounts(adminId);
+    if (mounted.current) {
+      applyCounts(result);
+      setLoading(false);
     }
-  }, [adminId]);
+  }, [adminId, applyCounts]);
 
-  useEffect(() => { void loadCounts(); }, [loadCounts]);
+  // Naya admin account aaye to purane counts ke upar spinner:
+  // pehle wala load bhi turant loading dikhata tha.
+  const [prevAdminId, setPrevAdminId] = useState(adminId);
+  if (prevAdminId !== adminId) {
+    setPrevAdminId(adminId);
+    if (adminId) setLoading(true);
+  }
+  const showLoading = loading && !!adminId;
+
+  useEffect(() => {
+    if (!adminId) return;
+    let alive = true;
+    void (async () => {
+      const result = await fetchCounts(adminId);
+      if (alive && mounted.current) {
+        applyCounts(result);
+        setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [adminId, applyCounts]);
 
   const confirmCleanup = (category: CleanupCategory) => {
     if (!adminId || busyKey) return;
@@ -138,10 +166,10 @@ export function DataCleanupSection() {
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => void loadCounts()}
-          disabled={loading || Boolean(busyKey)}
+          disabled={showLoading || Boolean(busyKey)}
           accessibilityRole="button"
           accessibilityLabel="Refresh cleanup counts"
-          accessibilityState={{ disabled: loading || Boolean(busyKey), busy: loading }}
+          accessibilityState={{ disabled: showLoading || Boolean(busyKey), busy: showLoading }}
           style={styles.refreshBtn}
         >
           <Text style={styles.refreshText}>Refresh</Text>
@@ -152,7 +180,7 @@ export function DataCleanupSection() {
         Private data — messages, journal, mood, gratitude and booking
         reasons — is never shown or deleted here.
       </Text>
-      {loading ? (
+      {showLoading ? (
         <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading cleanup counts" />
       ) : verifyFailed ? (
         <View style={styles.errorCard}>

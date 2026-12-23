@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
 import {
   Animated,
   PanResponder,
@@ -87,36 +87,34 @@ export function SwipeToReply({
   onReply: () => void;
   children: React.ReactNode;
 }) {
-  const translateX = useRef(new Animated.Value(0)).current;
-  const onReplyRef = useRef(onReply);
-  onReplyRef.current = onReply;
+  const [translateX] = useState(() => new Animated.Value(0));
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_event, gesture) =>
-        gesture.dx > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.6,
-      onPanResponderMove: (_event, gesture) => {
-        translateX.setValue(Math.max(0, Math.min(gesture.dx, 84)));
-      },
-      onPanResponderRelease: (_event, gesture) => {
-        if (gesture.dx >= REPLY_TRIGGER) onReplyRef.current();
-        Animated.spring(translateX, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 0,
-          speed: 24,
-        }).start();
-      },
-      onPanResponderTerminate: () => {
-        Animated.spring(translateX, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 0,
-          speed: 24,
-        }).start();
-      },
-    }),
-  ).current;
+  // Handlers har render taaza bante hain, isliye swipe hamesha
+  // sabse naya onReply bulata hai.
+  const panResponder = PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, gesture) =>
+      gesture.dx > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.6,
+    onPanResponderMove: (_event, gesture) => {
+      translateX.setValue(Math.max(0, Math.min(gesture.dx, 84)));
+    },
+    onPanResponderRelease: (_event, gesture) => {
+      if (gesture.dx >= REPLY_TRIGGER) onReply();
+      Animated.spring(translateX, {
+        toValue: 0,
+        useNativeDriver: true,
+        bounciness: 0,
+        speed: 24,
+      }).start();
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(translateX, {
+        toValue: 0,
+        useNativeDriver: true,
+        bounciness: 0,
+        speed: 24,
+      }).start();
+    },
+  });
 
   return (
     <Animated.View
@@ -124,7 +122,7 @@ export function SwipeToReply({
       {...panResponder.panHandlers}
     >
       <Pressable
-        onLongPress={() => onReplyRef.current()}
+        onLongPress={onReply}
         delayLongPress={350}
         accessibilityHint="Long press or swipe right to reply"
       >

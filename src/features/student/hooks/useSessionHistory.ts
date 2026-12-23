@@ -20,14 +20,20 @@ export const useSessionHistory = (profileId: string | undefined) => {
   const [historyError, setHistoryError] = useState(false);
   const deleting = useRef(new Set<string>());
 
-  const loadSessionHistory = useCallback(async () => {
-    if (!profileId) {
-      setLoadingHistory(true);
-      return;
-    }
+  // Account badalte hi loading render me hi dikhe, purani list ke
+  // upar "No sessions yet" ka jhooth nahi.
+  const [prevProfileId, setPrevProfileId] = useState(profileId);
+  if (prevProfileId !== profileId) {
+    setPrevProfileId(profileId);
+    setLoadingHistory(true);
+    setHistoryError(false);
+  }
+
+  // Sirf data laao, state yahan mat badlo: effect apne async hisse
+  // me result lagata hai, manual refresh neeche wale wrapper se.
+  const fetchSessionRows = useCallback(async (): Promise<any[]> => {
+    if (!profileId) return [];
     try {
-      setLoadingHistory(true);
-      setHistoryError(false);
       const { data, error } = await supabase
         .from('book_request')
         .select('*')
@@ -57,16 +63,31 @@ export const useSessionHistory = (profileId: string | undefined) => {
           ? stamp(a).localeCompare(stamp(b))
           : stamp(b).localeCompare(stamp(a));
       });
-      setSessionHistory(rows);
+      return rows;
     } catch (error) {
       logger.error('Error loading session history', error);
+      throw error;
+    }
+  }, [profileId]);
+
+  const loadSessionHistory = useCallback(async () => {
+    if (!profileId) {
+      setLoadingHistory(true);
+      return;
+    }
+    setLoadingHistory(true);
+    setHistoryError(false);
+    try {
+      setSessionHistory(await fetchSessionRows());
+      setHistoryError(false);
+    } catch {
       // Error ko khaali list mat bano: screen Retry dikhayegi.
       // Purani list ho to woh rehti hai, uske upar Retry note aayega.
       setHistoryError(true);
     } finally {
       setLoadingHistory(false);
     }
-  }, [profileId]);
+  }, [profileId, fetchSessionRows]);
 
   /**
    * Delete (not just cancel) the student's own session:
@@ -162,8 +183,20 @@ export const useSessionHistory = (profileId: string | undefined) => {
   };
 
   useEffect(() => {
-    loadSessionHistory();
     if (!profileId) return undefined;
+    let active = true;
+    void (async () => {
+      try {
+        const rows = await fetchSessionRows();
+        if (!active) return;
+        setSessionHistory(rows);
+        setHistoryError(false);
+      } catch {
+        if (active) setHistoryError(true);
+      } finally {
+        if (active) setLoadingHistory(false);
+      }
+    })();
     // Channel scoped to this student (a shared name collides across
     // mounts/accounts) and filtered to their own rows only.
     const channel = supabase
@@ -179,8 +212,8 @@ export const useSessionHistory = (profileId: string | undefined) => {
         () => loadSessionHistory(),
       )
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [loadSessionHistory, profileId]);
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [fetchSessionRows, loadSessionHistory, profileId]);
 
   return { sessionHistory, loadingHistory, historyError, refreshHistory: loadSessionHistory, deleteSession };
 };

@@ -38,14 +38,14 @@ describe('point 1: toolkit inputs keyboard ke upar', () => {
 
   it('grounding ke dono modals aur focus ke dono modals inset lagate hain', () => {
     const grounding = read(TOOLKIT_INPUT_SCREENS[1]);
-    expect(grounding).toContain('paddingBottom: grounding54321Scroll.keyboardInset');
-    expect(grounding).toContain('paddingBottom: describeWorldScroll.keyboardInset');
+    expect(grounding).toContain('paddingBottom: groundingInset');
+    expect(grounding).toContain('paddingBottom: describeInset');
     // Describe Your World ke 6 inputs par focus-scroll
-    expect(grounding.split('describeWorldScroll.scrollFocusedIntoView').length - 1)
+    expect(grounding.split('describeScrollFocused').length - 1)
       .toBeGreaterThanOrEqual(6);
     const focus = read(TOOLKIT_INPUT_SCREENS[2]);
-    expect(focus).toContain('paddingBottom: wordBuilderScroll.keyboardInset');
-    expect(focus).toContain('20 + wordBuilderScroll.keyboardInset');
+    expect(focus).toContain('paddingBottom: wordBuilderInset');
+    expect(focus).toContain('20 + wordBuilderInset');
   });
 });
 

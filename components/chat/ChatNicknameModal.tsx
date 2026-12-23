@@ -1,7 +1,7 @@
 // Chat ka nickname badalne wala chhota modal, Messages list ke
 // three-dots menu se khulta hai. Khali chhodo to nickname hat jata
 // hai aur asal naam wapas dikhta hai.
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateText } from '@/lib/validation';
@@ -17,9 +17,11 @@ export function ChatNicknameModal({ visible, initialNickname, onClose, onSave }:
   const keyboardInset = useKeyboardComposerInset();
   const [value, setValue] = useState(initialNickname);
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState({ visible, initialNickname });
+  if (prevOpen.visible !== visible || prevOpen.initialNickname !== initialNickname) {
+    setPrevOpen({ visible, initialNickname });
     if (visible) setValue(initialNickname);
-  }, [visible, initialNickname]);
+  }
 
   const save = () => {
     const checked = validateText(value, {

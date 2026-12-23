@@ -30,7 +30,7 @@ describe('mood calendar recommendation', () => {
     expect(calendar.indexOf('recommendation.title'))
       .toBeGreaterThan(calendar.indexOf('calendar.map'));
     expect(calendar).toContain('isSelectedToday && (');
-    expect(calendar).toContain("Today's suggestion: {recommendation.title}");
+    expect(calendar).toContain("Today&apos;s suggestion: {recommendation.title}");
   });
 });
 

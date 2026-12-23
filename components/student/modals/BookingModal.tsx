@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, Image, View, Text, TextInput, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -82,7 +82,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     return result;
   })();
 
-  useEffect(() => {
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (prevVisible !== visible) {
+    setPrevVisible(visible);
     if (!visible) {
       setStep('directory');
       setSearch('');
@@ -96,7 +98,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setSlotsError(null);
       setReasonDropped(false);
     }
-  }, [visible]);
+  }
 
   // Two screens: pick a person first, then date + time together on the
   // next screen (back returns to the list).

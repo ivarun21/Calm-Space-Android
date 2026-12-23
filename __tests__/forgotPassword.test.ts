@@ -298,7 +298,7 @@ describe('details check ki wajah saaf milti hai', () => {
     expect(screen).toContain("useState<Step>('details')");
     expect(screen).toContain('First answer these security questions');
     expect(screen).toContain('Now enter the email you use to log in');
-    expect(screen).toContain("button('Get OTP', submitEmail)");
+    expect(screen).toContain('<SubmitButton label="Get OTP" onPress={submitEmail} isLoading={isLoading} />');
     const details = screen.indexOf('const submitDetails');
     const email = screen.indexOf('const submitEmail');
     const request = screen.indexOf('requestInAppResetOtp(checked.value)');

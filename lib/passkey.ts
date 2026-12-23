@@ -73,22 +73,31 @@ export function passkeyReadiness(input: {
 }
 
 let nativeCache: NativePasskey | null | undefined;
+let nativeLoad: Promise<NativePasskey | null> | null = null;
+
+// Guarded lazy load: purani build mein native module nahi hota,
+// to load fail hone par null milta hai, app crash nahi karta.
+function loadNativePasskey(): Promise<NativePasskey | null> {
+  nativeLoad ??= import('react-native-passkey')
+    .then((mod) => {
+      const passkey = (mod as unknown as { Passkey?: NativePasskey }).Passkey;
+      nativeCache =
+        passkey && typeof passkey.isSupported === 'function' &&
+        passkey.isSupported()
+          ? passkey
+          : null;
+      return nativeCache;
+    })
+    .catch(() => {
+      nativeCache = null;
+      return null;
+    });
+  return nativeLoad;
+}
 
 function nativePasskey(): NativePasskey | null {
-  if (nativeCache !== undefined) return nativeCache;
-  try {
-    // Guarded: purani build mein native module nahi hota.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const mod = require('react-native-passkey') as { Passkey?: NativePasskey };
-    nativeCache =
-      mod.Passkey && typeof mod.Passkey.isSupported === 'function' &&
-      mod.Passkey.isSupported()
-        ? mod.Passkey
-        : null;
-  } catch {
-    nativeCache = null;
-  }
-  return nativeCache;
+  if (nativeCache === undefined) void loadNativePasskey();
+  return nativeCache ?? null;
 }
 
 export function getPasskeyReadiness(): PasskeyReadiness {
@@ -125,9 +134,9 @@ function passkeyApi() {
         data: { user?: { id: string } | null } | null; error: unknown;
       }>;
       list: () => Promise<{
-        data: Array<{
+        data: {
           id: string; friendly_name?: string; created_at?: string;
-        }> | null;
+        }[] | null;
         error: unknown;
       }>;
       delete: (input: { passkeyId: string }) => Promise<{ error: unknown }>;
@@ -149,7 +158,7 @@ function credentialJson(
 export async function registerPasskey(): Promise<
   { ok: true } | { ok: false; error: string }
 > {
-  const native = nativePasskey();
+  const native = await loadNativePasskey();
   if (!native || !isPasskeyAvailable()) return { ok: false, error: NOT_READY };
   try {
     const started = await passkeyApi().startRegistration();
@@ -174,7 +183,7 @@ export async function registerPasskey(): Promise<
 export async function signInWithPasskey(): Promise<
   { ok: true } | { ok: false; error: string }
 > {
-  const native = nativePasskey();
+  const native = await loadNativePasskey();
   if (!native || !isPasskeyAvailable()) return { ok: false, error: NOT_READY };
   try {
     const started = await passkeyApi().startAuthentication();
@@ -211,6 +220,7 @@ export type PasskeyListItem = {
 };
 
 export async function listPasskeys(): Promise<PasskeyListItem[]> {
+  await loadNativePasskey();
   if (!isPasskeyAvailable()) return [];
   try {
     const { data, error } = await passkeyApi().list();
@@ -228,6 +238,7 @@ export async function listPasskeys(): Promise<PasskeyListItem[]> {
 export async function deletePasskey(
   passkeyId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  await loadNativePasskey();
   if (!isPasskeyAvailable()) return { ok: false, error: NOT_READY };
   try {
     const { error } = await passkeyApi().delete({ passkeyId });

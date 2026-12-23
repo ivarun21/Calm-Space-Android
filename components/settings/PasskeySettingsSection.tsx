@@ -24,7 +24,15 @@ export function PasskeySettingsSection() {
     if (available) setItems(await listPasskeys());
   }, [available]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!available) return;
+    let alive = true;
+    void (async () => {
+      const passkeys = await listPasskeys();
+      if (alive) setItems(passkeys);
+    })();
+    return () => { alive = false; };
+  }, [available]);
 
   const beginRegister = async () => {
     setBusy(true);

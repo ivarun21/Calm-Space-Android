@@ -5,11 +5,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { logger } from '@/lib/logger';
 import { recordAudit } from '@/lib/integrity';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { presenceLabel, withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
 import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
-import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
+import { shouldCatchUp, shouldRetry , uniqueChannelName } from '@/lib/realtimeChannel';
 import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import {
@@ -45,7 +45,6 @@ import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { AutoRetry } from '@/components/AutoRetry';
@@ -68,9 +67,13 @@ export default function ExpertChatPage() {
     const currentUserId = session?.user.id ?? null;
     const { data: profile } = useProfile(currentUserId);
     const [studentProfile, setStudentProfile] = useState<AuthorDetails | null>(null);
+    const [prevRequestedStudentId, setPrevRequestedStudentId] = useState(requestedStudentId);
+    if (requestedStudentId !== prevRequestedStudentId) {
+        setPrevRequestedStudentId(requestedStudentId);
+        setStudentProfile(null);
+    }
     useEffect(() => {
         let alive = true;
-        setStudentProfile(null);
         if (!requestedStudentId) return;
         (async () => {
             const kind = parseChatParticipantReference(requestedStudentId)?.kind;
@@ -102,7 +105,7 @@ export default function ExpertChatPage() {
             currentUserId, currentUserId, studentId, studentId));
     const chatKey = chatReady ? `${expertId}:${studentId}` : null;
     const activeChatRef = useRef(chatKey);
-    activeChatRef.current = chatKey;
+    useLayoutEffect(() => { activeChatRef.current = chatKey; }, [chatKey]);
 
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
@@ -140,14 +143,16 @@ export default function ExpertChatPage() {
         if (isOnline) setRetryCount(count => count + 1);
     }), []);
 
-    useEffect(() => {
+    const [prevChatKey, setPrevChatKey] = useState<string | null | undefined>(undefined);
+    if (chatKey !== prevChatKey) {
+        setPrevChatKey(chatKey);
         setMessages([]);
         setDisplayedChatKey(null);
         setNewMessage('');
         setReplyTarget(null);
         setLoadFailed(false);
         setLoading(Boolean(chatKey));
-    }, [chatKey]);
+    }
 
     // Load as soon as BOTH profiles resolve. Only poll and subscribe while
     // this chat is focused, and discard responses from the previous account.
@@ -281,7 +286,7 @@ export default function ExpertChatPage() {
         };
 
         const channel = supabase
-            .channel(uniqueChannelName(`expert_chat_${expertId}_${studentId}`))
+            .channel(uniqueChannelName(`expert_chat_${expertId}_${studentId}_${retryCount}`))
             .on('postgres_changes', {
                 event: 'INSERT',
                 schema: 'public',

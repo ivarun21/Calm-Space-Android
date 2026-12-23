@@ -1,3 +1,9 @@
+import {
+  isMaintenanceDue, MAINTENANCE_INTERVAL_MS,
+} from '@/lib/appMaintenance';
+import { FEED_MAX_PAGES, FEED_MAX_POSTS, trimFeed } from '@/lib/pagination';
+import { CHAT_CACHE_MAX_CONVERSATIONS } from '@/lib/chatMessageCache';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
   setItem: jest.fn(async () => undefined),
@@ -8,12 +14,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('expo-image', () => ({
   Image: { clearDiskCache: jest.fn(async () => true) },
 }));
-
-import {
-  isMaintenanceDue, MAINTENANCE_INTERVAL_MS,
-} from '@/lib/appMaintenance';
-import { FEED_MAX_PAGES, FEED_MAX_POSTS, trimFeed } from '@/lib/pagination';
-import { CHAT_CACHE_MAX_CONVERSATIONS } from '@/lib/chatMessageCache';
 
 describe('app maintenance schedule', () => {
   const now = 1_800_000_000_000;

@@ -18,7 +18,7 @@ const AUDIENCE_LABELS: Record<string, string> = {
 };
 
 export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: string | null; inSheet?: boolean }) {
-  const { data = [], isLoading, isError, refetch, isRefetching } = useNotificationsByExpertId(expertId);
+  const { data = [], isLoading, isError, refetch } = useNotificationsByExpertId(expertId);
   const { mutateAsync: updateNotification, isPending: updating } = useUpdateNotification();
   const { mutateAsync: deleteNotification, isPending: deleting } = useDeleteNotification();
   const [editing, setEditing] = useState<Notification | null>(null);

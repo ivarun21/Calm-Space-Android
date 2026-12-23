@@ -1,3 +1,11 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  peekScreenCache, saveScreenCache, clearScreenCacheForUser,
+  screenCacheStorageKey,
+} from '@/lib/screenDataCache';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
@@ -8,14 +16,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     multiRemove: jest.fn(async () => undefined),
   },
 }));
-
-import * as fs from 'fs';
-import * as path from 'path';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  peekScreenCache, saveScreenCache, clearScreenCacheForUser,
-  screenCacheStorageKey,
-} from '@/lib/screenDataCache';
 
 // Varun 16 Dec 2026: har screen 2-3 second ke andar load ho, purane
 // phone par bhi. Admin panel (location, help, overview, users) slow tha.

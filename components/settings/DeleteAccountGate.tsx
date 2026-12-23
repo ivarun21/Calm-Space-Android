@@ -1,5 +1,5 @@
 // Deletion gate: export first, then password re-auth + typed DELETE.
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { deletionGateReady } from '@/lib/accountSettings';
@@ -37,9 +37,7 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
 
   // Also clear if the parent closes the gate some other way, so a typed
   // DELETE/password never survives into the next time it opens.
-  useEffect(() => {
-    if (!visible) { setTyped(''); setPassword(''); }
-  }, [visible]);
+  if (!visible && (typed || password)) { setTyped(''); setPassword(''); }
 
   const exportFirst = async () => {
     if (exporting || busy) return;

@@ -30,21 +30,8 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*', 'node_modules/*'],
     rules: {
-      // Disable path resolution checks as we use TypeScript for this
+      // Path resolution is checked by TypeScript.
       'import/no-unresolved': 'off',
-      // Reduce noise from unused vars in development
-      // Allow unescaped entities in JSX (common in React Native)
-      'react/no-unescaped-entities': 'warn',
-      // Relax some React hooks rules for development
-      'react-hooks/exhaustive-deps': 'warn',
-      // SDK 58 turned the React Compiler hook checks on as errors. The app
-      // has long-standing patterns they flag; keep them visible as warnings
-      // until each screen is reworked and phone-tested.
-      'react-hooks/refs': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/immutability': 'warn',
-      'react-hooks/purity': 'warn',
-      'react-hooks/preserve-manual-memoization': 'warn',
     },
   },
 ]);

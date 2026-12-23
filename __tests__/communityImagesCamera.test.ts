@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { applyCameraPermission } from '../plugins/withCameraPermission';
+
 // Community images square + poori dikhe, cut na ho; Create New Post
 // mein gallery ke saath camera photo/video bhi (Varun, 20 Dec 2026).
 const root = path.join(__dirname, '..');
@@ -103,7 +105,6 @@ describe('create new post camera option', () => {
     expect(plugin).toContain('withAndroidManifest');
     expect(plugin).toContain('android.permission.CAMERA');
     expect(plugin).toContain('android.permission.RECORD_AUDIO');
-    const { applyCameraPermission } = require('../plugins/withCameraPermission');
     const manifest = {
       manifest: {
         $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' },

@@ -1,10 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
 // Halka smooth skeleton: chat load hote time khaali screen ya
 // "No messages" ki jagah ye dikhta hai, phir messages fade se aate hain.
 export function ChatLoadingSkeleton({ variant = 'chat' }: { variant?: 'chat' | 'inbox' }) {
-  const pulse = useRef(new Animated.Value(0.45)).current;
+  const [pulse] = useState(() => new Animated.Value(0.45));
 
   useEffect(() => {
     const loop = Animated.loop(

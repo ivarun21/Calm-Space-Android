@@ -3,7 +3,7 @@ import type * as React from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { AutoRetry } from '@/components/AutoRetry';
 import { useAuth } from '@/providers/AuthProvider';
@@ -21,15 +21,20 @@ import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { validateText } from '@/lib/validation';
+import { getLocalDateKey } from '@/lib/moodSafety';
+import { Alert } from '@/lib/appAlert';
+import { BackButton } from '@/components/BackButton';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
+import { recordAudit } from '@/lib/integrity';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  ExpoSpeechRecognitionModule, useSpeechRecognitionEvent,
+} from 'expo-speech-recognition';
 
 // Pasted control characters never belong in stored text (newlines/tabs ok
 // in long text; single-line search drops every control character).
 const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
-import { getLocalDateKey } from '@/lib/moodSafety';
-import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
-import { withNetworkTimeout } from '@/lib/networkTimeout';
 
 // Readable date for anything the user sees (never a raw 2026-12-21).
 const formatDateKey = (key: string) => {
@@ -38,11 +43,6 @@ const formatDateKey = (key: string) => {
     ? key
     : d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 };
-import { recordAudit } from '@/lib/integrity';
-import { Ionicons } from '@expo/vector-icons';
-import {
-  ExpoSpeechRecognitionModule, useSpeechRecognitionEvent,
-} from 'expo-speech-recognition';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(45, (StatusBar.currentHeight ?? 0) + 20);
@@ -56,7 +56,6 @@ export default function Journal() {
   const { session, loading: authLoading } = useAuth();
   const userId = session?.user.id ?? null;
   const activeUserRef = useRef(userId);
-  activeUserRef.current = userId;
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadRetryNonce, setLoadRetryNonce] = useState(0);
@@ -73,11 +72,9 @@ export default function Journal() {
   const [listening, setListening] = useState(false);
   const [voiceLang, setVoiceLang] = useState<'hi-IN' | 'en-IN'>('hi-IN');
   const journalTextRef = useRef('');
-  journalTextRef.current = journalText;
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [selectedDate, setSelectedDate] = useState(getLocalDateKey());
   const selectedDateRef = useRef(selectedDate);
-  selectedDateRef.current = selectedDate;
   const [searchQuery, setSearchQuery] = useState('');
   const [gratitudeModal, setGratitudeModal] = useState(false);
   const [gratitudeInputs, setGratitudeInputs] = useState(['', '', '']);
@@ -93,10 +90,21 @@ export default function Journal() {
   const [backgroundImage, setBackgroundImage] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // Keep old account content out of memory while a new account's data loads.
+  // Async callbacks (load/save/speech) latest values refs se padhte
+  // hain; commit ke turant baad sync, render ke beech kabhi nahi.
+  useLayoutEffect(() => {
+    activeUserRef.current = userId;
+    journalTextRef.current = journalText;
+    selectedDateRef.current = selectedDate;
+  }, [userId, journalText, selectedDate]);
+
+  // Keep old account content out of memory while a new account's data
+  // loads: account/retry badalte hi render me hi saaf.
   // Legacy unscoped notes have no trustworthy owner. Never auto-import them.
-  useEffect(() => {
-    let active = true;
+  const journalLoadKey = `${userId ?? ''}:${loadRetryNonce}`;
+  const [prevJournalLoadKey, setPrevJournalLoadKey] = useState(journalLoadKey);
+  if (prevJournalLoadKey !== journalLoadKey) {
+    setPrevJournalLoadKey(journalLoadKey);
     setLoadedUserId(null);
     setLoadFailed(false);
     setJournalText('');
@@ -109,6 +117,10 @@ export default function Journal() {
     setGratitudeSaved(false);
     setIsDarkMode(false);
     setBackgroundImage(null);
+  }
+
+  useEffect(() => {
+    let active = true;
     if (!userId) return () => { active = false; };
 
     const applySaved = (rows: readonly (readonly [string, string | null])[]) => {
@@ -241,39 +253,6 @@ export default function Journal() {
   // Serialize rapid typing writes to prevent late writes replacing newer text.
   // Awaaz se journal: bolo, likha jaye. Likha hua text me judta hai,
   // baad me haath se badal bhi sakte ho. Permission sirf mic dabane par.
-  useSpeechRecognitionEvent('start', () => setListening(true));
-  useSpeechRecognitionEvent('end', () => setListening(false));
-  useSpeechRecognitionEvent('result', (event: any) => {
-    const transcript = String(event.results?.[0]?.transcript ?? '').trim();
-    if (!event.isFinal || !transcript) return;
-    const current = journalTextRef.current.trimEnd();
-    saveJournalText(current ? `${current} ${transcript}` : transcript);
-  });
-  useSpeechRecognitionEvent('error', (event: any) => {
-    setListening(false);
-    if (event.error === 'not-allowed') {
-      Alert.alert('Microphone permission', 'Allow microphone permission to write your journal by voice.');
-    } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-      Alert.alert('Voice writing', 'Could not hear that clearly. Please try again.');
-    }
-  });
-  const toggleVoice = async () => {
-    if (listening) {
-      ExpoSpeechRecognitionModule.stop();
-      return;
-    }
-    const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Microphone permission', 'Allow microphone permission to write your journal by voice.');
-      return;
-    }
-    ExpoSpeechRecognitionModule.start({
-      lang: voiceLang,
-      interimResults: true,
-      continuous: true,
-    });
-  };
-
   const saveJournalText = (rawText: string) => {
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
     if (selectedDate > getLocalDateKey()) return; // no future-dated entries
@@ -316,6 +295,39 @@ export default function Journal() {
         }, 800));
       })
       .catch(() => Alert.alert('Save failed', 'Your journal change could not be saved on this device.'));
+  };
+
+  useSpeechRecognitionEvent('start', () => setListening(true));
+  useSpeechRecognitionEvent('end', () => setListening(false));
+  useSpeechRecognitionEvent('result', (event: any) => {
+    const transcript = String(event.results?.[0]?.transcript ?? '').trim();
+    if (!event.isFinal || !transcript) return;
+    const current = journalTextRef.current.trimEnd();
+    saveJournalText(current ? `${current} ${transcript}` : transcript);
+  });
+  useSpeechRecognitionEvent('error', (event: any) => {
+    setListening(false);
+    if (event.error === 'not-allowed') {
+      Alert.alert('Microphone permission', 'Allow microphone permission to write your journal by voice.');
+    } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+      Alert.alert('Voice writing', 'Could not hear that clearly. Please try again.');
+    }
+  });
+  const toggleVoice = async () => {
+    if (listening) {
+      ExpoSpeechRecognitionModule.stop();
+      return;
+    }
+    const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Microphone permission', 'Allow microphone permission to write your journal by voice.');
+      return;
+    }
+    ExpoSpeechRecognitionModule.start({
+      lang: voiceLang,
+      interimResults: true,
+      continuous: true,
+    });
   };
 
   // Leaving must not drop the last typed lines: cancel the debounce
@@ -707,8 +719,8 @@ export default function Journal() {
         </View>
         {selectedDate !== getLocalDateKey() && (
           <TouchableOpacity onPress={openToday} style={{ minHeight: 48, justifyContent: 'center' }}
-            accessibilityRole="button" accessibilityLabel="Write today's entry">
-            <Text style={{ color: '#5B4BC4', fontWeight: '700' }}><Ionicons name="create-outline" size={15} color="#5B4BC4" /> Write today's entry ({formatDateKey(getLocalDateKey())})</Text>
+            accessibilityRole="button" accessibilityLabel="Write today&apos;s entry">
+            <Text style={{ color: '#5B4BC4', fontWeight: '700' }}><Ionicons name="create-outline" size={15} color="#5B4BC4" /> Write today&apos;s entry ({formatDateKey(getLocalDateKey())})</Text>
           </TouchableOpacity>
         )}
 
@@ -753,7 +765,7 @@ export default function Journal() {
           ))}
         {searchQuery.trim() && filteredJournal.length === 0 && filteredGratitude.length === 0 && (
           <Text style={{ fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 30 }}>
-            No entries match "{searchQuery.trim()}". Try a different search.
+            No entries match &quot;{searchQuery.trim()}&quot;. Try a different search.
           </Text>
         )}
         {hasMoreEntries && (
@@ -926,7 +938,7 @@ export default function Journal() {
             elevation: 4,
           }}>
             <Text style={{ color: colors.text, fontSize: 22, fontWeight: '700', marginBottom: 8, textAlign: 'center' }}>
-              3 Things You're Grateful For
+              3 Things You&apos;re Grateful For
             </Text>
             <Text style={{ color: colors.text, fontSize: 15, marginBottom: 16, textAlign: 'center', lineHeight: 21, opacity: 0.8 }}>
               {gratitudeDate === getLocalDateKey()

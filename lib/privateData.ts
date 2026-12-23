@@ -559,7 +559,7 @@ export async function migratePlainBookingReasons(studentId: string): Promise<num
       .select('id, expert_id, notes, reason')
       .eq('student_id', studentId).limit(200);
     if (error || !data) return 0;
-    for (const row of data as Array<Record<string, unknown>>) {
+    for (const row of data as Record<string, unknown>[]) {
       let plain = typeof row.reason === 'string' && row.reason
         ? row.reason
         : (typeof row.notes === 'string' ? row.notes : '');

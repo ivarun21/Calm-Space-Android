@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { connectionQuality, isOnlineState } from '../lib/networkStatus';
+
 jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
   default: {
@@ -8,8 +10,6 @@ jest.mock('@react-native-community/netinfo', () => ({
     fetch: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
   },
 }));
-
-import { isOnlineState } from '../lib/networkStatus';
 
 const root = path.join(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -77,7 +77,6 @@ describe('smooth animation', () => {
 
 describe('internet message sirf upar wali bar (Varun, 22 Dec)', () => {
   it('slow internet (2G/3G) par slow, band par offline, warna online', () => {
-    const { connectionQuality } = require('../lib/networkStatus');
     const base = { isConnected: true, isInternetReachable: true, type: 'cellular' };
     expect(connectionQuality({ ...base, details: { cellularGeneration: '2g' } })).toBe('slow');
     expect(connectionQuality({ ...base, details: { cellularGeneration: '3g' } })).toBe('slow');

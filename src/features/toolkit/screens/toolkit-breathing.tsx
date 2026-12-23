@@ -6,7 +6,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { Asset } from 'expo-asset';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Animated, AppState, Easing, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BackButton } from '@/components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,9 +28,14 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 // Box Breathing Visual Guide component (imported from home page)
 function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: number; isActive?: boolean }) {
   // Scale a fixed-size square instead of animating width/height on the JS thread.
-  const scale = React.useRef(new Animated.Value(1)).current;
-  const [phase, setPhase] = useState('Inhale');
-  const [count, setCount] = useState(0);
+  const [scale] = useState(() => new Animated.Value(1));
+  const [step, setStep] = useState(0);
+  const phase = ['Inhale', 'Hold', 'Exhale', 'Hold'][step % 4];
+  const [prevGuideKey, setPrevGuideKey] = useState(`${duration}|${isActive}`);
+  if (`${duration}|${isActive}` !== prevGuideKey) {
+    setPrevGuideKey(`${duration}|${isActive}`);
+    if (isActive) setStep(0);
+  }
   const animationRef = React.useRef<Animated.CompositeAnimation | null>(null);
 
   React.useEffect(() => {
@@ -38,8 +43,6 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
     // Restart from a known state on resume: the previous run may have
     // been stopped mid-phase with the square partly/fully expanded.
     scale.setValue(1);
-    setPhase('Inhale');
-    setCount(0);
     let isMounted = true;
     const phases = ['Inhale', 'Hold', 'Exhale', 'Hold'];
     let i = 0;
@@ -47,8 +50,6 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
 
     function animatePhase() {
       if (!isMounted) return;
-
-      setPhase(phases[i % 4]);
 
       // Stop any existing animation
       if (animationRef.current) {
@@ -66,7 +67,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
         animationRef.current.start(({ finished }) => {
           if (finished && isMounted) {
             i++;
-            setCount(i);
+            setStep(i);
             animatePhase();
           }
         });
@@ -81,7 +82,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
         animationRef.current.start(({ finished }) => {
           if (finished && isMounted) {
             i++;
-            setCount(i);
+            setStep(i);
             animatePhase();
           }
         });
@@ -94,7 +95,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
         phaseTimeout = setTimeout(() => {
           if (isMounted) {
             i++;
-            setCount(i);
+            setStep(i);
             animatePhase();
           }
         }, duration);
@@ -213,12 +214,14 @@ function BreathPacerWithAudio() {
     pausePlayback();
   };
 
-  React.useEffect(() => {
+  const [prevDidJustFinish, setPrevDidJustFinish] = useState(status.didJustFinish);
+  if (status.didJustFinish !== prevDidJustFinish) {
+    setPrevDidJustFinish(status.didJustFinish);
     if (status.didJustFinish) {
       setIsPlaying(false);
       setCurrentTrack(null);
     }
-  }, [status.didJustFinish]);
+  }
 
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
@@ -255,7 +258,41 @@ function BreathPacerWithAudio() {
       )}
     </View>
   );
-}// Customizable Breath Timer (imported from home page)
+}const BREATHING_EXERCISES = [
+  {
+    id: 'box',
+    title: ' Box Breathing',
+    description: 'Inhale for 4, hold for 4, exhale for 4, hold for 4 (perfect for focus)',
+    pattern: [
+      { label: 'Inhale', duration: 4000 },
+      { label: 'Hold', duration: 4000 },
+      { label: 'Exhale', duration: 4000 },
+      { label: 'Hold', duration: 4000 },
+    ]
+  },
+  {
+    id: '478',
+    title: ' 4-7-8 Breathing',
+    description: 'Inhale for 4, hold for 7, exhale for 8 (great for sleep and relaxation)',
+    pattern: [
+      { label: 'Inhale', duration: 4000 },
+      { label: 'Hold', duration: 7000 },
+      { label: 'Exhale', duration: 8000 },
+    ]
+  },
+  {
+    id: 'equal',
+    title: ' Star Breathing',
+    description: 'Inhale for 6, exhale for 6 (calming and balancing)',
+    pattern: [
+      { label: 'Inhale', duration: 6000 },
+      { label: 'Exhale', duration: 6000 },
+    ]
+  }
+];
+
+
+// Customizable Breath Timer (imported from home page)
 export default function ToolkitBreathing() {
   const router = useRouter();
   const [activeExercise, setActiveExercise] = useState<string | null>(null);
@@ -285,42 +322,9 @@ export default function ToolkitBreathing() {
     return () => clearInterval(t);
   }, [isRunning, isActive]);
 
-  const size = useRef(new Animated.Value(100)).current;
-  const ballX = useRef(new Animated.Value(0)).current;
-  const ballY = useRef(new Animated.Value(0)).current;
-
-  const breathingExercises = [
-    {
-      id: 'box',
-      title: ' Box Breathing',
-      description: 'Inhale for 4, hold for 4, exhale for 4, hold for 4 (perfect for focus)',
-      pattern: [
-        { label: 'Inhale', duration: 4000 },
-        { label: 'Hold', duration: 4000 },
-        { label: 'Exhale', duration: 4000 },
-        { label: 'Hold', duration: 4000 },
-      ]
-    },
-    {
-      id: '478',
-      title: ' 4-7-8 Breathing',
-      description: 'Inhale for 4, hold for 7, exhale for 8 (great for sleep and relaxation)',
-      pattern: [
-        { label: 'Inhale', duration: 4000 },
-        { label: 'Hold', duration: 7000 },
-        { label: 'Exhale', duration: 8000 },
-      ]
-    },
-    {
-      id: 'equal',
-      title: ' Star Breathing',
-      description: 'Inhale for 6, exhale for 6 (calming and balancing)',
-      pattern: [
-        { label: 'Inhale', duration: 6000 },
-        { label: 'Exhale', duration: 6000 },
-      ]
-    }
-  ];
+  const [size] = useState(() => new Animated.Value(100));
+  const [ballX] = useState(() => new Animated.Value(0));
+  const [ballY] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     let isMounted = true;
@@ -330,7 +334,7 @@ export default function ToolkitBreathing() {
     let currentAnimation: Animated.CompositeAnimation | null = null;
 
     if (isRunning && activeExercise && isActive) {
-      const exercise = breathingExercises.find(ex => ex.id === activeExercise);
+      const exercise = BREATHING_EXERCISES.find(ex => ex.id === activeExercise);
       if (!exercise) return;
 
       const animateBreathing = () => {
@@ -504,7 +508,7 @@ export default function ToolkitBreathing() {
     ballY.setValue(40);
     setActiveExercise(exerciseId);
     setIsRunning(true);
-    const chosen = breathingExercises.find((ex) => ex.id === exerciseId);
+    const chosen = BREATHING_EXERCISES.find((ex) => ex.id === exerciseId);
     void recordAudit('breathing.select', 'toolkit', exerciseId, {
       exercise: chosen ? chosen.title.trim() : exerciseId,
     });
@@ -548,7 +552,7 @@ export default function ToolkitBreathing() {
             </View>
           </View>
           <View style={styles.chipRow}>
-            {breathingExercises.map((ex) => (
+            {BREATHING_EXERCISES.map((ex) => (
               <TouchableOpacity key={ex.id} disabled={isRunning}
                 onPress={() => startExercise(ex.id)}
                 style={[styles.exChip, activeExercise === ex.id && styles.exChipActive]}
@@ -687,7 +691,7 @@ export default function ToolkitBreathing() {
         )}
 
         {/* Exercise Cards */}
-        {breathingExercises.map((exercise) => (
+        {BREATHING_EXERCISES.map((exercise) => (
           <View key={exercise.id} style={styles.exerciseCard}>
             <Text style={styles.exerciseTitle} numberOfLines={1} adjustsFontSizeToFit>{exercise.title}</Text>
             <Text style={styles.exerciseDescription}>{exercise.description}</Text>

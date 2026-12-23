@@ -5,7 +5,7 @@
  * registration, and message-push taps (including the cold-start
  * response) routed to the chat.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePermissions } from '@/lib/useAppPermissions';
 import {
   clearLastNotificationResponse,
@@ -44,7 +44,11 @@ export function useHomeNotifications({
   const [isRationaleVisible, setIsRationaleVisible] = useState(false);
   const rationaleShownFor = useRef<string | null>(null);
   const callbacksRef = useRef({ onMessageTap, onMoodTap, onEventTap, userId });
-  callbacksRef.current = { onMessageTap, onMoodTap, onEventTap, userId };
+  // Latest callbacks render ke baad, paint se pehle ref mein rakho;
+  // listener hamesha taaza callback hi bulayega.
+  useLayoutEffect(() => {
+    callbacksRef.current = { onMessageTap, onMoodTap, onEventTap, userId };
+  });
 
   // Unread badge + incoming-message phone notification for the whole
   // session. Started here (every role's home) and left running while

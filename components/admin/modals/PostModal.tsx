@@ -39,11 +39,9 @@ export const PostModal: React.FC<PostModalProps> = ({
   // wait it unlocks with the draft kept, so the admin can close
   // it or try again instead of force-closing the app.
   const [postingTimedOut, setPostingTimedOut] = useState(false);
+  if (postingTimedOut && (!visible || !isPosting)) setPostingTimedOut(false);
   useEffect(() => {
-    if (!visible || !isPosting) {
-      setPostingTimedOut(false);
-      return;
-    }
+    if (!visible || !isPosting) return;
     const timer = setTimeout(() => {
       setPostingTimedOut(true);
       Alert.alert(

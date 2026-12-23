@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -24,6 +23,14 @@ import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 type StudentLocation = NormalizedStudentLocation;
 
+type LocationsLoad =
+  | { kind: 'noop' }
+  | { kind: 'stale' }
+  | { kind: 'ok'; viewerId: string; requestSeq: number; rows: StudentLocation[];
+      regularCount: number; wanted: number }
+  | { kind: 'error'; viewerId: string; requestSeq: number; hadCache: boolean }
+  | { kind: 'failed'; viewerId: string; requestSeq: number; hadCache: boolean };
+
 // Emergency locations first, then newest first. Emergency rows
 // always load in full so an old SOS can never hide behind newer
 // rows; the rest arrive a page at a time.
@@ -40,7 +47,6 @@ const sortLocations = (rows: StudentLocation[]): StudentLocation[] =>
 const BACK_TOP_MARGIN = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function AdminLocation() {
-  const router = useRouter();
   const { session } = useAuth();
   const { data: adminProfile, isLoading: profileLoading } = useProfile(session?.user.id);
   const adminId = isAuthorizedAdminLocationViewer(session?.user.id, adminProfile) ? session!.user.id : null;
@@ -63,23 +69,14 @@ export default function AdminLocation() {
 
   // Client-side gating avoids cross-account cached data. Live RLS must
   // independently restrict location access to authorized ADMIN accounts.
-  const fetchStudentLocations = async (viewerId: string, refresh = false) => {
-    if (activeAdminId.current !== viewerId) return;
+  const fetchStudentLocationsData = useCallback(async (viewerId: string): Promise<LocationsLoad> => {
+    if (activeAdminId.current !== viewerId) return { kind: 'noop' };
     const requestSeq = ++fetchSeq.current;
     const startedAt = Date.now();
     const isCurrent = () =>
       activeAdminId.current === viewerId && fetchSeq.current === requestSeq;
     try {
-      // Show the last copy at once; the profile is already verified
-      // and server RLS is the real guard, so no extra identity
-      // roundtrip is needed before fetching.
       const cached = peekScreenCache<StudentLocation[]>(viewerId, 'admin-locations');
-      if (cached) {
-        setStudentLocations(sortLocations(cached));
-        setIsLoading(false);
-      } else if (!refresh) {
-        setIsLoading(true);
-      }
       const emergencyRows: unknown[] = [];
       let fetchError: unknown = null;
       for (let from = 0; ; from += 500) {
@@ -100,12 +97,9 @@ export default function AdminLocation() {
           .order('shared_at', { ascending: false }).range(0, wanted - 1);
       const data = [...emergencyRows, ...(regularData ?? [])];
       const error = regularError;
-      if (!isCurrent()) return;
+      if (!isCurrent()) return { kind: 'stale' };
       if (error) {
-        if (!cached) {
-          setStudentLocations([]);
-          Alert.alert('Location unavailable', 'Unable to load locations. Check your connection and try again.');
-        }
+        return { kind: 'error', viewerId, requestSeq, hadCache: Boolean(cached) };
       } else {
         const fetched = (data ?? [])
           .map(normalizeStudentLocation)
@@ -119,41 +113,79 @@ export default function AdminLocation() {
           else merged.delete(id);
         });
         const rows = sortLocations([...merged.values()]);
-        regularLoaded.current = regularData?.length ?? 0;
-        setHasMoreLocations((regularData?.length ?? 0) >= wanted);
-        setStudentLocations(rows);
-        saveScreenCache(viewerId, 'admin-locations', rows);
+        return {
+          kind: 'ok', viewerId, requestSeq, rows,
+          regularCount: regularData?.length ?? 0, wanted,
+        };
       }
     } catch {
-      if (isCurrent() &&
-          !peekScreenCache(viewerId, 'admin-locations')) {
-        setStudentLocations([]);
-        Alert.alert('Location unavailable', 'Unable to load locations. Please try again.');
-      }
-    } finally {
-      if (isCurrent()) {
-        setIsLoading(false);
-        setRefreshing(false);
-      }
+      if (!isCurrent()) return { kind: 'stale' };
+      return {
+        kind: 'failed', viewerId, requestSeq,
+        hadCache: Boolean(peekScreenCache(viewerId, 'admin-locations')),
+      };
     }
+  }, []);
+
+  const applyStudentLocations = useCallback((result: LocationsLoad) => {
+    if (result.kind === 'noop' || result.kind === 'stale') return;
+    const isCurrent = () =>
+      activeAdminId.current === result.viewerId && fetchSeq.current === result.requestSeq;
+    if (!isCurrent()) return;
+    if (result.kind === 'ok') {
+      regularLoaded.current = result.regularCount;
+      setHasMoreLocations(result.regularCount >= result.wanted);
+      setStudentLocations(result.rows);
+      saveScreenCache(result.viewerId, 'admin-locations', result.rows);
+    } else if (!result.hadCache) {
+      setStudentLocations([]);
+      Alert.alert('Location unavailable', result.kind === 'error'
+        ? 'Unable to load locations. Check your connection and try again.'
+        : 'Unable to load locations. Please try again.');
+    }
+    setIsLoading(false);
+    setRefreshing(false);
+  }, []);
+
+  const fetchStudentLocations = async (viewerId: string, refresh = false) => {
+    // Show the last copy at once; the profile is already verified
+    // and server RLS is the real guard, so no extra identity
+    // roundtrip is needed before fetching.
+    const cached = peekScreenCache<StudentLocation[]>(viewerId, 'admin-locations');
+    if (cached) {
+      setStudentLocations(sortLocations(cached));
+      setIsLoading(false);
+    } else if (!refresh) {
+      setIsLoading(true);
+    }
+    applyStudentLocations(await fetchStudentLocationsData(viewerId));
   };
+
+  const [prevAdminId, setPrevAdminId] = useState<string | null | undefined>(undefined);
+  if (adminId !== prevAdminId) {
+    setPrevAdminId(adminId);
+    setHasMoreLocations(false);
+    if (!adminId) {
+      setStudentLocations([]);
+      setIsLoading(false);
+      setRefreshing(false);
+    } else {
+      const cached = peekScreenCache<StudentLocation[]>(adminId, 'admin-locations');
+      setStudentLocations(cached ? sortLocations(cached) : []);
+      setIsLoading(!cached);
+    }
+  }
 
   useEffect(() => {
     activeAdminId.current = adminId;
     inactiveRequests.current.clear();
     realtimeChanges.current.clear();
     regularLoaded.current = 0;
-    setHasMoreLocations(false);
     fetchSeq.current += 1;
-    setStudentLocations([]);
-    if (!adminId) {
-      setIsLoading(false);
-      setRefreshing(false);
-      return;
-    }
+    if (!adminId) return;
 
     let active = true;
-    void fetchStudentLocations(adminId);
+    void fetchStudentLocationsData(adminId).then(applyStudentLocations);
     const applyLocation = (rawRow: unknown) => {
       const row = normalizeStudentLocation(rawRow);
       if (!active || activeAdminId.current !== adminId || !row) return;
@@ -195,7 +227,7 @@ export default function AdminLocation() {
       if (activeAdminId.current === adminId) activeAdminId.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [adminId]);
+  }, [adminId, fetchStudentLocationsData, applyStudentLocations]);
 
   const loadMoreLocations = async () => {
     if (!adminId || activeAdminId.current !== adminId || loadingMoreRef.current) return;

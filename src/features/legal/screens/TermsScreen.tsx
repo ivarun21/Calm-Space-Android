@@ -71,7 +71,7 @@ export default function TermsPage() {
             {"\n\n"}
             7. Your personal details will be handled according to our privacy policy. You can delete your account and data from Settings, or by emailing helpdesk.calmspaces@sgtuniversity.org.
             {"\n\n"}
-            8. The app is provided "as is" without warranties of any kind.
+            8. The app is provided &quot;as is&quot; without warranties of any kind.
             {"\n\n"}
             9. We may update these terms at any time. Continued use means you accept the new terms.
             {"\n\n"}

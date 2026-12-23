@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -28,7 +28,7 @@ const GLYPHS = {
 export type AppIconName = keyof typeof GLYPHS;
 
 export function AppIcon({ name, size = 46 }: { name: AppIconName; size?: number }) {
-  const float = useRef(new Animated.Value(0)).current;
+  const [float] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([

@@ -4,7 +4,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
@@ -57,16 +57,23 @@ const formatDateToLocalString = localDateString;
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
+const isPastSlotTime = (date: Date, hour: number, minute: number): boolean =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute).getTime() <= Date.now();
+
 export default function ExpertSchedulePage() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const {session} = useAuth();
   const {data: profile, isLoading: profileLoading} = useProfile(session?.user.id);
+  const profileId = profile?.id;
+  const profileName = profile?.name;
+  const profileType = profile?.type;
+  const registrationNumber = profile?.registration_number;
   const [loadError, setLoadError] = useState(false);
   const selectedDateRef = useRef<Date | null>(null);
   const ensuredForRef = useRef<string | null>(null);
 
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [customSlotModalVisible, setCustomSlotModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -78,7 +85,7 @@ export default function ExpertSchedulePage() {
   const scheduleLoadSeq = useRef(0);
   const slotLoadSeq = useRef(0);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
-  const [allSchedules, setAllSchedules] = useState<Map<string, TimeSlot[]>>(new Map());
+  const [allSchedules, setAllSchedules] = useState<Map<string, TimeSlot[]>>(() => new Map());
 
   // Custom slot form
   const [customSlot, setCustomSlot] = useState({
@@ -92,16 +99,20 @@ export default function ExpertSchedulePage() {
   // booking matches both), so every own-slot read merges id + reg
   // rows and dedupes by id. Warna purana slot expert ko dikhta hi
   // nahi tha aur student use book kar sakta tha.
-  const fetchOwnSlots = async (fromDate: string, toDate: string): Promise<TimeSlot[]> => {
-    if (!profile?.id) return [];
+  const fetchOwnSlots = useCallback(async (
+    expertId: string | undefined,
+    expertReg: string | number | null | undefined,
+    fromDate: string, toDate: string,
+  ): Promise<TimeSlot[]> => {
+    if (!expertId) return [];
     const queries = [
       supabase.from('expert_schedule').select('*')
-        .eq('expert_id', profile.id).gte('date', fromDate).lte('date', toDate),
+        .eq('expert_id', expertId).gte('date', fromDate).lte('date', toDate),
     ];
-    if (profile.registration_number) {
+    if (expertReg) {
       queries.push(
         supabase.from('expert_schedule').select('*')
-          .eq('expert_registration_number', profile.registration_number)
+          .eq('expert_registration_number', expertReg)
           .gte('date', fromDate).lte('date', toDate),
       );
     }
@@ -116,31 +127,108 @@ export default function ExpertSchedulePage() {
     }
     return [...byId.values()].sort((a, b) =>
       `${a.date}${a.start_time}`.localeCompare(`${b.date}${b.start_time}`));
-  };
+  }, []);
+
+  const loadAllSchedulesData = useCallback(async () => {
+    const requestSeq = ++scheduleLoadSeq.current;
+    try {
+      const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+      const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
+
+      const data = await fetchOwnSlots(
+        profileId, registrationNumber,
+        formatDateToLocalString(startOfMonth), formatDateToLocalString(endOfMonth));
+
+      if (scheduleLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
+      const scheduleMap = new Map<string, TimeSlot[]>();
+      data.forEach((slot: TimeSlot) => {
+        const dateKey = slot.date;
+        if (!scheduleMap.has(dateKey)) {
+          scheduleMap.set(dateKey, []);
+        }
+        scheduleMap.get(dateKey)?.push(slot);
+      });
+      return { kind: 'ok' as const, requestSeq, scheduleMap };
+    } catch (error) {
+      if (scheduleLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
+      logger.error('Error loading schedules:', error);
+      return { kind: 'error' as const, requestSeq };
+    }
+  }, [currentMonth, profileId, registrationNumber, fetchOwnSlots]);
+
+  const applyAllSchedules = useCallback(
+    (result: Awaited<ReturnType<typeof loadAllSchedulesData>>) => {
+      if (result.kind === 'stale' || scheduleLoadSeq.current !== result.requestSeq) return;
+      if (result.kind === 'ok') {
+        setLoadError(false);
+        setAllSchedules(result.scheduleMap);
+      } else {
+        setLoadError(true);
+      }
+    }, []);
+
+  const loadAllSchedules = useCallback(async () => {
+    applyAllSchedules(await loadAllSchedulesData());
+  }, [loadAllSchedulesData, applyAllSchedules]);
+
+  const loadSlotsData = useCallback(async (date: Date) => {
+    const requestSeq = ++slotLoadSeq.current;
+    try {
+      const dateString = formatDateToLocalString(date);
+      const data = await fetchOwnSlots(profileId, registrationNumber, dateString, dateString);
+
+      if (slotLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
+      return { kind: 'ok' as const, requestSeq, data };
+    } catch (error) {
+      if (slotLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
+      logger.error('Error loading slots:', error);
+      return { kind: 'error' as const, requestSeq };
+    }
+  }, [profileId, registrationNumber, fetchOwnSlots]);
+
+  const applySlots = useCallback((result: Awaited<ReturnType<typeof loadSlotsData>>) => {
+    if (result.kind === 'stale' || slotLoadSeq.current !== result.requestSeq) return;
+    if (result.kind === 'ok') {
+      setLoadError(false);
+      setSlots(result.data);
+    } else {
+      setLoadError(true);
+    }
+    setLoading(false);
+  }, []);
+
+  const loadSlotsForDate = useCallback(async (date: Date) => {
+    setLoading(true);
+    applySlots(await loadSlotsData(date));
+  }, [loadSlotsData, applySlots]);
+
 
   useEffect(() => {
-    if (!profile?.id) return;
+    if (!profileId) return;
     // Default slots for the next 30 days, ek baar per account;
     // deleted dates stay deleted. Month badalne par ensure dobara
     // nahi chalta, warna purana closure purana month likh deta tha.
-    if (ensuredForRef.current !== profile.id) {
-      ensuredForRef.current = profile.id;
-      void ensureAutoSlots(profile).then(() => loadAllSchedules());
+    if (ensuredForRef.current !== profileId) {
+      ensuredForRef.current = profileId;
+      void ensureAutoSlots({
+        id: profileId, name: profileName,
+        registration_number: registrationNumber, type: profileType,
+      }).then(() => loadAllSchedules());
     }
-    loadAllSchedules();
+    void loadAllSchedulesData().then(applyAllSchedules);
 
     const channel = supabase
-      .channel(uniqueChannelName(`expert_schedule_${profile.id}`))
+      .channel(uniqueChannelName(`expert_schedule_${profileId}`))
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'expert_schedule',
-          filter: `expert_id=eq.${profile.id}`,
+          filter: `expert_id=eq.${profileId}`,
         },
         () => {
-          loadAllSchedules();
+          void loadAllSchedules();
           if (selectedDateRef.current) void loadSlotsForDate(selectedDateRef.current);
         }
       )
@@ -149,57 +237,8 @@ export default function ExpertSchedulePage() {
     return () => {
       supabase.removeChannel(channel);
     };
-    // profile object identity nahi, sirf id/month par reload.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, currentMonth]);
-
-  const loadAllSchedules = async () => {
-    const requestSeq = ++scheduleLoadSeq.current;
-    try {
-      const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-      const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
-
-      const data = await fetchOwnSlots(
-        formatDateToLocalString(startOfMonth), formatDateToLocalString(endOfMonth));
-
-      if (scheduleLoadSeq.current !== requestSeq) return;
-      {
-        setLoadError(false);
-        const scheduleMap = new Map<string, TimeSlot[]>();
-        data.forEach((slot: TimeSlot) => {
-          const dateKey = slot.date;
-          if (!scheduleMap.has(dateKey)) {
-            scheduleMap.set(dateKey, []);
-          }
-          scheduleMap.get(dateKey)?.push(slot);
-        });
-        setAllSchedules(scheduleMap);
-      }
-    } catch (error) {
-      if (scheduleLoadSeq.current !== requestSeq) return;
-      logger.error('Error loading schedules:', error);
-      setLoadError(true);
-    }
-  };
-
-  const loadSlotsForDate = async (date: Date) => {
-    const requestSeq = ++slotLoadSeq.current;
-    setLoading(true);
-    try {
-      const dateString = formatDateToLocalString(date);
-      const data = await fetchOwnSlots(dateString, dateString);
-
-      if (slotLoadSeq.current !== requestSeq) return;
-      setLoadError(false);
-      setSlots(data);
-    } catch (error) {
-      if (slotLoadSeq.current !== requestSeq) return;
-      logger.error('Error loading slots:', error);
-      setLoadError(true);
-    } finally {
-      if (slotLoadSeq.current === requestSeq) setLoading(false);
-    }
-  };
+  }, [profileId, profileName, profileType, registrationNumber, currentMonth,
+    loadAllSchedules, loadAllSchedulesData, applyAllSchedules, loadSlotsForDate]);
 
   const handleDatePress = async (date: Date) => {
     selectedDateRef.current = date;
@@ -226,9 +265,7 @@ export default function ExpertSchedulePage() {
     const startTime = `${pad(startCheck.hour)}:${pad(startCheck.minute)}:00`;
     const endTime = `${pad(endCheck.hour)}:${pad(endCheck.minute)}:00`;
 
-    const startsAt = new Date(selectedDate.getFullYear(), selectedDate.getMonth(),
-      selectedDate.getDate(), startCheck.hour, startCheck.minute);
-    if (startsAt.getTime() <= Date.now()) {
+    if (isPastSlotTime(selectedDate, startCheck.hour, startCheck.minute)) {
       Alert.alert('Invalid Time', 'This time has already passed. Choose a future time.');
       return;
     }
@@ -286,7 +323,7 @@ export default function ExpertSchedulePage() {
             try {
               // Confirm ke samay fresh read: dusri device/booking se
               // slot badla ho to overlap wala custom slot na bane.
-              const fresh = await fetchOwnSlots(dateString, dateString);
+              const fresh = await fetchOwnSlots(profileId, registrationNumber, dateString, dateString);
               if (fresh.some(slot => startTime < slot.end_time && endTime > slot.start_time)) {
                 Alert.alert('Overlapping Slot', 'This time now overlaps an existing slot. Please choose another time.');
                 await loadSlotsForDate(selectedDate);
@@ -359,7 +396,7 @@ export default function ExpertSchedulePage() {
               // Re-read existing slots: local state may be stale, and a
               // custom slot (e.g. 9:30-10:20) must block overlapping
               // defaults, not only exact duplicates.
-              const existingSlots = await fetchOwnSlots(dateString, dateString);
+              const existingSlots = await fetchOwnSlots(profileId, registrationNumber, dateString, dateString);
 
               const now = Date.now();
               const slotsToAdd = DEFAULT_SLOTS

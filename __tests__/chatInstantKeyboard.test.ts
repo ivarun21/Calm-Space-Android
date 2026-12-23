@@ -1,3 +1,13 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import {
+  chatCacheStorageKey,
+  sanitizeCachedMessages,
+  CHAT_CACHE_LIMIT,
+} from '@/lib/chatMessageCache';
+import { keyboardComposerInset } from '@/lib/useComposerPadding';
+import type { ChatMessage } from '@/types/Message';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
@@ -8,16 +18,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     multiRemove: jest.fn(async () => undefined),
   },
 }));
-
-import * as fs from 'fs';
-import * as path from 'path';
-import {
-  chatCacheStorageKey,
-  sanitizeCachedMessages,
-  CHAT_CACHE_LIMIT,
-} from '@/lib/chatMessageCache';
-import { keyboardComposerInset } from '@/lib/useComposerPadding';
-import type { ChatMessage } from '@/types/Message';
 
 // Varun 16 Dec 2026: chat khulte hi messages turant dikhein, bheja
 // message turant dikhe, aur input/send keyboard ke upar rahein.
@@ -123,7 +123,7 @@ describe('instant chat load', () => {
 
   it('inbox cache bharta hai, logout cache saaf karta hai', () => {
     expect(read('src/features/student/screens/MessagesScreen.tsx'))
-      .toContain('seedChatCacheFromInbox(profile.id, visibleMessages)');
+      .toContain('seedChatCacheFromInbox(profileId, visibleMessages)');
     expect(read('lib/sessionLogout.ts'))
       .toContain('clearChatCacheForUser(userId)');
   });

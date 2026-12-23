@@ -1,6 +1,5 @@
-import { memo, useCallback, useEffect, useState, useRef } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import type * as React from 'react';
-import { logger } from "@/lib/logger";
 import { LinearGradient } from 'expo-linear-gradient';
 import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions } from "react-native";
 import { runAfterInteractions } from "@/lib/runAfterInteractions";
@@ -16,6 +15,9 @@ import { useRouter } from "expo-router";
 
 import { PinchZoomView } from "@/components/PinchZoomView";
 import { Alert } from '@/lib/appAlert';
+import {
+  Canvas as SkiaCanvas, Path as SkiaPath, Group as SkiaGroup, Skia as SkiaApi,
+} from "@shopify/react-native-skia";
 
 // Surrounding UI only (header, template strip, colour tray, canvas card,
 // action buttons) in the app's yellowish + purple forced-light theme.
@@ -25,21 +27,7 @@ import { Alert } from '@/lib/appAlert';
 // separate SVG views: pinch zoom then scales one GPU texture
 // instead of redrawing every part on every frame, which was the
 // zoom lag. The canvas is rendered at double size and scaled down
-// so zooming in stays sharp. If Skia is unavailable the old SVG
-// canvas below is used unchanged.
-let SkiaCanvas: any = null;
-let SkiaPath: any = null;
-let SkiaGroup: any = null;
-let SkiaApi: any = null;
-try {
-  const Skia = require("@shopify/react-native-skia");
-  SkiaCanvas = Skia.Canvas;
-  SkiaPath = Skia.Path;
-  SkiaGroup = Skia.Group;
-  SkiaApi = Skia.Skia;
-} catch (error) {
-  logger.warn('Skia not available in this environment:', error instanceof Error ? error.message : String(error));
-}
+// so zooming in stays sharp.
 
 type MandalaPartData = {
   id: number;
@@ -82,12 +70,12 @@ const MandalaPart = memo(function MandalaPart({ part, strokeWidth, register }: {
 // Hint text keeps its own zoom state: pinch zoom must not
 // re-render the whole screen just to update "1.5x".
 const CanvasHint = memo(function CanvasHint({ register }: {
-  register: { current: ((zoom: number) => void) | null };
+  register: (setZoom: ((zoom: number) => void) | null) => void;
 }) {
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
-    register.current = setZoom;
-    return () => { register.current = null; };
+    register(setZoom);
+    return () => { register(null); };
   }, [register]);
   return (
     <Text style={styles.canvasHint}>
@@ -106,7 +94,7 @@ const SkiaMandalaCanvas = memo(function SkiaMandalaCanvas({ template, size, regi
   // raha tha, zoom karte hi phone ki haalat kharab ho jati thi.
   const scale = size / 500;
   const outline = (() => {
-    const combined = SkiaApi?.Path?.Make?.();
+    const combined: any = SkiaApi?.Path?.Make?.();
     if (!combined) return null;
     parts.forEach((part) => combined.addPath(part.path));
     return combined;
@@ -212,6 +200,9 @@ const SampleMandala = () => {
   const [selectedTemplate, setSelectedTemplate] = useState<MandalaTemplate | null>(null);
   const [hasColouring, setHasColouring] = useState(false);
   const zoomHintRef = useRef<((zoom: number) => void) | null>(null);
+  const registerZoomHint = useCallback((setZoom: ((zoom: number) => void) | null) => {
+    zoomHintRef.current = setZoom;
+  }, []);
 
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [selectedColor, setSelectedColor] = useState<string>("#FF0000");
@@ -228,13 +219,13 @@ const SampleMandala = () => {
 
   // Switching template, clearing or closing throws the colouring
   // away, so confirm first whenever anything is coloured.
-  const confirmDiscard = (action: () => void) => {
+  const confirmDiscard = useCallback((action: () => void) => {
     if (!hasColouring) { action(); return; }
     Alert.alert('Discard colouring?', 'Your current colouring will be lost.', [
       { text: 'Keep colouring', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: action },
     ]);
-  };
+  }, [hasColouring]);
 
   // Hardware back asks before throwing the colouring away, same as
   // the on-screen close button.
@@ -244,16 +235,14 @@ const SampleMandala = () => {
       return true;
     });
     return () => subscription.remove();
-    // confirmDiscard reads the latest colouring via this dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasColouring, router]);
+  }, [confirmDiscard, router]);
 
   // Stable tap handler (refs, not deps) so memoised paths do not
   // re-render when the selected colour/template changes either.
   const selectedColorRef = useRef(selectedColor);
-  selectedColorRef.current = selectedColor;
+  useLayoutEffect(() => { selectedColorRef.current = selectedColor; }, [selectedColor]);
   const selectedTemplateRef = useRef(selectedTemplate);
-  selectedTemplateRef.current = selectedTemplate;
+  useLayoutEffect(() => { selectedTemplateRef.current = selectedTemplate; }, [selectedTemplate]);
   // Fill setters of the mounted paths, so a tap recolours one part
   // directly without re-rendering the screen.
   const fillSettersRef = useRef(new Map<number, { setFill: (fill: string) => void; defaultFill: string }>());
@@ -490,7 +479,7 @@ const SampleMandala = () => {
                       backgroundColor: "#FFFFFF",
                     }}
                   >
-                    {SkiaCanvas ? (
+                    {getParsedParts(selectedTemplate).length > 0 ? (
                       <SkiaMandalaCanvas
                         template={selectedTemplate}
                         size={canvasSize}
@@ -508,7 +497,7 @@ const SampleMandala = () => {
                   </View>
                 </PinchZoomView>
               </View>
-              <CanvasHint register={zoomHintRef} />
+              <CanvasHint register={registerZoomHint} />
             </>
           ) : (
             <View style={[styles.emptyCanvas, { width: canvasSize, height: canvasSize }]}>

@@ -1,5 +1,3 @@
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-
 import {
   fetchPublicProfilesByIds,
   searchPublicStudents,
@@ -7,6 +5,8 @@ import {
   PEOPLE_SEARCH_COLUMNS,
   PUBLIC_PROFILE_COLUMNS,
 } from '@/lib/publicProfiles';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 function fakeClient(results: Record<string, { data: any; error: any }>) {
   const calls: { source: string; columns?: string; filter?: string; limit?: number }[] = [];

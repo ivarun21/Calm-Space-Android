@@ -42,34 +42,46 @@ async function headCount(
 export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
-  const [counts, setCounts] = useState<Record<string, Count>>({});
-  const [bookings, setBookings] = useState<AdminBooking[]>([]);
+  // Aakhri copy pehle render se hi dikhao, taaza peeche se aayegi.
+  const cachedOverview = useCallback(() => (accountId
+    ? peekScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(
+        accountId, 'admin-overview')
+    : null), [accountId]);
+  const [counts, setCounts] = useState<Record<string, Count>>(
+    () => cachedOverview()?.counts ?? {});
+  const [bookings, setBookings] = useState<AdminBooking[]>(
+    () => cachedOverview()?.bookings ?? []);
   const [bookingsUnavailable, setBookingsUnavailable] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedOverview());
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [bookingsExpanded, setBookingsExpanded] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   // SOS may only say "all clear" after a fresh successful check
   // in this visit: a saved copy or a failed check never counts.
   const [sosFresh, setSosFresh] = useState(false);
   const loadSeq = useRef(0);
 
-  const load = useCallback(async () => {
-    const requestSeq = ++loadSeq.current;
+  // Account badle to uski aakhri copy turant dikhao aur SOS ko
+  // phir se taaza check ke bina "all clear" mat kaho.
+  const [prevAccountId, setPrevAccountId] = useState(accountId);
+  if (prevAccountId !== accountId) {
+    setPrevAccountId(accountId);
     setRefreshing(true);
     setSosFresh(false);
-    // Aakhri copy turant dikhao, taaza peeche se aayegi.
-    if (accountId) {
-      const cached = peekScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(
-        accountId, 'admin-overview');
-      if (cached) {
-        setCounts(cached.counts);
-        setBookings(cached.bookings);
-        setLoading(false);
-      }
+    const cached = cachedOverview();
+    if (cached) {
+      setCounts(cached.counts);
+      setBookings(cached.bookings);
+      setLoading(false);
     }
+  }
+
+  // Taaza ginti + booking laakar lagao. State sirf jawab aane
+  // ke baad badalta hai; shuru wala refreshing/cache upar
+  // render me ya load() ke event hisse me hota hai.
+  const fetchOverview = useCallback(async (requestSeq: number) => {
     const today = todayIsoDate();
     // Ginti aur booking list ek saath — pehle ginti khatm hone ka
     // wait karke phir booking aati thi, dugna time lagta tha.
@@ -112,7 +124,23 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
     }
   }, [accountId]);
 
-  useEffect(() => { void load(); }, [load]);
+  const load = useCallback(async () => {
+    const requestSeq = ++loadSeq.current;
+    setRefreshing(true);
+    setSosFresh(false);
+    const cached = cachedOverview();
+    if (cached) {
+      setCounts(cached.counts);
+      setBookings(cached.bookings);
+      setLoading(false);
+    }
+    await fetchOverview(requestSeq);
+  }, [cachedOverview, fetchOverview]);
+
+  useEffect(() => {
+    const requestSeq = ++loadSeq.current;
+    void (async () => { await fetchOverview(requestSeq); })();
+  }, [fetchOverview]);
 
   const visible = useMemo(
     () => filterAdminBookings(bookings, statusFilter, query),
@@ -184,14 +212,6 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
     );
   };
 
-  const cards: { key: string; label: string; icon: string; onPress?: () => void }[] = [
-    { key: 'pending', label: 'Pending bookings', icon: 'time-outline', onPress: () => setStatusFilter('pending') },
-    { key: 'todays', label: "Today's sessions", icon: 'calendar-outline' },
-    { key: 'sos', label: 'Active SOS', icon: 'alert-circle-outline', onPress: onOpenSos },
-    { key: 'help', label: 'Help messages', icon: 'help-circle-outline', onPress: onOpenReports },
-    { key: 'reports', label: 'Pending reports', icon: 'flag-outline', onPress: onOpenReports },
-  ];
-
   const weekBars = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i));
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -226,7 +246,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
           <Text style={styles.darkSub}>Tap to filter below</Text>
         </TouchableOpacity>
         <View style={styles.darkCard} accessible accessibilityLabel={`Today's sessions: ${counts.todays ?? 'not available'}`}>
-          <Text style={styles.darkLab}>Today's Sessions</Text>
+          <Text style={styles.darkLab}>Today&apos;s Sessions</Text>
           <Text style={styles.darkVal}>{val('todays')}</Text>
           <Text style={styles.darkSub}>Pending + approved</Text>
         </View>

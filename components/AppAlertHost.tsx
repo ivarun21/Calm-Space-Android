@@ -12,8 +12,8 @@ export default function AppAlertHost() {
   const [current, setCurrent] = useState<AppAlertRequest | null>(null);
   const currentRef = useRef<AppAlertRequest | null>(null);
   const queueRef = useRef<AppAlertRequest[]>([]);
-  const scale = useRef(new Animated.Value(0.92)).current;
-  const fade = useRef(new Animated.Value(0)).current;
+  const [scale] = useState(() => new Animated.Value(0.92));
+  const [fade] = useState(() => new Animated.Value(0));
 
   useEffect(() => subscribeAppAlert((request) => {
     // Capped, de-duplicated queue: a polling screen alerting on every

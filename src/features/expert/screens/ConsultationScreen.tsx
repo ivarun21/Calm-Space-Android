@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { decryptMessageRows } from '@/lib/privateData';
@@ -46,10 +46,10 @@ export default function ConsultationPage() {
 
     const { session } = useAuth();
     const { data: profile } = useProfile(session?.user.id);
+    const profileId = profile?.id;
 
     const [searchText, setSearchText] = useState('');
     const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [groupedConversations, setGroupedConversations] = useState<GroupedConversation[]>([]);
     const [isSelectMode, setIsSelectMode] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [menuTarget, setMenuTarget] = useState<GroupedConversation | null>(null);
@@ -60,22 +60,155 @@ export default function ConsultationPage() {
     const notifiedMessageIds = useRef(new Set<string>());
     const { blockedIds, block, unblock } = useBlockedUsers(session?.user.id ?? null);
     const blockedIdsRef = useRef(blockedIds);
-    blockedIdsRef.current = blockedIds;
+    useLayoutEffect(() => { blockedIdsRef.current = blockedIds; }, [blockedIds]);
     const [loadError, setLoadError] = useState(false);
     // Pehla load pura hone tak "No Messages" nahi: skeleton.
     const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
     // Hide cutoffs / partner profiles from the last load, so realtime
     // regrouping applies the same filters and names as loadMessages.
-    const clearCutoffsRef = useRef(new Map<string, number>());
-    const partnerProfilesRef = useRef(new Map<string, { name: string | null; type: string | null; pic: number | null }>());
+    const [clearCutoffs, setClearCutoffs] = useState(() => new Map<string, number>());
+    const [partnerProfiles, setPartnerProfiles] = useState(
+        () => new Map<string, { name: string | null; type: string | null; pic: number | null }>());
+
+    const groupMessagesBySender = useCallback((allMessages: ChatMessage[]): GroupedConversation[] => {
+        // Partner identity from any incoming message, as a fallback when
+        // the profile lookup has no row: the latest message may be our
+        // own, and messages has no receiver_name column.
+        const incomingIdentity = new Map<string, { name: string; type: string }>();
+        for (const message of allMessages) {
+            if (message.sender_id !== profileId && !incomingIdentity.has(message.sender_id)) {
+                incomingIdentity.set(message.sender_id, {
+                    name: message.sender_name,
+                    type: message.sender_type,
+                });
+            }
+        }
+
+        const visible = allMessages.filter(message => {
+            const partnerId = message.sender_id === profileId ? message.receiver_id : message.sender_id;
+            return isMessageVisibleAfterClear(message, clearCutoffs.get(partnerId) ?? null);
+        });
+
+        const grouped = visible.reduce((acc, message) => {
+            const partnerId = message.sender_id === profileId ? message.receiver_id : message.sender_id;
+
+            if (!acc[partnerId]) {
+                const partnerProfile = partnerProfiles.get(partnerId);
+                const fallback = incomingIdentity.get(partnerId);
+                acc[partnerId] = {
+                    sender_id: partnerId,
+                    sender_name: partnerProfile?.name || fallback?.name || 'Calm Space member',
+                    sender_type: (partnerProfile?.type || fallback?.type || 'STUDENT').toUpperCase(),
+                    latest_message: message.message,
+                    latest_timestamp: message.created_at,
+                    message_count: 1,
+                    is_read: message.is_read,
+                    sender_profile_picture_index: partnerProfile?.pic ?? null,
+                    unread_count: message.sender_id !== profileId && !message.is_read ? 1 : 0
+                };
+            } else {
+                const currentTimestamp = new Date(message.created_at);
+                const latestTimestamp = new Date(acc[partnerId].latest_timestamp);
+
+                if (currentTimestamp > latestTimestamp) {
+                    acc[partnerId].latest_message = message.message;
+                    acc[partnerId].latest_timestamp = message.created_at;
+                    acc[partnerId].is_read = message.is_read;
+                }
+                if (message.sender_id !== profileId && !message.is_read) {
+                    acc[partnerId].unread_count = (acc[partnerId].unread_count ?? 0) + 1;
+                }
+                acc[partnerId].message_count += 1;
+            }
+
+            return acc;
+        }, {} as Record<string, GroupedConversation>);
+
+        return Object.values(grouped).sort((a, b) =>
+            new Date(b.latest_timestamp).getTime() - new Date(a.latest_timestamp).getTime()
+        );
+    }, [profileId, clearCutoffs, partnerProfiles]);
+
+    const groupedConversations = useMemo(
+        () => groupMessagesBySender(messages),
+        [messages, groupMessagesBySender],
+    );
+    const partnerIdsKey = groupedConversations.map(c => c.sender_id).join(',');
+
+    // Local-hide cutoffs for this account (same pattern as student inbox).
+    const loadClearCutoffs = useCallback(async (ownerId: string): Promise<Map<string, number>> => {
+        try {
+            const keys = (await AsyncStorage.getAllKeys())
+                .filter(key => key.startsWith(chatClearPrefix(ownerId)));
+            if (keys.length === 0) return new Map();
+            return parseChatClearCutoffs(ownerId, await AsyncStorage.multiGet(keys));
+        } catch {
+            return new Map();
+        }
+    }, []);
+
+    const loadMessagesData = useCallback(async (ownerId: string) => {
+        try {
+
+            const { data: messagesData, error } = await supabase
+                .from('messages')
+                .select('*')
+                .or(`sender_id.eq.${ownerId},receiver_id.eq.${ownerId}`)
+                .order('created_at', { ascending: false })
+                .limit(1000);
+
+            if (error || !messagesData) {
+                logger.error('Error loading messages:', error);
+                // Keep whatever is on screen; flag it so the empty state
+                // shows a retry instead of a silent "No Messages".
+                return { kind: 'error' as const, ownerId };
+            }
+
+            const clearCutoffs = await loadClearCutoffs(ownerId);
+
+            // Resolve partner names/types from profiles: when the expert
+            // sent last, the message row only carries the expert's name.
+            const partnerIds = Array.from(new Set(messagesData.map(msg =>
+                msg.sender_id === ownerId ? msg.receiver_id : msg.sender_id)));
+            const { data: profilesData, error: profilesError } =
+                await fetchPublicProfilesByIds(partnerIds);
+            let partnerProfiles = null;
+            if (profilesError) {
+                logger.error('Error fetching partner profiles:', profilesError);
+            } else {
+                partnerProfiles = new Map(
+                    profilesData.map(p => [p.id, { name: p.name, type: p.type, pic: p.profile_picture_index }]));
+            }
+
+            const decryptedMessages = await decryptMessageRows(messagesData, ownerId);
+            return {
+                kind: 'ok' as const, ownerId, messages: decryptedMessages,
+                clearCutoffs, partnerProfiles,
+            };
+        } catch (error) {
+            logger.error('Error loading messages:', error);
+            return { kind: 'error' as const, ownerId };
+        }
+    }, [loadClearCutoffs]);
+
+    const applyMessages = useCallback((result: Awaited<ReturnType<typeof loadMessagesData>>) => {
+        if (result.kind === 'error') {
+            setLoadError(true);
+            setSettledAccountId(result.ownerId);
+            return;
+        }
+        setClearCutoffs(result.clearCutoffs);
+        if (result.partnerProfiles) setPartnerProfiles(result.partnerProfiles);
+        setLoadError(false);
+        setSettledAccountId(result.ownerId);
+        setMessages(result.messages);
+    }, []);
 
     // Reload on focus so returning from a chat refreshes previews.
     useFocusEffect(
         useCallback(() => {
-            if (profile?.id) void loadMessages();
-            // loadMessages reads the current profile; reload when it arrives.
-            // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, [profile?.id])
+            if (profileId) void loadMessagesData(profileId).then(applyMessages);
+        }, [profileId, loadMessagesData, applyMessages])
     );
 
     // Block ke baad bhi purani conversations dikhti rehti hain;
@@ -114,13 +247,9 @@ export default function ConsultationPage() {
                             { type: 'message', senderId: newMessage.sender_id }
                         ).catch(() => logger.warn('Local notification unavailable'));
                     }
-                    setMessages(prev => {
-                        const exists = prev.some(msg => msg.id === newMessage.id);
-                        if (exists) return prev;
-                        const updatedMessages = [newMessage, ...prev];
-                        setGroupedConversations(groupMessagesBySender(updatedMessages));
-                        return updatedMessages;
-                    });
+                    setMessages(prev => prev.some(msg => msg.id === newMessage.id)
+                        ? prev
+                        : [newMessage, ...prev]);
                 }
             )
             .on(
@@ -135,14 +264,9 @@ export default function ConsultationPage() {
                     logger.debug('Message updated');
                     const [updatedMessage] = await decryptMessageRows(
                         [payload.new as ChatMessage], profile.id);
-                    setMessages(prev => {
-                        const updated = prev.map(msg => 
-                            msg.id === updatedMessage.id ? updatedMessage : msg
-                        );
-                        const grouped = groupMessagesBySender(updated);
-                        setGroupedConversations(grouped);
-                        return updated;
-                    });
+                    setMessages(prev => prev.map(msg =>
+                        msg.id === updatedMessage.id ? updatedMessage : msg
+                    ));
                 }
             )
             .subscribe();
@@ -152,124 +276,6 @@ export default function ConsultationPage() {
         };
     }, [profile]);
 
-
-    const groupMessagesBySender = (allMessages: ChatMessage[]): GroupedConversation[] => {
-        // Partner identity from any incoming message, as a fallback when
-        // the profile lookup has no row: the latest message may be our
-        // own, and messages has no receiver_name column.
-        const incomingIdentity = new Map<string, { name: string; type: string }>();
-        for (const message of allMessages) {
-            if (message.sender_id !== profile?.id && !incomingIdentity.has(message.sender_id)) {
-                incomingIdentity.set(message.sender_id, {
-                    name: message.sender_name,
-                    type: message.sender_type,
-                });
-            }
-        }
-
-        const visible = allMessages.filter(message => {
-            const partnerId = message.sender_id === profile?.id ? message.receiver_id : message.sender_id;
-            return isMessageVisibleAfterClear(message, clearCutoffsRef.current.get(partnerId) ?? null);
-        });
-
-        const grouped = visible.reduce((acc, message) => {
-            const partnerId = message.sender_id === profile?.id ? message.receiver_id : message.sender_id;
-
-            if (!acc[partnerId]) {
-                const partnerProfile = partnerProfilesRef.current.get(partnerId);
-                const fallback = incomingIdentity.get(partnerId);
-                acc[partnerId] = {
-                    sender_id: partnerId,
-                    sender_name: partnerProfile?.name || fallback?.name || 'Calm Space member',
-                    sender_type: (partnerProfile?.type || fallback?.type || 'STUDENT').toUpperCase(),
-                    latest_message: message.message,
-                    latest_timestamp: message.created_at,
-                    message_count: 1,
-                    is_read: message.is_read,
-                    sender_profile_picture_index: partnerProfile?.pic ?? null,
-                    unread_count: message.sender_id !== profile?.id && !message.is_read ? 1 : 0
-                };
-            } else {
-                const currentTimestamp = new Date(message.created_at);
-                const latestTimestamp = new Date(acc[partnerId].latest_timestamp);
-
-                if (currentTimestamp > latestTimestamp) {
-                    acc[partnerId].latest_message = message.message;
-                    acc[partnerId].latest_timestamp = message.created_at;
-                    acc[partnerId].is_read = message.is_read;
-                }
-                if (message.sender_id !== profile?.id && !message.is_read) {
-                    acc[partnerId].unread_count = (acc[partnerId].unread_count ?? 0) + 1;
-                }
-                acc[partnerId].message_count += 1;
-            }
-
-            return acc;
-        }, {} as Record<string, GroupedConversation>);
-
-        return Object.values(grouped).sort((a, b) =>
-            new Date(b.latest_timestamp).getTime() - new Date(a.latest_timestamp).getTime()
-        );
-    };
-
-    // Local-hide cutoffs for this account (same pattern as student inbox).
-    const loadClearCutoffs = async (ownerId: string): Promise<Map<string, number>> => {
-        try {
-            const keys = (await AsyncStorage.getAllKeys())
-                .filter(key => key.startsWith(chatClearPrefix(ownerId)));
-            if (keys.length === 0) return new Map();
-            return parseChatClearCutoffs(ownerId, await AsyncStorage.multiGet(keys));
-        } catch {
-            return new Map();
-        }
-    };
-
-    const loadMessages = async () => {
-        try {
-            if (!profile) return;
-
-            const { data: messagesData, error } = await supabase
-                .from('messages')
-                .select('*')
-                .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
-                .order('created_at', { ascending: false })
-                .limit(1000);
-
-            if (error || !messagesData) {
-                logger.error('Error loading messages:', error);
-                // Keep whatever is on screen; flag it so the empty state
-                // shows a retry instead of a silent "No Messages".
-                setLoadError(true);
-                setSettledAccountId(profile.id);
-                return;
-            }
-
-            clearCutoffsRef.current = await loadClearCutoffs(profile.id);
-
-            // Resolve partner names/types from profiles: when the expert
-            // sent last, the message row only carries the expert's name.
-            const partnerIds = Array.from(new Set(messagesData.map(msg =>
-                msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id)));
-            const { data: profilesData, error: profilesError } =
-                await fetchPublicProfilesByIds(partnerIds);
-            if (profilesError) {
-                logger.error('Error fetching partner profiles:', profilesError);
-            } else {
-                partnerProfilesRef.current = new Map(
-                    profilesData.map(p => [p.id, { name: p.name, type: p.type, pic: p.profile_picture_index }]));
-            }
-
-            setLoadError(false);
-            setSettledAccountId(profile.id);
-            const decryptedMessages = await decryptMessageRows(messagesData, profile.id);
-            setMessages(decryptedMessages);
-            setGroupedConversations(groupMessagesBySender(decryptedMessages));
-        } catch (error) {
-            logger.error('Error loading messages:', error);
-            setLoadError(true);
-            if (profile) setSettledAccountId(profile.id);
-        }
-    };
 
     const senderTypeIcon = (type?: string | null) => {
         const t = (type ?? '').toUpperCase();
@@ -297,10 +303,10 @@ export default function ConsultationPage() {
     // Nickname isi device par rehta hai, student Messages wala tareeka.
     useEffect(() => {
         const owner = profile?.id;
-        if (!owner || groupedConversations.length === 0) return;
+        if (!owner || !partnerIdsKey) return;
         void (async () => {
             try {
-                const ids = groupedConversations.map(c => c.sender_id);
+                const ids = partnerIdsKey.split(',');
                 const entries = await AsyncStorage.multiGet(ids.map(id => chatAliasStorageKey(owner, id)));
                 const aliasMap: { [participantId: string]: string } = {};
                 entries.forEach((entry, index) => {
@@ -312,8 +318,7 @@ export default function ConsultationPage() {
             }
         })();
         // Sirf partner list badle tab dobara padho.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [profile?.id, groupedConversations.map(c => c.sender_id).join(',')]);
+    }, [profile?.id, partnerIdsKey]);
 
     const saveNickname = async (partnerId: string, nickname: string) => {
         const owner = profile?.id;
@@ -352,10 +357,12 @@ export default function ConsultationPage() {
                     const cutoff = Date.now();
                     for (const target of targets) {
                         await AsyncStorage.setItem(chatClearStorageKey(profile.id, target.senderId), String(cutoff));
-                        clearCutoffsRef.current.set(target.senderId, cutoff);
                     }
-                    const deletedIds = new Set(targets.map(t => t.senderId));
-                    setGroupedConversations(prev => prev.filter(c => !deletedIds.has(c.sender_id)));
+                    setClearCutoffs(previous => {
+                        const next = new Map(previous);
+                        targets.forEach(target => next.set(target.senderId, cutoff));
+                        return next;
+                    });
                     setSelectedIds([]);
                     setIsSelectMode(false);
                     if (clear) {
@@ -372,9 +379,15 @@ export default function ConsultationPage() {
 
     const pinStorageKey = (ownerId: string) => `chatPins:${ownerId}`;
 
+    const [prevPinOwner, setPrevPinOwner] = useState<string | undefined>(undefined);
+    if (session?.user.id !== prevPinOwner) {
+        setPrevPinOwner(session?.user.id);
+        if (!session?.user.id) setPinnedIds([]);
+    }
+
     useEffect(() => {
         const owner = session?.user.id;
-        if (!owner) { setPinnedIds([]); return; }
+        if (!owner) return;
         void (async () => {
             try {
                 const saved = await AsyncStorage.getItem(pinStorageKey(owner));
@@ -661,7 +674,7 @@ export default function ConsultationPage() {
                                     <Ionicons name="cloud-offline-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={styles.emptyTitle}>Could not load chats</Text>
                                     <Text style={styles.emptyText}>Check your connection and try again.</Text>
-                                    <AutoRetry onRetry={() => void loadMessages()} />
+                                    <AutoRetry onRetry={() => { if (profile?.id) void loadMessagesData(profile.id).then(applyMessages); }} />
                                 </>
                             ) : isSearchMode ? (
                                 <>

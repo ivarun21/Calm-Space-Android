@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import { ActivityIndicator, StyleProp, TextStyle, View, ViewStyle } from 'react-native';
 
 // Load fail ho to Retry button nahi dikhta (Varun, 22 Dec 2026):
 // app khud ruk-ruk kar dobara try karta rehta hai jab tak data
@@ -14,7 +14,7 @@ export function AutoRetry({
   textStyle?: StyleProp<TextStyle>;
 }) {
   const retryRef = useRef(onRetry);
-  retryRef.current = onRetry;
+  useLayoutEffect(() => { retryRef.current = onRetry; }, [onRetry]);
 
   useEffect(() => {
     if (!retryRef.current) return;

@@ -19,10 +19,12 @@ const isExpoGo =
 
 type NotificationsModule = typeof import('expo-notifications');
 
-function getNotificationsModule(): NotificationsModule | null {
+// Native module missing/mismatch ho to load yahin fail hoga, app
+// nahi girega: reminder band hona app band hone se behtar hai.
+async function loadNotificationsModule(): Promise<NotificationsModule | null> {
   if (isExpoGo) return null;
   try {
-    return require('expo-notifications') as NotificationsModule;
+    return await import('expo-notifications');
   } catch {
     return null;
   }
@@ -122,7 +124,7 @@ async function readStoredMap(userId: string): Promise<Record<string, StoredRemin
  * bookings. Safe to call on every home visit; never throws.
  */
 export async function syncSessionReminders(userId: string): Promise<void> {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications || !userId) return;
   try {
     const permission = (await Notifications.getPermissionsAsync()) as {
@@ -133,7 +135,7 @@ export async function syncSessionReminders(userId: string): Promise<void> {
     const now = new Date();
     const from = localDateString(now);
     const to = localDateString(new Date(now.getTime() + WINDOW_MS));
-    const { supabase } = require('./supabase') as typeof import('./supabase');
+    const { supabase } = await import('./supabase');
     const { data, error } = await supabase
       .from('book_request')
       .select('id, session_date, session_time, status')

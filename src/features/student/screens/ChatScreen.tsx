@@ -3,7 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { FIELD_LIMITS, validateChatMessage, validateText } from '@/lib/validation';
@@ -58,6 +58,11 @@ import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
+
+const formatTime = (timestamp: string) => {
+  const date = new Date(timestamp);
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
 
 
 
@@ -123,7 +128,6 @@ export default function Chat() {
   const { session, loading: authLoading } = useAuth();
   const signedInUserId = session?.user.id ?? null;
   const activeAccountRef = useRef(signedInUserId);
-  activeAccountRef.current = signedInUserId;
   const { data: profile } = useProfile(signedInUserId);
   const { blockedIds, block, unblock } = useBlockedUsers(signedInUserId);
   // Admin yahan se block kare to wo admin-block hai (logout + login
@@ -138,24 +142,38 @@ export default function Chat() {
   const resolvedParticipantId = resolvedContact?.request === participantId ? resolvedContact.id : null;
   const isContactBlocked = Boolean(resolvedParticipantId && blockedIds.has(resolvedParticipantId));
   const activeContactRef = useRef(resolvedParticipantId);
-  activeContactRef.current = resolvedParticipantId;
   // Messages profile ke load hone ka wait nahi karte: session hi kaafi
   // hai, naam/photo baad mein aa jaate hain.
   const chatKey = signedInUserId && resolvedParticipantId &&
     resolvedParticipantId !== signedInUserId ? signedInUserId + ':' + resolvedParticipantId : null;
   const activeChatKeyRef = useRef(chatKey);
-  activeChatKeyRef.current = chatKey;
   const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
   // Pehla load pura hone tak empty state nahi: skeleton dikhega.
   const [settledChatKey, setSettledChatKey] = useState<string | null>(null);
   const [failedChatKey, setFailedChatKey] = useState<string | null>(null);
   const displayedChatKeyRef = useRef<string | null>(null);
-  displayedChatKeyRef.current = displayedChatKey;
+  // Async callbacks (realtime/poll/send) latest account/contact/chat
+  // refs se padhte hain; commit ke turant baad sync, render me nahi.
+  useLayoutEffect(() => {
+    activeAccountRef.current = signedInUserId;
+    activeContactRef.current = resolvedParticipantId;
+    activeChatKeyRef.current = chatKey;
+    displayedChatKeyRef.current = displayedChatKey;
+  });
   const latestChatRequest = useRef(0);
   const hasMoreOlderRef = useRef(false);
   const loadingOlderRef = useRef(false);
   const latestStatusRequest = useRef(0);
   const clearCutoffRef = useRef<{ key: string; cutoff: number | null } | null>(null);
+  // Render visible list isi state se filter hoti hai; ref async
+  // callbacks ke liye hai. Dono hamesha saath badalte hain.
+  const [clearCutoff, setClearCutoffState] =
+    useState<{ key: string; cutoff: number | null } | null>(null);
+  const updateClearCutoff = useCallback(
+    (next: { key: string; cutoff: number | null } | null) => {
+      clearCutoffRef.current = next;
+      setClearCutoffState(next);
+    }, []);
   const clearInFlightRef = useRef<string | null>(null);
   const [isResolvingId, setIsResolvingId] = useState(true);
   const [participantPicture, setParticipantPicture] =
@@ -165,11 +183,18 @@ export default function Chat() {
     useState<{ key: string; name: string | null; type: string | null; bio: string | null } | null>(null);
   const [bioSheetOpen, setBioSheetOpen] = useState(false);
 
+  // Contact/account badalte hi purana resolved id render me hi hatao.
+  const resolveKey = `${participantId}:${signedInUserId ?? ''}`;
+  const [prevResolveKey, setPrevResolveKey] = useState(resolveKey);
+  if (prevResolveKey !== resolveKey) {
+    setPrevResolveKey(resolveKey);
+    setResolvedContact(null);
+    setIsResolvingId(true);
+  }
+
   // Reject malformed IDs and ignore late results after account/contact switching.
   useEffect(() => {
     let active = true;
-    setResolvedContact(null);
-    setIsResolvingId(true);
 
     const resolveContact = async () => {
       try {
@@ -246,12 +271,14 @@ export default function Chat() {
   }, [participantId, params]);
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const visibleChatMessages = chatKey && displayedChatKey === chatKey &&
-    clearCutoffRef.current?.key === chatKey
-    ? chatMessages.filter(message =>
-        // Block ke baad bhi purane messages dikhte rehte hain,
-        // kisi panel mein hide nahi hote.
-        isMessageVisibleAfterClear(message, clearCutoffRef.current?.cutoff ?? null)) : [];
+  const visibleChatMessages = useMemo(() => (
+    chatKey && displayedChatKey === chatKey && clearCutoff?.key === chatKey
+      ? chatMessages.filter(message =>
+          // Block ke baad bhi purane messages dikhte rehte hain,
+          // kisi panel mein hide nahi hote.
+          isMessageVisibleAfterClear(message, clearCutoff.cutoff))
+      : []
+  ), [chatKey, displayedChatKey, clearCutoff, chatMessages]);
   const [newMessage, setNewMessage] = useState('');
   const composerPaddingBottom = useComposerBottomPadding();
   const keyboardInset = useKeyboardComposerInset();
@@ -267,16 +294,14 @@ export default function Chat() {
   const [aliasOwnerKey, setAliasOwnerKey] = useState<string | null>(null);
   const visibleAlias = chatKey && aliasOwnerKey === chatKey ? alias : null;
 
-  // Never leave a previous account or contact's nickname visible.
-  useEffect(() => {
+  // Chat badalte hi purane account/contact ka sab kuch render me hi
+  // saaf: nickname, messages, draft, status ek frame bhi nahi dikhega.
+  const [prevChatKey, setPrevChatKey] = useState(chatKey);
+  if (prevChatKey !== chatKey) {
+    setPrevChatKey(chatKey);
     setAlias(null);
     setAliasOwnerKey(null);
-  }, [chatKey]);
-
-  useEffect(() => {
-    latestChatRequest.current += 1;
-    latestStatusRequest.current += 1;
-    clearCutoffRef.current = null;
+    setClearCutoffState(null);
     setChatMessages([]);
     setDisplayedChatKey(null);
     setSettledChatKey(null);
@@ -285,16 +310,14 @@ export default function Chat() {
     setReplyTarget(null);
     setParticipantOnline(false);
     setParticipantLastSeen(null);
-  }, [chatKey]);
-  // Keyboard khule to composer ke saath aakhri message bhi upar dikhe.
+  }
+
   useEffect(() => {
-    if (keyboardInset > 0 && isNearBottomRef.current) {
-      const timer = setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 50);
-      return () => clearTimeout(timer);
-    }
-  }, [keyboardInset]);
+    // Purani chat ke in-flight loads ab publish nahi kar sakte.
+    latestChatRequest.current += 1;
+    latestStatusRequest.current += 1;
+    clearCutoffRef.current = null;
+  }, [chatKey]);
   const [showChangeNameModal, setShowChangeNameModal] = useState(false);
   const [tempAlias, setTempAlias] = useState('');
   const [showOptionsModal, setShowOptionsModal] = useState(false);
@@ -327,102 +350,6 @@ export default function Chat() {
     setShowChangeNameModal(false);
   }, []);
 
-  const handleSaveAlias = useCallback(() => {
-    // Empty clears the nickname; anything kept must be clean display text.
-    const checked = validateText(tempAlias, {
-      label: 'Display name', maxLength: INPUT_LIMITS.chatAlias, required: false,
-    });
-    if (!checked.ok) {
-      Alert.alert('Invalid name', checked.error);
-      return;
-    }
-    saveAlias(checked.value);
-    setShowChangeNameModal(false);
-    setTempAlias('');
-    setShowOptionsModal(false);
-  }, [tempAlias]);
-
-  const handleSendMessage = useCallback(() => {
-    if (!online) {
-      // Offline mein message atke nahi: draft wahi rahe, saaf batao.
-      Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
-      return;
-    }
-    if (newMessage.trim() === '' || sendRequestInFlight.current) return;
-    if (!chatKey || displayedChatKey !== chatKey || profile?.id !== signedInUserId || !profile?.id) {
-      Alert.alert('Please wait', 'Your profile is still loading. Your message is kept here; send it in a moment.');
-      return;
-    }
-
-    if (!resolvedParticipantId) {
-      Alert.alert('Error', 'Cannot send message. Recipient information is missing.');
-      return;
-    }
-
-    // Validate before the optimistic insert: an invalid message (control
-    // characters, over the limit) must never appear sent then vanish.
-    const checked = validateChatMessage(newMessage);
-    if (!checked.ok) {
-      Alert.alert('Invalid message', checked.error);
-      return;
-    }
-
-    sendRequestInFlight.current = true;
-    setIsSending(true);
-    const replySnapshot = replyTarget;
-    const replyTo = replySnapshot?.id ?? null;
-
-    // Immediate UI update for instant feedback
-    const tempMessage = {
-      // Asal message id hi optimistic id hai: save hone par
-      // duplicate nahi banta, poll/realtime isi se milata hai.
-      id: generateIdempotencyKey(),
-      sender_id: profile.id,
-      receiver_id: resolvedParticipantId,
-      message: checked.value,
-      created_at: new Date().toISOString(),
-      sender_name: profile.name,
-      sender_type: (profile.type || 'STUDENT') as never,
-      reply_to: replyTo,
-    };
-
-    setChatMessages(prev => {
-      const next = [...prev, tempMessage as ChatMessage];
-      if (signedInUserId && resolvedParticipantId) {
-        saveCachedMessages(signedInUserId, resolvedParticipantId, next);
-      }
-      return next;
-    });
-    const messageToSend = checked.value;
-    setNewMessage('');
-    setReplyTarget(null);
-
-    // Scroll immediately
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated: true });
-    }, 0);
-
-    // Server ko turant bhejo: optimistic message pehle hi screen par
-    // hai, interaction khatm hone ka wait message ko late karta tha.
-    void (async () => {
-      try {
-        await sendMessage(messageToSend, tempMessage.id, replySnapshot);
-      } finally {
-        sendRequestInFlight.current = false;
-        setIsSending(false);
-      }
-    })();
-  }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey, replyTarget, online]);
-
-  // Swipe/long-press: usi message ka quote laga kar jawab taiyaar.
-  const startReply = useCallback((message: ChatMessage) => {
-    const target = toReplyTarget(
-      message, signedInUserId, profile?.name,
-      visibleAlias || participantName,
-    );
-    if (target) setReplyTarget(target);
-  }, [signedInUserId, profile?.name, visibleAlias, participantName]);
-
   // Header/message DP: participant ki saved photo, apni saved photo.
   const participantPictureIndex = participantPicture?.key === chatKey
     ? participantPicture.index
@@ -438,8 +365,8 @@ export default function Chat() {
   const participantType = participantPublic?.key === chatKey
     ? participantPublic.type : null;
 
-  const loadAlias = async () => {
-    const owner = profile?.id;
+  const loadAlias = useCallback(async () => {
+    const owner = signedInUserId;
     const contact = resolvedParticipantId;
     if (!owner || owner !== activeAccountRef.current || !contact) return;
     try {
@@ -451,10 +378,10 @@ export default function Chat() {
     } catch {
       logger.warn('Unable to load chat nickname');
     }
-  };
+  }, [signedInUserId, resolvedParticipantId]);
 
-  const saveAlias = async (value: string) => {
-    const owner = profile?.id;
+  const saveAlias = useCallback(async (value: string) => {
+    const owner = signedInUserId;
     const contact = resolvedParticipantId;
     if (!owner || owner !== activeAccountRef.current || !contact) return;
     try {
@@ -466,10 +393,10 @@ export default function Chat() {
     } catch {
       logger.warn('Unable to save chat nickname');
     }
-  };
+  }, [signedInUserId, resolvedParticipantId]);
 
   // This is recent activity in THIS conversation, not global presence.
-  const updateParticipantStatusFromMessages = async () => {
+  const updateParticipantStatusFromMessages = useCallback(async () => {
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
     const key = chatKey;
@@ -517,11 +444,11 @@ export default function Chat() {
         setParticipantLastSeen(null);
       }
     }
-  };
+  }, [signedInUserId, resolvedParticipantId, chatKey]);
 
   // Opening the chat reads everything the contact sent; realtime arrivals
   // while it stays open are read too.
-  const markIncomingAsRead = async (owner: string, contact: string, key: string) => {
+  const markIncomingAsRead = useCallback(async (owner: string, contact: string, key: string) => {
     try {
       const { error } = await supabase
         .from('messages')
@@ -538,9 +465,9 @@ export default function Chat() {
     } catch {
       // Read receipts are best effort; history stays visible either way.
     }
-  };
+  }, []);
 
-  const loadChatMessages = async () => {
+  const loadChatMessages = useCallback(async () => {
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
     const key = chatKey;
@@ -549,7 +476,7 @@ export default function Chat() {
     // Cache turant dikhao (memory se bina wait), server peeche se.
     const cached = peekCachedMessages(owner, contact);
     if (cached.length > 0 && displayedChatKeyRef.current !== key) {
-      clearCutoffRef.current = { key, cutoff: null };
+      updateClearCutoff({ key, cutoff: null });
       setChatMessages(cached);
       setDisplayedChatKey(key);
       setTimeout(() => {
@@ -572,7 +499,7 @@ export default function Chat() {
       const visibleCache = storedCache.filter(message =>
         isMessageVisibleAfterClear(message, cutoff));
       if (visibleCache.length > 0 && displayedChatKeyRef.current !== key) {
-        clearCutoffRef.current = { key, cutoff };
+        updateClearCutoff({ key, cutoff });
         setChatMessages(visibleCache);
         setDisplayedChatKey(key);
         setTimeout(() => {
@@ -599,7 +526,7 @@ export default function Chat() {
       const conversation = await decryptMessageRows(rawConversation, owner);
       if (activeAccountRef.current !== owner || activeChatKeyRef.current !== key ||
           request !== latestChatRequest.current) return;
-      clearCutoffRef.current = { key, cutoff };
+      updateClearCutoff({ key, cutoff });
       const firstLoad = displayedChatKeyRef.current !== key;
       // Poll merge: optimistic/realtime messages survive the snapshot.
       setChatMessages(prev => {
@@ -630,11 +557,12 @@ export default function Chat() {
         }
       }
     }
-  };
+  }, [signedInUserId, resolvedParticipantId, chatKey, markIncomingAsRead,
+    updateClearCutoff]);
 
   // Upar scroll par purane message: 100 ki hard limit nahi, page-page
   // karke poori history khulti hai, order aur duplicate sahi rehte hain.
-  const loadOlderMessages = async () => {
+  const loadOlderMessages = useCallback(async () => {
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
     const key = chatKey;
@@ -666,13 +594,14 @@ export default function Chat() {
     } finally {
       loadingOlderRef.current = false;
     }
-  };
+  }, [signedInUserId, resolvedParticipantId, chatKey, chatMessages,
+    displayedChatKey]);
 
-  const setupRealtimeSubscription = () => {
+  const setupRealtimeSubscription = useCallback(() => {
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
     const key = chatKey;
-    if (!key || !owner || profile?.id !== owner || !contact) return;
+    if (!key || !owner || !contact) return undefined;
 
     // Postgres Changes supports a single-column filter per subscription.
     // Use two filters so both incoming and outgoing messages (other device)
@@ -738,9 +667,10 @@ export default function Chat() {
     return () => {
       supabase.removeChannel(channel);
     };
-  };
+  }, [signedInUserId, resolvedParticipantId, chatKey, loadChatMessages,
+    markIncomingAsRead]);
 
-  const sendMessage = async (messageText?: string, tempId?: string, replySnapshot?: ReplyTarget | null) => {
+  const sendMessage = useCallback(async (messageText?: string, tempId?: string, replySnapshot?: ReplyTarget | null) => {
     const text = messageText || newMessage.trim();
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
@@ -822,7 +752,105 @@ export default function Chat() {
         );
       }
     }
-  };
+  }, [newMessage, signedInUserId, resolvedParticipantId, chatKey,
+    displayedChatKey, profile?.name, profile?.type, participantName,
+    loadChatMessages]);
+
+  const handleSaveAlias = useCallback(() => {
+    // Empty clears the nickname; anything kept must be clean display text.
+    const checked = validateText(tempAlias, {
+      label: 'Display name', maxLength: INPUT_LIMITS.chatAlias, required: false,
+    });
+    if (!checked.ok) {
+      Alert.alert('Invalid name', checked.error);
+      return;
+    }
+    saveAlias(checked.value);
+    setShowChangeNameModal(false);
+    setTempAlias('');
+    setShowOptionsModal(false);
+  }, [tempAlias, saveAlias]);
+
+  const handleSendMessage = useCallback(() => {
+    if (!online) {
+      // Offline mein message atke nahi: draft wahi rahe, saaf batao.
+      Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
+      return;
+    }
+    if (newMessage.trim() === '' || sendRequestInFlight.current) return;
+    if (!chatKey || displayedChatKey !== chatKey || profile?.id !== signedInUserId || !profile?.id) {
+      Alert.alert('Please wait', 'Your profile is still loading. Your message is kept here; send it in a moment.');
+      return;
+    }
+
+    if (!resolvedParticipantId) {
+      Alert.alert('Error', 'Cannot send message. Recipient information is missing.');
+      return;
+    }
+
+    // Validate before the optimistic insert: an invalid message (control
+    // characters, over the limit) must never appear sent then vanish.
+    const checked = validateChatMessage(newMessage);
+    if (!checked.ok) {
+      Alert.alert('Invalid message', checked.error);
+      return;
+    }
+
+    sendRequestInFlight.current = true;
+    setIsSending(true);
+    const replySnapshot = replyTarget;
+    const replyTo = replySnapshot?.id ?? null;
+
+    // Immediate UI update for instant feedback
+    const tempMessage = {
+      // Asal message id hi optimistic id hai: save hone par
+      // duplicate nahi banta, poll/realtime isi se milata hai.
+      id: generateIdempotencyKey(),
+      sender_id: profile.id,
+      receiver_id: resolvedParticipantId,
+      message: checked.value,
+      created_at: new Date().toISOString(),
+      sender_name: profile.name,
+      sender_type: (profile.type || 'STUDENT') as never,
+      reply_to: replyTo,
+    };
+
+    setChatMessages(prev => {
+      const next = [...prev, tempMessage as ChatMessage];
+      if (signedInUserId && resolvedParticipantId) {
+        saveCachedMessages(signedInUserId, resolvedParticipantId, next);
+      }
+      return next;
+    });
+    const messageToSend = checked.value;
+    setNewMessage('');
+    setReplyTarget(null);
+
+    // Scroll immediately
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }, 0);
+
+    // Server ko turant bhejo: optimistic message pehle hi screen par
+    // hai, interaction khatm hone ka wait message ko late karta tha.
+    void (async () => {
+      try {
+        await sendMessage(messageToSend, tempMessage.id, replySnapshot);
+      } finally {
+        sendRequestInFlight.current = false;
+        setIsSending(false);
+      }
+    })();
+  }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey, replyTarget, online, sendMessage]);
+
+  // Swipe/long-press: usi message ka quote laga kar jawab taiyaar.
+  const startReply = useCallback((message: ChatMessage) => {
+    const target = toReplyTarget(
+      message, signedInUserId, profile?.name,
+      visibleAlias || participantName,
+    );
+    if (target) setReplyTarget(target);
+  }, [signedInUserId, profile?.name, visibleAlias, participantName]);
 
   // Pull-to-refresh handler
   const onRefresh = async () => {
@@ -875,7 +903,9 @@ export default function Chat() {
         unsubscribeOnline();
         unsubscribe?.();
       };
-    }, [resolvedParticipantId, participantId, chatKey])
+    }, [resolvedParticipantId, chatKey, loadChatMessages,
+      updateParticipantStatusFromMessages, loadAlias,
+      setupRealtimeSubscription])
   );
 
   const clearChat = () => {
@@ -915,7 +945,7 @@ export default function Chat() {
 
               if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner) return;
               latestChatRequest.current += 1;
-              clearCutoffRef.current = { key, cutoff };
+              updateClearCutoff({ key, cutoff });
               setChatMessages([]);
               setDisplayedChatKey(key);
               setShowOptionsModal(false);
@@ -933,11 +963,31 @@ export default function Chat() {
     );
   };
 
-  const formatTime = (timestamp: string) => {
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  };
+  const handleScroll = useCallback((event: {
+    nativeEvent: {
+      contentOffset: { y: number };
+      layoutMeasurement: { height: number };
+      contentSize: { height: number };
+    };
+  }) => {
+    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+    if (contentOffset.y < 80) void loadOlderMessages();
+    isNearBottomRef.current = isNearChatBottom({
+      contentOffsetY: contentOffset.y,
+      layoutHeight: layoutMeasurement.height,
+      contentHeight: contentSize.height,
+    });
+  }, [loadOlderMessages]);
 
+  // Keyboard khule to composer ke saath aakhri message bhi upar dikhe.
+  useEffect(() => {
+    if (keyboardInset > 0 && isNearBottomRef.current) {
+      const timer = setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [keyboardInset]);
   // Optimized memoized message renderer
   const chatListItems = useMemo(() => withDateSeparators(visibleChatMessages), [visibleChatMessages]);
   const visibleById = useMemo(() => messagesById(visibleChatMessages), [visibleChatMessages]);
@@ -1090,15 +1140,7 @@ export default function Chat() {
           disableVirtualization={false}
           keyboardShouldPersistTaps="handled"
           maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-          onScroll={(event) => {
-            const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-            if (contentOffset.y < 80) void loadOlderMessages();
-            isNearBottomRef.current = isNearChatBottom({
-              contentOffsetY: contentOffset.y,
-              layoutHeight: layoutMeasurement.height,
-              contentHeight: contentSize.height,
-            });
-          }}
+          onScroll={handleScroll}
           scrollEventThrottle={100}
           ListEmptyComponent={
             chatBodyState === 'skeleton' ? (

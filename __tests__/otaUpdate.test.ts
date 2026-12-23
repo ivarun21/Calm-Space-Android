@@ -1,3 +1,5 @@
+import { checkForOtaUpdateInBackground } from '@/lib/otaUpdate';
+
 const mockCheck = jest.fn();
 const mockFetch = jest.fn();
 const mockToast = jest.fn();
@@ -11,8 +13,6 @@ jest.mock('react-native-toast-message', () => ({
   __esModule: true,
   default: { show: (options: unknown) => mockToast(options) },
 }));
-
-import { checkForOtaUpdateInBackground } from '@/lib/otaUpdate';
 
 describe('on-air update background download', () => {
   beforeEach(() => {

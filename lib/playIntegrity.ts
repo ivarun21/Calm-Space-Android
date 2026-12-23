@@ -49,11 +49,7 @@ export async function requestPlayIntegrityToken(
   if (!projectNumber) return null;
   try {
     // Alpha module hai; na mile to app crash na ho isliye lazy load.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const AppIntegrity = require('@expo/app-integrity') as {
-      prepareIntegrityTokenProviderAsync: (n: string) => Promise<void>;
-      requestIntegrityCheckAsync: (hash: string) => Promise<string>;
-    };
+    const AppIntegrity = await import('@expo/app-integrity');
     if (preparedFor !== projectNumber) {
       await AppIntegrity.prepareIntegrityTokenProviderAsync(projectNumber);
       preparedFor = projectNumber;
@@ -110,10 +106,7 @@ export async function verifyPlayIntegrityOnServer(): Promise<PlayIntegrityVerdic
     // requestHash is user + is pal se bandha hai, taaki token kisi
     // aur action/user par dobara na chal sake. Server hash aur
     // token ka samay dono jaanchta hai.
-    const Crypto = require('expo-crypto') as {
-      digestStringAsync: (algo: string, value: string) => Promise<string>;
-      CryptoDigestAlgorithm: { SHA256: string };
-    };
+    const Crypto = await import('expo-crypto');
     const requestHash = await Crypto.digestStringAsync(
       Crypto.CryptoDigestAlgorithm.SHA256,
       `calm-space:app-start:${userId}:${Date.now()}`,

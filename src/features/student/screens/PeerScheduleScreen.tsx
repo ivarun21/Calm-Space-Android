@@ -2,7 +2,7 @@ import { recordAudit } from '@/lib/integrity';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Modal, Platform, TextInput, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -114,11 +114,70 @@ export default function PeerSchedule() {
   });
 
 
+  // Sirf data laao, state yahan mat badlo: effect apne async hisse
+  // me result lagata hai, baaki caller loadAllSchedules se.
+  const fetchAllSchedules = useCallback(async (): Promise<
+    { scheduleMap: Map<string, TimeSlot[]> } | { failed: true } | null
+  > => {
+    if (!profile) return null;
+    const requestSeq = ++scheduleLoadSeq.current;
+
+    try {
+      const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+      const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
+
+      const { data, error } = await supabase
+        .from('student_schedule')
+        .select('*')
+        .or(ownerFilter)
+        .gte('date', formatDateToLocalString(startOfMonth))
+        .lte('date', formatDateToLocalString(endOfMonth))
+        .order('start_time', { ascending: true });
+
+      if (error) throw error;
+      if (scheduleLoadSeq.current !== requestSeq) return null;
+
+      const scheduleMap = new Map<string, TimeSlot[]>();
+      data?.forEach(slot => {
+        const dateKey = slot.date;
+        if (!scheduleMap.has(dateKey)) {
+          scheduleMap.set(dateKey, []);
+        }
+        scheduleMap.get(dateKey)?.push(slot);
+      });
+
+      return { scheduleMap };
+    } catch (error) {
+      logger.error('Error loading schedules:', error);
+      return scheduleLoadSeq.current === requestSeq ? { failed: true } : null;
+    }
+  }, [profile, currentMonth, ownerFilter]);
+
+  const loadAllSchedules = useCallback(async () => {
+    const result = await fetchAllSchedules();
+    if (!result) return;
+    if ('failed' in result) {
+      setLoadError(true);
+    } else {
+      setAllSchedules(result.scheduleMap);
+      setLoadError(false);
+    }
+  }, [fetchAllSchedules]);
+
   useEffect(() => {
     if (isPeer && profile?.id) {
       // Default slots for the next 30 days, then show them.
       void ensureAutoSlots(profile).then(() => loadAllSchedules());
-      loadAllSchedules();
+      void (async () => {
+        const result = await fetchAllSchedules();
+        if (!result) return;
+        if ('failed' in result) {
+          setLoadError(true);
+        } else {
+          setAllSchedules(result.scheduleMap);
+          setLoadError(false);
+        }
+      })();
 
       // Set up real-time subscription for schedule changes
       const channel = supabase
@@ -135,43 +194,7 @@ export default function PeerSchedule() {
         supabase.removeChannel(channel);
       };
     }
-  }, [currentMonth, profile, isPeer]);
-
-  const loadAllSchedules = async () => {
-    if (!profile) return;
-    const requestSeq = ++scheduleLoadSeq.current;
-    
-    try {
-      const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-      const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
-
-      const { data, error } = await supabase
-        .from('student_schedule')
-        .select('*')
-        .or(ownerFilter)
-        .gte('date', formatDateToLocalString(startOfMonth))
-        .lte('date', formatDateToLocalString(endOfMonth))
-        .order('start_time', { ascending: true });
-
-      if (error) throw error;
-      if (scheduleLoadSeq.current !== requestSeq) return;
-
-      const scheduleMap = new Map<string, TimeSlot[]>();
-      data?.forEach(slot => {
-        const dateKey = slot.date;
-        if (!scheduleMap.has(dateKey)) {
-          scheduleMap.set(dateKey, []);
-        }
-        scheduleMap.get(dateKey)?.push(slot);
-      });
-
-      setAllSchedules(scheduleMap);
-      setLoadError(false);
-    } catch (error) {
-      logger.error('Error loading schedules:', error);
-      if (scheduleLoadSeq.current === requestSeq) setLoadError(true);
-    }
-  };
+  }, [currentMonth, profile, isPeer, loadAllSchedules, fetchAllSchedules]);
 
   const loadSlotsForDate = async (date: Date) => {
     if (!profile) return;

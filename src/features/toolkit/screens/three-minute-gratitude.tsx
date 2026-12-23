@@ -12,15 +12,15 @@ import { fetchRemoteJournal, syncGratitudeDay } from '@/lib/journalSync';
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateText } from '@/lib/validation';
-
-const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { AutoRetry } from '@/components/AutoRetry';
+
+const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -53,8 +53,10 @@ export default function ThreeMinuteGratitude() {
   const { session, loading: authLoading } = useAuth();
   const userId = session?.user.id ?? null;
   const { data: profile } = useProfile(userId);
+  const profileId = profile?.id;
+  const registrationNumber = profile?.registration_number;
   const activeUserRef = useRef(userId);
-  activeUserRef.current = userId;
+  useLayoutEffect(() => { activeUserRef.current = userId; }, [userId]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadRetryNonce, setLoadRetryNonce] = useState(0);
@@ -109,8 +111,10 @@ export default function ThreeMinuteGratitude() {
   // immediately hides the previous user's entries. This effect depends
   // only on the account, so a late profile fetch cannot wipe typed text
   // or reset a running timer.
-  useEffect(() => {
-    let mounted = true;
+  const loadKey = `${userId ?? ''}|${loadRetryNonce}`;
+  const [prevLoadKey, setPrevLoadKey] = useState<string | null>(null);
+  if (loadKey !== prevLoadKey) {
+    setPrevLoadKey(loadKey);
     setLoadedUserId(null);
     setLoadFailed(false);
     setGratitudeEntries([]);
@@ -119,6 +123,10 @@ export default function ThreeMinuteGratitude() {
     setIsSaving(false);
     setIsTimerRunning(false);
     setTimeRemaining(180);
+  }
+
+  useEffect(() => {
+    let mounted = true;
     legacyImportOfferedForRef.current = null;
     remoteUnknownRef.current = false;
     if (navigationTimeoutRef.current) {
@@ -180,8 +188,8 @@ export default function ThreeMinuteGratitude() {
     if (!userId || loadedUserId !== userId || gratitudeEntries.length > 0) {
       return () => { mounted = false; };
     }
-    if (!profile || profile.id !== userId ||
-        !Number.isSafeInteger(Number(profile.registration_number))) {
+    if (!profileId || profileId !== userId ||
+        !Number.isSafeInteger(Number(registrationNumber))) {
       return () => { mounted = false; };
     }
     if (legacyImportOfferedForRef.current === userId) {
@@ -190,7 +198,7 @@ export default function ThreeMinuteGratitude() {
     legacyImportOfferedForRef.current = userId;
 
     const scopedKey = unifiedGratitudeKey(userId);
-    const legacyKey = legacyToolkitGratitudeKey(String(profile.registration_number));
+    const legacyKey = legacyToolkitGratitudeKey(String(registrationNumber));
     const offer = async () => {
       try {
         if (parseGratitudeEntries(await AsyncStorage.getItem(scopedKey)).length > 0) return;
@@ -235,20 +243,16 @@ export default function ThreeMinuteGratitude() {
     };
     void offer();
     return () => { mounted = false; };
-  }, [userId, loadedUserId, gratitudeEntries.length, profile?.id, profile?.registration_number, prefillTodaysEntry]);
+  }, [userId, loadedUserId, gratitudeEntries.length, profileId, registrationNumber, prefillTodaysEntry]);
 
+  const timerRunning = isTimerRunning && timeRemaining > 0;
   useEffect(() => {
-    if (!isScreenFocused || !isAppActive) return;
-    if (isTimerRunning && timeRemaining > 0) {
-      const timer = setTimeout(() => {
-        setTimeRemaining(prev => Math.max(0, prev - 1));
-      }, 1000);
-      return () => clearTimeout(timer);
-    }
-    if (isTimerRunning && timeRemaining === 0) {
-      setIsTimerRunning(false);
-    }
-  }, [isTimerRunning, timeRemaining, isScreenFocused, isAppActive]);
+    if (!isScreenFocused || !isAppActive || !timerRunning) return;
+    const timer = setTimeout(() => {
+      setTimeRemaining(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [timerRunning, timeRemaining, isScreenFocused, isAppActive]);
 
 
 
@@ -411,7 +415,7 @@ export default function ThreeMinuteGratitude() {
         <View style={styles.timerCard}>
           <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit>{formatTime(timeRemaining)}</Text>
           <Text style={styles.timerLabel}>Take 3 minutes to reflect</Text>
-          {!isTimerRunning && (timeRemaining === 180 || timeRemaining === 0) && (
+          {!timerRunning && (timeRemaining === 180 || timeRemaining === 0) && (
             <TouchableOpacity onPress={startTimer} style={styles.startTimerButton} accessibilityRole="button" accessibilityLabel="Start 3 minute timer">
               <Text style={styles.startTimerText}>Start Timer</Text>
             </TouchableOpacity>
@@ -504,7 +508,7 @@ export default function ThreeMinuteGratitude() {
         {/* Tips */}
         <View style={styles.tipsCard}>
           <Text style={styles.tipsTitle}><Ionicons name="bulb-outline" size={17} color="#C99536" /> Gratitude Tips</Text>
-          <Text style={styles.tipText}>• Be specific about what you're grateful for</Text>
+          <Text style={styles.tipText}>• Be specific about what you&apos;re grateful for</Text>
           <Text style={styles.tipText}>• Focus on people, experiences, or small moments</Text>
           <Text style={styles.tipText}>• Try to feel the emotion, not just list items</Text>
           <Text style={styles.tipText}>• Practice daily for maximum benefit</Text>

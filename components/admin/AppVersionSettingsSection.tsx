@@ -43,10 +43,8 @@ export function AppVersionSettingsSection() {
   // Last saved values, so lowering either code can be warned about.
   const [saved, setSaved] = useState<{ latest: number; minimum: number } | null>(null);
 
-  const loadConfig = useCallback(async () => {
-    setLoading(true);
-    try {
-      const config = await withTimeout(fetchAppVersionConfig());
+  const applyConfig = useCallback(
+    (config: Awaited<ReturnType<typeof fetchAppVersionConfig>>) => {
       if (config) {
         setLatest(String(config.latestVersionCode));
         setMinimum(String(config.minSupportedVersionCode));
@@ -59,14 +57,33 @@ export function AppVersionSettingsSection() {
       } else {
         setLoadState('empty');
       }
+    }, []);
+
+  const loadConfig = useCallback(async () => {
+    setLoading(true);
+    try {
+      applyConfig(await withTimeout(fetchAppVersionConfig()));
     } catch {
       setLoadState('error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyConfig]);
 
-  useEffect(() => { void loadConfig(); }, [loadConfig]);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const config = await withTimeout(fetchAppVersionConfig());
+        if (alive) applyConfig(config);
+      } catch {
+        if (alive) setLoadState('error');
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [applyConfig]);
 
   const doSave = async (
     config: Parameters<typeof saveAppVersionConfig>[0],

@@ -12,15 +12,25 @@ export function BlockedUsersSection({ userId }: { userId: string | null }) {
   const { blockedIds, unblock } = useBlockedUsers(userId);
   const [blockedNames, setBlockedNames] = useState<Record<string, string>>({});
 
+  const blockedKey = [...blockedIds].sort().join(',');
+  const [prevBlockedKey, setPrevBlockedKey] = useState(blockedKey);
+  if (prevBlockedKey !== blockedKey) {
+    setPrevBlockedKey(blockedKey);
+    if (!blockedIds.size) setBlockedNames({});
+  }
+
   useEffect(() => {
     const ids = [...blockedIds];
-    if (!ids.length) { setBlockedNames({}); return; }
+    if (!ids.length) return;
+    let alive = true;
     void (async () => {
       const { data } = await supabase.from('public_profiles').select('id, name').in('id', ids);
+      if (!alive) return;
       const names: Record<string, string> = {};
       (data ?? []).forEach((row: { id: string; name: string }) => { names[row.id] = row.name; });
       setBlockedNames(names);
     })();
+    return () => { alive = false; };
   }, [blockedIds]);
 
   if (!userId) return null;

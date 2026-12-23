@@ -1,6 +1,11 @@
 // Account-specific profile photos. Older expertProfilePic_<reg>,
 // persistentExpertData_<reg> and currentExpertData keys are intentionally
 // not auto-read: their authenticated owner cannot be established.
+// Ready-made profile photos (assets/images/profile/picN.png);
+// index 0 is pic1. Count comes from the shared list, so adding
+// pic19 (smart boy) / pic20 (smart girl) needs no change here.
+import { PROFILE_PICTURE_COUNT } from '@/constants/ProfilePhotos';
+
 export function profilePhotoStorageKey(accountId: string): string {
   return `profilePic_${accountId}`;
 }
@@ -17,11 +22,6 @@ export function isConfirmedProfilePhotoUpdate(
 ): boolean {
   return row?.id === accountId && row.profile_picture_index === index;
 }
-
-// Ready-made profile photos (assets/images/profile/picN.png);
-// index 0 is pic1. Count comes from the shared list, so adding
-// pic19 (smart boy) / pic20 (smart girl) needs no change here.
-import { PROFILE_PICTURE_COUNT } from '@/constants/ProfilePhotos';
 
 export { PROFILE_PICTURE_COUNT };
 

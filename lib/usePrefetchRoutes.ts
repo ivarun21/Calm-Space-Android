@@ -19,6 +19,5 @@ export function usePrefetchRoutes(routes: string[]) {
       });
     });
     return () => task.cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, router]);
 }

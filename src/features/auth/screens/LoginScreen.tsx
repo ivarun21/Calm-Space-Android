@@ -5,7 +5,7 @@ import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import SplashLogo from '@/components/SplashLogo';
 import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
@@ -45,13 +45,27 @@ export default function FrontPage() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
-  const [isForgotPasswordLoading, setIsForgotPasswordLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   // Synchronous guards prevent duplicate auth requests before React rerenders.
   const loginRequestInFlight = useRef(false);
   const redirectedForUserRef = useRef<string | null>(null);
-  const passwordResetInFlight = useRef(false);
   const { session, loading } = useAuth();
+  // Redirect effect ke guard refs se padhe jate hain: state deps me
+  // daalne se effect dobara chalta aur chalta hua redirect cancel ho jata.
+  const isRedirectingRef = useRef(isRedirecting);
+  const isProfileLoadingRef = useRef(isProfileLoading);
+  useLayoutEffect(() => {
+    isRedirectingRef.current = isRedirecting;
+    isProfileLoadingRef.current = isProfileLoading;
+  }, [isRedirecting, isProfileLoading]);
+  // Session user object bhi ref se: token refresh par naya object
+  // aane se redirect effect dobara nahi chalna chahiye, sirf user
+  // id badalne par chale.
+  const sessionUserId = session?.user?.id;
+  const sessionUserRef = useRef(session?.user);
+  useLayoutEffect(() => {
+    sessionUserRef.current = session?.user;
+  }, [session?.user]);
 
   // Admin ne chalu session mein block kiya ho to AuthProvider bahar
   // nikal kar ye notice chhodta hai; login screen par saaf dikhao.
@@ -133,7 +147,7 @@ export default function FrontPage() {
     };
   };
 
-  // One format check for both sign-in and forgot-password: anything
+  // Sign-in format check: anything
   // with '@' must be a real email, anything else must be this app's
   // numeric registration number. Malformed input (inner spaces,
   // symbols, an over-long number) is rejected here with a plain
@@ -154,79 +168,13 @@ export default function FrontPage() {
       : null;
   };
 
-  const handleForgotPassword = async () => {
-  if (passwordResetInFlight.current || loginRequestInFlight.current) return;
-  if (!loginInput.trim()) {
-    Toast.show({ type: 'error', text1: 'Enter your email or registration number first' });
-    return;
-  }
-  const parsedInput = parseLoginInput();
-  if (!parsedInput) {
-    Toast.show({ type: 'error', text1: 'Enter a valid email or registration number' });
-    return;
-  }
-
-  passwordResetInFlight.current = true;
-  setIsForgotPasswordLoading(true);
-  // Neutral response either way: never reveal whether an account exists
-  // for the typed email/registration number (enumeration).
-  const showNeutralMessage = () => {
-    Toast.show({
-      type: 'success',
-      text1: 'Check your email',
-      text2: 'If an account exists for those details, a password reset link has been sent.',
-    });
-  };
-  try {
-    let emailToUse = parsedInput.value;
-    if (parsedInput.kind === 'registration') {
-      const { email: resolvedEmail } = await resolveLoginEmail(parsedInput.value);
-      if (!resolvedEmail) {
-        showNeutralMessage();
-        return;
-      }
-      emailToUse = resolvedEmail.trim().toLowerCase();
-    }
-
-    const { error } = await withNetworkTimeout(
-      supabase.auth.resetPasswordForEmail(emailToUse, {
-        redirectTo: 'calmspace://reset-password',
-      }),
-      AUTH_TIMEOUTS.authMs,
-      'Password reset email',
-    );
-
-    if (error) {
-      // Rate-limit/captcha errors are safe to surface; anything that could
-      // distinguish "no such account" stays behind the neutral message.
-      const lowerMessage = (error.message || '').toLowerCase();
-      if (isCaptchaAuthError(error) || lowerMessage.includes('rate limit') || error.status === 429) {
-        const authError = getAuthErrorDetails(error, 'Failed to send reset email');
-        Toast.show({ type: 'error', text1: authError.title, text2: authError.message });
-      } else {
-        showNeutralMessage();
-      }
-    } else {
-      showNeutralMessage();
-    }
-  } catch {
-    Toast.show({
-      type: 'error',
-      text1: 'Network error',
-      text2: 'Please check your internet connection'
-    });
-  } finally {
-    passwordResetInFlight.current = false;
-    setIsForgotPasswordLoading(false);
-  }
-};
-
 useEffect(() => {
   let cancelled = false;
   const redirectUser = async () => {
     if (loading) return;
 
-    if (!session?.user?.id) {
+    const sessionUser = sessionUserRef.current;
+    if (!sessionUserId || !sessionUser) {
       redirectedForUserRef.current = null;
       setIsRedirecting(false);
       return;
@@ -235,10 +183,10 @@ useEffect(() => {
     // One redirect loop per signed-in user. Re-running on every
     // session refresh bounced login <-> home and made the login
     // page blink.
-    if (redirectedForUserRef.current === session.user.id) return;
-    redirectedForUserRef.current = session.user.id;
+    if (redirectedForUserRef.current === sessionUserId) return;
+    redirectedForUserRef.current = sessionUserId;
 
-    if (isRedirecting || isProfileLoading) return;
+    if (isRedirectingRef.current || isProfileLoadingRef.current) return;
 
     setIsRedirecting(true);
     setIsProfileLoading(true);
@@ -267,7 +215,7 @@ useEffect(() => {
       // role badla ho to sahi panel par le jata hai, account
       // delete/block ho gaya ho to AuthProvider bahar nikal kar
       // saaf message dikhata hai.
-      const cachedRole = await readCachedRole(session.user.id);
+      const cachedRole = await readCachedRole(sessionUserId);
       if (cancelled) return;
       if (cachedRole && routeHome(cachedRole)) return;
 
@@ -281,12 +229,12 @@ useEffect(() => {
         // bhi andar nahi jayega, chahe login kisi bhi raaste se
         // hua ho (password/passkey/purana session).
         const [blocked, profileType] = await Promise.all([
-          fetchAdminBlockedStatus(session.user.id),
+          fetchAdminBlockedStatus(sessionUserId),
           // Self-heal a missing profile row from signup metadata
           // and normalize the role case (legacy/web rows may be
           // lowercase): both used to leave a correct login stuck
           // on this screen.
-          ensureOwnProfile(session.user),
+          ensureOwnProfile(sessionUser),
         ]);
         if (blocked) {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
@@ -305,7 +253,7 @@ useEffect(() => {
 
         // Never guess a destination: only a verified type routes home.
         if (profileType && routeHome(profileType)) {
-          void saveCachedRole(session.user.id, profileType);
+          void saveCachedRole(sessionUserId, profileType);
           return;
         }
 
@@ -322,12 +270,10 @@ useEffect(() => {
 
   void redirectUser();
   return () => { cancelled = true; };
-  // isRedirecting/isProfileLoading are guards, not triggers.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [session?.user?.id, loading]);
+}, [sessionUserId, loading, router]);
 
   async function signInWithEmail() {
-    if (loginRequestInFlight.current || passwordResetInFlight.current) return;
+    if (loginRequestInFlight.current) return;
     if (!loginInput.trim() || !password) {
       Toast.show({ type: 'error', text1: 'Enter your email or registration number and password' });
       return;
@@ -519,7 +465,7 @@ useEffect(() => {
           <TouchableOpacity style={styles.forgotWrap} onPress={() => router.push('/forgot-password')} accessibilityRole="button" accessibilityLabel="Forgot Password">
             <Text style={styles.forgotText}>Forgot Password?</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.loginButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading || isForgotPasswordLoading} accessibilityRole="button" accessibilityLabel="Log-In" accessibilityState={{ disabled: isLoading || isForgotPasswordLoading, busy: isLoading }}>
+          <TouchableOpacity style={[styles.loginButton, isLoading && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading} accessibilityRole="button" accessibilityLabel="Log-In" accessibilityState={{ disabled: isLoading, busy: isLoading }}>
             {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
             <Text style={styles.loginButtonText}>{isLoading ? 'Logging in...' : 'Log-In'}</Text>
           </TouchableOpacity>

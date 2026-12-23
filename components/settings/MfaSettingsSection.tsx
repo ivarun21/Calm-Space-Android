@@ -57,21 +57,32 @@ export function MfaSettingsSection() {
     showDisable,
   );
 
-  const refresh = useCallback(async () => {
-    const state = await getMfaState();
-    if (state.error) {
-      // Keep any factors already known and surface the failure: an
-      // unknown status must not render as "no authenticator, set one
-      // up" when a verified factor may already exist.
-      setLoadError(state.error);
-    } else {
-      setLoadError(null);
-      setFactors(state.factors);
-    }
-    setLoading(false);
-  }, []);
+  const applyMfaState = useCallback(
+    (state: Awaited<ReturnType<typeof getMfaState>>) => {
+      if (state.error) {
+        // Keep any factors already known and surface the failure: an
+        // unknown status must not render as "no authenticator, set one
+        // up" when a verified factor may already exist.
+        setLoadError(state.error);
+      } else {
+        setLoadError(null);
+        setFactors(state.factors);
+      }
+      setLoading(false);
+    }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  const refresh = useCallback(async () => {
+    applyMfaState(await getMfaState());
+  }, [applyMfaState]);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const state = await getMfaState();
+      if (alive) applyMfaState(state);
+    })();
+    return () => { alive = false; };
+  }, [applyMfaState]);
 
   const verified = factors.find((f) => f.status === 'verified');
 

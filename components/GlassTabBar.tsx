@@ -72,7 +72,7 @@ export function GlassTabBar({
   // What the bubble is on right now. Starts on the active tab and
   // moves the moment a tab is tapped, before the page changes.
   const [selectedKey, setSelectedKey] = useState(activeKey);
-  const bubbleX = useRef(new Animated.Value(0)).current;
+  const [bubbleX] = useState(() => new Animated.Value(0));
   const placedRef = useRef(false);
   const targetIndexRef = useRef(activeIndex);
   const pendingTokenRef = useRef(0);
@@ -160,9 +160,9 @@ export function GlassTabBar({
     if (placedRef.current && itemWidth) slideBubbleTo(activeIndex);
   }, [activeIndex, activeKey, itemWidth, slideBubbleTo]);
 
-  const handlePress = (item: GlassTabItem, index: number) => {
+  const handlePress = (item: GlassTabItem, index: number, at: number) => {
     // Ek hi tap ke touch-down aur release me se sirf pehla chale.
-    const now = Date.now();
+    const now = at;
     if (lastTapRef.current.key === item.key && now - lastTapRef.current.at < 300) return;
     lastTapRef.current = { key: item.key, at: now };
     if (item.key === selectedKey && !pendingRef.current) {
@@ -247,8 +247,8 @@ export function GlassTabBar({
                   activeOpacity={0.7}
                   key={item.key}
                   delayPressIn={0}
-                  onPressIn={() => handlePress(item, index)}
-                  onPress={() => handlePress(item, index)}
+                  onPressIn={(event) => handlePress(item, index, event.nativeEvent.timestamp)}
+                  onPress={(event) => handlePress(item, index, event.nativeEvent.timestamp)}
                   accessibilityRole="tab"
                   accessibilityLabel={item.badge ? `${item.label}, ${item.badge} new` : item.label}
                   accessibilityState={{ selected }}

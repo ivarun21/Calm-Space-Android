@@ -2,6 +2,19 @@
  * Mood asked-once tests.
  * Supabase and AsyncStorage are mocked: no live data is touched.
  */
+import * as fs from 'fs';
+import * as path from 'path';
+
+import {
+  completedMoodScheduleKeys,
+  moodSlotForEntryTime,
+  promptableMoodSlot,
+} from '@/lib/moodSafety';
+import {
+  moodPromptMarkerStorageKey,
+  parseMoodPromptMarkers,
+} from '@/lib/moodPromptState';
+
 const mockStore = new Map<string, string>();
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -15,19 +28,6 @@ jest.mock('@/lib/supabase', () => ({
   supabase: { from: jest.fn() },
   SUPABASE_URL: 'https://example.supabase.co',
 }));
-
-import * as fs from 'fs';
-import * as path from 'path';
-
-import {
-  completedMoodScheduleKeys,
-  moodSlotForEntryTime,
-  promptableMoodSlot,
-} from '@/lib/moodSafety';
-import {
-  moodPromptMarkerStorageKey,
-  parseMoodPromptMarkers,
-} from '@/lib/moodPromptState';
 
 const read = (rel: string) =>
   fs.readFileSync(path.join(process.cwd(), rel), 'utf8');

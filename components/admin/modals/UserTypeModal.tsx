@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { AdminUser } from '@/types/Admin';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,17 +24,14 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 
   // Modal band ho, dusra user aaye, ya role sach mein badal jaaye
   // to confirm wala step saaf karke list par wapas aao.
-  useEffect(() => {
-    if (!visible) setPendingType(null);
-  }, [visible]);
-  useEffect(() => {
+  const [prevTarget, setPrevTarget] = useState({ visible, userId: user?.id });
+  if (prevTarget.visible !== visible || prevTarget.userId !== user?.id) {
+    setPrevTarget({ visible, userId: user?.id });
     setPendingType(null);
-  }, [user?.id]);
-  useEffect(() => {
-    if (pendingType && !changingType && user?.type === pendingType) {
-      setPendingType(null);
-    }
-  }, [pendingType, changingType, user?.type]);
+  }
+  if (pendingType && !changingType && user?.type === pendingType) {
+    setPendingType(null);
+  }
 
   if (!user) return null;
 

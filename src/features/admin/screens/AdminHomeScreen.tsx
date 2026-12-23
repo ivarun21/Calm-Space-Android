@@ -33,11 +33,9 @@ import { filterAdminUsers } from '@/lib/adminUserSearch';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
-import { useNotificationsByExpertId } from '@/api/Notifications';
+import { useNotificationsByExpertId , useInsertNotification } from '@/api/Notifications';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
 import { useMoodTracking } from '@/src/features/mood/hooks/useMoodTracking';
-
-const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { BlurTargetView } from 'expo-blur';
 import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
@@ -47,7 +45,6 @@ import { ContentReports } from '@/components/admin/ContentReports';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
-import { useInsertNotification } from '@/api/Notifications';
 import Toast from 'react-native-toast-message';
 import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
@@ -60,6 +57,8 @@ import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { AutoRetry } from '@/components/AutoRetry';
+
+const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
@@ -81,10 +80,12 @@ export default function AdminHome() {
   // render se hi (baad mein badalne se galat tab ek pal dikhta tha).
   const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>(() =>
     tabParam === 'logs' ? 'logs' : tabParam === 'community' ? 'BuddyConnect' : 'home');
-  useEffect(() => {
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
     if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
-  }, [tabParam]);
+  }
   const { isRationaleVisible, confirmRationale, cancelRationale } =
     useHomeNotifications({
       userId: hasAdminAccess ? session?.user.id : null,
@@ -161,23 +162,28 @@ export default function AdminHome() {
   // The users hook has no error field: the admin's own account is
   // always in the list, so an empty list after a finished load
   // means the load failed, not "no users" or zero counts.
-  const usersLoadingSeen = useRef(false);
+  const [usersLoadingSeen, setUsersLoadingSeen] = useState(false);
   const [usersFetchSettled, setUsersFetchSettled] = useState(false);
-  useEffect(() => {
-    usersLoadingSeen.current = false;
+  const [prevSessionId, setPrevSessionId] = useState(session?.user.id);
+  const sessionChanged = session?.user.id !== prevSessionId;
+  if (sessionChanged) {
+    setPrevSessionId(session?.user.id);
+    setUsersLoadingSeen(false);
     setUsersFetchSettled(false);
-  }, [session?.user.id]);
-  useEffect(() => {
+  }
+  const [prevLoadingUsers, setPrevLoadingUsers] = useState(loadingUsers);
+  if (loadingUsers !== prevLoadingUsers) {
+    setPrevLoadingUsers(loadingUsers);
     if (loadingUsers) {
-      usersLoadingSeen.current = true;
+      setUsersLoadingSeen(true);
       setUsersFetchSettled(false);
-    } else if (usersLoadingSeen.current) {
+    } else if (usersLoadingSeen && !sessionChanged) {
       setUsersFetchSettled(true);
     }
-  }, [loadingUsers]);
+  }
   const usersLoadFailed = !loadingUsers && users.length === 0 && (usersFetchSettled || !!usersError);
   const retryUsers = async () => {
-    usersLoadingSeen.current = true;
+    setUsersLoadingSeen(true);
     await fetchUsers();
     setUsersFetchSettled(true);
   };
@@ -185,15 +191,21 @@ export default function AdminHome() {
   // gives no "still checking" flag, so the warning waits a short
   // grace period after the load settles instead of flashing while
   // the check is still running.
-  const [authenticatorWarningReady, setAuthenticatorWarningReady] = useState(false);
+  const warningPending = usersFetchSettled && !loadingUsers && authenticatorIds === null;
+  const [warningGen, setWarningGen] = useState(0);
+  const [prevWarningPending, setPrevWarningPending] = useState(false);
+  if (warningPending !== prevWarningPending) {
+    setPrevWarningPending(warningPending);
+    if (warningPending) setWarningGen((gen) => gen + 1);
+  }
+  const [readyGen, setReadyGen] = useState(0);
   useEffect(() => {
-    if (!usersFetchSettled || loadingUsers || authenticatorIds !== null) {
-      setAuthenticatorWarningReady(false);
-      return;
-    }
-    const timer = setTimeout(() => setAuthenticatorWarningReady(true), 2500);
+    if (!warningPending) return;
+    const gen = warningGen;
+    const timer = setTimeout(() => setReadyGen(gen), 2500);
     return () => clearTimeout(timer);
-  }, [usersFetchSettled, loadingUsers, authenticatorIds]);
+  }, [warningPending, warningGen]);
+  const authenticatorWarningReady = warningPending && warningGen > 0 && readyGen === warningGen;
 
   // Modal States
   const [userTypeModalVisible, setUserTypeModalVisible] = useState(false);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -6,7 +6,6 @@ import {
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
-import { supabase } from '@/lib/supabase';
 import {
   getKeyRecoveryNeeded, getOwnKeyPair, isPrivateKeyUnlockInFlight,
   onPrivateKeyUnlockSettled, ownKeyMatchesPublished, startFreshPrivateData,
@@ -61,10 +60,12 @@ export default function RecoveryPinGate({ userId, email }: {
 }) {
   const [mode, setMode] = useState<Mode>('checking');
   const modeRef = useRef<Mode>('checking');
-  modeRef.current = mode;
   const [pin, setPin] = useState('');
   const pinRef = useRef('');
-  pinRef.current = pin;
+  useLayoutEffect(() => {
+    modeRef.current = mode;
+    pinRef.current = pin;
+  }, [mode, pin]);
   const [confirmPin, setConfirmPin] = useState('');
   const [otp, setOtp] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');

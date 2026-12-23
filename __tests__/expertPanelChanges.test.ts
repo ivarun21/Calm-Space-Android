@@ -1,6 +1,8 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
+import { resourceStoragePath, validateResourceInput } from '@/lib/resourceUpload';
+
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
 
 describe('expert panel changes (16 Dec 2026)', () => {
@@ -49,8 +51,6 @@ describe('expert panel changes (16 Dec 2026)', () => {
     expect(student).not.toContain('Profile role');
   });
 });
-
-import { resourceStoragePath, validateResourceInput } from '@/lib/resourceUpload';
 
 describe('expert consultations, badge, resource upload', () => {
   it('consultations search sirf purani chats me, New Chat alag screen kholta hai', () => {

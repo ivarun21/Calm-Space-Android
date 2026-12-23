@@ -77,13 +77,16 @@ export default function ExpertHome() {
   const keyboardInset = useKeyboardComposerInset();
   const blurTargetRef = useRef<React.ElementRef<typeof View>>(null);
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>('home');
   usePrefetchRoutes(['/expert/expert-setting', '/expert/consultation', '/expert/expert-client', '/expert/schedule', '/expert/support', '/expert/journal', '/expert/doodle']);
   const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
   // SOS/Settings ke tab bar se aane par wahi tab khule.
-  useEffect(() => {
+  const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>(() =>
+    tabParam === 'mood' || tabParam === 'community' ? tabParam : 'home');
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
     if (tabParam === 'home' || tabParam === 'mood' || tabParam === 'community') setActiveTab(tabParam);
-  }, [tabParam]);
+  }
   const [moodModalVisible, setMoodModalVisible] = useState(false);
   const [sendingNotification, setSendingNotification] = useState(false);
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
@@ -124,10 +127,13 @@ export default function ExpertHome() {
   const [comments, setComments] = useState<PostComment[]>([]);
   const [newComment, setNewComment] = useState('');
   const commentsRequest = useRef(0);
+  const [authorPost, setAuthorPost] = useState<CommunityPost | null>(null);
+  const [authorDetails, setAuthorDetails] = useState<AuthorDetails | null>(null);
 
   // Never keep another account's drafts/comments on screen.
-  useEffect(() => {
-    commentsRequest.current++;
+  const [prevSessionId, setPrevSessionId] = useState<string | undefined>(undefined);
+  if (session?.user.id !== prevSessionId) {
+    setPrevSessionId(session?.user.id);
     setPostModalVisible(false);
     setCommentsModalVisible(false);
     setSelectedPost(null);
@@ -137,6 +143,9 @@ export default function ExpertHome() {
     setAuthorDetails(null);
     setPostText('');
     setSelectedMedia(null);
+  }
+  useEffect(() => {
+    commentsRequest.current++;
   }, [session?.user.id]);
 
   const handlePickMedia = async () => {
@@ -245,8 +254,6 @@ export default function ExpertHome() {
   };
 
   // Expert community author popup + direct message (expert panel only).
-  const [authorPost, setAuthorPost] = useState<CommunityPost | null>(null);
-  const [authorDetails, setAuthorDetails] = useState<AuthorDetails | null>(null);
   const [authorLoading, setAuthorLoading] = useState(false);
   const authorRequest = useRef(0);
   const handleOpenAuthor = (post: CommunityPost) => {

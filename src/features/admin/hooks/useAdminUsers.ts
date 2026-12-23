@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { canChangeUserRole, recordAudit } from '@/lib/integrity';
 import { fetchAdminProfileList } from '@/lib/publicProfiles';
@@ -14,11 +14,17 @@ import { changeUserRole, fetchAuthenticatorUserIds } from '@/lib/adminUpdates';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 
+type UsersLoad =
+  | { kind: 'no-viewer' }
+  | { kind: 'stale' }
+  | { kind: 'denied' | 'ok' | 'error'; viewer: string; sequence: number; epoch: number;
+      users?: AdminUser[]; message?: string; hadCache?: boolean };
+
 export const useAdminUsers = (activeTab: string, enabled = true) => {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const activeAccount = useRef<string | null>(accountId);
-  activeAccount.current = accountId;
+  useLayoutEffect(() => { activeAccount.current = accountId; }, [accountId]);
   const changingTypeNow = useRef(false);
   // Role change ke dauraan shuru hua purana fetch nayi list ko
   // wapas purana nahi karega (Peer ginti badhkar ek second mein
@@ -37,6 +43,27 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   // Kin users ne authenticator setup kiya hai; null = abhi pata nahi
   // (RPC/migration baaki) — tab Remove button kisi par nahi dikhta.
   const [authenticatorIds, setAuthenticatorIds] = useState<ReadonlySet<string> | null>(null);
+  // Sign-out par purane account ki list turant saaf; fetch effect
+  // neeche sirf naye account ke liye kaam karta hai.
+  const [prevAccountId, setPrevAccountId] = useState<string | null | undefined>(undefined);
+  if (accountId !== prevAccountId) {
+    setPrevAccountId(accountId);
+    if (!accountId) {
+      setUsers([]);
+      setLoadedFor(null);
+      setAuthenticatorIds(null);
+      setLoadingUsers(false);
+      setUsersError(null);
+    } else {
+      const cached = peekScreenCache<AdminUser[]>(accountId, 'admin-users');
+      if (cached) {
+        setUsers(cached);
+        setLoadedFor(accountId);
+      }
+      setLoadingUsers(!cached);
+      setUsersError(null);
+    }
+  }
 
   // Never show the previous account's cached profile list during an account switch.
   const visibleUsers = loadedFor === accountId ? users : [];
@@ -47,7 +74,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     totalCount: visibleUsers.length,
   };
 
-  const fetchUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (): Promise<UsersLoad> => {
     const viewer = accountId;
     const sequence = ++fetchSequence.current;
     const epoch = roleChangeEpoch.current;
@@ -55,29 +82,15 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     const isCurrent = () =>
       fetchSequence.current === sequence && activeAccount.current === viewer &&
       roleChangeEpoch.current === epoch;
-    if (!viewer) {
-      setUsers([]);
-      setLoadedFor(null);
-      setUsersError(null);
-      return;
-    }
+    if (!viewer) return { kind: 'no-viewer' };
     const cached = peekScreenCache<AdminUser[]>(viewer, 'admin-users');
-    if (cached) {
-      setUsers(cached);
-      setLoadedFor(viewer);
-    }
-    setLoadingUsers(!cached);
-    setUsersError(null);
     try {
       if (!await verifyActiveAdminAccount(viewer)) {
-        if (isCurrent()) {
-          setUsers([]);
-          setLoadedFor(null);
-          setUsersError('This account does not have permission to see the user list. Sign in with the Support Team account and try again.');
-        }
-        return;
+        return isCurrent()
+          ? { kind: 'denied', viewer, sequence, epoch }
+          : { kind: 'stale' };
       }
-      if (!isCurrent()) return;
+      if (!isCurrent()) return { kind: 'stale' };
 
       // Timeout pakka: list ki request latke to screen hamesha
       // loading par atki rehti thi, dobara try bhi nahi hota tha.
@@ -87,7 +100,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
         'User list',
       );
       if (error) throw new Error('Admin user list unavailable');
-      if (!isCurrent()) return;
+      if (!isCurrent()) return { kind: 'stale' };
 
       const allUsers: AdminUser[] = (data || []).map(p => ({
         id: p.id,
@@ -106,34 +119,71 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       const typeOrder: Record<string, number> = { STUDENT: 1, EXPERT: 2, PEER: 3, ADMIN: 4 };
       allUsers.sort((a, b) => (typeOrder[a.type] || 99) - (typeOrder[b.type] || 99) ||
         a.name.localeCompare(b.name));
-      if (isCurrent()) {
-        setUsers(allUsers);
-        setLoadedFor(viewer);
-        setUsersError(null);
-        saveScreenCache(viewer, 'admin-users', allUsers);
-        void fetchAuthenticatorUserIds(viewer).then((ids) => {
-          if (isCurrent()) setAuthenticatorIds(ids);
-        });
-      }
+      return isCurrent()
+        ? { kind: 'ok', viewer, sequence, epoch, users: allUsers }
+        : { kind: 'stale' };
     } catch (error) {
-      if (isCurrent()) {
-        const message = (error instanceof Error ? error.message : '').toLowerCase();
-        setUsersError(
-          message.includes('timed out') || message.includes('timeout')
-            ? 'The user list took too long to load. Check your internet and try again.'
-            : 'The user list could not be loaded. Check your internet and try again.',
-        );
-        // Cache wali list hai to woh dikhti rahe, sirf wajah upar
-        // dikhegi; cache na ho to khaali list ke saath wajah.
-        if (!cached) {
-          setUsers([]);
-          setLoadedFor(null);
-        }
-      }
-    } finally {
-      if (isCurrent()) setLoadingUsers(false);
+      if (!isCurrent()) return { kind: 'stale' };
+      const message = (error instanceof Error ? error.message : '').toLowerCase();
+      return {
+        kind: 'error', viewer, sequence, epoch, hadCache: Boolean(cached),
+        message: message.includes('timed out') || message.includes('timeout')
+          ? 'The user list took too long to load. Check your internet and try again.'
+          : 'The user list could not be loaded. Check your internet and try again.',
+      };
     }
   }, [accountId]);
+
+  const applyUsers = useCallback((result: UsersLoad) => {
+    if (result.kind === 'no-viewer') {
+      setUsers([]);
+      setLoadedFor(null);
+      setUsersError(null);
+      return;
+    }
+    if (result.kind === 'stale') return;
+    const { viewer, sequence, epoch } = result;
+    const isCurrent = () =>
+      fetchSequence.current === sequence && activeAccount.current === viewer &&
+      roleChangeEpoch.current === epoch;
+    if (!isCurrent()) return;
+    if (result.kind === 'denied') {
+      setUsers([]);
+      setLoadedFor(null);
+      setUsersError('This account does not have permission to see the user list. Sign in with the Support Team account and try again.');
+    } else if (result.kind === 'ok' && result.users) {
+      setUsers(result.users);
+      setLoadedFor(viewer);
+      setUsersError(null);
+      saveScreenCache(viewer, 'admin-users', result.users);
+      void fetchAuthenticatorUserIds(viewer).then((ids) => {
+        if (isCurrent()) setAuthenticatorIds(ids);
+      });
+    } else if (result.kind === 'error') {
+      setUsersError(result.message ?? null);
+      // Cache wali list hai to woh dikhti rahe, sirf wajah upar
+      // dikhegi; cache na ho to khaali list ke saath wajah.
+      if (!result.hadCache) {
+        setUsers([]);
+        setLoadedFor(null);
+      }
+    }
+    setLoadingUsers(false);
+  }, []);
+
+  const fetchUsers = useCallback(async () => {
+    const viewer = accountId;
+    if (viewer) {
+      const cached = peekScreenCache<AdminUser[]>(viewer, 'admin-users');
+      if (cached) {
+        setUsers(cached);
+        setLoadedFor(viewer);
+      }
+      setLoadingUsers(!cached);
+      setUsersError(null);
+    }
+    applyUsers(await loadUsers());
+  }, [accountId, loadUsers, applyUsers]);
 
   const handleChangeUserType = async (userId: string, userName: string, newType: string): Promise<boolean> => {
     const viewer = accountId;
@@ -236,14 +286,9 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
   useEffect(() => {
     if (!accountId) {
       fetchSequence.current += 1;
-      setUsers([]);
-      setLoadedFor(null);
-      setAuthenticatorIds(null);
-      setLoadingUsers(false);
-      setUsersError(null);
       return;
     }
-    void fetchUsers();
+    void loadUsers().then(applyUsers);
     let timer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
       .channel(uniqueChannelName('admin_users_' + accountId))
@@ -258,7 +303,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
       if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
-  }, [accountId, fetchUsers]);
+  }, [accountId, fetchUsers, loadUsers, applyUsers]);
 
   // Delete ke baad user list se turant hata do (server ne pakka
   // delete kiya ho tabhi parent ye bulata hai).

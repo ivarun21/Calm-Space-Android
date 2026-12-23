@@ -1,5 +1,5 @@
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 // Internet hai ya nahi: ek hi jagah se poora app jaanta hai.
 // isInternetReachable null ho to connected ko hi sach maano,
@@ -19,7 +19,12 @@ export function isOnlineState(
 export type ConnectionQuality = 'online' | 'slow' | 'offline';
 
 export function connectionQuality(
-  state: Pick<NetInfoState, 'isConnected' | 'isInternetReachable' | 'type' | 'details'> | null,
+  state: {
+    isConnected: boolean | null;
+    isInternetReachable: boolean | null;
+    type?: string;
+    details?: unknown;
+  } | null,
 ): ConnectionQuality {
   if (!isOnlineState(state)) return 'offline';
   const generation = (state?.details as { cellularGeneration?: unknown } | null)
@@ -73,14 +78,20 @@ export function subscribeOnline(listener: (online: boolean) => void): () => void
   return () => { listeners.delete(listener); };
 }
 
+function subscribeOnlineStore(onStoreChange: () => void): () => void {
+  return subscribeOnline(() => onStoreChange());
+}
+
+function getOnlineSnapshot(): boolean {
+  return currentOnline;
+}
+
 export function useOnline(): boolean {
-  const [online, setOnline] = useState(currentOnline);
-  useEffect(() => {
-    ensureSubscription();
-    setOnline(currentOnline);
-    return subscribeOnline(setOnline);
-  }, []);
-  return online;
+  return useSyncExternalStore(
+    subscribeOnlineStore,
+    getOnlineSnapshot,
+    getOnlineSnapshot,
+  );
 }
 
 export function subscribeConnectionQuality(
@@ -91,12 +102,18 @@ export function subscribeConnectionQuality(
   return () => { qualityListeners.delete(listener); };
 }
 
+function subscribeQualityStore(onStoreChange: () => void): () => void {
+  return subscribeConnectionQuality(() => onStoreChange());
+}
+
+function getQualitySnapshot(): ConnectionQuality {
+  return currentQuality;
+}
+
 export function useConnectionQuality(): ConnectionQuality {
-  const [quality, setQuality] = useState(currentQuality);
-  useEffect(() => {
-    ensureSubscription();
-    setQuality(currentQuality);
-    return subscribeConnectionQuality(setQuality);
-  }, []);
-  return quality;
+  return useSyncExternalStore(
+    subscribeQualityStore,
+    getQualitySnapshot,
+    getQualitySnapshot,
+  );
 }

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { decryptBookingRows } from '@/lib/privateData';
@@ -60,7 +60,6 @@ export default function PeerClientsPage() {
   }, [session?.user.id, profile, isPeer, router]);
 
   const [clients, setClients] = useState<ClientSession[]>([]);
-  const [filteredClients, setFilteredClients] = useState<ClientSession[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -99,17 +98,113 @@ export default function PeerClientsPage() {
   // Latest peer registration, so a slow load for a previous account
   // can never publish its clients over the current account's list.
   const profileRegRef = useRef(profile?.registration_number);
-  profileRegRef.current = profile?.registration_number;
+  useLayoutEffect(() => {
+    profileRegRef.current = profile?.registration_number;
+  }, [profile?.registration_number]);
   const hasLoadedRef = useRef(false);
   // Only the latest load may publish its list.
   const loadSeqRef = useRef(0);
   const clientLimitRef = useRef(200);
 
-  useEffect(() => {
-    if (isPeer && profile) {
-      loadClients();
+  const [hasLoadedClients, setHasLoadedClients] = useState(false);
+  // Pehla load shuru hote hi spinner render me hi dikhe; background
+  // refreshes (poll/realtime/focus) silent rehte hain, list flash nahi hoti.
+  const clientLoadKey = isPeer && profile?.id ? profile.id : null;
+  const [prevClientLoadKey, setPrevClientLoadKey] = useState(clientLoadKey);
+  if (prevClientLoadKey !== clientLoadKey) {
+    setPrevClientLoadKey(clientLoadKey);
+    if (clientLoadKey && !hasLoadedClients) setLoading(true);
+  }
+
+  // Sirf data laao, state yahan mat badlo: effect apne async hisse
+  // me result lagata hai, baaki caller loadClients se.
+  const fetchClients = useCallback(async (): Promise<
+    { clients: ClientSession[] } | { failed: true } | { unchanged: true } | null
+  > => {
+    const reg = profile?.registration_number;
+    if (!profile?.id || !isPeer) return null;
+    const requestSeq = ++loadSeqRef.current;
+    try {
+      // Load sessions where peer listener is the expert. Client email
+      // is never selected: peer listeners chat in-app only.
+      const { data, error } = await supabase
+        .from('book_request')
+        .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_course, created_at')
+        .or(ownerFilter)
+        .order('created_at', { ascending: false })
+        .limit(clientLimitRef.current);
+
+      if (profileRegRef.current !== reg || loadSeqRef.current !== requestSeq) return null;
+      if (error) {
+        logger.error('Error loading clients:', error);
+        return { failed: true };
+      }
+      if (!data) return { unchanged: true };
+      const decryptedData = profile?.id ? await decryptBookingRows(data, profile.id) : data;
+      const transformedClients: ClientSession[] = decryptedData.map(session => ({
+        id: session.id?.toString() || `session_${Math.random()}`,
+        studentId: session.student_id || '',
+        studentName: (session.user_name || session.student_name || '').trim() || 'Unknown Student',
+        studentReg: session.student_registration_number?.toString() || 'N/A',
+        session_date: session.session_date || '',
+        session_time: session.session_time || '',
+        booking_mode: ['online', 'offline'].includes(String(session.booking_mode || '').toLowerCase())
+          ? String(session.booking_mode).toLowerCase() as 'online' | 'offline' : undefined,
+        status: (['pending', 'approved', 'rejected', 'complete'].includes(String(session.status || '').trim().toLowerCase())
+          ? String(session.status).trim().toLowerCase() : 'pending') as ClientSession['status'],
+        notes: session.notes || session.reason || '',
+        studentCourse: session.student_course || '',
+        created_at: session.created_at || ''
+      }));
+      if (loadSeqRef.current !== requestSeq) return null;
+      // Pending requests first so an old pending request is never
+      // buried under newer finished sessions.
+      transformedClients.sort((a, b) =>
+        (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+      hasLoadedRef.current = true;
+      return { clients: transformedClients };
+    } catch (error) {
+      logger.error('Error loading clients:', error);
+      return profileRegRef.current === reg && loadSeqRef.current === requestSeq
+        ? { failed: true } : null;
     }
-  }, [profile, isPeer]);
+  }, [profile, isPeer, ownerFilter]);
+
+  const loadClients = useCallback(async (silent = hasLoadedRef.current) => {
+    if (!profile?.id || !isPeer) { setRefreshing(false); setLoading(false); return; }
+    if (!silent) setLoading(true);
+    const result = await fetchClients();
+    if (!result) return;
+    if ('failed' in result) {
+      setLoadError(true);
+      if (!silent) setClients([]);
+    } else if ('clients' in result) {
+      setLoadError(false);
+      setClients(result.clients);
+      setHasLoadedClients(true);
+    }
+    setLoading(false);
+    setRefreshing(false);
+  }, [profile, isPeer, fetchClients]);
+
+  useEffect(() => {
+    if (!isPeer || !profile) return;
+    const silent = hasLoadedRef.current;
+    void (async () => {
+      const result = await fetchClients();
+      if (!result) return;
+      if ('failed' in result) {
+        setLoadError(true);
+        if (!silent) setClients([]);
+      } else if ('clients' in result) {
+        setLoadError(false);
+        setClients(result.clients);
+        setHasLoadedClients(true);
+      }
+      setLoading(false);
+      setRefreshing(false);
+    })();
+  }, [profile, isPeer, fetchClients]);
 
   // Auto-refresh on screen focus
   useFocusEffect(
@@ -117,7 +212,7 @@ export default function PeerClientsPage() {
       if (isPeer && profile) {
         loadClients();
       }
-    }, [profile, isPeer])
+    }, [profile, isPeer, loadClients])
   );
 
   // Setup auto-refresh interval (every 45 seconds) + Real-time subscription.
@@ -149,76 +244,11 @@ export default function PeerClientsPage() {
         clearInterval(autoRefreshIntervalRef.current);
       }
     };
-  }, [profile, isPeer]));
+  }, [profile, isPeer, loadClients]));
 
-  useEffect(() => {
-    filterClients();
-  }, [clients, searchQuery, selectedFilter]);
-
-
-  // Background refreshes (poll/realtime/focus) stay silent: the list
-  // must not flash a spinner or pop an alert every 45 seconds.
-  const loadClients = async (silent = hasLoadedRef.current) => {
-    const reg = profile?.registration_number;
-    if (!profile?.id || !isPeer) { setRefreshing(false); setLoading(false); return; }
-    const requestSeq = ++loadSeqRef.current;
-    if (!silent) setLoading(true);
-    try {
-      // Load sessions where peer listener is the expert. Client email
-      // is never selected: peer listeners chat in-app only.
-      const { data, error } = await supabase
-        .from('book_request')
-        .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_course, created_at')
-        .or(ownerFilter)
-        .order('created_at', { ascending: false })
-        .limit(clientLimitRef.current);
-
-      if (profileRegRef.current !== reg || loadSeqRef.current !== requestSeq) return;
-      if (error) {
-        logger.error('Error loading clients:', error);
-        setLoadError(true);
-        if (!silent) setClients([]);
-      } else if (data) {
-        setLoadError(false);
-        const decryptedData = profile?.id ? await decryptBookingRows(data, profile.id) : data;
-        const transformedClients: ClientSession[] = decryptedData.map(session => ({
-          id: session.id?.toString() || `session_${Math.random()}`,
-          studentId: session.student_id || '',
-          studentName: (session.user_name || session.student_name || '').trim() || 'Unknown Student',
-          studentReg: session.student_registration_number?.toString() || 'N/A',
-          session_date: session.session_date || '',
-          session_time: session.session_time || '',
-          booking_mode: ['online', 'offline'].includes(String(session.booking_mode || '').toLowerCase())
-            ? String(session.booking_mode).toLowerCase() as 'online' | 'offline' : undefined,
-          status: (['pending', 'approved', 'rejected', 'complete'].includes(String(session.status || '').trim().toLowerCase())
-            ? String(session.status).trim().toLowerCase() : 'pending') as ClientSession['status'],
-          notes: session.notes || session.reason || '',
-          studentCourse: session.student_course || '',
-          created_at: session.created_at || ''
-        }));
-        if (loadSeqRef.current !== requestSeq) return;
-        // Pending requests first so an old pending request is never
-        // buried under newer finished sessions.
-        transformedClients.sort((a, b) =>
-          (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
-        setClients(transformedClients);
-        hasLoadedRef.current = true;
-      }
-    } catch (error) {
-      logger.error('Error loading clients:', error);
-      if (profileRegRef.current === reg && loadSeqRef.current === requestSeq) {
-        setLoadError(true);
-        if (!silent) setClients([]);
-      }
-    } finally {
-      if (profileRegRef.current === reg && loadSeqRef.current === requestSeq) {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    }
-  };
-
-  const filterClients = () => {
+  // Filter render me hi derive: alag state/effect se ek frame purani
+  // list dikhti thi.
+  const filteredClients = useMemo(() => {
     let filtered = [...clients];
 
     // Filter by status
@@ -236,8 +266,9 @@ export default function PeerClientsPage() {
       );
     }
 
-    setFilteredClients(filtered);
-  };
+    return filtered;
+  }, [clients, searchQuery, selectedFilter]);
+
 
   const onRefresh = async () => {
     setRefreshing(true);

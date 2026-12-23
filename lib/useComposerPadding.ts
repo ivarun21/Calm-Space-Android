@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 import {
   Dimensions, Keyboard, Platform, UIManager, useWindowDimensions,
@@ -113,22 +113,22 @@ export function useKeyboardComposerInset(): number {
   const { height: windowHeight } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [keyboardTopY, setKeyboardTopY] = useState(0);
-  const baselineRef = useRef(windowHeight);
+  const [baselineHeight, setBaselineHeight] = useState(windowHeight);
   // Keyboard band hone ke baad bhi kuch phone par changeFrame event
   // chhoti unchai ke saath baad mein aata hai; bina is guard ke woh
   // inset ko phir se chhota sa upar kar deta tha aur comments input
   // apni asal jagah par wapas nahi aata tha (Varun, 20 Dec).
   const keyboardVisibleRef = useRef(false);
 
-  useEffect(() => {
-    // Baseline sirf sabse badi window height rakho. Keyboard khulne par
-    // resize mode window chhoti kar deta hai; woh chhoti height baseline
-    // ban jaaye to inset poori keyboard height jitna ho jaata tha aur
-    // input kabhi zyada upar, kabhi neeche reh jaata tha (Varun, 20 Dec).
-    if (keyboardHeight === 0 && windowHeight > baselineRef.current) {
-      baselineRef.current = windowHeight;
-    }
-  }, [keyboardHeight, windowHeight]);
+  // Baseline sirf sabse badi window height rakho. Keyboard khulne par
+  // resize mode window chhoti kar deta hai; woh chhoti height baseline
+  // ban jaaye to inset poori keyboard height jitna ho jaata tha aur
+  // input kabhi zyada upar, kabhi neeche reh jaata tha (Varun, 20 Dec).
+  // Render ke dauraan hi badi height pakad lo (prev-value pattern):
+  // isi render ka inset sahi baseline se banta hai, ref padhna nahi padta.
+  if (keyboardHeight === 0 && windowHeight > baselineHeight) {
+    setBaselineHeight(windowHeight);
+  }
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -171,7 +171,7 @@ export function useKeyboardComposerInset(): number {
 
   const rawInset = Platform.OS !== 'android' ? 0 : keyboardComposerInset({
     keyboardHeight,
-    baselineHeight: baselineRef.current,
+    baselineHeight,
     currentHeight: windowHeight,
     keyboardTopY,
   });
@@ -183,12 +183,14 @@ export function useKeyboardComposerInset(): number {
   // band hote hi 0 turant lagta hai. Animation nahi hai, isliye
   // har frame render wala purana slow wala masla bhi nahi aata.
   const [appliedInset, setAppliedInset] = useState(0);
+  // Keyboard band hote hi inset isi render mein 0 (prev-value pattern),
+  // taaki dobara khulne par purana inset ek pal ke liye na dikhe.
+  if (shouldApplyInsetImmediately(keyboardHeight) && appliedInset !== 0) {
+    setAppliedInset(0);
+  }
   useEffect(() => {
-    if (shouldApplyInsetImmediately(keyboardHeight)) {
-      setAppliedInset(0);
-      return;
-    }
-    if (targetInset === appliedInset) return;
+    if (shouldApplyInsetImmediately(keyboardHeight)) return undefined;
+    if (targetInset === appliedInset) return undefined;
     const timer = setTimeout(() => setAppliedInset(targetInset), KEYBOARD_INSET_SETTLE_MS);
     return () => clearTimeout(timer);
   }, [targetInset, keyboardHeight, appliedInset]);
@@ -226,7 +228,9 @@ export function useKeyboardSafeScroll() {
   const scrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
   const offsetRef = useRef(0);
   const insetRef = useRef(keyboardInset);
-  insetRef.current = keyboardInset;
+  useLayoutEffect(() => {
+    insetRef.current = keyboardInset;
+  });
   const keyboardHeightRef = useRef(0);
   const keyboardVisibleRef = useRef(false);
 

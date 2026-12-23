@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Text, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { MoodGrid } from '@/components/student/MoodGrid';
 
 import { Alert } from '@/lib/appAlert';
@@ -33,7 +32,6 @@ export const MoodCheckInModal = ({
   todayMoodProgress,
   missedPromptsQueue,
 }: MoodCheckInModalProps) => {
-  const reducedMotion = useReducedMotion();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selected, setSelected] = useState<{ emoji: string; label: string } | null>(null);
     const submissionInFlight = useRef(false);

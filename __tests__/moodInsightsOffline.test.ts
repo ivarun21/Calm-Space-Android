@@ -1,3 +1,10 @@
+import {
+  isLowMood, smartMoodSummary, weeklyReport,
+} from '@/lib/moodInsights';
+import {
+  flushQueuedMoods, queueMood, readQueuedMoods,
+} from '@/lib/offlineMoodQueue';
+
 jest.mock('@react-native-async-storage/async-storage', () => {
   const store = new Map<string, string>();
   return {
@@ -6,13 +13,6 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     removeItem: jest.fn(async (key: string) => { store.delete(key); }),
   };
 });
-
-import {
-  isLowMood, smartMoodSummary, weeklyReport,
-} from '@/lib/moodInsights';
-import {
-  flushQueuedMoods, queueMood, readQueuedMoods,
-} from '@/lib/offlineMoodQueue';
 
 const entry = (date: string, label: string, time = '09:00:00') => ({
   date, label, time,

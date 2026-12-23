@@ -52,7 +52,7 @@ try {
   try {
     log(`Committing with message: "${message}"`);
     execSync(`git commit -m "${message.replace(/"/g, '\\"')}"`, { stdio: 'inherit' });
-  } catch (e) {
+  } catch {
     // If there were no staged changes (race), continue to push
     log('Nothing to commit after staging. Continuing to push...');
   }
@@ -61,7 +61,7 @@ try {
   try {
     log('Pushing to upstream...');
     execSync('git push', { stdio: 'inherit' });
-  } catch (e) {
+  } catch {
     log('No upstream configured. Pushing to origin explicitly...');
     execSync(`git push -u origin ${branch}`, { stdio: 'inherit' });
   }

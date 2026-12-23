@@ -133,10 +133,13 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   };
 
   // Reset the preview image state whenever a different resource is opened.
-  useEffect(() => {
+  const previewKey = `${selectedResource?.id ?? ''}|${selectedResource?.file_url ?? ''}`;
+  const [prevPreviewKey, setPrevPreviewKey] = useState(previewKey);
+  if (previewKey !== prevPreviewKey) {
+    setPrevPreviewKey(previewKey);
     setPreviewImageError(false);
     setPreviewImageLoading(false);
-  }, [selectedResource?.id, selectedResource?.file_url]);
+  }
 
   // One guarded open-file path for both the list and the preview
   // modal: the ref flips synchronously and downloadResource only

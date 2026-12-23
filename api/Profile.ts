@@ -9,13 +9,13 @@ import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
 import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
 import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
 import { duplicateMessage } from "@/lib/accountSettings";
+import { deletionFailureMessage, isAccountGoneAfterDelete, isDeletionServiceMissing } from "@/lib/accountDeletion";
 
 // Hardening ke baad profiles ke gupt column (PIN hash, band key)
 // API se nahi milenge: select("*") chalega hi nahi. Hamesha ye
 // saaf column list mango.
 export const OWN_PROFILE_COLUMNS =
   "id, name, username, type, registration_number, course, phone_number, date_of_birth, email, profile_picture_index, bio";
-import { deletionFailureMessage, isAccountGoneAfterDelete, isDeletionServiceMissing } from "@/lib/accountDeletion";
 
 export const useGetProfileList = (user_type: string) => {
   return useQuery({

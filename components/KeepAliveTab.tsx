@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 
 /**
@@ -20,9 +20,7 @@ export function KeepAliveTab({
 }) {
   const [visited, setVisited] = useState(active);
 
-  useEffect(() => {
-    if (active) setVisited(true);
-  }, [active]);
+  if (active && !visited) setVisited(true);
 
   if (!visited && !active) return null;
 

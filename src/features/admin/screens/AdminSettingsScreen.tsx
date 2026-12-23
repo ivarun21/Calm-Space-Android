@@ -2,7 +2,7 @@ import { useAppRefresh } from '@/lib/useAppRefresh';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,6 +36,14 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
+type HelpMessage = { id: string; message: string; sender_id?: string | null; sender_type?: string; sender_name?: string | null; sender_email?: string | null; sender_registration_number?: number | null; created_at: string };
+
+type HelpLoad =
+  | { kind: 'clear' }
+  | { kind: 'stale' }
+  | { kind: 'denied' | 'ok' | 'error'; viewerId: string; requestSeq: number;
+      messages?: HelpMessage[]; hadCache?: boolean };
+
 export default function AdminSetting() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
@@ -44,8 +52,8 @@ export default function AdminSetting() {
   const adminId = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email)
     ? session!.user.id : null;
   const currentAdminId = useRef<string | null>(adminId);
-  currentAdminId.current = adminId;
-  const [helpMessages, setHelpMessages] = useState<{ id: string; message: string; sender_id?: string | null; sender_type?: string; sender_name?: string | null; sender_email?: string | null; sender_registration_number?: number | null; created_at: string }[]>([]);
+  useLayoutEffect(() => { currentAdminId.current = adminId; }, [adminId]);
+  const [helpMessages, setHelpMessages] = useState<HelpMessage[]>([]);
   const [senderPics, setSenderPics] = useState<Record<string, number>>({});
   const [helpSender, setHelpSender] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
   const [helpSenderDetails, setHelpSenderDetails] = useState<AuthorDetails | null>(null);
@@ -60,26 +68,15 @@ export default function AdminSetting() {
   // version, data cleanup) reload too, not just help messages.
   const [childRefreshKey, setChildRefreshKey] = useState(0);
 
-  const fetchHelpMessages = useCallback(async (isRefresh = false) => {
-    const viewerId = adminId;
+  const loadHelpMessages = useCallback(async (viewerId: string | null): Promise<HelpLoad> => {
     const requestSeq = ++helpFetchSeq.current;
     const isCurrent = () =>
       currentAdminId.current === viewerId && helpFetchSeq.current === requestSeq;
-    if (!viewerId || currentAdminId.current !== viewerId) {
-      setHelpMessages([]);
-      return;
-    }
-    const cached = peekScreenCache<typeof helpMessages>(viewerId, 'admin-help');
-    if (cached) {
-      setHelpMessages(cached);
-      setIsLoading(false);
-    } else if (!isRefresh) {
-      setIsLoading(true);
-    }
+    if (!viewerId || currentAdminId.current !== viewerId) return { kind: 'clear' };
+    const cached = peekScreenCache<HelpMessage[]>(viewerId, 'admin-help');
     try {
       if (!await verifyActiveAdminAccount(viewerId)) {
-        if (isCurrent()) setHelpMessages([]);
-        return;
+        return isCurrent() ? { kind: 'denied', viewerId, requestSeq } : { kind: 'stale' };
       }
       let { data, error } = await supabase
         .from('help')
@@ -95,47 +92,89 @@ export default function AdminSetting() {
           .limit(100) as typeof data extends never ? never : { data: typeof data; error: typeof error });
       }
       if (error) throw new Error('Help messages are unavailable');
-      if (!isCurrent()) return;
-      setHelpMessages(data || []);
-      saveScreenCache(viewerId, 'admin-help', data || []);
+      if (!isCurrent()) return { kind: 'stale' };
+      return { kind: 'ok', viewerId, requestSeq, messages: data || [] };
+    } catch {
+      return isCurrent()
+        ? { kind: 'error', viewerId, requestSeq, hadCache: Boolean(cached) }
+        : { kind: 'stale' };
+    }
+  }, []);
+
+  const applyHelpMessages = useCallback((result: HelpLoad) => {
+    if (result.kind === 'clear') {
+      setHelpMessages([]);
+      return;
+    }
+    if (result.kind === 'stale') return;
+    const { viewerId, requestSeq } = result;
+    const isCurrent = () =>
+      currentAdminId.current === viewerId && helpFetchSeq.current === requestSeq;
+    if (!isCurrent()) return;
+    if (result.kind === 'denied') {
+      setHelpMessages([]);
+    } else if (result.kind === 'ok' && result.messages) {
+      const messages = result.messages;
+      setHelpMessages(messages);
+      saveScreenCache(viewerId, 'admin-help', messages);
       // Sender photos for the help cards; tapping one opens details.
-      const senderIds = [...new Set((data || [])
+      const senderIds = [...new Set(messages
         .map(row => row.sender_id).filter((id): id is string => Boolean(id)))];
       if (senderIds.length > 0) {
-        const { data: picRows } = await supabase
+        void supabase
           .from('profiles')
           .select('id, profile_picture_index')
-          .in('id', senderIds);
-        if (isCurrent() && picRows) {
-          setSenderPics(Object.fromEntries(picRows.map(row => [
-            row.id, row.profile_picture_index ?? 0,
-          ])));
-        }
+          .in('id', senderIds)
+          .then(({ data: picRows }) => {
+            if (isCurrent() && picRows) {
+              setSenderPics(Object.fromEntries(picRows.map(row => [
+                row.id, row.profile_picture_index ?? 0,
+              ])));
+            }
+          });
       }
-    } catch {
-      if (isCurrent() && !cached) {
-        setHelpMessages([]);
-        Alert.alert('Help messages unavailable', 'Check your connection and try again.');
-      }
-    } finally {
-      if (isCurrent()) {
+    } else if (result.kind === 'error' && !result.hadCache) {
+      setHelpMessages([]);
+      Alert.alert('Help messages unavailable', 'Check your connection and try again.');
+    }
+    setIsLoading(false);
+    setRefreshing(false);
+  }, []);
+
+  const fetchHelpMessages = useCallback(async (isRefresh = false) => {
+    const viewerId = adminId;
+    if (viewerId && currentAdminId.current === viewerId) {
+      const cached = peekScreenCache<HelpMessage[]>(viewerId, 'admin-help');
+      if (cached) {
+        setHelpMessages(cached);
         setIsLoading(false);
-        setRefreshing(false);
+      } else if (!isRefresh) {
+        setIsLoading(true);
       }
     }
-  }, [adminId]);
+    applyHelpMessages(await loadHelpMessages(viewerId));
+  }, [adminId, loadHelpMessages, applyHelpMessages]);
 
-  useEffect(() => {
-    setHelpMessages([]);
+  const [prevAdminId, setPrevAdminId] = useState<string | null | undefined>(undefined);
+  if (adminId !== prevAdminId) {
+    setPrevAdminId(adminId);
     setHelpSender(null);
     setHelpSenderDetails(null);
     if (!adminId) {
+      setHelpMessages([]);
       setIsLoading(false);
       setRefreshing(false);
-      return;
+    } else {
+      const cached = peekScreenCache<HelpMessage[]>(adminId, 'admin-help');
+      setHelpMessages(cached ?? []);
+      setIsLoading(!cached);
     }
+  }
 
-    void fetchHelpMessages();
+  useEffect(() => {
+    if (!adminId) return;
+
+    void loadHelpMessages(adminId).then(applyHelpMessages);
     const channel = supabase
       .channel(uniqueChannelName('admin_help_messages_' + adminId))
       .on('postgres_changes', {
@@ -144,7 +183,7 @@ export default function AdminSetting() {
       .subscribe();
 
     return () => { void supabase.removeChannel(channel); };
-  }, [adminId, fetchHelpMessages]);
+  }, [adminId, fetchHelpMessages, loadHelpMessages, applyHelpMessages]);
 
   const { refreshing: appRefreshing, onRefresh: refreshWholeApp } = useAppRefresh();
   const onRefresh = async () => {

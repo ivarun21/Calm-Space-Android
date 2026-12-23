@@ -1,5 +1,5 @@
 import { recordAudit } from '@/lib/integrity';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
@@ -30,20 +30,26 @@ import {
 
 type PostMedia = CommunityMediaSelection | null;
 
+type PostsLoad =
+  | { kind: 'noop' }
+  | { kind: 'ok' | 'error' | 'blocked'; viewer: string; requestSeq: number;
+      page: number; silent: boolean; posts?: CommunityPost[] };
+
 export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   const currentAccount = useRef<string | null>(accountId);
-  currentAccount.current = accountId;
   const currentTab = useRef(activeTab);
-  currentTab.current = activeTab;
+  useLayoutEffect(() => { currentAccount.current = accountId; }, [accountId]);
+  useLayoutEffect(() => { currentTab.current = activeTab; }, [activeTab]);
 
   const mutationLocks = useRef(new Set<string>());
-  const selectedPostId = useRef<string | null>(null);
+  const selectedPostIdRef = useRef<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [postsOwner, setPostsOwner] = useState<string | null>(null);
   const postsOwnerRef = useRef<string | null>(null);
-  postsOwnerRef.current = postsOwner;
+  useLayoutEffect(() => { postsOwnerRef.current = postsOwner; }, [postsOwner]);
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [postsError, setPostsError] = useState<string | null>(null);
   const fetchPostsSeq = useRef(0);
@@ -59,11 +65,11 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const fetchCommentsSeq = useRef(0);
 
-  const activeFor = (viewer: string | null): viewer is string =>
-    isActiveAdminCommunityViewer(viewer, currentAccount.current);
+  const activeFor = useCallback((viewer: string | null): viewer is string =>
+    isActiveAdminCommunityViewer(viewer, currentAccount.current), []);
 
-  const verifyViewer = async (viewer: string | null) =>
-    activeFor(viewer) && await verifyActiveAdminAccount(viewer);
+  const verifyViewer = useCallback(async (viewer: string | null) =>
+    activeFor(viewer) && await verifyActiveAdminAccount(viewer), [activeFor]);
 
   const lock = (key: string) => {
     if (mutationLocks.current.has(key)) return false;
@@ -73,7 +79,8 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
   const unlock = (key: string) => { mutationLocks.current.delete(key); };
 
   const clearComments = useCallback(() => {
-    selectedPostId.current = null;
+    selectedPostIdRef.current = null;
+    setSelectedPostId(null);
     fetchCommentsSeq.current += 1;
     setComments([]);
     setCommentsOwner(null);
@@ -84,21 +91,17 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     setLoadingComments(false);
   }, []);
 
-  const fetchPosts = useCallback(async (page = 0, silent = false) => {
+  const loadPosts = useCallback(async (page = 0, silent = false): Promise<PostsLoad> => {
     const viewer = accountId;
-    if (!viewer || currentTab.current !== 'BuddyConnect') return;
+    if (!viewer || currentTab.current !== 'BuddyConnect') return { kind: 'noop' };
     // Only the latest fetch may publish: a slow earlier fetch must
     // not overwrite a newer list, error, or loading state.
     const requestSeq = ++fetchPostsSeq.current;
     const isCurrent = () => fetchPostsSeq.current === requestSeq;
-    // Peeche wala auto-refresh chup chaap ho: spinner na ghume,
-    // screen par rakhi list waisi hi dikhti rahe.
-    if (!silent) {
-      setLoadingPosts(true);
-      setPostsError(null);
-    }
     try {
-      if (!await verifyViewer(viewer)) return;
+      if (!await verifyViewer(viewer)) {
+        return { kind: 'blocked', viewer, requestSeq, page, silent };
+      }
       const [from, to] = pageRange(page);
       const { data, error } = await supabase
         .from('community_feed')
@@ -128,7 +131,22 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       }
 
       if (!isCurrent() || !activeFor(viewer) || currentTab.current !== 'BuddyConnect' ||
-          !await verifyViewer(viewer) || !isCurrent()) return;
+          !await verifyViewer(viewer) || !isCurrent()) {
+        return { kind: 'blocked', viewer, requestSeq, page, silent };
+      }
+      return { kind: 'ok', viewer, requestSeq, page, silent, posts: nextPosts };
+    } catch {
+      return { kind: 'error', viewer, requestSeq, page, silent };
+    }
+  }, [accountId, activeFor, verifyViewer]);
+
+  const applyPosts = useCallback((result: PostsLoad) => {
+    if (result.kind === 'noop') return;
+    const { viewer, requestSeq, page, silent } = result;
+    const isCurrent = () => fetchPostsSeq.current === requestSeq;
+    if (result.kind === 'ok' && result.posts &&
+        isCurrent() && activeFor(viewer) && currentTab.current === 'BuddyConnect') {
+      const nextPosts = result.posts;
       setPosts((prev) => trimFeed(page === 0 ? nextPosts : mergePages([prev, nextPosts])));
       setPostsPage(page);
       // 200-post memory limit ke baad aur purane posts nahi laate.
@@ -136,33 +154,41 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
         (page + 1) * PAGE_SIZE < FEED_MAX_POSTS);
       setPostsOwner(viewer);
       setPostsError(null);
-    } catch {
+    } else if (result.kind === 'error' && isCurrent() && activeFor(viewer)) {
       // A failed refresh keeps the list already on screen (for
       // example the refetch after an edit); it never wipes it.
       // Only a first load for this account starts empty, and the
       // error is shown with a Retry instead of "No posts yet".
-      if (isCurrent() && activeFor(viewer)) {
-        if (postsOwnerRef.current !== viewer) {
-          setPosts([]);
-          setPostsOwner(null);
-        }
-        // Auto-refresh fail ho to rakhi hui list par error na
-        // chipke; agli baar apne aap phir koshish hogi.
-        if (!silent || postsOwnerRef.current !== viewer) {
-          setPostsError('Posts could not be loaded. Please check your connection and try again.');
-        }
+      if (postsOwnerRef.current !== viewer) {
+        setPosts([]);
+        setPostsOwner(null);
       }
-    } finally {
-      if (isCurrent() && activeFor(viewer)) setLoadingPosts(false);
+      // Auto-refresh fail ho to rakhi hui list par error na
+      // chipke; agli baar apne aap phir koshish hogi.
+      if (!silent || postsOwnerRef.current !== viewer) {
+        setPostsError('Posts could not be loaded. Please check your connection and try again.');
+      }
     }
-  }, [accountId]);
+    if (isCurrent() && activeFor(viewer)) setLoadingPosts(false);
+  }, [activeFor]);
+
+  const fetchPosts = useCallback(async (page = 0, silent = false) => {
+    // Peeche wala auto-refresh chup chaap ho: spinner na ghume,
+    // screen par rakhi list waisi hi dikhti rahe.
+    if (!silent && accountId && currentTab.current === 'BuddyConnect') {
+      setLoadingPosts(true);
+      setPostsError(null);
+    }
+    applyPosts(await loadPosts(page, silent));
+  }, [accountId, loadPosts, applyPosts]);
 
   const fetchComments = useCallback(async (postId: string) => {
     const viewer = accountId;
-    selectedPostId.current = postId;
+    selectedPostIdRef.current = postId;
+    setSelectedPostId(postId);
     const requestSeq = ++fetchCommentsSeq.current;
     const isCurrent = () =>
-      fetchCommentsSeq.current === requestSeq && selectedPostId.current === postId;
+      fetchCommentsSeq.current === requestSeq && selectedPostIdRef.current === postId;
     // A refetch for the same post (after adding a comment) keeps
     // the list already on screen; only a different post starts
     // empty, so one post's comments never show under another.
@@ -243,7 +269,7 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     } finally {
       if (isCurrent() && activeFor(viewer)) setLoadingComments(false);
     }
-  }, [accountId]);
+  }, [accountId, activeFor, verifyViewer]);
 
   /** Optimistic like the other roles: the post appears at once and
    * the caller closes the composer immediately; the temporary row is
@@ -390,7 +416,7 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       }]).select('id, post_id').maybeSingle();
       if (error || !isConfirmedCommunityWrite(data, postId) || !activeFor(viewer)) return false;
       void recordAudit('community.comment', 'community_post', postId, {});
-      if (selectedPostId.current === postId) void fetchComments(postId);
+      if (selectedPostIdRef.current === postId) void fetchComments(postId);
       return true;
     } catch {
       return false;
@@ -414,7 +440,7 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
       if (data && !isConfirmedCommunityDelete(data, commentId)) return false;
       // Remove it here at once; no refetch that could fail and
       // disturb the list already on screen.
-      if (selectedPostId.current === postId) {
+      if (selectedPostIdRef.current === postId) {
         setComments(prev => prev.filter(comment => comment.id !== commentId));
       }
       return true;
@@ -425,19 +451,34 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     }
   };
 
-  useEffect(() => {
-    fetchPostsSeq.current += 1;
+  // Tab/account badalte hi purani list screen se hata do; fetch
+  // effect neeche sirf request shuru karta hai.
+  const feedKey = `${activeTab}|${accountId ?? ''}`;
+  const [prevFeedKey, setPrevFeedKey] = useState<string | null>(null);
+  if (feedKey !== prevFeedKey) {
+    setPrevFeedKey(feedKey);
     setPosts([]);
     setPostsOwner(null);
     setPostsError(null);
-    clearComments();
+    setComments([]);
+    setCommentsOwner(null);
+    setCommentsPostId(null);
+    setCommentsError(null);
+    setSelectedPostId(null);
     setLoadingComments(false);
+    setLoadingPosts(activeTab === 'BuddyConnect' && Boolean(accountId));
+  }
+
+  useEffect(() => {
+    fetchPostsSeq.current += 1;
+    fetchCommentsSeq.current += 1;
+    selectedPostIdRef.current = null;
+    commentsOwnerRef.current = null;
+    commentsPostIdRef.current = null;
     if (activeTab === 'BuddyConnect' && accountId) {
-      void fetchPosts();
-    } else {
-      setLoadingPosts(false);
+      void loadPosts().then(applyPosts);
     }
-  }, [activeTab, accountId, clearComments, fetchPosts]);
+  }, [activeTab, accountId, loadPosts, applyPosts]);
 
   // Nayi post apne aap dikhe, refresh dabana na pade: doosre
   // panels ki tarah realtime par feed dobara bharo, aur realtime
@@ -474,7 +515,7 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
     loadingPosts,
     postsError: activeTab === 'BuddyConnect' ? postsError : null,
     isPosting,
-    comments: commentsOwner === accountId && commentsPostId === selectedPostId.current ? comments : [],
+    comments: commentsOwner === accountId && commentsPostId === selectedPostId ? comments : [],
     loadingComments,
     commentsError,
     fetchPosts,

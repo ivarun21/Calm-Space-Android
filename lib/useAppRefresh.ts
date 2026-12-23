@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 // Pull-to-refresh: sirf ye page nahi, poori app ka data sync hota hai.
@@ -32,18 +32,30 @@ async function runAppSync() {
   }
 }
 
+function subscribeSyncing(onStoreChange: () => void): () => void {
+  listeners.add(onStoreChange);
+  return () => {
+    listeners.delete(onStoreChange);
+  };
+}
+
+function getSyncingSnapshot(): boolean {
+  return syncing;
+}
+
 export function useAppRefresh() {
   const queryClient = useQueryClient();
-  sharedQueryClient = queryClient;
-  const [refreshing, setRefreshing] = useState(syncing);
-
+  // Render ke beech bahar ki value badalna side effect hai; client
+  // effect mein rakho. onRefresh hamesha mount ke baad hi chalta hai,
+  // isliye sync ko client tab tak mil chuka hota hai.
   useEffect(() => {
-    setRefreshing(syncing);
-    listeners.add(setRefreshing);
-    return () => {
-      listeners.delete(setRefreshing);
-    };
-  }, []);
+    sharedQueryClient = queryClient;
+  }, [queryClient]);
+  const refreshing = useSyncExternalStore(
+    subscribeSyncing,
+    getSyncingSnapshot,
+    getSyncingSnapshot,
+  );
 
   const onRefresh = useCallback(() => {
     void runAppSync();

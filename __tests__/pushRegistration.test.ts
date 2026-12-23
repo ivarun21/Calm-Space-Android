@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
+import { REMINDER_HOURS } from '../lib/accountSettings';
 import {
   cancelDailyMoodReminder, ensureDailyMoodReminder, registerForPushNotificationsAsync,
 } from '@/lib/notificationService';
@@ -104,7 +104,6 @@ describe('push token registration', () => {
   });
 
   it('mood reminder ke 6 slots subah 8 se raat 9 se pehle hain', async () => {
-    const { REMINDER_HOURS } = require('../lib/accountSettings');
     expect([...REMINDER_HOURS]).toEqual([8, 11, 14, 16, 18, 20]);
   });
 

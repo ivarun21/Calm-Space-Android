@@ -1,5 +1,5 @@
 import {useLocalSearchParams, useRouter} from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
@@ -94,11 +94,17 @@ function moodStreak(daily: Record<string, unknown[]>) {
 export default function StudentHome() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ registration: string; tab?: string }>();
-  const [activeTab, setActiveTab] = useState('home');
+  const [activeTab, setActiveTab] = useState(() =>
+    params.tab && ['home', 'mood', 'peer'].includes(params.tab) ? params.tab : 'home');
   usePrefetchRoutes(['/student/buddy-connect', '/student/student-setting', '/student/message', '/student/journal', '/student/doodle', '/student/toolkit-breathing', '/student/support']);
-  React.useEffect(() => {
-    if (params.tab && ['home', 'mood', 'peer'].includes(params.tab)) setActiveTab(params.tab);
-  }, [params.tab]);
+  // Route param se tab badle to render me hi badlo, effect ka wait nahi.
+  const [prevTabParam, setPrevTabParam] = useState(params.tab);
+  if (prevTabParam !== params.tab) {
+    setPrevTabParam(params.tab);
+    if (params.tab && ['home', 'mood', 'peer'].includes(params.tab)) {
+      setActiveTab(params.tab);
+    }
+  }
   const [moodModalVisible, setMoodModalVisible] = useState(false);
   const [showToolkitPage, setShowToolkitPage] = useState(false);
   const [savingFace, setSavingFace] = useState<string | null>(null);
@@ -192,7 +198,11 @@ export default function StudentHome() {
   })();
   const streak = moodStreak(dailyMoodEntries);
   // Naya slot aate hi Change wala khula box band, saved wala saaf dikhe.
-  useEffect(() => { setChangingMood(false); }, [savedKey]);
+  const [prevSavedKey, setPrevSavedKey] = useState(savedKey);
+  if (prevSavedKey !== savedKey) {
+    setPrevSavedKey(savedKey);
+    setChangingMood(false);
+  }
 
   const tapFace = async (face: typeof FACES[number]) => {
     if (savingFace) return;
@@ -449,15 +459,6 @@ const WindIcon: React.FC = () => (
     <Path d="M4 10h22a6 6 0 1 0-6-6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
     <Path d="M2 19h30a6 6 0 1 1-6 6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
     <Path d="M6 28h14" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
-  </Svg>
-);
-
-const BreatheIcon: React.FC = () => (
-  <Svg width={42} height={42} viewBox="0 0 48 48">
-    <Path d="M4 14h7M6 19h6" stroke={C.ink} strokeWidth="2" strokeLinecap="round" />
-    <Path d="M24 6c-3 0-5 2.4-5 6v7c-4 1-7 5-7 11v5c0 3 2 5 5 5 4 0 7-3 7-8V19" fill="none" stroke={C.ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    <Path d="M24 6c3 0 5 2.4 5 6v7c4 1 7 5 7 11v5c0 3-2 5-5 5-4 0-7-3-7-8V19" fill="none" stroke={C.ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    <Path d="M24 19v13M18 31c1.5 1 3 1 4.5 0M30 31c-1.5 1-3 1-4.5 0" fill="none" stroke={C.ink} strokeWidth="1.8" strokeLinecap="round" />
   </Svg>
 );
 

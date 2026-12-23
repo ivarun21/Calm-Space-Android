@@ -10,7 +10,6 @@
  */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
 import {

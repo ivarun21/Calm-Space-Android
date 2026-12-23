@@ -31,19 +31,85 @@ const NEXT_STATUS: Record<string, string[]> = {
   dismissed: ['reviewed'],
 };
 
+// Names + reported-content previews for a page of reports.
+const enrichReports = async (
+  reports: ReportRow[],
+  onNames?: (names: Record<string, string>) => void,
+) => {
+  const ids = [...new Set(reports.flatMap((r) =>
+    [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))];
+  let nextNames: Record<string, string> = {};
+  if (ids.length) {
+    const { data: profiles } = await fetchPublicProfilesByIds(ids);
+    nextNames = Object.fromEntries(
+      profiles.map((p) => [p.id, p.name ?? 'User']));
+    onNames?.(nextNames);
+  }
+  // Reported content preview: fetch the actual post/comment
+  // text for post/comment reports so the admin can see what was
+  // reported. Best effort only — a deleted target or a table
+  // that is not live yet simply shows no preview.
+  const nextPreviews: Record<string, string> = {};
+  try {
+    const postIds = reports.filter((r) => r.target_type === 'post').map((r) => r.target_id);
+    const commentIds = reports.filter((r) => r.target_type === 'comment').map((r) => r.target_id);
+    const byTarget = new Map<string, string>();
+    if (postIds.length) {
+      let { data: posts, error: postError } = await supabase
+        .from('community_feed').select('id, content, media_type').in('id', postIds);
+      if (postError) {
+        ({ data: posts } = await supabase
+          .from('community_post').select('id, content, media_type').in('id', postIds));
+      }
+      (posts ?? []).forEach((post: { id: string; content?: string | null; media_type?: string | null }) => {
+        const text = typeof post.content === 'string' ? post.content.trim() : '';
+        byTarget.set(String(post.id),
+          text || (post.media_type ? `[${post.media_type} post]` : ''));
+      });
+    }
+    if (commentIds.length) {
+      let { data: comments, error: commentError } = await supabase
+        .from('community_comments').select('id, content').in('id', commentIds);
+      if (commentError) {
+        ({ data: comments } = await supabase
+          .from('post_comment').select('id, content').in('id', commentIds));
+      }
+      (comments ?? []).forEach((comment: { id: string; content?: string | null }) => {
+        byTarget.set(String(comment.id),
+          typeof comment.content === 'string' ? comment.content.trim() : '');
+      });
+    }
+    reports.forEach((r) => {
+      const preview = byTarget.get(String(r.target_id));
+      if (preview) nextPreviews[r.id] = preview;
+    });
+  } catch {
+    // Preview is optional; the report itself still shows.
+  }
+  return { names: nextNames, previews: nextPreviews };
+};
+
 /** Admin review of user reports (content_reports table). */
 export function ContentReports() {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
-  const [rows, setRows] = useState<ReportRow[]>([]);
-  const [names, setNames] = useState<Record<string, string>>({});
+  // Aakhri copy pehle render se hi dikhao, taaza peeche se aayegi.
+  const cachedReports = useCallback(() => (accountId
+    ? peekScreenCache<{ rows: ReportRow[]; names: Record<string, string>; previews?: Record<string, string> }>(
+        accountId, 'admin-reports')
+    : null), [accountId]);
+  const [rows, setRows] = useState<ReportRow[]>(
+    () => cachedReports()?.rows ?? []);
+  const [names, setNames] = useState<Record<string, string>>(
+    () => cachedReports()?.names ?? {});
   // Reported post/comment text by report id, when it still exists.
-  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [previews, setPreviews] = useState<Record<string, string>>(
+    () => cachedReports()?.previews ?? {});
   // Per-row lock: one report's status save must not be re-tapped or
   // raced by another status tap on the same row.
   const [updatingIds, setUpdatingIds] = useState<Set<string>>(new Set());
   const updatingRef = useRef(new Set<string>());
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedReports());
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
@@ -58,66 +124,11 @@ export function ContentReports() {
   useEffect(() => { namesRef.current = names; }, [names]);
   useEffect(() => { previewsRef.current = previews; }, [previews]);
 
-  // Names + reported-content previews for a page of reports.
-  const enrichReports = async (reports: ReportRow[]) => {
-    const ids = [...new Set(reports.flatMap((r) =>
-      [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))];
-    let nextNames: Record<string, string> = {};
-    if (ids.length) {
-      const { data: profiles } = await fetchPublicProfilesByIds(ids);
-      nextNames = Object.fromEntries(
-        profiles.map((p) => [p.id, p.name ?? 'User']));
-      setNames(nextNames);
-    }
-    // Reported content preview: fetch the actual post/comment
-    // text for post/comment reports so the admin can see what was
-    // reported. Best effort only — a deleted target or a table
-    // that is not live yet simply shows no preview.
-    const nextPreviews: Record<string, string> = {};
-    try {
-      const postIds = reports.filter((r) => r.target_type === 'post').map((r) => r.target_id);
-      const commentIds = reports.filter((r) => r.target_type === 'comment').map((r) => r.target_id);
-      const byTarget = new Map<string, string>();
-      if (postIds.length) {
-        let { data: posts, error: postError } = await supabase
-          .from('community_feed').select('id, content, media_type').in('id', postIds);
-        if (postError) {
-          ({ data: posts } = await supabase
-            .from('community_post').select('id, content, media_type').in('id', postIds));
-        }
-        (posts ?? []).forEach((post: { id: string; content?: string | null; media_type?: string | null }) => {
-          const text = typeof post.content === 'string' ? post.content.trim() : '';
-          byTarget.set(String(post.id),
-            text || (post.media_type ? `[${post.media_type} post]` : ''));
-        });
-      }
-      if (commentIds.length) {
-        let { data: comments, error: commentError } = await supabase
-          .from('community_comments').select('id, content').in('id', commentIds);
-        if (commentError) {
-          ({ data: comments } = await supabase
-            .from('post_comment').select('id, content').in('id', commentIds));
-        }
-        (comments ?? []).forEach((comment: { id: string; content?: string | null }) => {
-          byTarget.set(String(comment.id),
-            typeof comment.content === 'string' ? comment.content.trim() : '');
-        });
-      }
-      reports.forEach((r) => {
-        const preview = byTarget.get(String(r.target_id));
-        if (preview) nextPreviews[r.id] = preview;
-      });
-      setPreviews(nextPreviews);
-    } catch {
-      // Preview is optional; the report itself still shows.
-    }
-    return { names: nextNames, previews: nextPreviews };
-  };
-
-  const load = useCallback(async () => {
-    const cached = accountId
-      ? peekScreenCache<{ rows: ReportRow[]; names: Record<string, string>; previews?: Record<string, string> }>(
-          accountId, 'admin-reports') : null;
+  // Account badle to uski aakhri copy turant dikhao.
+  const [prevAccountId, setPrevAccountId] = useState(accountId);
+  if (prevAccountId !== accountId) {
+    setPrevAccountId(accountId);
+    const cached = cachedReports();
     if (cached) {
       setRows(cached.rows);
       setNames(cached.names);
@@ -126,6 +137,13 @@ export function ContentReports() {
     } else {
       setLoading(true);
     }
+  }
+
+  // Taaza reports laakar lagao; state sirf jawab aane ke baad
+  // badalta hai. Naam preview se pehle aa jaate hain, jaise
+  // pehle hota tha.
+  const fetchReports = useCallback(async (isAlive: () => boolean) => {
+    const cached = cachedReports();
     try {
       const { data, error } = await supabase
         .from('content_reports')
@@ -133,20 +151,25 @@ export function ContentReports() {
         .order('created_at', { ascending: false })
         .range(0, REPORT_PAGE_SIZE - 1);
       if (error) throw error;
+      if (!isAlive()) return;
       const reports = (data ?? []) as ReportRow[];
       setHasMore(reports.length >= REPORT_PAGE_SIZE);
       setUnavailable(false);
       setRows(reports);
       setLoading(false);
-      const { names: nextNames, previews: nextPreviews } = await enrichReports(reports);
+      const { names: nextNames, previews: nextPreviews } =
+        await enrichReports(reports, (earlyNames) => {
+          if (isAlive()) setNames(earlyNames);
+        });
+      if (!isAlive()) return;
       setNames(nextNames);
       setPreviews(nextPreviews);
       if (accountId) {
         saveScreenCache(accountId, 'admin-reports',
           { rows: reports, names: nextNames, previews: nextPreviews });
       }
-
     } catch {
+      if (!isAlive()) return;
       // Loading failed: say so plainly with Retry. Never show a
       // failed load as "No reports", and keep any saved copy
       // visible under the error note.
@@ -155,11 +178,28 @@ export function ContentReports() {
         setRows([]);
       }
     } finally {
-      setLoading(false);
+      if (isAlive()) setLoading(false);
     }
-  }, [accountId]);
+  }, [accountId, cachedReports]);
 
-  useEffect(() => { void load(); }, [load]);
+  const load = useCallback(async () => {
+    const cached = cachedReports();
+    if (cached) {
+      setRows(cached.rows);
+      setNames(cached.names);
+      setPreviews(cached.previews ?? {});
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    await fetchReports(() => true);
+  }, [cachedReports, fetchReports]);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => { await fetchReports(() => alive); })();
+    return () => { alive = false; };
+  }, [fetchReports]);
 
   const loadMore = async () => {
     if (loadingMoreRef.current) return;

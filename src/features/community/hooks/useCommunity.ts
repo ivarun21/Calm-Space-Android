@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { recordAudit } from '@/lib/integrity';
@@ -36,7 +36,11 @@ export const useCommunity = (userRegNo: string | undefined) => {
   const { session } = useAuth();
   const viewerId = session?.user.id ?? null;
   const activeAccount = useRef(viewerId);
-  activeAccount.current = viewerId;
+  // Layout effect: query/async callbacks run after commit, so they
+  // always see the account from the latest render.
+  useLayoutEffect(() => {
+    activeAccount.current = viewerId;
+  }, [viewerId]);
   const deleting = useRef(new Set<string>());
   const posting = useRef(false);
   const commenting = useRef(false);

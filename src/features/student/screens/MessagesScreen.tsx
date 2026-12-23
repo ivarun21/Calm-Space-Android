@@ -4,7 +4,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { decryptMessageRows } from '@/lib/privateData';
@@ -47,8 +47,11 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   const { session, loading: authLoading } = useAuth();
   const signedInUserId = session?.user.id ?? null;
   const activeAccountRef = useRef(signedInUserId);
-  activeAccountRef.current = signedInUserId;
+  useLayoutEffect(() => {
+    activeAccountRef.current = signedInUserId;
+  }, [signedInUserId]);
   const { data: profile, isError: profileError, isSuccess: profileFetched, refetch: refetchProfile } = useProfile(signedInUserId);
+  const profileId = profile?.id;
   const { blockedIds, block, unblock } = useBlockedUsers(signedInUserId);
   // Admin yahan se block kare to wo admin-block hai, chat ke andar jaisa hi.
   const isAdminViewer = String(profile?.type ?? '').toUpperCase() === 'ADMIN';
@@ -63,7 +66,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 
   const [searchText, setSearchText] = useState('');
   const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
-  const [filteredMessages, setFilteredMessages] = useState<ReceivedMessage[]>([]);
   const [isSelectMode, setIsSelectMode] = useState(false);
   // Selection holds partner ids, not latest-message ids: a poll that
   // brings a newer message must not silently drop the selection.
@@ -78,41 +80,191 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   // Pehla load pura hone tak "No Conversations" nahi: skeleton.
   const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
 
-  // A screen may stay mounted through account switching.
-  useEffect(() => {
+  // A screen may stay mounted through account switching: account
+  // badalte hi purana inbox render me hi saaf.
+  const [prevAccountId, setPrevAccountId] = useState(signedInUserId);
+  if (prevAccountId !== signedInUserId) {
+    setPrevAccountId(signedInUserId);
     setAliases({});
     setSentMessages([]);
-    setFilteredMessages([]);
     setSelectedMessages([]);
     setIsSelectMode(false);
     setPinnedIds([]);
     setSettledAccountId(null);
-  }, [signedInUserId]);
+  }
 
-  // Profile load fail: show the retry state instead of an endless skeleton.
-  useEffect(() => {
-    if (profileError && signedInUserId) {
-      setLoadError(true);
-      setSettledAccountId(signedInUserId);
-    }
-  }, [profileError, signedInUserId]);
-
-  // Profile row missing (fetch succeeded, no row): the inbox can never
-  // load, so settle into the retry state instead of skeleton forever.
+  // Profile load fail ya profile row missing (fetch succeeded, no
+  // row): inbox kabhi load nahi hoga, endless skeleton ki jagah
+  // retry state me settle karo.
   const profileRowMissing = Boolean(signedInUserId && profileFetched && !profile);
-  useEffect(() => {
-    if (profileRowMissing && signedInUserId) {
+  const profileLoadFailedFor =
+    signedInUserId && (profileError || profileRowMissing) ? signedInUserId : null;
+  const [prevProfileLoadFailedFor, setPrevProfileLoadFailedFor] =
+    useState<string | null>(null);
+  if (prevProfileLoadFailedFor !== profileLoadFailedFor) {
+    setPrevProfileLoadFailedFor(profileLoadFailedFor);
+    if (profileLoadFailedFor) {
       setLoadError(true);
-      setSettledAccountId(signedInUserId);
+      setSettledAccountId(profileLoadFailedFor);
     }
-  }, [profileRowMissing, signedInUserId]);
+  }
+
+  // Local-hide cutoffs (delete-chat / clear-chat) for this account.
+  const loadClearCutoffs = useCallback(async (ownerId: string): Promise<Map<string, number>> => {
+    try {
+      const keys = (await AsyncStorage.getAllKeys())
+        .filter(key => key.startsWith(chatClearPrefix(ownerId)));
+      if (keys.length === 0) return new Map();
+      const entries = await AsyncStorage.multiGet(keys);
+      return parseChatClearCutoffs(ownerId, entries);
+    } catch {
+      return new Map();
+    }
+    }, []);
+
+  // Load aliases for all participants
+  const loadAliases = useCallback(async (participantIds: string[], sequence?: number) => {
+    const owner = profileId;
+    if (!owner || owner !== activeAccountRef.current) return;
+    try {
+      const aliasMap: { [key: string]: string } = {};
+      const keys = participantIds.map(contact => chatAliasStorageKey(owner, contact));
+      const entries = await AsyncStorage.multiGet(keys);
+      if (owner !== activeAccountRef.current) return;
+      if (sequence !== undefined && sequence !== loadSequenceRef.current) return;
+      entries.forEach((entry, index) => {
+        if (entry[1]) aliasMap[participantIds[index]] = entry[1];
+      });
+      setAliases(aliasMap);
+    } catch {
+      logger.warn('Unable to load chat nicknames');
+    }
+    }, [profileId]);
+
+  const loadSentMessages = useCallback(async () => {
+    const sequence = ++loadSequenceRef.current;
+    const isLatest = () => sequence === loadSequenceRef.current;
+    try {
+      if (!profileId || profileId !== activeAccountRef.current) return;
+
+      // Fetch ALL messages where current student is either sender OR receiver (private conversations)
+      const { data: messages, error } = await supabase
+        .from('messages')
+        .select('id,sender_id,receiver_id,sender_name,sender_type,message,created_at,is_read,reply_to')
+        .or(`sender_id.eq.${profileId},receiver_id.eq.${profileId}`)
+        .order('created_at', { ascending: false }).limit(1000);
+
+      if (!isLatest()) return;
+      if (error) {
+        logger.error('Error fetching messages:', error);
+        if (profileId === activeAccountRef.current) {
+          setLoadError(true);
+          setSettledAccountId(profileId);
+        }
+        return;
+      }
+
+      if (messages) {
+        const cutoffs = await loadClearCutoffs(profileId);
+        if (!isLatest() || profileId !== activeAccountRef.current) return;
+        // Locally hidden conversations stay hidden until a newer message.
+        const decryptedMessages = await decryptMessageRows(messages, profileId);
+        if (!isLatest()) return;
+        const visibleMessages = decryptedMessages.filter(msg => {
+          const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
+          return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
+        });
+        // Group messages by conversation partner
+        const conversationMap = new Map<string, any>();
+        const participantIds = new Set<string>();
+
+        // First, collect all unique participant IDs
+        visibleMessages.forEach(msg => {
+          const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
+          participantIds.add(partnerId);
+        });
+
+        // Fetch names for all participants from profiles table
+        const { data: profilesData, error: profilesError } =
+          await fetchPublicProfilesByIds(Array.from(participantIds));
+
+        if (profilesError) {
+          logger.error('Error fetching participant profiles:', profilesError);
+        }
+
+        // Create a map of participant IDs to their profiles
+        const profilesMap = new Map<string, any>();
+        if (profilesData) {
+          profilesData.forEach(p => {
+            profilesMap.set(p.id, p);
+          });
+        }
+
+        visibleMessages.forEach(msg => {
+          // Determine who the conversation partner is
+          const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
+
+          // Only keep the most recent message for each conversation
+          if (!conversationMap.has(partnerId) ||
+              new Date(msg.created_at) > new Date(conversationMap.get(partnerId)!.created_at)) {
+
+            // Partner identity: the latest message may be our own, so its
+            // sender_name/type describe us, not the partner.
+            const partnerProfile = profilesMap.get(partnerId);
+            const partnerName = partnerProfile?.name ||
+              (msg.sender_id === partnerId ? msg.sender_name : null) || 'Unknown User';
+            const partnerType = normalizeSenderType(
+              partnerProfile?.type ||
+              (msg.sender_id === partnerId ? msg.sender_type : 'student'));
+
+            // Create a standardized message format for display
+            conversationMap.set(partnerId, {
+              id: msg.id,
+              sender_id: partnerId, // Show partner as sender for consistency
+              receiver_id: profileId,
+              sender_name: partnerName,
+              sender_type: partnerType,
+              message: msg.sender_id === profileId ?
+                `You: ${msg.message ?? ''}` : (msg.message ?? ''), // Prefix with "You:" if student sent it
+              created_at: msg.created_at,
+              is_read: msg.is_read,
+              profilePic: resolveProfilePictureIndex(partnerProfile?.profile_picture_index, profilePics.length),
+              originalSenderId: msg.sender_id // Keep track of who actually sent the message
+            });
+          }
+        });
+
+        if (!isLatest() || profileId !== activeAccountRef.current) return;
+        // Inbox ke messages se har chat ka cache bhar do: chat khulte
+        // hi turant dikhega, server copy peeche se mil jaayegi.
+        seedChatCacheFromInbox(profileId, visibleMessages);
+        setLoadError(false);
+        setSettledAccountId(profileId);
+        const transformedMessages = Array.from(conversationMap.values())
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+        setSentMessages(transformedMessages);
+        void loadAliases(Array.from(participantIds), sequence);
+      }
+    } catch (error) {
+      if (!isLatest()) return;
+      logger.error('Error loading messages:', error);
+      if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
+        logger.debug('Network error while loading messages');
+      }
+      // Keep the inbox already on screen; only flag the error.
+      setLoadError(true);
+      if (profileId && profileId === activeAccountRef.current) {
+        setSettledAccountId(profileId);
+      }
+    }
+    }, [profileId, loadAliases, loadClearCutoffs]);
 
   // Load once on focus, then poll only while the message inbox is visible.
   // Realtime primary hai; poll sirf 60s fallback hai agar socket miss ho jaye.
   // Avoid three simultaneous initial fetches on a fresh inbox mount.
   useFocusEffect(
     useCallback(() => {
-      if (!profile?.id) return;
+      if (!profileId) return;
 
       void loadSentMessages();
 
@@ -121,13 +273,13 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       }, 60000);
 
       return () => clearInterval(refreshInterval);
-    }, [profile?.id])
+    }, [profileId, loadSentMessages])
   );
 
   // Set up real-time subscription for new messages
   useFocusEffect(
     useCallback(() => {
-    if (!profile?.id) return;
+    if (!profileId) return;
 
     // Postgres Changes supports a single-column filter per binding; an
     // or(...) filter never matches. Subscribe to each direction separately.
@@ -152,22 +304,22 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     const onInsert = scheduleReload;
     const onUpdate = scheduleReload;
     const channel = supabase
-      .channel(uniqueChannelName(`conversations_${profile.id}`))
+      .channel(uniqueChannelName(`conversations_${profileId}`))
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
-        filter: `receiver_id=eq.${profile.id}`,
+        filter: `receiver_id=eq.${profileId}`,
       }, onInsert)
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
-        filter: `sender_id=eq.${profile.id}`,
+        filter: `sender_id=eq.${profileId}`,
       }, onInsert)
       .on('postgres_changes', {
         event: 'UPDATE', schema: 'public', table: 'messages',
-        filter: `receiver_id=eq.${profile.id}`,
+        filter: `receiver_id=eq.${profileId}`,
       }, onUpdate)
       .on('postgres_changes', {
         event: 'UPDATE', schema: 'public', table: 'messages',
-        filter: `sender_id=eq.${profile.id}`,
+        filter: `sender_id=eq.${profileId}`,
       }, onUpdate)
       .subscribe((status) => {
         // Reconnect catch-up turant, debounce ke bina.
@@ -181,164 +333,30 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       }
       void supabase.removeChannel(channel);
     };
-    }, [profile?.id])
+    }, [profileId, loadSentMessages])
   );
 
-  // Filter messages based on search text
-  useEffect(() => {
+  // Filter messages based on search text: render me hi derive,
+  // alag state/effect se ek frame purani list dikhti thi.
+  const filteredMessages = useMemo(() => {
     // Block ke baad bhi purani conversations dikhti rehti hain —
     // kisi panel mein message hide nahi hota, admin ko to bilkul nahi.
     const term = searchText.trim().toLowerCase();
     // Pin ki hui chat hamesha upar, baaki naye message ke hisaab se.
     const pinnedFirst = [...sentMessages].sort((a, b) =>
       Number(pinnedIds.includes(b.sender_id)) - Number(pinnedIds.includes(a.sender_id)));
-    if (term === '') {
-      setFilteredMessages(pinnedFirst);
-    } else {
-      const filteredMsgs = pinnedFirst.filter(message =>
-        // Legacy rows can carry a null sender_name/message; searching
-        // must not crash the inbox on one. Nickname se bhi dhoondho.
-        (message.sender_name ?? '').toLowerCase().includes(term) ||
-        (aliases[message.sender_id] ?? '').toLowerCase().includes(term) ||
-        (message.message ?? '').toLowerCase().includes(term)
-      );
-      setFilteredMessages(filteredMsgs);
-    }
+    if (term === '') return pinnedFirst;
+    return pinnedFirst.filter(message =>
+      // Legacy rows can carry a null sender_name/message; searching
+      // must not crash the inbox on one. Nickname se bhi dhoondho.
+      (message.sender_name ?? '').toLowerCase().includes(term) ||
+      (aliases[message.sender_id] ?? '').toLowerCase().includes(term) ||
+      (message.message ?? '').toLowerCase().includes(term)
+    );
     // Selection is intentionally kept across polls and filtering; it is
     // cleared only by the user's own actions (toggle/delete).
   }, [searchText, sentMessages, aliases, pinnedIds]);
 
-
-  // Local-hide cutoffs (delete-chat / clear-chat) for this account.
-  const loadClearCutoffs = async (ownerId: string): Promise<Map<string, number>> => {
-    try {
-      const keys = (await AsyncStorage.getAllKeys())
-        .filter(key => key.startsWith(chatClearPrefix(ownerId)));
-      if (keys.length === 0) return new Map();
-      const entries = await AsyncStorage.multiGet(keys);
-      return parseChatClearCutoffs(ownerId, entries);
-    } catch {
-      return new Map();
-    }
-  };
-
-  const loadSentMessages = async () => {
-    const sequence = ++loadSequenceRef.current;
-    const isLatest = () => sequence === loadSequenceRef.current;
-    try {
-      if (!profile || profile.id !== activeAccountRef.current) return;
-
-      // Fetch ALL messages where current student is either sender OR receiver (private conversations)
-      const { data: messages, error } = await supabase
-        .from('messages')
-        .select('id,sender_id,receiver_id,sender_name,sender_type,message,created_at,is_read,reply_to')
-        .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
-        .order('created_at', { ascending: false }).limit(1000);
-
-      if (!isLatest()) return;
-      if (error) {
-        logger.error('Error fetching messages:', error);
-        if (profile.id === activeAccountRef.current) {
-          setLoadError(true);
-          setSettledAccountId(profile.id);
-        }
-        return;
-      }
-
-      if (messages) {
-        const cutoffs = await loadClearCutoffs(profile.id);
-        if (!isLatest() || profile.id !== activeAccountRef.current) return;
-        // Locally hidden conversations stay hidden until a newer message.
-        const decryptedMessages = await decryptMessageRows(messages, profile.id);
-        if (!isLatest()) return;
-        const visibleMessages = decryptedMessages.filter(msg => {
-          const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
-          return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
-        });
-        // Group messages by conversation partner
-        const conversationMap = new Map<string, any>();
-        const participantIds = new Set<string>();
-
-        // First, collect all unique participant IDs
-        visibleMessages.forEach(msg => {
-          const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
-          participantIds.add(partnerId);
-        });
-
-        // Fetch names for all participants from profiles table
-        const { data: profilesData, error: profilesError } =
-          await fetchPublicProfilesByIds(Array.from(participantIds));
-
-        if (profilesError) {
-          logger.error('Error fetching participant profiles:', profilesError);
-        }
-
-        // Create a map of participant IDs to their profiles
-        const profilesMap = new Map<string, any>();
-        if (profilesData) {
-          profilesData.forEach(p => {
-            profilesMap.set(p.id, p);
-          });
-        }
-
-        visibleMessages.forEach(msg => {
-          // Determine who the conversation partner is
-          const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
-
-          // Only keep the most recent message for each conversation
-          if (!conversationMap.has(partnerId) ||
-              new Date(msg.created_at) > new Date(conversationMap.get(partnerId)!.created_at)) {
-
-            // Partner identity: the latest message may be our own, so its
-            // sender_name/type describe us, not the partner.
-            const partnerProfile = profilesMap.get(partnerId);
-            const partnerName = partnerProfile?.name ||
-              (msg.sender_id === partnerId ? msg.sender_name : null) || 'Unknown User';
-            const partnerType = normalizeSenderType(
-              partnerProfile?.type ||
-              (msg.sender_id === partnerId ? msg.sender_type : 'student'));
-
-            // Create a standardized message format for display
-            conversationMap.set(partnerId, {
-              id: msg.id,
-              sender_id: partnerId, // Show partner as sender for consistency
-              receiver_id: profile.id,
-              sender_name: partnerName,
-              sender_type: partnerType,
-              message: msg.sender_id === profile.id ?
-                `You: ${msg.message ?? ''}` : (msg.message ?? ''), // Prefix with "You:" if student sent it
-              created_at: msg.created_at,
-              is_read: msg.is_read,
-              profilePic: resolveProfilePictureIndex(partnerProfile?.profile_picture_index, profilePics.length),
-              originalSenderId: msg.sender_id // Keep track of who actually sent the message
-            });
-          }
-        });
-
-        if (!isLatest() || profile.id !== activeAccountRef.current) return;
-        // Inbox ke messages se har chat ka cache bhar do: chat khulte
-        // hi turant dikhega, server copy peeche se mil jaayegi.
-        seedChatCacheFromInbox(profile.id, visibleMessages);
-        setLoadError(false);
-        setSettledAccountId(profile.id);
-        const transformedMessages = Array.from(conversationMap.values())
-          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-        setSentMessages(transformedMessages);
-        void loadAliases(Array.from(participantIds), sequence);
-      }
-    } catch (error) {
-      if (!isLatest()) return;
-      logger.error('Error loading messages:', error);
-      if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
-        logger.debug('Network error while loading messages');
-      }
-      // Keep the inbox already on screen; only flag the error.
-      setLoadError(true);
-      if (profile?.id && profile.id === activeAccountRef.current) {
-        setSettledAccountId(profile.id);
-      }
-    }
-  };
 
   // Koi Select/Delete button nahi dikhta: chat ko daba kar rakho
   // (long press) to wahi chat select ho jati hai aur upar Select
@@ -388,7 +406,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       if (owner !== activeAccountRef.current) return false;
       const deletedIds = new Set(partners.map(partner => partner.partnerId));
       setSentMessages(prev => prev.filter(msg => !deletedIds.has(msg.sender_id)));
-      setFilteredMessages(prev => prev.filter(msg => !deletedIds.has(msg.sender_id)));
       return true;
     } catch {
       return false;
@@ -530,25 +547,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     }
   };
 
-  // Load aliases for all participants
-  const loadAliases = async (participantIds: string[], sequence?: number) => {
-    const owner = profile?.id;
-    if (!owner || owner !== activeAccountRef.current) return;
-    try {
-      const aliasMap: { [key: string]: string } = {};
-      const keys = participantIds.map(contact => chatAliasStorageKey(owner, contact));
-      const entries = await AsyncStorage.multiGet(keys);
-      if (owner !== activeAccountRef.current) return;
-      if (sequence !== undefined && sequence !== loadSequenceRef.current) return;
-      entries.forEach((entry, index) => {
-        if (entry[1]) aliasMap[participantIds[index]] = entry[1];
-      });
-      setAliases(aliasMap);
-    } catch {
-      logger.warn('Unable to load chat nicknames');
-    }
-  };
-
   const formatTimestamp = (timestamp: string) => {
     const messageDate = new Date(timestamp);
     if (Number.isNaN(messageDate.getTime())) return '';
@@ -600,8 +598,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         .eq('is_read', false);
       if (error || owner !== activeAccountRef.current) return;
       setSentMessages(prev => prev.map(msg =>
-        msg.sender_id === partnerId ? { ...msg, is_read: true } : msg));
-      setFilteredMessages(prev => prev.map(msg =>
         msg.sender_id === partnerId ? { ...msg, is_read: true } : msg));
     } catch {
       logger.warn('Unable to mark conversation as read');
@@ -852,7 +848,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
                   <Ionicons name="search-outline" size={44} color="#8B7AC8" />
                   <Text style={styles.emptyTitle}>No Conversations Found</Text>
                   <Text style={styles.emptyText}>
-                    No chats found for "{searchText}". Tap New Chat above to talk to someone new.
+                    No chats found for &quot;{searchText}&quot;. Tap New Chat above to talk to someone new.
                   </Text>
                 </>
               ) : (
@@ -860,7 +856,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
                   <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
                   <Text style={styles.emptyTitle}>No Conversations Yet</Text>
                   <Text style={styles.emptyText}>
-                    You haven't started any conversations yet.
+                    You haven&apos;t started any conversations yet.
                     When experts, peers, or the support team message you, your conversations will appear here.
                   </Text>
                 </>

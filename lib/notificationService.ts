@@ -3,8 +3,7 @@ import Constants from 'expo-constants';
 import type * as NotificationsTypes from 'expo-notifications';
 import { logger } from './logger';
 import { classifyMessagePushResponse, isSupportedEventPushRequest, isSupportedMessagePushRequest } from './pushRequestSafety';
-import type { EventPushType } from './pushRequestSafety';
-import type { PushRequestStatus } from './pushRequestSafety';
+import type { EventPushType , PushRequestStatus } from './pushRequestSafety';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
 
 // Check if running in Expo Go
@@ -12,27 +11,31 @@ const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnviron
 
 type NotificationsModule = typeof import('expo-notifications');
 
-function getNotificationsModule(): NotificationsModule | null {
+let notificationsLoad: Promise<NotificationsModule | null> | null = null;
+
+function loadNotificationsModule(): Promise<NotificationsModule | null> {
   if (isExpoGo) {
-    return null;
+    return Promise.resolve(null);
   }
 
-  // Native module kisi build mein missing/mismatch ho to require
-  // module-load par hi throw karta tha aur app khulte hi crash ho
-  // jata tha (AuthProvider is file ko startup par import karta
-  // hai, error boundary use pakad hi nahi sakti). Notification
-  // band hona app band hone se behtar hai.
-  try {
-    return require('expo-notifications') as NotificationsModule;
-  } catch {
+  // Native module kisi build mein missing/mismatch ho to top-level
+  // import module-load par hi throw karta tha aur app khulte hi crash
+  // ho jata tha (AuthProvider is file ko startup par import karta
+  // hai, error boundary use pakad hi nahi sakti). Isliye lazy load:
+  // fail ho to null, notification band hona app band hone se behtar hai.
+  notificationsLoad ??= import('expo-notifications').catch(() => {
+    // Agli koshish par phir try ho sake.
+    notificationsLoad = null;
     return null;
-  }
+  });
+  return notificationsLoad;
 }
 
 // Configure notification behavior only if not in Expo Go
 if (!isExpoGo) {
+  void loadNotificationsModule().then((Notifications) => {
   try {
-  getNotificationsModule()?.setNotificationHandler({
+  Notifications?.setNotificationHandler({
     handleNotification: async (notification) => {
       // No banner for a message from the chat already on screen, or from
       // a blocked sender. A message push while the app is open is also
@@ -66,6 +69,7 @@ if (!isExpoGo) {
     // Handler na lage to bhi app normal chalega, bas banner
     // ka default behaviour rahega.
   }
+  });
 }
 
 export interface PushNotificationToken {
@@ -84,10 +88,9 @@ let tokenListenerStarted = false;
 /** Expo can rotate the push token while the app stays open for days.
  * Re-register the fresh token for the signed-in account so closed-app
  * notifications keep reaching this phone. */
-function watchPushTokenChanges(): void {
+function watchPushTokenChanges(Notifications: NotificationsModule): void {
   if (tokenListenerStarted) return;
-  const Notifications = getNotificationsModule();
-  if (!Notifications?.addPushTokenListener) return;
+  if (!Notifications.addPushTokenListener) return;
   tokenListenerStarted = true;
   try {
     Notifications.addPushTokenListener(() => {
@@ -141,7 +144,7 @@ export function registerForPushNotificationsAsync(userId: string): Promise<strin
 /** Register for push notifications and persist only to the verified account. */
 async function registerPushToken(userId: string): Promise<string | null> {
   let token: string | null = null;
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
 
   try {
     // Skip push notifications in Expo Go since they're not supported in SDK 53+
@@ -199,7 +202,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
 
     // Never register a token for an account that has already signed out or
     // switched during the async permission / token flow.
-    const { supabase } = require('./supabase');
+    const { supabase } = await import('./supabase');
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || authData.user?.id !== userId || loggingOutAccounts.has(userId)) {
       return null;
@@ -221,7 +224,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
     }
     savedTokens.set(userId, token);
     lastRegisteredUserId = userId;
-    watchPushTokenChanges();
+    watchPushTokenChanges(Notifications);
     logger.info('Push token persisted to database');
 
   } catch {
@@ -238,11 +241,11 @@ async function registerPushToken(userId: string): Promise<string | null> {
  * Database RLS must enforce user_id = auth.uid() for both reads and deletes.
  */
 export async function revokeCurrentDevicePushToken(userId: string): Promise<boolean> {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return true; // No native push token exists in Expo Go.
   if (!userId) return false;
   try {
-    const { supabase } = require('./supabase');
+    const { supabase } = await import('./supabase');
     const { data: identity, error: authError } = await supabase.auth.getUser();
     if (authError || identity.user?.id !== userId) return false;
 
@@ -280,7 +283,7 @@ export async function revokeCurrentDevicePushToken(userId: string): Promise<bool
  * a confirmed sign-out. Never cancel them while the account is still signed in.
  */
 export async function clearLocalNotificationsAfterLogout(): Promise<boolean> {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return true;
   let allCleared = true;
   for (const clear of [
@@ -312,7 +315,7 @@ export async function sendLocalNotification(
     return;
   }
 
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
 
   if (!Notifications) {
     return;
@@ -334,7 +337,7 @@ export async function syncAppBadgeCount(count: number): Promise<void> {
   // Web badge (badgin) rewrites document.title and throws on
   // navigation; the badge is a phone app-icon feature only.
   if (Platform.OS === 'web') return;
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return;
   try {
     await Notifications.setBadgeCountAsync(
@@ -357,7 +360,7 @@ export async function showIncomingMessageNotification(input: {
   senderName: string;
   badge: number;
 }): Promise<void> {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return;
   try {
     const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
@@ -405,7 +408,7 @@ export async function sendPushNotificationToUsers(
     return 'rejected';
   }
   try {
-    const { supabase } = require('./supabase');
+    const { supabase } = await import('./supabase');
     // Do not transmit caller-supplied message text/title to an API that
     // intentionally ignores them. It uses a fixed private-safe preview.
     const { data: result, error } = await supabase.functions.invoke('send-push', {
@@ -452,7 +455,7 @@ export async function requestEventPush(
 ): Promise<PushRequestStatus> {
   if (!isSupportedEventPushRequest({ type, id })) return 'rejected';
   try {
-    const { supabase } = require('./supabase');
+    const { supabase } = await import('./supabase');
     const { data: result, error } = await supabase.functions.invoke('send-push', {
       body: { data: { type, id } },
     });
@@ -468,12 +471,13 @@ export async function requestEventPush(
  * karna, setting bhi nahi hai. Local schedule hai, isliye app
  * band ho tab bhi har slot par notification aata hai. */
 export async function ensureDailyMoodReminder(userId: string): Promise<void> {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications || !userId) return;
   try {
-    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { default: AsyncStorage } =
+      await import('@react-native-async-storage/async-storage');
     const { REMINDER_HOURS, reminderNotificationIdKey } =
-      require('./accountSettings');
+      await import('./accountSettings');
     const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
     if (!permission.granted) return;
     // Pehle se saare 6 slot schedule hon to dobara mat banao.
@@ -534,8 +538,9 @@ export async function ensureDailyMoodReminder(userId: string): Promise<void> {
 export async function cancelDailyMoodReminder(userId: string): Promise<boolean> {
   if (!userId) return false;
   try {
-    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-    const { reminderNotificationIdKey } = require('./accountSettings');
+    const { default: AsyncStorage } =
+      await import('@react-native-async-storage/async-storage');
+    const { reminderNotificationIdKey } = await import('./accountSettings');
     const stored = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
     if (!stored) return true;
     let ids: string[] = [stored];
@@ -545,7 +550,7 @@ export async function cancelDailyMoodReminder(userId: string): Promise<boolean> 
     } catch {
       // Purana ek id wala format.
     }
-    const Notifications = getNotificationsModule();
+    const Notifications = await loadNotificationsModule();
     if (Notifications) {
       for (const id of ids) {
         await Notifications.cancelScheduledNotificationAsync(id);
@@ -566,34 +571,46 @@ export function setupNotificationListeners(
   onNotificationReceived?: (notification: NotificationsTypes.Notification) => void,
   onNotificationResponse?: (response: NotificationsTypes.NotificationResponse) => void
 ) {
-  const Notifications = getNotificationsModule();
+  let receivedSubscription: NotificationsTypes.Subscription | null = null;
+  let responseSubscription: NotificationsTypes.Subscription | null = null;
+  let removed = false;
 
-  if (!Notifications) {
-    return {
-      receivedSubscription: { remove: () => {} } as NotificationsTypes.Subscription,
-      responseSubscription: { remove: () => {} } as NotificationsTypes.Subscription,
-    };
-  }
+  // Module lazy load hota hai, listener load hote hi lag jaata hai.
+  // Cold-start tap getLastNotificationResponse se milta hai, isliye
+  // is chhoti der mein koi tap kho nahi jaata.
+  void loadNotificationsModule().then((Notifications) => {
+    if (!Notifications || removed) return;
 
-  // Notification received while app is foregrounded
-  const receivedSubscription = Notifications.addNotificationReceivedListener(
-    (notification) => {
-      logger.debug('Notification received');
-      onNotificationReceived?.(notification);
-    }
-  );
+    // Notification received while app is foregrounded
+    receivedSubscription = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        logger.debug('Notification received');
+        onNotificationReceived?.(notification);
+      }
+    );
 
-  // User tapped on notification
-  const responseSubscription = Notifications.addNotificationResponseReceivedListener(
-    (response) => {
-      logger.debug('Notification tapped');
-      onNotificationResponse?.(response);
-    }
-  );
+    // User tapped on notification
+    responseSubscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        logger.debug('Notification tapped');
+        onNotificationResponse?.(response);
+      }
+    );
+  });
 
   return {
-    receivedSubscription,
-    responseSubscription,
+    receivedSubscription: {
+      remove: () => {
+        removed = true;
+        receivedSubscription?.remove();
+      },
+    } as NotificationsTypes.Subscription,
+    responseSubscription: {
+      remove: () => {
+        removed = true;
+        responseSubscription?.remove();
+      },
+    } as NotificationsTypes.Subscription,
   };
 }
 
@@ -616,7 +633,7 @@ export function removeNotificationListeners(subscriptions: {
 export async function getLastNotificationResponse(): Promise<
   NotificationsTypes.NotificationResponse | null
 > {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return null;
   try {
     return await Notifications.getLastNotificationResponseAsync();
@@ -627,10 +644,11 @@ export async function getLastNotificationResponse(): Promise<
 
 /** Clear the stored cold-start response once it has been handled. */
 export function clearLastNotificationResponse(): void {
-  const Notifications = getNotificationsModule();
-  try {
-    Notifications?.clearLastNotificationResponse();
-  } catch {
-    // Older native builds: the in-session claim set still dedupes.
-  }
+  void loadNotificationsModule().then((Notifications) => {
+    try {
+      Notifications?.clearLastNotificationResponse();
+    } catch {
+      // Older native builds: the in-session claim set still dedupes.
+    }
+  });
 }
