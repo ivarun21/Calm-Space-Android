@@ -26,6 +26,8 @@ import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { useCommunityBadge } from '@/lib/useCommunityBadge';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
+import { KeepAliveTab } from '@/components/KeepAliveTab';
+import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 import showAppAlert from '@/lib/appAlert';
 import { isLowMood } from '@/lib/moodInsights';
 import { moodRecommendation } from '@/lib/moodRecommendation';
@@ -93,6 +95,7 @@ export default function StudentHome() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ registration: string; tab?: string }>();
   const [activeTab, setActiveTab] = useState('home');
+  usePrefetchRoutes(['/student/buddy-connect', '/student/student-setting', '/student/message', '/student/journal', '/student/doodle', '/student/toolkit-breathing', '/student/support']);
   React.useEffect(() => {
     if (params.tab && ['home', 'mood', 'peer'].includes(params.tab)) setActiveTab(params.tab);
   }, [params.tab]);
@@ -203,7 +206,7 @@ export default function StudentHome() {
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1 }}>
       <SmoothFadeIn style={{ flex: 1 }}>
-        {activeTab === 'home' && (
+        <KeepAliveTab active={activeTab === 'home'}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
@@ -336,14 +339,14 @@ export default function StudentHome() {
               )}
             </View>
           </ScrollView>
-        )}
+        </KeepAliveTab>
 
-        {activeTab === 'mood' && (
+        <KeepAliveTab active={activeTab === 'mood'}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: Math.max(HEADER_TOP_PADDING, insets.top + 28), paddingHorizontal: 16, paddingBottom: TAB_SPACE + Math.max(insets.bottom, 14) }}>
             <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
           </ScrollView>
-        )}
-        {activeTab === 'peer' && profile?.type === 'PEER' && <PeerScreen />}
+        </KeepAliveTab>
+        <KeepAliveTab active={activeTab === 'peer'}>{profile?.type === 'PEER' ? <PeerScreen /> : null}</KeepAliveTab>
         {activeTab === 'peer' && !profile && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             {isProfileError ? (

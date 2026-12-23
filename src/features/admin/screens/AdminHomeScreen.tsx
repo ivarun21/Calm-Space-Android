@@ -55,6 +55,8 @@ import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
+import { KeepAliveTab } from '@/components/KeepAliveTab';
+import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { AutoRetry } from '@/components/AutoRetry';
@@ -68,6 +70,7 @@ export default function AdminHome() {
   const keyboardInset = useKeyboardComposerInset();
   const blurTargetRef = useRef<View>(null);
   const router = useRouter();
+  usePrefetchRoutes(['/admin/admin-setting', '/admin/message', '/admin/location']);
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
   const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
@@ -721,13 +724,13 @@ export default function AdminHome() {
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <BlurTargetView ref={blurTargetRef} style={styles.content}>
         <SmoothFadeIn style={{ width: '100%' }}>
-        {activeTab === 'home' && renderHomeContent()}
-        {activeTab === 'BuddyConnect' && renderCommunityContent()}
-        {activeTab === 'logs' && (
+        <KeepAliveTab active={activeTab === 'home'}>{renderHomeContent()}</KeepAliveTab>
+        <KeepAliveTab active={activeTab === 'BuddyConnect'}>{renderCommunityContent()}</KeepAliveTab>
+        <KeepAliveTab active={activeTab === 'logs'}>
           <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
             <ActivityLogs />
           </ScrollView>
-        )}
+        </KeepAliveTab>
         </SmoothFadeIn>
       </BlurTargetView>
 

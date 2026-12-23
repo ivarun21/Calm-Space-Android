@@ -45,4 +45,18 @@ describe('app speed', () => {
       expect(Math.max(...durations)).toBeLessThanOrEqual(1000);
     }
   });
+
+  it('khuli hui tab zinda rehti hai, wapas aane par dobara nahi banti', () => {
+    for (const rel of [
+      'src/features/student/screens/StudentHomeScreen.tsx',
+      'src/features/expert/screens/ExpertHomeScreen.tsx',
+      'src/features/admin/screens/AdminHomeScreen.tsx',
+    ]) {
+      expect(read(rel)).toContain('KeepAliveTab');
+      expect(read(rel)).toContain('usePrefetchRoutes');
+    }
+    const keepAlive = read('components/KeepAliveTab.tsx');
+    expect(keepAlive).toContain("display: active ? 'flex' : 'none'");
+    expect(read('lib/usePrefetchRoutes.ts')).toContain('runAfterInteractions');
+  });
 });

@@ -48,6 +48,8 @@ import {
 import type { CommunityPost, PostComment } from '@/types/Community';
 import { Alert } from '@/lib/appAlert';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
+import { KeepAliveTab } from '@/components/KeepAliveTab';
+import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 
 
 // Same header offset as the student front page, grown on devices
@@ -76,6 +78,7 @@ export default function ExpertHome() {
   const blurTargetRef = useRef<View>(null);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>('home');
+  usePrefetchRoutes(['/expert/expert-setting', '/expert/consultation', '/expert/expert-client', '/expert/schedule', '/expert/support', '/expert/journal', '/expert/doodle']);
   const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
   // SOS/Settings ke tab bar se aane par wahi tab khule.
   useEffect(() => {
@@ -362,7 +365,7 @@ export default function ExpertHome() {
 
       <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
         <SmoothFadeIn style={{ width: '100%' }}>
-        {activeTab === 'home' && (
+        <KeepAliveTab active={activeTab === 'home'}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingTop: Math.max(HEADER_TOP_PADDING, insets.top + 20), paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
@@ -445,13 +448,13 @@ export default function ExpertHome() {
               <ActionButton icon="sparkles" label="Toolkit" tint="#E4F3E8" ink="#2F6B45" wide onPress={() => setToolkitOpen(true)} />
             </View>
           </ScrollView>
-        )}
+        </KeepAliveTab>
 
-        {activeTab === 'mood' && (
+        <KeepAliveTab active={activeTab === 'mood'}>
           <ExpertMoodTab moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
-        )}
+        </KeepAliveTab>
 
-        {activeTab === 'community' && (
+        <KeepAliveTab active={activeTab === 'community'}>
           <ExpertCommunityTab
             posts={posts}
             loadingPosts={loadingPosts}
@@ -470,7 +473,7 @@ export default function ExpertHome() {
             onOpenAuthor={handleOpenAuthor}
             onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
           />
-        )}
+        </KeepAliveTab>
         </SmoothFadeIn>
       </BlurTargetView>
 
