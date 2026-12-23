@@ -794,16 +794,51 @@ export async function storeRestoredKeyPair(
   await storeKeyPair(userId, pair);
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
   await setKeyRecoveryNeeded(userId, false);
-  await publishPublicKey(userId, bytesToBase64(pair.publicKey));
+  // Public key publish peeche chalta rahega: key phone par aa
+  // gayi hai, data khul gaya hai, user ko network ke liye
+  // PIN page par rokna sahi nahi. Publish na ho to agla login
+  // phir try karta hai.
+  void publishPublicKey(userId, bytesToBase64(pair.publicKey));
+}
+
+/**
+ * Restore skip karne par fresh start (Varun, 23 Dec 2026):
+ * apna journal, gratitude aur mood history server se delete,
+ * phir nayi key. Purane messages ka cipher text nayi key se
+ * kabhi nahi khulega, isliye woh bhi hamesha ke liye band ho
+ * jata hai. Koi step fail ho to skip ruk jata hai, aadha
+ * delete karke aage nahi badhta.
+ */
+export async function startFreshPrivateData(userId: string): Promise<boolean> {
+  const tables = ['journal_entries', 'gratitude_entries', 'mood_entries'] as const;
+  for (const table of tables) {
+    const { error } = await withNetworkTimeout(
+      supabase.from(table).delete().eq('user_id', userId),
+      AUTH_TIMEOUTS.lookupMs, 'Old data delete',
+    ).then((r) => r, () => ({ error: new Error('network') }));
+    if (error) return false;
+  }
+  const pair = nacl.box.keyPair();
+  const fresh = { publicKey: pair.publicKey, secretKey: pair.secretKey };
+  await storeKeyPair(userId, fresh);
+  cachePublicKey(userId, bytesToBase64(fresh.publicKey));
+  const published = await publishPublicKey(userId, bytesToBase64(fresh.publicKey));
+  if (!published) return false;
+  await setKeyRecoveryNeeded(userId, false);
+  return true;
 }
 
 /** Is phone ki key published key se milti hai ya nahi (data khula hai?). */
 export async function ownKeyMatchesPublished(userId: string): Promise<boolean> {
   const own = await getOwnKeyPair(userId);
   if (!own) return false;
-  const { data } = await supabase
-    .from('profiles').select('public_key').eq('id', userId).maybeSingle()
-    .then((r) => r, () => ({ data: null }));
+  // Network atak jaye to ye check PIN page ko der tak rokta
+  // tha. Time par jawab na mile to data khula mano: asal
+  // band haalat local recovery flag se pehle hi pakdi jati hai.
+  const { data } = await withNetworkTimeout(
+    supabase.from('profiles').select('public_key').eq('id', userId).maybeSingle(),
+    4000, 'Public key check',
+  ).then((r) => r, () => ({ data: null }));
   if (!data?.public_key) return true;
   return data.public_key === bytesToBase64(own.publicKey);
 }

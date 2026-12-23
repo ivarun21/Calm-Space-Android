@@ -29,6 +29,7 @@ import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
 import RecoveryPinGate from '@/components/RecoveryPinGate';
+import ProfileDetailsGate from '@/components/ProfileDetailsGate';
 import PinBoxes from '@/components/PinBoxes';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { verifyPlayIntegrityOnServer } from '@/lib/playIntegrity';
@@ -362,7 +363,13 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       )}
       {userId && mfaStatus === 'clear' && decision.action === 'allow'
         && ['student', 'expert', 'admin'].includes(segments[0] ?? '') && (
-        <RecoveryPinGate userId={userId} email={session?.user.email ?? ''} />
+        <>
+          {/* Order: pehle Security PIN, phir profile update
+              (registration/phone), phir home. PIN gate upar
+              rehta hai, isliye PIN page pehle dikhta hai. */}
+          <ProfileDetailsGate userId={userId} />
+          <RecoveryPinGate userId={userId} email={session?.user.email ?? ''} />
+        </>
       )}
     </View>
   );

@@ -46,7 +46,10 @@ describe('recovery PIN logic, Varun 21 Dec 2026', () => {
     expect(gate).toContain("setMode('set');");
     expect(gate).toContain('isRecoveryPinSavePending(userId)');
     expect(gate).toContain('saveRecoveryPinInBackground(userId, email, pin)');
-    expect(gate).toContain("setMode(hasPin ? 'restore' : 'forgot-details');");
+    // Restore page local flag se turant, server check peeche:
+    // PIN set na ho to details page par jata hai.
+    expect(gate).toContain("setMode('restore');");
+    expect(gate).toContain("setMode('forgot-details');");
     // Back ya network fail par gate nahi hatta.
     expect(gate).toContain("BackHandler.addEventListener('hardwareBackPress', () => true)");
     expect(gate).toContain("if (hasPin === null) throw new Error('PIN check pending');");

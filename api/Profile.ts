@@ -336,6 +336,7 @@ export const useUpdateProfileDetails = () => {
   return useMutation({
     mutationFn: async (data: {
       id: string;
+      registrationNumber?: string;
       phoneNumber?: string;
       username?: string;
       course?: string;
@@ -346,6 +347,7 @@ export const useUpdateProfileDetails = () => {
         throw new Error('Cannot update another account');
       }
       const patch: Record<string, unknown> = {};
+      if (data.registrationNumber !== undefined) patch.registration_number = Number(data.registrationNumber);
       if (data.phoneNumber !== undefined) patch.phone_number = Number(data.phoneNumber);
       if (data.username !== undefined) patch.username = data.username;
       if (data.course !== undefined) patch.course = data.course;
@@ -354,6 +356,7 @@ export const useUpdateProfileDetails = () => {
       const { data: updated, error } = await supabase
         .from("profiles").update(patch).eq("id", data.id).select(OWN_PROFILE_COLUMNS).maybeSingle();
       if (error || !updated) throw new Error(duplicateMessage(error) ?? 'Your details could not be saved. Please try again.');
+      if (data.registrationNumber !== undefined && String(updated.registration_number) !== data.registrationNumber) throw new Error('Profile details could not be saved');
       if (data.phoneNumber !== undefined && String(updated.phone_number) !== data.phoneNumber) throw new Error('Profile details could not be saved');
       if (data.username !== undefined && updated.username !== data.username) throw new Error('Profile details could not be saved');
       if (data.dateOfBirth !== undefined && String(updated.date_of_birth).slice(0, 10) !== data.dateOfBirth) throw new Error('Profile details could not be saved');

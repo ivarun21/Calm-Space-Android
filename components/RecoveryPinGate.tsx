@@ -9,8 +9,11 @@ import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import {
   getKeyRecoveryNeeded, getOwnKeyPair, isPrivateKeyUnlockInFlight,
-  onPrivateKeyUnlockSettled, ownKeyMatchesPublished,
+  onPrivateKeyUnlockSettled, ownKeyMatchesPublished, startFreshPrivateData,
 } from '@/lib/privateData';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { journalEntriesKey, journalStorageKeys, toolkitGratitudeKey } from '@/lib/journalStorage';
+import { clearChatCacheForUser } from '@/lib/chatMessageCache';
 import {
   ensureAccountRecoveryWrap, hasRecoveryPin, isRecoveryPinSavePending,
   isValidRecoveryPin, onRecoveryPinSaveFailed,
@@ -18,6 +21,7 @@ import {
   saveRecoveryPinInBackground,
 } from '@/lib/recoveryPin';
 import PinBoxes from '@/components/PinBoxes';
+import { Ionicons } from '@expo/vector-icons';
 import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { DateField } from '@/components/DateField';
@@ -30,7 +34,7 @@ import {
 
 type Mode =
   | 'checking' | 'clear' | 'set' | 'restore'
-  | 'forgot-otp' | 'forgot-details' | 'forgot-newpin';
+  | 'forgot-otp' | 'forgot-details' | 'forgot-newpin' | 'skip-confirm';
 
 // App entry ka gate (20 Dec 2026, Varun ki safai):
 // Forgot Password ke andar PIN nahi maanga jata. Password ho
@@ -59,6 +63,8 @@ export default function RecoveryPinGate({ userId, email }: {
   const modeRef = useRef<Mode>('checking');
   modeRef.current = mode;
   const [pin, setPin] = useState('');
+  const pinRef = useRef('');
+  pinRef.current = pin;
   const [confirmPin, setConfirmPin] = useState('');
   const [otp, setOtp] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
@@ -77,20 +83,31 @@ export default function RecoveryPinGate({ userId, email }: {
       // ek loading screen par circle ghumta hai. Jawab milte
       // hi PIN page, PIN set page ya home, jo sahi ho woh khulta
       // hai. PIN set/restore kiye bina aage nahi ja sakte.
+      // Password reset ke baad wala flag phone par hi hota hai:
+      // woh milte hi PIN page turant dikhao, server ke jawab ka
+      // wait page ko der se laata tha. PIN set hi na ho to
+      // peeche wala check page ko details par le jayega, lekin
+      // user ne PIN daalna shuru kar diya ho to beech mein
+      // page nahi badlega.
+      if (await getKeyRecoveryNeeded(userId)) {
+        if (!alive) return;
+        setMode('restore');
+        const hasPin = await withNetworkTimeout(
+          hasRecoveryPin(), 8000, 'Recovery PIN check',
+        ).catch(() => null);
+        if (alive && hasPin === false && modeRef.current === 'restore'
+          && !pinRef.current) {
+          setMode('forgot-details');
+        }
+        return;
+      }
       let waitMs = 1000;
       while (alive) {
         try {
-          const [hasPin, recoveryNeeded] = await Promise.all([
-            withNetworkTimeout(
-              hasRecoveryPin(), 8000, 'Recovery PIN check',
-            ).catch(() => null),
-            getKeyRecoveryNeeded(userId),
-          ]);
+          const hasPin = await withNetworkTimeout(
+            hasRecoveryPin(), 8000, 'Recovery PIN check',
+          ).catch(() => null);
           if (!alive) return;
-          if (recoveryNeeded) {
-            setMode(hasPin ? 'restore' : 'forgot-details');
-            return;
-          }
           // PIN save peeche chal raha hai (register ya yahin se):
           // set screen dobara mat dikhao, seedha aage jaane do.
           if (isRecoveryPinSavePending(userId)) { setMode('clear'); return; }
@@ -141,15 +158,24 @@ export default function RecoveryPinGate({ userId, email }: {
   useEffect(() => onPrivateKeyUnlockSettled((settledUserId) => {
     if (settledUserId !== userId || modeRef.current !== 'clear') return;
     void (async () => {
-      const [hasPin, recoveryNeeded] = await Promise.all([
-        hasRecoveryPin().catch(() => null),
-        getKeyRecoveryNeeded(userId),
-      ]);
-      if (modeRef.current !== 'clear') return;
-      if (recoveryNeeded) {
-        setMode(hasPin ? 'restore' : 'forgot-details');
+      // Local flag milte hi PIN page turant, server check peeche.
+      if (await getKeyRecoveryNeeded(userId)) {
+        if (modeRef.current !== 'clear') return;
+        setMode('restore');
+        const hasPin = await withNetworkTimeout(
+          hasRecoveryPin(), 8000, 'Recovery PIN check',
+        ).catch(() => null);
+        const currentMode: string = modeRef.current;
+        if (hasPin === false && currentMode === 'restore'
+          && !pinRef.current) {
+          setMode('forgot-details');
+        }
         return;
       }
+      const hasPin = await withNetworkTimeout(
+        hasRecoveryPin(), 8000, 'Recovery PIN check',
+      ).catch(() => null);
+      if (modeRef.current !== 'clear') return;
       if (hasPin !== true) return;
       const open = await ownKeyMatchesPublished(userId)
         && (await getOwnKeyPair(userId)) !== null;
@@ -217,6 +243,26 @@ export default function RecoveryPinGate({ userId, email }: {
       return;
     }
     setMode('clear');
+  });
+
+  // Restore compulsory nahi hai (Varun, 23 Dec 2026): cross
+  // dabane par pehle saaf warning, confirm karne par purana
+  // private data hamesha ke liye chala jata hai aur fresh
+  // start hota hai. Naya Security PIN phir bhi compulsory hai.
+  const submitSkipRestore = () => run(async () => {
+    const ok = await startFreshPrivateData(userId).catch(() => false);
+    if (!ok) {
+      setError('Your old data could not be removed right now. Please check your connection and try again.');
+      return;
+    }
+    await AsyncStorage.multiRemove([
+      journalEntriesKey(userId), toolkitGratitudeKey(userId),
+      ...journalStorageKeys(userId),
+    ]).catch(() => null);
+    await clearChatCacheForUser(userId).catch(() => null);
+    setPin('');
+    setConfirmPin('');
+    setMode('set');
   });
 
   const startForgotPin = () => run(async () => {
@@ -378,6 +424,33 @@ export default function RecoveryPinGate({ userId, email }: {
               </>
             )}
 
+            {(mode === 'restore' || mode === 'forgot-details') && (
+              <TouchableOpacity
+                style={styles.closeButton}
+                onPress={() => { setError(null); setMode('skip-confirm'); }}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Skip restore"
+              >
+                <Ionicons name="close" size={26} color="#4B4560" />
+              </TouchableOpacity>
+            )}
+
+            {mode === 'skip-confirm' && (
+              <>
+                <Text style={styles.title}>Skip Restore?</Text>
+                <Text style={styles.subtitle}>
+                  If you skip, your old private data will be deleted
+                  forever. Your old messages, journal and mood history
+                  will not come back. You will start fresh with a new
+                  Security PIN.
+                </Text>
+                {!!error && <Text style={styles.error}>{error}</Text>}
+                {button('Yes, Delete My Old Data', submitSkipRestore)}
+                {link('Go Back', () => { setError(null); setMode('restore'); })}
+              </>
+            )}
+
             {mode === 'restore' && (
               <>
                 <Text style={styles.title}>Enter Your Security PIN</Text>
@@ -477,6 +550,10 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
   error: { color: '#B3261E', fontSize: 14, lineHeight: 20, marginBottom: 14, textAlign: 'center' },
+  closeButton: {
+    position: 'absolute', top: 0, right: 0, width: 44, height: 44,
+    alignItems: 'center', justifyContent: 'center',
+  },
   linkWrap: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 14 },
   linkText: { color: '#2E6BD8', fontSize: 15, fontWeight: '600' },
 });
