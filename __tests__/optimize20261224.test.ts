@@ -158,11 +158,12 @@ describe('assets halke hue', () => {
       .toContain('assets/sounds/lofi.mp3');
   });
 
-  it('profile par logo hai, purani photos gayi', () => {
+  it('profile par 20 profile photos hain, app logo nahi', () => {
     const list = read('constants/ProfilePhotos.ts');
-    expect(list).toContain('assets/images/logo2.png');
-    expect(list).not.toContain('assets/images/profile');
-    expect(existsSync(join(root, 'assets/images/profile'))).toBe(false);
+    expect(list).toContain('assets/images/profile/pic1.png');
+    expect(list).toContain('assets/images/profile/pic20.png');
+    expect(list).not.toContain('logo2.png');
+    expect(existsSync(join(root, 'assets/images/profile/pic1.png'))).toBe(true);
   });
 
   it('breathing ka logo wind lines hai, toolkit cards par logo/icon', () => {
