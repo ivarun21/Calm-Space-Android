@@ -4,7 +4,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { AutoRetry } from '@/components/AutoRetry';
 import { useAuth } from '@/providers/AuthProvider';
 import { journalEntriesKey, journalStorageKey, journalStorageKeys, toolkitGratitudeKey, unifiedGratitudeKey, LEGACY_JOURNAL_KEYS } from '@/lib/journalStorage';
@@ -602,7 +602,7 @@ export default function Journal() {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         {authLoading || userId
-          ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading journal" />
+          ? null
           : <Text>Sign in to view your journal.</Text>}
       </View>
     );

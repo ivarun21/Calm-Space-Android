@@ -668,7 +668,7 @@ export function ActivityLogs() {
           content is never shown here.
         </Text>
         {rowsLoading ? (
-          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading user activity" />
+          null
         ) : rowsFailed ? (
           <View>
             <Text style={styles.empty}>Activity could not be loaded.</Text>
@@ -710,7 +710,7 @@ export function ActivityLogs() {
         accessibilityLabel="Search users in activity logs"
       />
       {loading ? (
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading activity logs" />
+        null
       ) : failed ? (
         <View>
           <Text style={styles.empty}>Logs could not be loaded.</Text>
@@ -751,7 +751,7 @@ export function ActivityLogs() {
           <AutoRetry onRetry={() => { void load(); }} />
         </View>
       ) : recentRows.length === 0 && !recentLoaded ? (
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading recent logs" />
+        null
       ) : recentRows.length === 0 ? (
         <Text style={styles.empty}>No activity recorded yet.</Text>
       ) : recentRows.map((row) => {

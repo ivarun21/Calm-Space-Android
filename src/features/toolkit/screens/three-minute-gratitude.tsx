@@ -13,7 +13,7 @@ import { getLocalDateKey } from '@/lib/moodSafety';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateText } from '@/lib/validation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
@@ -391,7 +391,7 @@ export default function ThreeMinuteGratitude() {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         {authLoading || userId
-          ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading gratitude" />
+          ? null
           : <Text>Sign in to view your gratitude entries.</Text>}
       </View>
     );

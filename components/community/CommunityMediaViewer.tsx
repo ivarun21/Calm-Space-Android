@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator,
-  Modal, Pressable, StyleSheet, View,
+import { Modal, Pressable, StyleSheet, View,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -59,12 +58,12 @@ export function CommunityMediaViewer({ uri, type, visible, onClose }: {
               </Animated.View>
             </GestureDetector>
           ) : (
-            <ActivityIndicator color="#FFFFFF" accessibilityLabel="Loading media" />
+            null
           )
         ) : signed ? (
           <CommunityVideoPlayer uri={signed} style={styles.video} />
         ) : (
-          <ActivityIndicator color="#FFFFFF" accessibilityLabel="Loading media" />
+          null
         )}
         <Pressable
           onPress={onClose}

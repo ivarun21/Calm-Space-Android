@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Colors } from '@/constants/Colors';
-import { ActivityIndicator,StyleSheet, Text, TouchableOpacity, View} from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { AppIcon } from '@/components/AppIcon';
@@ -43,7 +43,7 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
                 {waited ? (
                     <Text style={styles.subText}>We could not load your Peer section. Please check your connection.</Text>
                 ) : (
-                    <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading" />
+                    null
                 )}
                 {waited && (
                     <TouchableOpacity onPress={() => router.dismissTo('/student/student-home' as never)}

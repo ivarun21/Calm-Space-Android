@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Image, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -27,7 +27,6 @@ import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profileP
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
-import { useAppRefresh } from '@/lib/useAppRefresh';
 import { facultyLabel } from '@/constants/courses';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
@@ -36,7 +35,6 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertSetting() {
-  const { refreshing, onRefresh } = useAppRefresh();
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -235,7 +233,6 @@ export default function ExpertSetting() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} tintColor="#5B4BC4" progressBackgroundColor="#F7F0FE" />}
       >
         <View style={styles.settingContainer}>
           <Animated.View style={{ opacity: fadeAnim, marginBottom: 16 }}>

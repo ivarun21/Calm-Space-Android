@@ -782,7 +782,7 @@ export default function PeerSchedule() {
             </TouchableOpacity>
           </>
         ) : (
-          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
+          null
         )}
       </View>
     );
@@ -893,9 +893,7 @@ export default function PeerSchedule() {
 
             {/* Slots List */}
             {loading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={'#5B4BC4'} />
-              </View>
+              null
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>
                 <Ionicons name="calendar-outline" size={50} color={'#6E6A85'} />

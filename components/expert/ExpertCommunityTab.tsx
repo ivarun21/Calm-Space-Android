@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -214,9 +214,7 @@ export const ExpertCommunityTab = ({
         ) : undefined}
         ListEmptyComponent={
           loadingPosts ? (
-            <View style={styles.emptyWrap}>
-              <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading posts" />
-            </View>
+            <View />
           ) : postsError ? (
             <View style={styles.emptyWrap}>
               <Text style={styles.emptyText}>Could not load posts. Check your connection and try again.</Text>

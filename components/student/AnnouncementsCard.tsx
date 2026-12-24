@@ -1,6 +1,6 @@
 // Announcements from experts/admins, shown on the student home screen.
 import { useState } from 'react';
-import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { useAnnouncements } from '@/api/Notifications';
 import { Ionicons } from '@expo/vector-icons';
 import { AutoRetry } from '@/components/AutoRetry';
@@ -14,7 +14,7 @@ export function AnnouncementsCard({ profileType }: { profileType?: string | null
     <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: '#F7F0FE', borderRadius: 24, borderWidth: 1, borderColor: '#E7E4FB', borderLeftWidth: 4, borderLeftColor: '#8B7AC8', padding: 16, marginTop: 8, marginBottom: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
       <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }}><Ionicons name="megaphone-outline" size={16} color="#171233" /> Announcements</Text>
       {!profileType || isLoading ? (
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading announcements" />
+        null
       ) : isError || data.length === 0 ? (
         <View>
           <Text style={{ color: '#4B4560' }}>{isError ? 'Could not load announcements.' : 'No recent announcements.'}</Text>

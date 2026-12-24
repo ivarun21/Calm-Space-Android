@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -241,7 +241,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
           accessibilityRole="button" accessibilityLabel="Refresh overview"
           accessibilityState={{ disabled: refreshing, busy: refreshing }}>
           <Ionicons name="refresh" size={18} color="#5B4BC4" />
-          <Text style={styles.refreshText}>{refreshing ? 'Refreshing...' : 'Refresh'}</Text>
+          <Text style={styles.refreshText}>{'Refresh'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -351,7 +351,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
       </View>
 
       {loading ? (
-        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading bookings" />
+        null
       ) : bookingsUnavailable ? (
         <Text style={styles.note}>Bookings are not available to admin yet.</Text>
       ) : visible.length === 0 ? (

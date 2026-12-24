@@ -3,7 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { facultyLabel } from '@/constants/courses';
 import { supabase } from '@/lib/supabase';
 import { decryptBookingRows } from '@/lib/privateData';
@@ -68,7 +68,6 @@ export default function ExpertClientPage() {
   const [sessionRequests, setSessionRequests] = useState<SessionRequest[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
   const [hasMoreSessions, setHasMoreSessions] = useState(false);
@@ -306,9 +305,7 @@ export default function ExpertClientPage() {
   };
 
   const onRefresh = async () => {
-    setRefreshing(true);
     await loadSessionRequests();
-    setRefreshing(false);
   };
 
   const handleConfirm = async (session: SessionRequest) => {
@@ -830,9 +827,6 @@ export default function ExpertClientPage() {
       <ScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
-        }
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -897,22 +891,19 @@ export default function ExpertClientPage() {
           </View>
 
           {loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={'#5B4BC4'} accessibilityLabel="Loading session requests" />
-            </View>
+            null
           ) : loadError && sessionRequests.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Ionicons name="cloud-offline-outline" size={80} color="#D9CFF5" />
               <Text style={styles.emptyTitle}>Could Not Load Requests</Text>
-              <Text style={styles.emptyText}>Check your connection and pull down to try again.</Text>
+              <Text style={styles.emptyText}>Check your connection. Requests will appear here when they load.</Text>
             </View>
           ) : sessionRequests.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Ionicons name="calendar-outline" size={80} color="#D9CFF5" />
               <Text style={styles.emptyTitle}>No Session Requests</Text>
               <Text style={styles.emptyText}>
-                Student session requests will appear here.{'\n'}
-                Pull down to refresh the list.
+                Student session requests will appear here.
               </Text>
             </View>
           ) : (filteredSessions.length === 0 && !!searchQuery) ? (

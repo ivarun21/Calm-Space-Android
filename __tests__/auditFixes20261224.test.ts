@@ -199,11 +199,15 @@ describe('audit fixes 24 Dec 2026', () => {
     expect(left.map((item) => item.scheduleKey)).toEqual(['slot_1']);
   });
 
-  it('9. settings pull-refresh timeout, double refetch nahi, update cache save par', () => {
-    const refresh = read('lib/useAppRefresh.ts');
-    expect(refresh).toContain('APP_REFRESH_TIMEOUT_MS');
-    expect(refresh).not.toContain('.refetchQueries(');
-    expect(refresh).toContain('const onRefresh = useCallback(() => runAppSync(), []);');
+  it('9. pull-refresh spinner nahi, update cache save par', () => {
+    for (const file of [
+      'src/features/student/screens/StudentSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertSettingsScreen.tsx',
+      'src/features/admin/screens/AdminSettingsScreen.tsx',
+    ]) {
+      expect(read(file)).not.toContain('RefreshControl');
+      expect(read(file)).not.toContain('useAppRefresh');
+    }
     const update = read('lib/appUpdate.ts');
     const saveAt = update.indexOf('export async function saveAppVersionConfig');
     expect(update.slice(saveAt)).toContain('await cacheAppVersionConfig(saved);');

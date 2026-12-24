@@ -1,7 +1,7 @@
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
+import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -100,7 +100,7 @@ export default function StudentHome() {
   const {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
     missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt,
-    isLoadingMoods, isMoodQueryError, loadMoodData
+    isMoodQueryError, loadMoodData
   } = useMoodTracking(session?.user.id, profile?.type);
   const router = useRouter();
 
@@ -294,11 +294,6 @@ export default function StudentHome() {
               )}
               </>
               )}
-              {isLoadingMoods && !savedFace && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
-                  <ActivityIndicator size="small" color="#5B4BC4" accessibilityLabel="Loading your mood" />
-                </View>
-              )}
               {isMoodQueryError && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
                   <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600' }}>Could not load your mood.</Text>
@@ -390,9 +385,7 @@ export default function StudentHome() {
                 <AutoRetry onRetry={() => { void refetchProfile(); }} />
               </>
             ) : (
-              <>
-                <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading" />
-              </>
+              null
             )}
           </View>
         )}

@@ -3,7 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { decryptBookingRows } from '@/lib/privateData';
 import { useProfile } from '@/api/Profile';
@@ -76,7 +76,6 @@ export default function PeerClientsPage() {
   const slotOwnerFilter = profile?.registration_number
     ? `peer_id.eq.${profile.id},peer_registration_number.eq.${profile.registration_number}`
     : `peer_id.eq.${profile?.id}`;
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'complete'>('all');
   const [selectedClient, setSelectedClient] = useState<ClientDetails | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
@@ -171,7 +170,7 @@ export default function PeerClientsPage() {
   }, [profile, isPeer, ownerFilter]);
 
   const loadClients = useCallback(async (silent = hasLoadedRef.current) => {
-    if (!profile?.id || !isPeer) { setRefreshing(false); setLoading(false); return; }
+    if (!profile?.id || !isPeer) { setLoading(false); return; }
     if (!silent) setLoading(true);
     const result = await fetchClients();
     if (!result) return;
@@ -184,7 +183,6 @@ export default function PeerClientsPage() {
       setHasLoadedClients(true);
     }
     setLoading(false);
-    setRefreshing(false);
   }, [profile, isPeer, fetchClients]);
 
   useEffect(() => {
@@ -202,7 +200,6 @@ export default function PeerClientsPage() {
         setHasLoadedClients(true);
       }
       setLoading(false);
-      setRefreshing(false);
     })();
   }, [profile, isPeer, fetchClients]);
 
@@ -270,10 +267,6 @@ export default function PeerClientsPage() {
   }, [clients, searchQuery, selectedFilter]);
 
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await loadClients(true);
-  };
 
   const handleViewDetails = async (client: ClientSession) => {
     try {
@@ -696,7 +689,7 @@ export default function PeerClientsPage() {
             </TouchableOpacity>
           </>
         ) : (
-          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
+          null
         )}
       </View>
     );
@@ -773,9 +766,7 @@ export default function PeerClientsPage() {
 
       {/* Content */}
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={'#5B4BC4'} />
-        </View>
+        null
       ) : filteredClients.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="people-outline" size={80} color={'#4B4560'} />
@@ -810,9 +801,6 @@ export default function PeerClientsPage() {
               void loadClients();
             }
           }}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
-          }
           renderItem={({ item: client }) => (
             <TouchableOpacity
               style={styles.clientCard}

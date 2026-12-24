@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { decryptMessageRows, onPrivateKeyUnlockSettled } from '@/lib/privateData';
 import { isLockedText } from '@/lib/privateDataCrypto';
@@ -78,7 +78,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [nicknameTarget, setNicknameTarget] = useState<ReceivedMessage | null>(null);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
-  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   // Pehla load pura hone tak "No Conversations" nahi: skeleton.
   const [settledAccountId, setSettledAccountId] = useState<string | null>(() => signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
@@ -637,7 +636,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   };
 
   const onRefresh = async () => {
-    setRefreshing(true);
     try {
       // No profile row yet: retrying messages alone can never succeed,
       // so refetch the profile first.
@@ -658,8 +656,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       await loadSentMessages();
     } catch (error) {
       logger.error('Error refreshing messages:', error);
-    } finally {
-      setRefreshing(false);
     }
   };
 
@@ -916,14 +912,6 @@ Start a chat with New Chat above. When someone messages you, it will appear here
               removeClippedSubviews={false}
               style={styles.messagesList}
               contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                  tintColor="#5B4BC4"
-                  colors={['#5B4BC4']}
-                />
-              }
             />
           )
         }

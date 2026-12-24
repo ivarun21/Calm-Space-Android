@@ -851,19 +851,7 @@ export default function BuddyConnect() {
               </Text>
               <AutoRetry onRetry={() => void refetchPosts()} />
             </View>
-          ) : loadingPosts ? (
-            <View style={{
-              alignItems: 'center',
-              padding: 50,
-            }}>
-              <Text style={{
-                color: '#4B4560',
-                fontSize: 16,
-              }}>
-                Loading posts...
-              </Text>
-            </View>
-          ) : (
+          ) : loadingPosts ? <View /> : (
             <View style={{
               alignItems: 'center',
               padding: 50,
@@ -1180,11 +1168,7 @@ export default function BuddyConnect() {
                   padding: 20,
                   alignItems: 'center',
                 }}>
-                  {commentsLoading ? (
-                    <Text style={{ color: '#4B4560', fontSize: 14 }}>
-                      Loading comments...
-                    </Text>
-                  ) : commentsLoadError ? (
+                  {commentsLoading ? null : commentsLoadError ? (
                     <>
                       <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginBottom: 8 }}>
                         Could not load comments. Check your connection and try again.

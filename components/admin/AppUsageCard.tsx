@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { AutoRetry } from '@/components/AutoRetry';
 import { useAuth } from '@/providers/AuthProvider';
@@ -100,7 +100,7 @@ export function AppUsageCard() {
     <View style={styles.card}>
       <Text style={styles.heading}>App Usage</Text>
       {days === null && !failed ? (
-        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading app usage" />
+        null
       ) : !available ? (
         <>
           <Text style={styles.note}>

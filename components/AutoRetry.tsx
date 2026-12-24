@@ -1,13 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { ActivityIndicator, StyleProp, TextStyle, View, ViewStyle } from 'react-native';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 // Load fail ho to Retry button nahi dikhta (Varun, 22 Dec 2026):
 // app khud ruk-ruk kar dobara try karta rehta hai jab tak data
 // na aa jaye, user ko kuch dabana nahi padta.
 export function AutoRetry({
   onRetry,
-  style,
-  textStyle,
 }: {
   onRetry?: (() => void) | null | undefined;
   style?: StyleProp<ViewStyle>;
@@ -29,12 +27,7 @@ export function AutoRetry({
     return () => clearTimeout(timer);
   }, []);
 
-  return (
-    <View
-      style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, justifyContent: 'center' }, style]}
-      accessibilityLabel="Loading"
-    >
-      <ActivityIndicator size="small" color="#5B4BC4" />
-    </View>
-  );
+  // Error par bhi spinner nahi: retry peeche chalta hai, cache/
+  // shell screen par rehta hai aur data aate hi bhar jata hai.
+  return null;
 }

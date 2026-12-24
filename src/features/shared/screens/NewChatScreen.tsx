@@ -3,7 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { searchPublicProfiles, type PeopleSearchProfile } from '@/lib/publicProfiles';
 import { normalizeSenderType } from '@/lib/chatConversationSafety';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
@@ -173,10 +173,7 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
           </Text>
         </View>
       ) : state === 'loading' ? (
-        <View style={styles.emptyContainer}>
-          <ActivityIndicator color="#5B4BC4" />
-          <Text style={styles.emptyText}>Searching people…</Text>
-        </View>
+        null
       ) : state === 'error' ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="wifi-outline" size={44} color="#8B7AC8" />

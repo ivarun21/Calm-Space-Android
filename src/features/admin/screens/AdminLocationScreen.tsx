@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
 import { formatDateTime } from '@/lib/utils';
@@ -60,7 +60,6 @@ export default function AdminLocation() {
   const realtimeChanges = useRef(new Map<string, { row: StudentLocation | null; at: number }>());
   const [studentLocations, setStudentLocations] = useState<StudentLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [inactiveInFlightIds, setInactiveInFlightIds] = useState<Set<string>>(new Set());
   const [hasMoreLocations, setHasMoreLocations] = useState(false);
   const [loadingMoreLocations, setLoadingMoreLocations] = useState(false);
@@ -144,22 +143,8 @@ export default function AdminLocation() {
         : 'Unable to load locations. Please try again.');
     }
     setIsLoading(false);
-    setRefreshing(false);
   }, []);
 
-  const fetchStudentLocations = async (viewerId: string, refresh = false) => {
-    // Show the last copy at once; the profile is already verified
-    // and server RLS is the real guard, so no extra identity
-    // roundtrip is needed before fetching.
-    const cached = peekScreenCache<StudentLocation[]>(viewerId, 'admin-locations');
-    if (cached) {
-      setStudentLocations(sortLocations(cached));
-      setIsLoading(false);
-    } else if (!refresh) {
-      setIsLoading(true);
-    }
-    applyStudentLocations(await fetchStudentLocationsData(viewerId));
-  };
 
   const [prevAdminId, setPrevAdminId] = useState<string | null | undefined>(undefined);
   if (adminId !== prevAdminId) {
@@ -168,7 +153,6 @@ export default function AdminLocation() {
     if (!adminId) {
       setStudentLocations([]);
       setIsLoading(false);
-      setRefreshing(false);
     } else {
       const cached = peekScreenCache<StudentLocation[]>(adminId, 'admin-locations');
       setStudentLocations(cached ? sortLocations(cached) : []);
@@ -263,11 +247,6 @@ export default function AdminLocation() {
     }
   };
 
-  const onRefresh = () => {
-    if (!adminId || activeAdminId.current !== adminId || refreshing) return;
-    setRefreshing(true);
-    void fetchStudentLocations(adminId, true);
-  };
 
   const openInMaps = (latitude: number, longitude: number, name: string) => {
     if (!isValidLocationCoordinates(latitude, longitude)) {
@@ -339,7 +318,7 @@ export default function AdminLocation() {
     return (
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
         {session?.user.id && profileLoading
-          ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Checking access" />
+          ? null
           : <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16 }}>Support Team access required.</Text>}
       </LinearGradient>
     );
@@ -373,14 +352,9 @@ export default function AdminLocation() {
       <ScrollView
         style={{ flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#FFFFFF" />
-        }
       >
         {isLoading ? (
-          <View style={{ backgroundColor: '#F7F0FE', padding: 20, borderRadius: 24, alignItems: 'center' }}>
-            <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading student locations" />
-          </View>
+          null
         ) : studentLocations.length > 0 ? (
           studentLocations.map((location, index) => (
             <View key={`location-${location.id}-${index}`} style={{

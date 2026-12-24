@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Colors } from '@/constants/Colors';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
@@ -549,7 +549,7 @@ export default function AdminHome() {
         <Text style={styles.infoText}>Authenticator status is unavailable right now, so the Remove Authenticator button is hidden.</Text>
       ) : null}
       {loadingUsers || (!usersFetchSettled && users.length === 0) ? (
-        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading users" />
+        null
       ) : filteredUsers.length === 0 ? (
         <Text style={styles.infoText}>No users found</Text>
       ) : (
@@ -656,8 +656,6 @@ export default function AdminHome() {
               : (post) => toggleBlock(post.author_id, post.author_name || post.author_username)}
           />
         )}
-        refreshing={loadingPosts}
-        onRefresh={() => { void fetchPosts(); }}
         onEndReached={loadMorePosts}
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
@@ -673,7 +671,7 @@ export default function AdminHome() {
           </View>
         ) : undefined}
         ListEmptyComponent={loadingPosts ? (
-          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading posts" />
+          <View />
         ) : postsError ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{postsError}</Text>
@@ -691,7 +689,7 @@ export default function AdminHome() {
     return (
       <SafeAreaView style={styles.container}>
         <Text style={styles.infoText}>
-          {session?.user.id && checkingAdmin ? 'Checking access...' : 'Support Team access required.'}
+          {session?.user.id && checkingAdmin ? '' : 'Support Team access required.'}
         </Text>
       </SafeAreaView>
     );

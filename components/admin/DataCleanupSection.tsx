@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, StyleSheet, Text, TouchableOpacity, View,
+  StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '@/lib/appAlert';
@@ -181,7 +181,7 @@ export function DataCleanupSection() {
         reasons — is never shown or deleted here.
       </Text>
       {showLoading ? (
-        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading cleanup counts" />
+        null
       ) : verifyFailed ? (
         <View style={styles.errorCard}>
           <Text style={styles.cardTitle}>Cleanup could not be checked</Text>

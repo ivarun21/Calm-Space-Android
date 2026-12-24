@@ -85,7 +85,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
     <View style={[styles.container, inSheet && styles.containerInSheet]}>
       <Text style={styles.heading}>Announcements</Text>
       {isLoading ? (
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading announcements" />
+        null
       ) : isError && data.length === 0 ? (
         <View>
           <Text style={styles.empty}>Announcements could not be loaded. Please check your connection and try again.</Text>

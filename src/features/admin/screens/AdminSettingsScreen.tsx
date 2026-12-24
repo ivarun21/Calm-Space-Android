@@ -1,9 +1,8 @@
-import { useAppRefresh } from '@/lib/useAppRefresh';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar, RefreshControl } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, StyleSheet, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
@@ -65,10 +64,6 @@ export default function AdminSetting() {
   const helpSenderSeq = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const { blockedIds, toggleBlock } = useAdminBlockToggle(adminId);
-  const [refreshing, setRefreshing] = useState(false);
-  // Bumped on every refresh so the sections below (reports, app
-  // version, data cleanup) reload too, not just help messages.
-  const [childRefreshKey, setChildRefreshKey] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
   // Location card par active location ka red-dot number.
   const { locationCount } = useAdminBadges(adminId, Boolean(adminId));
@@ -143,7 +138,6 @@ export default function AdminSetting() {
       Alert.alert('Help messages unavailable', 'Check your connection and try again.');
     }
     setIsLoading(false);
-    setRefreshing(false);
   }, []);
 
   const fetchHelpMessages = useCallback(async (isRefresh = false) => {
@@ -168,7 +162,6 @@ export default function AdminSetting() {
     if (!adminId) {
       setHelpMessages([]);
       setIsLoading(false);
-      setRefreshing(false);
     } else {
       const cached = peekScreenCache<HelpMessage[]>(adminId, 'admin-help');
       setHelpMessages(cached ?? []);
@@ -190,18 +183,6 @@ export default function AdminSetting() {
     return () => { void supabase.removeChannel(channel); };
   }, [adminId, fetchHelpMessages, loadHelpMessages, applyHelpMessages]);
 
-  const { refreshing: appRefreshing, onRefresh: refreshWholeApp } = useAppRefresh();
-  const onRefresh = async () => {
-    if (!adminId || refreshing) return;
-    setRefreshing(true);
-    setChildRefreshKey((key) => key + 1);
-    try {
-      // Poori app ka data sync; circle tab tak ghoomta rahega.
-      await Promise.all([fetchHelpMessages(true), refreshWholeApp()]);
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   const [deletingHelpId, setDeletingHelpId] = useState<string | null>(null);
   const handleDeleteHelpMessage = (messageId: string) => {
@@ -341,7 +322,7 @@ export default function AdminSetting() {
     return (
       <View style={[styles.container, { justifyContent: 'center', padding: 24 }]}>
         <Text style={{ textAlign: 'center', color: '#171233' }}>
-          {session?.user.id && checkingAdmin ? 'Checking access...' : 'Support Team access required.'}
+          {session?.user.id && checkingAdmin ? '' : 'Support Team access required.'}
         </Text>
       </View>
     );
@@ -378,9 +359,6 @@ export default function AdminSetting() {
         style={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl refreshing={refreshing || appRefreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#F7F0FE" />
-        }
       >
         {/* Quick Actions Section */}
         <View style={styles.section}>
@@ -433,9 +411,7 @@ export default function AdminSetting() {
           </View>
 
           {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={'#5B4BC4'} />
-            </View>
+            null
           ) : helpMessages.length > 0 ? (
             <View style={styles.messageList}>
               {helpMessages.map((messageObj, index) => (
@@ -521,17 +497,17 @@ export default function AdminSetting() {
         </View>
 
         <View style={styles.section}>
-          <ContentReports key={`reports-${childRefreshKey}`} />
+          <ContentReports />
         </View>
 
         <View style={styles.section}>
-          <AppVersionSettingsSection key={`version-${childRefreshKey}`} />
+          <AppVersionSettingsSection />
         </View>
 
         {/* Data Cleanup: purana operational data counts ke saath,
             har delete par confirm. Private content kabhi nahi. */}
         <View style={styles.section}>
-          <DataCleanupSection key={`cleanup-${childRefreshKey}`} />
+          <DataCleanupSection />
         </View>
 
         {/* Account Section */}

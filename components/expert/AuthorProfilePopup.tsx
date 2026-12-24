@@ -1,5 +1,5 @@
 import {
-  ActivityIndicator, Image, Modal, Pressable, ScrollView,
+  Image, Modal, Pressable, ScrollView,
   StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -71,9 +71,7 @@ export function AuthorProfilePopup({
 
           <ScrollView style={styles.rows} showsVerticalScrollIndicator={false}>
             {loading ? (
-              <View style={styles.loadingWrap}>
-                <ActivityIndicator color={Colors.primary} accessibilityLabel="Loading details" />
-              </View>
+              null
             ) : rows.length > 0 ? (
               rows.map(row => (
                 <View key={row.label} style={styles.row}>

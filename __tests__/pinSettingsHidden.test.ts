@@ -45,7 +45,7 @@ describe('recovery PIN logic, Varun 21 Dec 2026', () => {
     expect(gate).toContain("if (!hasPin) {");
     expect(gate).toContain("setMode('set');");
     expect(gate).toContain('isRecoveryPinSavePending(userId)');
-    expect(gate).toContain('saveRecoveryPinInBackground(userId, email, pin)');
+    expect(gate).toContain('saveRecoveryPinInBackground(userId, email, enteredPin)');
     // Restore page local flag se turant, server check peeche:
     // PIN set na ho to details page par jata hai.
     expect(gate).toContain("setMode('restore');");

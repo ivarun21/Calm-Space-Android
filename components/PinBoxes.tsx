@@ -4,9 +4,13 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 // Har digit ka alag box, OTP jaisa. Tap karne par keyboard khulta hai,
 // digit bharta jata hai, box mein band gola dikhta hai.
-export default function PinBoxes({ value, onChange, label, autoFocus, onFocus, showDigits, inputRef: outerRef }: {
+export default function PinBoxes({ value, onChange, onComplete, label, autoFocus, onFocus, showDigits, inputRef: outerRef }: {
   value: string;
   onChange: (v: string) => void;
+  // 6 digit poore hote hi ek baar: PIN/OTP/authenticator khud
+  // submit/on ho jata hai, button dabana nahi padta. Galat code
+  // par ek digit mita kar dobara dalne se phir chalega.
+  onComplete?: (v: string) => void;
   label: string;
   autoFocus?: boolean;
   onFocus?: (event: { target?: unknown }) => void;
@@ -26,7 +30,7 @@ export default function PinBoxes({ value, onChange, label, autoFocus, onFocus, s
         accessibilityLabel={label}
       >
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <View key={i} style={[styles.box, value.length === i && styles.boxActive]}>
+          <View key={i} style={[styles.box, (value.length === i || (value.length === 6 && i === 5)) && styles.boxActive]}>
             <Text style={styles.boxText}>{value[i] ? (showDigits ? value[i] : '●') : ''}</Text>
           </View>
         ))}
@@ -35,7 +39,11 @@ export default function PinBoxes({ value, onChange, label, autoFocus, onFocus, s
         ref={inputRef}
         style={styles.hidden}
         value={value}
-        onChangeText={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))}
+        onChangeText={(v) => {
+          const clean = v.replace(/\D/g, '').slice(0, 6);
+          onChange(clean);
+          if (clean.length === 6 && value.length < 6) onComplete?.(clean);
+        }}
         keyboardType="number-pad"
         secureTextEntry={!showDigits}
         textContentType="oneTimeCode"

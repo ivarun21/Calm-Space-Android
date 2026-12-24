@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ElementRef } from 'react';
 import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -83,6 +83,8 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     pinRef.current = pin;
   }, [mode, pin]);
   const [confirmPin, setConfirmPin] = useState('');
+  const pinInputRef = useRef<ElementRef<typeof TextInput> | null>(null);
+  const confirmPinRef = useRef<ElementRef<typeof TextInput> | null>(null);
   const [otp, setOtp] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -284,16 +286,16 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     }
   };
 
-  const submitSet = () => {
+  const submitSet = (enteredPin = pin, enteredConfirm = confirmPin) => {
     if (busy) return;
-    if (!isValidRecoveryPin(pin) || pin !== confirmPin) {
+    if (!isValidRecoveryPin(enteredPin) || enteredPin !== enteredConfirm) {
       setError('Enter the same 6-digit PIN twice.');
       return;
     }
     setError(null);
     // PIN save peeche chalta rahega, user turant home par jayega.
     // Save fail ho to upar wala listener PIN page wapas layega.
-    saveRecoveryPinInBackground(userId, email, pin);
+    saveRecoveryPinInBackground(userId, email, enteredPin);
     // Fresh start / details-restore ke baad wali key bhi naye
     // password se band ho jaye, warna agle login par PIN phir
     // maangega. Register par pending key nahi hoti, kuch nahi hota.
@@ -302,12 +304,12 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     setMode('clear');
   };
 
-  const submitRestore = () => run(async () => {
-    if (!isValidRecoveryPin(pin) && !/^\d{4}$/.test(pin)) {
+  const submitRestore = (enteredPin = pin) => run(async () => {
+    if (!isValidRecoveryPin(enteredPin) && !/^\d{4}$/.test(enteredPin)) {
       setError('Enter your 6-digit Security PIN.');
       return;
     }
-    const ok = await restoreKeyPairWithPin(userId, email, pin).catch(() => false);
+    const ok = await restoreKeyPairWithPin(userId, email, enteredPin).catch(() => false);
     if (!ok) {
       setError('That PIN did not open your saved data. Try again, or use Forgot PIN below.');
       return;
@@ -383,8 +385,8 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     setError(null);
   });
 
-  const submitForgotOtp = () => run(async () => {
-    const ok = await verifyResetOtp(email, otp).catch(() => false);
+  const submitForgotOtp = (enteredOtp = otp) => run(async () => {
+    const ok = await verifyResetOtp(email, enteredOtp).catch(() => false);
     if (!ok) {
       setError('That code is not valid. Check the code, or ask for a new code.');
       return;
@@ -492,10 +494,19 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                   This 6-digit PIN protects your private data.
                   Keep it safe and do not share it.
                 </Text>
-                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
-                <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} inputRef={pinInputRef}
+                  onComplete={(entered) => {
+                    if (confirmPin.length === 6) submitSet(entered, confirmPin);
+                    else confirmPinRef.current?.focus();
+                  }} />
+                <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} onFocus={scrollFocusedIntoView}
+                  inputRef={confirmPinRef}
+                  onComplete={(entered) => {
+                    if (pin.length === 6) submitSet(pin, entered);
+                    else pinInputRef.current?.focus();
+                  }} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
-                {button('Save PIN and Continue', submitSet)}
+                {button('Save PIN and Continue', () => submitSet())}
               </>
             )}
 
@@ -532,9 +543,10 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                 <Text style={styles.subtitle}>
                   Enter your 6-digit Security PIN to open your private data again.
                 </Text>
-                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView}
+                  onComplete={(entered) => { void submitRestore(entered); }} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
-                {button('Restore My Data', submitRestore)}
+                {button('Restore My Data', () => { void submitRestore(); })}
                 {link('Forgot PIN?', startForgotPin)}
               </>
             )}
@@ -548,9 +560,10 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                   see the code there and enter it below. The code works
                   for 5 minutes and only once.
                 </Text>
-                <PinBoxes label="Email Code" value={otp} onChange={setOtp} autoFocus showDigits onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Email Code" value={otp} onChange={setOtp} autoFocus showDigits onFocus={scrollFocusedIntoView}
+                  onComplete={(entered) => { void submitForgotOtp(entered); }} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
-                {button('Verify Code', submitForgotOtp)}
+                {button('Verify Code', () => { void submitForgotOtp(); })}
                 {link('Send a New Code', resendOtp)}
               </>
             )}

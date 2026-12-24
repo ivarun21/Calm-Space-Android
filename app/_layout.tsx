@@ -190,12 +190,12 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     return () => { cancelled = true; };
   }, [userId, accessToken, foregroundNonce, mfaCheckKey]);
 
-  const submitMfaCode = async () => {
+  const submitMfaCode = async (enteredCode = mfaCode) => {
     if (!mfaFactorId || mfaBusy) return;
     setMfaBusy(true);
     setMfaError(null);
     try {
-      const result = await verifyMfaCode(mfaFactorId, mfaCode);
+      const result = await verifyMfaCode(mfaFactorId, enteredCode);
       if (!result.ok) { setMfaError(result.error); return; }
       setMfaCode('');
       setMfa({
@@ -367,6 +367,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
               autoFocus
               showDigits
               inputRef={mfaInputRef}
+              onComplete={(entered) => { void submitMfaCode(entered); }}
             />
           </View>
           {mfaError ? (

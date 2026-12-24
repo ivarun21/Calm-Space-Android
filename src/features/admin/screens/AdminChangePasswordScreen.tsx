@@ -3,7 +3,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -26,7 +26,7 @@ export default function AdminChangePassword() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { session } = useAuth();
-  const { data: profile, isLoading } = useProfile(session?.user.id);
+  const { data: profile } = useProfile(session?.user.id);
 
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -162,14 +162,6 @@ export default function AdminChangePassword() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center' }}>
-        <StatusBar barStyle="dark-content" />
-        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading" />
-      </View>
-    );
-  }
 
   return (
     <View style={styles.container}>

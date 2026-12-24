@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
 /**
@@ -48,11 +48,6 @@ export const CommunityVideoPlayer: React.FC<{
         contentFit="contain"
         accessibilityLabel="Post video"
       />
-      {failed && (
-        <View style={styles.retry} accessibilityLabel="Loading video">
-          <ActivityIndicator color="#FFFFFF" />
-        </View>
-      )}
     </View>
   );
 };

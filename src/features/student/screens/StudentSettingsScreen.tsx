@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Animated, BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -28,7 +28,6 @@ import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
-import { useAppRefresh } from '@/lib/useAppRefresh';
 import { facultyLabel } from '@/constants/courses';
 import { roleLabel } from '@/lib/profileBio';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -39,7 +38,6 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 
 export default function StudentSetting() {
-  const { refreshing, onRefresh } = useAppRefresh();
   const keyboardInset = useKeyboardComposerInset();
   const [selectedProfilePic, setSelectedProfilePic] = useState(0);
   const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
@@ -297,8 +295,7 @@ export default function StudentSetting() {
           ghost bankar naye ke upar overlap hota tha (Switch my
           role profile details par dikhta tha). Har view ka apna
           ScrollView, clipped subviews band. */}
-      <ScrollView key={view} removeClippedSubviews={false} style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} tintColor="#5B4BC4" progressBackgroundColor="#F7F0FE" />}>
+      <ScrollView key={view} removeClippedSubviews={false} style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View key={view} style={styles.settingContainer}>
 
         {view === 'settings' && (<>

@@ -326,7 +326,7 @@ export function ContentReports() {
         </View>
       ) : null}
       {loading ? (
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading reports" />
+        null
       ) : rows.length === 0 ? (
         unavailable ? null : <Text style={styles.note}>No reports yet.</Text>
       ) : rows.map((row) => (
