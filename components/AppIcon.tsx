@@ -69,9 +69,9 @@ export function AppIcon({ name, size = 46 }: { name: AppIconName; size?: number 
       {name === 'breathing' ? (
         // Breathing ka sahi logo: wind lines, jaise breathing screen par hai.
         <Svg width={size * 0.58} height={size * 0.45} viewBox="0 0 52 40">
-          <Path d="M4 12h26a7 7 0 1 0-7-7" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
-          <Path d="M4 22h34a7 7 0 1 1-7 7" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
-          <Path d="M4 32h16" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
+          <Path d="M5 14h24a6 6 0 1 0-6-6" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
+          <Path d="M5 24h32a6 6 0 1 1-6 6" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
+          <Path d="M5 34h15" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
         </Svg>
       ) : (
         <Ionicons name={GLYPHS[name]} size={size * 0.52} color="#5B4BC4" />

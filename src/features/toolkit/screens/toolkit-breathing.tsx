@@ -16,9 +16,9 @@ import Svg, { Path, Polygon } from 'react-native-svg';
 // Wind lines in the centre of the design's pale breathing circle.
 const WindIcon: React.FC = () => (
   <Svg width={52} height={40} viewBox="0 0 52 40">
-    <Path d="M4 12h26a7 7 0 1 0-7-7" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
-    <Path d="M4 22h34a7 7 0 1 1-7 7" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
-    <Path d="M4 32h16" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+    <Path d="M5 14h24a6 6 0 1 0-6-6" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+    <Path d="M5 24h32a6 6 0 1 1-6 6" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+    <Path d="M5 34h15" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
   </Svg>
 );
 

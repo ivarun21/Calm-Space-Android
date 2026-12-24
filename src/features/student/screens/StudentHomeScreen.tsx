@@ -434,9 +434,9 @@ export default function StudentHome() {
 
 const WindIcon: React.FC = () => (
   <Svg width={44} height={34} viewBox="0 0 48 36">
-    <Path d="M4 10h22a6 6 0 1 0-6-6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
-    <Path d="M2 19h30a6 6 0 1 1-6 6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
-    <Path d="M6 28h14" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+    <Path d="M5 14h21a6 6 0 1 0-6-6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+    <Path d="M3 22h29a6 6 0 1 1-6 6" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
+    <Path d="M7 31h14" fill="none" stroke="#7A5FD0" strokeWidth="2.6" strokeLinecap="round" />
   </Svg>
 );
 

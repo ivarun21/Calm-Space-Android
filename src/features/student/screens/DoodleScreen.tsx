@@ -13,13 +13,14 @@ import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
-import { Canvas, Path, Skia as SkiaApi } from '@shopify/react-native-skia';
+import Svg, { Path as SvgPath } from 'react-native-svg';
+import { doodlePathForCommit } from '@/lib/toolkitLogic';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 
-type Stroke = { id: number; path: any; color: string; strokeWidth: number };
+type Stroke = { id: number; d: string; color: string; strokeWidth: number };
 
 // Zoom text keeps its own state: pinch zoom must not re-render the
 // whole screen (palette, slider, canvas) just to update "1.5x".
@@ -40,51 +41,51 @@ function ZoomLabel({ onRegister }: {
 // renders never rebuild the stroke list either.
 // Finished strokes alone: colour/brush changes must not rebuild
 // this list either, only commit/undo/redo/clear may.
-const CommittedStrokes = memo(function CommittedStrokes({ paths }: { paths: Stroke[] }) {
+const CommittedStrokes = memo(function CommittedStrokes({ paths, width, height }: { paths: Stroke[]; width: number; height: number }) {
   return (
-    <Canvas style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
+    <Svg style={{ position: 'absolute', top: 0, left: 0 }} width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
       {paths.map((stroke) => (
-        <Path
+        <SvgPath
           key={stroke.id}
-          path={stroke.path}
-          color={stroke.color}
-          style="stroke"
+          d={stroke.d}
+          stroke={stroke.color}
+          fill="none"
           strokeWidth={stroke.strokeWidth}
-          strokeCap="round"
-          strokeJoin="round"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       ))}
-    </Canvas>
+    </Svg>
   );
 });
 
-const DoodleCanvas = memo(function DoodleCanvas({ paths, livePath, liveTick, liveColor, liveWidth, liveCanvasRef, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }: {
-  paths: Stroke[]; livePath: any; liveTick: number; liveColor: string; liveWidth: number;
-  liveCanvasRef: any;
+const DoodleCanvas = memo(function DoodleCanvas({ paths, liveD, liveColor, liveWidth, width, height, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }: {
+  paths: Stroke[]; liveD: string; liveColor: string; liveWidth: number;
+  width: number; height: number;
   onTouchStart: (e: any) => void; onTouchMove: (e: any) => void;
   onTouchEnd: () => void; onTouchCancel: () => void;
 }) {
   return (
-    <View style={{ width: '100%', height: '100%' }}>
-      <CommittedStrokes paths={paths} />
-      <Canvas
-        ref={liveCanvasRef}
-        style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={onTouchCancel}
-      >
-        <Path
-          key={liveTick}
-          path={livePath}
-          color={liveColor}
-          style="stroke"
-          strokeWidth={liveWidth}
-          strokeCap="round"
-          strokeJoin="round"
-        />
-      </Canvas>
+    <View
+      style={{ width: '100%', height: '100%' }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchCancel}
+    >
+      <CommittedStrokes paths={paths} width={width} height={height} />
+      <Svg style={{ position: 'absolute', top: 0, left: 0 }} width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        {liveD ? (
+          <SvgPath
+            d={liveD}
+            stroke={liveColor}
+            fill="none"
+            strokeWidth={liveWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : null}
+      </Svg>
     </View>
   );
 });
@@ -96,10 +97,9 @@ export default function EnhancedDoodle() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [paths, setPaths] = useState<Stroke[]>([]);
-  // Live stroke har frame dikhe: tick badhne par sirf live canvas
-  // dobara banta hai. Sirf redraw() par bharosa karne se kuch
-  // phone par line finger uthane ke baad hi dikhti thi.
-  const [liveTick, setLiveTick] = useState(0);
+  // Live stroke har frame dikhe: points ref me rehte hain, frame
+  // par sirf live SVG path banta hai, poori screen nahi.
+  const [liveD, setLiveD] = useState('');
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [currentColor, setCurrentColor] = useState<string>('#222222');
   const [brushSize, setBrushSize] = useState<number>(5);
@@ -111,12 +111,11 @@ export default function EnhancedDoodle() {
   const [saturation, setSaturation] = useState(100);
   const [lightness, setLightness] = useState(50);
   const canvasRef = useRef<React.ElementRef<typeof View>>(null);
-  // The live stroke is one stable Skia path object mutated in place:
-  // no React state, no path string rebuilt per touch point. Moving
-  // the finger extends it and redraws only the live canvas.
-  const [livePath] = useState<any>(() => SkiaApi.Path.Make());
+  // Drawing SVG par hai, native Skia canvas par nahi: Skia wala
+  // canvas khulte hi poori app crash kar raha tha. SVG poori app
+  // me pehle se surakshit chal raha hai.
+  const livePointsRef = useRef<{ x: number; y: number }[]>([]);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
-  const liveCanvasRef = useRef<any>(null);
   const drawingRef = useRef(false);
   const savingRef = useRef(false);
   const strokeIdRef = useRef(0);
@@ -133,8 +132,10 @@ export default function EnhancedDoodle() {
     redrawQueuedRef.current = true;
     requestAnimationFrame(() => {
       redrawQueuedRef.current = false;
-      setLiveTick((tick) => tick + 1);
-      liveCanvasRef.current?.redraw?.();
+      const pts = livePointsRef.current;
+      setLiveD(pts.length
+        ? `M${pts[0].x},${pts[0].y}` + pts.slice(1).map((pt) => ` L${pt.x},${pt.y}`).join('')
+        : '');
     });
   }, []);
 
@@ -161,23 +162,23 @@ export default function EnhancedDoodle() {
     if (!drawingRef.current) return;
     drawingRef.current = false;
     lastPointRef.current = null;
-    const live = livePath;
-    if (live && !live.isEmpty()) {
+    const pts = livePointsRef.current;
+    const d = doodlePathForCommit(pts.length
+      ? `M${pts[0].x},${pts[0].y}` + pts.slice(1).map((pt) => ` L${pt.x},${pt.y}`).join('')
+      : '');
+    if (d) {
       const brush = brushRef.current;
-      const stroke: Stroke = {
+      setPaths((prev) => [...prev, {
         id: ++strokeIdRef.current,
-        // Copy: the live path object is reset and reused for the
-        // next stroke, finished strokes keep their own geometry.
-        path: live.copy(),
+        d,
         color: brush.isEraser ? "#fff" : brush.color,
         strokeWidth: brush.isEraser ? brush.eraserSize : brush.brushSize,
-      };
-      setPaths((prev) => [...prev, stroke]);
+      }]);
       setRedoStack([]);
     }
-    live?.reset();
+    livePointsRef.current = [];
     queueLiveRedraw();
-  }, [queueLiveRedraw, livePath]);
+  }, [queueLiveRedraw]);
 
   const handleTouchStart = useCallback((e: any) => {
     // Only start drawing if exactly one finger; a second finger means
@@ -188,16 +189,11 @@ export default function EnhancedDoodle() {
     }
     if (drawingRef.current) commitCurrentPath();
     const { locationX, locationY } = e.nativeEvent;
-    const live = livePath;
-    if (!live) return;
-    live.reset();
-    live.moveTo(locationX, locationY);
-    // Tiny first segment so a single tap still leaves a dot.
-    live.lineTo(locationX + 0.01, locationY);
+    livePointsRef.current = [{ x: locationX, y: locationY }];
     lastPointRef.current = { x: locationX, y: locationY };
     drawingRef.current = true;
     queueLiveRedraw();
-  }, [commitCurrentPath, queueLiveRedraw, livePath]);
+  }, [commitCurrentPath, queueLiveRedraw]);
 
   const handleTouchMove = useCallback((e: any) => {
     if (!drawingRef.current) return;
@@ -214,9 +210,9 @@ export default function EnhancedDoodle() {
       if (dx * dx + dy * dy < minGap * minGap) return;
     }
     lastPointRef.current = { x: locationX, y: locationY };
-    livePath?.lineTo(locationX, locationY);
+    livePointsRef.current.push({ x: locationX, y: locationY });
     queueLiveRedraw();
-  }, [queueLiveRedraw, livePath]);
+  }, [queueLiveRedraw]);
 
   const handleTouchEnd = useCallback(() => {
     commitCurrentPath();
@@ -274,7 +270,7 @@ export default function EnhancedDoodle() {
       { text: 'Clear', style: 'destructive', onPress: () => {
         setPaths([]);
         setRedoStack([]);
-        livePath?.reset();
+        livePointsRef.current = [];
         lastPointRef.current = null;
         drawingRef.current = false;
         queueLiveRedraw();
@@ -377,24 +373,6 @@ export default function EnhancedDoodle() {
       setIsSaving(false);
     }
   };
-
-  // Fallback UI if the drawing library is not available
-  if (!Canvas || !Path) {
-    return (
-      <View style={{ flex: 1, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-        <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-        <View style={{ backgroundColor: Colors.cardLavender, borderRadius: 24, borderWidth: 1, borderColor: '#E2D5F0', padding: 24, alignItems: 'center', maxWidth: 420 }}>
-        <Text style={{ fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center', color: '#171233' }}>
-          <Ionicons name="color-palette-outline" size={22} color="#171233" /> Doodle Feature
-        </Text>
-        <Text style={{ fontSize: 16, marginBottom: 30, textAlign: 'center', color: '#4B4560' }}>
-          Drawing is not available on this device right now. Please try again later.
-        </Text>
-        <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
-        </View>
-      </View>
-    );
-  }
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
@@ -523,6 +501,7 @@ export default function EnhancedDoodle() {
       <View style={{ flex: 1, paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center', justifyContent: 'center' }}>
         <View
           ref={canvasRef}
+          collapsable={false}
           style={{
             // White paper on purpose: the eraser paints white, so the
             // sheet must stay white; only the frame is themed.
@@ -549,11 +528,11 @@ export default function EnhancedDoodle() {
 >
             <DoodleCanvas
               paths={paths}
-              livePath={livePath}
-              liveTick={liveTick}
+              liveD={liveD}
               liveColor={isEraser ? '#fff' : currentColor}
               liveWidth={isEraser ? eraserSize : brushSize}
-              liveCanvasRef={liveCanvasRef}
+              width={CANVAS_WIDTH}
+              height={CANVAS_HEIGHT}
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}

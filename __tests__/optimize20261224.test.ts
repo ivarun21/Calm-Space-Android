@@ -169,7 +169,7 @@ describe('assets halke hue', () => {
   it('breathing ka logo wind lines hai, toolkit cards par logo/icon', () => {
     const icon = read('components/AppIcon.tsx');
     expect(icon).toContain("name === 'breathing'");
-    expect(icon).toContain('M4 22h34a7 7 0 1 1-7 7');
+    expect(icon).toContain('M5 24h32a6 6 0 1 1-6 6');
     const modal = read('components/student/ToolkitModal.tsx');
     expect(modal).toContain('<AppIcon');
     expect(modal).not.toContain('assets/images');

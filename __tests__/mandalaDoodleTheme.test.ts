@@ -59,12 +59,12 @@ describe('doodle drawing area', () => {
 describe('drawing speed (Varun, 22 Dec)', () => {
   it('doodle redraws only the live stroke while drawing', () => {
     const src = read('src/features/student/screens/DoodleScreen.tsx');
-    // Finished strokes apne canvas par, live stroke alag canvas par
+    // Finished strokes alag SVG par, live stroke alag SVG par
     expect(src).toContain('const DoodleCanvas = memo(');
-    expect(src).toContain('path: live.copy()');
+    expect(src).toContain('livePointsRef');
     expect(src).toContain('requestAnimationFrame');
-    // Path string har touch point par dobara nahi banti
-    expect(src).not.toContain('currentPathRef');
+    // Native Skia canvas crash kar raha tha, doodle SVG par hai
+    expect(src).not.toContain('@shopify/react-native-skia');
   });
 
   it('mandala zooms one Skia canvas, parts parsed once and cached', () => {
