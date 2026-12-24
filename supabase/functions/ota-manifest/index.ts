@@ -1,0 +1,107 @@
+// Signed self-host OTA manifest.
+//
+// Bundle/assets GitHub Pages par rehte hain (ui-ux push se publish),
+// lekin manifest yahan se sign hokar jata hai: phone ke APK me embed
+// certificate se signature verify hota hai, bina sahi signature wala
+// update phone reject kar deta hai. Private key sirf Supabase secret
+// OTA_SIGNING_PRIVATE_KEY me hai — repo/GitHub me kabhi nahi.
+//
+// Deploy: supabase functions deploy ota-manifest --no-verify-jwt
+// (manifest public hai; suraksha signature se aati hai, login se nahi.)
+
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+
+const MANIFEST_URL = "https://ivarun21.github.io/Calm-Space-Android/manifest.json"
+const KEY_ID = "main"
+const ALG = "rsa-v1_5-sha256"
+
+function pemToDer(pem: string): ArrayBuffer {
+  const body = pem
+    .replace(/-----BEGIN [^-]+-----/, "")
+    .replace(/-----END [^-]+-----/, "")
+    .replace(/\s+/g, "")
+  const binary = atob(body)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes.buffer
+}
+
+function base64(bytes: ArrayBuffer): string {
+  let binary = ""
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte)
+  return btoa(binary)
+}
+
+async function signManifest(manifest: string, privateKeyPem: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToDer(privateKeyPem),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  )
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    key,
+    new TextEncoder().encode(manifest),
+  )
+  return `sig="${base64(signature)}", keyid="${KEY_ID}", alg="${ALG}"`
+}
+
+serve(async (req) => {
+  if (req.method !== "GET") return new Response(null, { status: 405 })
+
+  const privateKeyPem = Deno.env.get("OTA_SIGNING_PRIVATE_KEY")
+  if (!privateKeyPem) return new Response(null, { status: 503 })
+
+  // Manifest exact bytes me sign hota hai — parse/re-serialize karne se
+  // key order badal sakta hai aur phone signature reject kar dega.
+  const upstream = await fetch(MANIFEST_URL, { cache: "no-store" })
+  if (!upstream.ok) return new Response(null, { status: 502 })
+  const manifest = await upstream.text()
+
+  let parsed: { id?: string; runtimeVersion?: string }
+  try {
+    parsed = JSON.parse(manifest)
+  } catch {
+    return new Response(null, { status: 502 })
+  }
+
+  // Dusre runtime wala phone, ya pehle se yahi update chal raha ho,
+  // to koi update nahi (204 = no update, protocol ka tareeka).
+  const runtime = req.headers.get("expo-runtime-version")
+  if (runtime && parsed.runtimeVersion && runtime !== parsed.runtimeVersion) {
+    return new Response(null, { status: 204 })
+  }
+  if (parsed.id && req.headers.get("expo-current-update-id") === parsed.id) {
+    return new Response(null, { status: 204 })
+  }
+
+  const signature = await signManifest(manifest, privateKeyPem)
+  const boundary = `calm-ota-${crypto.randomUUID()}`
+  const body = [
+    `--${boundary}`,
+    'content-disposition: form-data; name="manifest"',
+    "content-type: application/json",
+    `expo-signature: ${signature}`,
+    "",
+    manifest,
+    `--${boundary}`,
+    'content-disposition: form-data; name="extensions"',
+    "content-type: application/json",
+    "",
+    JSON.stringify({ assetRequestHeaders: {} }),
+    `--${boundary}--`,
+    "",
+  ].join("\r\n")
+
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": `multipart/mixed; boundary=${boundary}`,
+      "expo-protocol-version": "1",
+      "expo-sfv-version": "0",
+      "cache-control": "no-store",
+    },
+  })
+})

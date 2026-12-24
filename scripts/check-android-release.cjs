@@ -16,12 +16,17 @@ function verifyAndroidRelease({ app, pkg }) {
   if (!expo || expo.android?.package !== EXPECTED_ANDROID_PACKAGE) {
     errors.push('Android applicationId differs from the existing Play package: ' + EXPECTED_ANDROID_PACKAGE);
   }
-  // OTA ab self-host hai: manifest apne GitHub Pages server se aata
-  // hai. Expo/EAS cloud URL wapas lag jaye to build rok do, uski
-  // monthly minute limit khatm ho chuki hai.
+  // OTA self-host + code-signed hai: signed manifest Supabase Edge
+  // Function se aata hai, bundle/assets GitHub Pages par hain.
+  // Unsigned ya Expo cloud URL wapas lag jaye to build rok do.
   if (expo?.updates?.enabled !== true ||
-      expo?.updates?.url !== 'https://ivarun21.github.io/Calm-Space-Android/manifest.json') {
-    errors.push('Self-host OTA manifest URL must stay https://ivarun21.github.io/Calm-Space-Android/manifest.json with updates enabled.');
+      expo?.updates?.url !== 'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest') {
+    errors.push('Signed OTA manifest URL must stay the ota-manifest Edge Function with updates enabled.');
+  }
+  if (expo?.updates?.codeSigningCertificate !== './certs/certificate.pem' ||
+      expo?.updates?.codeSigningMetadata?.keyid !== 'main' ||
+      expo?.updates?.codeSigningMetadata?.alg !== 'rsa-v1_5-sha256') {
+    errors.push('OTA code signing certificate/metadata missing; unsigned update wala build nahi jayega.');
   }
   if (!pkg?.dependencies?.expo || !pkg?.dependencies?.['expo-router']) {
     errors.push('Expo SDK and Expo Router are required to build the current app; do not remove them.');

@@ -86,3 +86,7 @@ GoogleService-Info.plist
 eas-build-log*
 dist-ota/
 ota-site/
+
+# OTA code signing: private key kabhi commit nahi, certificate APK me jata hai
+keys/
+!certs/certificate.pem

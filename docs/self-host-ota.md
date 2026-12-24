@@ -50,3 +50,32 @@ commit hi aage jata hai.
   access hai — `ui-ux` par push sirf bharosemand logo ko do.
 - iOS app alag repo se banti hai; ye route sirf Android APK ke
   liye hai.
+
+## Code signing (24 Dec 2026 se)
+
+Unsigned manifest ka risk tha: GitHub push access compromise ho to
+galat bundle sabke phone me ja sakta tha. Ab manifest signed hai.
+
+- `certs/certificate.pem` APK ke andar embed hota hai
+  (`app.json` -> `updates.codeSigningCertificate`, keyid `main`,
+  alg `rsa-v1_5-sha256`). Phone signature verify karke hi update
+  leta hai; galat/unsigned update reject ho jata hai.
+- Private key (`keys/private-key.pem`, gitignored) repo/GitHub me
+  kabhi nahi jati. Woh sirf Supabase secret
+  `OTA_SIGNING_PRIVATE_KEY` me rehti hai.
+- Phone ab manifest Supabase Edge Function se leta hai:
+  `https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest`
+  Function GitHub Pages wala `manifest.json` exact bytes me sign
+  karke multipart response deta hai. Bundle/assets Pages par hi
+  rehte hain, `ui-ux` push wala unlimited flow waisa hi hai.
+- Certificate badla to naya APK/AAB build lagega (runtime 2.0.5,
+  versionCode 25 se ye setup chalu hai).
+
+Ek baar ka live setup (final build se pehle):
+
+1. Supabase secret lagao: `OTA_SIGNING_PRIVATE_KEY` =
+   `keys/private-key.pem` ka poora content.
+2. Function deploy karo (public manifest, login nahi):
+   `supabase functions deploy ota-manifest --no-verify-jwt`
+3. Private key ka surakshit backup rakho. Key kho gayi ya leak ho
+   gayi to naya certificate + naya Play build lagega.

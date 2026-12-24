@@ -18,7 +18,7 @@ describe('self-host OTA update workflow', () => {
     const app = JSON.parse(read('app.json'));
     expect(app.expo.updates.enabled).toBe(true);
     expect(app.expo.updates.url).toBe(
-      'https://ivarun21.github.io/Calm-Space-Android/manifest.json',
+      'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest',
     );
     expect(app.expo.updates.url).not.toContain('u.expo.dev');
     expect(app.expo.runtimeVersion).toBe(app.expo.version);
