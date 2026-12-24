@@ -67,13 +67,15 @@ describe('drawing speed (Varun, 22 Dec)', () => {
     expect(src).not.toContain('@shopify/react-native-skia');
   });
 
-  it('mandala zooms one Skia canvas, parts parsed once and cached', () => {
+  it('mandala SVG canvas par hai, native Skia crash wala raasta band', () => {
     const src = read('src/features/toolkit/screens/mandala-editor.tsx');
-    expect(src).toContain('MakeFromSVGString');
-    expect(src).toContain('parsedPartsCache');
-    expect(src).toContain('part.path.contains(x, y)');
-    // SVG wala purana canvas fallback ke roop mein bacha hai
+    // Skia 2.14 me path badalna band hai; outline addPath template
+    // select karte hi crash kar raha tha ("Something went wrong").
+    expect(src).not.toContain('@shopify/react-native-skia');
+    expect(src).not.toContain('MakeFromSVGString');
+    expect(src).not.toContain('addPath');
     expect(src).toContain('SvgMandalaCanvas');
+    expect(src).toContain('<SvgMandalaCanvas');
   });
 });
 

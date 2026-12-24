@@ -2,7 +2,6 @@ import { memo, useCallback, useEffect, useLayoutEffect, useState, useRef } from 
 import type * as React from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions } from "react-native";
-import { runAfterInteractions } from "@/lib/runAfterInteractions";
 import * as Sharing from "expo-sharing";
 import Svg, { Path } from "react-native-svg";
 import { mandalaTemplates } from "@/constants/data/mandala-data";
@@ -15,57 +14,16 @@ import { useRouter } from "expo-router";
 
 import { PinchZoomView } from "@/components/PinchZoomView";
 import { Alert } from '@/lib/appAlert';
-import {
-  Canvas as SkiaCanvas, Path as SkiaPath, Group as SkiaGroup, Skia as SkiaApi,
-} from "@shopify/react-native-skia";
 
 // Surrounding UI only (header, template strip, colour tray, canvas card,
 // action buttons) in the app's yellowish + purple forced-light theme.
 // The mandala artwork, its paths, the colour palette and the colouring
 // logic below are unchanged.
-// The mandala is drawn on one Skia canvas instead of up to ~1206
-// separate SVG views: pinch zoom then scales one GPU texture
-// instead of redrawing every part on every frame, which was the
-// zoom lag. The canvas is rendered at double size and scaled down
-// so zooming in stays sharp.
-
-type MandalaPartData = {
-  id: number;
-  path: any;
-  defaultFill: string;
-  bounds: { x: number; y: number; width: number; height: number };
-};
-
-// Parsed parts are cached per template: switching back to a design
-// never parses its path strings again.
-const parsedPartsCache = new Map<number, MandalaPartData[]>();
-function getParsedParts(template: MandalaTemplate): MandalaPartData[] {
-  const cached = parsedPartsCache.get(template.id);
-  if (cached) return cached;
-  const parts: MandalaPartData[] = [];
-  for (const part of template.path) {
-    const path = SkiaApi?.Path?.MakeFromSVGString?.(part.d);
-    if (path) {
-      parts.push({ id: part.id, path, defaultFill: part.defaultFill, bounds: path.getBounds() });
-    }
-  }
-  parsedPartsCache.set(template.id, parts);
-  return parts;
-}
-
-// One mandala part on the Skia canvas, with its own fill state like
-// the SVG version: a tap recolours only this part.
-const MandalaPart = memo(function MandalaPart({ part, strokeWidth, register }: {
-  part: MandalaPartData; strokeWidth: number;
-  register: (id: number, setFill: (fill: string) => void, defaultFill: string) => () => void;
-}) {
-  const [fill, setFill] = useState(part.defaultFill);
-  useEffect(() => register(part.id, setFill, part.defaultFill), [part, register]);
-  // Outline alag se ek combined path me banti hai: har part ke saath
-  // stroke rakhne se canvas par dugne node ban rahe the.
-  void strokeWidth;
-  return <SkiaPath path={part.path} color={fill} style="fill" />;
-});
+// Mandala SVG canvas par banta hai. Native Skia canvas template
+// select karte hi crash kar raha tha ("Something went wrong"):
+// Skia 2.14 me path badalna (addPath) band ho gaya hai, aur outline
+// wahi kar raha tha. Doodle bhi isi wajah se SVG par hai. Har part
+// memoised hai, rang sirf tap wale part ka badalta hai.
 
 // Hint text keeps its own zoom state: pinch zoom must not
 // re-render the whole screen just to update "1.5x".
@@ -81,52 +39,6 @@ const CanvasHint = memo(function CanvasHint({ register }: {
     <Text style={styles.canvasHint}>
       Tap a part to colour it · Pinch to zoom{zoom > 1 ? ` · ${zoom.toFixed(1)}x` : ''}
     </Text>
-  );
-});
-
-const SkiaMandalaCanvas = memo(function SkiaMandalaCanvas({ template, size, register, onTap }: {
-  template: MandalaTemplate; size: number;
-  register: (id: number, setFill: (fill: string) => void, defaultFill: string) => () => void;
-  onTap: (x: number, y: number) => void;
-}) {
-  const parts = getParsedParts(template);
-  // Normal-size canvas: double-size canvas chaar guna pixels bana
-  // raha tha, zoom karte hi phone ki haalat kharab ho jati thi.
-  const scale = size / 500;
-  const outline = (() => {
-    const combined: any = SkiaApi?.Path?.Make?.();
-    if (!combined) return null;
-    parts.forEach((part) => combined.addPath(part.path));
-    return combined;
-  })();
-  return (
-    <View style={{ width: size, height: size }}>
-      <SkiaCanvas style={{ position: "absolute", top: 0, left: 0, width: size, height: size }}>
-        <SkiaGroup transform={[{ translateX: -5 * scale }, { translateY: -5 * scale }, { scale }]}>
-          {parts.map((part) => (
-            <MandalaPart
-              key={`${template.id}-${part.id}`}
-              part={part}
-              strokeWidth={template.strokeWidth}
-              register={register}
-            />
-          ))}
-          {!!outline && (
-            <SkiaPath path={outline} color="black" style="stroke" strokeWidth={template.strokeWidth} />
-          )}
-        </SkiaGroup>
-      </SkiaCanvas>
-      <View
-        style={{ position: "absolute", top: 0, left: 0, width: size, height: size }}
-        onTouchStart={(event) => {
-          if (event.nativeEvent.touches.length !== 1) return;
-          const { locationX, locationY } = event.nativeEvent;
-          // Screen point back into template coordinates (the old
-          // SVG viewBox was "5 5 500 500").
-          onTap((locationX * 500) / size + 5, (locationY * 500) / size + 5);
-        }}
-      />
-    </View>
   );
 });
 
@@ -269,50 +181,6 @@ const SampleMandala = () => {
     pathColorsRef.current[id] = selectedColorRef.current;
     fillSettersRef.current.get(id)?.setFill(selectedColorRef.current);
     setHasColouring(true);
-  }, []);
-
-  // Tap on the Skia canvas: topmost part under the finger wins,
-  // same as the old SVG paths. Bounds are checked first so the
-  // exact shape test runs only for the few parts near the tap.
-  const handleTap = useCallback((x: number, y: number) => {
-    const template = selectedTemplateRef.current;
-    if (!template || !SkiaApi) return;
-    const parts = getParsedParts(template);
-    const pad = template.strokeWidth / 2 + 1;
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const part = parts[i];
-      const b = part.bounds;
-      if (x < b.x - pad || x > b.x + b.width + pad || y < b.y - pad || y > b.y + b.height + pad) continue;
-      if (part.path.contains(x, y)) {
-        handlePress(part.id);
-        return;
-      }
-    }
-  }, [handlePress]);
-
-  // Parse every template once, quietly after the screen settles,
-  // one at a time: tapping a design then opens it instantly
-  // instead of parsing up to ~1206 paths on the tap.
-  useEffect(() => {
-    if (!SkiaApi) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const queue = mandalaTemplates.filter((template) => !parsedPartsCache.has(template.id));
-    const parseNext = () => {
-      if (cancelled) return;
-      const template = queue.shift();
-      if (!template) return;
-      getParsedParts(template);
-      timer = setTimeout(parseNext, 250);
-    };
-    const task = runAfterInteractions(() => {
-      timer = setTimeout(parseNext, 400);
-    });
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      task.cancel();
-    };
   }, []);
 
   // inside your component
@@ -479,21 +347,12 @@ const SampleMandala = () => {
                       backgroundColor: "#FFFFFF",
                     }}
                   >
-                    {getParsedParts(selectedTemplate).length > 0 ? (
-                      <SkiaMandalaCanvas
-                        template={selectedTemplate}
-                        size={canvasSize}
-                        register={registerPath}
-                        onTap={handleTap}
-                      />
-                    ) : (
-                      <SvgMandalaCanvas
-                        template={selectedTemplate}
-                        size={canvasSize}
-                        onPress={handlePress}
-                        register={registerPath}
-                      />
-                    )}
+                    <SvgMandalaCanvas
+                      template={selectedTemplate}
+                      size={canvasSize}
+                      onPress={handlePress}
+                      register={registerPath}
+                    />
                   </View>
                 </PinchZoomView>
               </View>
