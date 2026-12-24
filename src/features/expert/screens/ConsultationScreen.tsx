@@ -17,7 +17,6 @@ import { peopleRoleLabel } from '@/src/features/shared/screens/NewChatScreen';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     chatClearPrefix,
@@ -577,12 +576,23 @@ export default function ConsultationPage() {
             (c.latest_message ?? '').toLowerCase().includes(searchTerm))
         : pinnedFirst;
 
+    // Skeleton sirf bina cache, pehle load tak. List aate hi key
+    // badalkar area dobara banta hai, skeleton overlap nahi karta.
+    const inboxBodyState = groupedConversations.length > 0
+        ? 'messages'
+        : isSearchMode
+            ? 'empty'
+            : resolveChatBodyState({
+                messageCount: 0,
+                initialLoadDone: settledAccountId === session?.user.id,
+                loadFailed: loadError,
+            });
+
     return (
         <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             {/* Header */}
             <View style={styles.header}>
-                <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
                 <View style={styles.headerTitleContainer}>
                     <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultations</Text>
                     <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
@@ -678,13 +688,9 @@ export default function ConsultationPage() {
                 </View>
             )}
 
-            <View style={styles.messagesArea}>
+            <View key={inboxBodyState} style={styles.messagesArea}>
                 {visibleConversations.length === 0 ? (
-                    resolveChatBodyState({
-                        messageCount: 0,
-                        initialLoadDone: settledAccountId === session?.user.id,
-                        loadFailed: loadError,
-                    }) === 'skeleton' && !isSearchMode ? (
+                    inboxBodyState === 'skeleton' ? (
                         <ChatLoadingSkeleton variant="inbox" />
                     ) : (
                         <View style={styles.emptyContainer}>
@@ -716,6 +722,7 @@ export default function ConsultationPage() {
                         renderItem={({ item }) => renderConversationItem({ item })}
                         keyExtractor={(item) => item.sender_id}
                         keyboardShouldPersistTaps="handled"
+                        removeClippedSubviews={false}
                         showsVerticalScrollIndicator={false}
                         initialNumToRender={12}
                         maxToRenderPerBatch={10}
@@ -803,12 +810,12 @@ const styles = StyleSheet.create({
     },
     headerTitleContainer: {
         flex: 1,
-        alignItems: 'center',
+        alignItems: 'flex-start',
     },
     headerSubtitle: {
         color: '#4B4560',
         fontSize: 16,
-        textAlign: 'center',
+        textAlign: 'left',
     },
     backButton: {
         minWidth: 44,
@@ -830,7 +837,7 @@ const styles = StyleSheet.create({
         color: '#171233',
         fontSize: 24,
         fontWeight: 'bold',
-        textAlign: 'center',
+        textAlign: 'left',
         marginBottom: 5,
     },
     searchContainer: {

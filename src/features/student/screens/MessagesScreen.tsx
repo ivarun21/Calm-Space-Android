@@ -26,7 +26,6 @@ import {
   parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -749,14 +748,25 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     );
   };
 
+  // Skeleton sirf tab jab cache bhi na ho aur pehla load baki ho.
+  // Cache/list aate hi state badalta hai aur neeche wala key poora
+  // area dobara banata hai, taaki skeleton list ke upar ghost bankar
+  // overlap na kare.
+  const inboxBodyState = sentMessages.length > 0
+    ? 'messages'
+    : searchText.length > 0
+      ? 'empty'
+      : resolveChatBodyState({
+          messageCount: 0,
+          initialLoadDone: settledAccountId !== null && settledAccountId === signedInUserId,
+          loadFailed: loadError,
+        });
+
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <View style={styles.header}>
-        {panel !== 'admin' && (
-          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        )}
         <View style={styles.headerTitleContainer}>
           <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Conversations</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
@@ -840,7 +850,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       )}
 
       {/* Content Area */}
-      <View style={styles.messagesArea}>
+      <View key={inboxBodyState} style={styles.messagesArea}>
         {isSelectMode && filteredMessages.length > 0 && (
           <View style={[styles.footer, { backgroundColor: '#FDEBD7' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
@@ -851,11 +861,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 
         {/* My Messages View */}
         {filteredMessages.length === 0 ? (
-          (authLoading || Boolean(signedInUserId)) && resolveChatBodyState({
-            messageCount: 0,
-            initialLoadDone: settledAccountId !== null && settledAccountId === signedInUserId,
-            loadFailed: loadError,
-          }) === 'skeleton' && searchText.length === 0 ? (
+          (authLoading || Boolean(signedInUserId)) && inboxBodyState === 'skeleton' ? (
             <ChatLoadingSkeleton variant="inbox" />
           ) : (
             <View style={styles.emptyContainer}>
@@ -907,6 +913,7 @@ Start a chat with New Chat above. When someone messages you, it will appear here
               maxToRenderPerBatch={10}
               windowSize={9}
                             keyboardShouldPersistTaps="handled"
+              removeClippedSubviews={false}
               style={styles.messagesList}
               contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
               refreshControl={
@@ -1007,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   headerTitleContainer: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   debugRefreshButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
@@ -1029,13 +1036,13 @@ const styles = StyleSheet.create({
     color: '#171233',
     fontSize: 24,
     fontWeight: 'bold',
-    textAlign: 'center',
+    textAlign: 'left',
     marginBottom: 5,
   },
   headerSubtitle: {
     color: '#4B4560',
     fontSize: 16,
-    textAlign: 'center',
+    textAlign: 'left',
   },
   searchContainer: {
     paddingHorizontal: 20,

@@ -14,7 +14,7 @@ describe('chat skeleton fix 2026-12-24', () => {
     expect(src).toContain('{ persist: true }');
     expect(src).toContain('Promise.all');
     expect(src).not.toContain('active conversation');
-    expect(src).not.toContain('removeClippedSubviews');
+    expect(src).toContain('removeClippedSubviews={false}');
     expect(src).toContain('Colors.backgroundGradient');
     expect(src).not.toContain("backgroundColor: '#F0E7FA'");
   });
@@ -29,7 +29,7 @@ describe('tab bar all panels', () => {
   it('Admin Messages: back nahi, sirf tab bar, Messages active', () => {
     expect(read('src/features/admin/screens/AdminMessagesScreen.tsx')).toContain('panel="admin"');
     const msg = read('src/features/student/screens/MessagesScreen.tsx');
-    expect(msg).toContain("panel !== 'admin'");
+    expect(msg).not.toContain('BackButton');
     expect(msg).toContain('<PanelTabBar panel={panel} active="messages"');
   });
   it('Messages tab har panel me messages screen kholta hai', () => {
