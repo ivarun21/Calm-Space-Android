@@ -39,7 +39,10 @@ export function AdminRoleSwitchSection(
 
   const currentType = String(profile?.type ?? '').toUpperCase();
 
-  return (<>
+  // Apna poora View: fragment ke tukde alignItems:center wale
+  // parent mein shrink hokar dusre content par overlap karte the.
+  return (
+  <View style={{ width: '100%', alignSelf: 'stretch', marginTop: 16 }}>
     <Text style={labelStyle}>Switch my role</Text>
     <Text style={{ color: '#4B4560', marginBottom: 10 }}>
       Only this admin account can switch its own role to check another panel, and switch back to Admin any time.
@@ -76,5 +79,5 @@ export function AdminRoleSwitchSection(
         );
       })}
     </View>
-  </>);
+  </View>);
 }

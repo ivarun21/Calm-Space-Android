@@ -300,7 +300,11 @@ export default function StudentSetting() {
         ) : <View style={styles.headerBtn} />}
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+      {/* key=view: Settings se Profile jaane par purana content
+          ghost bankar naye ke upar overlap hota tha (Switch my
+          role profile details par dikhta tha). Har view ka apna
+          ScrollView, clipped subviews band. */}
+      <ScrollView key={view} removeClippedSubviews={false} style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} tintColor="#5B4BC4" progressBackgroundColor="#F7F0FE" />}>
         <View style={styles.settingContainer}>
 
@@ -514,7 +518,8 @@ const styles = StyleSheet.create({
     width: 80,
   },
   settingContainer: {
-    flex: 1,
+    // flex:1 nahi: ScrollView ke andar height viewport par ruk
+    // jaati thi, lamba content uske bahar overlap karta tha.
     alignItems: 'center',
     justifyContent: 'flex-start',
     paddingTop: 40,
