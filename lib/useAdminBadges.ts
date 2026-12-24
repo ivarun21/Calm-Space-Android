@@ -1,0 +1,95 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import { uniqueChannelName } from '@/lib/realtimeChannel';
+
+// Support Team ke red-dot number: Settings tab par help messages
+// ki ginti, aur Settings ke andar Location par active location
+// ki ginti. Community badge jaisa hi hai — naya aate hi number
+// badhta hai, delete/inactive hote hi ghat jata hai, kyunki har
+// realtime badlav par ginti server se dobara li jaati hai.
+
+export interface AdminBadgeCounts {
+  helpCount: number;
+  locationCount: number;
+}
+
+const ZERO: AdminBadgeCounts = { helpCount: 0, locationCount: 0 };
+
+async function headCount(
+  table: string,
+  apply?: (q: any) => any,
+): Promise<number | null> {
+  try {
+    let query: any = supabase.from(table).select('id', { count: 'exact', head: true });
+    if (apply) query = apply(query);
+    const { count, error } = await query;
+    if (error) return null;
+    return count ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+export function useAdminBadges(
+  userId: string | null | undefined,
+  enabled: boolean,
+): AdminBadgeCounts {
+  // Count kis user ka hai woh saath rakho: user badalte hi purana
+  // number apne aap 0 dikhega.
+  const [entry, setEntry] = useState<
+    { userId: string; counts: AdminBadgeCounts } | null
+  >(null);
+  const counts = enabled && userId && entry?.userId === userId
+    ? entry.counts
+    : ZERO;
+  const ownerRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    ownerRef.current = enabled && userId ? userId : null;
+  });
+
+  const generationRef = useRef(0);
+  const recount = useCallback(async () => {
+    const owner = ownerRef.current;
+    if (!owner) return;
+    const generation = ++generationRef.current;
+    const stale = () =>
+      generation !== generationRef.current || ownerRef.current !== owner;
+    const [help, locations] = await Promise.all([
+      headCount('help'),
+      headCount('student_locations', (q) => q.eq('status', 'active')),
+    ]);
+    if (stale()) return;
+    // Ek ginti fail ho to uska purana number hi rehne do.
+    setEntry((prev) => {
+      const before = prev?.userId === owner ? prev.counts : ZERO;
+      return {
+        userId: owner,
+        counts: {
+          helpCount: help ?? before.helpCount,
+          locationCount: locations ?? before.locationCount,
+        },
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || !userId) return;
+    void recount();
+    const channel = supabase
+      .channel(uniqueChannelName(`admin_badges_${userId}`))
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'help' },
+        () => { void recount(); })
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'student_locations' },
+        () => { void recount(); })
+      .subscribe();
+    const timer = setInterval(() => { void recount(); }, 60_000);
+    return () => {
+      clearInterval(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [enabled, userId, recount]);
+
+  return counts;
+}

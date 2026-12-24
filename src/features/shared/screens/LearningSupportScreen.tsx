@@ -50,7 +50,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   const router = useRouter();
   const {session} = useAuth();
   const {data:profile } = useProfile(session?.user.id);
-  const { data: resources, refetch: refetchResources, isLoading, isError, isRefetching, fetchNextPage, hasNextPage } = useLibraryResources(session?.user.id);
+  const { data: resources, refetch: refetchResources, isLoading, isError, fetchNextPage, hasNextPage } = useLibraryResources(session?.user.id);
   const { width: windowWidth } = useWindowDimensions();
   const modalWidth = Math.min(windowWidth * 0.9, 560);
 
@@ -59,7 +59,6 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const downloadInFlight = useRef(false);
   const [previewImageError, setPreviewImageError] = useState(false);
-  const [previewImageLoading, setPreviewImageLoading] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
@@ -138,7 +137,6 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   if (previewKey !== prevPreviewKey) {
     setPrevPreviewKey(previewKey);
     setPreviewImageError(false);
-    setPreviewImageLoading(false);
   }
 
   // One guarded open-file path for both the list and the preview
@@ -384,9 +382,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     <Text style={styles.emptyText}>Your session has ended. Go back and sign in again to see resources.</Text>
   </View>
 ) : isLoading ? (
-  <View style={styles.loadingContainer}>
-    <ActivityIndicator size="large" color="#8B7AC8" />
-  </View>
+  null
 ) : isError ? (
   <View style={styles.emptyContainer}>
     <Ionicons name="warning-outline" size={44} color="#C2436B" />
@@ -414,8 +410,6 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     windowSize={7}
     removeClippedSubviews
     contentContainerStyle={styles.resourcesList}
-    refreshing={isRefetching}
-    onRefresh={refetchResources}
     onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
     onEndReachedThreshold={0.5}
   />
@@ -464,14 +458,9 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                           source={{ uri: selectedResource.file_url }}
                           style={styles.previewImage}
                           resizeMode="contain"
-                          onLoadStart={() => setPreviewImageLoading(true)}
-                          onLoadEnd={() => setPreviewImageLoading(false)}
-                          onError={() => { setPreviewImageLoading(false); setPreviewImageError(true); Alert.alert('Preview failed', 'The preview image could not be loaded. You can try opening the file instead.'); }}
+                          onError={() => { setPreviewImageError(true); Alert.alert('Preview failed', 'The preview image could not be loaded. You can try opening the file instead.'); }}
                           accessibilityLabel={`Preview of ${selectedResource.resource_title}`}
                         />
-                        {previewImageLoading && (
-                          <ActivityIndicator size="small" color="#8B7AC8" style={styles.previewSpinner} />
-                        )}
                       </>
                     )}
                   </View>

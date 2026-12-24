@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -8,15 +8,18 @@ import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { useAuth } from '@/providers/AuthProvider';
-import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import {
   AdminBooking, BOOKING_STATUS_FILTERS, bookingStatusCounts,
-  filterAdminBookings, isCancellableBooking, normalizeAdminBooking, todayIsoDate,
+  filterAdminBookings, isCancellableBooking, normalizeAdminBooking,
 } from '@/lib/adminOverview';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
 
 interface Props {
   onOpenSos: () => void;
-  onOpenReports: () => void;
+  // Home se seedha saari community posts; badge = bina dekhi nayi posts.
+  onOpenCommunityPosts: () => void;
+  communityBadge: number;
   // Send Announcement yahin Overview mein, Recent Bookings ke upar.
   announcementSender?: React.ReactNode;
 }
@@ -39,7 +42,7 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: Props) {
+export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   // Aakhri copy pehle render se hi dikhao, taaza peeche se aayegi.
@@ -82,16 +85,12 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
   // ke baad badalta hai; shuru wala refreshing/cache upar
   // render me ya load() ke event hisse me hota hai.
   const fetchOverview = useCallback(async (requestSeq: number) => {
-    const today = todayIsoDate();
     // Ginti aur booking list ek saath — pehle ginti khatm hone ka
     // wait karke phir booking aati thi, dugna time lagta tha.
-    const [pending, todays, sos, help, reports, bookingResult] =
+    const [pending, sos, bookingResult] =
       await Promise.all([
         headCount('book_request', (q) => q.eq('status', 'pending')),
-        headCount('book_request', (q) => q.eq('session_date', today).in('status', ['pending', 'approved'])),
         headCount('student_locations', (q) => q.eq('status', 'active').eq('is_emergency', true)),
-        headCount('help'),
-        headCount('content_reports', (q) => q.eq('status', 'pending')),
         supabase
           .from('book_request')
           .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, created_at')
@@ -101,7 +100,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
       ]);
     // A slower older refresh must not overwrite a newer one.
     if (loadSeq.current !== requestSeq) return;
-    const nextCounts = { pending, todays, sos, help, reports };
+    const nextCounts = { pending, sos };
     setCounts(nextCounts);
     setSosFresh(sos !== null);
     let nextBookings: AdminBooking[] = [];
@@ -115,7 +114,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
       setBookingsUnavailable(false);
       if (accountId) {
         saveScreenCache(accountId, 'admin-overview',
-          { counts: nextCounts, bookings: nextBookings });
+          { counts: nextCounts, bookings: nextBookings }, { persist: true });
       }
     }
     if (loadSeq.current === requestSeq) {
@@ -139,8 +138,16 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
 
   useEffect(() => {
     const requestSeq = ++loadSeq.current;
-    void (async () => { await fetchOverview(requestSeq); })();
-  }, [fetchOverview]);
+    void (async () => {
+      if (accountId && !cachedOverview()) {
+        const cached = await loadScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(accountId, 'admin-overview');
+        if (cached && loadSeq.current === requestSeq) {
+          setCounts(cached.counts); setBookings(cached.bookings); setLoading(false);
+        }
+      }
+      await fetchOverview(requestSeq);
+    })();
+  }, [fetchOverview, accountId, cachedOverview]);
 
   const visible = useMemo(
     () => filterAdminBookings(bookings, statusFilter, query),
@@ -234,7 +241,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
           accessibilityRole="button" accessibilityLabel="Refresh overview"
           accessibilityState={{ disabled: refreshing, busy: refreshing }}>
           <Ionicons name="refresh" size={18} color="#5B4BC4" />
-          <Text style={styles.refreshText}>{refreshing ? 'Refreshing...' : 'Refresh'}</Text>
+          <Text style={styles.refreshText}>{'Refresh'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -245,11 +252,16 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
           <Text style={styles.darkVal}>{val('pending')}</Text>
           <Text style={styles.darkSub}>Tap to filter below</Text>
         </TouchableOpacity>
-        <View style={styles.darkCard} accessible accessibilityLabel={`Today's sessions: ${counts.todays ?? 'not available'}`}>
-          <Text style={styles.darkLab}>Today&apos;s Sessions</Text>
-          <Text style={styles.darkVal}>{val('todays')}</Text>
-          <Text style={styles.darkSub}>Pending + approved</Text>
-        </View>
+        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={onOpenCommunityPosts}
+          accessibilityRole="button"
+          accessibilityLabel={communityBadge > 0
+            ? `Community Posts, ${communityBadge} new posts`
+            : 'Community Posts'}>
+          <UnreadBadge count={communityBadge} />
+          <Text style={styles.darkLab}>Community Posts</Text>
+          <Text style={styles.darkVal}>{communityBadge}</Text>
+          <Text style={styles.darkSub}>New posts • Tap to view all</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={[styles.emergencyCard,
@@ -305,35 +317,6 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
         </View>
       </View>
 
-      <View style={styles.metricCard}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View>
-            <Text style={styles.metricLab}>Help + Reports</Text>
-            <Text style={styles.metricVal}>
-              {counts.help == null || counts.reports == null
-                ? '—'
-                : counts.help + counts.reports}
-            </Text>
-            <Text style={styles.metricSub}>Help {val('help')} · Pending reports {val('reports')}</Text>
-          </View>
-          <Ionicons name="heart-outline" size={22} color="#E8A33D" />
-        </View>
-        <TouchableOpacity activeOpacity={0.85} onPress={onOpenReports} style={styles.metricBtn}
-          accessibilityRole="button" accessibilityLabel="Open help messages and reports">
-          <Text style={styles.metricBtnText}>Review in Settings ›</Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity activeOpacity={0.85} onPress={onOpenReports} style={styles.engagementRow}
-        accessibilityRole="button" accessibilityLabel={`Help messages: ${counts.help ?? 'not available'}`}>
-        <View style={styles.engagementIcon}><Ionicons name="chatbubbles-outline" size={20} color="#5B4BC4" /></View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.engagementLab}>Help Messages</Text>
-          <Text style={styles.engagementVal}>{val('help')}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color="#6E6A85" />
-      </TouchableOpacity>
-
       {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
 
       <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings (latest 50)</Text>
@@ -368,7 +351,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
       </View>
 
       {loading ? (
-        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading bookings" />
+        null
       ) : bookingsUnavailable ? (
         <Text style={styles.note}>Bookings are not available to admin yet.</Text>
       ) : visible.length === 0 ? (
@@ -481,16 +464,10 @@ const styles = StyleSheet.create({
   metricCard: { backgroundColor: '#EFE9FB', borderRadius: 26, padding: 22, marginBottom: 16, borderWidth: 1, borderColor: '#D9CFF5' },
   metricLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
   metricVal: { fontSize: 32, fontWeight: '800', color: '#171233', marginTop: 6 },
-  metricSub: { fontSize: 13, color: '#4B4560', marginTop: 6 },
   metricBtn: { minHeight: 46, justifyContent: 'center', marginTop: 10 },
-  metricBtnText: { color: '#2E6BD8', fontWeight: '700', fontSize: 15 },
   barRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 20 },
   barCol: { flex: 1, alignItems: 'center', gap: 6 },
   bar: { width: 26, borderRadius: 8, backgroundColor: '#2E6BD8' },
   barCount: { fontSize: 12, fontWeight: '700', color: '#171233' },
   barLab: { fontSize: 11, color: '#4B4560' },
-  engagementRow: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E3EAFB', borderRadius: 26, padding: 18, minHeight: 76, borderWidth: 1, borderColor: '#C9D8F5' },
-  engagementIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' },
-  engagementLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
-  engagementVal: { fontSize: 22, fontWeight: '800', color: '#171233', marginTop: 2 },
 });

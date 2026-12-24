@@ -1,6 +1,7 @@
 import {useLocalSearchParams, useRouter} from 'expo-router';
+import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
+import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -59,23 +60,6 @@ const FACES = [
   { emoji: '😄', label: 'Joyful', circle: '#CFE2FB', stroke: '#3B7DD8', kind: 'happy' },
 ];
 
-function getGreeting() {
-  const hour = new Date().getHours();
-  return hour < 12 ? 'Morning Calm' : hour < 17 ? 'Afternoon Calm' : hour < 21 ? 'Evening Calm' : 'Night Calm';
-}
-
-// Small icon beside the date follows the time of day: rising sun
-// in the morning, sun through the day, setting sun in the evening,
-// moon at night.
-function timeOfDayIcon() {
-  const now = new Date();
-  const time = now.getHours() + now.getMinutes() / 60;
-  if (time >= 5 && time < 8) return { name: 'weather-sunset-up' as const, color: '#E08A2E' };
-  if (time >= 8 && time < 17) return { name: 'weather-sunny' as const, color: '#E8A812' };
-  if (time >= 17 && time < 19.5) return { name: 'weather-sunset-down' as const, color: '#D96C4A' };
-  return { name: 'weather-night' as const, color: '#6E6A85' };
-}
-
 function todayLabel() {
   return new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 }
@@ -116,7 +100,7 @@ export default function StudentHome() {
   const {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
     missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt,
-    isLoadingMoods, isMoodQueryError, loadMoodData
+    isMoodQueryError, loadMoodData
   } = useMoodTracking(session?.user.id, profile?.type);
   const router = useRouter();
 
@@ -310,11 +294,6 @@ export default function StudentHome() {
               )}
               </>
               )}
-              {isLoadingMoods && !savedFace && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
-                  <ActivityIndicator size="small" color="#5B4BC4" accessibilityLabel="Loading your mood" />
-                </View>
-              )}
               {isMoodQueryError && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
                   <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600' }}>Could not load your mood.</Text>
@@ -395,7 +374,7 @@ export default function StudentHome() {
             <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
           </ScrollView>
         </KeepAliveTab>
-        <KeepAliveTab active={activeTab === 'peer'}>{profile?.type === 'PEER' ? <PeerScreen /> : null}</KeepAliveTab>
+        <KeepAliveTab active={activeTab === 'peer'}>{profile?.type === 'PEER' ? <PeerScreen embedded /> : null}</KeepAliveTab>
         {activeTab === 'peer' && !profile && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             {isProfileError ? (
@@ -406,9 +385,7 @@ export default function StudentHome() {
                 <AutoRetry onRetry={() => { void refetchProfile(); }} />
               </>
             ) : (
-              <>
-                <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading" />
-              </>
+              null
             )}
           </View>
         )}
@@ -432,6 +409,7 @@ export default function StudentHome() {
           { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
           { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
           { key: 'community', label: 'Community', icon: 'people', active: false, badge: communityBadge, onPress: () => { markCommunitySeen(); router.push('/student/buddy-connect'); } },
+          { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.push('/student/message' as never) },
           ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: activeTab === 'peer', onPress: () => setActiveTab('peer') }] : []),
           { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.push(settingsRoute as never) },
         ]}

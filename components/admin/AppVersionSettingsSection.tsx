@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +11,7 @@ import { Alert } from '@/lib/appAlert';
 import {
   currentAppVersion,
   fetchAppVersionConfig,
+  readCachedAppVersionConfig,
   saveAppVersionConfig,
   validateAppVersionInput,
 } from '@/lib/appUpdate';
@@ -74,6 +74,8 @@ export function AppVersionSettingsSection() {
     let alive = true;
     void (async () => {
       try {
+        const cached = await readCachedAppVersionConfig();
+        if (alive && cached) { applyConfig(cached); setLoading(false); }
         const config = await withTimeout(fetchAppVersionConfig());
         if (alive) applyConfig(config);
       } catch {
@@ -152,7 +154,7 @@ export function AppVersionSettingsSection() {
     <View style={styles.card}>
       <Text style={styles.title}>App Update Setting</Text>
       {loading ? (
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading app update setting" />
+        null
       ) : (
         <>
           {loadState === 'error' ? (

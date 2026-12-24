@@ -16,7 +16,7 @@ describe('app background theme', () => {
   it('renders the shared background behind the whole stack', () => {
     const layout = read('app/_layout.tsx');
     expect(layout).toContain('<AppBackground />');
-    expect(layout).toContain("contentStyle: { backgroundColor: 'transparent' }");
+    expect(layout).toContain("contentStyle: { backgroundColor: '#F0E7FA' }");
     expect(read('components/AppBackground.tsx')).toContain('Colors.backgroundGradient');
   });
 

@@ -17,14 +17,24 @@ function setSyncing(value: boolean) {
   listeners.forEach((listener) => listener(value));
 }
 
-async function runAppSync() {
+// Pull-refresh ka circle itne time se zyada nahi ghoomega:
+// slow network par query latki rahe to bhi spinner ruk jayega,
+// data peeche aata rahega.
+export const APP_REFRESH_TIMEOUT_MS = 20_000;
+
+async function runAppSync(): Promise<void> {
   if (syncing || !sharedQueryClient) return;
   setSyncing(true);
   try {
-    // Saari queries purani mark karke jo screen par hain unhe
-    // dobara lao; promise tabhi poora hoga jab data aa jayega.
-    await sharedQueryClient.invalidateQueries();
-    await sharedQueryClient.refetchQueries({ type: 'active' });
+    // Saari queries purani mark karo: screen par wali khud dobara
+    // aa jati hain. Uske baad refetchQueries dobara bulana wahi
+    // kaam dusri baar karta tha (double network), isliye nahi hai.
+    await Promise.race([
+      sharedQueryClient.invalidateQueries(),
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, APP_REFRESH_TIMEOUT_MS);
+      }),
+    ]);
   } catch {
     // Sync fail ho to bhi circle ruk jaye, app chalti rahe.
   } finally {
@@ -57,9 +67,9 @@ export function useAppRefresh() {
     getSyncingSnapshot,
   );
 
-  const onRefresh = useCallback(() => {
-    void runAppSync();
-  }, []);
+  // Promise wapas do taaki bulane wala (admin settings) sync
+  // khatm hone ka intezaar kar sake.
+  const onRefresh = useCallback(() => runAppSync(), []);
 
   return { refreshing, onRefresh };
 }

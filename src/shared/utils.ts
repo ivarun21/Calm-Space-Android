@@ -1,5 +1,3 @@
-import { logger } from '@/lib/logger';
-import { friendlyErrorMessage } from '@/lib/userError';
 /**
  * Common utility functions used across the application
  * Centralized to avoid code duplication
@@ -77,30 +75,6 @@ export const formatDateTime = (dateTimeString: string | number | Date): string =
     day: 'numeric',
     year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
   });
-};
-
-/**
- * Format time only from Date object
- * @param date - Date object
- * @returns Time string in 12-hour format
- */
-export const formatTimeOnly = (date: Date): string => {
-  return date.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  });
-};
-
-/**
- * Format seconds to MM:SS
- * @param seconds - Number of seconds
- * @returns Formatted time string like "03:45"
- */
-export const formatSeconds = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
 /**
@@ -192,52 +166,6 @@ export const isValidEmail = (email: string): boolean => {
  */
 export const isValidPhone = (phone: string): boolean => {
   return /^\d{10}$/.test(phone);
-};
-
-/**
- * Convert base64 to Uint8Array for file uploads
- * @param base64 - Base64 string
- * @returns Uint8Array
- */
-export const base64ToUint8Array = (base64: string): Uint8Array => {
-  const binaryString = atob(base64);
-  const bytes = new Uint8Array(binaryString.length);
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
-  return bytes;
-};
-
-/**
- * Handle Supabase errors with user-friendly messages
- * @param error - Supabase error object
- * @param defaultMessage - Default error message
- * @returns User-friendly error message
- */
-export const getSupabaseErrorMessage = (error: any, defaultMessage: string = 'An error occurred'): string => {
-  if (!error) return defaultMessage;
-
-  // Table doesn't exist
-  if (error.code === '42P01') {
-    return 'This is not available right now. Please try again later.';
-  }
-  
-  // Permission denied
-  if (error.code === '42501' || error.message?.includes('row-level security')) {
-    return 'You do not have permission to do this.';
-  }
-  
-  // Unique constraint violation
-  if (error.code === '23505') {
-    return 'This record already exists.';
-  }
-  
-  // Foreign key violation
-  if (error.code === '23503') {
-    return 'Related record not found.';
-  }
-
-  return friendlyErrorMessage(error, defaultMessage);
 };
 
 /**
@@ -344,100 +272,3 @@ export const formatRelativeTime = (dateString: string): string => {
   return date.toLocaleDateString();
 };
 
-/**
- * Pick media (image or video) from device gallery
- * Requires expo-image-picker
- * @returns Selected media object with uri and type, or null if cancelled
- */
-export const pickMediaFromGallery = async (): Promise<{ uri: string; type: 'image' | 'video' } | null> => {
-  try {
-    // Force use of official Photo Picker via expo-image-picker
-    // This API does NOT require broad media permissions on Android 13+
-    const ImagePicker = await import('expo-image-picker');
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.All,
-      allowsEditing: true,
-      quality: 1,
-    });
-
-    if (result.canceled) {
-      return null;
-    }
-
-    const asset = result.assets[0];
-    const type = asset.type === 'video' ? 'video' : 'image';
-
-    return {
-      uri: asset.uri,
-      type: type as 'image' | 'video',
-    };
-  } catch (error) {
-    logger.error('Error picking media via Photo Picker:', error);
-    return null;
-  }
-};
-
-
-/**
- * Upload media file to Supabase storage
- * @param uri - File URI
- * @param type - Media type ('image' or 'video')
- * @param bucket - Storage bucket name (default: 'media')
- * @param folder - Folder path within bucket (default: 'community')
- * @returns Public URL of uploaded file
- */
-export const uploadMediaToSupabase = async (
-  uri: string,
-  type: 'image' | 'video',
-  bucket: string = 'media',
-  folder: string = 'community'
-): Promise<string> => {
-  try {
-    const { supabase } = await import('@/lib/supabase');
-
-    // Uploads must land in the caller's own folder so Storage policies
-    // and account deletion can scope them. No session, no upload.
-    const { data: identity, error: identityError } = await supabase.auth.getUser();
-    if (identityError || !identity?.user?.id) {
-      throw new Error('Sign in required to upload media');
-    }
-
-    if (!uri || (!uri.startsWith('file://') && !uri.startsWith('content://'))) {
-      throw new Error('Invalid file URI provided');
-    }
-
-    const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${type === 'image' ? 'jpg' : 'mp4'}`;
-    const filePath = `${folder}/${identity.user.id}/${fileName}`;
-
-    // Reading the file is the existence check. (expo-file-system's
-    // legacy getInfoAsync throws on SDK 55 when imported from
-    // 'expo-file-system', which broke every upload through here.)
-    // ArrayBuffer (not Blob) is the reliable upload body on RN.
-    const response = await fetch(uri);
-    if (!response.ok) {
-      throw new Error('File does not exist at the provided URI');
-    }
-    const blob = await response.arrayBuffer();
-    if (!blob.byteLength) {
-      throw new Error('File does not exist at the provided URI');
-    }
-
-    const { error } = await supabase.storage
-      .from(bucket)
-      .upload(filePath, blob, {
-        contentType: type === 'image' ? 'image/jpeg' : 'video/mp4',
-        upsert: false,
-      });
-
-    if (error) throw new Error('Upload failed. Please try again.');
-
-    const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(filePath);
-    if (!urlData?.publicUrl) throw new Error('Failed to get public URL for uploaded media');
-
-    return urlData.publicUrl;
-  } catch (error) {
-    logger.error('Error uploading media:', error);
-    throw new Error(`Failed to upload media: ${error instanceof Error ? error.message : 'Unknown error'}`);
-  }
-};

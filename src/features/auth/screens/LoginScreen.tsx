@@ -396,13 +396,19 @@ useEffect(() => {
         // hai. User pehle se signed in hai, isliye isse login
         // fail nahi hona chahiye.
         const userId = signInData.user.id;
-        // Toast aur Home ka pehla frame pehle saaf chal jaye,
-        // phir bhaari key wala kaam peeche shuru ho. Warna wohi
-        // kaam toast ko atak-atak ke lata tha (Varun, 23 Dec 2026).
-        setTimeout(() => { void (async () => {
+        // Unlock ka promise yahin turant register ho jata hai taaki
+        // chat/inbox ko pata rahe key ban rahi hai aur woh "Private"
+        // cache na karein. Sirf bhaari derive 100ms rukta hai:
+        // toast aur Home ka pehla frame pehle saaf chal jaye, warna
+        // wohi kaam toast ko atak-atak ke lata tha (Varun, 23 Dec).
+        void (async () => {
           try {
             await withNetworkTimeout(
-              unlockPrivateData(userId, email, password),
+              unlockPrivateData(userId, email, password, {
+                beforeDerive: () => new Promise<void>((resolve) => {
+                  setTimeout(resolve, 100);
+                }),
+              }),
               AUTH_TIMEOUTS.unlockMs,
               'Private key setup',
             );
@@ -410,7 +416,7 @@ useEffect(() => {
             logger.warn('Private key setup deferred to next login');
           }
           void migratePlainBookingReasons(userId);
-        })(); }, 650);
+        })();
       }
       void recordLoginAttempt(email, true);
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);

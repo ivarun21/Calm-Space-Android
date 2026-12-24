@@ -161,8 +161,8 @@ export default function ForgotPasswordScreen() {
     Toast.show({ type: 'success', text1: 'A new OTP is shown above.' });
   }), [run, email, registrationNumber, dateOfBirth, phoneNumber]);
 
-  const submitOtp = useCallback(() => run(async () => {
-    const status = await checkInAppResetOtp(email, otp);
+  const submitOtp = useCallback((enteredOtp = otp) => run(async () => {
+    const status = await checkInAppResetOtp(email, enteredOtp);
     if (status !== 'ok') {
       Toast.show({ type: 'error', text1: inAppOtpMessage(status) });
       return;
@@ -312,8 +312,9 @@ export default function ForgotPasswordScreen() {
                 autoFocus
                 showDigits
                 onFocus={scrollFocusedIntoView}
+                onComplete={(entered) => { void submitOtp(entered); }}
               />
-              <SubmitButton label="Verify OTP" onPress={submitOtp} isLoading={isLoading} />
+              <SubmitButton label="Verify OTP" onPress={() => { void submitOtp(); }} isLoading={isLoading} />
               <TouchableOpacity
                 style={styles.backWrap}
                 onPress={resendOtp}

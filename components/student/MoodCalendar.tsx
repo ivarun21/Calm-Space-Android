@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { getTodayKey } from '@/hooks/useMoodTracking';
 import { MoodGrid } from '@/components/student/MoodGrid';

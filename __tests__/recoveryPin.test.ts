@@ -68,7 +68,7 @@ describe('recovery PIN gate, registration and PIN forgot', () => {
     expect(gate).toContain("if (!hasPin) {");
     expect(gate).toContain('isRecoveryPinSavePending(userId)');
     expect(gate).toContain('onRecoveryPinSaveFailed');
-    expect(gate).toContain('saveRecoveryPinInBackground(userId, email, pin)');
+    expect(gate).toContain('saveRecoveryPinInBackground(userId, email, enteredPin)');
     expect(gate).toContain('Enter Your Security PIN');
     expect(gate).toContain('Forgot PIN');
     expect(gate).toContain('restoreKeyPairWithDetails');

@@ -3,7 +3,7 @@
 // on. Turning off needs the account password and a fresh 6-digit code.
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { recordAudit } from '@/lib/integrity';
 import { supabase } from '@/lib/supabase';
@@ -96,11 +96,11 @@ export function MfaSettingsSection() {
     } finally { setBusy(false); }
   };
 
-  const confirmEnroll = async () => {
-    if (!enrollment) return;
+  const confirmEnroll = async (enteredCode = code) => {
+    if (!enrollment || busy) return;
     setBusy(true);
     try {
-      const result = await verifyMfaCode(enrollment.factorId, code);
+      const result = await verifyMfaCode(enrollment.factorId, enteredCode);
       if (!result.ok) {
         // Galat code wala popup band hote hi keyboard + cursor code
         // box mein wapas, taaki naya code turant dala ja sake.
@@ -118,14 +118,14 @@ export function MfaSettingsSection() {
     } finally { setBusy(false); }
   };
 
-  const confirmDisable = async () => {
-    if (!verified) return;
+  const confirmDisable = async (enteredCode = disableCode) => {
+    if (!verified || busy || !password.trim()) return;
     setBusy(true);
     try {
       const { data } = await supabase.auth.getUser();
       const email = data.user?.email;
       if (!email) { Alert.alert('Authenticator', 'Please sign in again.'); return; }
-      const result = await disableMfa({ email, password, factorId: verified.id, code: disableCode });
+      const result = await disableMfa({ email, password, factorId: verified.id, code: enteredCode });
       if (!result.ok) {
         Alert.alert('Authenticator', result.error, [{
           text: 'OK',
@@ -153,7 +153,7 @@ export function MfaSettingsSection() {
       </Text>
 
       {loading ? (
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading authenticator status" />
+        null
       ) : loadError && !verified && !enrollment ? (
         <>
           <Text style={{ color: '#B3261E', marginBottom: 12, lineHeight: 20 }}>
@@ -177,7 +177,10 @@ export function MfaSettingsSection() {
                 showSoftInputOnFocus
                 returnKeyType="next"
                 onFocus={() => setDisableFocusTarget('password')}
-                onSubmitEditing={() => disableCodeRef.current?.focus()}
+                onSubmitEditing={() => {
+                  if (disableCode.length === 6) void confirmDisable();
+                  else disableCodeRef.current?.focus();
+                }}
                 cursorColor={'#5B4BC4'}
                 style={{ ...inputStyle, letterSpacing: 0, textAlign: 'left', fontSize: 16 }}
                 placeholder="Enter your password to turn it off"
@@ -196,6 +199,10 @@ export function MfaSettingsSection() {
                 showDigits
                 inputRef={disableCodeRef}
                 onFocus={() => setDisableFocusTarget('code')}
+                onComplete={(entered) => {
+                  if (password.trim()) void confirmDisable(entered);
+                  else disablePasswordRef.current?.focus();
+                }}
               />
               <TouchableOpacity style={buttonStyle} disabled={busy || !password.trim() || disableCode.length !== 6}
                 onPress={() => void confirmDisable()}
@@ -240,6 +247,7 @@ export function MfaSettingsSection() {
             autoFocus
             showDigits
             inputRef={enrollCodeRef}
+            onComplete={(entered) => { void confirmEnroll(entered); }}
           />
           <TouchableOpacity style={buttonStyle} disabled={busy || code.length !== 6}
             onPress={() => void confirmEnroll()}

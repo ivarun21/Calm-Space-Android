@@ -26,7 +26,7 @@ import { Alert } from '@/lib/appAlert';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { isOnlineNow, subscribeOnline } from '@/lib/networkStatus';
 import {
-  flushQueuedMoods, queueMood, type QueuedMood,
+  flushQueuedMoods, queueMood, readQueuedMoods, type QueuedMood,
 } from '@/lib/offlineMoodQueue';
 
 // Offline queue wali entry server par bhejna: wahi din + slot ki
@@ -103,6 +103,9 @@ export function getTodayKey() {
 export const useMoodTracking = (userId: string | undefined, userType: string = 'STUDENT') => {
   const queryClient = useQueryClient();
   const saveGate = React.useRef(createMoodSaveGate());
+  // Prompt check ka generation: der se aaya purana jawab naye
+  // slot/user ke prompt ko overwrite nahi karega.
+  const promptCheckSeq = React.useRef(0);
   const [currentPromptInfo, setCurrentPromptInfo] = useState<{ timeLabel: string, scheduleKey: string } | null>(null);
   const [missedPromptsQueue, setMissedPromptsQueue] = useState<{ label: string, scheduleKey: string }[]>([]);
 
@@ -204,6 +207,8 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
 
   const checkForMoodPrompt = useCallback(async () => {
     if (!userId) return false;
+    const seq = ++promptCheckSeq.current;
+    const stale = () => seq !== promptCheckSeq.current;
     const now = new Date();
     const today = getTodayKey();
 
@@ -235,11 +240,27 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       const handledSlots = error
         ? await readLocalMoodMarkers(userId, today)
         : await handledMoodScheduleKeys(userId, today);
+      // Offline queue me pada mood bhi handled hai: sync se pehle
+      // wahi slot dobara mat poochho.
+      const queuedSlots = (await readQueuedMoods(userId))
+        .filter((mood) => mood.entryDate === today && mood.scheduleKey)
+        .map((mood) => mood.scheduleKey);
+      if (stale()) return false;
       const completedSlots = new Set([
         ...completedMoodScheduleKeys(error ? [] : todayMoods ?? []),
         ...handledSlots,
+        ...queuedSlots,
       ]);
+      // Check chalte-chalte slot badal gaya ho to purane slot ka
+      // prompt mat dikhao; agli check naye slot ko poochegi.
+      const slotNow = currentMoodSlot(new Date());
       const slot = promptableMoodSlot(now, completedSlots);
+      if (stale()) return false;
+      if (slotNow?.scheduleKey !== slot?.scheduleKey) {
+        setCurrentPromptInfo(null);
+        setMissedPromptsQueue([]);
+        return false;
+      }
       if (!slot) {
         setCurrentPromptInfo(null);
         setMissedPromptsQueue([]);
@@ -357,6 +378,12 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
             schedule_key: moodEntry.schedule_key,
           },
         ]);
+        // Offline save bhi handled mark karega, warna app dobara
+        // khulne par wahi slot phir poochha jata tha.
+        if (moodEntry.schedule_key) {
+          void recordMoodSlotHandled(
+            userId, moodEntry.entry_date, moodEntry.schedule_key, 'done');
+        }
         setCurrentPromptInfo(null);
         return true;
       }
@@ -449,6 +476,10 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
           notes: moodEntry.notes,
           userType: moodEntry.user_type,
         });
+        if (moodEntry.schedule_key) {
+          void recordMoodSlotHandled(
+            userId, moodEntry.entry_date, moodEntry.schedule_key, 'done');
+        }
         setCurrentPromptInfo(null);
         void recordAudit('mood.save', 'mood_entries', null, {
           emoji: moodEntry.mood_emoji, label: moodEntry.mood_label,

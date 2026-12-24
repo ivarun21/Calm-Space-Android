@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator,View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusBar} from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusBar} from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
@@ -91,7 +91,7 @@ export default function StudentCalm() {
               <AutoRetry onRetry={() => { void refetchProfile(); }} />
             </>
           ) : loadingHistory || profileLoading || !profile ? (
-            <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading sessions" />
+            null
           ) : historyError && sessionHistory.length === 0 ? (
             <>
               <Text style={styles.infoText}>Your sessions could not be loaded. Please check your connection and try again.</Text>

@@ -14,3 +14,4 @@ export function resolveChatBodyState(input: {
   if (input.loadFailed) return 'error';
   return 'empty';
 }
+

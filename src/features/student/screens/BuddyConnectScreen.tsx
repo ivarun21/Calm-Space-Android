@@ -1,17 +1,17 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
 import { ActivityIndicator, View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { requestEventPush } from '@/lib/notificationService';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { mergePages, nextPageParam, pageRange } from '@/lib/pagination';
+import { FEED_MAX_PAGES, mergePages, nextPageParam, pageRange } from '@/lib/pagination';
 import { CommunityPost, PostComment } from '@/types/Community';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { filterBlockedContent } from '@/lib/userSafety';
@@ -40,7 +40,7 @@ import {
 } from '@/lib/communityOptimistic';
 import { CommunityMediaPreview } from '@/components/community/CommunityMediaPreview';
 import { CommunityMediaSourceButtons } from '@/components/community/CommunityMediaSourceButtons';
-import { isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
+import { isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
@@ -48,6 +48,7 @@ import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AutoRetry } from '@/components/AutoRetry';
+import { markCommunitySeen, setCommunityOpen } from '@/lib/useCommunityBadge';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
@@ -99,15 +100,11 @@ export default function BuddyConnect() {
   const studentRegNo = profile?.id === viewerId && Number.isSafeInteger(profile.registration_number) &&
     profile.registration_number > 0 ? String(profile.registration_number) : '';
 
-  const verifiedViewer = async (id: string): Promise<boolean> => {
-    if (accountRef.current !== id) return false;
-    try {
-      const { data, error } = await supabase.auth.getUser();
-      return !error && accountRef.current === id && isMatchingCommunityAccount(id, data.user?.id);
-    } catch {
-      return false;
-    }
-  };
+  // Har query/post par server getUser() slow tha; asal jaanch
+  // session + RLS se hoti hai. Yahan sirf account badla to nahi,
+  // ye pakka karo.
+  const verifiedViewer = async (id: string): Promise<boolean> =>
+    accountRef.current === id;
   const [modalVisible, setModalVisible] = useState(false);
   const [draftOwnerId, setDraftOwnerId] = useState<string | null>(null);
   const [postText, setPostText] = useState('');
@@ -131,6 +128,9 @@ export default function BuddyConnect() {
     queryKey: ['community_posts', viewerId],
     enabled: Boolean(viewerId),
     initialPageParam: 0,
+    // Memory limit expert feed jaisa hi: sabse taaza 200 posts
+    // (10 pages) se zyada phone par nahi rehte.
+    maxPages: FEED_MAX_PAGES,
     getNextPageParam: (lastPage: CommunityPost[], allPages: CommunityPost[][]) => nextPageParam(lastPage.length, allPages.length),
     queryFn: async ({ pageParam }: { pageParam: number }) => {
       const id = viewerId;
@@ -194,9 +194,15 @@ export default function BuddyConnect() {
     selectedPostRef.current = null;
   }, [viewerId]);
 
-  useEffect(() => {
+  // Realtime + poll sirf screen dikh rahi ho tab: peeche padi
+  // screen har 45 second me feed refresh karke network/battery
+  // khaati thi. Community khula hai ye badge ko bhi batao taaki
+  // dekhte hue nayi post par badge na badhe.
+  useFocusEffect(useCallback(() => {
     if (!viewerId) return;
     const id = viewerId;
+    setCommunityOpen(id, true);
+    void markCommunitySeen(id);
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase.channel(uniqueChannelName('community_posts_' + id))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
@@ -215,19 +221,21 @@ export default function BuddyConnect() {
           }
         });
     // Realtime kabhi band/miss ho jaye to bhi nayi post apne aap
-    // aa jaye: screen khuli ho tab har 15 second me ek baar
+    // aa jaye: screen khuli ho tab har 45 second me ek baar
     // peeche se refresh, user ko kuch dabana nahi padta.
     const pollTimer = setInterval(() => {
       if (accountRef.current === id) {
         void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
       }
-    }, 15_000);
+    }, 45_000);
     return () => {
+      setCommunityOpen(id, false);
+      void markCommunitySeen(id);
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(pollTimer);
       void supabase.removeChannel(channel);
     };
-  }, [viewerId, queryClient]);
+  }, [viewerId, queryClient]));
 
   const pickMedia = async () => {
     const id = viewerId;
@@ -310,19 +318,21 @@ export default function BuddyConnect() {
         : null;
       uploadedMediaUrl = mediaUrl;
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
-      const createdAt = new Date().toISOString();
+      // created_at server ka default: phone ki ghadi galat ho to
+      // post galat time/jagah par dikhti thi.
       const { data, error } = await supabase.from('community_post').insert([{
         profile_id: owner, user_id: studentRegNo,
         content: draft, media_url: mediaUrl, media_type: media?.type || null,
-        created_at: createdAt,
-      }]).select('id, profile_id').maybeSingle();
+      }]).select('id, profile_id, created_at').maybeSingle();
       if (error || !data || !isConfirmedCommunityPostInsert(data, owner)) {
         throw new Error('Post save not confirmed');
       }
       queryClient.setQueryData<CommunityPages>(
         ['community_posts', owner],
         (pages) => confirmOptimisticPost(pages, tempId, {
-          ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
+          ...optimistic, id: data.id, media_url: mediaUrl,
+          created_at: typeof data.created_at === 'string' && data.created_at
+            ? data.created_at : optimistic.created_at,
         }),
       );
       // Nayi post ka notification sabko, app band ho tab bhi.
@@ -841,19 +851,7 @@ export default function BuddyConnect() {
               </Text>
               <AutoRetry onRetry={() => void refetchPosts()} />
             </View>
-          ) : loadingPosts ? (
-            <View style={{
-              alignItems: 'center',
-              padding: 50,
-            }}>
-              <Text style={{
-                color: '#4B4560',
-                fontSize: 16,
-              }}>
-                Loading posts...
-              </Text>
-            </View>
-          ) : (
+          ) : loadingPosts ? <View /> : (
             <View style={{
               alignItems: 'center',
               padding: 50,
@@ -874,10 +872,11 @@ export default function BuddyConnect() {
           render above it, so comments sheet opens over the bar. */}
       <GlassTabBar
         items={[
-          { key: 'home', label: 'Home', icon: 'home', active: false, onPress: () => router.replace('/student/student-home?tab=home' as never) },
-          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.replace('/student/student-home?tab=mood' as never) },
+          { key: 'home', label: 'Home', icon: 'home', active: false, onPress: () => router.dismissTo('/student/student-home?tab=home' as never) },
+          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.dismissTo('/student/student-home?tab=mood' as never) },
           { key: 'community', label: 'Community', icon: 'people', active: true, onPress: () => {} },
-          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: false, onPress: () => router.replace('/student/student-home?tab=peer' as never) }] : []),
+          { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.replace('/student/message' as never) },
+          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: false, onPress: () => router.dismissTo('/student/student-home?tab=peer' as never) }] : []),
           { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.replace((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
         ]}
       />
@@ -1169,11 +1168,7 @@ export default function BuddyConnect() {
                   padding: 20,
                   alignItems: 'center',
                 }}>
-                  {commentsLoading ? (
-                    <Text style={{ color: '#4B4560', fontSize: 14 }}>
-                      Loading comments...
-                    </Text>
-                  ) : commentsLoadError ? (
+                  {commentsLoading ? null : commentsLoadError ? (
                     <>
                       <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginBottom: 8 }}>
                         Could not load comments. Check your connection and try again.

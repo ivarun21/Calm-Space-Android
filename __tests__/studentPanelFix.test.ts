@@ -39,13 +39,13 @@ describe('student panel fix 2026-12-21', () => {
     expect(settings).toContain('safeProfile');
   });
 
-  it('messages delete label sachha hai, comments loading dikhta hai', () => {
+  it('messages delete label sachha hai, comments loading spinner nahi dikhta', () => {
     expect(read('src/features/student/screens/MessagesScreen.tsx'))
       .toContain('onLongPress={() => startSelecting(item.sender_id)}');
     expect(read('src/features/student/screens/MessagesScreen.tsx'))
       .not.toContain('Hide Chats');
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx'))
-      .toContain('Loading comments');
+      .not.toContain('Loading comments');
   });
 
   it('doodle technical shabd nahi, focus rang padha jata hai', () => {

@@ -856,7 +856,7 @@ export default function ExpertSchedulePage() {
             <Ionicons name="person-outline" size={24} color={'#5B4BC4'} />
             <View style={styles.infoTextContainer}>
               {profileLoading ? (
-                <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading your schedule" />
+                null
               ) : (
                 <>
                   <Text style={styles.infoTitle}>Schedule unavailable</Text>
@@ -946,9 +946,7 @@ export default function ExpertSchedulePage() {
 
             {/* Slots List */}
             {loading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={'#5B4BC4'} />
-              </View>
+              null
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>
                 <Ionicons name="calendar-outline" size={50} color="#D9CFF5" />

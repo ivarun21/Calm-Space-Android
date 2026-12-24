@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { runAfterInteractions } from '@/lib/runAfterInteractions';
 
@@ -79,7 +79,7 @@ export function MoodInsightsCard({
         {summary ? summary.lines.map((text) => (
           <Text key={text} style={line}>{text}</Text>
         )) : (
-          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading your summary" />
+          null
         )}
       </View>
 
@@ -95,7 +95,7 @@ export function MoodInsightsCard({
             {`${report.checkIns} check-in${report.checkIns === 1 ? '' : 's'} on ${report.activeDays} day${report.activeDays === 1 ? '' : 's'}${report.journalDays ? ` · journal on ${report.journalDays} day${report.journalDays === 1 ? '' : 's'}` : ''}`}
           </Text>
         ) : (
-          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading your report" />
+          null
         )}
         <Text style={{ fontSize: 12, letterSpacing: 1.1, fontWeight: '700', color: '#2E7D52', marginTop: 14 }}>
           WHAT WENT WELL

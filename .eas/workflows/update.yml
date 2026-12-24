@@ -1,0 +1,19 @@
+# Manual OTA publish to the production channel
+name: Publish OTA update
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        type: string
+        required: false
+        description: Update message
+        default: OTA update
+
+jobs:
+  publish_update:
+    name: Publish production update
+    type: update
+    params:
+      channel: production
+      message: ${{ inputs.message || 'OTA update' }}

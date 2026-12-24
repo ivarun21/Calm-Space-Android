@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Colors } from '@/constants/Colors';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
@@ -15,7 +15,6 @@ import {
 } from '@/lib/communityMedia';
 import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
-import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
 import { AdminOverview } from '@/components/admin/AdminOverview';
 import { AdminUserCard } from '@/components/admin/AdminUserCard';
 import { CommunityPostCard } from '@/components/admin/CommunityPostCard';
@@ -49,7 +48,8 @@ import Toast from 'react-native-toast-message';
 import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
-import { useCommunityBadge } from '@/lib/useCommunityBadge';
+import { useAdminBadges } from '@/lib/useAdminBadges';
+import { setCommunityOpen, useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
 import { KeepAliveTab } from '@/components/KeepAliveTab';
@@ -72,6 +72,7 @@ export default function AdminHome() {
   usePrefetchRoutes(['/admin/admin-setting', '/admin/message', '/admin/location']);
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
+  const { helpCount } = useAdminBadges(session?.user.id, true);
   const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
   const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email);
@@ -86,6 +87,15 @@ export default function AdminHome() {
     if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }
+  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts'>('reports');
+  // Community posts khule hon tabhi badge reset ho; Moderation
+  // (reports/experts) khulne se bina dekhi posts seen nahi hoti.
+  useEffect(() => {
+    if (activeTab !== 'BuddyConnect' || moderationTab !== 'posts') return;
+    setCommunityOpen(session?.user.id, true);
+    markCommunitySeen();
+    return () => setCommunityOpen(session?.user.id, false);
+  }, [activeTab, moderationTab, session?.user.id, markCommunitySeen]);
   const { isRationaleVisible, confirmRationale, cancelRationale } =
     useHomeNotifications({
       userId: hasAdminAccess ? session?.user.id : null,
@@ -98,13 +108,11 @@ export default function AdminHome() {
       } as never),
       onMoodTap: () => {},
       onEventTap: (type) => {
-        if (type === 'community_post') { markCommunitySeen(); setActiveTab('BuddyConnect'); }
+        if (type === 'community_post') { markCommunitySeen(); setModerationTab('posts'); setActiveTab('BuddyConnect'); }
         else setActiveTab('logs');
       },
     });
   const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
-  const [safetyTab, setSafetyTab] = useState<'users' | 'escalations'>('users');
-  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts'>('reports');
   const [searchQuery, setSearchQuery] = useState('');
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const { data: myAnnouncements = [] } = useNotificationsByExpertId(hasAdminAccess ? session?.user.id : undefined);
@@ -445,7 +453,7 @@ export default function AdminHome() {
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
         <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
-          {homeSection === 'users' ? 'Safety Log' : 'C.A.L.M Support Team'}
+          {homeSection === 'users' ? 'Users' : 'C.A.L.M Support Team'}
         </Text>
         <TouchableOpacity activeOpacity={0.85}
           onPress={() => setAnnouncementsOpen(true)}
@@ -469,7 +477,11 @@ export default function AdminHome() {
         {(['overview', 'users', 'mood'] as const).map((section) => (
           <TouchableOpacity activeOpacity={0.85}
             key={section}
-            onPress={() => setHomeSection(section)}
+            onPress={() => {
+              // Users khulte hi saare users: purana type filter saaf.
+              if (section === 'users') { setUserTypeFilter(null); setVisibleUserCount(30); }
+              setHomeSection(section);
+            }}
             style={[styles.sectionBtn, homeSection === section && styles.sectionBtnActive]}
             accessibilityRole="button"
             accessibilityState={{ selected: homeSection === section }}
@@ -495,56 +507,18 @@ export default function AdminHome() {
       ) : homeSection === 'overview' ? (
         <AdminOverview
           onOpenSos={() => router.push('/admin/location')}
-          onOpenReports={() => router.push('/admin/admin-setting')}
+          communityBadge={communityBadge}
+          onOpenCommunityPosts={() => {
+            markCommunitySeen();
+            setModerationTab('posts');
+            setActiveTab('BuddyConnect');
+          }}
           announcementSender={(
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
           )}
         />
       ) : (
       <>
-      <View style={styles.safetyTabs}>
-        {([['users', 'All Users'], ['escalations', 'Emergency Escalations']] as const).map(([key, label]) => (
-          <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setSafetyTab(key)}
-            style={[styles.safetyTab, safetyTab === key && styles.safetyTabActive]}
-            accessibilityRole="button" accessibilityLabel={label}
-            accessibilityState={{ selected: safetyTab === key }}>
-            <Text style={[styles.safetyTabText, safetyTab === key && styles.safetyTabTextActive]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      {safetyTab === 'escalations' ? (<>
-        <TouchableOpacity activeOpacity={0.85} style={styles.escalationCard} onPress={() => router.push('/admin/location')}
-          accessibilityRole="button" accessibilityLabel="Review SOS locations">
-          <View style={[styles.escalationAvatar, { backgroundColor: '#CDEED3' }]}>
-            <Ionicons name="location-outline" size={22} color="#2E7D52" />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.escalationTitle}>SOS Locations</Text>
-            <Text style={styles.escalationSub}>Students who shared their location for help</Text>
-          </View>
-          <View style={[styles.statusPill, { backgroundColor: '#FBDCE6' }]}>
-            <Text style={[styles.statusPillText, { color: '#B3261E' }]}>Critical</Text>
-          </View>
-        </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} style={styles.escalationCard} onPress={() => router.push('/admin/admin-setting')}
-          accessibilityRole="button" accessibilityLabel="Review help messages and user reports">
-          <View style={[styles.escalationAvatar, { backgroundColor: '#FDEBD7' }]}>
-            <Ionicons name="flag-outline" size={22} color="#C2610C" />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.escalationTitle}>Help Messages & Reports</Text>
-            <Text style={styles.escalationSub}>Flagged content and help requests</Text>
-          </View>
-          <View style={[styles.statusPill, { backgroundColor: '#FDEBD7' }]}>
-            <Text style={[styles.statusPillText, { color: '#C2610C' }]}>Warning</Text>
-          </View>
-        </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} style={[styles.escalationBtn, { backgroundColor: '#2E6BD8' }]}
-          onPress={() => setActiveTab('logs')}
-          accessibilityRole="button" accessibilityLabel="Open activity and safety logs">
-          <Text style={styles.escalationBtnText}>Account Review</Text>
-        </TouchableOpacity>
-      </>) : (<>
       <View style={styles.searchContainer}>
         <TextInput
           value={searchQuery}
@@ -570,17 +544,12 @@ export default function AdminHome() {
         </View>
       ) : (
       <>
-      <AdminStatsRow
-        stats={stats}
-        userTypeFilter={userTypeFilter}
-        onFilterPress={setUserTypeFilter}
-      />
 
       {authenticatorIds === null && authenticatorWarningReady && filteredUsers.length > 0 ? (
         <Text style={styles.infoText}>Authenticator status is unavailable right now, so the Remove Authenticator button is hidden.</Text>
       ) : null}
       {loadingUsers || (!usersFetchSettled && users.length === 0) ? (
-        <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading users" />
+        null
       ) : filteredUsers.length === 0 ? (
         <Text style={styles.infoText}>No users found</Text>
       ) : (
@@ -607,7 +576,6 @@ export default function AdminHome() {
       )}
       </>
       )}
-      </>)}
       </>
       )}
     </ScrollView>
@@ -620,14 +588,14 @@ export default function AdminHome() {
           accessibilityRole="button" accessibilityLabel="Back to Support Team dashboard">
           <Ionicons name="arrow-back" size={21} color="#171233" />
         </TouchableOpacity>
-        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Moderation</Text>
+        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
         <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#5B4BC4" />
         </TouchableOpacity>
       </View>
 
       <View style={styles.modTabs}>
-        {([['reports', 'Reported Posts'], ['posts', 'Community Posts'], ['experts', 'Experts']] as const).map(([key, label]) => (
+        {([['reports', 'Reported Posts'], ['experts', 'Experts']] as const).map(([key, label]) => (
           <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setModerationTab(key)}
             style={[styles.modTab, moderationTab === key && styles.modTabActive]}
             accessibilityRole="button" accessibilityLabel={label}
@@ -658,7 +626,6 @@ export default function AdminHome() {
             ) : (
             <TouchableOpacity activeOpacity={0.85} onPress={() => {
               setUserTypeFilter('EXPERT');
-              setSafetyTab('users');
               setSearchQuery('');
               setVisibleUserCount(30);
               setHomeSection('users');
@@ -689,8 +656,6 @@ export default function AdminHome() {
               : (post) => toggleBlock(post.author_id, post.author_name || post.author_username)}
           />
         )}
-        refreshing={loadingPosts}
-        onRefresh={() => { void fetchPosts(); }}
         onEndReached={loadMorePosts}
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
@@ -706,7 +671,7 @@ export default function AdminHome() {
           </View>
         ) : undefined}
         ListEmptyComponent={loadingPosts ? (
-          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading posts" />
+          <View />
         ) : postsError ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{postsError}</Text>
@@ -724,7 +689,7 @@ export default function AdminHome() {
     return (
       <SafeAreaView style={styles.container}>
         <Text style={styles.infoText}>
-          {session?.user.id && checkingAdmin ? 'Checking access...' : 'Support Team access required.'}
+          {session?.user.id && checkingAdmin ? '' : 'Support Team access required.'}
         </Text>
       </SafeAreaView>
     );
@@ -750,10 +715,10 @@ export default function AdminHome() {
         blurTarget={blurTargetRef}
         items={[
           { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => { setHomeSection('overview'); setActiveTab('home'); } },
-          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect', badge: communityBadge, onPress: () => { markCommunitySeen(); setActiveTab('BuddyConnect'); } },
+          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
           { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
-          { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
+          { key: 'settings', label: 'Settings', icon: 'settings', active: false, badge: helpCount, onPress: () => router.push('/admin/admin-setting') },
         ]}
       />
       <PermissionRationaleModal
@@ -879,19 +844,8 @@ const styles = StyleSheet.create({
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
 
-  safetyTabs: { flexDirection: 'row', marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#D9CFF5' },
-  safetyTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  safetyTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },
-  safetyTabText: { fontSize: 15, fontWeight: '700', color: '#4B4560', textAlign: 'center' },
-  safetyTabTextActive: { color: '#2E6BD8' },
-  escalationCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#F7F0FE', borderRadius: 26, padding: 16, marginBottom: 14, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
-  escalationAvatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   escalationTitle: { fontSize: 16, fontWeight: '800', color: '#171233' },
   escalationSub: { fontSize: 13, color: '#4B4560', marginTop: 3, lineHeight: 18 },
-  statusPill: { borderRadius: 24, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center' },
-  statusPillText: { fontSize: 12, fontWeight: '800' },
-  escalationBtn: { minHeight: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: 16 },
-  escalationBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
   modTabs: { flexDirection: 'row', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#D9CFF5', marginBottom: 8 },
   modTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },

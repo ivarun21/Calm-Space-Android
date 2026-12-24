@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -116,6 +116,9 @@ interface ExpertCommunityTabProps {
   onOpenPostMenu: (post: CommunityPostType) => void;
   onOpenAuthor: (post: CommunityPostType) => void;
   onEndReached?: () => void;
+  // KeepAlive tab peeche pada rehta hai: poll/realtime sirf
+  // active tab par chalega.
+  active?: boolean;
 }
 
 export const ExpertCommunityTab = ({
@@ -129,7 +132,8 @@ export const ExpertCommunityTab = ({
   onOpenComments,
   onOpenPostMenu,
   onOpenAuthor,
-  onEndReached
+  onEndReached,
+  active = true
 }: ExpertCommunityTabProps) => {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -137,7 +141,7 @@ export const ExpertCommunityTab = ({
   // New/edited/deleted posts from anyone refresh this feed live,
   // same debounced invalidate the student community uses.
   useEffect(() => {
-    if (!currentUserId) return;
+    if (!currentUserId || !active) return;
     const viewerId = currentUserId;
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
@@ -155,17 +159,17 @@ export const ExpertCommunityTab = ({
           }
         });
     // Realtime kabhi band/miss ho jaye to bhi nayi post apne aap
-    // aa jaye: tab khula ho tab har 15 second me ek baar peeche
+    // aa jaye: tab khula ho tab har 45 second me ek baar peeche
     // se refresh, user ko kuch dabana nahi padta.
     const pollTimer = setInterval(() => {
       void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
-    }, 15_000);
+    }, 45_000);
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(pollTimer);
       void supabase.removeChannel(channel);
     };
-  }, [currentUserId, queryClient]);
+  }, [currentUserId, queryClient, active]);
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
@@ -210,9 +214,7 @@ export const ExpertCommunityTab = ({
         ) : undefined}
         ListEmptyComponent={
           loadingPosts ? (
-            <View style={styles.emptyWrap}>
-              <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading posts" />
-            </View>
+            <View />
           ) : postsError ? (
             <View style={styles.emptyWrap}>
               <Text style={styles.emptyText}>Could not load posts. Check your connection and try again.</Text>

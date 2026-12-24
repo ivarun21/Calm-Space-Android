@@ -1,7 +1,7 @@
 // Profile edit, SOS/help, data export. Blocked users ab
 // BlockedUsersSection me hai, Logout ke upar.
 import { recordAudit } from '@/lib/integrity';
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';

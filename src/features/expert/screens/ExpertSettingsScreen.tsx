@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Image, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -27,7 +27,6 @@ import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profileP
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
-import { useAppRefresh } from '@/lib/useAppRefresh';
 import { facultyLabel } from '@/constants/courses';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
@@ -36,7 +35,6 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 export default function ExpertSetting() {
-  const { refreshing, onRefresh } = useAppRefresh();
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -57,6 +55,7 @@ export default function ExpertSetting() {
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const safeProfile = profile?.id === currentUserId ? profile : null;
   const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
     ? selectedProfilePic : 0;
@@ -156,7 +155,7 @@ export default function ExpertSetting() {
   }, [currentUserId, profileId, profilePicIndex, loadProfilePicData, applyProfilePic]);
 
   useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+    Animated.timing(fadeAnim, { toValue: 1, duration: 75, useNativeDriver: true }).start();
   }, [fadeAnim]);
 
   const handleSelectExpertProfilePic = async (index: number) => {
@@ -197,9 +196,13 @@ export default function ExpertSetting() {
 
 
   const confirmLogout = () => {
+    if (loggingOut) return;
     Alert.alert('Logout', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Logout', style: 'destructive', onPress: () => { void handleLogout(); } },
+      { text: 'Logout', style: 'destructive', onPress: () => {
+        setLoggingOut(true);
+        void handleLogout().finally(() => setLoggingOut(false));
+      } },
     ]);
   };
 
@@ -225,12 +228,11 @@ export default function ExpertSetting() {
       </View>
 
       {/* Profile Section with ScrollView */}
-      <ScrollView
+      <ScrollView removeClippedSubviews={false}
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} tintColor="#5B4BC4" progressBackgroundColor="#F7F0FE" />}
       >
         <View style={styles.settingContainer}>
           <Animated.View style={{ opacity: fadeAnim, marginBottom: 16 }}>
@@ -332,13 +334,13 @@ export default function ExpertSetting() {
 
         {/* Logout sits apart from the menu and asks first, so a stray
             tap never signs the user out. */}
-        <TouchableOpacity style={styles.logoutButton} onPress={confirmLogout} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Logout">
+        <TouchableOpacity style={[styles.logoutButton, loggingOut && { opacity: 0.6 }]} onPress={confirmLogout} activeOpacity={0.8} disabled={loggingOut} accessibilityRole="button" accessibilityLabel="Logout" accessibilityState={{ disabled: loggingOut, busy: loggingOut }}>
           <View style={styles.logoutContent}>
             <View style={styles.logoutIconContainer}>
               <Ionicons name="log-out-outline" size={24} color="#D64570" />
             </View>
             <View style={styles.logoutTextContainer}>
-              <Text style={styles.logoutTitle} numberOfLines={1}>Logout</Text>
+              <Text style={styles.logoutTitle} numberOfLines={1}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
               <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
@@ -374,6 +376,7 @@ export default function ExpertSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F0E7FA',
   },
   header: {
     flexDirection: 'row',

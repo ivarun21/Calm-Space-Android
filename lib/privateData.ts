@@ -21,6 +21,7 @@ import {
   bytesToBase64,
   decryptFrom,
   encryptFor,
+  encryptForSelf,
   isEncrypted,
   isLockedText,
   LOCKED_TEXT,
@@ -137,6 +138,127 @@ async function setKeyRecoveryNeeded(userId: string, needed: boolean): Promise<vo
     logger.warn('Key recovery flag save failed');
   }
 }
+// Forgot password ke baad naye password se bani key published
+// purani key se alag hoti hai. PIN ek baar sahi daalne par asal
+// key wapas aati hai, lekin logout par woh phone se hat jati thi
+// aur agle login par PIN phir maangta tha (Varun, 24 Dec 2026).
+// Isliye PIN verify hone ke baad asal key naye password wali key
+// se band karke phone par rakhi jati hai: usi password se login
+// par woh khul jati hai, PIN dobara nahi maangta. Ye band copy
+// logout par bhi rehti hai kyunki bina sahi password ke woh
+// khulti hi nahi; password phir badle to purani band copy naye
+// password se nahi khulegi aur PIN ek baar phir aayega.
+const passwordWrapKey = (userId: string) => `calm.passwordKeyWrap.${userId}`;
+// Login par bani nayi-password wali key, jab tak PIN verify na ho.
+// Sirf memory mein hai, logout par saaf ho jati hai.
+const pendingPasswordPair = new Map<string, KeyPair>();
+// PIN verify ho gaya lekin us pal login wala unlock khatm nahi
+// hua tha (PIN page flag se turant aa jata hai, derive peeche
+// chalta hai) ya session restore tha jisme password hi nahi
+// aaya: tab pending key memory mein hoti hi nahi aur bind chup
+// chaap fail ho jata tha, isliye PIN har login par phir aata
+// tha (Varun, 24 Dec 2026, OTA ke baad bhi). Ye nishan phone
+// par rehta hai: agla unlock asal key ko naye password se band
+// kar deta hai. Nishan sirf PIN verify ke baad lagta hai, isliye
+// bina PIN daale data kabhi apne aap band nahi hota.
+const pinBindPendingKey = (userId: string) => `calm.pinBindPending.${userId}`;
+
+async function savePasswordKeyWrap(
+  userId: string,
+  own: KeyPair,
+  passwordPair: KeyPair,
+): Promise<boolean> {
+  const wrapped = encryptForSelf(bytesToBase64(own.secretKey), passwordPair);
+  if (!wrapped) return false;
+  try {
+    await SecureStore.setItemAsync(passwordWrapKey(userId), wrapped);
+    await SecureStore.deleteItemAsync(pinBindPendingKey(userId));
+  } catch {
+    logger.warn('Password key wrap save failed');
+    return false;
+  }
+  return true;
+}
+
+/**
+ * PIN/details verify ho chuka ho tab bulao: asal key ko is login
+ * ke password se band kar do, taaki aage usi password se login
+ * par data khule aur PIN har baar na maange.
+ */
+export async function bindRestoredKeyToPassword(userId: string): Promise<boolean> {
+  const pending = pendingPasswordPair.get(userId);
+  const own = await getOwnKeyPair(userId);
+  if (!own) return false;
+  if (!pending) {
+    // Password wali key is session mein bani hi nahi (unlock
+    // chal raha hai ya session restore hai): nishan laga do,
+    // unlock khatm hote hi band copy ban jayegi.
+    try {
+      await SecureStore.setItemAsync(pinBindPendingKey(userId), '1');
+    } catch {
+      logger.warn('PIN bind pending save failed');
+    }
+    return false;
+  }
+  if (bytesToBase64(pending.publicKey) === bytesToBase64(own.publicKey)) {
+    pendingPasswordPair.delete(userId);
+    await SecureStore.deleteItemAsync(pinBindPendingKey(userId)).catch(() => undefined);
+    return true;
+  }
+  if (!await savePasswordKeyWrap(userId, own, pending)) return false;
+  pendingPasswordPair.delete(userId);
+  await setKeyRecoveryNeeded(userId, false);
+  return true;
+}
+
+/**
+ * PIN verify ke turant baad bulao: login wala unlock abhi chal
+ * raha ho to uske khatm hone ka intezaar karke bind karo, warna
+ * pending key na milne par bind fail ho jata tha aur PIN har
+ * login par wapas aata tha.
+ */
+export async function bindRestoredKeyToPasswordWhenReady(
+  userId: string,
+): Promise<boolean> {
+  const running = unlockInFlight.get(userId);
+  if (running) {
+    await Promise.race([
+      running.catch(() => null),
+      new Promise((resolve) => setTimeout(resolve, 60_000)),
+    ]);
+  }
+  return bindRestoredKeyToPassword(userId);
+}
+
+async function openPasswordKeyWrap(
+  userId: string,
+  passwordPair: KeyPair,
+  published: string,
+): Promise<KeyPair | null> {
+  try {
+    const wrapped = await SecureStore.getItemAsync(passwordWrapKey(userId));
+    if (!wrapped) return null;
+    const secretB64 = decryptFrom(
+      wrapped,
+      bytesToBase64(passwordPair.publicKey),
+      passwordPair.secretKey,
+    );
+    if (!secretB64) return null;
+    const secretKey = base64ToBytes(secretB64);
+    if (!secretKey || secretKey.length !== 32) return null;
+    const restored = (nacl.box.keyPair as unknown as {
+      fromSecretKey: (s: Uint8Array) => KeyPair;
+    }).fromSecretKey(secretKey);
+    const pair = { publicKey: restored.publicKey, secretKey: restored.secretKey };
+    // Band copy wahi asal key ho jo profile par published hai,
+    // tabhi use karo; warna PIN wala raasta hi chalega.
+    if (bytesToBase64(pair.publicKey) !== published) return null;
+    return pair;
+  } catch {
+    return null;
+  }
+}
+
 const ownCache = new Map<string, KeyPair>();
 // Login ke baad key peeche banti hai (Home turant khulta hai).
 // Chat usi beech khul jaye to decrypt ko key ka intezaar karna
@@ -146,6 +268,12 @@ const ownCache = new Map<string, KeyPair>();
 // aur decrypt/encrypt uske khatm hone ka intezaar karte hain.
 const unlockInFlight = new Map<string, Promise<KeyPair>>();
 const unlockSettledListeners = new Set<(userId: string) => void>();
+// Logout ke baad purana unlock khatm ho to woh key wapas phone par
+// na rakh de: har unlock apni generation leta hai, logout generation
+// badha deta hai aur purana kaam bina store/publish kiye ruk jata hai.
+const unlockGeneration = new Map<string, number>();
+const currentUnlockGeneration = (userId: string) =>
+  unlockGeneration.get(userId) ?? 0;
 
 /** Unlock khatm hone par khabar (PIN gate dobara check karta hai). */
 export function onPrivateKeyUnlockSettled(
@@ -167,13 +295,24 @@ const cachePublicKey = (userId: string, key: string): void => {
   publicKeyCache.set(userId, { key, at: Date.now() });
 };
 
-async function storeKeyPair(userId: string, pair: KeyPair): Promise<void> {
+async function storeKeyPair(
+  userId: string,
+  pair: KeyPair,
+  stillValid?: () => boolean,
+): Promise<void> {
+  if (stillValid && !stillValid()) return;
   ownCache.set(userId, pair);
   try {
     await SecureStore.setItemAsync(storageKey(userId), JSON.stringify({
       publicKey: bytesToBase64(pair.publicKey),
       secretKey: bytesToBase64(pair.secretKey),
     }));
+    // Logout beech me ho gaya ho to abhi rakhi key bhi hata do,
+    // warna sign-out ke baad key phone par reh jayegi.
+    if (stillValid && !stillValid()) {
+      ownCache.delete(userId);
+      await SecureStore.deleteItemAsync(storageKey(userId)).catch(() => undefined);
+    }
   } catch {
     logger.warn('Private key save failed');
   }
@@ -204,11 +343,20 @@ export function unlockPrivateData(
   userId: string,
   email: string,
   password: string,
-  options?: { requirePublish?: boolean },
+  options?: {
+    requirePublish?: boolean;
+    // Bhaari derive se pehle ka intezaar (login par pehla frame,
+    // register par profile row). Promise yahin turant register ho
+    // jata hai, isliye chat/inbox ko pata rehta hai ki unlock chal
+    // raha hai aur woh "Private" cache nahi karte; sirf derive
+    // der se shuru hota hai.
+    beforeDerive?: () => Promise<void>;
+  },
 ): Promise<KeyPair> {
   const running = unlockInFlight.get(userId);
   if (running) return running;
-  const work = unlockPrivateDataInner(userId, email, password, options)
+  const generation = currentUnlockGeneration(userId);
+  const work = unlockPrivateDataInner(userId, email, password, options, generation)
     .finally(() => {
       if (unlockInFlight.get(userId) === work) {
         unlockInFlight.delete(userId);
@@ -223,20 +371,33 @@ async function unlockPrivateDataInner(
   userId: string,
   email: string,
   password: string,
-  options?: { requirePublish?: boolean },
+  options: {
+    requirePublish?: boolean;
+    beforeDerive?: () => Promise<void>;
+  } | undefined,
+  generation: number,
 ): Promise<KeyPair> {
+  const stale = () => currentUnlockGeneration(userId) !== generation;
+  if (options?.beforeDerive) {
+    await options.beforeDerive().catch(() => undefined);
+  }
   const pair = await deriveKeyPairAsync(email, password);
+  // Logout ho chuka hai: key na rakho, na publish karo, na flag lagao.
+  if (stale()) return pair;
   // Password reset ke baad nayi password se alag key banti hai. Agar
   // is phone par PIN se wapas laayi hui purani key rakhi hai aur woh
   // profile ki public key se milti hai, to use mat badlo, warna
   // purana encrypted data phir band ho jayega.
   const stored = await getOwnKeyPair(userId);
-  const profileResult = await supabase
-    .from('profiles').select('public_key').eq('id', userId).maybeSingle()
-    .then((r) => r, () => ({ data: null, error: { code: 'network' } }));
+  const profileResult = await withNetworkTimeout(
+    supabase.from('profiles').select('public_key').eq('id', userId).maybeSingle(),
+    AUTH_TIMEOUTS.publishMs,
+    'Public key check',
+  ).then((r) => r, () => ({ data: null, error: { code: 'network' } }));
   const profile = profileResult.data;
   const published = typeof profile?.public_key === 'string' && profile.public_key
     ? profile.public_key : null;
+  if (stale()) return pair;
   if (profileResult.error && stored) {
     // Published key padh hi nahi paye (network/server). Aisi haalat
     // mein nayi derived key publish karke purani published key
@@ -252,22 +413,52 @@ async function unlockPrivateDataInner(
     // PIN se wapas laayi purani key hi asal key hai, use mat badlo.
     ownCache.set(userId, stored);
     cachePublicKey(userId, bytesToBase64(stored.publicKey));
+    // PIN pehle hi verify ho chuka hai aur bind sirf pending key
+    // na milne se ruka tha (nishan laga hai): asal key ko abhi
+    // naye password se band kar do, PIN dobara nahi aayega.
+    const bindPending = await SecureStore
+      .getItemAsync(pinBindPendingKey(userId)).catch(() => null);
+    if (bindPending === '1' && !stale()
+      && await savePasswordKeyWrap(userId, stored, pair)) {
+      await setKeyRecoveryNeeded(userId, false);
+      pendingPasswordPair.delete(userId);
+      return stored;
+    }
+    // Naye password wali key yaad rakho: PIN verify hote hi gate
+    // asal key ko is password se band kar dega.
+    pendingPasswordPair.set(userId, pair);
     // Recovery flag yahan saaf mat karo: password reset ke baad
     // login par PIN page ek baar aana hai, sahi PIN daalne par
     // hi flag hatega.
     return stored;
   }
   if (published && published !== bytesToBase64(pair.publicKey)) {
+    // PIN pehle verify ho chuka hai aur asal key is password se
+    // band rakhi hai to woh yahin khul jayegi: PIN har login par
+    // nahi maangega, data seedha aayega.
+    const bound = await openPasswordKeyWrap(userId, pair, published);
+    if (bound && !stale()) {
+      await setKeyRecoveryNeeded(userId, false);
+      await storeKeyPair(userId, bound, () => !stale());
+      cachePublicKey(userId, bytesToBase64(bound.publicKey));
+      pendingPasswordPair.delete(userId);
+      await SecureStore.deleteItemAsync(pinBindPendingKey(userId)).catch(() => undefined);
+      return bound;
+    }
     // Published key kisi aur (purani) password/PIN ki hai. Use
     // overwrite karna purana encrypted data kho dega, isliye yahan
     // ruk jao: nayi key publish/store nahi hogi, app recovery PIN
     // ya PIN-forgot raasta dikhayega. Rows waise ke waise rehte hain.
     ownCache.delete(userId);
-    await setKeyRecoveryNeeded(userId, true);
+    pendingPasswordPair.set(userId, pair);
+    if (!stale()) await setKeyRecoveryNeeded(userId, true);
     return pair;
   }
+  if (stale()) return pair;
   await setKeyRecoveryNeeded(userId, false);
-  await storeKeyPair(userId, pair);
+  await SecureStore.deleteItemAsync(pinBindPendingKey(userId)).catch(() => undefined);
+  await storeKeyPair(userId, pair, () => !stale());
+  if (stale()) return pair;
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
   const didPublish = await publishPublicKey(userId, bytesToBase64(pair.publicKey));
   if (!didPublish && options?.requirePublish) {
@@ -285,10 +476,17 @@ async function unlockPrivateDataInner(
  * the device (SecureStore + memory) and every cached public key.
  */
 export async function clearPrivateDataKeys(userId: string): Promise<void> {
+  // Chal raha unlock bekaar kar do: woh khatm hokar key/flag wapas
+  // nahi rakhega. Recovery flag bhi saaf — agla login published key
+  // se mismatch dekh kar flag dobara laga dega agar zaroorat ho.
+  unlockGeneration.set(userId, currentUnlockGeneration(userId) + 1);
+  unlockInFlight.delete(userId);
+  pendingPasswordPair.delete(userId);
   ownCache.delete(userId);
   publicKeyCache.clear();
   try {
     await SecureStore.deleteItemAsync(storageKey(userId));
+    await SecureStore.deleteItemAsync(recoveryNeededKey(userId));
   } catch {
     logger.warn('Private key delete failed');
   }

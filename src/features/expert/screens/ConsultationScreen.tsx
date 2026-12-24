@@ -2,14 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { decryptMessageRows } from '@/lib/privateData';
+import { decryptMessageRows, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { isLockedText } from '@/lib/privateDataCrypto';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { ChatMessage, GroupedConversation } from '@/types/Message';
-import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
@@ -17,7 +17,6 @@ import { peopleRoleLabel } from '@/src/features/shared/screens/NewChatScreen';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     chatClearPrefix,
@@ -35,6 +34,9 @@ import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { AutoRetry } from '@/components/AutoRetry';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -49,7 +51,7 @@ export default function ConsultationPage() {
     const profileId = profile?.id;
 
     const [searchText, setSearchText] = useState('');
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [messages, setMessages] = useState<ChatMessage[]>(() => session?.user.id ? peekScreenCache<ChatMessage[]>(session.user.id, 'expert-inbox') ?? [] : []);
     const [isSelectMode, setIsSelectMode] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [menuTarget, setMenuTarget] = useState<GroupedConversation | null>(null);
@@ -57,13 +59,10 @@ export default function ConsultationPage() {
     const [pinnedIds, setPinnedIds] = useState<string[]>([]);
     const [nicknameTarget, setNicknameTarget] = useState<GroupedConversation | null>(null);
     const [aliases, setAliases] = useState<{ [participantId: string]: string }>({});
-    const notifiedMessageIds = useRef(new Set<string>());
     const { blockedIds, block, unblock } = useBlockedUsers(session?.user.id ?? null);
-    const blockedIdsRef = useRef(blockedIds);
-    useLayoutEffect(() => { blockedIdsRef.current = blockedIds; }, [blockedIds]);
     const [loadError, setLoadError] = useState(false);
     // Pehla load pura hone tak "No Messages" nahi: skeleton.
-    const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
+    const [settledAccountId, setSettledAccountId] = useState<string | null>(() => session?.user.id && peekScreenCache(session.user.id, 'expert-inbox') ? session.user.id : null);
     // Hide cutoffs / partner profiles from the last load, so realtime
     // regrouping applies the same filters and names as loadMessages.
     const [clearCutoffs, setClearCutoffs] = useState(() => new Map<string, number>());
@@ -164,14 +163,16 @@ export default function ConsultationPage() {
                 return { kind: 'error' as const, ownerId };
             }
 
-            const clearCutoffs = await loadClearCutoffs(ownerId);
-
-            // Resolve partner names/types from profiles: when the expert
-            // sent last, the message row only carries the expert's name.
             const partnerIds = Array.from(new Set(messagesData.map(msg =>
                 msg.sender_id === ownerId ? msg.receiver_id : msg.sender_id)));
-            const { data: profilesData, error: profilesError } =
-                await fetchPublicProfilesByIds(partnerIds);
+            // Cutoffs, profiles aur decrypt saath-saath, skeleton
+            // seconds tak atka na rahe.
+            const [clearCutoffs, profilesResult, decryptedMessages] = await Promise.all([
+                loadClearCutoffs(ownerId),
+                fetchPublicProfilesByIds(partnerIds),
+                decryptMessageRows(messagesData, ownerId),
+            ]);
+            const { data: profilesData, error: profilesError } = profilesResult;
             let partnerProfiles = null;
             if (profilesError) {
                 logger.error('Error fetching partner profiles:', profilesError);
@@ -180,7 +181,6 @@ export default function ConsultationPage() {
                     profilesData.map(p => [p.id, { name: p.name, type: p.type, pic: p.profile_picture_index }]));
             }
 
-            const decryptedMessages = await decryptMessageRows(messagesData, ownerId);
             return {
                 kind: 'ok' as const, ownerId, messages: decryptedMessages,
                 clearCutoffs, partnerProfiles,
@@ -202,7 +202,33 @@ export default function ConsultationPage() {
         setLoadError(false);
         setSettledAccountId(result.ownerId);
         setMessages(result.messages);
+        // "Private" preview cache me nahi: key khulne par asal
+        // text hi dikhna chahiye.
+        if (!result.messages.some((item) => isLockedText(item.message))) {
+            saveScreenCache(result.ownerId, 'expert-inbox', result.messages, { persist: true });
+        }
     }, []);
+
+    // App restart ke baad disk cache se chats turant.
+    useEffect(() => {
+        const owner = session?.user.id;
+        if (!owner || peekScreenCache(owner, 'expert-inbox')) return;
+        let live = true;
+        void loadScreenCache<ChatMessage[]>(owner, 'expert-inbox').then((cached) => {
+            if (!live || !cached) return;
+            setMessages((prev) => prev.length > 0 ? prev : cached);
+            setSettledAccountId(owner);
+        });
+        return () => { live = false; };
+    }, [session?.user.id]);
+
+    // Login wala unlock khatm hote hi dobara load: "Private"
+    // preview asal text ban jayega.
+    useEffect(() => onPrivateKeyUnlockSettled((settledUserId) => {
+        if (settledUserId === profileId) {
+            void loadMessagesData(profileId).then(applyMessages);
+        }
+    }), [profileId, loadMessagesData, applyMessages]);
 
     // Reload on focus so returning from a chat refreshes previews.
     useFocusEffect(
@@ -235,18 +261,10 @@ export default function ConsultationPage() {
                     // decrypt before the preview ever renders.
                     const [newMessage] = await decryptMessageRows(
                         [payload.new as ChatMessage], profile.id);
-                    // Generic text only: never put sender name or message
-                    // content in a lock-screen notification. Blocked
-                    // senders and duplicates stay silent.
-                    if (newMessage.id && !notifiedMessageIds.current.has(newMessage.id) &&
-                        !blockedIdsRef.current.has(newMessage.sender_id)) {
-                        notifiedMessageIds.current.add(newMessage.id);
-                        sendLocalNotification(
-                            'New message',
-                            'You have a new message',
-                            { type: 'message', senderId: newMessage.sender_id }
-                        ).catch(() => logger.warn('Local notification unavailable'));
-                    }
+                    // Phone notification yahan se nahi: unread watcher
+                    // (lib/unreadMessages) har naye message par ek
+                    // notification pehle se deta hai, yahan wala dusra
+                    // duplicate ban jaata tha.
                     setMessages(prev => prev.some(msg => msg.id === newMessage.id)
                         ? prev
                         : [newMessage, ...prev]);
@@ -558,12 +576,23 @@ export default function ConsultationPage() {
             (c.latest_message ?? '').toLowerCase().includes(searchTerm))
         : pinnedFirst;
 
+    // Skeleton sirf bina cache, pehle load tak. List aate hi key
+    // badalkar area dobara banta hai, skeleton overlap nahi karta.
+    const inboxBodyState = groupedConversations.length > 0
+        ? 'messages'
+        : isSearchMode
+            ? 'empty'
+            : resolveChatBodyState({
+                messageCount: 0,
+                initialLoadDone: settledAccountId === session?.user.id,
+                loadFailed: loadError,
+            });
+
     return (
         <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             {/* Header */}
             <View style={styles.header}>
-                <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
                 <View style={styles.headerTitleContainer}>
                     <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultations</Text>
                     <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
@@ -659,13 +688,9 @@ export default function ConsultationPage() {
                 </View>
             )}
 
-            <View style={styles.messagesArea}>
+            <View key={inboxBodyState} style={styles.messagesArea}>
                 {visibleConversations.length === 0 ? (
-                    resolveChatBodyState({
-                        messageCount: 0,
-                        initialLoadDone: settledAccountId === session?.user.id,
-                        loadFailed: loadError,
-                    }) === 'skeleton' && !isSearchMode ? (
+                    inboxBodyState === 'skeleton' ? (
                         <ChatLoadingSkeleton variant="inbox" />
                     ) : (
                         <View style={styles.emptyContainer}>
@@ -685,8 +710,8 @@ export default function ConsultationPage() {
                             ) : (
                                 <>
                                     <Ionicons name="chatbubbles-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
-                                    <Text style={styles.emptyTitle}>No chats yet</Text>
-                                    <Text style={styles.emptyText}>Tap New Chat above to start one.</Text>
+                                    <Text style={styles.emptyTitle}>No messages yet</Text>
+                                    <Text style={styles.emptyText}>Start a chat with New Chat above. When someone messages you, it will appear here.</Text>
                                 </>
                             )}
                         </View>
@@ -697,23 +722,17 @@ export default function ConsultationPage() {
                         renderItem={({ item }) => renderConversationItem({ item })}
                         keyExtractor={(item) => item.sender_id}
                         keyboardShouldPersistTaps="handled"
+                        removeClippedSubviews={false}
                         showsVerticalScrollIndicator={false}
                         initialNumToRender={12}
                         maxToRenderPerBatch={10}
                         windowSize={9}
-                        removeClippedSubviews
-                        style={styles.messagesList}
+                                                style={styles.messagesList}
+                                                contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
                     />
                 )}
             </View>
 
-            <View style={styles.footer}>
-                <Text style={styles.footerText}>
-                    {searchText
-                        ? `${visibleConversations.length} conversation${visibleConversations.length === 1 ? '' : 's'} found`
-                        : `${groupedConversations.length} active conversation${groupedConversations.length === 1 ? '' : 's'}`}
-                </Text>
-            </View>
 
             <PostMenuSheet
                 visible={!!menuTarget}
@@ -765,6 +784,7 @@ export default function ConsultationPage() {
                 }}
             />
             <ReportReasonHost />
+            <PanelTabBar panel="expert" active="messages" />
         </KeyboardAvoidingView>
     );
 }
@@ -790,12 +810,12 @@ const styles = StyleSheet.create({
     },
     headerTitleContainer: {
         flex: 1,
-        alignItems: 'center',
+        alignItems: 'flex-start',
     },
     headerSubtitle: {
         color: '#4B4560',
         fontSize: 16,
-        textAlign: 'center',
+        textAlign: 'left',
     },
     backButton: {
         minWidth: 44,
@@ -817,7 +837,7 @@ const styles = StyleSheet.create({
         color: '#171233',
         fontSize: 24,
         fontWeight: 'bold',
-        textAlign: 'center',
+        textAlign: 'left',
         marginBottom: 5,
     },
     searchContainer: {
@@ -951,18 +971,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#D86B6B',
         borderRadius: 4,
         marginLeft: 10,
-    },
-    footer: {
-        backgroundColor: 'transparent',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderTopWidth: 1,
-        borderTopColor: '#EFE9FB',
-    },
-    footerText: {
-        fontSize: 14,
-        color: '#4B4560',
-        textAlign: 'center',
     },
     expertMessage: {
         backgroundColor: '#EFE9FB',

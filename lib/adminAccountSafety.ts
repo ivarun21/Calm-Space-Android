@@ -1,26 +1,8 @@
 import { supabase } from '@/lib/supabase';
-import { ADMIN_ACCOUNT_EMAIL } from '@/lib/adminUserManage';
+import { isAdminAccountEmail } from '@/lib/adminAccount';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 
-const emailIsAdminAccount = (email: unknown): boolean =>
-  typeof email === 'string' &&
-  email.trim().toLowerCase() === ADMIN_ACCOUNT_EMAIL;
-
-/**
- * Kya ye wahi ek Admin account hai? Email se pehchano, type se
- * nahi: panel check ke liye Admin apna role Student/Peer/Expert
- * kar le to bhi ye wahi account hai, isliye us par Block, Delete
- * ya Remove Authenticator kabhi nahi dikhna chahiye. Type ADMIN
- * ho to bhi Admin hi maano (email list mein na aaya ho to bhi
- * suraksha ke liye rok lagegi). Ye sirf rokne ke liye hai —
- * Admin hone ka saboot isVerifiedAdminAccount hai, ye nahi.
- */
-export function isAdminAccount(
-  target: { type?: unknown; email?: unknown } | null | undefined,
-): boolean {
-  if (!target) return false;
-  return emailIsAdminAccount(target.email) || target.type === 'ADMIN';
-}
+export { isAdminAccount } from '@/lib/adminAccount';
 
 export function isVerifiedAdminAccount(
   requestedId: string | null | undefined,
@@ -40,11 +22,11 @@ export function isVerifiedAdminAccount(
   // account verify hota hai — type yahan jaan-boojh kar nahi dekha
   // jata. Dusra koi account, type ADMIN ho tab bhi, isse Admin
   // nahi banta.
-  if (!emailIsAdminAccount(profile?.email)) return false;
+  if (!isAdminAccountEmail(profile?.email)) return false;
   const authEmail = typeof authenticatedEmail === 'string'
     ? authenticatedEmail.trim()
     : '';
-  return authEmail === '' || emailIsAdminAccount(authEmail);
+  return authEmail === '' || isAdminAccountEmail(authEmail);
 }
 
 export function isAllowedAdminRoleChange(

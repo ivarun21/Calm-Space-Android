@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Text, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { MoodGrid } from '@/components/student/MoodGrid';
 

@@ -30,7 +30,7 @@ export function ProfileProgressRing({
   useEffect(() => {
     Animated.timing(progress, {
       toValue: clamped,
-      duration: 450,
+      duration: 135,
       useNativeDriver: false,
     }).start();
   }, [clamped, progress]);

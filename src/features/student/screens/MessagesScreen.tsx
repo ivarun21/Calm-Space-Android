@@ -5,9 +5,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { decryptMessageRows } from '@/lib/privateData';
+import { decryptMessageRows, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { isLockedText } from '@/lib/privateDataCrypto';
 import { ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -25,7 +26,6 @@ import {
   parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { Alert } from '@/lib/appAlert';
-import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -38,11 +38,14 @@ import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { AutoRetry } from '@/components/AutoRetry';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
-export default function MessagesPage({ chatPathname = '/student/chat', newChatPathname = '/student/new-chat' }: { chatPathname?: string; newChatPathname?: string } = {}) {
+export default function MessagesPage({ chatPathname = '/student/chat', newChatPathname = '/student/new-chat', panel = 'student' }: { chatPathname?: string; newChatPathname?: string; panel?: 'student' | 'admin' } = {}) {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
   const signedInUserId = session?.user.id ?? null;
@@ -65,7 +68,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   const realtimeReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [searchText, setSearchText] = useState('');
-  const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
+  const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>(() => signedInUserId ? peekScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox') ?? [] : []);
   const [isSelectMode, setIsSelectMode] = useState(false);
   // Selection holds partner ids, not latest-message ids: a poll that
   // brings a newer message must not silently drop the selection.
@@ -75,10 +78,9 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [nicknameTarget, setNicknameTarget] = useState<ReceivedMessage | null>(null);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
-  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   // Pehla load pura hone tak "No Conversations" nahi: skeleton.
-  const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
+  const [settledAccountId, setSettledAccountId] = useState<string | null>(() => signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
 
   // A screen may stay mounted through account switching: account
   // badalte hi purana inbox render me hi saaf.
@@ -86,11 +88,11 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   if (prevAccountId !== signedInUserId) {
     setPrevAccountId(signedInUserId);
     setAliases({});
-    setSentMessages([]);
+    setSentMessages(signedInUserId ? peekScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox') ?? [] : []);
     setSelectedMessages([]);
     setIsSelectMode(false);
     setPinnedIds([]);
-    setSettledAccountId(null);
+    setSettledAccountId(signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
   }
 
   // Profile load fail ya profile row missing (fetch succeeded, no
@@ -165,11 +167,16 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       }
 
       if (messages) {
-        const cutoffs = await loadClearCutoffs(profileId);
+        // Cutoffs, decrypt aur partner profiles saath-saath: ek ke
+        // baad ek wait karne se skeleton seconds tak atka rehta tha.
+        const rawPartnerIds = Array.from(new Set(messages.map(msg =>
+          msg.sender_id === profileId ? msg.receiver_id : msg.sender_id)));
+        const [cutoffs, decryptedMessages, profilesResult] = await Promise.all([
+          loadClearCutoffs(profileId),
+          decryptMessageRows(messages, profileId),
+          fetchPublicProfilesByIds(rawPartnerIds),
+        ]);
         if (!isLatest() || profileId !== activeAccountRef.current) return;
-        // Locally hidden conversations stay hidden until a newer message.
-        const decryptedMessages = await decryptMessageRows(messages, profileId);
-        if (!isLatest()) return;
         const visibleMessages = decryptedMessages.filter(msg => {
           const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
           return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
@@ -184,9 +191,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
           participantIds.add(partnerId);
         });
 
-        // Fetch names for all participants from profiles table
-        const { data: profilesData, error: profilesError } =
-          await fetchPublicProfilesByIds(Array.from(participantIds));
+        const { data: profilesData, error: profilesError } = profilesResult;
 
         if (profilesError) {
           logger.error('Error fetching participant profiles:', profilesError);
@@ -243,6 +248,13 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         const transformedMessages = Array.from(conversationMap.values())
           .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
         setSentMessages(transformedMessages);
+        // "Private" preview cache me mat rakho: key khulte hi
+        // asal preview aana chahiye, purana placeholder nahi.
+        const hasPrivatePreview = transformedMessages.some((item: any) =>
+          isLockedText(String(item.message ?? '').replace(/^You: /, '')));
+        if (!hasPrivatePreview) {
+          saveScreenCache(profileId, 'inbox', transformedMessages, { persist: true });
+        }
         void loadAliases(Array.from(participantIds), sequence);
       }
     } catch (error) {
@@ -258,6 +270,25 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       }
     }
     }, [profileId, loadAliases, loadClearCutoffs]);
+
+  // App restart ke baad bhi cache se chats turant: disk copy
+  // memory me lao, skeleton sirf tab jab cache bhi na ho.
+  useEffect(() => {
+    if (!signedInUserId || peekScreenCache(signedInUserId, 'inbox')) return;
+    let live = true;
+    void loadScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox').then((cached) => {
+      if (!live || !cached || signedInUserId !== activeAccountRef.current) return;
+      setSentMessages((prev) => prev.length > 0 ? prev : cached);
+      setSettledAccountId(signedInUserId);
+    });
+    return () => { live = false; };
+  }, [signedInUserId]);
+
+  // Login wala unlock khatm hote hi inbox dobara load: pehle load
+  // me jo preview "Private" tha woh asal text ban jayega.
+  useEffect(() => onPrivateKeyUnlockSettled((settledUserId) => {
+    if (settledUserId === profileId) void loadSentMessages();
+  }), [profileId, loadSentMessages]);
 
   // Load once on focus, then poll only while the message inbox is visible.
   // Realtime primary hai; poll sirf 60s fallback hai agar socket miss ho jaye.
@@ -605,7 +636,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   };
 
   const onRefresh = async () => {
-    setRefreshing(true);
     try {
       // No profile row yet: retrying messages alone can never succeed,
       // so refetch the profile first.
@@ -626,8 +656,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       await loadSentMessages();
     } catch (error) {
       logger.error('Error refreshing messages:', error);
-    } finally {
-      setRefreshing(false);
     }
   };
 
@@ -716,12 +744,25 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     );
   };
 
+  // Skeleton sirf tab jab cache bhi na ho aur pehla load baki ho.
+  // Cache/list aate hi state badalta hai aur neeche wala key poora
+  // area dobara banata hai, taaki skeleton list ke upar ghost bankar
+  // overlap na kare.
+  const inboxBodyState = sentMessages.length > 0
+    ? 'messages'
+    : searchText.length > 0
+      ? 'empty'
+      : resolveChatBodyState({
+          messageCount: 0,
+          initialLoadDone: settledAccountId !== null && settledAccountId === signedInUserId,
+          loadFailed: loadError,
+        });
+
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerTitleContainer}>
           <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Conversations</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
@@ -805,7 +846,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       )}
 
       {/* Content Area */}
-      <View style={styles.messagesArea}>
+      <View key={inboxBodyState} style={styles.messagesArea}>
         {isSelectMode && filteredMessages.length > 0 && (
           <View style={[styles.footer, { backgroundColor: '#FDEBD7' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
@@ -816,11 +857,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 
         {/* My Messages View */}
         {filteredMessages.length === 0 ? (
-          (authLoading || Boolean(signedInUserId)) && resolveChatBodyState({
-            messageCount: 0,
-            initialLoadDone: settledAccountId !== null && settledAccountId === signedInUserId,
-            loadFailed: loadError,
-          }) === 'skeleton' && searchText.length === 0 ? (
+          (authLoading || Boolean(signedInUserId)) && inboxBodyState === 'skeleton' ? (
             <ChatLoadingSkeleton variant="inbox" />
           ) : (
             <View style={styles.emptyContainer}>
@@ -854,10 +891,9 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               ) : (
                 <>
                   <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
-                  <Text style={styles.emptyTitle}>No Conversations Yet</Text>
+                  <Text style={styles.emptyTitle}>No messages yet</Text>
                   <Text style={styles.emptyText}>
-                    You haven&apos;t started any conversations yet.
-                    When experts, peers, or the support team message you, your conversations will appear here.
+Start a chat with New Chat above. When someone messages you, it will appear here.
                   </Text>
                 </>
               )}
@@ -872,30 +908,15 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               initialNumToRender={12}
               maxToRenderPerBatch={10}
               windowSize={9}
-              removeClippedSubviews
-              keyboardShouldPersistTaps="handled"
+                            keyboardShouldPersistTaps="handled"
+              removeClippedSubviews={false}
               style={styles.messagesList}
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                  tintColor="#5B4BC4"
-                  colors={['#5B4BC4']}
-                />
-              }
+              contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
             />
           )
         }
       </View>
 
-      {/* Footer */}
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          {searchText
-              ? `${filteredMessages.length} conversation${filteredMessages.length === 1 ? '' : 's'} found`
-              : `${sentMessages.length} active conversation${sentMessages.length === 1 ? '' : 's'}`}
-        </Text>
-      </View>
 
       <PostMenuSheet
         visible={!!menuTarget}
@@ -944,6 +965,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         }}
       />
       <ReportReasonHost />
+      <PanelTabBar panel={panel} active="messages" isPeer={profile?.type === 'PEER'} registration={profile?.registration_number ? String(profile.registration_number) : undefined} />
     </View>
   );
 }
@@ -951,6 +973,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: 'transparent',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -979,7 +1002,7 @@ const styles = StyleSheet.create({
   },
   headerTitleContainer: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   debugRefreshButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
@@ -1001,13 +1024,13 @@ const styles = StyleSheet.create({
     color: '#171233',
     fontSize: 24,
     fontWeight: 'bold',
-    textAlign: 'center',
+    textAlign: 'left',
     marginBottom: 5,
   },
   headerSubtitle: {
     color: '#4B4560',
     fontSize: 16,
-    textAlign: 'center',
+    textAlign: 'left',
   },
   searchContainer: {
     paddingHorizontal: 20,
@@ -1050,6 +1073,7 @@ const styles = StyleSheet.create({
   },
   messagesArea: {
     flex: 1,
+    backgroundColor: 'transparent',
   },
   messagesList: {
     flex: 1,
@@ -1150,6 +1174,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   footer: {
+    marginBottom: GLASS_TAB_BAR_SPACE,
     backgroundColor: '#F7F0FE',
     paddingVertical: 10,
     paddingHorizontal: 20,

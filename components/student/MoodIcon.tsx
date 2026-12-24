@@ -1,4 +1,3 @@
-import React from 'react';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 // Own mood faces, drawn as vector icons. Genuine yellow face like

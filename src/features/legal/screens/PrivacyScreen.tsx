@@ -1,4 +1,3 @@
-import React from 'react';
 import { ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 
 import { useRouter } from 'expo-router';

@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
@@ -20,7 +21,7 @@ import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
-import { useCommunityBadge } from '@/lib/useCommunityBadge';
+import { setCommunityOpen, useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
@@ -56,22 +57,6 @@ import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 // with a taller status bar/notch so nothing touches it.
 const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
 
-// Greeting and the small icon beside the date follow the time of
-// day, same as the student front page.
-function getGreeting() {
-  const hour = new Date().getHours();
-  return hour < 12 ? 'Morning Calm' : hour < 17 ? 'Afternoon Calm' : hour < 21 ? 'Evening Calm' : 'Night Calm';
-}
-
-function timeOfDayIcon() {
-  const now = new Date();
-  const time = now.getHours() + now.getMinutes() / 60;
-  if (time >= 5 && time < 8) return { name: 'weather-sunset-up' as const, color: '#E08A2E' };
-  if (time >= 8 && time < 17) return { name: 'weather-sunny' as const, color: '#E8A812' };
-  if (time >= 17 && time < 19.5) return { name: 'weather-sunset-down' as const, color: '#D96C4A' };
-  return { name: 'weather-night' as const, color: '#6E6A85' };
-}
-
 export default function ExpertHome() {
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardComposerInset();
@@ -96,6 +81,13 @@ export default function ExpertHome() {
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
   const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
+  // Community tab khula ho to badge na badhe.
+  useEffect(() => {
+    if (activeTab !== 'community') return;
+    setCommunityOpen(session?.user.id, true);
+    markCommunitySeen();
+    return () => setCommunityOpen(session?.user.id, false);
+  }, [activeTab, session?.user.id, markCommunitySeen]);
   const { data: profile } = useProfile(session?.user.id);
   const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
     ? profile.profile_picture_index
@@ -114,7 +106,7 @@ export default function ExpertHome() {
   const {
     posts, loadingPosts, postsError, refetchPosts, fetchNextPage, hasNextPage, deletePost, createPost,
     fetchComments, addComment, deleteOwnComment,
-  } = useCommunity(profile?.registration_number?.toString());
+  } = useCommunity(profile?.registration_number?.toString(), activeTab === 'community');
   const { block } = useBlockedUsers(session?.user.id ?? null);
 
   // Community add-post / comments (existing modals reused).
@@ -463,6 +455,7 @@ export default function ExpertHome() {
 
         <KeepAliveTab active={activeTab === 'community'}>
           <ExpertCommunityTab
+            active={activeTab === 'community'}
             posts={posts}
             loadingPosts={loadingPosts}
             postsError={postsError}
@@ -647,6 +640,7 @@ const TabBar = ({ activeTab, setActiveTab, blurTarget, communityBadge, markCommu
         { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
         { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
         { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'community', badge: communityBadge, onPress: () => { markCommunitySeen?.(); setActiveTab('community'); } },
+        { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.push('/expert/consultation' as never) },
         { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/expert/expert-setting') },
       ]}
     />

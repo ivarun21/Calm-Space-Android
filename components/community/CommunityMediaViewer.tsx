@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
-import { ActivityIndicator,
-  Modal, Pressable, StyleSheet, View,
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, View,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -35,7 +34,7 @@ export function CommunityMediaViewer({ uri, type, visible, onClose }: {
     .numberOfTaps(2)
     .onEnd(() => {
       const next = scale.value > 1 ? 1 : 2;
-      scale.value = withTiming(next, { duration: 200 });
+      scale.value = withTiming(next, { duration: 60 });
       savedScale.value = next;
     });
   const imageStyle = useAnimatedStyle(() => ({
@@ -59,12 +58,12 @@ export function CommunityMediaViewer({ uri, type, visible, onClose }: {
               </Animated.View>
             </GestureDetector>
           ) : (
-            <ActivityIndicator color="#FFFFFF" accessibilityLabel="Loading media" />
+            null
           )
         ) : signed ? (
           <CommunityVideoPlayer uri={signed} style={styles.video} />
         ) : (
-          <ActivityIndicator color="#FFFFFF" accessibilityLabel="Loading media" />
+          null
         )}
         <Pressable
           onPress={onClose}

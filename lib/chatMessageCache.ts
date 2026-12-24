@@ -114,8 +114,12 @@ export function saveCachedMessages(
     }
     return message;
   });
+  // Jo ab bhi "Private" hai woh cache me jaaye hi nahi: key
+  // khulne ke baad wahi placeholder asal chat ki jagah dikhta
+  // rehta tha. Asal text aate hi wohi message cache ho jayega.
   const clean = sanitizeCachedMessages(
-    [...withOriginal], accountId, contactId);
+    withOriginal.filter(message => !isLockedText(message.message)),
+    accountId, contactId);
   if (clean.length === 0) return;
   // Re-insert so Map order = least-recently-saved first, then trim
   // this account's memory cache to the conversation limit.

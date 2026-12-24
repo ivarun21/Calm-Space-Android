@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
@@ -131,7 +131,8 @@ export function ActivityLogs() {
   [accountId]);
   const [data, setData] = useState<LogsData>(
     () => cachedUsers() ?? { users: [] });
-  const [recentRows, setRecentRows] = useState<ActivityRow[]>([]);
+  const [recentRows, setRecentRows] = useState<ActivityRow[]>(() => accountId ? peekScreenCache<ActivityRow[]>(accountId, 'admin-recent-logs') ?? [] : []);
+  const [recentLoaded, setRecentLoaded] = useState(() => Boolean(accountId && peekScreenCache(accountId, 'admin-recent-logs')));
   const [recentFailed, setRecentFailed] = useState(false);
   const [recentHasMore, setRecentHasMore] = useState(false);
   const [recentLoadingMore, setRecentLoadingMore] = useState(false);
@@ -171,7 +172,9 @@ export function ActivityLogs() {
     });
     setRecentHasMore(page.length === RECENT_PAGE);
     setRecentFailed(false);
-  }, []);
+    setRecentLoaded(true);
+    if (from === 0 && accountId) saveScreenCache(accountId, 'admin-recent-logs', page);
+  }, [accountId]);
 
   const loadRecentLogs = useCallback(async (from: number) => {
     try {
@@ -665,7 +668,7 @@ export function ActivityLogs() {
           content is never shown here.
         </Text>
         {rowsLoading ? (
-          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading user activity" />
+          null
         ) : rowsFailed ? (
           <View>
             <Text style={styles.empty}>Activity could not be loaded.</Text>
@@ -707,7 +710,7 @@ export function ActivityLogs() {
         accessibilityLabel="Search users in activity logs"
       />
       {loading ? (
-        <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading activity logs" />
+        null
       ) : failed ? (
         <View>
           <Text style={styles.empty}>Logs could not be loaded.</Text>
@@ -747,6 +750,8 @@ export function ActivityLogs() {
           <Text style={styles.empty}>Recent logs could not be loaded.</Text>
           <AutoRetry onRetry={() => { void load(); }} />
         </View>
+      ) : recentRows.length === 0 && !recentLoaded ? (
+        null
       ) : recentRows.length === 0 ? (
         <Text style={styles.empty}>No activity recorded yet.</Text>
       ) : recentRows.map((row) => {

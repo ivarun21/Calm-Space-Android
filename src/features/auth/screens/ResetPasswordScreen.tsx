@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
@@ -146,9 +146,7 @@ export default function ResetPassword() {
 
   if (isChecking) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color="#5B4BC4" />
-      </View>
+      <View style={styles.container} />
     );
   }
 

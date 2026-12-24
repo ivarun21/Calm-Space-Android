@@ -5,7 +5,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
@@ -26,7 +26,7 @@ export default function ExpertChangePassword() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { session } = useAuth();
-  const { data: profile, isLoading } = useProfile(session?.user.id);
+  const { data: profile } = useProfile(session?.user.id);
 
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -111,20 +111,6 @@ export default function ExpertChangePassword() {
     }
   }
 
-  if (isLoading) {
-    return (
-      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
-        <View style={styles.header}>
-          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
-          <View style={styles.refreshButton} />
-        </View>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 }}>
-          <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading" />
-        </View>
-      </LinearGradient>
-    );
-  }
 
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>

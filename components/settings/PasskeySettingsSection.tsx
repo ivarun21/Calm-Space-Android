@@ -1,7 +1,7 @@
 // Settings section: passkey status. Same section for student, expert
 // and admin. While the platform pieces are missing (see lib/passkey.ts)
 // this explains the status plainly instead of showing a broken button.
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import {
   deletePasskey, isPasskeyAvailable, listPasskeys, registerPasskey,

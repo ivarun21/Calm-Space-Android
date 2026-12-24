@@ -2,11 +2,10 @@ import { supabase } from "@/lib/supabase";
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout } from "@/lib/networkTimeout";
 import { Profile } from "@/types/Profile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Toast from "react-native-toast-message";
 import { logger } from "@/lib/logger";
 import { storageService } from "@/lib/storageService";
 import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
-import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
+import { isAuthenticatedProfileOwner } from "@/lib/profileSafety";
 import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
 import { duplicateMessage } from "@/lib/accountSettings";
 import { deletionFailureMessage, isAccountGoneAfterDelete, isDeletionServiceMissing } from "@/lib/accountDeletion";
@@ -78,47 +77,9 @@ export const useProfile = (userId: string | null | undefined) => {
       return data as Profile;
     },
     enabled: !!userId,
-  });
-};
-
-export const useSaveProfileChanges = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (data: { id: string; username: string; name: string }) => {
-      const { data: identity, error: identityError } = await supabase.auth.getUser();
-      if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
-        throw new Error('Cannot update another account');
-      }
-
-      const { error, data: updatedProfile } = await supabase
-        .from("profiles")
-        .update({
-          username: data.username,
-          name: data.name,
-        })
-        .eq("id", data.id)
-        .select(OWN_PROFILE_COLUMNS)
-        .maybeSingle();
-
-      if (error) throw new Error('Profile changes could not be saved');
-      if (!isConfirmedProfileDetailsUpdate(updatedProfile, data)) {
-        throw new Error('Profile changes were not confirmed');
-      }
-      return updatedProfile;
-    },
-
-    onSuccess: async (_, variables) => {
-      await queryClient.invalidateQueries({
-        queryKey: ['profile', variables.id],
-      });
-      Toast.show({
-        type: 'success',
-        text1: 'Changes saved',
-        text2: 'Your profile was updated successfully.',
-        position: 'bottom',
-      });
-    },
+    // Profile cache se turant: dobara kholne par network ka
+    // wait nahi, peeche fresh data aa jata hai.
+    staleTime: 5 * 60 * 1000,
   });
 };
 

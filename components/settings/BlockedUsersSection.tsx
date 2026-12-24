@@ -1,7 +1,7 @@
 // Blocked users ka alag box Settings ke main page par, Logout
 // button ke theek upar (Varun, 22 Dec). Pehle ye Preferences ke
 // andar chhupa tha. Function wahi: naam ke saath Unblock.
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';

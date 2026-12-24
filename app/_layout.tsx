@@ -25,7 +25,7 @@ import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepNavigationBarHidden } from '@/lib/immersiveNavigation';
-import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
+import { decideMfaGate, getMfaState, tokenAssuranceLevel, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
@@ -122,7 +122,11 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     ? 'clear'
     : mfa.checkKey === mfaCheckKey
       ? mfa.status
-      : mfa.clearedUserId === userId ? 'clear' : 'checking';
+      : mfa.clearedUserId === userId
+        // Token khud aal2 hai (authenticator pehle hi verify ho
+        // chuka hai) to loading overlay ka wait hi nahi: gate
+        // peeche phir bhi pakka check karta hai.
+        || tokenAssuranceLevel(accessToken) === 'aal2' ? 'clear' : 'checking';
   const mfaFactorId = mfa.checkKey === mfaCheckKey ? mfa.factorId : null;
   const [mfaCode, setMfaCode] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
@@ -186,12 +190,12 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     return () => { cancelled = true; };
   }, [userId, accessToken, foregroundNonce, mfaCheckKey]);
 
-  const submitMfaCode = async () => {
+  const submitMfaCode = async (enteredCode = mfaCode) => {
     if (!mfaFactorId || mfaBusy) return;
     setMfaBusy(true);
     setMfaError(null);
     try {
-      const result = await verifyMfaCode(mfaFactorId, mfaCode);
+      const result = await verifyMfaCode(mfaFactorId, enteredCode);
       if (!result.ok) { setMfaError(result.error); return; }
       setMfaCode('');
       setMfa({
@@ -277,6 +281,11 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     setRole({ userId, type });
   }), [userId]);
 
+  // PIN gate clear ho tabhi profile gate mount hoga (order: PIN,
+  // phir profile, phir home). Kis user ke liye clear hai woh saath
+  // rakha hai: account badalte hi purana clear naye par nahi lagega.
+  const [pinClearUserId, setPinClearUserId] = useState<string | null>(null);
+
   const decision = decideNavigationGuard({
     segments,
     sessionLoading,
@@ -311,7 +320,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <View style={{ flex: 1 }}>
       <AppBackground />
-      <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true, contentStyle: { backgroundColor: 'transparent' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true, contentStyle: { backgroundColor: '#F0E7FA' } }}>
         {/* Tab screens badalte hi turant aur saaf aati hain,
             koi cross-fade nahi, warna purani screen nayi ke
             upar ghuli hui dikhti hai (Varun, 22 Dec 2026). */}
@@ -319,6 +328,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         <Stack.Screen name="student/(home)/peer-screen" options={{ animation: 'none' }} />
         <Stack.Screen name="student/(community)/buddy-connect" options={{ animation: 'none' }} />
         <Stack.Screen name="student/(settings)/student-setting" options={{ animation: 'none' }} />
+        <Stack.Screen name="student/(settings)/student-profile" options={{ animation: 'none' }} />
+        <Stack.Screen name="student/(settings)/student-profile-edit" options={{ animation: 'none' }} />
         <Stack.Screen name="student/(support)/emergency" options={{ animation: 'none' }} />
         <Stack.Screen name="expert/(home)/expert-home" options={{ animation: 'none' }} />
         <Stack.Screen name="expert/(settings)/expert-setting" options={{ animation: 'none' }} />
@@ -358,6 +369,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
               autoFocus
               showDigits
               inputRef={mfaInputRef}
+              onComplete={(entered) => { void submitMfaCode(entered); }}
             />
           </View>
           {mfaError ? (
@@ -375,14 +387,34 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           </>
         </LinearGradient>
       )}
-      {userId && mfaStatus === 'clear' && decision.action === 'allow'
-        && ['student', 'expert', 'admin'].includes(segments[0] ?? '') && (
+      {userId && (
         <>
-          {/* Order: pehle Security PIN, phir profile update
-              (registration/phone), phir home. PIN gate upar
-              rehta hai, isliye PIN page pehle dikhta hai. */}
-          <ProfileDetailsGate userId={userId} />
-          <RecoveryPinGate userId={userId} email={session?.user.email ?? ''} />
+          {/* Order dikhne me wahi: pehle MFA, phir Security PIN,
+              phir profile update, phir home. Lekin dono gate ke
+              check session aate hi peeche parallel chalte hain
+              (active=false par page nahi dikhta), warna har gate
+              ka network check ek ke baad ek jud kar login ke
+              baad home ko 1 second se zyada rokta tha. Dono
+              gates userId key ke saath hain: account badle to
+              purani gate state naye account par nahi jaati. */}
+          <ProfileDetailsGate
+            key={`profile-${userId}`}
+            userId={userId}
+            active={mfaStatus === 'clear' && decision.action === 'allow'
+              && pinClearUserId === userId
+              && ['student', 'expert', 'admin'].includes(segments[0] ?? '')}
+          />
+          <RecoveryPinGate
+            key={`pin-${userId}`}
+            userId={userId}
+            email={session?.user.email ?? ''}
+            active={mfaStatus === 'clear' && decision.action === 'allow'
+              && ['student', 'expert', 'admin'].includes(segments[0] ?? '')}
+            onClearChange={(clear) => {
+              setPinClearUserId((prev) =>
+                clear ? userId : prev === userId ? null : prev);
+            }}
+          />
         </>
       )}
     </View>
@@ -414,7 +446,7 @@ export default function RootLayout() {
   // Ek second baad system font se aage badho, font baad me lag jayega.
   const [fontTimedOut, setFontTimedOut] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setFontTimedOut(true), 1000);
+    const timer = setTimeout(() => setFontTimedOut(true), 300);
     return () => clearTimeout(timer);
   }, []);
   const isReady = fontLoaded || fontError || fontTimedOut;
@@ -455,8 +487,10 @@ export default function RootLayout() {
         // top-level import hi app ko khulte hi gira deta tha.
         // Isliye yahan lazy + guarded load hai: module na mile
         // to check chhod kar app normal chalega.
-        const JailMonkey = (await import('jail-monkey')).default;
-        const Device = await import('expo-device');
+        const [jailMonkeyModule, Device] = await Promise.all([
+          import('jail-monkey'), import('expo-device'),
+        ]);
+        const JailMonkey = jailMonkeyModule.default;
         const isRooted = JailMonkey.isJailBroken();
         const isEmulator = !Device.isDevice;
         const isHooked = JailMonkey.hookDetected();

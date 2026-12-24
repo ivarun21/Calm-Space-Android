@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ElementRef } from 'react';
 import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -7,6 +7,7 @@ import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import {
+  bindRestoredKeyToPasswordWhenReady,
   getKeyRecoveryNeeded, getOwnKeyPair, isPrivateKeyUnlockInFlight,
   onPrivateKeyUnlockSettled, ownKeyMatchesPublished, startFreshPrivateData,
 } from '@/lib/privateData';
@@ -54,11 +55,26 @@ type Mode =
 // kabhi nahi maanga jayega, aur PIN set/restore kiye bina aage
 // koi tab nahi khulega: back ya network fail par bypass nahi,
 // network fail par app khud dobara try karta rahega.
-export default function RecoveryPinGate({ userId, email }: {
+export default function RecoveryPinGate({ userId, email, onClearChange, active = true }: {
   userId: string;
   email: string;
+  // active false = sirf peeche check chalao (MFA/role ke saath
+  // parallel), page tabhi dikhao jab order me iski baari aaye.
+  active?: boolean;
+  // Profile gate tabhi mount hoga jab PIN ka faisla clear ho:
+  // order hamesha PIN, phir profile, phir home.
+  onClearChange?: (clear: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>('checking');
+  // Pichhli baar pakka clear hua gate phone par yaad rakho:
+  // app khulte hi network check ka wait home ko rokta tha.
+  // Cache sirf tab lagta hai jab recovery flag na ho aur apni
+  // key phone par khuli ho; pakka server check peeche chalta
+  // hai aur kuch galat nikle to gate wapas aa jata hai.
+  const clearCacheKey = `calm.pinGateClear.${userId}`;
+  const saveClearCache = useCallback(() => {
+    void AsyncStorage.setItem(clearCacheKey, '1').catch(() => null);
+  }, [clearCacheKey]);
   const modeRef = useRef<Mode>('checking');
   const [pin, setPin] = useState('');
   const pinRef = useRef('');
@@ -67,6 +83,8 @@ export default function RecoveryPinGate({ userId, email }: {
     pinRef.current = pin;
   }, [mode, pin]);
   const [confirmPin, setConfirmPin] = useState('');
+  const pinInputRef = useRef<ElementRef<typeof TextInput> | null>(null);
+  const confirmPinRef = useRef<ElementRef<typeof TextInput> | null>(null);
   const [otp, setOtp] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -74,6 +92,12 @@ export default function RecoveryPinGate({ userId, email }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
+  const onClearChangeRef = useRef(onClearChange);
+  useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
+  useEffect(() => {
+    onClearChangeRef.current?.(active && mode === 'clear');
+  }, [mode, active]);
+  useEffect(() => () => { onClearChangeRef.current?.(false); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -90,7 +114,14 @@ export default function RecoveryPinGate({ userId, email }: {
       // peeche wala check page ko details par le jayega, lekin
       // user ne PIN daalna shuru kar diya ho to beech mein
       // page nahi badlega.
-      if (await getKeyRecoveryNeeded(userId)) {
+      const [recoveryNeeded, cachedClear] = await Promise.all([
+        getKeyRecoveryNeeded(userId),
+        AsyncStorage.getItem(clearCacheKey).catch(() => null),
+      ]);
+      if (!alive) return;
+      const fastClear = !recoveryNeeded && cachedClear === '1';
+      if (fastClear) setMode('clear');
+      if (recoveryNeeded) {
         if (!alive) return;
         setMode('restore');
         const hasPin = await withNetworkTimeout(
@@ -102,6 +133,22 @@ export default function RecoveryPinGate({ userId, email }: {
         }
         return;
       }
+      // Unlock chal raha ho to gate clear nahi hoga: pehle uska
+      // faisla, phir key khuli hai ya PIN chahiye woh pakka check.
+      // Bandha intezaar hai taaki atka unlock gate hamesha na roke.
+      const waitForUnlock = async () => {
+        if (!isPrivateKeyUnlockInFlight(userId)) return;
+        let off: () => void = () => undefined;
+        await Promise.race([
+          new Promise<void>((resolve) => {
+            off = onPrivateKeyUnlockSettled((settledUserId) => {
+              if (settledUserId === userId) resolve();
+            });
+          }),
+          new Promise<void>((resolve) => { setTimeout(resolve, 60_000); }),
+        ]);
+        off();
+      };
       let waitMs = 1000;
       while (alive) {
         try {
@@ -111,9 +158,14 @@ export default function RecoveryPinGate({ userId, email }: {
           if (!alive) return;
           // PIN save peeche chal raha hai (register ya yahin se):
           // set screen dobara mat dikhao, seedha aage jaane do.
-          if (isRecoveryPinSavePending(userId)) { setMode('clear'); return; }
+          if (isRecoveryPinSavePending(userId)) {
+            await waitForUnlock();
+            if (alive) { saveClearCache(); setMode('clear'); }
+            return;
+          }
           if (hasPin === null) throw new Error('PIN check pending');
           if (!hasPin) {
+            void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
             // Set PIN screen turant dikhao. Key login ke saath peeche
             // banti rehti hai; PIN save wala kaam background me key
             // ready hone ka intezaar karke khud retry karta hai.
@@ -122,23 +174,37 @@ export default function RecoveryPinGate({ userId, email }: {
           }
           // Key band ho (password forgot ke baad purani key is
           // phone par nahi, ya published key se nahi milti) to
-          // sahi PIN daalne par hi asal chat khulegi. Unlock
-          // peeche chal raha ho to abhi Home roko mat: woh khatm
-          // hote hi neeche wala listener dobara check karke PIN
-          // page le aayega. Galat PIN par data band hi rahega,
-          // chat "Private" dikhegi, delete kabhi nahi hoga.
-          if (!isPrivateKeyUnlockInFlight(userId)) {
-            const open = await ownKeyMatchesPublished(userId)
-              && (await getOwnKeyPair(userId)) !== null;
-            if (!alive) return;
-            if (!open) {
-              setMode('restore');
-              return;
-            }
+          // sahi PIN daalne par hi asal chat khulegi. Unlock chal
+          // raha ho to gate clear mat karo: uske khatm hone ka
+          // intezaar karke phir pakka check karo, warna Home khul
+          // jaata tha aur PIN page beech me wapas aata tha. Galat
+          // PIN par data band hi rahega, chat "Private" dikhegi,
+          // delete kabhi nahi hoga.
+          // PIN hai aur recovery flag nahi: home turant kholo.
+          // Key khuli hai ya nahi, ye pakka check peeche chalega;
+          // band nikli to restore page wapas aayega aur private
+          // data tab tak encrypted hi rahega (chat "Private").
+          // Pehle yahin unlock (650ms delay + PBKDF2 derive) ka
+          // intezaar home ko 1 second se zyada rokta tha.
+          saveClearCache();
+          setMode('clear');
+          await waitForUnlock();
+          if (!alive) return;
+          if (await getKeyRecoveryNeeded(userId)) {
+            void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
+            if (modeRef.current === 'clear' && !pinRef.current) setMode('restore');
+            return;
+          }
+          const open = await ownKeyMatchesPublished(userId)
+            && (await getOwnKeyPair(userId)) !== null;
+          if (!alive) return;
+          if (!open) {
+            void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
+            if (modeRef.current === 'clear' && !pinRef.current) setMode('restore');
+            return;
           }
           // PIN hai aur data khula hai: dusri band copy na ho to bana do.
           void ensureAccountRecoveryWrap(userId);
-          setMode('clear');
           return;
         } catch {
           if (!alive) return;
@@ -148,7 +214,7 @@ export default function RecoveryPinGate({ userId, email }: {
       }
     })();
     return () => { alive = false; };
-  }, [userId]);
+  }, [userId, clearCacheKey, saveClearCache]);
 
   // Login wala unlock Home ke peeche chalta hai. Gate pehle clear
   // ho gaya ho aur unlock ke baad pata chale ki key band hai
@@ -198,12 +264,12 @@ export default function RecoveryPinGate({ userId, email }: {
   // Sign out sirf Settings se hota hai, PIN screen par koi
   // escape button nahi (Varun, 22 Dec 2026).
   useEffect(() => {
-    if (mode === 'clear') return;
+    if (!active || mode === 'clear') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
-  }, [mode]);
+  }, [mode, active]);
 
-  if (mode === 'clear') return null;
+  if (!active || mode === 'clear') return null;
   // PIN check par bhi wahi ek loading screen jo app open par dikhti hai.
   if (mode === 'checking') return <AppLoadingScreen overlay zIndex={85} elevation={26} />;
 
@@ -220,29 +286,39 @@ export default function RecoveryPinGate({ userId, email }: {
     }
   };
 
-  const submitSet = () => {
+  const submitSet = (enteredPin = pin, enteredConfirm = confirmPin) => {
     if (busy) return;
-    if (!isValidRecoveryPin(pin) || pin !== confirmPin) {
+    if (!isValidRecoveryPin(enteredPin) || enteredPin !== enteredConfirm) {
       setError('Enter the same 6-digit PIN twice.');
       return;
     }
     setError(null);
     // PIN save peeche chalta rahega, user turant home par jayega.
     // Save fail ho to upar wala listener PIN page wapas layega.
-    saveRecoveryPinInBackground(userId, email, pin);
+    saveRecoveryPinInBackground(userId, email, enteredPin);
+    // Fresh start / details-restore ke baad wali key bhi naye
+    // password se band ho jaye, warna agle login par PIN phir
+    // maangega. Register par pending key nahi hoti, kuch nahi hota.
+    void bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
+    saveClearCache();
     setMode('clear');
   };
 
-  const submitRestore = () => run(async () => {
-    if (!isValidRecoveryPin(pin) && !/^\d{4}$/.test(pin)) {
+  const submitRestore = (enteredPin = pin) => run(async () => {
+    if (!isValidRecoveryPin(enteredPin) && !/^\d{4}$/.test(enteredPin)) {
       setError('Enter your 6-digit Security PIN.');
       return;
     }
-    const ok = await restoreKeyPairWithPin(userId, email, pin).catch(() => false);
+    const ok = await restoreKeyPairWithPin(userId, email, enteredPin).catch(() => false);
     if (!ok) {
       setError('That PIN did not open your saved data. Try again, or use Forgot PIN below.');
       return;
     }
+    // PIN ek baar verify ho gaya: asal key ko naye password se
+    // band kar do, taaki aage usi password se login par data
+    // aaye aur PIN har baar na maange (Varun, 24 Dec 2026).
+    await bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
+    saveClearCache();
     setMode('clear');
   });
 
@@ -309,8 +385,8 @@ export default function RecoveryPinGate({ userId, email }: {
     setError(null);
   });
 
-  const submitForgotOtp = () => run(async () => {
-    const ok = await verifyResetOtp(email, otp).catch(() => false);
+  const submitForgotOtp = (enteredOtp = otp) => run(async () => {
+    const ok = await verifyResetOtp(email, enteredOtp).catch(() => false);
     if (!ok) {
       setError('That code is not valid. Check the code, or ask for a new code.');
       return;
@@ -418,10 +494,19 @@ export default function RecoveryPinGate({ userId, email }: {
                   This 6-digit PIN protects your private data.
                   Keep it safe and do not share it.
                 </Text>
-                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
-                <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} inputRef={pinInputRef}
+                  onComplete={(entered) => {
+                    if (confirmPin.length === 6) submitSet(entered, confirmPin);
+                    else confirmPinRef.current?.focus();
+                  }} />
+                <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} onFocus={scrollFocusedIntoView}
+                  inputRef={confirmPinRef}
+                  onComplete={(entered) => {
+                    if (pin.length === 6) submitSet(pin, entered);
+                    else pinInputRef.current?.focus();
+                  }} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
-                {button('Save PIN and Continue', submitSet)}
+                {button('Save PIN and Continue', () => submitSet())}
               </>
             )}
 
@@ -458,9 +543,10 @@ export default function RecoveryPinGate({ userId, email }: {
                 <Text style={styles.subtitle}>
                   Enter your 6-digit Security PIN to open your private data again.
                 </Text>
-                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView}
+                  onComplete={(entered) => { void submitRestore(entered); }} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
-                {button('Restore My Data', submitRestore)}
+                {button('Restore My Data', () => { void submitRestore(); })}
                 {link('Forgot PIN?', startForgotPin)}
               </>
             )}
@@ -474,9 +560,10 @@ export default function RecoveryPinGate({ userId, email }: {
                   see the code there and enter it below. The code works
                   for 5 minutes and only once.
                 </Text>
-                <PinBoxes label="Email Code" value={otp} onChange={setOtp} autoFocus showDigits onFocus={scrollFocusedIntoView} />
+                <PinBoxes label="Email Code" value={otp} onChange={setOtp} autoFocus showDigits onFocus={scrollFocusedIntoView}
+                  onComplete={(entered) => { void submitForgotOtp(entered); }} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
-                {button('Verify Code', submitForgotOtp)}
+                {button('Verify Code', () => { void submitForgotOtp(); })}
                 {link('Send a New Code', resendOtp)}
               </>
             )}

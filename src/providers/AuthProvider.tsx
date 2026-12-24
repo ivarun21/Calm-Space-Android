@@ -1,7 +1,7 @@
 import { logger } from '@/lib/logger';
 import { supabase } from "@/lib/supabase";
 import { Session } from "@supabase/supabase-js";
-import { createContext, PropsWithChildren, useContext, useEffect, useRef, useState } from "react";
+import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
 import { ensureDailyMoodReminder, registerForPushNotificationsAsync } from "@/lib/notificationService";
@@ -10,6 +10,7 @@ import { isAccountNotFoundError } from "@/lib/userError";
 import { uniqueChannelName } from "@/lib/realtimeChannel";
 import { clearLocalAccountData } from "@/lib/sessionLogout";
 import { runAppMaintenance } from "@/lib/appMaintenance";
+import { isAdminAccountEmail } from "@/lib/adminAccount";
 
 type AuthData = {
     session: Session | null;
@@ -20,7 +21,6 @@ const AuthContext = createContext<AuthData>({
     loading: true,
 });
 
-const ADMIN_EMAIL = 'calmspaces.admin@sgtuniversity.org';
 
 export default function AuthProvider({ children }: PropsWithChildren) {
     const [session, setSession] = useState<Session | null>(null);
@@ -114,7 +114,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
     const sessionUserId = session?.user.id ?? null;
     const sessionEmail = session?.user.email?.toLowerCase() ?? null;
     useEffect(() => {
-        if (!sessionUserId || sessionEmail === ADMIN_EMAIL) return;
+        if (!sessionUserId || isAdminAccountEmail(sessionEmail)) return;
         let active = true;
         let signingOut = false;
         const checkBlocked = async () => {
@@ -176,7 +176,10 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         };
     }, [sessionUserId, sessionEmail]);
 
-    return <AuthContext.Provider value={{ session, loading }}>{children}</AuthContext.Provider>;
+    // Value memo: har render par naya object banta tha, isliye
+    // useAuth wali har screen bina wajah dobara render hoti thi.
+    const value = useMemo(() => ({ session, loading }), [session, loading]);
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

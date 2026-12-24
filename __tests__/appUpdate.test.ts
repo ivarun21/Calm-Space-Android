@@ -169,7 +169,7 @@ describe('app update check', () => {
     expect(gate).toContain('BackHandler');
     expect(gate).toContain('readCachedAppVersionConfig');
     expect(gate).toContain('Later');
-    expect(adminSettings).toContain('<AppVersionSettingsSection key=');
+    expect(adminSettings).toContain('<AppVersionSettingsSection />');
   });
 
   it('migration: ek row, padhna khula, badalna sirf admin, seed 20/16', () => {

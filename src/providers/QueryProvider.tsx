@@ -7,15 +7,20 @@ const makeQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
-        // Load fail ho to app khud dobara try karta rehta hai,
-        // Retry button kahin nahi dikhta (Varun, 22 Dec 2026).
-        retry: true,
+        // Load fail ho to app khud dobara try karta hai, Retry
+        // button kahin nahi dikhta (Varun, 22 Dec 2026). Try
+        // bandhi hui hai: retry:true par hamesha fail hone wali
+        // query (band server, galat data) hamesha ke liye network
+        // aur battery khaati rehti thi. 2 retry ke baad query
+        // error me settle hoti hai; screen par aane / internet
+        // wapas aane par peeche phir try ho jata hai, spinner
+        // kahin nahi dikhta (Varun, 24 Dec 2026).
+        retry: 2,
         retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 15000),
         refetchOnReconnect: true,
-        // Tab switches reuse fresh data instead of refetching
-        // every time; pull-to-refresh and invalidation still
-        // force an update.
-        staleTime: 15_000,
+        // Screen cache se turant khulti hai; stale hone par
+        // background me fresh data aa jata hai, bina spinner.
+        staleTime: 60_000,
         gcTime: 30 * 60_000,
       },
     },

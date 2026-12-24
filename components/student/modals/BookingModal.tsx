@@ -272,9 +272,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </TouchableOpacity>
               </View>
               {loadingExperts ? (
-                <View style={styles.loadingRow}>
-                  <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading available people" />
-                </View>
+                null
               ) : directoryError && experts.length === 0 ? (
                 <>
                   <Text style={styles.infoText}>The list could not be loaded. Please check your connection and try again.</Text>
@@ -398,7 +396,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               {!selectedDate ? (
                 <Text style={styles.infoText}>Select a date to see available times.</Text>
               ) : loadingSlots ? (
-                <ActivityIndicator color={'#5B4BC4'} accessibilityLabel="Loading available times" />
+                null
               ) : slotsError ? (
                 <>
                   <Text style={styles.infoText}>{slotsError}</Text>

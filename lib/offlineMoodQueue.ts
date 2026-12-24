@@ -18,11 +18,28 @@ export interface QueuedMood {
 
 const keyFor = (userId: string) => `offline-mood-queue:${userId}`;
 
+/** Queue entry sahi shape ki hai ya nahi. Kharab (poison) entry
+ *  hamesha fail hokar peeche wali sahi entries ko bhi rok deti
+ *  thi, isliye woh padhte hi chhod di jati hai. */
+export function isValidQueuedMood(value: unknown): value is QueuedMood {
+  if (!value || typeof value !== 'object') return false;
+  const mood = value as Record<string, unknown>;
+  return typeof mood.emoji === 'string' && mood.emoji.length > 0
+    && typeof mood.label === 'string' && mood.label.length > 0
+    && typeof mood.entryDate === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(mood.entryDate)
+    && typeof mood.entryTime === 'string' && mood.entryTime.length > 0
+    && typeof mood.scheduledLabel === 'string'
+    && typeof mood.scheduleKey === 'string'
+    && (mood.notes === null || typeof mood.notes === 'string')
+    && typeof mood.userType === 'string' && mood.userType.length > 0;
+}
+
 export async function readQueuedMoods(userId: string): Promise<QueuedMood[]> {
   try {
     const raw = await AsyncStorage.getItem(keyFor(userId));
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.filter(isValidQueuedMood) : [];
   } catch {
     return [];
   }
@@ -50,8 +67,9 @@ export async function queueMood(userId: string, mood: QueuedMood): Promise<void>
 
 let flushing = false;
 
-// Sender true bole to entry queue se hat jati hai. Ek bhi fail ho
-// to baaki wahi ruk jati hain, agli baar phir try hoga.
+// Sender true bole to entry queue se hat jati hai. Ek entry fail
+// ho to woh queue me rehti hai lekin baaki phir bhi bheji jati
+// hain: ek kharab entry poori queue hamesha ke liye nahi rokegi.
 export async function flushQueuedMoods(
   userId: string,
   send: (mood: QueuedMood) => Promise<boolean>,
@@ -63,12 +81,15 @@ export async function flushQueuedMoods(
     const queue = await readQueuedMoods(userId);
     const remaining: QueuedMood[] = [];
     for (const mood of queue) {
-      if (remaining.length) { remaining.push(mood); continue; }
       const ok = await send(mood).catch(() => false);
       if (ok) sent += 1;
       else remaining.push(mood);
     }
-    if (sent) await writeQueuedMoods(userId, remaining);
+    // Poison entries read par hi gir gayi hain; queue badli ho to
+    // saaf wali hi wapas likho, warna woh har baar phir aayengi.
+    if (sent || remaining.length !== queue.length) {
+      await writeQueuedMoods(userId, remaining);
+    }
     return sent;
   } finally {
     flushing = false;

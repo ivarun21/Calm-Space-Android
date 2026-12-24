@@ -96,12 +96,32 @@ describe('account-safe logout', () => {
     (supabase.auth.signOut as jest.Mock).mockResolvedValue({ error: { message: 'Network' } });
     await expect(signOutCurrentSession()).rejects.toThrow('Sign-out');
     expect(clearLocalNotificationsAfterLogout).not.toHaveBeenCalled();
+    // SignOut fail par local data (private key/cache) saaf nahi hoga.
+    expect(clearPrivateDataKeys).not.toHaveBeenCalled();
+    expect(clearChatCacheForUser).not.toHaveBeenCalled();
     expect(registerForPushNotificationsAsync).toHaveBeenCalledWith('account-a');
   });
 
   it('clears local notifications after a successful signout', async () => {
     await signOutCurrentSession();
     expect(clearLocalNotificationsAfterLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('do baar ek saath logout ek hi kaam share karta hai', async () => {
+    let release: (value: { error: null }) => void = () => undefined;
+    (supabase.auth.signOut as jest.Mock).mockImplementation(
+      () => new Promise((resolve) => { release = resolve; }),
+    );
+    const first = signOutCurrentSession();
+    const second = signOutCurrentSession();
+    expect(second).toBe(first);
+    // signOut tak pahunchne do, phir chhodo.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    release({ error: null });
+    await expect(first).resolves.toEqual({
+      pushTokenRemoved: true, localNotificationsCleared: true,
+    });
+    expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
   });
 
   it('clearLocalAccountData removes journal, gratitude, prefs and keys', async () => {

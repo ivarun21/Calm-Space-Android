@@ -13,6 +13,9 @@
 
 import { supabase } from './supabase';
 import { isMissingRpcError } from './adminUpdates';
+import { isAdminAccount } from './adminAccount';
+
+export { ADMIN_ACCOUNT_EMAIL, isAdminAccount } from './adminAccount';
 
 export interface ManageableUser {
   id: string;
@@ -21,9 +24,6 @@ export interface ManageableUser {
   reg_no?: number | string | null;
   type?: string | null;
 }
-
-/** The one real admin account: never deletable, never demotable. */
-export const ADMIN_ACCOUNT_EMAIL = 'calmspaces.admin@sgtuniversity.org';
 
 /**
  * Play reviewer account (Test One). Deleting it would break Play
@@ -41,14 +41,6 @@ export function isReviewerAccount(
   if (!user) return false;
   if (emailOf(user) === REVIEWER_EMAIL) return true;
   return Number(user.reg_no) === REVIEWER_REGISTRATION;
-}
-
-export function isAdminAccount(
-  user: ManageableUser | null | undefined,
-): boolean {
-  if (!user) return false;
-  return (user.type ?? '').toUpperCase() === 'ADMIN' ||
-    emailOf(user) === ADMIN_ACCOUNT_EMAIL;
 }
 
 /**

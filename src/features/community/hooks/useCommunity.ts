@@ -9,7 +9,7 @@ import type { CommunityPost, PostComment } from '@/types/Community';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { filterBlockedContent } from '@/lib/userSafety';
 import {
-  isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostDelete,
+  isOwnedCommunityPost, isConfirmedCommunityPostDelete,
   isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert,
   isValidCommunityPostText, isValidCommunityText,
   getOwnedCommunityMediaPath, normalizeJoinedProfile,
@@ -32,7 +32,7 @@ import { requestEventPush } from '@/lib/notificationService';
 
 /** Community feed for the signed-in expert. Must not expose stale account data.
  * Database RLS remains responsible for reads and writes server-side. */
-export const useCommunity = (userRegNo: string | undefined) => {
+export const useCommunity = (userRegNo: string | undefined, enabled: boolean = true) => {
   const { session } = useAuth();
   const viewerId = session?.user.id ?? null;
   const activeAccount = useRef(viewerId);
@@ -47,15 +47,19 @@ export const useCommunity = (userRegNo: string | undefined) => {
   const queryClient = useQueryClient();
   const { blockedIds } = useBlockedUsers(viewerId);
 
-  const verifiedViewer = async (expectedId: string) => {
-    const { data, error } = await supabase.auth.getUser();
-    return !error && isMatchingCommunityAccount(expectedId, data.user?.id) &&
-      activeAccount.current === expectedId;
-  };
+  // Har query/post par server se getUser() bulana slow tha aur
+  // account jaanch asal me session + RLS se hoti hai. Yahan sirf
+  // ye pakka karo ki screen ab bhi usi account par hai jiske
+  // liye kaam shuru hua tha.
+  const verifiedViewer = async (expectedId: string) =>
+    activeAccount.current === expectedId;
 
   const { data: postPages, isLoading: loadingPosts, isError: postsError, refetch: refetchPosts, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['community_posts', viewerId],
-    enabled: Boolean(viewerId),
+    // Expert home par community tab khule tabhi feed laao: pehle
+    // home khulte hi feed fetch hoti thi chahe tab khule hi na.
+    // Cache me padi feed band gate par bhi dikhti rehti hai.
+    enabled: Boolean(viewerId) && enabled,
     initialPageParam: 0,
     // Memory limit: sabse taaza 200 posts (10 pages) se zyada
     // phone par nahi rehte, chahe feed kitna bhi bada ho.
@@ -191,22 +195,24 @@ export const useCommunity = (userRegNo: string | undefined) => {
         : null;
       uploadedMediaUrl = mediaUrl;
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
-      const createdAt = new Date().toISOString();
+      // created_at server ka default lagega: phone ki ghadi galat
+      // ho to post feed me galat jagah/time par dikhti thi.
       const { data, error } = await supabase.from('community_post').insert([{
         profile_id: owner,
         user_id: userRegNo,
         content: draft,
         media_url: mediaUrl,
         media_type: media?.type || null,
-        created_at: createdAt,
-      }]).select('id, profile_id').maybeSingle();
+      }]).select('id, profile_id, created_at').maybeSingle();
       if (error || !data || !isConfirmedCommunityPostInsert(data, owner)) {
         throw new Error('Post save not confirmed');
       }
       queryClient.setQueryData<CommunityPages>(
         ['community_posts', owner],
         (data2) => confirmOptimisticPost(data2, tempId, {
-          ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
+          ...optimistic, id: data.id, media_url: mediaUrl,
+          created_at: typeof data.created_at === 'string' && data.created_at
+            ? data.created_at : optimistic.created_at,
         }),
       );
       void recordAudit('community.post', 'community_post', String(data.id), {});

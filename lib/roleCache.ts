@@ -13,25 +13,43 @@ import { normalizeRole, type Role } from './rbac';
 
 export const ROLE_CACHE_KEY = 'calm_role_cache_v1';
 
+// Ek baar padha role memory me rakho: login redirect aur guard
+// dono wahi cache padhte the, do AsyncStorage round trip lagte
+// the. Save/clear memory ko bhi saath badalte hain.
+let memoryRole: { userId: string; type: Role } | null = null;
+let memoryRead: Promise<void> | null = null;
+
 export async function readCachedRole(userId: string): Promise<Role | null> {
-  try {
-    const raw = await AsyncStorage.getItem(ROLE_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { userId?: unknown; type?: unknown };
-    if (parsed.userId !== userId) return null;
-    return normalizeRole(typeof parsed.type === 'string' ? parsed.type : null);
-  } catch {
-    return null;
+  if (memoryRole?.userId === userId) return memoryRole.type;
+  if (!memoryRead) {
+    memoryRead = (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(ROLE_CACHE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { userId?: unknown; type?: unknown };
+        const type = normalizeRole(typeof parsed.type === 'string' ? parsed.type : null);
+        if (typeof parsed.userId === 'string' && type) {
+          memoryRole = { userId: parsed.userId, type };
+        }
+      } catch {
+        // Cache na mile to fresh check chalega.
+      }
+    })();
   }
+  await memoryRead;
+  return memoryRole?.userId === userId ? memoryRole.type : null;
 }
 
 export async function saveCachedRole(userId: string, type: string | null): Promise<void> {
   try {
     const role = normalizeRole(type);
     if (!role) {
+      memoryRole = null;
+      memoryRead = null;
       await AsyncStorage.removeItem(ROLE_CACHE_KEY);
       return;
     }
+    memoryRole = { userId, type: role };
     await AsyncStorage.setItem(ROLE_CACHE_KEY, JSON.stringify({ userId, type: role }));
   } catch {
     // Cache na save ho to bhi login nahi rukega, bas agli baar
@@ -40,6 +58,8 @@ export async function saveCachedRole(userId: string, type: string | null): Promi
 }
 
 export async function clearCachedRole(): Promise<void> {
+  memoryRole = null;
+  memoryRead = null;
   try {
     await AsyncStorage.removeItem(ROLE_CACHE_KEY);
   } catch {

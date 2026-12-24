@@ -9,6 +9,26 @@ import { uniqueChannelName } from '@/lib/realtimeChannel';
 
 const seenKey = (userId: string) => `community_last_seen:${userId}`;
 
+// Community khula hai ya nahi, screen ke bahar rakha hai: badge
+// wala hook Home par rehta hai jabki community dusri screen/tab
+// me khulti hai. Khula ho to nayi post badge nahi badhayegi —
+// user woh post dekh hi raha hai, seen time aage badhta rahega.
+const communityOpenCounts = new Map<string, number>();
+
+export function setCommunityOpen(
+  userId: string | null | undefined,
+  open: boolean,
+): void {
+  if (!userId) return;
+  const next = (communityOpenCounts.get(userId) ?? 0) + (open ? 1 : -1);
+  if (next <= 0) communityOpenCounts.delete(userId);
+  else communityOpenCounts.set(userId, next);
+}
+
+export function isCommunityOpen(userId: string | null | undefined): boolean {
+  return Boolean(userId) && (communityOpenCounts.get(userId as string) ?? 0) > 0;
+}
+
 export async function markCommunitySeen(userId: string | null | undefined) {
   if (!userId) return;
   try {
@@ -28,15 +48,28 @@ export function useCommunityBadge(userId: string | null | undefined) {
     userRef.current = userId;
   });
 
+  // Generation guard: markSeen / nayi recount ke baad purani
+  // recount ka der se aaya jawab badge wapas nahi badhayega.
+  const generationRef = useRef(0);
+
   const recount = useCallback(async () => {
     const owner = userRef.current;
     if (!owner) return;
+    const generation = ++generationRef.current;
+    const stale = () =>
+      generation !== generationRef.current || userRef.current !== owner;
     try {
+      if (isCommunityOpen(owner)) {
+        await markCommunitySeen(owner);
+        if (!stale()) setEntry({ userId: owner, count: 0 });
+        return;
+      }
       let lastSeen = await AsyncStorage.getItem(seenKey(owner));
+      if (stale()) return;
       if (!lastSeen) {
         // Pehli baar purani post badge me nahi ginni.
         await markCommunitySeen(owner);
-        setEntry({ userId: owner, count: 0 });
+        if (!stale()) setEntry({ userId: owner, count: 0 });
         return;
       }
       const { count: rows, error } = await supabase
@@ -44,7 +77,9 @@ export function useCommunityBadge(userId: string | null | undefined) {
         .select('id', { count: 'exact', head: true })
         .gt('created_at', lastSeen)
         .neq('profile_id', owner);
-      if (!error && userRef.current === owner) {
+      // Recount chalte-chalte community khul gaya ho to bhi
+      // badge nahi badhega.
+      if (!error && !stale() && !isCommunityOpen(owner)) {
         setEntry({ userId: owner, count: rows ?? 0 });
       }
     } catch {
@@ -71,6 +106,7 @@ export function useCommunityBadge(userId: string | null | undefined) {
   }, [userId, recount]);
 
   const markSeen = useCallback(() => {
+    generationRef.current += 1;
     const owner = userRef.current;
     setEntry(owner ? { userId: owner, count: 0 } : null);
     void markCommunitySeen(owner);

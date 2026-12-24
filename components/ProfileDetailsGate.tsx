@@ -26,7 +26,11 @@ type Mode = 'checking' | 'clear' | 'update';
 // Password ho hi nahi sakta. Dono bhare hon to koi extra
 // screen nahi aati. Sign out yahan nahi hai, woh sirf
 // Settings mein hai.
-export default function ProfileDetailsGate({ userId }: { userId: string }) {
+export default function ProfileDetailsGate({ userId, active = true }: {
+  userId: string;
+  // active false = check peeche chalao, page PIN ke baad hi dikhao.
+  active?: boolean;
+}) {
   const [mode, setMode] = useState<Mode>('checking');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -85,12 +89,12 @@ export default function ProfileDetailsGate({ userId }: { userId: string }) {
 
   // Back dabane par gate bypass nahi hota.
   useEffect(() => {
-    if (mode === 'clear') return;
+    if (!active || mode === 'clear') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
-  }, [mode]);
+  }, [mode, active]);
 
-  if (mode === 'clear') return null;
+  if (!active || mode === 'clear') return null;
   if (mode === 'checking') return <AppLoadingScreen overlay zIndex={80} elevation={24} />;
 
   const submit = async () => {

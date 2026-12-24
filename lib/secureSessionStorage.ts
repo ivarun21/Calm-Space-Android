@@ -34,12 +34,13 @@ export function createChunkedSecureStorage(store: KeyValueStore) {
       if (!raw.startsWith(MANIFEST_PREFIX)) return raw; // legacy plain value
       const count = Number.parseInt(raw.slice(MANIFEST_PREFIX.length), 10);
       if (!Number.isFinite(count) || count <= 0) return null;
-      const parts: string[] = [];
-      for (let i = 0; i < count; i += 1) {
-        const part = await store.getItemAsync(chunkKey(key, i));
-        if (part === null) return null; // incomplete write: treat as signed out
-        parts.push(part);
-      }
+      // Saare chunk saath-saath padho: ek-ek karke padhne se
+      // session restore har chunk ka time jod deta tha aur
+      // splash par loading dikhti thi.
+      const parts = await Promise.all(
+        Array.from({ length: count }, (_, i) => store.getItemAsync(chunkKey(key, i))),
+      );
+      if (parts.some((part) => part === null)) return null;
       return parts.join('');
     },
 
@@ -52,9 +53,8 @@ export function createChunkedSecureStorage(store: KeyValueStore) {
         for (let i = 0; i < value.length; i += CHUNK_SIZE) {
           chunks.push(value.slice(i, i + CHUNK_SIZE));
         }
-        for (let i = 0; i < chunks.length; i += 1) {
-          await store.setItemAsync(chunkKey(key, i), chunks[i]);
-        }
+        await Promise.all(chunks.map((chunk, i) =>
+          store.setItemAsync(chunkKey(key, i), chunk)));
         // Manifest last: a crash mid-write never exposes a partial session.
         await store.setItemAsync(key, `${MANIFEST_PREFIX}${chunks.length}`);
       }
@@ -70,9 +70,8 @@ export function createChunkedSecureStorage(store: KeyValueStore) {
       const count = await readManifestCount(key);
       await store.deleteItemAsync(key);
       if (count) {
-        for (let i = 0; i < count; i += 1) {
-          await store.deleteItemAsync(chunkKey(key, i));
-        }
+        await Promise.all(Array.from({ length: count }, (_, i) =>
+          store.deleteItemAsync(chunkKey(key, i))));
       }
     },
   };

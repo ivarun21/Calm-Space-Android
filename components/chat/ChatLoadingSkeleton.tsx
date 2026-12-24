@@ -9,8 +9,8 @@ export function ChatLoadingSkeleton({ variant = 'chat' }: { variant?: 'chat' | '
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.9, duration: 450, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.45, duration: 450, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.9, duration: 135, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.45, duration: 135, useNativeDriver: true }),
       ]),
     );
     loop.start();
@@ -56,6 +56,7 @@ export function ChatFadeIn({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   wrap: {
     flex: 1,
+    backgroundColor: 'transparent',
     paddingHorizontal: 16,
     paddingVertical: 20,
     gap: 14,

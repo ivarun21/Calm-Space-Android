@@ -1,7 +1,7 @@
 // Terms of service screen.
 import { useFonts } from 'expo-font';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, ScrollView, StatusBar, Text, View } from 'react-native';
+import { ScrollView, StatusBar, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/Colors';
 import { globalStyles } from '@/constants/GlobalStyles';
@@ -17,15 +17,10 @@ export default function TermsPage() {
     Tinos: require('@/assets/fonts/Tinos-Regular.ttf'),
   });
 
-  // Never leave a permanent blank screen: show progress while loading,
-  // and fall back to the default font if the bundled font fails.
-  if (!fontsLoaded && !fontError) {
-    return (
-      <View style={{ flex: 1, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-      </View>
-    );
-  }
+  // Font peeche load hota hai; screen fallback font se turant
+  // khulti hai, spinner par nahi rukti.
+  void fontsLoaded;
+  void fontError;
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>

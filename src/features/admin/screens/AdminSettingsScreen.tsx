@@ -1,9 +1,8 @@
-import { useAppRefresh } from '@/lib/useAppRefresh';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar, RefreshControl } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, StyleSheet, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
@@ -15,6 +14,8 @@ import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
+import { useAdminBadges } from '@/lib/useAdminBadges';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
@@ -63,10 +64,9 @@ export default function AdminSetting() {
   const helpSenderSeq = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const { blockedIds, toggleBlock } = useAdminBlockToggle(adminId);
-  const [refreshing, setRefreshing] = useState(false);
-  // Bumped on every refresh so the sections below (reports, app
-  // version, data cleanup) reload too, not just help messages.
-  const [childRefreshKey, setChildRefreshKey] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
+  // Location card par active location ka red-dot number.
+  const { locationCount } = useAdminBadges(adminId, Boolean(adminId));
 
   const loadHelpMessages = useCallback(async (viewerId: string | null): Promise<HelpLoad> => {
     const requestSeq = ++helpFetchSeq.current;
@@ -138,7 +138,6 @@ export default function AdminSetting() {
       Alert.alert('Help messages unavailable', 'Check your connection and try again.');
     }
     setIsLoading(false);
-    setRefreshing(false);
   }, []);
 
   const fetchHelpMessages = useCallback(async (isRefresh = false) => {
@@ -163,7 +162,6 @@ export default function AdminSetting() {
     if (!adminId) {
       setHelpMessages([]);
       setIsLoading(false);
-      setRefreshing(false);
     } else {
       const cached = peekScreenCache<HelpMessage[]>(adminId, 'admin-help');
       setHelpMessages(cached ?? []);
@@ -185,18 +183,6 @@ export default function AdminSetting() {
     return () => { void supabase.removeChannel(channel); };
   }, [adminId, fetchHelpMessages, loadHelpMessages, applyHelpMessages]);
 
-  const { refreshing: appRefreshing, onRefresh: refreshWholeApp } = useAppRefresh();
-  const onRefresh = async () => {
-    if (!adminId || refreshing) return;
-    setRefreshing(true);
-    setChildRefreshKey((key) => key + 1);
-    try {
-      // Poori app ka data sync; circle tab tak ghoomta rahega.
-      await Promise.all([fetchHelpMessages(true), refreshWholeApp()]);
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   const [deletingHelpId, setDeletingHelpId] = useState<string | null>(null);
   const handleDeleteHelpMessage = (messageId: string) => {
@@ -273,6 +259,7 @@ export default function AdminSetting() {
   };
 
   const handleLogout = async () => {
+    if (loggingOut) return;
     Alert.alert(
       'Logout',
       'Are you sure you want to logout?',
@@ -282,6 +269,7 @@ export default function AdminSetting() {
           text: 'Logout',
           style: 'destructive',
           onPress: async () => {
+            setLoggingOut(true);
             try {
               const status = await signOutCurrentSession();
               try {
@@ -290,13 +278,13 @@ export default function AdminSetting() {
                 // Authentication already signed out. Local legacy cache cleanup
                 // failure should not be misreported as a failed logout.
               }
+              void status;
               router.replace('/');
-              if (!status.pushTokenRemoved || !status.localNotificationsCleared) {
-                Alert.alert('Logout complete', 'Notification cleanup could not be fully confirmed.');
-              }
             } catch {
               // Keep the current screen rather than treating an error as logout.
               Alert.alert('Error', 'Logout could not be completed. Please try again.');
+            } finally {
+              setLoggingOut(false);
             }
           }
         }
@@ -334,7 +322,7 @@ export default function AdminSetting() {
     return (
       <View style={[styles.container, { justifyContent: 'center', padding: 24 }]}>
         <Text style={{ textAlign: 'center', color: '#171233' }}>
-          {session?.user.id && checkingAdmin ? 'Checking access...' : 'Support Team access required.'}
+          {session?.user.id && checkingAdmin ? '' : 'Support Team access required.'}
         </Text>
       </View>
     );
@@ -367,13 +355,10 @@ export default function AdminSetting() {
         style={{ flex: 1, paddingBottom: keyboardInset }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-      <ScrollView
+      <ScrollView removeClippedSubviews={false}
         style={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl refreshing={refreshing || appRefreshing} onRefresh={onRefresh} colors={['#5B4BC4']} progressBackgroundColor="#F7F0FE" />
-        }
       >
         {/* Quick Actions Section */}
         <View style={styles.section}>
@@ -384,9 +369,14 @@ export default function AdminSetting() {
               style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
               onPress={() => router.push('/admin/location')}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={locationCount > 0
+                ? `Manage Location, ${locationCount} active locations`
+                : 'Manage Location'}
             >
               <View style={styles.actionIconContainer}>
                 <Ionicons name="location" size={32} color="#5B4BC4" />
+                <UnreadBadge count={locationCount} />
               </View>
               <Text style={styles.actionTitle} numberOfLines={2}>Manage Location</Text>
               <Text style={styles.actionSubtitle} numberOfLines={2}>View & update locations</Text>
@@ -421,9 +411,7 @@ export default function AdminSetting() {
           </View>
 
           {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={'#5B4BC4'} />
-            </View>
+            null
           ) : helpMessages.length > 0 ? (
             <View style={styles.messageList}>
               {helpMessages.map((messageObj, index) => (
@@ -509,17 +497,17 @@ export default function AdminSetting() {
         </View>
 
         <View style={styles.section}>
-          <ContentReports key={`reports-${childRefreshKey}`} />
+          <ContentReports />
         </View>
 
         <View style={styles.section}>
-          <AppVersionSettingsSection key={`version-${childRefreshKey}`} />
+          <AppVersionSettingsSection />
         </View>
 
         {/* Data Cleanup: purana operational data counts ke saath,
             har delete par confirm. Private content kabhi nahi. */}
         <View style={styles.section}>
-          <DataCleanupSection key={`cleanup-${childRefreshKey}`} />
+          <DataCleanupSection />
         </View>
 
         {/* Account Section */}
@@ -568,16 +556,20 @@ export default function AdminSetting() {
           <BlockedUsersSection userId={adminId} />
 
           <TouchableOpacity
-            style={styles.logoutButton}
+            style={[styles.logoutButton, loggingOut && { opacity: 0.6 }]}
             onPress={handleLogout}
             activeOpacity={0.8}
+            disabled={loggingOut}
+            accessibilityRole="button"
+            accessibilityLabel="Logout"
+            accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
                 <Ionicons name="log-out-outline" size={24} color="#D64570" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
+                <Text style={styles.logoutText} numberOfLines={1}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
                 <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
@@ -611,7 +603,7 @@ export default function AdminSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: '#F0E7FA',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -708,6 +700,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   actionIconContainer: {
+    position: 'relative',
     width: 56,
     height: 56,
     borderRadius: 28,

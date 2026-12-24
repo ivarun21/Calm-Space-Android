@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { FIELD_LIMITS, validateChatMessage, validateText } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
@@ -30,6 +30,7 @@ import {
   decryptWithUser,
   encryptForUser,
   migratePlainSentMessages,
+  onPrivateKeyUnlockSettled,
   PrivateDataLockedError,
 } from '@/lib/privateData';
 import { fetchPublicProfileByRegistration, fetchPublicProfilesByIds } from '@/lib/publicProfiles';
@@ -287,7 +288,6 @@ export default function Chat() {
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
   const sendRequestInFlight = useRef(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [participantOnline, setParticipantOnline] = useState(false);
   const [participantLastSeen, setParticipantLastSeen] = useState<string | null>(null);
   const [alias, setAlias] = useState<string | null>(null);
@@ -854,7 +854,6 @@ export default function Chat() {
 
   // Pull-to-refresh handler
   const onRefresh = async () => {
-    setRefreshing(true);
     try {
       await Promise.all([
         loadChatMessages(),
@@ -862,8 +861,6 @@ export default function Chat() {
       ]);
     } catch (error) {
       logger.error('Error refreshing chat:', error);
-    } finally {
-      setRefreshing(false);
     }
   };
 
@@ -881,6 +878,11 @@ export default function Chat() {
       // Internet wapas aate hi chat taaza ho jaye.
       const unsubscribeOnline = subscribeOnline((isOnline) => {
         if (isOnline) void loadChatMessages();
+      });
+      // Login wala unlock khatm hote hi chat dobara load: jo
+      // message "Private" dikh raha tha woh asal ban jayega.
+      const unsubscribeUnlock = onPrivateKeyUnlockSettled((settledUserId) => {
+        if (settledUserId === signedInUserId) void loadChatMessages();
       });
       const unsubscribe = setupRealtimeSubscription();
       // Realtime se message turant append hota hai; poll sirf 60s
@@ -901,11 +903,12 @@ export default function Chat() {
           onlineTimeoutRef.current = null;
         }
         unsubscribeOnline();
+        unsubscribeUnlock();
         unsubscribe?.();
       };
     }, [resolvedParticipantId, chatKey, loadChatMessages,
       updateParticipantStatusFromMessages, loadAlias,
-      setupRealtimeSubscription])
+      setupRealtimeSubscription, signedInUserId])
   );
 
   const clearChat = () => {
@@ -1053,9 +1056,7 @@ export default function Chat() {
   if (isResolvingId || !resolvedParticipantId) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading chat" />
-        </View>
+        <View style={{ flex: 1 }} />
       </SafeAreaView>
     );
   }
@@ -1155,14 +1156,6 @@ export default function Chat() {
                 <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>No messages yet. Say hello to start the conversation.</Text>
               </View>
             )
-          }
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor="#5B4BC4"
-              colors={['#5B4BC4']}
-            />
           }
         />
         </ChatFadeIn>
