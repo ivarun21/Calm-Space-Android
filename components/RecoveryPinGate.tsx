@@ -7,6 +7,7 @@ import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import {
+  bindRestoredKeyToPassword,
   getKeyRecoveryNeeded, getOwnKeyPair, isPrivateKeyUnlockInFlight,
   onPrivateKeyUnlockSettled, ownKeyMatchesPublished, startFreshPrivateData,
 } from '@/lib/privateData';
@@ -280,6 +281,11 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
     // PIN save peeche chalta rahega, user turant home par jayega.
     // Save fail ho to upar wala listener PIN page wapas layega.
     saveRecoveryPinInBackground(userId, email, pin);
+    // Fresh start / details-restore ke baad wali key bhi naye
+    // password se band ho jaye, warna agle login par PIN phir
+    // maangega. Register par pending key nahi hoti, kuch nahi hota.
+    void bindRestoredKeyToPassword(userId).catch(() => false);
+    saveClearCache();
     setMode('clear');
   };
 
@@ -293,6 +299,11 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
       setError('That PIN did not open your saved data. Try again, or use Forgot PIN below.');
       return;
     }
+    // PIN ek baar verify ho gaya: asal key ko naye password se
+    // band kar do, taaki aage usi password se login par data
+    // aaye aur PIN har baar na maange (Varun, 24 Dec 2026).
+    await bindRestoredKeyToPassword(userId).catch(() => false);
+    saveClearCache();
     setMode('clear');
   });
 
