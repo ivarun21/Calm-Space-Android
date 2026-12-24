@@ -182,7 +182,8 @@
           "microphonePermission": "Calm Space uses your microphone only when you record a video with sound for a community post."
         }
       ],
-      "./plugins/withCameraPermission"
+      "./plugins/withCameraPermission",
+      "./plugins/withOtaBridge"
     ],
     "experiments": {
       "typedRoutes": true

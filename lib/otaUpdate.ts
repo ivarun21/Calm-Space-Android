@@ -19,6 +19,22 @@ import { logger } from './logger';
 let checking = false;
 const appStartedAt = Date.now();
 let lastToastUpdateId: string | null = null;
+let errorToastShown = false;
+
+// Aakhri check ka sach, taaki fail chup-chaap na rahe. Settings ya
+// debugging me ye dikhaya ja sakta hai.
+export type OtaStatus =
+  | { state: 'not-checked' }
+  | { state: 'up-to-date'; checkedAt: number }
+  | { state: 'downloading'; updateId: string }
+  | { state: 'downloaded'; updateId: string }
+  | { state: 'error'; message: string; checkedAt: number };
+
+let lastStatus: OtaStatus = { state: 'not-checked' };
+
+export function getOtaStatus(): OtaStatus {
+  return lastStatus;
+}
 
 /** Peeche update check + download. Kabhi throw nahi karta. */
 export async function checkForOtaUpdateInBackground(): Promise<void> {
@@ -26,8 +42,12 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
   checking = true;
   try {
     const result = await Updates.checkForUpdateAsync();
-    if (!result.isAvailable) return;
+    if (!result.isAvailable) {
+      lastStatus = { state: 'up-to-date', checkedAt: Date.now() };
+      return;
+    }
     const updateId = result.manifest?.id ?? 'update';
+    lastStatus = { state: 'downloading', updateId };
     if (lastToastUpdateId !== updateId) {
       lastToastUpdateId = updateId;
       Toast.show({
@@ -40,6 +60,7 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
     }
     const fetched = await Updates.fetchUpdateAsync();
     if (fetched.isNew) {
+      lastStatus = { state: 'downloaded', updateId };
       // App abhi-abhi khuli hai to update wahi laga do, taaki naya
       // kaam turant dikhe. App chal rahi ho to beech mein restart
       // nahi, update agle open par apne aap lag jayega.
@@ -62,10 +83,25 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
         visibilityTime: 3000,
       });
     }
-  } catch {
-    // Slow/no internet ya update server na mile: app waise hi
-    // chalti rahegi, agli baar khulne par phir try hoga.
-    logger.warn('OTA update check skipped');
+  } catch (error) {
+    // Pehle ye fail bilkul chup rehta tha, isliye pata hi nahi
+    // chalta tha update kyun nahi aaya. Ab asli wajah log me aur
+    // ek baar chhote message me dikhti hai; app phir bhi chalti
+    // rehti hai aur agli baar phir try hota hai.
+    const message =
+      error instanceof Error ? error.message : 'Update check failed';
+    lastStatus = { state: 'error', message, checkedAt: Date.now() };
+    logger.warn(`OTA update check failed: ${message}`);
+    if (!errorToastShown) {
+      errorToastShown = true;
+      Toast.show({
+        type: 'error',
+        text1: 'Update check failed',
+        text2: 'The app will try again next time it opens.',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+    }
   } finally {
     checking = false;
   }

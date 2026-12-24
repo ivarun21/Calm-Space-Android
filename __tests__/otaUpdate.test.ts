@@ -45,6 +45,6 @@ describe('on-air update background download', () => {
   it('internet na ho to app rukti nahi, error bahar nahi aata', async () => {
     mockCheck.mockRejectedValue(new Error('network'));
     await expect(checkForOtaUpdateInBackground()).resolves.toBeUndefined();
-    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledTimes(1);
   });
 });
