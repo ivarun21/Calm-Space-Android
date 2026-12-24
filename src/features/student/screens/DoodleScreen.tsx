@@ -379,11 +379,15 @@ export default function EnhancedDoodle() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Compact header: back + title share one row, canvas keeps the space */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 12, marginBottom: 8 }}>
-        <BackButton onPress={handleClose} accessibilityLabel="Go back" />
-        <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1 }} numberOfLines={1} adjustsFontSizeToFit>
+        <View style={{ width: 56, alignItems: 'flex-start' }}>
+          <BackButton onPress={handleClose} accessibilityLabel="Go back" />
+        </View>
+        <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           Digital Doodle
         </Text>
-        <ZoomLabel onRegister={registerZoomLabel} />
+        <View style={{ width: 56, alignItems: 'flex-end' }}>
+          <ZoomLabel onRegister={registerZoomLabel} />
+        </View>
       </View>
 
       {/* Color Palette - Pastel Colors */}
