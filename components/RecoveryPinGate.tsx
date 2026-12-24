@@ -7,7 +7,7 @@ import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import {
-  bindRestoredKeyToPassword,
+  bindRestoredKeyToPasswordWhenReady,
   getKeyRecoveryNeeded, getOwnKeyPair, isPrivateKeyUnlockInFlight,
   onPrivateKeyUnlockSettled, ownKeyMatchesPublished, startFreshPrivateData,
 } from '@/lib/privateData';
@@ -284,7 +284,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
     // Fresh start / details-restore ke baad wali key bhi naye
     // password se band ho jaye, warna agle login par PIN phir
     // maangega. Register par pending key nahi hoti, kuch nahi hota.
-    void bindRestoredKeyToPassword(userId).catch(() => false);
+    void bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
     saveClearCache();
     setMode('clear');
   };
@@ -302,7 +302,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
     // PIN ek baar verify ho gaya: asal key ko naye password se
     // band kar do, taaki aage usi password se login par data
     // aaye aur PIN har baar na maange (Varun, 24 Dec 2026).
-    await bindRestoredKeyToPassword(userId).catch(() => false);
+    await bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
     saveClearCache();
     setMode('clear');
   });

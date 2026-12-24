@@ -152,6 +152,33 @@ const passwordWrapKey = (userId: string) => `calm.passwordKeyWrap.${userId}`;
 // Login par bani nayi-password wali key, jab tak PIN verify na ho.
 // Sirf memory mein hai, logout par saaf ho jati hai.
 const pendingPasswordPair = new Map<string, KeyPair>();
+// PIN verify ho gaya lekin us pal login wala unlock khatm nahi
+// hua tha (PIN page flag se turant aa jata hai, derive peeche
+// chalta hai) ya session restore tha jisme password hi nahi
+// aaya: tab pending key memory mein hoti hi nahi aur bind chup
+// chaap fail ho jata tha, isliye PIN har login par phir aata
+// tha (Varun, 24 Dec 2026, OTA ke baad bhi). Ye nishan phone
+// par rehta hai: agla unlock asal key ko naye password se band
+// kar deta hai. Nishan sirf PIN verify ke baad lagta hai, isliye
+// bina PIN daale data kabhi apne aap band nahi hota.
+const pinBindPendingKey = (userId: string) => `calm.pinBindPending.${userId}`;
+
+async function savePasswordKeyWrap(
+  userId: string,
+  own: KeyPair,
+  passwordPair: KeyPair,
+): Promise<boolean> {
+  const wrapped = encryptForSelf(bytesToBase64(own.secretKey), passwordPair);
+  if (!wrapped) return false;
+  try {
+    await SecureStore.setItemAsync(passwordWrapKey(userId), wrapped);
+    await SecureStore.deleteItemAsync(pinBindPendingKey(userId));
+  } catch {
+    logger.warn('Password key wrap save failed');
+    return false;
+  }
+  return true;
+}
 
 /**
  * PIN/details verify ho chuka ho tab bulao: asal key ko is login
@@ -161,21 +188,46 @@ const pendingPasswordPair = new Map<string, KeyPair>();
 export async function bindRestoredKeyToPassword(userId: string): Promise<boolean> {
   const pending = pendingPasswordPair.get(userId);
   const own = await getOwnKeyPair(userId);
-  if (!pending || !own) return false;
-  if (bytesToBase64(pending.publicKey) === bytesToBase64(own.publicKey)) {
-    pendingPasswordPair.delete(userId);
-    return true;
-  }
-  const wrapped = encryptForSelf(bytesToBase64(own.secretKey), pending);
-  if (!wrapped) return false;
-  try {
-    await SecureStore.setItemAsync(passwordWrapKey(userId), wrapped);
-  } catch {
-    logger.warn('Password key wrap save failed');
+  if (!own) return false;
+  if (!pending) {
+    // Password wali key is session mein bani hi nahi (unlock
+    // chal raha hai ya session restore hai): nishan laga do,
+    // unlock khatm hote hi band copy ban jayegi.
+    try {
+      await SecureStore.setItemAsync(pinBindPendingKey(userId), '1');
+    } catch {
+      logger.warn('PIN bind pending save failed');
+    }
     return false;
   }
+  if (bytesToBase64(pending.publicKey) === bytesToBase64(own.publicKey)) {
+    pendingPasswordPair.delete(userId);
+    await SecureStore.deleteItemAsync(pinBindPendingKey(userId)).catch(() => undefined);
+    return true;
+  }
+  if (!await savePasswordKeyWrap(userId, own, pending)) return false;
   pendingPasswordPair.delete(userId);
+  await setKeyRecoveryNeeded(userId, false);
   return true;
+}
+
+/**
+ * PIN verify ke turant baad bulao: login wala unlock abhi chal
+ * raha ho to uske khatm hone ka intezaar karke bind karo, warna
+ * pending key na milne par bind fail ho jata tha aur PIN har
+ * login par wapas aata tha.
+ */
+export async function bindRestoredKeyToPasswordWhenReady(
+  userId: string,
+): Promise<boolean> {
+  const running = unlockInFlight.get(userId);
+  if (running) {
+    await Promise.race([
+      running.catch(() => null),
+      new Promise((resolve) => setTimeout(resolve, 60_000)),
+    ]);
+  }
+  return bindRestoredKeyToPassword(userId);
 }
 
 async function openPasswordKeyWrap(
@@ -361,6 +413,17 @@ async function unlockPrivateDataInner(
     // PIN se wapas laayi purani key hi asal key hai, use mat badlo.
     ownCache.set(userId, stored);
     cachePublicKey(userId, bytesToBase64(stored.publicKey));
+    // PIN pehle hi verify ho chuka hai aur bind sirf pending key
+    // na milne se ruka tha (nishan laga hai): asal key ko abhi
+    // naye password se band kar do, PIN dobara nahi aayega.
+    const bindPending = await SecureStore
+      .getItemAsync(pinBindPendingKey(userId)).catch(() => null);
+    if (bindPending === '1' && !stale()
+      && await savePasswordKeyWrap(userId, stored, pair)) {
+      await setKeyRecoveryNeeded(userId, false);
+      pendingPasswordPair.delete(userId);
+      return stored;
+    }
     // Naye password wali key yaad rakho: PIN verify hote hi gate
     // asal key ko is password se band kar dega.
     pendingPasswordPair.set(userId, pair);
@@ -379,6 +442,7 @@ async function unlockPrivateDataInner(
       await storeKeyPair(userId, bound, () => !stale());
       cachePublicKey(userId, bytesToBase64(bound.publicKey));
       pendingPasswordPair.delete(userId);
+      await SecureStore.deleteItemAsync(pinBindPendingKey(userId)).catch(() => undefined);
       return bound;
     }
     // Published key kisi aur (purani) password/PIN ki hai. Use
@@ -392,6 +456,7 @@ async function unlockPrivateDataInner(
   }
   if (stale()) return pair;
   await setKeyRecoveryNeeded(userId, false);
+  await SecureStore.deleteItemAsync(pinBindPendingKey(userId)).catch(() => undefined);
   await storeKeyPair(userId, pair, () => !stale());
   if (stale()) return pair;
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
