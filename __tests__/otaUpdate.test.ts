@@ -23,11 +23,11 @@ describe('on-air update background download', () => {
   });
 
   it('update mile to peeche download karke chhota message dikhata hai', async () => {
-    mockCheck.mockResolvedValue({ isAvailable: true });
+    mockCheck.mockResolvedValue({ isAvailable: true, manifest: { id: 'u1' } });
     mockFetch.mockResolvedValue({ isNew: true });
     await checkForOtaUpdateInBackground();
     expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(mockToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledTimes(2);
   });
 
   it('update na mile to kuch download nahi hota', async () => {

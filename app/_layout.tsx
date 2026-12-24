@@ -465,7 +465,17 @@ export default function RootLayout() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void checkForOtaUpdateInBackground();
     });
-    return () => sub.remove();
+    // Push hote hi hand-to-hand pata chale: app khuli ho to har
+    // 20 second me peeche check, download shuru hote hi toast.
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        void checkForOtaUpdateInBackground();
+      }
+    }, 20000);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
   }, []);
 
   // Immersive mode: Android navigation buttons stay hidden app-wide,

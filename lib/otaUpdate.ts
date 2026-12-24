@@ -17,7 +17,7 @@ import Toast from 'react-native-toast-message';
 import { logger } from './logger';
 
 let checking = false;
-let downloadedToastShown = false;
+let lastToastUpdateId: string | null = null;
 
 /** Peeche update check + download. Kabhi throw nahi karta. */
 export async function checkForOtaUpdateInBackground(): Promise<void> {
@@ -26,9 +26,19 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
   try {
     const result = await Updates.checkForUpdateAsync();
     if (!result.isAvailable) return;
+    const updateId = result.manifest?.id ?? 'update';
+    if (lastToastUpdateId !== updateId) {
+      lastToastUpdateId = updateId;
+      Toast.show({
+        type: 'info',
+        text1: 'Downloading update',
+        text2: 'Please wait a moment.',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+    }
     const fetched = await Updates.fetchUpdateAsync();
-    if (fetched.isNew && !downloadedToastShown) {
-      downloadedToastShown = true;
+    if (fetched.isNew) {
       Toast.show({
         type: 'success',
         text1: 'Update downloaded',
