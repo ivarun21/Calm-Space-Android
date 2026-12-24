@@ -17,7 +17,6 @@ import Toast from 'react-native-toast-message';
 import { logger } from './logger';
 
 let checking = false;
-const appStartedAt = Date.now();
 let lastToastUpdateId: string | null = null;
 let errorToastShown = false;
 
@@ -36,9 +35,20 @@ export function getOtaStatus(): OtaStatus {
   return lastStatus;
 }
 
+let pollStarted = false;
+
 /** Peeche update check + download. Kabhi throw nahi karta. */
 export async function checkForOtaUpdateInBackground(): Promise<void> {
-  if (checking || __DEV__ || !Updates.isEnabled) return;
+  if (__DEV__ || !Updates.isEnabled) return;
+  // Push hote hi secondon me pata chale: pehli call ke baad har
+  // 3 second me peeche check chalta rehta hai (pehle 20 second tha).
+  if (!pollStarted) {
+    pollStarted = true;
+    setInterval(() => {
+      void checkForOtaUpdateInBackground();
+    }, 3000);
+  }
+  if (checking) return;
   checking = true;
   let stage = 'check';
   try {
@@ -63,28 +73,18 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
     const fetched = await Updates.fetchUpdateAsync();
     if (fetched.isNew) {
       lastStatus = { state: 'downloaded', updateId };
-      // App abhi-abhi khuli hai to update wahi laga do, taaki naya
-      // kaam turant dikhe. App chal rahi ho to beech mein restart
-      // nahi, update agle open par apne aap lag jayega.
-      if (Date.now() - appStartedAt < 60000) {
-        Toast.show({
-          type: 'success',
-          text1: 'Update downloaded',
-          text2: 'Applying the update now.',
-          position: 'top',
-          visibilityTime: 2000,
-        });
-        stage = 'apply';
-        await Updates.reloadAsync();
-        return;
-      }
+      // Varun ka order: update download hote hi turant lag jaye,
+      // agle open ka intezaar nahi.
       Toast.show({
         type: 'success',
         text1: 'Update downloaded',
-        text2: 'It will apply next time you open the app.',
+        text2: 'Applying the update now.',
         position: 'top',
-        visibilityTime: 3000,
+        visibilityTime: 1500,
       });
+      stage = 'apply';
+      await Updates.reloadAsync();
+      return;
     }
   } catch (error) {
     // Pehle ye fail bilkul chup rehta tha, isliye pata hi nahi
