@@ -16,6 +16,7 @@ import { chatClearPrefix } from '@/lib/chatClearStorage';
 import { profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { logger } from '@/lib/logger';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
 import {
   beginPushLogout,
   endPushLogout,
@@ -95,36 +96,89 @@ export interface SessionLogoutResult {
  * unverified cleanup separately. It is not proof that remote token rows have
  * been revoked without the required Supabase RLS policy.
  */
-export async function signOutCurrentSession(): Promise<SessionLogoutResult> {
+// Ek hi logout ek baar chalega: do baar dabane / do screen se
+// ek saath aane par wahi kaam share hoga, dusra signOut beech me
+// ghus kar aadha saaf state nahi banayega.
+let logoutInFlight: Promise<SessionLogoutResult> | null = null;
+
+export function isLogoutInFlight(): boolean {
+  return logoutInFlight !== null;
+}
+
+export function signOutCurrentSession(): Promise<SessionLogoutResult> {
+  if (logoutInFlight) return logoutInFlight;
+  const work = signOutCurrentSessionInner().finally(() => {
+    if (logoutInFlight === work) logoutInFlight = null;
+  });
+  logoutInFlight = work;
+  return work;
+}
+
+async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
   let userId: string | null = null;
   let pushTokenRemoved = false;
   let signedOut = false;
   try {
-    const { data, error } = await supabase.auth.getUser();
+    // Har kadam bandha hua hai: slow network par logout hamesha
+    // ke liye atka na rahe, button busy state me fas na jaye.
+    const { data, error } = await withNetworkTimeout(
+      supabase.auth.getUser(), 10_000, 'Logout check',
+    ).catch(() => ({ data: { user: null }, error: new Error('timeout') }));
     if (!error) userId = data.user?.id ?? null;
+    if (!userId) {
+      // Server check time par na ho to phone par save session se
+      // user pehchano, warna signOut ke baad local saaf hi nahi
+      // hoga aur private key phone par reh jayegi.
+      const { data: sessionData } = await withNetworkTimeout(
+        supabase.auth.getSession(), 5_000, 'Logout check',
+      ).catch(() => ({ data: { session: null } }));
+      userId = sessionData.session?.user.id ?? null;
+    }
 
     if (userId) {
       beginPushLogout(userId);
-      await waitForPushRegistration(userId);
-      pushTokenRemoved = await revokeCurrentDevicePushToken(userId);
+      await withNetworkTimeout(
+        waitForPushRegistration(userId), 10_000, 'Push cleanup',
+      ).catch(() => undefined);
+      pushTokenRemoved = await withNetworkTimeout(
+        revokeCurrentDevicePushToken(userId), 15_000, 'Push cleanup',
+      ).catch(() => false);
 
-      const { data: latest, error: latestError } = await supabase.auth.getUser();
-      if (latestError || latest.user?.id !== userId) {
+      const { data: latest, error: latestError } = await withNetworkTimeout(
+        supabase.auth.getUser(), 10_000, 'Logout check',
+      ).catch(() => ({ data: { user: null }, error: new Error('timeout') }));
+      // Pakka dusra account dikhe tabhi roko; sirf timeout par
+      // logout rokna user ko andar fasaa deta tha.
+      if (!latestError && latest.user?.id && latest.user.id !== userId) {
         throw new Error('Active account changed during logout');
       }
     }
 
-    // Logout par is account ka saara local data saaf: chat/screen
-    // cache, journal, gratitude, settings prefs, private key.
-    if (userId) await clearLocalAccountData(userId);
-
-    const { error: signOutError } = await supabase.auth.signOut();
+    // Pehle signOut pakka karo, phir local data saaf karo. Ulta
+    // karne par signOut fail hone par bhi chat cache, private key
+    // aur profile/role cache ud jaata tha aur user andar rehte
+    // hue bhi apna data "Private" dekhne lagta tha.
+    const { error: signOutError } = await withNetworkTimeout(
+      supabase.auth.signOut(), 15_000, 'Sign out',
+    );
     if (signOutError) throw new Error('Sign-out could not be confirmed');
     signedOut = true;
 
+    // Logout pakka: ab is account ka saara local data saaf —
+    // chat/screen cache, journal, gratitude, settings prefs,
+    // private key, recovery flag, role/profile cache, aur chal
+    // raha unlock bhi bekaar (clearPrivateDataKeys ke andar).
+    if (userId) {
+      await withNetworkTimeout(
+        clearLocalAccountData(userId), 15_000, 'Local cleanup',
+      ).catch(() => undefined);
+    }
+
     return {
       pushTokenRemoved,
-      localNotificationsCleared: await clearLocalNotificationsAfterLogout(),
+      localNotificationsCleared: await withNetworkTimeout(
+        clearLocalNotificationsAfterLogout(), 10_000, 'Notification cleanup',
+      ).catch(() => false),
     };
   } finally {
     if (userId) {

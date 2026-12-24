@@ -49,7 +49,7 @@ import Toast from 'react-native-toast-message';
 import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
-import { useCommunityBadge } from '@/lib/useCommunityBadge';
+import { setCommunityOpen, useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
 import { KeepAliveTab } from '@/components/KeepAliveTab';
@@ -86,6 +86,13 @@ export default function AdminHome() {
     if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }
+  // Moderation (community) tab khula ho to badge na badhe.
+  useEffect(() => {
+    if (activeTab !== 'BuddyConnect') return;
+    setCommunityOpen(session?.user.id, true);
+    markCommunitySeen();
+    return () => setCommunityOpen(session?.user.id, false);
+  }, [activeTab, session?.user.id, markCommunitySeen]);
   const { isRationaleVisible, confirmRationale, cancelRationale } =
     useHomeNotifications({
       userId: hasAdminAccess ? session?.user.id : null,

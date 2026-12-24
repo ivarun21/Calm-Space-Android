@@ -54,9 +54,12 @@ type Mode =
 // kabhi nahi maanga jayega, aur PIN set/restore kiye bina aage
 // koi tab nahi khulega: back ya network fail par bypass nahi,
 // network fail par app khud dobara try karta rahega.
-export default function RecoveryPinGate({ userId, email }: {
+export default function RecoveryPinGate({ userId, email, onClearChange }: {
   userId: string;
   email: string;
+  // Profile gate tabhi mount hoga jab PIN ka faisla clear ho:
+  // order hamesha PIN, phir profile, phir home.
+  onClearChange?: (clear: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>('checking');
   const modeRef = useRef<Mode>('checking');
@@ -74,6 +77,12 @@ export default function RecoveryPinGate({ userId, email }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
+  const onClearChangeRef = useRef(onClearChange);
+  useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
+  useEffect(() => {
+    onClearChangeRef.current?.(mode === 'clear');
+  }, [mode]);
+  useEffect(() => () => { onClearChangeRef.current?.(false); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -102,6 +111,22 @@ export default function RecoveryPinGate({ userId, email }: {
         }
         return;
       }
+      // Unlock chal raha ho to gate clear nahi hoga: pehle uska
+      // faisla, phir key khuli hai ya PIN chahiye woh pakka check.
+      // Bandha intezaar hai taaki atka unlock gate hamesha na roke.
+      const waitForUnlock = async () => {
+        if (!isPrivateKeyUnlockInFlight(userId)) return;
+        let off: () => void = () => undefined;
+        await Promise.race([
+          new Promise<void>((resolve) => {
+            off = onPrivateKeyUnlockSettled((settledUserId) => {
+              if (settledUserId === userId) resolve();
+            });
+          }),
+          new Promise<void>((resolve) => { setTimeout(resolve, 60_000); }),
+        ]);
+        off();
+      };
       let waitMs = 1000;
       while (alive) {
         try {
@@ -111,7 +136,11 @@ export default function RecoveryPinGate({ userId, email }: {
           if (!alive) return;
           // PIN save peeche chal raha hai (register ya yahin se):
           // set screen dobara mat dikhao, seedha aage jaane do.
-          if (isRecoveryPinSavePending(userId)) { setMode('clear'); return; }
+          if (isRecoveryPinSavePending(userId)) {
+            await waitForUnlock();
+            if (alive) setMode('clear');
+            return;
+          }
           if (hasPin === null) throw new Error('PIN check pending');
           if (!hasPin) {
             // Set PIN screen turant dikhao. Key login ke saath peeche
@@ -122,19 +151,20 @@ export default function RecoveryPinGate({ userId, email }: {
           }
           // Key band ho (password forgot ke baad purani key is
           // phone par nahi, ya published key se nahi milti) to
-          // sahi PIN daalne par hi asal chat khulegi. Unlock
-          // peeche chal raha ho to abhi Home roko mat: woh khatm
-          // hote hi neeche wala listener dobara check karke PIN
-          // page le aayega. Galat PIN par data band hi rahega,
-          // chat "Private" dikhegi, delete kabhi nahi hoga.
-          if (!isPrivateKeyUnlockInFlight(userId)) {
-            const open = await ownKeyMatchesPublished(userId)
-              && (await getOwnKeyPair(userId)) !== null;
-            if (!alive) return;
-            if (!open) {
-              setMode('restore');
-              return;
-            }
+          // sahi PIN daalne par hi asal chat khulegi. Unlock chal
+          // raha ho to gate clear mat karo: uske khatm hone ka
+          // intezaar karke phir pakka check karo, warna Home khul
+          // jaata tha aur PIN page beech me wapas aata tha. Galat
+          // PIN par data band hi rahega, chat "Private" dikhegi,
+          // delete kabhi nahi hoga.
+          await waitForUnlock();
+          if (!alive) return;
+          const open = await ownKeyMatchesPublished(userId)
+            && (await getOwnKeyPair(userId)) !== null;
+          if (!alive) return;
+          if (!open) {
+            setMode('restore');
+            return;
           }
           // PIN hai aur data khula hai: dusri band copy na ho to bana do.
           void ensureAccountRecoveryWrap(userId);

@@ -2,14 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { decryptMessageRows } from '@/lib/privateData';
+import { decryptMessageRows, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { isLockedText } from '@/lib/privateDataCrypto';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { ChatMessage, GroupedConversation } from '@/types/Message';
-import { sendLocalNotification } from '@/lib/notificationService';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
@@ -58,10 +58,7 @@ export default function ConsultationPage() {
     const [pinnedIds, setPinnedIds] = useState<string[]>([]);
     const [nicknameTarget, setNicknameTarget] = useState<GroupedConversation | null>(null);
     const [aliases, setAliases] = useState<{ [participantId: string]: string }>({});
-    const notifiedMessageIds = useRef(new Set<string>());
     const { blockedIds, block, unblock } = useBlockedUsers(session?.user.id ?? null);
-    const blockedIdsRef = useRef(blockedIds);
-    useLayoutEffect(() => { blockedIdsRef.current = blockedIds; }, [blockedIds]);
     const [loadError, setLoadError] = useState(false);
     // Pehla load pura hone tak "No Messages" nahi: skeleton.
     const [settledAccountId, setSettledAccountId] = useState<string | null>(() => session?.user.id && peekScreenCache(session.user.id, 'expert-inbox') ? session.user.id : null);
@@ -203,8 +200,20 @@ export default function ConsultationPage() {
         setLoadError(false);
         setSettledAccountId(result.ownerId);
         setMessages(result.messages);
-        saveScreenCache(result.ownerId, 'expert-inbox', result.messages);
+        // "Private" preview cache me nahi: key khulne par asal
+        // text hi dikhna chahiye.
+        if (!result.messages.some((item) => isLockedText(item.message))) {
+            saveScreenCache(result.ownerId, 'expert-inbox', result.messages);
+        }
     }, []);
+
+    // Login wala unlock khatm hote hi dobara load: "Private"
+    // preview asal text ban jayega.
+    useEffect(() => onPrivateKeyUnlockSettled((settledUserId) => {
+        if (settledUserId === profileId) {
+            void loadMessagesData(profileId).then(applyMessages);
+        }
+    }), [profileId, loadMessagesData, applyMessages]);
 
     // Reload on focus so returning from a chat refreshes previews.
     useFocusEffect(
@@ -237,18 +246,10 @@ export default function ConsultationPage() {
                     // decrypt before the preview ever renders.
                     const [newMessage] = await decryptMessageRows(
                         [payload.new as ChatMessage], profile.id);
-                    // Generic text only: never put sender name or message
-                    // content in a lock-screen notification. Blocked
-                    // senders and duplicates stay silent.
-                    if (newMessage.id && !notifiedMessageIds.current.has(newMessage.id) &&
-                        !blockedIdsRef.current.has(newMessage.sender_id)) {
-                        notifiedMessageIds.current.add(newMessage.id);
-                        sendLocalNotification(
-                            'New message',
-                            'You have a new message',
-                            { type: 'message', senderId: newMessage.sender_id }
-                        ).catch(() => logger.warn('Local notification unavailable'));
-                    }
+                    // Phone notification yahan se nahi: unread watcher
+                    // (lib/unreadMessages) har naye message par ek
+                    // notification pehle se deta hai, yahan wala dusra
+                    // duplicate ban jaata tha.
                     setMessages(prev => prev.some(msg => msg.id === newMessage.id)
                         ? prev
                         : [newMessage, ...prev]);

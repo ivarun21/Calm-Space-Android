@@ -116,6 +116,9 @@ interface ExpertCommunityTabProps {
   onOpenPostMenu: (post: CommunityPostType) => void;
   onOpenAuthor: (post: CommunityPostType) => void;
   onEndReached?: () => void;
+  // KeepAlive tab peeche pada rehta hai: poll/realtime sirf
+  // active tab par chalega.
+  active?: boolean;
 }
 
 export const ExpertCommunityTab = ({
@@ -129,7 +132,8 @@ export const ExpertCommunityTab = ({
   onOpenComments,
   onOpenPostMenu,
   onOpenAuthor,
-  onEndReached
+  onEndReached,
+  active = true
 }: ExpertCommunityTabProps) => {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -137,7 +141,7 @@ export const ExpertCommunityTab = ({
   // New/edited/deleted posts from anyone refresh this feed live,
   // same debounced invalidate the student community uses.
   useEffect(() => {
-    if (!currentUserId) return;
+    if (!currentUserId || !active) return;
     const viewerId = currentUserId;
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
@@ -165,7 +169,7 @@ export const ExpertCommunityTab = ({
       clearInterval(pollTimer);
       void supabase.removeChannel(channel);
     };
-  }, [currentUserId, queryClient]);
+  }, [currentUserId, queryClient, active]);
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />

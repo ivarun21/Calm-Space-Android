@@ -28,12 +28,15 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
   const go = (href: string) => () => {
     if (href) router.replace(href as never);
   };
-  // Tab dabate hi seedha woh screen khulti hai. dismissTo purani
-  // screen ko stack me dhoondhta tha; tab param alag hone par woh
-  // milti nahi thi aur click atak jata tha (Community se Home
-  // nahi khulta tha, Varun 22 Dec 2026). replace hamesha chalta hai.
+  // Home tab par wapas jaana matlab stack me pehle se khuli Home
+  // par hi lautna hai. replace se dusri Home copy stack par ban
+  // jaati thi: back dabane par purani Home phir dikhti thi aur
+  // dono copies alag-alag tab state rakhti thi. dismissTo usi ek
+  // Home par pop karta hai aur tab param usi par laga deta hai;
+  // Home stack me na ho (seedha Settings khula ho) to woh current
+  // screen ki jagah Home rakh deta hai, click kabhi atakta nahi.
   const goHome = (href: string) => () => {
-    router.replace(href as never);
+    router.dismissTo(href as never);
   };
 
   let items: GlassTabItem[] = [];

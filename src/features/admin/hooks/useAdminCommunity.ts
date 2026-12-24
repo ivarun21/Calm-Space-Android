@@ -306,20 +306,21 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
         ? await uploadCommunityMedia(media.uri, media.type, viewer, verifyViewer, media)
         : null;
       if (!await verifyViewer(viewer)) throw new Error('Account changed');
-      const createdAt = new Date().toISOString();
+      // created_at server ka default lagega, phone ki ghadi nahi.
       const { data, error } = await supabase.from('community_post').insert([{
         profile_id: viewer,
         content: text.trim(),
         media_url: mediaUrl,
         media_type: media?.type || null,
-        created_at: createdAt,
-      }]).select('id').maybeSingle();
+      }]).select('id, created_at').maybeSingle();
       if (error || !data || !isConfirmedCommunityWrite(data)) {
         throw new Error('Post save not confirmed');
       }
       if (!activeFor(viewer)) return false;
       setPosts((prev) => confirmPostInList(prev, tempId, {
-        ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
+        ...optimistic, id: data.id, media_url: mediaUrl,
+        created_at: typeof data.created_at === 'string' && data.created_at
+          ? data.created_at : optimistic.created_at,
       }));
       // Nayi post ka notification sabko, app band ho tab bhi.
       void requestEventPush('community_post', String(data.id));

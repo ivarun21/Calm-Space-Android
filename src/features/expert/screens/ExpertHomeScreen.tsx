@@ -20,7 +20,7 @@ import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
-import { useCommunityBadge } from '@/lib/useCommunityBadge';
+import { setCommunityOpen, useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
@@ -96,6 +96,13 @@ export default function ExpertHome() {
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
   const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
+  // Community tab khula ho to badge na badhe.
+  useEffect(() => {
+    if (activeTab !== 'community') return;
+    setCommunityOpen(session?.user.id, true);
+    markCommunitySeen();
+    return () => setCommunityOpen(session?.user.id, false);
+  }, [activeTab, session?.user.id, markCommunitySeen]);
   const { data: profile } = useProfile(session?.user.id);
   const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
     ? profile.profile_picture_index
@@ -463,6 +470,7 @@ export default function ExpertHome() {
 
         <KeepAliveTab active={activeTab === 'community'}>
           <ExpertCommunityTab
+            active={activeTab === 'community'}
             posts={posts}
             loadingPosts={loadingPosts}
             postsError={postsError}

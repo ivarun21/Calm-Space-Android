@@ -273,6 +273,9 @@ export async function saveAppVersionConfig(
       };
     }
     const saved = parseAppVersionConfig(data) ?? config;
+    // Save hoti hi phone wali copy bhi nayi karo: warna section
+    // dobara khulne par purani cached setting pehle dikhti thi.
+    await cacheAppVersionConfig(saved);
     return { ok: true, config: saved };
   } catch (error) {
     logger.warn('App version setting save failed', error);

@@ -272,6 +272,26 @@ export default function StudentRegister() {
         date_of_birth: null,
         profile_picture_index: Math.floor(Math.random() * 20),
       };
+      // Unlock promise turant register: chat/inbox ko pata rahe key
+      // ban rahi hai. Derive profile row banne ke baad hi shuru
+      // hoga, warna public key publish khaali jagah par hoga.
+      let markProfileReady: () => void = () => undefined;
+      const profileReady = new Promise<void>((resolve) => {
+        markProfileReady = resolve;
+      });
+      void (async () => {
+        try {
+          await withNetworkTimeout(
+            unlockPrivateData(userId, validated.email, password, {
+              beforeDerive: () => profileReady,
+            }),
+            AUTH_TIMEOUTS.unlockMs,
+            'Private key setup',
+          );
+        } catch {
+          logger.warn('Private key setup deferred to next login');
+        }
+      })();
       void (async () => {
         let profileSaved = false;
         const { data: existingProfile } = await supabase
@@ -297,18 +317,10 @@ export default function StudentRegister() {
             await new Promise(resolve => setTimeout(resolve, 500));
           }
         }
-        // Naye account ki private key password se banti hai aur
-        // public key publish hoti hai. Slow/failed publish agle
-        // login par retry hota hai, register isse nahi rukta.
-        try {
-          await withNetworkTimeout(
-            unlockPrivateData(userId, validated.email, password),
-            AUTH_TIMEOUTS.unlockMs,
-            'Private key setup',
-          );
-        } catch {
-          logger.warn('Private key setup deferred to next login');
-        }
+        // Profile row tayyar: upar register hua unlock ab derive
+        // karke nayi key ki public key publish karega. Slow/failed
+        // publish agle login par retry hota hai.
+        markProfileReady();
       })();
       // Role pehle se save kar do taaki guard bina network check
       // ke Home turant khole. Security PIN ka ek hi page hai jo

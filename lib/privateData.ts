@@ -146,6 +146,12 @@ const ownCache = new Map<string, KeyPair>();
 // aur decrypt/encrypt uske khatm hone ka intezaar karte hain.
 const unlockInFlight = new Map<string, Promise<KeyPair>>();
 const unlockSettledListeners = new Set<(userId: string) => void>();
+// Logout ke baad purana unlock khatm ho to woh key wapas phone par
+// na rakh de: har unlock apni generation leta hai, logout generation
+// badha deta hai aur purana kaam bina store/publish kiye ruk jata hai.
+const unlockGeneration = new Map<string, number>();
+const currentUnlockGeneration = (userId: string) =>
+  unlockGeneration.get(userId) ?? 0;
 
 /** Unlock khatm hone par khabar (PIN gate dobara check karta hai). */
 export function onPrivateKeyUnlockSettled(
@@ -167,13 +173,24 @@ const cachePublicKey = (userId: string, key: string): void => {
   publicKeyCache.set(userId, { key, at: Date.now() });
 };
 
-async function storeKeyPair(userId: string, pair: KeyPair): Promise<void> {
+async function storeKeyPair(
+  userId: string,
+  pair: KeyPair,
+  stillValid?: () => boolean,
+): Promise<void> {
+  if (stillValid && !stillValid()) return;
   ownCache.set(userId, pair);
   try {
     await SecureStore.setItemAsync(storageKey(userId), JSON.stringify({
       publicKey: bytesToBase64(pair.publicKey),
       secretKey: bytesToBase64(pair.secretKey),
     }));
+    // Logout beech me ho gaya ho to abhi rakhi key bhi hata do,
+    // warna sign-out ke baad key phone par reh jayegi.
+    if (stillValid && !stillValid()) {
+      ownCache.delete(userId);
+      await SecureStore.deleteItemAsync(storageKey(userId)).catch(() => undefined);
+    }
   } catch {
     logger.warn('Private key save failed');
   }
@@ -204,11 +221,20 @@ export function unlockPrivateData(
   userId: string,
   email: string,
   password: string,
-  options?: { requirePublish?: boolean },
+  options?: {
+    requirePublish?: boolean;
+    // Bhaari derive se pehle ka intezaar (login par pehla frame,
+    // register par profile row). Promise yahin turant register ho
+    // jata hai, isliye chat/inbox ko pata rehta hai ki unlock chal
+    // raha hai aur woh "Private" cache nahi karte; sirf derive
+    // der se shuru hota hai.
+    beforeDerive?: () => Promise<void>;
+  },
 ): Promise<KeyPair> {
   const running = unlockInFlight.get(userId);
   if (running) return running;
-  const work = unlockPrivateDataInner(userId, email, password, options)
+  const generation = currentUnlockGeneration(userId);
+  const work = unlockPrivateDataInner(userId, email, password, options, generation)
     .finally(() => {
       if (unlockInFlight.get(userId) === work) {
         unlockInFlight.delete(userId);
@@ -223,20 +249,33 @@ async function unlockPrivateDataInner(
   userId: string,
   email: string,
   password: string,
-  options?: { requirePublish?: boolean },
+  options: {
+    requirePublish?: boolean;
+    beforeDerive?: () => Promise<void>;
+  } | undefined,
+  generation: number,
 ): Promise<KeyPair> {
+  const stale = () => currentUnlockGeneration(userId) !== generation;
+  if (options?.beforeDerive) {
+    await options.beforeDerive().catch(() => undefined);
+  }
   const pair = await deriveKeyPairAsync(email, password);
+  // Logout ho chuka hai: key na rakho, na publish karo, na flag lagao.
+  if (stale()) return pair;
   // Password reset ke baad nayi password se alag key banti hai. Agar
   // is phone par PIN se wapas laayi hui purani key rakhi hai aur woh
   // profile ki public key se milti hai, to use mat badlo, warna
   // purana encrypted data phir band ho jayega.
   const stored = await getOwnKeyPair(userId);
-  const profileResult = await supabase
-    .from('profiles').select('public_key').eq('id', userId).maybeSingle()
-    .then((r) => r, () => ({ data: null, error: { code: 'network' } }));
+  const profileResult = await withNetworkTimeout(
+    supabase.from('profiles').select('public_key').eq('id', userId).maybeSingle(),
+    AUTH_TIMEOUTS.publishMs,
+    'Public key check',
+  ).then((r) => r, () => ({ data: null, error: { code: 'network' } }));
   const profile = profileResult.data;
   const published = typeof profile?.public_key === 'string' && profile.public_key
     ? profile.public_key : null;
+  if (stale()) return pair;
   if (profileResult.error && stored) {
     // Published key padh hi nahi paye (network/server). Aisi haalat
     // mein nayi derived key publish karke purani published key
@@ -263,11 +302,13 @@ async function unlockPrivateDataInner(
     // ruk jao: nayi key publish/store nahi hogi, app recovery PIN
     // ya PIN-forgot raasta dikhayega. Rows waise ke waise rehte hain.
     ownCache.delete(userId);
-    await setKeyRecoveryNeeded(userId, true);
+    if (!stale()) await setKeyRecoveryNeeded(userId, true);
     return pair;
   }
+  if (stale()) return pair;
   await setKeyRecoveryNeeded(userId, false);
-  await storeKeyPair(userId, pair);
+  await storeKeyPair(userId, pair, () => !stale());
+  if (stale()) return pair;
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
   const didPublish = await publishPublicKey(userId, bytesToBase64(pair.publicKey));
   if (!didPublish && options?.requirePublish) {
@@ -285,10 +326,16 @@ async function unlockPrivateDataInner(
  * the device (SecureStore + memory) and every cached public key.
  */
 export async function clearPrivateDataKeys(userId: string): Promise<void> {
+  // Chal raha unlock bekaar kar do: woh khatm hokar key/flag wapas
+  // nahi rakhega. Recovery flag bhi saaf — agla login published key
+  // se mismatch dekh kar flag dobara laga dega agar zaroorat ho.
+  unlockGeneration.set(userId, currentUnlockGeneration(userId) + 1);
+  unlockInFlight.delete(userId);
   ownCache.delete(userId);
   publicKeyCache.clear();
   try {
     await SecureStore.deleteItemAsync(storageKey(userId));
+    await SecureStore.deleteItemAsync(recoveryNeededKey(userId));
   } catch {
     logger.warn('Private key delete failed');
   }

@@ -470,7 +470,25 @@ export async function requestEventPush(
  * shaam 4, 6 aur raat 8 baje (9 se pehle). User ko kuch set nahi
  * karna, setting bhi nahi hai. Local schedule hai, isliye app
  * band ho tab bhi har slot par notification aata hai. */
-export async function ensureDailyMoodReminder(userId: string): Promise<void> {
+// Ek user ke liye ek hi schedule kaam ek baar: AuthProvider aur
+// Home dono ek saath bulate the, dono ko purana schedule nahi
+// milta tha aur 6 ki jagah 12 reminder ban jaate the.
+const moodReminderInFlight = new Map<string, Promise<void>>();
+
+export function ensureDailyMoodReminder(userId: string): Promise<void> {
+  if (!userId) return Promise.resolve();
+  const running = moodReminderInFlight.get(userId);
+  if (running) return running;
+  const work = ensureDailyMoodReminderInner(userId).finally(() => {
+    if (moodReminderInFlight.get(userId) === work) {
+      moodReminderInFlight.delete(userId);
+    }
+  });
+  moodReminderInFlight.set(userId, work);
+  return work;
+}
+
+async function ensureDailyMoodReminderInner(userId: string): Promise<void> {
   const Notifications = await loadNotificationsModule();
   if (!Notifications || !userId) return;
   try {
@@ -489,18 +507,37 @@ export async function ensureDailyMoodReminder(userId: string): Promise<void> {
     } catch {
       storedIds = stored ? [stored] : [];
     }
+    // Phone par pehle se lage saare mood reminder dekho: duplicate
+    // schedule (purani race se bane) yahin saaf honge, chahe unke
+    // id save wali list me hon ya na hon.
+    let scheduled: { identifier: string; content?: { data?: unknown } }[] = [];
+    try {
+      scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    } catch {
+      scheduled = [];
+    }
+    const moodScheduled = scheduled.filter((n) =>
+      (n.content?.data as { type?: unknown } | undefined)?.type === 'mood_reminder');
     if (storedIds.length === REMINDER_HOURS.length) {
-      let scheduled;
-      try {
-        scheduled = await Notifications.getAllScheduledNotificationsAsync();
-      } catch {
+      const live = new Set(scheduled.map((n) => n.identifier));
+      if (storedIds.every((id) => live.has(id))) {
+        // Sahi 6 lage hain; unke alawa jo duplicate hain hata do.
+        for (const extra of moodScheduled) {
+          if (!storedIds.includes(extra.identifier)) {
+            await Notifications.cancelScheduledNotificationAsync(extra.identifier)
+              .catch(() => undefined);
+          }
+        }
         return;
       }
-      const live = new Set(scheduled.map((n: { identifier: string }) => n.identifier));
-      if (storedIds.every((id) => live.has(id))) return;
     }
-    // Purana ek-slot wala ya aadha schedule saaf karke 6 naye lagao.
-    for (const id of storedIds) {
+    // Purana ek-slot wala, aadha ya duplicate schedule saaf karke
+    // 6 naye lagao.
+    const cancelIds = new Set([
+      ...storedIds,
+      ...moodScheduled.map((n) => n.identifier),
+    ]);
+    for (const id of cancelIds) {
       await Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
     }
     if (Platform.OS === 'android') {
@@ -517,7 +554,7 @@ export async function ensureDailyMoodReminder(userId: string): Promise<void> {
         content: {
           title: 'Mood check-in',
           body: 'How are you feeling right now?',
-          data: { type: 'mood_reminder' },
+          data: { type: 'mood_reminder', userId },
           sound: true,
         },
         trigger: {

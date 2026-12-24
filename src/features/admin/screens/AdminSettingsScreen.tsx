@@ -67,6 +67,7 @@ export default function AdminSetting() {
   // Bumped on every refresh so the sections below (reports, app
   // version, data cleanup) reload too, not just help messages.
   const [childRefreshKey, setChildRefreshKey] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const loadHelpMessages = useCallback(async (viewerId: string | null): Promise<HelpLoad> => {
     const requestSeq = ++helpFetchSeq.current;
@@ -273,6 +274,7 @@ export default function AdminSetting() {
   };
 
   const handleLogout = async () => {
+    if (loggingOut) return;
     Alert.alert(
       'Logout',
       'Are you sure you want to logout?',
@@ -282,6 +284,7 @@ export default function AdminSetting() {
           text: 'Logout',
           style: 'destructive',
           onPress: async () => {
+            setLoggingOut(true);
             try {
               const status = await signOutCurrentSession();
               try {
@@ -295,6 +298,8 @@ export default function AdminSetting() {
             } catch {
               // Keep the current screen rather than treating an error as logout.
               Alert.alert('Error', 'Logout could not be completed. Please try again.');
+            } finally {
+              setLoggingOut(false);
             }
           }
         }
@@ -566,16 +571,20 @@ export default function AdminSetting() {
           <BlockedUsersSection userId={adminId} />
 
           <TouchableOpacity
-            style={styles.logoutButton}
+            style={[styles.logoutButton, loggingOut && { opacity: 0.6 }]}
             onPress={handleLogout}
             activeOpacity={0.8}
+            disabled={loggingOut}
+            accessibilityRole="button"
+            accessibilityLabel="Logout"
+            accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
                 <Ionicons name="log-out-outline" size={24} color="#D64570" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
+                <Text style={styles.logoutText} numberOfLines={1}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
                 <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />

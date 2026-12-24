@@ -7,7 +7,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { decryptMessageRows } from '@/lib/privateData';
+import { decryptMessageRows, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { isLockedText } from '@/lib/privateDataCrypto';
 import { ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -244,7 +245,13 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         const transformedMessages = Array.from(conversationMap.values())
           .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
         setSentMessages(transformedMessages);
-        saveScreenCache(profileId, 'inbox', transformedMessages);
+        // "Private" preview cache me mat rakho: key khulte hi
+        // asal preview aana chahiye, purana placeholder nahi.
+        const hasPrivatePreview = transformedMessages.some((item: any) =>
+          isLockedText(String(item.message ?? '').replace(/^You: /, '')));
+        if (!hasPrivatePreview) {
+          saveScreenCache(profileId, 'inbox', transformedMessages);
+        }
         void loadAliases(Array.from(participantIds), sequence);
       }
     } catch (error) {
@@ -260,6 +267,12 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       }
     }
     }, [profileId, loadAliases, loadClearCutoffs]);
+
+  // Login wala unlock khatm hote hi inbox dobara load: pehle load
+  // me jo preview "Private" tha woh asal text ban jayega.
+  useEffect(() => onPrivateKeyUnlockSettled((settledUserId) => {
+    if (settledUserId === profileId) void loadSentMessages();
+  }), [profileId, loadSentMessages]);
 
   // Load once on focus, then poll only while the message inbox is visible.
   // Realtime primary hai; poll sirf 60s fallback hai agar socket miss ho jaye.

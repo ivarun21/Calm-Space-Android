@@ -277,6 +277,11 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     setRole({ userId, type });
   }), [userId]);
 
+  // PIN gate clear ho tabhi profile gate mount hoga (order: PIN,
+  // phir profile, phir home). Kis user ke liye clear hai woh saath
+  // rakha hai: account badalte hi purana clear naye par nahi lagega.
+  const [pinClearUserId, setPinClearUserId] = useState<string | null>(null);
+
   const decision = decideNavigationGuard({
     segments,
     sessionLoading,
@@ -379,10 +384,22 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         && ['student', 'expert', 'admin'].includes(segments[0] ?? '') && (
         <>
           {/* Order: pehle Security PIN, phir profile update
-              (registration/phone), phir home. PIN gate upar
-              rehta hai, isliye PIN page pehle dikhta hai. */}
-          <ProfileDetailsGate userId={userId} />
-          <RecoveryPinGate userId={userId} email={session?.user.email ?? ''} />
+              (registration/phone), phir home. Profile gate PIN
+              clear hone se pehle mount hi nahi hota. Dono gates
+              userId key ke saath hain: account badle to purani
+              gate state naye account par nahi jaati. */}
+          {pinClearUserId === userId && (
+            <ProfileDetailsGate key={`profile-${userId}`} userId={userId} />
+          )}
+          <RecoveryPinGate
+            key={`pin-${userId}`}
+            userId={userId}
+            email={session?.user.email ?? ''}
+            onClearChange={(clear) => {
+              setPinClearUserId((prev) =>
+                clear ? userId : prev === userId ? null : prev);
+            }}
+          />
         </>
       )}
     </View>

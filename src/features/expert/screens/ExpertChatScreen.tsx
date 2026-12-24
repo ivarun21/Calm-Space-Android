@@ -17,6 +17,7 @@ import {
     decryptWithUser,
     encryptForUser,
     migratePlainSentMessages,
+    onPrivateKeyUnlockSettled,
     PrivateDataLockedError,
 } from '@/lib/privateData';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -304,10 +305,16 @@ export default function ExpertChatPage() {
             });
 
         setActiveChatSenderId(studentId);
+        // Login wala unlock khatm hote hi chat dobara load:
+        // "Private" message asal text ban jayega.
+        const unsubscribeUnlock = onPrivateKeyUnlockSettled((settledUserId) => {
+            if (settledUserId === expertId) void loadMessages();
+        });
         void loadMessages();
         const refreshInterval = setInterval(() => { void loadMessages(); }, 30000);
         return () => {
             active = false;
+            unsubscribeUnlock();
             setActiveChatSenderId(null);
             clearInterval(refreshInterval);
             if (scrollTimeoutRef.current) {

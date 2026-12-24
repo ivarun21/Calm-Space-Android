@@ -63,6 +63,7 @@ export default function StudentSetting() {
   const deletionInFlight = useRef(false);
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
   const [view, setView] = useState<'settings' | 'profile' | 'edit'>('settings');
+  const [loggingOut, setLoggingOut] = useState(false);
 
   // Android back from a sub-view returns to Settings instead of
   // leaving the screen altogether.
@@ -246,9 +247,13 @@ export default function StudentSetting() {
   };
 
   const confirmLogout = () => {
+    if (loggingOut) return;
     Alert.alert('Logout', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Logout', style: 'destructive', onPress: () => { void handleLogout(); } },
+      { text: 'Logout', style: 'destructive', onPress: () => {
+        setLoggingOut(true);
+        void handleLogout().finally(() => setLoggingOut(false));
+      } },
     ]);
   };
 
@@ -331,14 +336,16 @@ export default function StudentSetting() {
 
           <BlockedUsersSection userId={currentUserId} />
 
-          <TouchableOpacity style={styles.logoutButton} onPress={confirmLogout} activeOpacity={0.8}
-            accessibilityRole="button" accessibilityLabel="Logout">
+          <TouchableOpacity style={[styles.logoutButton, loggingOut && { opacity: 0.6 }]} onPress={confirmLogout} activeOpacity={0.8}
+            disabled={loggingOut}
+            accessibilityRole="button" accessibilityLabel="Logout"
+            accessibilityState={{ disabled: loggingOut, busy: loggingOut }}>
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
                 <Ionicons name="log-out-outline" size={24} color="#D64570" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutTitle} numberOfLines={1}>Logout</Text>
+                <Text style={styles.logoutTitle} numberOfLines={1}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
                 <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />

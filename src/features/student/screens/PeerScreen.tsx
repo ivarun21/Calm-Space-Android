@@ -11,7 +11,10 @@ import { useEffect, useState } from "react";
 import { ensureAutoSlots } from "@/lib/autoSchedule";
 import { PanelTabBar } from '@/components/PanelTabBar';
 
-const PeerScreen = () => {
+// embedded: Student Home ke Peer tab ke andar chalta hai, wahan
+// Home ki apni tab bar pehle se hai — dusri bar upar chipak jaati
+// thi aur uske tab dabane par Home ki dusri copy banti thi.
+const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
     const router = useRouter();
     const {session } = useAuth();
     const {data: profile} = useProfile(session?.user.id);
@@ -21,10 +24,10 @@ const PeerScreen = () => {
     // goes back to the student home instead of seeing peer tools.
     // profile is undefined while loading, so wait for a real answer.
     useEffect(() => {
-        if (session?.user.id && profile !== undefined && !isPeer) {
-            router.replace('/student/student-home' as never);
+        if (!embedded && session?.user.id && profile !== undefined && !isPeer) {
+            router.dismissTo('/student/student-home' as never);
         }
-    }, [session?.user.id, profile, isPeer, router]);
+    }, [embedded, session?.user.id, profile, isPeer, router]);
 
     // Peer slots for the next 30 days appear automatically.
     useEffect(() => { if (isPeer) void ensureAutoSlots(profile); }, [profile, isPeer]);
@@ -43,7 +46,7 @@ const PeerScreen = () => {
                     <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading" />
                 )}
                 {waited && (
-                    <TouchableOpacity onPress={() => router.replace('/student/student-home' as never)}
+                    <TouchableOpacity onPress={() => router.dismissTo('/student/student-home' as never)}
                         accessibilityRole="button" accessibilityLabel="Go to Home"
                         style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
                         <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
@@ -118,8 +121,11 @@ const PeerScreen = () => {
                 </Text>
             </View>
         </LinearGradient>
-        {/* Fixed tab bar, baaki tab screens jaisa hi — dead-end nahi. */}
-        <PanelTabBar panel="student" active="peer" isPeer registration={profile?.registration_number ? String(profile.registration_number) : undefined} />
+        {/* Fixed tab bar, baaki tab screens jaisa hi — dead-end nahi.
+            Home ke andar embedded ho to Home ki bar hi kaafi hai. */}
+        {!embedded && (
+          <PanelTabBar panel="student" active="peer" isPeer registration={profile?.registration_number ? String(profile.registration_number) : undefined} />
+        )}
       </>
     );
 };

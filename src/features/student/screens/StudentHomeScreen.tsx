@@ -395,7 +395,7 @@ export default function StudentHome() {
             <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
           </ScrollView>
         </KeepAliveTab>
-        <KeepAliveTab active={activeTab === 'peer'}>{profile?.type === 'PEER' ? <PeerScreen /> : null}</KeepAliveTab>
+        <KeepAliveTab active={activeTab === 'peer'}>{profile?.type === 'PEER' ? <PeerScreen embedded /> : null}</KeepAliveTab>
         {activeTab === 'peer' && !profile && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             {isProfileError ? (

@@ -30,6 +30,7 @@ import {
   decryptWithUser,
   encryptForUser,
   migratePlainSentMessages,
+  onPrivateKeyUnlockSettled,
   PrivateDataLockedError,
 } from '@/lib/privateData';
 import { fetchPublicProfileByRegistration, fetchPublicProfilesByIds } from '@/lib/publicProfiles';
@@ -882,6 +883,11 @@ export default function Chat() {
       const unsubscribeOnline = subscribeOnline((isOnline) => {
         if (isOnline) void loadChatMessages();
       });
+      // Login wala unlock khatm hote hi chat dobara load: jo
+      // message "Private" dikh raha tha woh asal ban jayega.
+      const unsubscribeUnlock = onPrivateKeyUnlockSettled((settledUserId) => {
+        if (settledUserId === signedInUserId) void loadChatMessages();
+      });
       const unsubscribe = setupRealtimeSubscription();
       // Realtime se message turant append hota hai; poll sirf 60s
       // fallback hai. Participant status sirf focus/initial (upar)
@@ -901,11 +907,12 @@ export default function Chat() {
           onlineTimeoutRef.current = null;
         }
         unsubscribeOnline();
+        unsubscribeUnlock();
         unsubscribe?.();
       };
     }, [resolvedParticipantId, chatKey, loadChatMessages,
       updateParticipantStatusFromMessages, loadAlias,
-      setupRealtimeSubscription])
+      setupRealtimeSubscription, signedInUserId])
   );
 
   const clearChat = () => {

@@ -3,7 +3,12 @@ import { signOutCurrentSession } from "@/lib/sessionLogout";
 import { router } from "expo-router";
 import Toast from "react-native-toast-message";
 
+let logoutRunning = false;
+
 export const handleLogout = async () => {
+  // Do baar dabane par dusra logout shuru nahi hoga.
+  if (logoutRunning) return;
+  logoutRunning = true;
   try {
     await signOutCurrentSession();
     logger.info("User logged out");
@@ -23,6 +28,8 @@ export const handleLogout = async () => {
       position: 'bottom',
       visibilityTime: 2000
     });
+  } finally {
+    logoutRunning = false;
   }
 };
 
