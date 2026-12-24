@@ -35,7 +35,7 @@ export function CommunityMediaViewer({ uri, type, visible, onClose }: {
     .numberOfTaps(2)
     .onEnd(() => {
       const next = scale.value > 1 ? 1 : 2;
-      scale.value = withTiming(next, { duration: 200 });
+      scale.value = withTiming(next, { duration: 60 });
       savedScale.value = next;
     });
   const imageStyle = useAnimatedStyle(() => ({

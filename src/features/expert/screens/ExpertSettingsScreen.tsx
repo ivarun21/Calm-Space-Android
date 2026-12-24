@@ -157,7 +157,7 @@ export default function ExpertSetting() {
   }, [currentUserId, profileId, profilePicIndex, loadProfilePicData, applyProfilePic]);
 
   useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+    Animated.timing(fadeAnim, { toValue: 1, duration: 75, useNativeDriver: true }).start();
   }, [fadeAnim]);
 
   const handleSelectExpertProfilePic = async (index: number) => {

@@ -53,7 +53,7 @@ export default function OfflineBanner() {
   useEffect(() => {
     const anim = Animated.timing(slide, {
       toValue: visible ? 0 : -80,
-      duration: 260,
+      duration: 78,
       useNativeDriver: true,
     });
     anim.start();

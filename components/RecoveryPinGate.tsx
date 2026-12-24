@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -62,6 +62,15 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
   onClearChange?: (clear: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>('checking');
+  // Pichhli baar pakka clear hua gate phone par yaad rakho:
+  // app khulte hi network check ka wait home ko rokta tha.
+  // Cache sirf tab lagta hai jab recovery flag na ho aur apni
+  // key phone par khuli ho; pakka server check peeche chalta
+  // hai aur kuch galat nikle to gate wapas aa jata hai.
+  const clearCacheKey = `calm.pinGateClear.${userId}`;
+  const saveClearCache = useCallback(() => {
+    void AsyncStorage.setItem(clearCacheKey, '1').catch(() => null);
+  }, [clearCacheKey]);
   const modeRef = useRef<Mode>('checking');
   const [pin, setPin] = useState('');
   const pinRef = useRef('');
@@ -99,7 +108,15 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
       // peeche wala check page ko details par le jayega, lekin
       // user ne PIN daalna shuru kar diya ho to beech mein
       // page nahi badlega.
-      if (await getKeyRecoveryNeeded(userId)) {
+      const [recoveryNeeded, cachedClear, ownKey] = await Promise.all([
+        getKeyRecoveryNeeded(userId),
+        AsyncStorage.getItem(clearCacheKey).catch(() => null),
+        getOwnKeyPair(userId).catch(() => null),
+      ]);
+      if (!alive) return;
+      const fastClear = !recoveryNeeded && cachedClear === '1' && ownKey !== null;
+      if (fastClear) setMode('clear');
+      if (recoveryNeeded) {
         if (!alive) return;
         setMode('restore');
         const hasPin = await withNetworkTimeout(
@@ -138,11 +155,12 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
           // set screen dobara mat dikhao, seedha aage jaane do.
           if (isRecoveryPinSavePending(userId)) {
             await waitForUnlock();
-            if (alive) setMode('clear');
+            if (alive) { saveClearCache(); setMode('clear'); }
             return;
           }
           if (hasPin === null) throw new Error('PIN check pending');
           if (!hasPin) {
+            void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
             // Set PIN screen turant dikhao. Key login ke saath peeche
             // banti rehti hai; PIN save wala kaam background me key
             // ready hone ka intezaar karke khud retry karta hai.
@@ -163,11 +181,13 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
             && (await getOwnKeyPair(userId)) !== null;
           if (!alive) return;
           if (!open) {
+            void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
             setMode('restore');
             return;
           }
           // PIN hai aur data khula hai: dusri band copy na ho to bana do.
           void ensureAccountRecoveryWrap(userId);
+          saveClearCache();
           setMode('clear');
           return;
         } catch {
@@ -178,7 +198,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
       }
     })();
     return () => { alive = false; };
-  }, [userId]);
+  }, [userId, clearCacheKey, saveClearCache]);
 
   // Login wala unlock Home ke peeche chalta hai. Gate pehle clear
   // ho gaya ho aur unlock ke baad pata chale ki key band hai

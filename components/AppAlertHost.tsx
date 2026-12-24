@@ -33,7 +33,7 @@ export default function AppAlertHost() {
     fade.setValue(0);
     Animated.parallel([
       Animated.spring(scale, { toValue: 1, friction: 7, tension: 80, useNativeDriver: true }),
-      Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 1, duration: 54, useNativeDriver: true }),
     ]).start();
   }, [current, scale, fade]);
 

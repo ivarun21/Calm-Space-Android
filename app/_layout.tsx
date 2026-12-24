@@ -25,7 +25,7 @@ import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepNavigationBarHidden } from '@/lib/immersiveNavigation';
-import { decideMfaGate, getMfaState, verifyMfaCode } from '@/lib/mfa';
+import { decideMfaGate, getMfaState, tokenAssuranceLevel, verifyMfaCode } from '@/lib/mfa';
 import { Alert } from '@/lib/appAlert';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
@@ -122,7 +122,11 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     ? 'clear'
     : mfa.checkKey === mfaCheckKey
       ? mfa.status
-      : mfa.clearedUserId === userId ? 'clear' : 'checking';
+      : mfa.clearedUserId === userId
+        // Token khud aal2 hai (authenticator pehle hi verify ho
+        // chuka hai) to loading overlay ka wait hi nahi: gate
+        // peeche phir bhi pakka check karta hai.
+        || tokenAssuranceLevel(accessToken) === 'aal2' ? 'clear' : 'checking';
   const mfaFactorId = mfa.checkKey === mfaCheckKey ? mfa.factorId : null;
   const [mfaCode, setMfaCode] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
@@ -431,7 +435,7 @@ export default function RootLayout() {
   // Ek second baad system font se aage badho, font baad me lag jayega.
   const [fontTimedOut, setFontTimedOut] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setFontTimedOut(true), 1000);
+    const timer = setTimeout(() => setFontTimedOut(true), 300);
     return () => clearTimeout(timer);
   }, []);
   const isReady = fontLoaded || fontError || fontTimedOut;
@@ -472,8 +476,10 @@ export default function RootLayout() {
         // top-level import hi app ko khulte hi gira deta tha.
         // Isliye yahan lazy + guarded load hai: module na mile
         // to check chhod kar app normal chalega.
-        const JailMonkey = (await import('jail-monkey')).default;
-        const Device = await import('expo-device');
+        const [jailMonkeyModule, Device] = await Promise.all([
+          import('jail-monkey'), import('expo-device'),
+        ]);
+        const JailMonkey = jailMonkeyModule.default;
         const isRooted = JailMonkey.isJailBroken();
         const isEmulator = !Device.isDevice;
         const isHooked = JailMonkey.hookDetected();

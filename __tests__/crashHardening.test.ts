@@ -35,13 +35,13 @@ describe('crash hardening: startup native modules guarded', () => {
     const src = read('app/_layout.tsx');
     expect(src).not.toContain("from 'jail-monkey'");
     expect(src).not.toContain("from 'expo-device'");
-    expect(src).toContain("await import('jail-monkey')");
+    expect(src).toContain("import('jail-monkey')");
   });
 
   it('font latke to splash timeout se aage badhta hai', () => {
     const src = read('app/_layout.tsx');
     expect(src).toContain('fontTimedOut');
-    expect(src).toContain('setTimeout(() => setFontTimedOut(true), 1000)');
+    expect(src).toContain('setTimeout(() => setFontTimedOut(true), 300)');
   });
 
   it('R8 keep rules native libraries ko strip nahi karte', () => {

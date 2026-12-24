@@ -31,6 +31,24 @@ export type MfaEnrollment = {
  * factor (nextLevel aal2) but only password assurance (aal1) must pass
  * the OTP gate before protected screens render.
  */
+/** Session token ke andar wala assurance level, bina network.
+ *  Sirf aal2 par bharosa hota hai: woh tabhi milta hai jab
+ *  authenticator code verify ho chuka ho. */
+export function tokenAssuranceLevel(
+  accessToken: string | null | undefined,
+): string | null {
+  try {
+    const payload = accessToken?.split('.')[1];
+    if (!payload) return null;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const claims = JSON.parse(globalThis.atob(padded)) as { aal?: unknown };
+    return typeof claims.aal === 'string' ? claims.aal : null;
+  } catch {
+    return null;
+  }
+}
+
 export function needsMfaChallenge(aal: {
   currentLevel: string | null | undefined;
   nextLevel: string | null | undefined;

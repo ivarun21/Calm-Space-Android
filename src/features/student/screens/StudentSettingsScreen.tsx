@@ -208,7 +208,7 @@ export default function StudentSetting() {
   useEffect(() => {
     Animated.timing(fadeAnim, {
       toValue: 1,
-      duration: 250,
+      duration: 75,
       useNativeDriver: true,
     }).start();
   }, [fadeAnim]);

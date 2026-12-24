@@ -125,12 +125,12 @@ export function GlassTabBar({
       // doori ke saath badh jaati hai taaki time hamesha utna hi
       // rahe aur screen single click me turant khule.
       // Exact level (Varun, 23 Dec 2026): bubble dikhe bhi aur
-      // app fast bhi lage. 160ms mein slide saaf dikhta hai, par
+      // app fast bhi lage. 48ms (pehle ka 30%) mein slide dikhta hai, par
       // screen pehle hi badal chuki hoti hai, isliye slow kabhi
       // nahi lagta aur bubble peeche bhi nahi rehta.
       const animation = Animated.timing(bubbleX, {
         toValue: index * itemWidth,
-        duration: 160,
+        duration: 48,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       });

@@ -21,7 +21,7 @@ describe('glass tab bar bubble', () => {
 
   it('door wala tab bhi utna hi tez hai, bubble time doori se nahi badhta', () => {
     // 1 se 4 par pehle 415ms lagta tha, wahi lag lagta tha.
-    expect(bar).toContain('duration: 160');
+    expect(bar).toContain('duration: 48');
     expect(bar).not.toContain('190 + 75 * steps');
     expect(bar).not.toContain('Math.min(420');
   });

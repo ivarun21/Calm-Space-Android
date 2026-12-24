@@ -20,7 +20,7 @@ describe('role cache', () => {
   const setItem = AsyncStorage.setItem as jest.Mock;
   const removeItem = AsyncStorage.removeItem as jest.Mock;
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(async () => { jest.clearAllMocks(); await clearCachedRole(); jest.clearAllMocks(); });
 
   it('usi user ka cache lagta hai, dusre account ka kabhi nahi', async () => {
     getItem.mockResolvedValue(JSON.stringify({ userId: 'user-1', type: 'EXPERT' }));
