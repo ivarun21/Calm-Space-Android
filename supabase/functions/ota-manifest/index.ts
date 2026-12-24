@@ -101,8 +101,8 @@ serve(async (req) => {
     return noUpdate()
   }
 
-  if (!privateKeyPem) {
-    return new Response(manifest, {
+  const unsigned = () =>
+    new Response(manifest, {
       status: 200,
       headers: {
         "content-type": "application/json",
@@ -111,9 +111,17 @@ serve(async (req) => {
         "cache-control": "no-store",
       },
     })
-  }
+  if (!privateKeyPem) return unsigned()
 
-  const signature = await signManifest(manifest, privateKeyPem)
+  // Secret laga ho par galat/adhoora ho to sign fail hoga; tab bhi
+  // 503 kabhi nahi — bina signature manifest de do, warna phone par
+  // "Update check failed" aata hai aur update kabhi nahi pahunchta.
+  let signature: string
+  try {
+    signature = await signManifest(manifest, privateKeyPem)
+  } catch {
+    return unsigned()
+  }
   const boundary = `calm-ota-${crypto.randomUUID()}`
   const body = [
     `--${boundary}`,
