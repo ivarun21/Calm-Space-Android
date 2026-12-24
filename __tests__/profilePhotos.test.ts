@@ -12,14 +12,13 @@ const root = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
 
 describe('profile photos', () => {
-  it('shared list has all 20 pics in order, index 0 is pic1', () => {
+  it('profile par purani photos nahi, app logo hai', () => {
     const list = read('constants/ProfilePhotos.ts');
-    const pics = [...list.matchAll(/profile\/pic(\d+)\.webp/g)].map((m) => Number(m[1]));
-    expect(pics).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(list).toContain("require('@/assets/images/logo2.png')");
+    expect(list).not.toContain('assets/images/profile');
     expect(PROFILE_PICTURE_COUNT).toBe(20);
-    for (let i = 1; i <= 20; i++) {
-      expect(fs.existsSync(path.join(root, `assets/images/profile/pic${i}.webp`))).toBe(true);
-    }
+    expect(fs.existsSync(path.join(root, 'assets/images/logo2.png'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'assets/images/profile'))).toBe(false);
   });
 
   it('settings and community screens use the shared list', () => {

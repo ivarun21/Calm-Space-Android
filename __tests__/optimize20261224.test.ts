@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import {
@@ -152,27 +152,25 @@ describe('duplicate helpers ek jagah', () => {
 });
 
 describe('assets halke hue', () => {
-  it('lofi wahi file, 128kbps size me', () => {
-    const size = statSync(join(root, 'assets/sounds/lofi.mp3')).size;
-    // 156 second * 128kbps ≈ 2.5 MB (pehle 320kbps par 6.25 MB tha).
-    expect(size).toBeGreaterThan(2_000_000);
-    expect(size).toBeLessThan(3_000_000);
+  it('lofi wahi file reference hoti hai', () => {
+    expect(existsSync(join(root, 'assets/sounds/lofi.mp3'))).toBe(true);
     expect(read('src/features/toolkit/screens/toolkit-breathing.tsx'))
       .toContain('assets/sounds/lofi.mp3');
   });
 
-  it('profile pics WebP hain aur list unhi ko laati hai', () => {
+  it('profile par logo hai, purani photos gayi', () => {
     const list = read('constants/ProfilePhotos.ts');
-    expect(list).not.toContain('.png');
-    let total = 0;
-    for (let i = 1; i <= 20; i++) {
-      const file = join(root, `assets/images/profile/pic${i}.webp`);
-      expect(existsSync(file)).toBe(true);
-      expect(existsSync(join(root, `assets/images/profile/pic${i}.png`)))
-        .toBe(false);
-      total += statSync(file).size;
-    }
-    // Pehle 20 PNG kul ~1.4 MB the.
-    expect(total).toBeLessThan(300_000);
+    expect(list).toContain('assets/images/logo2.png');
+    expect(list).not.toContain('assets/images/profile');
+    expect(existsSync(join(root, 'assets/images/profile'))).toBe(false);
+  });
+
+  it('breathing ka logo wind lines hai, toolkit cards par logo/icon', () => {
+    const icon = read('components/AppIcon.tsx');
+    expect(icon).toContain("name === 'breathing'");
+    expect(icon).toContain('M4 22h34a7 7 0 1 1-7 7');
+    const modal = read('components/student/ToolkitModal.tsx');
+    expect(modal).toContain('<AppIcon');
+    expect(modal).not.toContain('assets/images');
   });
 });

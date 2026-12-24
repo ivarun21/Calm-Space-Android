@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 
 // Own vector icons, theme colours only (violet, lavender, cream).
 // Replaces the small PNG images that sat in icon spots.
@@ -65,7 +66,16 @@ export function AppIcon({ name, size = 46 }: { name: AppIconName; size?: number 
           backgroundColor: '#F6D67C',
         }}
       />
-      <Ionicons name={GLYPHS[name]} size={size * 0.52} color="#5B4BC4" />
+      {name === 'breathing' ? (
+        // Breathing ka sahi logo: wind lines, jaise breathing screen par hai.
+        <Svg width={size * 0.58} height={size * 0.45} viewBox="0 0 52 40">
+          <Path d="M4 12h26a7 7 0 1 0-7-7" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
+          <Path d="M4 22h34a7 7 0 1 1-7 7" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
+          <Path d="M4 32h16" fill="none" stroke="#5B4BC4" strokeWidth="3.5" strokeLinecap="round" />
+        </Svg>
+      ) : (
+        <Ionicons name={GLYPHS[name]} size={size * 0.52} color="#5B4BC4" />
+      )}
     </Animated.View>
   );
 }

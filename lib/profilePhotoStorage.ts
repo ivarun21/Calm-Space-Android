@@ -1,7 +1,7 @@
 // Account-specific profile photos. Older expertProfilePic_<reg>,
 // persistentExpertData_<reg> and currentExpertData keys are intentionally
 // not auto-read: their authenticated owner cannot be established.
-// Ready-made profile photos (assets/images/profile/picN.webp);
+// Profile par app logo dikhta hai (constants/ProfilePhotos.ts);
 // index 0 is pic1. Count comes from the shared list, so adding
 // pic19 (smart boy) / pic20 (smart girl) needs no change here.
 import { PROFILE_PICTURE_COUNT } from '@/constants/ProfilePhotos';
