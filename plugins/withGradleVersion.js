@@ -6,6 +6,16 @@
  * builds. The android/ folder is generated on every prebuild, so the
  * fix has to live here: pin the wrapper back to the Gradle version
  * Expo SDK 58 ships with, on every prebuild.
+ *
+ * The SDK 58 template also writes android.builtInKotlin=false and
+ * android.newDsl=false into gradle.properties. Those AGP 9 opt-outs
+ * are still needed (expo-constants and the kotlin-android plugin use
+ * the legacy variant API, which the new DSL removes), but AGP prints
+ * a yellow "option setting is deprecated" warning for each of them on
+ * every build. AGP's own suppress list silences exactly those two
+ * known warnings without hiding anything else, so it is merged into
+ * gradle.properties here too. Drop the opt-outs and this suppress
+ * line together when Expo/RN move to built-in Kotlin + new DSL.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,6 +31,22 @@ function pinGradleVersion(properties) {
   return `${properties.trimEnd()}\ndistributionUrl=${DISTRIBUTION_URL}\n`;
 }
 
+const SUPPRESSED_OPTION_WARNINGS = ['android.builtInKotlin', 'android.newDsl'];
+
+function suppressAgpOptionWarnings(properties) {
+  const line = /^android\.suppressUnsupportedOptionWarnings=(.*)$/m;
+  const match = properties.match(line);
+  if (!match) {
+    return `${properties.trimEnd()}\nandroid.suppressUnsupportedOptionWarnings=${SUPPRESSED_OPTION_WARNINGS.join(',')}\n`;
+  }
+  const existing = match[1].split(',').map((entry) => entry.trim()).filter(Boolean);
+  const merged = [...existing];
+  for (const option of SUPPRESSED_OPTION_WARNINGS) {
+    if (!merged.includes(option)) merged.push(option);
+  }
+  return properties.replace(line, `android.suppressUnsupportedOptionWarnings=${merged.join(',')}`);
+}
+
 function withGradleVersion(config) {
   return withDangerousMod(config, [
     'android',
@@ -33,6 +59,16 @@ function withGradleVersion(config) {
       );
       const existing = await fs.promises.readFile(propertiesPath, 'utf8');
       await fs.promises.writeFile(propertiesPath, pinGradleVersion(existing));
+
+      const gradlePropertiesPath = path.join(
+        modConfig.modRequest.platformProjectRoot,
+        'gradle.properties'
+      );
+      const gradleProperties = await fs.promises.readFile(gradlePropertiesPath, 'utf8');
+      await fs.promises.writeFile(
+        gradlePropertiesPath,
+        suppressAgpOptionWarnings(gradleProperties)
+      );
       return modConfig;
     },
   ]);
@@ -41,3 +77,5 @@ function withGradleVersion(config) {
 module.exports = withGradleVersion;
 module.exports.GRADLE_VERSION = GRADLE_VERSION;
 module.exports.pinGradleVersion = pinGradleVersion;
+module.exports.SUPPRESSED_OPTION_WARNINGS = SUPPRESSED_OPTION_WARNINGS;
+module.exports.suppressAgpOptionWarnings = suppressAgpOptionWarnings;
