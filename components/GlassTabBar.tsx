@@ -62,6 +62,17 @@ export function GlassTabBar({
 }) {
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  // Sirf khuli (focused) screen ka bar dikhe: stack me neeche padi
+  // Home screen ka bar Community ke bar ke neeche dusra bar bankar
+  // dikh raha tha (Varun, 25 Dec 2026). Focus jaate hi bar gayab,
+  // wapas aate hi phir wahi ek bar.
+  const [screenFocused, setScreenFocused] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setScreenFocused(true);
+      return () => setScreenFocused(false);
+    }, []),
+  );
   const [barWidth, setBarWidth] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -187,7 +198,7 @@ export function GlassTabBar({
     });
   };
 
-  if (keyboardVisible) return null;
+  if (keyboardVisible || !screenFocused) return null;
 
   return (
     <View

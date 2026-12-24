@@ -38,7 +38,11 @@ describe('glass tab bar blur overlay', () => {
 
   it('hides while the keyboard is open so it never covers an input', () => {
     expect(bar).toContain('keyboardVisible');
-    expect(bar).toContain('if (keyboardVisible) return null;');
+    expect(bar).toContain('if (keyboardVisible || !screenFocused) return null;');
+    // Double tab bar band: sirf khuli screen ka bar dikhe, stack me
+    // neeche padi screen ka bar Community ke neeche na dikhe.
+    expect(bar).toContain('setScreenFocused(true)');
+    expect(bar).toContain('return () => setScreenFocused(false)');
   });
 
   it('every home screen wraps content in a blur target and leaves scroll room', () => {
