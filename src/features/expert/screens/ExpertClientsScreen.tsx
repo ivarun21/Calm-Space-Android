@@ -104,6 +104,7 @@ export default function ExpertClientPage() {
   const hasLoadedOnceRef = useRef(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const loadRequestSeq = useRef(0);
+  const loadInFlightRef = useRef<Promise<void> | null>(null);
   const [prevProfileId, setPrevProfileId] = useState<string | undefined>(undefined);
   if (profileId !== prevProfileId) {
     setPrevProfileId(profileId);
@@ -141,8 +142,21 @@ export default function ExpertClientPage() {
     try {
       // Every pending request, however old, plus the newest page of
       // the rest (more pages stay loaded across refreshes).
-      const pendingRows: any[] = [];
-      for (let from = 0; ; from += 500) {
+      const wanted = Math.max(SESSION_PAGE_SIZE, nonPendingLoaded.current);
+      // Pending aur baaki ek saath: pehle ek ke baad ek chalte the,
+      // screen par deri dugni ho jati thi.
+      const [firstPending, rest] = await Promise.all([
+        supabase.from('book_request').select(SESSION_SELECT)
+          .eq('expert_id', expertId).eq('status', 'pending')
+          .order('updated_at', { ascending: false }).range(0, 499),
+        supabase.from('book_request').select(SESSION_SELECT)
+          .eq('expert_id', expertId).neq('status', 'pending')
+          .order('updated_at', { ascending: false }).range(0, wanted - 1),
+      ]);
+      if (firstPending.error) throw firstPending.error;
+      if (rest.error) throw rest.error;
+      const pendingRows: any[] = [...(firstPending.data ?? [])];
+      for (let from = 500; pendingRows.length >= from; from += 500) {
         const { data, error } = await supabase.from('book_request').select(SESSION_SELECT)
           .eq('expert_id', expertId).eq('status', 'pending')
           .order('updated_at', { ascending: false }).range(from, from + 499);
@@ -150,11 +164,7 @@ export default function ExpertClientPage() {
         pendingRows.push(...(data ?? []));
         if (!data || data.length < 500) break;
       }
-      const wanted = Math.max(SESSION_PAGE_SIZE, nonPendingLoaded.current);
-      const { data: restData, error: restError } = await supabase.from('book_request').select(SESSION_SELECT)
-        .eq('expert_id', expertId).neq('status', 'pending')
-        .order('updated_at', { ascending: false }).range(0, wanted - 1);
-      if (restError) throw restError;
+      const restData = rest.data;
 
       // A slower earlier request must not overwrite a newer result.
       if (loadRequestSeq.current !== requestSeq) return { kind: 'stale' as const };
@@ -190,21 +200,24 @@ export default function ExpertClientPage() {
 
   const loadSessionRequests = useCallback(async () => {
     if (!profileId) return;
+    // Mount, focus, realtime aur poll ek saath teen load chala
+    // dete the; ab ek hi load chalega, baaki usi ka intezaar karenge.
+    if (loadInFlightRef.current) return loadInFlightRef.current;
     if (!hasLoadedOnceRef.current) setLoading(true);
-    applySessionRequests(await loadSessionData(profileId));
+    const run = (async () => {
+      applySessionRequests(await loadSessionData(profileId));
+    })();
+    loadInFlightRef.current = run;
+    try { await run; } finally {
+      if (loadInFlightRef.current === run) loadInFlightRef.current = null;
+    }
   }, [profileId, loadSessionData, applySessionRequests]);
 
 
-  useEffect(() => {
-    if (profileId) void loadSessionData(profileId).then(applySessionRequests);
-  }, [profileId, loadSessionData, applySessionRequests]);
+  useEffect(() => { void loadSessionRequests(); }, [loadSessionRequests]);
 
   // Auto-refresh on screen focus
-  useFocusEffect(
-    useCallback(() => {
-      if (profileId) void loadSessionData(profileId).then(applySessionRequests);
-    }, [profileId, loadSessionData, applySessionRequests])
-  );
+  useFocusEffect(useCallback(() => { void loadSessionRequests(); }, [loadSessionRequests]));
 
   // Setup auto-refresh interval (every 45 seconds) + Real-time subscription
   useEffect(() => {

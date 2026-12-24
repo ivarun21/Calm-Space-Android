@@ -16,7 +16,7 @@ const makeQueryClient = () =>
         // wapas aane par peeche phir try ho jata hai, spinner
         // kahin nahi dikhta (Varun, 24 Dec 2026).
         retry: 2,
-        retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 15000),
+        retryDelay: (attempt) => Math.min(250 * 2 ** attempt, 600),
         refetchOnReconnect: true,
         // Screen cache se turant khulti hai; stale hone par
         // background me fresh data aa jata hai, bina spinner.

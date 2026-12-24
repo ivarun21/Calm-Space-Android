@@ -86,6 +86,8 @@ export default function ExpertSchedulePage() {
   const slotLoadSeq = useRef(0);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [allSchedules, setAllSchedules] = useState<Map<string, TimeSlot[]>>(() => new Map());
+  const allSchedulesRef = useRef(allSchedules);
+  allSchedulesRef.current = allSchedules;
 
   // Custom slot form
   const [customSlot, setCustomSlot] = useState({
@@ -198,7 +200,11 @@ export default function ExpertSchedulePage() {
   }, []);
 
   const loadSlotsForDate = useCallback(async (date: Date) => {
-    setLoading(true);
+    // Mahine ka data pehle se hai to wahi turant dikhao, spinner
+    // nahi; peeche fresh data aakar badal dega.
+    const cached = allSchedulesRef.current.get(formatDateToLocalString(date));
+    if (cached) { setSlots(cached); setLoading(false); }
+    else setLoading(true);
     applySlots(await loadSlotsData(date));
   }, [loadSlotsData, applySlots]);
 
@@ -349,8 +355,7 @@ export default function ExpertSchedulePage() {
               } else {
                 Alert.alert('Success', 'Custom slot added successfully!'); void recordAudit('calendar.update', 'schedule', null, {});
                 setCustomSlotModalVisible(false);
-                await loadSlotsForDate(selectedDate);
-                await loadAllSchedules();
+                await Promise.all([loadSlotsForDate(selectedDate), loadAllSchedules()]);
                 // Reset form
                 setCustomSlot({
                   startHour: '09',
@@ -439,8 +444,7 @@ export default function ExpertSchedulePage() {
                   message += ` (${skippedCount} slot${skippedCount !== 1 ? 's' : ''} skipped: already there, overlapping, or time passed)`;
                 }
                 Alert.alert('Success', message); void recordAudit('calendar.update', 'schedule', null, {});
-                await loadSlotsForDate(selectedDate);
-                await loadAllSchedules();
+                await Promise.all([loadSlotsForDate(selectedDate), loadAllSchedules()]);
               }
             } catch (error) {
               logger.error('Error:', error);
@@ -492,7 +496,7 @@ export default function ExpertSchedulePage() {
                 Alert.alert('Error', 'Failed to delete slot.');
               } else if (!deleted?.length) {
                 Alert.alert('Slot not deleted', 'This slot may have just been booked. Refresh and try again.');
-                if (selectedDate) await loadSlotsForDate(selectedDate);
+                if (selectedDate) void loadSlotsForDate(selectedDate);
               } else {
                 // Tombstone the whole date on ANY single delete (same
                 // as the peer schedule): otherwise ensureAutoSlots
@@ -565,8 +569,7 @@ export default function ExpertSchedulePage() {
                 Alert.alert('Error', 'Failed to delete slots.');
               } else if (!deleted?.length) {
                 Alert.alert('Slots not deleted', 'These slots may have just been booked. Refresh and try again.');
-                await loadSlotsForDate(selectedDate);
-                await loadAllSchedules();
+                await Promise.all([loadSlotsForDate(selectedDate), loadAllSchedules()]);
               } else {
                 if (profile?.id) await markAutoSlotDateCleared(profile.id, dateString);
                 Alert.alert(
@@ -575,8 +578,7 @@ export default function ExpertSchedulePage() {
                     ? `${deleted.length} unbooked slot(s) deleted. Booked slots were kept.`
                     : 'All slots deleted successfully!',
                 );
-                await loadSlotsForDate(selectedDate);
-                await loadAllSchedules();
+                await Promise.all([loadSlotsForDate(selectedDate), loadAllSchedules()]);
               }
             } catch (error) {
               logger.error('Error:', error);
