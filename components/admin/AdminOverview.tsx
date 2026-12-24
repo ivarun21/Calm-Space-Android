@@ -16,7 +16,6 @@ import {
 
 interface Props {
   onOpenSos: () => void;
-  onOpenReports: () => void;
   // Send Announcement yahin Overview mein, Recent Bookings ke upar.
   announcementSender?: React.ReactNode;
 }
@@ -39,7 +38,7 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: Props) {
+export function AdminOverview({ onOpenSos, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   // Aakhri copy pehle render se hi dikhao, taaza peeche se aayegi.
@@ -85,13 +84,11 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
     const today = todayIsoDate();
     // Ginti aur booking list ek saath — pehle ginti khatm hone ka
     // wait karke phir booking aati thi, dugna time lagta tha.
-    const [pending, todays, sos, help, reports, bookingResult] =
+    const [pending, todays, sos, bookingResult] =
       await Promise.all([
         headCount('book_request', (q) => q.eq('status', 'pending')),
         headCount('book_request', (q) => q.eq('session_date', today).in('status', ['pending', 'approved'])),
         headCount('student_locations', (q) => q.eq('status', 'active').eq('is_emergency', true)),
-        headCount('help'),
-        headCount('content_reports', (q) => q.eq('status', 'pending')),
         supabase
           .from('book_request')
           .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, created_at')
@@ -101,7 +98,7 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
       ]);
     // A slower older refresh must not overwrite a newer one.
     if (loadSeq.current !== requestSeq) return;
-    const nextCounts = { pending, todays, sos, help, reports };
+    const nextCounts = { pending, todays, sos };
     setCounts(nextCounts);
     setSosFresh(sos !== null);
     let nextBookings: AdminBooking[] = [];
@@ -313,35 +310,6 @@ export function AdminOverview({ onOpenSos, onOpenReports, announcementSender }: 
         </View>
       </View>
 
-      <View style={styles.metricCard}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View>
-            <Text style={styles.metricLab}>Help + Reports</Text>
-            <Text style={styles.metricVal}>
-              {counts.help == null || counts.reports == null
-                ? '—'
-                : counts.help + counts.reports}
-            </Text>
-            <Text style={styles.metricSub}>Help {val('help')} · Pending reports {val('reports')}</Text>
-          </View>
-          <Ionicons name="heart-outline" size={22} color="#E8A33D" />
-        </View>
-        <TouchableOpacity activeOpacity={0.85} onPress={onOpenReports} style={styles.metricBtn}
-          accessibilityRole="button" accessibilityLabel="Open help messages and reports">
-          <Text style={styles.metricBtnText}>Review in Settings ›</Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity activeOpacity={0.85} onPress={onOpenReports} style={styles.engagementRow}
-        accessibilityRole="button" accessibilityLabel={`Help messages: ${counts.help ?? 'not available'}`}>
-        <View style={styles.engagementIcon}><Ionicons name="chatbubbles-outline" size={20} color="#5B4BC4" /></View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.engagementLab}>Help Messages</Text>
-          <Text style={styles.engagementVal}>{val('help')}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color="#6E6A85" />
-      </TouchableOpacity>
-
       {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
 
       <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings (latest 50)</Text>
@@ -489,16 +457,10 @@ const styles = StyleSheet.create({
   metricCard: { backgroundColor: '#EFE9FB', borderRadius: 26, padding: 22, marginBottom: 16, borderWidth: 1, borderColor: '#D9CFF5' },
   metricLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
   metricVal: { fontSize: 32, fontWeight: '800', color: '#171233', marginTop: 6 },
-  metricSub: { fontSize: 13, color: '#4B4560', marginTop: 6 },
   metricBtn: { minHeight: 46, justifyContent: 'center', marginTop: 10 },
-  metricBtnText: { color: '#2E6BD8', fontWeight: '700', fontSize: 15 },
   barRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 20 },
   barCol: { flex: 1, alignItems: 'center', gap: 6 },
   bar: { width: 26, borderRadius: 8, backgroundColor: '#2E6BD8' },
   barCount: { fontSize: 12, fontWeight: '700', color: '#171233' },
   barLab: { fontSize: 11, color: '#4B4560' },
-  engagementRow: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E3EAFB', borderRadius: 26, padding: 18, minHeight: 76, borderWidth: 1, borderColor: '#C9D8F5' },
-  engagementIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' },
-  engagementLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
-  engagementVal: { fontSize: 22, fontWeight: '800', color: '#171233', marginTop: 2 },
 });

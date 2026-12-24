@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { GlassTabBar, type GlassTabItem } from '@/components/GlassTabBar';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
+import { useAdminBadges } from '@/lib/useAdminBadges';
+import { useAuth } from '@/providers/AuthProvider';
 
 export type Panel = 'student' | 'expert' | 'admin';
 
@@ -24,6 +26,9 @@ interface PanelTabBarProps {
 export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBarProps) {
   const router = useRouter();
   const unreadMessages = useUnreadMessageCount();
+  const { session } = useAuth();
+  // Support Team: Settings tab par help messages ka red-dot number.
+  const { helpCount } = useAdminBadges(session?.user.id, panel === 'admin');
   const go = (href: string) => () => {
     if (href) router.replace(href as never);
   };
@@ -64,7 +69,7 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
       { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: active === 'community', onPress: goHome('/admin/admin-home?tab=community') },
       { key: 'logs', label: 'Safety', icon: 'list-outline', active: active === 'logs' || active === 'sos', onPress: goHome('/admin/admin-home?tab=logs') },
       { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: active === 'messages', badge: unreadMessages, onPress: active === 'messages' ? () => {} : go('/admin/message') },
-      { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },
+      { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', badge: helpCount, onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },
     ];
   }
 

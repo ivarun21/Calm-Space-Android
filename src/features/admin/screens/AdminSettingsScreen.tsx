@@ -15,6 +15,8 @@ import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount, verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
+import { useAdminBadges } from '@/lib/useAdminBadges';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
@@ -68,6 +70,8 @@ export default function AdminSetting() {
   // version, data cleanup) reload too, not just help messages.
   const [childRefreshKey, setChildRefreshKey] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
+  // Location card par active location ka red-dot number.
+  const { locationCount } = useAdminBadges(adminId, Boolean(adminId));
 
   const loadHelpMessages = useCallback(async (viewerId: string | null): Promise<HelpLoad> => {
     const requestSeq = ++helpFetchSeq.current;
@@ -387,9 +391,14 @@ export default function AdminSetting() {
               style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
               onPress={() => router.push('/admin/location')}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={locationCount > 0
+                ? `Manage Location, ${locationCount} active locations`
+                : 'Manage Location'}
             >
               <View style={styles.actionIconContainer}>
                 <Ionicons name="location" size={32} color="#5B4BC4" />
+                <UnreadBadge count={locationCount} />
               </View>
               <Text style={styles.actionTitle} numberOfLines={2}>Manage Location</Text>
               <Text style={styles.actionSubtitle} numberOfLines={2}>View & update locations</Text>
@@ -715,6 +724,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   actionIconContainer: {
+    position: 'relative',
     width: 56,
     height: 56,
     borderRadius: 28,

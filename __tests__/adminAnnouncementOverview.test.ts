@@ -22,7 +22,7 @@ describe('admin announcement Overview mein, Logs saaf', () => {
 
   it('sender Recent Bookings ke upar, overview cards ke neeche hai', () => {
     const overview = read('components/admin/AdminOverview.tsx');
-    const cards = overview.indexOf('styles.engagementRow');
+    const cards = overview.indexOf('Bookings (7d)');
     const sender = overview.indexOf('{announcementSender ?');
     const bookings = overview.indexOf('>Recent bookings (latest 50)</Text>');
     expect(cards).toBeGreaterThan(-1);
