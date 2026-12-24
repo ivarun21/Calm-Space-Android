@@ -282,7 +282,10 @@ export default function StudentSetting() {
   );
 
   return (
-    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
+    // key=view root par bhi: sirf ScrollView badalne se Android
+    // purane elevated cards ghost bankar upar chhod deta tha.
+    // Poori screen nayi banti hai, purana kuch nahi rehta.
+    <LinearGradient key={view} colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       <View style={styles.designHeader}>
         {view !== 'settings' ? (
           <TouchableOpacity onPress={() => setView(view === 'edit' ? 'profile' : 'settings')}

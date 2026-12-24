@@ -374,7 +374,7 @@ export default function AdminSetting() {
         style={{ flex: 1, paddingBottom: keyboardInset }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-      <ScrollView
+      <ScrollView removeClippedSubviews={false}
         style={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

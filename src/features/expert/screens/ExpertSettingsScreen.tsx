@@ -230,7 +230,7 @@ export default function ExpertSetting() {
       </View>
 
       {/* Profile Section with ScrollView */}
-      <ScrollView
+      <ScrollView removeClippedSubviews={false}
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]}
         showsVerticalScrollIndicator={false}
