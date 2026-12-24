@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -32,12 +32,20 @@ import { facultyLabel } from '@/constants/courses';
 import { roleLabel } from '@/lib/profileBio';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { AutoRetry } from '@/components/AutoRetry';
+import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 
-export default function StudentSetting() {
+// Settings, Profile aur Edit Profile alag-alag route screens
+// hain, ek hi screen ke andar view swap nahi hota. Pehle view
+// badalte hi purani Settings cards (elevation wali) naye
+// Profile content ke upar ghost bankar overlap ho jati thi,
+// key badalna bhi use rok nahi paya. Alag screen par purani
+// screen stack me detach ho jati hai, overlap ka raasta hi
+// band. Har route apna ek hi view dikhata hai.
+export default function StudentSetting({ initialView = 'settings' }: { initialView?: 'settings' | 'profile' | 'edit' } = {}) {
   const keyboardInset = useKeyboardComposerInset();
   const [selectedProfilePic, setSelectedProfilePic] = useState(0);
   const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
@@ -60,19 +68,20 @@ export default function StudentSetting() {
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
-  const [view, setView] = useState<'settings' | 'profile' | 'edit'>('settings');
+  const view = initialView;
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Android back from a sub-view returns to Settings instead of
-  // leaving the screen altogether.
-  useEffect(() => {
-    if (view === 'settings') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setView('settings');
-      return true;
-    });
-    return () => sub.remove();
-  }, [view]);
+  // Profile/Edit se back matlab pichhli screen (Settings ya
+  // Profile) par lautna; stack me kuch na ho to Settings.
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/student/student-setting' as never);
+  };
+  // Agli screen peeche taiyaar rakho, dabate hi turant khule.
+  usePrefetchRoutes(
+    view === 'settings' ? ['/student/student-profile']
+      : view === 'profile' ? ['/student/student-profile-edit'] : [],
+  );
 
   // Photo source badle (account ya server photo) to purani photo
   // render me hi hata do; nayi neeche wale effect se aayegi.
@@ -270,13 +279,12 @@ export default function StudentSetting() {
   );
 
   return (
-    // Root par key nahi: poori screen (tab bar samet) dobara
-    // banne se Profile khulne me der lagti thi. Ghost rokne
-    // ke liye key sirf andar ke content par hai.
+    // Root opaque gradient hai: neeche wali screen iske
+    // through kabhi nahi dikhegi.
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       <View style={styles.designHeader}>
         {view !== 'settings' ? (
-          <TouchableOpacity onPress={() => setView(view === 'edit' ? 'profile' : 'settings')}
+          <TouchableOpacity onPress={goBack}
             style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Back">
             <Ionicons name="arrow-back" size={20} color="#171233" />
           </TouchableOpacity>
@@ -285,22 +293,20 @@ export default function StudentSetting() {
           {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : 'Edit Profile'}
         </Text>
         {view === 'settings' ? (
-          <TouchableOpacity onPress={() => setView('profile')} accessibilityRole="button" accessibilityLabel="View profile">
+          <TouchableOpacity onPress={() => router.push('/student/student-profile' as never)} accessibilityRole="button" accessibilityLabel="View profile">
             <Image source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />
           </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
       </View>
 
-      {/* key=view: Settings se Profile jaane par purana content
-          ghost bankar naye ke upar overlap hota tha (Switch my
-          role profile details par dikhta tha). Har view ka apna
-          ScrollView, clipped subviews band. */}
+      {/* Har route ek hi view dikhata hai; clipped subviews
+          band taaki elevated cards ghost na banein. */}
       <ScrollView key={view} removeClippedSubviews={false} style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View key={view} style={styles.settingContainer}>
 
         {view === 'settings' && (<>
           <Text style={styles.groupLab}>ACCOUNT</Text>
-          <View style={styles.groupCard}>{row('person-outline', 'Personal Info', () => setView('profile'))}</View>
+          <View style={styles.groupCard}>{row('person-outline', 'Personal Info', () => router.push('/student/student-profile' as never))}</View>
 
           <Text style={styles.groupLab}>PRIVACY</Text>
           <View style={styles.groupCard}>
@@ -376,7 +382,7 @@ export default function StudentSetting() {
             </View>
           </View>
 
-          <TouchableOpacity style={styles.editProfileBtn} onPress={() => setView('edit')}
+          <TouchableOpacity style={styles.editProfileBtn} onPress={() => router.push('/student/student-profile-edit' as never)}
             accessibilityRole="button" accessibilityLabel="Edit Profile">
             <Text style={styles.editProfileText}>Edit Profile</Text>
           </TouchableOpacity>
@@ -410,7 +416,7 @@ export default function StudentSetting() {
             <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="edit" />
             <Text style={styles.editLab}>Email</Text>
             <View style={styles.darkPill}><Text style={styles.darkPillText}>{safeProfile?.email ?? '—'}</Text></View>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setView('profile')}
+            <TouchableOpacity style={styles.cancelBtn} onPress={goBack}
               accessibilityRole="button" accessibilityLabel="Cancel">
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
@@ -441,7 +447,7 @@ export default function StudentSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: '#F0E7FA',
   },
   scrollView: {
     flex: 1,

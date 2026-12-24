@@ -376,6 +376,7 @@ export default function ExpertSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F0E7FA',
   },
   header: {
     flexDirection: 'row',

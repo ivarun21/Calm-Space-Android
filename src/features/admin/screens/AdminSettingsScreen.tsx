@@ -603,7 +603,7 @@ export default function AdminSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: '#F0E7FA',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
