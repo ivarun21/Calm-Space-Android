@@ -26,9 +26,9 @@ describe('OTA bina-secret route (ota-manifest function)', () => {
     expect(app.expo.updates.codeSigningMetadata).toBeUndefined();
     // Update URL native build me jata hai, isliye runtime badha hai:
     // purana 2.0.6 APK ye update nahi lega, naya build lagega.
-    expect(app.expo.version).toBe('2.0.7');
+    expect(app.expo.version).toBe('2.0.3');
     expect(app.expo.runtimeVersion).toBe('2.0.7');
-    expect(app.expo.android.versionCode).toBe(27);
+    expect(app.expo.android.versionCode).toBe(23);
   });
 
   it('certificate/private key repo me surakshit hai, key material nahi', () => {

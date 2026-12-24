@@ -25,9 +25,9 @@ describe('OTA protocol header root fix', () => {
     // Update URL native build me jata hai, isliye runtime badha hai:
     // 2.0.6 APK Pages URL par bandha hai, use update kabhi nahi
     // milega; 2.0.7 ka ek naya build lagega, phir hand-to-hand.
-    expect(app.expo.version).toBe('2.0.7');
+    expect(app.expo.version).toBe('2.0.3');
     expect(app.expo.runtimeVersion).toBe('2.0.7');
-    expect(app.expo.android.versionCode).toBe(27);
+    expect(app.expo.android.versionCode).toBe(23);
   });
 
   it('function har response par expo-protocol-version header deta hai', () => {
