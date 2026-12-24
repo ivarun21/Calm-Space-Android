@@ -103,6 +103,8 @@ export default function PeerClientsPage() {
   const hasLoadedRef = useRef(false);
   // Only the latest load may publish its list.
   const loadSeqRef = useRef(0);
+  const loadInFlightRef = useRef(false);
+  const loadPendingRef = useRef(false);
   const clientLimitRef = useRef(200);
 
   const [hasLoadedClients, setHasLoadedClients] = useState(false);
@@ -171,6 +173,11 @@ export default function PeerClientsPage() {
 
   const loadClients = useCallback(async (silent = hasLoadedRef.current) => {
     if (!profile?.id || !isPeer) { setLoading(false); return; }
+    // Ek samay par ek hi load: focus, realtime aur poll ek saath
+    // teen load chala dete the, purane phone par screen atakti thi.
+    if (loadInFlightRef.current) { loadPendingRef.current = true; return; }
+    loadInFlightRef.current = true;
+    try {
     if (!silent) setLoading(true);
     const result = await fetchClients();
     if (!result) return;
@@ -183,6 +190,14 @@ export default function PeerClientsPage() {
       setHasLoadedClients(true);
     }
     setLoading(false);
+    } finally {
+      loadInFlightRef.current = false;
+      // Beech mein aaya load chhoota nahi: ek baar phir chalao.
+      if (loadPendingRef.current) {
+        loadPendingRef.current = false;
+        void loadClients();
+      }
+    }
   }, [profile, isPeer, fetchClients]);
 
   useEffect(() => {

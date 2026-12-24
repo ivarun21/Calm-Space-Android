@@ -100,6 +100,8 @@ export default function PeerSchedule() {
   // Only the latest month/date load may publish: a slow response for
   // a previously viewed month/date must not overwrite the current one.
   const scheduleLoadSeq = useRef(0);
+  const scheduleInFlightRef = useRef(false);
+  const schedulePendingRef = useRef(false);
   const slotLoadSeq = useRef(0);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -154,13 +156,26 @@ export default function PeerSchedule() {
   }, [profile, currentMonth, ownerFilter]);
 
   const loadAllSchedules = useCallback(async () => {
-    const result = await fetchAllSchedules();
-    if (!result) return;
-    if ('failed' in result) {
-      setLoadError(true);
-    } else {
-      setAllSchedules(result.scheduleMap);
-      setLoadError(false);
+    // Ek samay par ek hi load: auto-slot, realtime aur mahina
+    // badalna ek saath teen load chala dete the.
+    if (scheduleInFlightRef.current) { schedulePendingRef.current = true; return; }
+    scheduleInFlightRef.current = true;
+    try {
+      const result = await fetchAllSchedules();
+      if (!result) return;
+      if ('failed' in result) {
+        setLoadError(true);
+      } else {
+        setAllSchedules(result.scheduleMap);
+        setLoadError(false);
+      }
+    } finally {
+      scheduleInFlightRef.current = false;
+      // Beech mein aaya load chhoota nahi: ek baar phir chalao.
+      if (schedulePendingRef.current) {
+        schedulePendingRef.current = false;
+        void loadAllSchedules();
+      }
     }
   }, [fetchAllSchedules]);
 
