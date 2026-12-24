@@ -15,18 +15,3 @@ export function resolveChatBodyState(input: {
   return 'empty';
 }
 
-// Footer count tabhi dikhao jab cache ya pehla load aa jaye:
-// load ke dauraan "0 active conversations" jhooth hai.
-export function inboxFooterText(input: {
-  conversationCount: number;
-  initialLoadDone: boolean;
-  searchCount?: number | null;
-}): string {
-  if (input.searchCount != null) {
-    return `${input.searchCount} conversation${input.searchCount === 1 ? '' : 's'} found`;
-  }
-  if (!input.initialLoadDone && input.conversationCount === 0) {
-    return 'Loading conversations...';
-  }
-  return `${input.conversationCount} active conversation${input.conversationCount === 1 ? '' : 's'}`;
-}

@@ -30,7 +30,7 @@ import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { inboxFooterText, resolveChatBodyState } from '@/lib/chatLoadState';
+import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
@@ -889,10 +889,9 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               ) : (
                 <>
                   <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
-                  <Text style={styles.emptyTitle}>No Conversations Yet</Text>
+                  <Text style={styles.emptyTitle}>No messages yet</Text>
                   <Text style={styles.emptyText}>
-                    You haven&apos;t started any conversations yet.
-                    When experts, peers, or the support team message you, your conversations will appear here.
+Start a chat with New Chat above. When someone messages you, it will appear here.
                   </Text>
                 </>
               )}
@@ -909,6 +908,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               windowSize={9}
                             keyboardShouldPersistTaps="handled"
               style={styles.messagesList}
+              contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
               refreshControl={
                 <RefreshControl
                   refreshing={refreshing}
@@ -922,16 +922,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         }
       </View>
 
-      {/* Footer */}
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          {inboxFooterText({
-            conversationCount: sentMessages.length,
-            initialLoadDone: settledAccountId === signedInUserId,
-            searchCount: searchText ? filteredMessages.length : null,
-          })}
-        </Text>
-      </View>
 
       <PostMenuSheet
         visible={!!menuTarget}
@@ -988,7 +978,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F0E7FA',
+    backgroundColor: 'transparent',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -1088,7 +1078,7 @@ const styles = StyleSheet.create({
   },
   messagesArea: {
     flex: 1,
-    backgroundColor: '#F0E7FA',
+    backgroundColor: 'transparent',
   },
   messagesList: {
     flex: 1,

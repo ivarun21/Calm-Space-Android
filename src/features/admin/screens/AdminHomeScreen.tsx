@@ -15,7 +15,6 @@ import {
 } from '@/lib/communityMedia';
 import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
-import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
 import { AdminOverview } from '@/components/admin/AdminOverview';
 import { AdminUserCard } from '@/components/admin/AdminUserCard';
 import { CommunityPostCard } from '@/components/admin/CommunityPostCard';
@@ -110,7 +109,6 @@ export default function AdminHome() {
       },
     });
   const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
-  const [safetyTab, setSafetyTab] = useState<'users' | 'escalations'>('users');
   const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts'>('reports');
   const [searchQuery, setSearchQuery] = useState('');
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
@@ -452,7 +450,7 @@ export default function AdminHome() {
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
         <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
-          {homeSection === 'users' ? 'Safety Log' : 'C.A.L.M Support Team'}
+          {homeSection === 'users' ? 'Users' : 'C.A.L.M Support Team'}
         </Text>
         <TouchableOpacity activeOpacity={0.85}
           onPress={() => setAnnouncementsOpen(true)}
@@ -476,7 +474,11 @@ export default function AdminHome() {
         {(['overview', 'users', 'mood'] as const).map((section) => (
           <TouchableOpacity activeOpacity={0.85}
             key={section}
-            onPress={() => setHomeSection(section)}
+            onPress={() => {
+              // Users khulte hi saare users: purana type filter saaf.
+              if (section === 'users') { setUserTypeFilter(null); setVisibleUserCount(30); }
+              setHomeSection(section);
+            }}
             style={[styles.sectionBtn, homeSection === section && styles.sectionBtnActive]}
             accessibilityRole="button"
             accessibilityState={{ selected: homeSection === section }}
@@ -509,49 +511,6 @@ export default function AdminHome() {
         />
       ) : (
       <>
-      <View style={styles.safetyTabs}>
-        {([['users', 'All Users'], ['escalations', 'Emergency Escalations']] as const).map(([key, label]) => (
-          <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setSafetyTab(key)}
-            style={[styles.safetyTab, safetyTab === key && styles.safetyTabActive]}
-            accessibilityRole="button" accessibilityLabel={label}
-            accessibilityState={{ selected: safetyTab === key }}>
-            <Text style={[styles.safetyTabText, safetyTab === key && styles.safetyTabTextActive]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      {safetyTab === 'escalations' ? (<>
-        <TouchableOpacity activeOpacity={0.85} style={styles.escalationCard} onPress={() => router.push('/admin/location')}
-          accessibilityRole="button" accessibilityLabel="Review SOS locations">
-          <View style={[styles.escalationAvatar, { backgroundColor: '#CDEED3' }]}>
-            <Ionicons name="location-outline" size={22} color="#2E7D52" />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.escalationTitle}>SOS Locations</Text>
-            <Text style={styles.escalationSub}>Students who shared their location for help</Text>
-          </View>
-          <View style={[styles.statusPill, { backgroundColor: '#FBDCE6' }]}>
-            <Text style={[styles.statusPillText, { color: '#B3261E' }]}>Critical</Text>
-          </View>
-        </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} style={styles.escalationCard} onPress={() => router.push('/admin/admin-setting')}
-          accessibilityRole="button" accessibilityLabel="Review help messages and user reports">
-          <View style={[styles.escalationAvatar, { backgroundColor: '#FDEBD7' }]}>
-            <Ionicons name="flag-outline" size={22} color="#C2610C" />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.escalationTitle}>Help Messages & Reports</Text>
-            <Text style={styles.escalationSub}>Flagged content and help requests</Text>
-          </View>
-          <View style={[styles.statusPill, { backgroundColor: '#FDEBD7' }]}>
-            <Text style={[styles.statusPillText, { color: '#C2610C' }]}>Warning</Text>
-          </View>
-        </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} style={[styles.escalationBtn, { backgroundColor: '#2E6BD8' }]}
-          onPress={() => setActiveTab('logs')}
-          accessibilityRole="button" accessibilityLabel="Open activity and safety logs">
-          <Text style={styles.escalationBtnText}>Account Review</Text>
-        </TouchableOpacity>
-      </>) : (<>
       <View style={styles.searchContainer}>
         <TextInput
           value={searchQuery}
@@ -577,11 +536,6 @@ export default function AdminHome() {
         </View>
       ) : (
       <>
-      <AdminStatsRow
-        stats={stats}
-        userTypeFilter={userTypeFilter}
-        onFilterPress={setUserTypeFilter}
-      />
 
       {authenticatorIds === null && authenticatorWarningReady && filteredUsers.length > 0 ? (
         <Text style={styles.infoText}>Authenticator status is unavailable right now, so the Remove Authenticator button is hidden.</Text>
@@ -614,7 +568,6 @@ export default function AdminHome() {
       )}
       </>
       )}
-      </>)}
       </>
       )}
     </ScrollView>
@@ -665,7 +618,6 @@ export default function AdminHome() {
             ) : (
             <TouchableOpacity activeOpacity={0.85} onPress={() => {
               setUserTypeFilter('EXPERT');
-              setSafetyTab('users');
               setSearchQuery('');
               setVisibleUserCount(30);
               setHomeSection('users');
@@ -886,19 +838,8 @@ const styles = StyleSheet.create({
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
 
-  safetyTabs: { flexDirection: 'row', marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#D9CFF5' },
-  safetyTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  safetyTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },
-  safetyTabText: { fontSize: 15, fontWeight: '700', color: '#4B4560', textAlign: 'center' },
-  safetyTabTextActive: { color: '#2E6BD8' },
-  escalationCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#F7F0FE', borderRadius: 26, padding: 16, marginBottom: 14, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
-  escalationAvatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   escalationTitle: { fontSize: 16, fontWeight: '800', color: '#171233' },
   escalationSub: { fontSize: 13, color: '#4B4560', marginTop: 3, lineHeight: 18 },
-  statusPill: { borderRadius: 24, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center' },
-  statusPillText: { fontSize: 12, fontWeight: '800' },
-  escalationBtn: { minHeight: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: 16 },
-  escalationBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
   modTabs: { flexDirection: 'row', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#D9CFF5', marginBottom: 8 },
   modTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },

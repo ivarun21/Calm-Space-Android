@@ -25,7 +25,7 @@ import {
     isMessageVisibleAfterClear,
     parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
-import { inboxFooterText, resolveChatBodyState } from '@/lib/chatLoadState';
+import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -704,8 +704,8 @@ export default function ConsultationPage() {
                             ) : (
                                 <>
                                     <Ionicons name="chatbubbles-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
-                                    <Text style={styles.emptyTitle}>No chats yet</Text>
-                                    <Text style={styles.emptyText}>Tap New Chat above to start one.</Text>
+                                    <Text style={styles.emptyTitle}>No messages yet</Text>
+                                    <Text style={styles.emptyText}>Start a chat with New Chat above. When someone messages you, it will appear here.</Text>
                                 </>
                             )}
                         </View>
@@ -721,19 +721,11 @@ export default function ConsultationPage() {
                         maxToRenderPerBatch={10}
                         windowSize={9}
                                                 style={styles.messagesList}
+                                                contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
                     />
                 )}
             </View>
 
-            <View style={styles.footer}>
-                <Text style={styles.footerText}>
-                    {inboxFooterText({
-                        conversationCount: groupedConversations.length,
-                        initialLoadDone: settledAccountId === session?.user.id,
-                        searchCount: searchText ? visibleConversations.length : null,
-                    })}
-                </Text>
-            </View>
 
             <PostMenuSheet
                 visible={!!menuTarget}
@@ -793,7 +785,7 @@ export default function ConsultationPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F0E7FA',
+        backgroundColor: 'transparent',
     },
     header: {
         backgroundColor: 'transparent',
@@ -916,7 +908,7 @@ const styles = StyleSheet.create({
     },
     messagesArea: {
         flex: 1,
-        backgroundColor: '#F0E7FA',
+        backgroundColor: 'transparent',
     },
     messagesList: {
         flex: 1,
@@ -972,19 +964,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#D86B6B',
         borderRadius: 4,
         marginLeft: 10,
-    },
-    footer: {
-        marginBottom: GLASS_TAB_BAR_SPACE,
-        backgroundColor: 'transparent',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderTopWidth: 1,
-        borderTopColor: '#EFE9FB',
-    },
-    footerText: {
-        fontSize: 14,
-        color: '#4B4560',
-        textAlign: 'center',
     },
     expertMessage: {
         backgroundColor: '#EFE9FB',

@@ -1,39 +1,27 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { inboxFooterText } from '../lib/chatLoadState';
 
 const root = path.join(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 describe('chat skeleton fix 2026-12-24', () => {
-  it('load ke dauraan footer 0 active nahi dikhata', () => {
-    expect(inboxFooterText({ conversationCount: 0, initialLoadDone: false }))
-      .toBe('Loading conversations...');
-    expect(inboxFooterText({ conversationCount: 0, initialLoadDone: true }))
-      .toBe('0 active conversations');
-    expect(inboxFooterText({ conversationCount: 2, initialLoadDone: false }))
-      .toBe('2 active conversations');
-    expect(inboxFooterText({
-      conversationCount: 2, initialLoadDone: true, searchCount: 1,
-    })).toBe('1 conversation found');
-  });
-
   it.each([
     'src/features/student/screens/MessagesScreen.tsx',
     'src/features/expert/screens/ConsultationScreen.tsx',
-  ])('%s cache persist + hydrate, opaque, parallel load', (rel) => {
+  ])('%s cache persist + hydrate, home jaisa gradient, parallel load', (rel) => {
     const src = read(rel);
     expect(src).toContain('loadScreenCache');
     expect(src).toContain('{ persist: true }');
     expect(src).toContain('Promise.all');
-    expect(src).toContain('inboxFooterText');
+    expect(src).not.toContain('active conversation');
     expect(src).not.toContain('removeClippedSubviews');
-    expect(src).toContain("backgroundColor: '#F0E7FA'");
+    expect(src).toContain('Colors.backgroundGradient');
+    expect(src).not.toContain("backgroundColor: '#F0E7FA'");
   });
 
-  it('skeleton opaque hai, purani screen upar nahi dikhti', () => {
+  it('skeleton ke peeche home jaisa gradient dikhta hai', () => {
     expect(read('components/chat/ChatLoadingSkeleton.tsx'))
-      .toContain("backgroundColor: '#F0E7FA'");
+      .toContain("backgroundColor: 'transparent'");
   });
 });
 
