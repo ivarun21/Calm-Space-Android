@@ -18,11 +18,10 @@ describe('OTA bridge permanent bandobast', () => {
     expect(plugin).toContain('npx expo prebuild --platform android');
   });
 
-  it('workflow purane assets bachata hai, cached manifest 404 na ho', () => {
-    const workflow = read('.github/workflows/self-host-ota.yml');
-    expect(workflow).toContain('actions/cache/restore');
-    expect(workflow).toContain('ota-assets-cache');
-    expect(workflow).toContain('actions/cache/save');
+  it('manifest script purane assets bachata hai, cached manifest 404 na ho', () => {
+    const script = read('scripts/build-ota-manifest.cjs');
+    expect(script).toContain('preservePreviousAssets');
+    expect(script).toContain('purane asset bache');
   });
 
   it('update fail ho to asli error dikhta hai', () => {
