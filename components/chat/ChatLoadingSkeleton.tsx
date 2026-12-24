@@ -56,6 +56,7 @@ export function ChatFadeIn({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   wrap: {
     flex: 1,
+    backgroundColor: '#F0E7FA',
     paddingHorizontal: 16,
     paddingVertical: 20,
     gap: 14,

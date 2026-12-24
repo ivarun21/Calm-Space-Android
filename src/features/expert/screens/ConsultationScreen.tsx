@@ -25,7 +25,7 @@ import {
     isMessageVisibleAfterClear,
     parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
-import { resolveChatBodyState } from '@/lib/chatLoadState';
+import { inboxFooterText, resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -35,7 +35,9 @@ import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { AutoRetry } from '@/components/AutoRetry';
-import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -162,14 +164,16 @@ export default function ConsultationPage() {
                 return { kind: 'error' as const, ownerId };
             }
 
-            const clearCutoffs = await loadClearCutoffs(ownerId);
-
-            // Resolve partner names/types from profiles: when the expert
-            // sent last, the message row only carries the expert's name.
             const partnerIds = Array.from(new Set(messagesData.map(msg =>
                 msg.sender_id === ownerId ? msg.receiver_id : msg.sender_id)));
-            const { data: profilesData, error: profilesError } =
-                await fetchPublicProfilesByIds(partnerIds);
+            // Cutoffs, profiles aur decrypt saath-saath, skeleton
+            // seconds tak atka na rahe.
+            const [clearCutoffs, profilesResult, decryptedMessages] = await Promise.all([
+                loadClearCutoffs(ownerId),
+                fetchPublicProfilesByIds(partnerIds),
+                decryptMessageRows(messagesData, ownerId),
+            ]);
+            const { data: profilesData, error: profilesError } = profilesResult;
             let partnerProfiles = null;
             if (profilesError) {
                 logger.error('Error fetching partner profiles:', profilesError);
@@ -178,7 +182,6 @@ export default function ConsultationPage() {
                     profilesData.map(p => [p.id, { name: p.name, type: p.type, pic: p.profile_picture_index }]));
             }
 
-            const decryptedMessages = await decryptMessageRows(messagesData, ownerId);
             return {
                 kind: 'ok' as const, ownerId, messages: decryptedMessages,
                 clearCutoffs, partnerProfiles,
@@ -203,9 +206,22 @@ export default function ConsultationPage() {
         // "Private" preview cache me nahi: key khulne par asal
         // text hi dikhna chahiye.
         if (!result.messages.some((item) => isLockedText(item.message))) {
-            saveScreenCache(result.ownerId, 'expert-inbox', result.messages);
+            saveScreenCache(result.ownerId, 'expert-inbox', result.messages, { persist: true });
         }
     }, []);
+
+    // App restart ke baad disk cache se chats turant.
+    useEffect(() => {
+        const owner = session?.user.id;
+        if (!owner || peekScreenCache(owner, 'expert-inbox')) return;
+        let live = true;
+        void loadScreenCache<ChatMessage[]>(owner, 'expert-inbox').then((cached) => {
+            if (!live || !cached) return;
+            setMessages((prev) => prev.length > 0 ? prev : cached);
+            setSettledAccountId(owner);
+        });
+        return () => { live = false; };
+    }, [session?.user.id]);
 
     // Login wala unlock khatm hote hi dobara load: "Private"
     // preview asal text ban jayega.
@@ -704,17 +720,18 @@ export default function ConsultationPage() {
                         initialNumToRender={12}
                         maxToRenderPerBatch={10}
                         windowSize={9}
-                        removeClippedSubviews
-                        style={styles.messagesList}
+                                                style={styles.messagesList}
                     />
                 )}
             </View>
 
             <View style={styles.footer}>
                 <Text style={styles.footerText}>
-                    {searchText
-                        ? `${visibleConversations.length} conversation${visibleConversations.length === 1 ? '' : 's'} found`
-                        : `${groupedConversations.length} active conversation${groupedConversations.length === 1 ? '' : 's'}`}
+                    {inboxFooterText({
+                        conversationCount: groupedConversations.length,
+                        initialLoadDone: settledAccountId === session?.user.id,
+                        searchCount: searchText ? visibleConversations.length : null,
+                    })}
                 </Text>
             </View>
 
@@ -768,6 +785,7 @@ export default function ConsultationPage() {
                 }}
             />
             <ReportReasonHost />
+            <PanelTabBar panel="expert" active="messages" />
         </KeyboardAvoidingView>
     );
 }
@@ -775,7 +793,7 @@ export default function ConsultationPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: 'transparent',
+        backgroundColor: '#F0E7FA',
     },
     header: {
         backgroundColor: 'transparent',
@@ -898,7 +916,7 @@ const styles = StyleSheet.create({
     },
     messagesArea: {
         flex: 1,
-        backgroundColor: 'transparent',
+        backgroundColor: '#F0E7FA',
     },
     messagesList: {
         flex: 1,
@@ -956,6 +974,7 @@ const styles = StyleSheet.create({
         marginLeft: 10,
     },
     footer: {
+        marginBottom: GLASS_TAB_BAR_SPACE,
         backgroundColor: 'transparent',
         paddingVertical: 10,
         paddingHorizontal: 20,

@@ -640,6 +640,7 @@ const TabBar = ({ activeTab, setActiveTab, blurTarget, communityBadge, markCommu
         { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
         { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
         { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'community', badge: communityBadge, onPress: () => { markCommunitySeen?.(); setActiveTab('community'); } },
+        { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.push('/expert/consultation' as never) },
         { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/expert/expert-setting') },
       ]}
     />

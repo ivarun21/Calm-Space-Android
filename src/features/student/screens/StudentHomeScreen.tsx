@@ -416,6 +416,7 @@ export default function StudentHome() {
           { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
           { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
           { key: 'community', label: 'Community', icon: 'people', active: false, badge: communityBadge, onPress: () => { markCommunitySeen(); router.push('/student/buddy-connect'); } },
+          { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, onPress: () => router.push('/student/message' as never) },
           ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: activeTab === 'peer', onPress: () => setActiveTab('peer') }] : []),
           { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.push(settingsRoute as never) },
         ]}

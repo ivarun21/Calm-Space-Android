@@ -45,7 +45,8 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
     items = [
       { key: 'home', label: 'Home', icon: 'home', active: active === 'home', onPress: goHome(`/student/student-home?tab=home${reg}`) },
       { key: 'mood', label: 'Stats', icon: 'bar-chart', active: active === 'mood', onPress: goHome(`/student/student-home?tab=mood${reg}`) },
-      { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: go('/student/buddy-connect') },
+      { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: active === 'community' ? () => {} : go('/student/buddy-connect') },
+      { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: active === 'messages', badge: unreadMessages, onPress: active === 'messages' ? () => {} : go('/student/message') },
       ...(isPeer ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: active === 'peer', onPress: goHome(`/student/student-home?tab=peer${reg}`) }] : []),
       { key: 'setting', label: 'Settings', icon: 'settings-outline', active: active === 'setting' || active === 'settings', onPress: active === 'setting' || active === 'settings' ? () => {} : go(`/student/student-setting${regOnly}`) },
     ];
@@ -54,6 +55,7 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
       { key: 'home', label: 'Home', icon: 'home', active: active === 'home', onPress: goHome('/expert/expert-home?tab=home') },
       { key: 'mood', label: 'Stats', icon: 'bar-chart', active: active === 'mood', onPress: goHome('/expert/expert-home?tab=mood') },
       { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: goHome('/expert/expert-home?tab=community') },
+      { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: active === 'messages', badge: unreadMessages, onPress: active === 'messages' ? () => {} : go('/expert/consultation') },
       { key: 'settings', label: 'Settings', icon: 'settings-outline', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/expert/expert-setting') },
     ];
   } else {
@@ -61,7 +63,7 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
       { key: 'home', label: 'Overview', icon: 'grid-outline', active: active === 'home', onPress: goHome('/admin/admin-home?tab=home') },
       { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: active === 'community', onPress: goHome('/admin/admin-home?tab=community') },
       { key: 'logs', label: 'Safety', icon: 'list-outline', active: active === 'logs' || active === 'sos', onPress: goHome('/admin/admin-home?tab=logs') },
-      { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: go('/admin/message') },
+      { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: active === 'messages', badge: unreadMessages, onPress: active === 'messages' ? () => {} : go('/admin/message') },
       { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },
     ];
   }

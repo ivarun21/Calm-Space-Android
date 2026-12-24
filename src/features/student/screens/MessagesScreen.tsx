@@ -30,7 +30,7 @@ import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { resolveChatBodyState } from '@/lib/chatLoadState';
+import { inboxFooterText, resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
@@ -39,12 +39,14 @@ import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { AutoRetry } from '@/components/AutoRetry';
-import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
-export default function MessagesPage({ chatPathname = '/student/chat', newChatPathname = '/student/new-chat' }: { chatPathname?: string; newChatPathname?: string } = {}) {
+export default function MessagesPage({ chatPathname = '/student/chat', newChatPathname = '/student/new-chat', panel = 'student' }: { chatPathname?: string; newChatPathname?: string; panel?: 'student' | 'admin' } = {}) {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
   const signedInUserId = session?.user.id ?? null;
@@ -167,11 +169,16 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       }
 
       if (messages) {
-        const cutoffs = await loadClearCutoffs(profileId);
+        // Cutoffs, decrypt aur partner profiles saath-saath: ek ke
+        // baad ek wait karne se skeleton seconds tak atka rehta tha.
+        const rawPartnerIds = Array.from(new Set(messages.map(msg =>
+          msg.sender_id === profileId ? msg.receiver_id : msg.sender_id)));
+        const [cutoffs, decryptedMessages, profilesResult] = await Promise.all([
+          loadClearCutoffs(profileId),
+          decryptMessageRows(messages, profileId),
+          fetchPublicProfilesByIds(rawPartnerIds),
+        ]);
         if (!isLatest() || profileId !== activeAccountRef.current) return;
-        // Locally hidden conversations stay hidden until a newer message.
-        const decryptedMessages = await decryptMessageRows(messages, profileId);
-        if (!isLatest()) return;
         const visibleMessages = decryptedMessages.filter(msg => {
           const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
           return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
@@ -186,9 +193,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
           participantIds.add(partnerId);
         });
 
-        // Fetch names for all participants from profiles table
-        const { data: profilesData, error: profilesError } =
-          await fetchPublicProfilesByIds(Array.from(participantIds));
+        const { data: profilesData, error: profilesError } = profilesResult;
 
         if (profilesError) {
           logger.error('Error fetching participant profiles:', profilesError);
@@ -250,7 +255,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         const hasPrivatePreview = transformedMessages.some((item: any) =>
           isLockedText(String(item.message ?? '').replace(/^You: /, '')));
         if (!hasPrivatePreview) {
-          saveScreenCache(profileId, 'inbox', transformedMessages);
+          saveScreenCache(profileId, 'inbox', transformedMessages, { persist: true });
         }
         void loadAliases(Array.from(participantIds), sequence);
       }
@@ -267,6 +272,19 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       }
     }
     }, [profileId, loadAliases, loadClearCutoffs]);
+
+  // App restart ke baad bhi cache se chats turant: disk copy
+  // memory me lao, skeleton sirf tab jab cache bhi na ho.
+  useEffect(() => {
+    if (!signedInUserId || peekScreenCache(signedInUserId, 'inbox')) return;
+    let live = true;
+    void loadScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox').then((cached) => {
+      if (!live || !cached || signedInUserId !== activeAccountRef.current) return;
+      setSentMessages((prev) => prev.length > 0 ? prev : cached);
+      setSettledAccountId(signedInUserId);
+    });
+    return () => { live = false; };
+  }, [signedInUserId]);
 
   // Login wala unlock khatm hote hi inbox dobara load: pehle load
   // me jo preview "Private" tha woh asal text ban jayega.
@@ -736,7 +754,9 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+        {panel !== 'admin' && (
+          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+        )}
         <View style={styles.headerTitleContainer}>
           <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Conversations</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
@@ -887,8 +907,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               initialNumToRender={12}
               maxToRenderPerBatch={10}
               windowSize={9}
-              removeClippedSubviews
-              keyboardShouldPersistTaps="handled"
+                            keyboardShouldPersistTaps="handled"
               style={styles.messagesList}
               refreshControl={
                 <RefreshControl
@@ -906,9 +925,11 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       {/* Footer */}
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          {searchText
-              ? `${filteredMessages.length} conversation${filteredMessages.length === 1 ? '' : 's'} found`
-              : `${sentMessages.length} active conversation${sentMessages.length === 1 ? '' : 's'}`}
+          {inboxFooterText({
+            conversationCount: sentMessages.length,
+            initialLoadDone: settledAccountId === signedInUserId,
+            searchCount: searchText ? filteredMessages.length : null,
+          })}
         </Text>
       </View>
 
@@ -959,6 +980,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         }}
       />
       <ReportReasonHost />
+      <PanelTabBar panel={panel} active="messages" isPeer={profile?.type === 'PEER'} registration={profile?.registration_number ? String(profile.registration_number) : undefined} />
     </View>
   );
 }
@@ -966,6 +988,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F0E7FA',
   },
   header: {
     paddingTop: HEADER_TOP_PADDING,
@@ -1065,6 +1088,7 @@ const styles = StyleSheet.create({
   },
   messagesArea: {
     flex: 1,
+    backgroundColor: '#F0E7FA',
   },
   messagesList: {
     flex: 1,
@@ -1165,6 +1189,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   footer: {
+    marginBottom: GLASS_TAB_BAR_SPACE,
     backgroundColor: '#F7F0FE',
     paddingVertical: 10,
     paddingHorizontal: 20,
