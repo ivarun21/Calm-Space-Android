@@ -3,11 +3,13 @@ import { checkForOtaUpdateInBackground } from '@/lib/otaUpdate';
 const mockCheck = jest.fn();
 const mockFetch = jest.fn();
 const mockToast = jest.fn();
+const mockReload = jest.fn();
 
 jest.mock('expo-updates', () => ({
   isEnabled: true,
   checkForUpdateAsync: () => mockCheck(),
   fetchUpdateAsync: () => mockFetch(),
+  reloadAsync: () => mockReload(),
 }));
 jest.mock('react-native-toast-message', () => ({
   __esModule: true,
@@ -19,6 +21,8 @@ describe('on-air update background download', () => {
     mockCheck.mockReset();
     mockFetch.mockReset();
     mockToast.mockReset();
+    mockReload.mockReset();
+    mockReload.mockResolvedValue(undefined);
     (globalThis as { __DEV__?: boolean }).__DEV__ = false;
   });
 
@@ -28,6 +32,7 @@ describe('on-air update background download', () => {
     await checkForOtaUpdateInBackground();
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(mockToast).toHaveBeenCalledTimes(2);
+    expect(mockReload).toHaveBeenCalledTimes(1);
   });
 
   it('update na mile to kuch download nahi hota', async () => {

@@ -17,6 +17,7 @@ import Toast from 'react-native-toast-message';
 import { logger } from './logger';
 
 let checking = false;
+const appStartedAt = Date.now();
 let lastToastUpdateId: string | null = null;
 
 /** Peeche update check + download. Kabhi throw nahi karta. */
@@ -39,6 +40,20 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
     }
     const fetched = await Updates.fetchUpdateAsync();
     if (fetched.isNew) {
+      // App abhi-abhi khuli hai to update wahi laga do, taaki naya
+      // kaam turant dikhe. App chal rahi ho to beech mein restart
+      // nahi, update agle open par apne aap lag jayega.
+      if (Date.now() - appStartedAt < 60000) {
+        Toast.show({
+          type: 'success',
+          text1: 'Update downloaded',
+          text2: 'Applying the update now.',
+          position: 'top',
+          visibilityTime: 2000,
+        });
+        await Updates.reloadAsync();
+        return;
+      }
       Toast.show({
         type: 'success',
         text1: 'Update downloaded',
