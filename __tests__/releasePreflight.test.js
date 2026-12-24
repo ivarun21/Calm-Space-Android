@@ -13,7 +13,7 @@ function fixture() {
           './plugins/withProguardRules',
           ['expo-location', { locationWhenInUsePermission: 'SOS only' }],
         ],
-        updates: { enabled: true, url: 'https://ivarun21.github.io/Calm-Space-Android/manifest.json' },
+        updates: { enabled: true, url: 'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest' },
         extra: { expoPushProjectId: '346bfa06-6746-4ad2-8bd2-54bfed189daa' },
       },
     },

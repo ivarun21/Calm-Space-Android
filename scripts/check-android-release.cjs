@@ -16,17 +16,19 @@ function verifyAndroidRelease({ app, pkg }) {
   if (!expo || expo.android?.package !== EXPECTED_ANDROID_PACKAGE) {
     errors.push('Android applicationId differs from the existing Play package: ' + EXPECTED_ANDROID_PACKAGE);
   }
-  // OTA self-host hai: manifest + bundle/assets GitHub Pages se aate
-  // hain (ui-ux push par workflow publish karta hai). Signed route
-  // (Supabase ota-manifest + certificate) secret na lagne se 503 de
-  // raha tha aur phone tak update pahuncha hi nahi, isliye runtime
-  // 2.0.6 se seedha Pages manifest hai — koi secret nahi chahiye.
-  // Expo cloud URL ya aadha signing config wapas lag jaye to build
-  // rok do: certificate bina signed manifest wala APK har update
-  // reject karega.
+  // OTA self-host hai: bundle/assets GitHub Pages se aate hain
+  // (ui-ux push par workflow publish karta hai), lekin manifest
+  // Supabase ota-manifest function se aata hai. Wajah: GitHub Pages
+  // static hai, expo-protocol-version response header de hi nahi
+  // sakta, aur expo-updates bina us header ke manifest ko legacy
+  // keh kar reject kar deta hai — 2.0.6 APK par isiliye update kabhi
+  // aaya hi nahi, toast bhi nahi. Function wahi Pages manifest
+  // header ke saath deta hai; secret ho to signed, na ho to bina
+  // signature, 503 kabhi nahi. Seedha Pages URL ya aadha signing
+  // config wapas lag jaye to build rok do.
   if (expo?.updates?.enabled !== true ||
-      expo?.updates?.url !== 'https://ivarun21.github.io/Calm-Space-Android/manifest.json') {
-    errors.push('OTA manifest URL must stay the GitHub Pages manifest with updates enabled.');
+      expo?.updates?.url !== 'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest') {
+    errors.push('OTA manifest URL must stay the Supabase ota-manifest function with updates enabled.');
   }
   if (expo?.updates?.codeSigningCertificate || expo?.updates?.codeSigningMetadata) {
     errors.push('OTA code signing config aadha laga hai; signed manifest route secret ke bina update rok dega.');

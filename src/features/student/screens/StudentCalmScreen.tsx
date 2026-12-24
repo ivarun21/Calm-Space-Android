@@ -68,7 +68,7 @@ export default function StudentCalm() {
         {/* Support Card */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Professional Support</Text>
-          <Text style={styles.cardSubtitle}>Connect with health professionals</Text>
+          <Text style={styles.cardSubtitle}>Connect with health professionals, anytime</Text>
           <View style={styles.row}>
             <SupportButton
               label="Connect with Psychologist"

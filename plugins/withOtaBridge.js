@@ -5,13 +5,19 @@
  * generated android/ folder pada rehta hai (git me nahi jata), aur
  * prebuild bina --clean ke purani OTA meta-data saaf nahi karta.
  * Pehle signed route tha (certificate APK me, Supabase manifest),
- * phir bina-secret GitHub Pages route ho gaya. Agar purane android/
+ * phir bina-secret GitHub Pages route ho gaya — lekin Pages static
+ * hai, expo-protocol-version header de hi nahi sakta, aur
+ * expo-updates bina us header ke manifest ko legacy keh kar reject
+ * kar deta hai. Isliye URL wapas Supabase ota-manifest function hai:
+ * bundle/assets Pages par, manifest function se header ke saath,
+ * secret ho to signed, na ho to bina signature. Agar purane android/
  * me CODE_SIGNING_CERTIFICATE ya purana EXPO_UPDATE_URL reh jaye to
- * naya APK unsigned Pages manifest ko chup-chaap reject kar deta hai
+ * naya APK update ko chup-chaap reject kar deta hai
  * aur update phone par kabhi nahi aata, chahe kitne APK bana lo.
  *
  * Ye plugin har prebuild par final state zabardasti sahi karta hai:
- * updates enabled, sahi Pages manifest URL, sahi runtimeVersion,
+ * updates enabled, sahi manifest URL (Supabase function, jo
+ * expo-protocol-version header deta hai), sahi runtimeVersion,
  * launch par check, aur purana code-signing config poori tarah hata
  * deta hai. Isliye stale android/ ho tab bhi APK sahi banta hai.
  */
@@ -23,7 +29,7 @@ const {
 } = require('expo/config-plugins');
 
 const UPDATE_URL =
-  'https://ivarun21.github.io/Calm-Space-Android/manifest.json';
+  'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest';
 
 // Purane signed route ki meta-data: ek bhi reh gayi to phone
 // unsigned manifest reject kar dega.
@@ -90,7 +96,7 @@ tasks.register('verifyOtaBridgeConfig') {
         def problems = []
         if (!manifestText.contains('expo.modules.updates.EXPO_UPDATE_URL') ||
             !manifestText.contains('${UPDATE_URL}')) {
-            problems.add('EXPO_UPDATE_URL sahi Pages manifest nahi hai')
+            problems.add('EXPO_UPDATE_URL sahi ota-manifest function nahi hai')
         }
         if (manifestText.contains('CODE_SIGNING_CERTIFICATE') ||
             manifestText.contains('CODE_SIGNING_METADATA')) {

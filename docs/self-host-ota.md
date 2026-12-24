@@ -15,7 +15,16 @@ chahiye; normal release APK hi update leta hai.
    commit se bana update id).
 4. Poora folder GitHub Pages par publish hota hai:
    `https://ivarun21.github.io/Calm-Space-Android/manifest.json`
-5. Phone par app khulte hi `lib/otaUpdate.ts` peeche check +
+5. Phone manifest seedha Pages se nahi, Supabase Edge Function
+   `ota-manifest` se leta hai
+   (`https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest`).
+   Wajah: Pages static hai, `expo-protocol-version` response header
+   de hi nahi sakta, aur expo-updates bina us header ke manifest ko
+   legacy keh kar reject kar deta hai — 2.0.6 APK par isiliye update
+   kabhi aaya hi nahi, toast bhi nahi. Function wahi Pages manifest
+   header ke saath deta hai (secret ho to signed, na ho to bina
+   signature, 503 kabhi nahi). Bundle/assets Pages se hi aate hain.
+6. Phone par app khulte hi `lib/otaUpdate.ts` peeche check +
    download karta hai; update agle app open par lag jata hai. App
    beech me band ya zabardasti restart nahi hota.
 
@@ -30,11 +39,14 @@ commit hi aage jata hai.
 1. GitHub repo Settings -> Pages -> Build and deployment ->
    Source: **GitHub Actions** select karo. Ye ek baar karna hai,
    bina iske workflow deploy step par rukega.
-2. Naya APK ek baar build karke phone me lagao. Is build me naya
-   manifest URL aur runtime version `2.0.6` (versionCode 26) hai.
-   Purana APK (runtime 2.0.5 signed wala / 2.0.3 Expo wala) ye
-   update nahi lega.
-3. Uske baad har `ui-ux` push background update ban jayega.
+2. Supabase function `ota-manifest` ka latest code deploy karo
+   (verify-jwt OFF) aur endpoint 200 + `expo-protocol-version: 1`
+   header deta hai ye verify karo.
+3. Naya APK ek baar build karke phone me lagao. Is build me naya
+   manifest URL aur runtime version `2.0.7` (versionCode 27) hai.
+   Purana APK (2.0.6 Pages wala / 2.0.5 signed wala / 2.0.3 Expo
+   wala) ye update nahi lega.
+4. Uske baad har `ui-ux` push background update ban jayega.
 
 ## Dhyaan rahe
 
@@ -58,9 +70,12 @@ Signed route try kiya tha: certificate APK me (runtime 2.0.5),
 manifest Supabase Edge Function `ota-manifest` se sign hokar aata
 tha. Lekin Supabase secret `OTA_SIGNING_PRIVATE_KEY` live lag nahi
 paya, function har baar 503 deta raha aur phone tak update pahuncha
-hi nahi. Isliye runtime 2.0.6 se manifest seedha GitHub Pages se
-aata hai — koi secret nahi chahiye, push karte hi publish, phone
-background me download + toast, agle open par update.
+hi nahi. Phir runtime 2.0.6 me manifest seedha GitHub Pages se
+rakha, lekin Pages `expo-protocol-version` header de nahi sakta
+aur expo-updates bina header ke manifest reject kar deta hai, isliye
+wo bhi kabhi phone tak nahi gaya. Runtime 2.0.7 se manifest wapas
+`ota-manifest` function se aata hai, lekin ab secret zaroori nahi:
+secret ho to signed, na ho to bina signature, 503 kabhi nahi.
 
 - `certs/certificate.pem` aur `supabase/functions/ota-manifest/`
   repo me rakhe hain; private key `keys/private-key.pem`

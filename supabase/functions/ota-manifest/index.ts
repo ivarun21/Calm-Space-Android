@@ -1,10 +1,15 @@
-// Signed self-host OTA manifest.
+// Self-host OTA manifest.
 //
 // Bundle/assets GitHub Pages par rehte hain (ui-ux push se publish),
-// lekin manifest yahan se sign hokar jata hai: phone ke APK me embed
-// certificate se signature verify hota hai, bina sahi signature wala
-// update phone reject kar deta hai. Private key sirf Supabase secret
-// OTA_SIGNING_PRIVATE_KEY me hai — repo/GitHub me kabhi nahi.
+// lekin manifest yahan se jata hai. Wajah: GitHub Pages static hai,
+// expo-protocol-version response header de hi nahi sakta, aur
+// expo-updates bina us header ke manifest ko legacy keh kar reject
+// kar deta hai — seedha Pages URL wale 2.0.6 APK par isiliye update
+// kabhi aaya hi nahi. Ye function wahi Pages manifest header ke
+// saath deta hai. Secret OTA_SIGNING_PRIVATE_KEY laga ho to manifest
+// sign hokar jata hai (certificate wale APK verify karte hain), na
+// ho to bina signature — 503 kabhi nahi. Private key sirf Supabase
+// secret me hai — repo/GitHub me kabhi nahi.
 //
 // Deploy: supabase functions deploy ota-manifest --no-verify-jwt
 // (manifest public hai; suraksha signature se aati hai, login se nahi.)
@@ -60,7 +65,11 @@ serve(async (req) => {
 
   // Manifest exact bytes me sign hota hai — parse/re-serialize karne se
   // key order badal sakta hai aur phone signature reject kar dega.
-  const upstream = await fetch(MANIFEST_URL, { cache: "no-store" })
+  // Pages manifest 10 minute cache hota hai; cache-bust query se
+  // push ke baad naya manifest hand-to-hand milta hai.
+  const upstream = await fetch(`${MANIFEST_URL}?v=${Date.now()}`, {
+    cache: "no-store",
+  })
   if (!upstream.ok) return new Response(null, { status: 502 })
   const manifest = await upstream.text()
 
@@ -73,12 +82,23 @@ serve(async (req) => {
 
   // Dusre runtime wala phone, ya pehle se yahi update chal raha ho,
   // to koi update nahi (204 = no update, protocol ka tareeka).
+  // 204 par bhi protocol header zaroori hai, warna phone use
+  // invalid response samajh kar error dikhata hai.
+  const noUpdate = () =>
+    new Response(null, {
+      status: 204,
+      headers: {
+        "expo-protocol-version": "1",
+        "expo-sfv-version": "0",
+        "cache-control": "no-store",
+      },
+    })
   const runtime = req.headers.get("expo-runtime-version")
   if (runtime && parsed.runtimeVersion && runtime !== parsed.runtimeVersion) {
-    return new Response(null, { status: 204 })
+    return noUpdate()
   }
   if (parsed.id && req.headers.get("expo-current-update-id") === parsed.id) {
-    return new Response(null, { status: 204 })
+    return noUpdate()
   }
 
   if (!privateKeyPem) {
