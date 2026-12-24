@@ -71,14 +71,18 @@ export function MfaSettingsSection() {
       setLoading(false);
     }, []);
 
+  // Settings must load the factor list itself (true): without it the
+  // state comes back empty whenever no login challenge is pending, so
+  // an account that already has a verified authenticator still saw
+  // "Set up authenticator app", and tapping it failed at Supabase.
   const refresh = useCallback(async () => {
-    applyMfaState(await getMfaState());
+    applyMfaState(await getMfaState(true));
   }, [applyMfaState]);
 
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const state = await getMfaState();
+      const state = await getMfaState(true);
       if (alive) applyMfaState(state);
     })();
     return () => { alive = false; };

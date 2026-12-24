@@ -3,8 +3,9 @@
 // factor exists, every new sign-in must also enter the 6-digit code
 // (the root layout gate enforces this before any protected screen).
 //
-// Supabase side: Authentication -> Providers/Settings -> enable
-// "Multi-Factor Authentication (TOTP)" in the dashboard. Until that is
+// Supabase side: Authentication -> Multi-Factor -> TOTP (App
+// Authenticator) needs both enrollment and verification enabled
+// (mfa_totp_enroll_enabled / mfa_totp_verify_enabled). Until that is
 // on, enroll calls return an error and the UI says so plainly.
 
 import { supabase } from './supabase';
@@ -116,6 +117,43 @@ export async function getMfaState(includeFactors = false): Promise<{
   }
 }
 
+/**
+ * Turn a Supabase enroll failure into the real reason, in easy words.
+ * One generic "not available" for every failure hid the actual cause:
+ * TOTP switched off in Supabase, a stale half-finished factor holding
+ * the friendly name, the factor limit, or a dead session all looked
+ * the same on screen and none of them could be acted on.
+ */
+export function enrollmentErrorMessage(error: {
+  message?: string; code?: string;
+} | null | undefined): string {
+  const text = `${error?.code ?? ''} ${error?.message ?? ''}`.toLowerCase();
+  if (text.includes('disabled') || text.includes('not enabled')) {
+    return 'Authenticator setup is not available right now. It may need to be enabled for this app first.';
+  }
+  if (text.includes('maximum') || text.includes('too many') || text.includes('limit')) {
+    return 'Too many authenticator setups are saved on this account. Please contact the Support Team.';
+  }
+  if (
+    text.includes('session') || text.includes('jwt')
+    || text.includes('unauthorized') || text.includes('not authenticated')
+  ) {
+    return 'Your sign-in has expired. Please sign in again, then set up the authenticator.';
+  }
+  if (text.includes('network') || text.includes('fetch') || text.includes('timeout')) {
+    return 'No connection right now. Check your internet and try again.';
+  }
+  return 'Authenticator setup could not start. Please try again.';
+}
+
+function isFriendlyNameConflict(error: {
+  message?: string; code?: string;
+} | null | undefined): boolean {
+  const text = `${error?.code ?? ''} ${error?.message ?? ''}`.toLowerCase();
+  return text.includes('already exists') || text.includes('name_conflict')
+    || text.includes('friendly name');
+}
+
 export async function startMfaEnrollment(): Promise<
   { ok: true; enrollment: MfaEnrollment } | { ok: false; error: string }
 > {
@@ -125,19 +163,32 @@ export async function startMfaEnrollment(): Promise<
   // Unknown factor status must not start a duplicate enrollment on top
   // of a factor we failed to see.
   if (stateError) return { ok: false, error: stateError };
+  // A verified factor already exists: enrolling again only fails at
+  // Supabase (same friendly name / factor limit) and the old generic
+  // error made it look like setup was switched off for the app.
+  if (factors.some((f) => f.status === 'verified')) {
+    return { ok: false, error: 'Authenticator is already on for this account.' };
+  }
   for (const factor of factors.filter((f) => f.status === 'unverified')) {
     await supabase.auth.mfa.unenroll({ factorId: factor.id }).catch(() => undefined);
   }
-  const { data, error } = await supabase.auth.mfa.enroll({
+  let { data, error } = await supabase.auth.mfa.enroll({
     factorType: 'totp',
     friendlyName: 'Calm Space authenticator',
     issuer: 'Calm Space',
   });
+  // A stale unverified factor that could not be removed still holds
+  // the friendly name, and Supabase rejects a second factor with the
+  // same name. Retry once under a fresh name so setup still opens.
+  if (error && isFriendlyNameConflict(error)) {
+    ({ data, error } = await supabase.auth.mfa.enroll({
+      factorType: 'totp',
+      friendlyName: `Calm Space authenticator ${Date.now().toString(36)}`,
+      issuer: 'Calm Space',
+    }));
+  }
   if (error || !data) {
-    return {
-      ok: false,
-      error: 'Authenticator setup is not available right now. It may need to be enabled for this app first.',
-    };
+    return { ok: false, error: enrollmentErrorMessage(error) };
   }
   return {
     ok: true,
