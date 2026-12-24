@@ -146,8 +146,13 @@ export function GlassTabBar({
         useNativeDriver: true,
       });
       animationRef.current = animation;
-      animation.start(({ finished }) => {
-        if (finished) onArrive?.();
+      animation.start(() => {
+        // Animation beech me ruk jaye (screen badal gayi, naya tap
+        // aa gaya) tab bhi onArrive chalao: pehle sirf finished par
+        // chalta tha, isliye pending hamesha atka rehta tha aur
+        // Home khula hone par bhi Community selected dikhta tha
+        // (Varun, 25 Dec 2026).
+        onArrive?.();
       });
     },
     [bubbleX, itemWidth, reducedMotion],
@@ -157,8 +162,14 @@ export function GlassTabBar({
   // Settings) puts the bubble back on the screen's own tab.
   useFocusEffect(
     useCallback(() => {
-      if (pendingRef.current) return;
+      // Jo screen khuli hai wahi tab selected dikhe, hamesha.
+      // Focus aate hi purana tap/pending bhool jao: pehle pending
+      // atka ho to ye sync ruk jata tha aur Home par Community
+      // selected dikhta tha (Varun, 25 Dec 2026).
+      pendingRef.current = false;
+      pendingTokenRef.current += 1;
       setSelectedKey(activeKey);
+      targetIndexRef.current = activeIndex;
       if (placedRef.current && itemWidth) slideBubbleTo(activeIndex);
     }, [activeIndex, activeKey, itemWidth, slideBubbleTo]),
   );
@@ -198,6 +209,11 @@ export function GlassTabBar({
     });
   };
 
+  // Tap chal raha ho tabhi tapped tab selected dikhe; warna khuli
+  // screen ka apna tab hi selected hai. Isse purani selected state
+  // kabhi galat tab nahi dikha sakti.
+  const effectiveSelectedKey = pendingRef.current ? selectedKey : activeKey;
+
   if (keyboardVisible || !screenFocused) return null;
 
   return (
@@ -235,7 +251,7 @@ export function GlassTabBar({
             <View pointerEvents="none" style={[styles.blob, styles.blobPeach]} />
             <View pointerEvents="none" style={[styles.blob, styles.blobBlue]} />
             <View pointerEvents="none" style={styles.gloss} />
-            {itemWidth > 0 && selectedKey !== undefined && (
+            {itemWidth > 0 && effectiveSelectedKey !== undefined && (
               <Animated.View
                 pointerEvents="none"
                 style={[
@@ -252,7 +268,7 @@ export function GlassTabBar({
               </Animated.View>
             )}
             {items.map((item, index) => {
-              const selected = item.key === selectedKey;
+              const selected = item.key === effectiveSelectedKey;
               return (
                 <TouchableOpacity
                   activeOpacity={0.7}
