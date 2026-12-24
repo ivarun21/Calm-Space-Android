@@ -8,7 +8,7 @@ import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Modal, PanResponder, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -43,7 +43,8 @@ function ZoomLabel({ onRegister }: {
 // this list either, only commit/undo/redo/clear may.
 const CommittedStrokes = memo(function CommittedStrokes({ paths, width, height }: { paths: Stroke[]; width: number; height: number }) {
   return (
-    <Svg style={{ position: 'absolute', top: 0, left: 0 }} width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
       {paths.map((stroke) => (
         <SvgPath
           key={stroke.id}
@@ -56,25 +57,23 @@ const CommittedStrokes = memo(function CommittedStrokes({ paths, width, height }
         />
       ))}
     </Svg>
+    </View>
   );
 });
 
-const DoodleCanvas = memo(function DoodleCanvas({ paths, liveD, liveColor, liveWidth, width, height, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel }: {
+const DoodleCanvas = memo(function DoodleCanvas({ paths, liveD, liveColor, liveWidth, width, height, panHandlers }: {
   paths: Stroke[]; liveD: string; liveColor: string; liveWidth: number;
   width: number; height: number;
-  onTouchStart: (e: any) => void; onTouchMove: (e: any) => void;
-  onTouchEnd: () => void; onTouchCancel: () => void;
+  panHandlers: Record<string, any>;
 }) {
   return (
     <View
       style={{ width: '100%', height: '100%' }}
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-      onTouchCancel={onTouchCancel}
+      {...panHandlers}
     >
       <CommittedStrokes paths={paths} width={width} height={height} />
-      <Svg style={{ position: 'absolute', top: 0, left: 0 }} width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>
+      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         {liveD ? (
           <SvgPath
             d={liveD}
@@ -86,6 +85,7 @@ const DoodleCanvas = memo(function DoodleCanvas({ paths, liveD, liveColor, liveW
           />
         ) : null}
       </Svg>
+      </View>
     </View>
   );
 });
@@ -221,6 +221,23 @@ export default function EnhancedDoodle() {
   const handleTouchCancel = useCallback(() => {
     commitCurrentPath();
   }, [commitCurrentPath]);
+
+  // Work area ke touch PanResponder se pakdo. Pehle touch upar
+  // wale canvas par the; SVG par aane ke baad woh parent View par
+  // chale gaye aur upar ki SVG layers ne ungli ke touch rok liye,
+  // isliye drawing band ho gayi thi. Ab SVG layers pointerEvents
+  // none hain aur ye responder ek ungli ka poora stroke khud
+  // leta hai; do ungli ka zoom PinchZoomView sambhalta hai.
+  const panResponderRef = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderGrant: handleTouchStart,
+    onPanResponderMove: handleTouchMove,
+    onPanResponderRelease: handleTouchEnd,
+    onPanResponderTerminate: handleTouchCancel,
+    onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
+  }));
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -537,10 +554,7 @@ export default function EnhancedDoodle() {
               liveWidth={isEraser ? eraserSize : brushSize}
               width={CANVAS_WIDTH}
               height={CANVAS_HEIGHT}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-              onTouchCancel={handleTouchCancel}
+              panHandlers={panResponderRef.current.panHandlers}
             />
           </PinchZoomView>
         </View>
