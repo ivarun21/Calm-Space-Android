@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
+import { Animated, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, StatusBar } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -54,7 +54,7 @@ export default function StudentSetting() {
   useLayoutEffect(() => {
     currentUserRef.current = currentUserId;
   }, [currentUserId]);
-  const { data: profile, isLoading, isError: profileError, refetch: refetchProfile } = useProfile(currentUserId);
+  const { data: profile, isError: profileError, refetch: refetchProfile } = useProfile(currentUserId);
   const safeProfile = profile?.id === currentUserId ? profile : null;
   const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
     ? selectedProfilePic : 0;
@@ -225,19 +225,9 @@ export default function StudentSetting() {
     );
   }
 
-  if (isLoading) {
-    return (
-      <LinearGradient
-        colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
-        style={styles.container}
-      >
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading your data" />
-        </View>
-        <PanelTabBar panel="student" active="settings" />
-      </LinearGradient>
-    );
-  }
+  // isLoading par screen nahi rokte: shell turant khulta hai,
+  // profile data aate hi bhar jata hai. Query slow ho to bhi
+  // Profile page minutes tak spinner par nahi atakta.
 
 
   const exportData = async () => {
@@ -282,10 +272,10 @@ export default function StudentSetting() {
   );
 
   return (
-    // key=view root par bhi: sirf ScrollView badalne se Android
-    // purane elevated cards ghost bankar upar chhod deta tha.
-    // Poori screen nayi banti hai, purana kuch nahi rehta.
-    <LinearGradient key={view} colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
+    // Root par key nahi: poori screen (tab bar samet) dobara
+    // banne se Profile khulne me der lagti thi. Ghost rokne
+    // ke liye key sirf andar ke content par hai.
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       <View style={styles.designHeader}>
         {view !== 'settings' ? (
           <TouchableOpacity onPress={() => setView(view === 'edit' ? 'profile' : 'settings')}
@@ -309,7 +299,7 @@ export default function StudentSetting() {
           ScrollView, clipped subviews band. */}
       <ScrollView key={view} removeClippedSubviews={false} style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5B4BC4']} tintColor="#5B4BC4" progressBackgroundColor="#F7F0FE" />}>
-        <View style={styles.settingContainer}>
+        <View key={view} style={styles.settingContainer}>
 
         {view === 'settings' && (<>
           <Text style={styles.groupLab}>ACCOUNT</Text>

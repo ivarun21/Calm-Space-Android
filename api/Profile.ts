@@ -77,6 +77,9 @@ export const useProfile = (userId: string | null | undefined) => {
       return data as Profile;
     },
     enabled: !!userId,
+    // Profile cache se turant: dobara kholne par network ka
+    // wait nahi, peeche fresh data aa jata hai.
+    staleTime: 5 * 60 * 1000,
   });
 };
 

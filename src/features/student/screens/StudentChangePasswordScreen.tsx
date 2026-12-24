@@ -3,7 +3,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
@@ -23,7 +23,7 @@ export default function ChangePasswordScreen() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const { session } = useAuth();
-  const { data: profile, isLoading } = useProfile(session?.user.id);
+  const { data: profile } = useProfile(session?.user.id);
 
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -121,15 +121,8 @@ export default function ChangePasswordScreen() {
     }
   }
 
-  if (isLoading) {
-    return (
-      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading" />
-        </View>
-      </LinearGradient>
-    );
-  }
+  // Profile query par screen nahi rokte: form turant khulta
+  // hai, naam aate hi bhar jata hai.
 
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
