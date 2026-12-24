@@ -98,13 +98,36 @@ export async function deriveKeyPairAsync(email: string, password: string): Promi
   first[first.length - 1] = 1;
   let u = hmacSha512(passwordBytes, first);
   const derived = new Uint8Array(u);
-  const CHUNK = 500;
+  // Har 500 iteration par bina shart rukne se 60 baar timer ka
+  // intezaar jud jata tha aur PIN/login ke baad Home der se
+  // khulta tha (Varun, 25 Dec 2026). Ab sirf tab ruko jab
+  // asal mein ek frame (12ms) ka kaam ho chuka ho: spinner
+  // waisa hi ghumta hai, faltu intezaar hat gaya. HMAC ke
+  // pad bhi ek hi baar bante hain aur buffer dobara use hote
+  // hain, isliye purane phone par memory ka bojh kam hai.
+  // Output deriveKeyPair se bilkul wahi hai (test pakka karta hai).
+  const blockSize = 128;
+  const keyBlock = new Uint8Array(blockSize);
+  keyBlock.set(passwordBytes.length > blockSize
+    ? (nacl as unknown as { hash: (m: Uint8Array) => Uint8Array }).hash(passwordBytes)
+    : passwordBytes);
+  const inner = new Uint8Array(blockSize + 64);
+  const outer = new Uint8Array(blockSize + 64);
+  for (let i = 0; i < blockSize; i += 1) {
+    inner[i] = keyBlock[i] ^ 0x36;
+    outer[i] = keyBlock[i] ^ 0x5c;
+  }
+  const hash = (nacl as unknown as { hash: (m: Uint8Array) => Uint8Array }).hash;
+  let lastYieldAt = Date.now();
   for (let i = 1; i < KDF_ITERATIONS; i += 1) {
-    u = hmacSha512(passwordBytes, u);
+    inner.set(u, blockSize);
+    outer.set(hash(inner), blockSize);
+    u = hash(outer);
     for (let j = 0; j < derived.length; j += 1) derived[j] ^= u[j];
-    if (i % CHUNK === 0) {
+    if (i % 250 === 0 && Date.now() - lastYieldAt >= 12) {
       // Hand the JS thread back so the loading UI can paint/animate.
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      lastYieldAt = Date.now();
     }
   }
   const pair = (nacl.box.keyPair as unknown as { fromSecretKey: (s: Uint8Array) => KeyPair }).fromSecretKey(derived.subarray(0, 32));
@@ -989,9 +1012,14 @@ export async function storeRestoredKeyPair(
   userId: string,
   pair: KeyPair,
 ): Promise<void> {
-  await storeKeyPair(userId, pair);
+  // Key save aur recovery-flag hatana alag-alag phone storage
+  // par hain: saath-saath karo, PIN ke baad Home ek ke baad
+  // ek dono ka intezaar na kare.
+  await Promise.all([
+    storeKeyPair(userId, pair),
+    setKeyRecoveryNeeded(userId, false),
+  ]);
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
-  await setKeyRecoveryNeeded(userId, false);
   // Public key publish peeche chalta rahega: key phone par aa
   // gayi hai, data khul gaya hai, user ko network ke liye
   // PIN page par rokna sahi nahi. Publish na ho to agla login

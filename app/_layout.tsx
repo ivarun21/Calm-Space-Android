@@ -488,8 +488,7 @@ export default function RootLayout() {
       // In development mode, we skip strict security checks to allow testing
       if (__DEV__) {
         logger.debug('Development mode detected: Skipping hardware security checks');
-        setIsSecurityCheckPassed(true);
-        return;
+        return true;
       }
 
       try {
@@ -515,30 +514,40 @@ export default function RootLayout() {
             "This application cannot run on compromised (rooted/jailbroken) devices for your privacy and data security.",
             [{ text: "Exit App", onPress: () => BackHandler.exitApp() }]
           );
-          return;
+          return false;
         }
 
         // High risk: Emulators in production (optional blocking)
         if (isEmulator) {
           logger.warn('Emulator detected in non-dev build');
-          // For now we allow emulators but could block them here if needed for strict production
-          setIsSecurityCheckPassed(true);
-        } else {
-          setIsSecurityCheckPassed(true);
         }
+        return true;
       } catch (err) {
         logger.error('Security check failed:', err);
         // Fail-safe: allow if check itself fails, but log it
-        setIsSecurityCheckPassed(true);
+        return true;
       }
     };
 
     // Font load ke saath parallel chalao: pehle font ka wait khatam
     // hone ke baad hi security check shuru hota tha, isliye splash
-    // dono ka time jod kar rukta tha. Splash tabhi hatega jab font
-    // ready ho AUR security check pass ho (neeche wali condition
-    // waisi hi hai), isliye rooted/hooked gate kamzor nahi hota.
-    void checkSecurity();
+    // dono ka time jod kar rukta tha.
+    // Check ka intezaar bandha hai: purane phone par native module
+    // load atak jaye to splash hamesha ke liye nahi rukega. Check
+    // peeche chalta rehta hai aur rooted/hooked mile to wahi
+    // alert + Exit aa jata hai, gate hata nahi hai.
+    const securityWork = checkSecurity();
+    void Promise.race([
+      securityWork,
+      new Promise<boolean>((resolve) => {
+        setTimeout(() => resolve(true), 900);
+      }),
+    ]).then((passed) => { if (passed) setIsSecurityCheckPassed(true); });
+    // Timeout ke baad peeche wala check rooted/hooked pakde to
+    // splash wapas laakar wahi alert dikhao, app aage na chale.
+    void securityWork.then((passed) => {
+      if (!passed) setIsSecurityCheckPassed(false);
+    });
   }, []);
 
   if (!isReady || !isSecurityCheckPassed) {

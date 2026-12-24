@@ -7,7 +7,7 @@ import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import {
-  bindRestoredKeyToPasswordWhenReady,
+  bindRestoredKeyToPassword, bindRestoredKeyToPasswordWhenReady,
   getKeyRecoveryNeeded, getOwnKeyPair, isPrivateKeyUnlockInFlight,
   onPrivateKeyUnlockSettled, ownKeyMatchesPublished, startFreshPrivateData,
 } from '@/lib/privateData';
@@ -317,7 +317,16 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     // PIN ek baar verify ho gaya: asal key ko naye password se
     // band kar do, taaki aage usi password se login par data
     // aaye aur PIN har baar na maange (Varun, 24 Dec 2026).
-    await bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
+    // Pehle yahin login-unlock khatm hone ka intezaar hota tha
+    // (dusri bhaari key + network check), isliye sahi PIN ke
+    // baad bhi Home der se khulta tha (Varun, 25 Dec 2026).
+    // Ab sirf phone ke andar wala turant bind/pending-nishan
+    // yahin lagta hai, baaki bind peeche chalta hai aur Home
+    // PIN verify hote hi khul jata hai. Nishan laga ho to
+    // unlock khatm hote hi band copy khud ban jati hai, isliye
+    // PIN dobara maangne wala purana race wapas nahi aata.
+    await bindRestoredKeyToPassword(userId).catch(() => false);
+    void bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
     saveClearCache();
     setMode('clear');
   });
