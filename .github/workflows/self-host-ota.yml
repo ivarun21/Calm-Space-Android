@@ -1,0 +1,30 @@
+name: Publish self-host OTA update
+on:
+  push:
+    branches: [ui-ux]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: self-host-ota
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci --legacy-peer-deps
+      - run: npx expo export --platform android --output-dir dist-ota
+      - run: npx expo config --json > /tmp/expo-config.json
+      - run: node scripts/build-ota-manifest.cjs --dist dist-ota --out ota-site --base-url https://ivarun21.github.io/Calm-Space-Android --commit ${{ github.sha }} --config /tmp/expo-config.json
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: ota-site}
+      - id: deployment
+        uses: actions/deploy-pages@v4
