@@ -84,3 +84,5 @@ GoogleService-Info.plist
 *service-account*.json
 *service_account*.json
 eas-build-log*
+dist-ota/
+ota-site/

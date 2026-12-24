@@ -16,7 +16,8 @@
     "build:android": "npm run check:android && node scripts/build-android-local.cjs aab",
     "check:android": "node scripts/check-android-release.cjs",
     "android:prebuild": "expo prebuild --platform android",
-    "build:apk": "npm run check:android && node scripts/build-android-local.cjs apk"
+    "build:apk": "npm run check:android && node scripts/build-android-local.cjs apk",
+    "ota:manifest": "node scripts/build-ota-manifest.cjs"
   },
   "dependencies": {
     "@expo/app-integrity": "~58.0.2",

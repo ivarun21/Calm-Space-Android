@@ -16,8 +16,12 @@ function verifyAndroidRelease({ app, pkg }) {
   if (!expo || expo.android?.package !== EXPECTED_ANDROID_PACKAGE) {
     errors.push('Android applicationId differs from the existing Play package: ' + EXPECTED_ANDROID_PACKAGE);
   }
-  if (expo?.updates?.enabled !== false) {
-    errors.push('Remote Expo Updates must be disabled for this Android Studio-only workflow.');
+  // OTA ab self-host hai: manifest apne GitHub Pages server se aata
+  // hai. Expo/EAS cloud URL wapas lag jaye to build rok do, uski
+  // monthly minute limit khatm ho chuki hai.
+  if (expo?.updates?.enabled !== true ||
+      expo?.updates?.url !== 'https://ivarun21.github.io/Calm-Space-Android/manifest.json') {
+    errors.push('Self-host OTA manifest URL must stay https://ivarun21.github.io/Calm-Space-Android/manifest.json with updates enabled.');
   }
   if (!pkg?.dependencies?.expo || !pkg?.dependencies?.['expo-router']) {
     errors.push('Expo SDK and Expo Router are required to build the current app; do not remove them.');
@@ -78,8 +82,8 @@ function verifyAndroidRelease({ app, pkg }) {
       !UUID.test(expo.extra.expoPushProjectId)) {
     warnings.push('Expo Push Service project ID is missing/invalid; remote push notifications may not work.');
   }
-  if (expo?.updates?.url) {
-    warnings.push('Expo Updates URL is still configured, even though remote updates are disabled.');
+  if (String(expo?.updates?.url || '').includes('u.expo.dev')) {
+    errors.push('Expo cloud OTA URL (u.expo.dev) must not ship; self-host manifest use karo.');
   }
   return { errors, warnings };
 }

@@ -1,5 +1,6 @@
-// On-air (OTA) update: chhoti JS/UI wali cheez Play Store gaye
-// bina sabke phone par pahunch jaye. App khulte hi aur wapas
+// Self-host on-air (OTA) update: chhoti JS/UI wali cheez Play
+// Store gaye bina phone par pahunch jaye. Manifest apne GitHub
+// Pages update server se aata hai, Expo/EAS server se nahi. App khulte hi aur wapas
 // foreground aane par peeche check + download hota hai, download
 // ho jaye to chhota sa message dikhta hai aur update agle app
 // restart par apne aap lag jata hai. App beech mein band ya
