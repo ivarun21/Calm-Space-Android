@@ -61,6 +61,10 @@ describe('drawing speed (Varun, 22 Dec)', () => {
     const src = read('src/features/student/screens/DoodleScreen.tsx');
     // Finished strokes alag SVG par, live stroke alag SVG par
     expect(src).toContain('const DoodleCanvas = memo(');
+    // GestureDetector ka child seedha View: custom component par
+    // touch lagta hi nahi tha, work area me draw band tha.
+    expect(src).toContain('<View style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}>');
+    expect(src).toContain('.minDistance(0)');
     expect(src).toContain('livePointsRef');
     expect(src).toContain('requestAnimationFrame');
     // Native Skia canvas crash kar raha tha, doodle SVG par hai

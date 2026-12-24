@@ -217,6 +217,7 @@ export default function EnhancedDoodle() {
   // band thi. Ab drawing bhi wahi system hai: ek ungli draw,
   // do ungli zoom/pan, dono saath chal sakte hain.
   const drawGesture = Gesture.Pan()
+    .minDistance(0)
     .minPointers(1)
     .maxPointers(1)
     .onBegin((e) => { runOnJS(handleTouchStart)(e.x, e.y); })
@@ -533,6 +534,11 @@ export default function EnhancedDoodle() {
             }}
 >
             <GestureDetector gesture={drawGesture}>
+              {/* Seedha View zaroori hai: GestureDetector apne child
+                  par touch lagata hai, custom component (DoodleCanvas)
+                  woh props aage nahi deta tha, isliye work area me
+                  kuch draw hi nahi ho raha tha (Varun, 25 Dec 2026). */}
+              <View style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}>
               <DoodleCanvas
                 paths={paths}
                 liveD={liveD}
@@ -541,6 +547,7 @@ export default function EnhancedDoodle() {
                 width={CANVAS_WIDTH}
                 height={CANVAS_HEIGHT}
               />
+              </View>
             </GestureDetector>
           </PinchZoomView>
         </View>
