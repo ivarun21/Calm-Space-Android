@@ -87,13 +87,15 @@ export default function AdminHome() {
     if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }
-  // Moderation (community) tab khula ho to badge na badhe.
+  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts'>('reports');
+  // Community posts khule hon tabhi badge reset ho; Moderation
+  // (reports/experts) khulne se bina dekhi posts seen nahi hoti.
   useEffect(() => {
-    if (activeTab !== 'BuddyConnect') return;
+    if (activeTab !== 'BuddyConnect' || moderationTab !== 'posts') return;
     setCommunityOpen(session?.user.id, true);
     markCommunitySeen();
     return () => setCommunityOpen(session?.user.id, false);
-  }, [activeTab, session?.user.id, markCommunitySeen]);
+  }, [activeTab, moderationTab, session?.user.id, markCommunitySeen]);
   const { isRationaleVisible, confirmRationale, cancelRationale } =
     useHomeNotifications({
       userId: hasAdminAccess ? session?.user.id : null,
@@ -106,12 +108,11 @@ export default function AdminHome() {
       } as never),
       onMoodTap: () => {},
       onEventTap: (type) => {
-        if (type === 'community_post') { markCommunitySeen(); setActiveTab('BuddyConnect'); }
+        if (type === 'community_post') { markCommunitySeen(); setModerationTab('posts'); setActiveTab('BuddyConnect'); }
         else setActiveTab('logs');
       },
     });
   const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
-  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts'>('reports');
   const [searchQuery, setSearchQuery] = useState('');
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const { data: myAnnouncements = [] } = useNotificationsByExpertId(hasAdminAccess ? session?.user.id : undefined);
@@ -506,6 +507,12 @@ export default function AdminHome() {
       ) : homeSection === 'overview' ? (
         <AdminOverview
           onOpenSos={() => router.push('/admin/location')}
+          communityBadge={communityBadge}
+          onOpenCommunityPosts={() => {
+            markCommunitySeen();
+            setModerationTab('posts');
+            setActiveTab('BuddyConnect');
+          }}
           announcementSender={(
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
           )}
@@ -581,14 +588,14 @@ export default function AdminHome() {
           accessibilityRole="button" accessibilityLabel="Back to Support Team dashboard">
           <Ionicons name="arrow-back" size={21} color="#171233" />
         </TouchableOpacity>
-        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Moderation</Text>
+        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
         <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#5B4BC4" />
         </TouchableOpacity>
       </View>
 
       <View style={styles.modTabs}>
-        {([['reports', 'Reported Posts'], ['posts', 'Community Posts'], ['experts', 'Experts']] as const).map(([key, label]) => (
+        {([['reports', 'Reported Posts'], ['experts', 'Experts']] as const).map(([key, label]) => (
           <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setModerationTab(key)}
             style={[styles.modTab, moderationTab === key && styles.modTabActive]}
             accessibilityRole="button" accessibilityLabel={label}
@@ -710,7 +717,7 @@ export default function AdminHome() {
         blurTarget={blurTargetRef}
         items={[
           { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => { setHomeSection('overview'); setActiveTab('home'); } },
-          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect', badge: communityBadge, onPress: () => { markCommunitySeen(); setActiveTab('BuddyConnect'); } },
+          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
           { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, badge: helpCount, onPress: () => router.push('/admin/admin-setting') },

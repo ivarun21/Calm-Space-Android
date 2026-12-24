@@ -160,10 +160,14 @@ describe('mood asked once per slot', () => {
     for (const screen of [
       'src/features/student/screens/StudentHomeScreen.tsx',
       'src/features/expert/screens/ExpertHomeScreen.tsx',
-      'src/features/admin/screens/AdminHomeScreen.tsx',
     ]) {
       expect(read(screen)).toContain('badge: communityBadge');
     }
+    // Admin me badge home ke Community Posts button par hai.
+    expect(read('src/features/admin/screens/AdminHomeScreen.tsx'))
+      .toContain('communityBadge={communityBadge}');
+    expect(read('components/admin/AdminOverview.tsx'))
+      .toContain('<UnreadBadge count={communityBadge} />');
   });
 
   it('migration enforces one entry per slot and server handled marks', () => {

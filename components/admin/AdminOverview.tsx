@@ -11,11 +11,15 @@ import { useAuth } from '@/providers/AuthProvider';
 import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import {
   AdminBooking, BOOKING_STATUS_FILTERS, bookingStatusCounts,
-  filterAdminBookings, isCancellableBooking, normalizeAdminBooking, todayIsoDate,
+  filterAdminBookings, isCancellableBooking, normalizeAdminBooking,
 } from '@/lib/adminOverview';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
 
 interface Props {
   onOpenSos: () => void;
+  // Home se seedha saari community posts; badge = bina dekhi nayi posts.
+  onOpenCommunityPosts: () => void;
+  communityBadge: number;
   // Send Announcement yahin Overview mein, Recent Bookings ke upar.
   announcementSender?: React.ReactNode;
 }
@@ -38,7 +42,7 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, announcementSender }: Props) {
+export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   // Aakhri copy pehle render se hi dikhao, taaza peeche se aayegi.
@@ -81,13 +85,11 @@ export function AdminOverview({ onOpenSos, announcementSender }: Props) {
   // ke baad badalta hai; shuru wala refreshing/cache upar
   // render me ya load() ke event hisse me hota hai.
   const fetchOverview = useCallback(async (requestSeq: number) => {
-    const today = todayIsoDate();
     // Ginti aur booking list ek saath — pehle ginti khatm hone ka
     // wait karke phir booking aati thi, dugna time lagta tha.
-    const [pending, todays, sos, bookingResult] =
+    const [pending, sos, bookingResult] =
       await Promise.all([
         headCount('book_request', (q) => q.eq('status', 'pending')),
-        headCount('book_request', (q) => q.eq('session_date', today).in('status', ['pending', 'approved'])),
         headCount('student_locations', (q) => q.eq('status', 'active').eq('is_emergency', true)),
         supabase
           .from('book_request')
@@ -98,7 +100,7 @@ export function AdminOverview({ onOpenSos, announcementSender }: Props) {
       ]);
     // A slower older refresh must not overwrite a newer one.
     if (loadSeq.current !== requestSeq) return;
-    const nextCounts = { pending, todays, sos };
+    const nextCounts = { pending, sos };
     setCounts(nextCounts);
     setSosFresh(sos !== null);
     let nextBookings: AdminBooking[] = [];
@@ -250,11 +252,16 @@ export function AdminOverview({ onOpenSos, announcementSender }: Props) {
           <Text style={styles.darkVal}>{val('pending')}</Text>
           <Text style={styles.darkSub}>Tap to filter below</Text>
         </TouchableOpacity>
-        <View style={styles.darkCard} accessible accessibilityLabel={`Today's sessions: ${counts.todays ?? 'not available'}`}>
-          <Text style={styles.darkLab}>Today&apos;s Sessions</Text>
-          <Text style={styles.darkVal}>{val('todays')}</Text>
-          <Text style={styles.darkSub}>Pending + approved</Text>
-        </View>
+        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={onOpenCommunityPosts}
+          accessibilityRole="button"
+          accessibilityLabel={communityBadge > 0
+            ? `Community Posts, ${communityBadge} new posts`
+            : 'Community Posts'}>
+          <UnreadBadge count={communityBadge} />
+          <Text style={styles.darkLab}>Community Posts</Text>
+          <Text style={styles.darkVal}>{communityBadge}</Text>
+          <Text style={styles.darkSub}>New posts • Tap to view all</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={[styles.emergencyCard,
