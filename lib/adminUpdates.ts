@@ -78,6 +78,10 @@ export function roleChangeErrorMessage(
   if (message.includes('user not found')) {
     return 'This user was not found. Refresh the list and try again.';
   }
+  if (message.includes('not allowed') || message.includes('role not allowed') ||
+      message.includes('profile_details') || message.includes('profile_field')) {
+    return 'This role cannot be changed from here.';
+  }
   if (message.includes('timed out') || message.includes('timeout')) {
     return 'The change took too long. Check your internet and try again.';
   }
@@ -142,8 +146,12 @@ export async function changeUserRole(
   }
 
   // Role sirf RPC se badlega (20 Dec lock): seedha profiles UPDATE
-  // band hai, personal details admin kabhi nahi chhooyega.
-  return { ok: false, error: ROLE_FAILED };
+  // band hai, personal details admin kabhi nahi chhooyega. RPC
+  // live na ho to wajah saaf batao, generic try-again nahi.
+  return {
+    ok: false,
+    error: 'Role change is not switched on yet. Please try again later.',
+  };
 }
 
 export type SetAdminBlockResult =
