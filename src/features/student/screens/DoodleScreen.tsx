@@ -400,7 +400,7 @@ export default function EnhancedDoodle() {
           <BackButton onPress={handleClose} accessibilityLabel="Go back" />
         </View>
         <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
-          Digital Doodle
+          1 Digital Doodle
         </Text>
         <View style={{ width: 56, alignItems: 'flex-end' }}>
           <ZoomLabel onRegister={registerZoomLabel} />
