@@ -13,7 +13,7 @@ function fixture() {
           './plugins/withProguardRules',
           ['expo-location', { locationWhenInUsePermission: 'SOS only' }],
         ],
-        updates: { enabled: true, url: 'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest', codeSigningCertificate: './certs/certificate.pem', codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' } },
+        updates: { enabled: true, url: 'https://ivarun21.github.io/Calm-Space-Android/manifest.json' },
         extra: { expoPushProjectId: '346bfa06-6746-4ad2-8bd2-54bfed189daa' },
       },
     },
@@ -37,7 +37,7 @@ describe('local Android Studio release preflight', () => {
   it('blocks Expo cloud OTA URL, self-host manifest hi chalega', () => {
     const config = fixture();
     config.app.expo.updates.url = 'https://u.expo.dev/some-project';
-    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('Signed OTA');
+    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('OTA manifest URL');
   });
 
   it('blocks removal of Expo SDK or Router required by the current app', () => {

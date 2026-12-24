@@ -114,7 +114,7 @@ describe('app update check', () => {
     const appJson = JSON.parse(
       fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8'),
     ) as { expo: { version: string; android: { versionCode: number } } };
-    expect(appJson.expo.android.versionCode).toBe(25);
+    expect(appJson.expo.android.versionCode).toBe(26);
     expect(CURRENT_VERSION_FALLBACK_CODE).toBe(appJson.expo.android.versionCode);
     expect(CURRENT_VERSION_FALLBACK_NAME).toBe(appJson.expo.version);
   });

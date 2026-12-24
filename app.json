@@ -2,22 +2,17 @@
   "expo": {
     "name": "Calm Space",
     "slug": "calm-space-app",
-    "version": "2.0.5",
+    "version": "2.0.6",
     "icon": "./assets/images/logo2.png",
     "scheme": "calmspace",
     "userInterfaceStyle": "light",
     "updates": {
       "enabled": true,
-      "url": "https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest",
+      "url": "https://ivarun21.github.io/Calm-Space-Android/manifest.json",
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0,
-      "codeSigningCertificate": "./certs/certificate.pem",
-      "codeSigningMetadata": {
-        "keyid": "main",
-        "alg": "rsa-v1_5-sha256"
-      }
+      "fallbackToCacheTimeout": 0
     },
-    "runtimeVersion": "2.0.5",
+    "runtimeVersion": "2.0.6",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.calmspace.helpdeskapp",
@@ -67,7 +62,7 @@
     },
     "android": {
       "package": "com.calmspace.helpdeskapp",
-      "versionCode": 25,
+      "versionCode": 26,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
