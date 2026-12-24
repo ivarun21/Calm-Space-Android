@@ -1,5 +1,5 @@
 // Announcements from experts/admins, shown on the student home screen.
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { useAnnouncements } from '@/api/Notifications';
 import { Ionicons } from '@expo/vector-icons';

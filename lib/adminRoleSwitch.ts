@@ -3,14 +3,10 @@
 // user apna role kabhi nahi badal sakta; dusro ka role Admin
 // badalta hai. Server RPC bhi yahi jaanchta hai, ye sirf UI hai.
 import { supabase } from './supabase';
-import { ADMIN_ACCOUNT_EMAIL } from './adminUserManage';
+
+export { isAdminAccountEmail } from './adminAccount';
 
 export type SwitchableRole = 'ADMIN' | 'EXPERT' | 'PEER' | 'STUDENT';
-
-export function isAdminAccountEmail(email: unknown): boolean {
-  return typeof email === 'string'
-    && email.trim().toLowerCase() === ADMIN_ACCOUNT_EMAIL;
-}
 
 // Role switch ke baad navigation guard ko turant naya type pata
 // chale. Pehle guard ke paas purana type cache mein rehta tha:

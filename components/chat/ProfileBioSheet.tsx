@@ -1,6 +1,5 @@
 // Chat header par tap karne se saamne wale ka chhota profile popup:
 // photo, naam, role aur bio. Sirf public cheezein, kuch private nahi.
-import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { cleanBio, roleLabel } from '@/lib/profileBio';

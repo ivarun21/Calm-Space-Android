@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { logger } from '@/lib/logger';
 import { recordAudit } from '@/lib/integrity';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { presenceLabel, withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
 import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
@@ -54,6 +54,63 @@ import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+
+function formatTimestamp(timestamp: string) {
+    const messageDate = new Date(timestamp);
+    if (Number.isNaN(messageDate.getTime())) return '';
+    const now = new Date();
+    const diffInHours = Math.max(0, (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60));
+
+    if (diffInHours < 1) {
+        const diffInMinutes = Math.floor(diffInHours * 60);
+        return diffInMinutes < 1 ? 'now' : `${diffInMinutes}m ago`;
+    } else if (diffInHours < 24) {
+        return `${Math.floor(diffInHours)}h ago`;
+    } else {
+        return messageDate.toLocaleDateString();
+    }
+}
+
+// Ek message row memo hai: composer me typing karne par screen
+// render hoti hai, par purani rows dobara nahi banti — pehle har
+// keystroke par poori list (aur har row ke liye messagesById map)
+// dobara banta tha, wahi typing lag tha.
+const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertName, expertPictureIndex, studentName, studentPictureIndex, onReply }: {
+    item: ChatMessage;
+    fromExpert: boolean;
+    quote: ReplyTarget | null;
+    expertName: string | null | undefined;
+    expertPictureIndex: unknown;
+    studentName: string | null | undefined;
+    studentPictureIndex: unknown;
+    onReply: (item: ChatMessage) => void;
+}) {
+    return (
+        <SwipeToReply onReply={() => onReply(item)}>
+        <View style={[
+            styles.messageItem,
+            fromExpert ? styles.expertMessage : styles.studentMessage
+        ]}>
+            <View style={styles.messageHeader}>
+                <ChatAvatar
+                    name={fromExpert ? (expertName || item.sender_name)
+                        : (studentName || item.sender_name)}
+                    pictureIndex={fromExpert ? expertPictureIndex
+                        : studentPictureIndex}
+                    size={28}
+                    style={styles.messageAvatar}
+                />
+                <Text style={styles.senderName} numberOfLines={1}>
+                    {item.sender_name}
+                </Text>
+                <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
+            </View>
+            {quote ? <QuotedBlock target={quote} onMine={false} /> : null}
+            <Text style={styles.messageText}>{item.message}</Text>
+        </View>
+        </SwipeToReply>
+    );
+});
 
 export default function ExpertChatPage() {
   useScreenCaptureProtection('expert-chat');
@@ -124,7 +181,10 @@ export default function ExpertChatPage() {
     const isNearBottomRef = useRef(true);
 
     // Immediately mask the old conversation during sign-out or account switches.
-    const visibleMessages = chatKey !== null && displayedChatKey === chatKey ? messages : [];
+    const visibleMessages = useMemo(
+        () => chatKey !== null && displayedChatKey === chatKey ? messages : [],
+        [chatKey, displayedChatKey, messages],
+    );
     const visibleStudentProfile = chatKey ? studentProfile : null;
 
     const scrollToLatest = useCallback((animated: boolean) => {
@@ -311,7 +371,9 @@ export default function ExpertChatPage() {
             if (settledUserId === expertId) void loadMessages();
         });
         void loadMessages();
-        const refreshInterval = setInterval(() => { void loadMessages(); }, 30000);
+        // Realtime asal raasta hai; poll sirf fallback hai, isliye
+        // 60 second kaafi hai (pehle 30 tha).
+        const refreshInterval = setInterval(() => { void loadMessages(); }, 60_000);
         return () => {
             active = false;
             unsubscribeUnlock();
@@ -325,7 +387,9 @@ export default function ExpertChatPage() {
         };
     }, [chatKey, expertId, studentId, scrollToLatest, retryCount]));
 
-    const sendMessage = async () => {
+    const expertName = profile?.name;
+    const studentName = visibleStudentProfile?.name;
+    const sendMessage = useCallback(async () => {
         if (!online) {
             Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
             return;
@@ -348,7 +412,7 @@ export default function ExpertChatPage() {
         const tempId = generateIdempotencyKey();
         setMessages(previous => [...previous, {
             id: tempId, sender_id: expertId, receiver_id: studentId,
-            sender_name: profile?.name || 'Expert', sender_type: 'EXPERT',
+            sender_name: expertName || 'Expert', sender_type: 'EXPERT',
             message: text, created_at: new Date().toISOString(), is_read: false,
             reply_to: replySnapshot?.id ?? null,
         } as ChatMessage]);
@@ -371,7 +435,7 @@ export default function ExpertChatPage() {
                 {
                     senderId: expertId,
                     receiverId: studentId,
-                    senderName: profile?.name || 'Expert',
+                    senderName: expertName || 'Expert',
                     senderType: 'EXPERT',
                     message: cipherText,
                     id: tempId,
@@ -391,7 +455,7 @@ export default function ExpertChatPage() {
                 return;
             }
             // Activity log: sirf kis se baat hui, message ka text kabhi nahi.
-            void recordAudit('message.send', 'profiles', studentId, { partner_name: visibleStudentProfile?.name ?? null });
+            void recordAudit('message.send', 'profiles', studentId, { partner_name: studentName ?? null });
             if (activeChatRef.current !== chatKey) return;
 
             if (data) {
@@ -427,25 +491,21 @@ export default function ExpertChatPage() {
             sendInFlightRef.current = false;
             setIsSending(false);
         }
-    };
+    }, [online, newMessage, chatKey, expertId, studentId, chatReady,
+        replyTarget, expertName, studentName, scrollToLatest]);
 
-    const formatTimestamp = (timestamp: string) => {
-        const messageDate = new Date(timestamp);
-        if (Number.isNaN(messageDate.getTime())) return '';
-        const now = new Date();
-        const diffInHours = Math.max(0, (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60));
+    const listItems = useMemo(
+        () => withDateSeparators(visibleMessages), [visibleMessages]);
+    const byId = useMemo(() => messagesById(visibleMessages), [visibleMessages]);
+    const expertPictureIndex = profile?.profile_picture_index;
+    const studentPictureIndex = visibleStudentProfile?.profile_picture_index;
 
-        if (diffInHours < 1) {
-            const diffInMinutes = Math.floor(diffInHours * 60);
-            return diffInMinutes < 1 ? 'now' : `${diffInMinutes}m ago`;
-        } else if (diffInHours < 24) {
-            return `${Math.floor(diffInHours)}h ago`;
-        } else {
-            return messageDate.toLocaleDateString();
-        }
-    };
+    const handleReply = useCallback((item: ChatMessage) => {
+        const target = toReplyTarget(item, expertId, expertName, studentName);
+        if (target) setReplyTarget(target);
+    }, [expertId, expertName, studentName]);
 
-    const renderMessageItem = ({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
+    const renderMessageItem = useCallback(({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
         if (listItem.kind === 'separator') {
             return (
                 <View style={{ alignSelf: 'center', backgroundColor: '#E7E4FB', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
@@ -454,44 +514,51 @@ export default function ExpertChatPage() {
             );
         }
         const item = listItem.message;
-        const fromExpert = item.sender_id === expertId;
-        const quote = quoteFor(item, messagesById(visibleMessages), expertId,
-            profile?.name, visibleStudentProfile?.name);
         return (
-        <SwipeToReply onReply={() => {
-            const target = toReplyTarget(item, expertId, profile?.name,
-                visibleStudentProfile?.name);
-            if (target) setReplyTarget(target);
-        }}>
-        <View style={[
-            styles.messageItem,
-            fromExpert ? styles.expertMessage : styles.studentMessage
-        ]}>
-            <View style={styles.messageHeader}>
-                <ChatAvatar
-                    name={fromExpert ? (profile?.name || item.sender_name)
-                        : (visibleStudentProfile?.name || item.sender_name)}
-                    pictureIndex={fromExpert ? profile?.profile_picture_index
-                        : visibleStudentProfile?.profile_picture_index}
-                    size={28}
-                    style={styles.messageAvatar}
-                />
-                <Text style={styles.senderName} numberOfLines={1}>
-                    {item.sender_name}
-                </Text>
-                <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
-            </View>
-            {quote ? <QuotedBlock target={quote} onMine={false} /> : null}
-            <Text style={styles.messageText}>{item.message}</Text>
-        </View>
-        </SwipeToReply>
+            <MessageRow
+                item={item}
+                fromExpert={item.sender_id === expertId}
+                quote={quoteFor(item, byId, expertId, expertName, studentName)}
+                expertName={expertName}
+                expertPictureIndex={expertPictureIndex}
+                studentName={studentName}
+                studentPictureIndex={studentPictureIndex}
+                onReply={handleReply}
+            />
         );
-    };
+    }, [byId, expertId, expertName, expertPictureIndex, studentName,
+        studentPictureIndex, handleReply]);
+
+    const keyExtractor = useCallback(
+        (item: ChatListItem<ChatMessage>) => item.id, []);
+    const handleScroll = useCallback((event: {
+        nativeEvent: {
+            contentOffset: { y: number };
+            layoutMeasurement: { height: number };
+            contentSize: { height: number };
+        };
+    }) => {
+        const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+        isNearBottomRef.current = isNearChatBottom({
+            contentOffsetY: contentOffset.y,
+            layoutHeight: layoutMeasurement.height,
+            contentHeight: contentSize.height,
+        });
+    }, []);
 
     // Student ka aakhri message 5 minute ke andar aaya ho to Online.
-    const lastStudentMessageAt = [...visibleMessages].reverse()
-        .find(message => message.sender_id === studentId)?.created_at ?? null;
-    const studentPresence = presenceLabel(lastStudentMessageAt);
+    const studentPresence = useMemo(() => {
+        const lastStudentMessageAt = [...visibleMessages].reverse()
+            .find(message => message.sender_id === studentId)?.created_at ?? null;
+        return presenceLabel(lastStudentMessageAt);
+    }, [visibleMessages, studentId]);
+    const chatBodyState = resolveChatBodyState({
+        messageCount: visibleMessages.length,
+        initialLoadDone: !loading && chatKey !== null &&
+            (displayedChatKey === chatKey || loadFailed),
+        loadFailed,
+    });
+    const headerBio = cleanBio(visibleStudentProfile?.bio);
 
     return (
         <KeyboardAvoidingView
@@ -525,9 +592,9 @@ export default function ExpertChatPage() {
                                     : visibleStudentProfile.name)
                                 : 'Student'}
                         </Text>
-                        {!!cleanBio(visibleStudentProfile?.bio) && (
+                        {!!headerBio && (
                             <Text style={styles.headerBio} numberOfLines={1}>
-                                {cleanBio(visibleStudentProfile?.bio)}
+                                {headerBio}
                             </Text>
                         )}
                         {studentPresence ? (
@@ -571,19 +638,9 @@ export default function ExpertChatPage() {
 
             {/* Messages Area */}
             <View style={styles.messagesArea}>
-                {resolveChatBodyState({
-                    messageCount: visibleMessages.length,
-                    initialLoadDone: !loading && chatKey !== null &&
-                        (displayedChatKey === chatKey || loadFailed),
-                    loadFailed,
-                }) === 'skeleton' ? (
+                {chatBodyState === 'skeleton' ? (
                     <ChatLoadingSkeleton />
-                ) : resolveChatBodyState({
-                    messageCount: visibleMessages.length,
-                    initialLoadDone: !loading && chatKey !== null &&
-                        (displayedChatKey === chatKey || loadFailed),
-                    loadFailed,
-                }) === 'error' ? (
+                ) : chatBodyState === 'error' ? (
                     <View style={styles.emptyContainer}>
                         <Text style={styles.emptyTitle}>Could Not Load Messages</Text>
                         <Text style={styles.emptyText}>
@@ -608,9 +665,9 @@ export default function ExpertChatPage() {
                     <ChatFadeIn key={chatKey ?? 'chat'}>
                     <FlatList
                         ref={flatListRef}
-                        data={withDateSeparators(visibleMessages)}
+                        data={listItems}
                         renderItem={renderMessageItem}
-                        keyExtractor={(item) => item.id}
+                        keyExtractor={keyExtractor}
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
                         initialNumToRender={15}
@@ -619,14 +676,7 @@ export default function ExpertChatPage() {
                         removeClippedSubviews
                         style={styles.messagesList}
                         contentContainerStyle={styles.messagesContainer}
-                        onScroll={(event) => {
-                            const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-                            isNearBottomRef.current = isNearChatBottom({
-                                contentOffsetY: contentOffset.y,
-                                layoutHeight: layoutMeasurement.height,
-                                contentHeight: contentSize.height,
-                            });
-                        }}
+                        onScroll={handleScroll}
                         scrollEventThrottle={100}
                     />
                     </ChatFadeIn>

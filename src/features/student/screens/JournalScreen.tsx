@@ -3,7 +3,7 @@ import type * as React from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
 import { AutoRetry } from '@/components/AutoRetry';
 import { useAuth } from '@/providers/AuthProvider';
@@ -536,10 +536,25 @@ export default function Journal() {
     }
   };
 
-  const filteredJournal = searchJournalEntries(journalEntries, searchQuery);
-  const filteredGratitude = [...gratitudeEntries]
+  // Typing par har keystroke poori list dobara sort/filter na kare.
+  const filteredJournal = useMemo(
+    () => searchJournalEntries(journalEntries, searchQuery),
+    [journalEntries, searchQuery],
+  );
+  const filteredGratitude = useMemo(() => [...gratitudeEntries]
     .sort((a, b) => b.date.localeCompare(a.date))
-    .filter((e) => !searchQuery.trim() || e.items.join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
+    .filter((e) => !searchQuery.trim() || e.items.join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase())),
+  [gratitudeEntries, searchQuery]);
+  const sortedGratitude = useMemo(
+    () => [...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)),
+    [gratitudeEntries],
+  );
+  // Days with a journal entry get a green circle, so the
+  // writing streak is visible at a glance.
+  const entryDates = useMemo(
+    () => new Set(journalEntries.filter((e) => e.text?.trim()).map((e) => e.date)),
+    [journalEntries],
+  );
   const hasMoreEntries = filteredJournal.length > visibleCount || filteredGratitude.length > visibleCount;
 
   const baseColors = getBackgroundColors();
@@ -659,11 +674,6 @@ export default function Journal() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 18 }}>
           {(() => {
             const base = new Date(`${selectedDate}T00:00:00`);
-            // Days with a journal entry get a green circle, so the
-            // writing streak is visible at a glance.
-            const entryDates = new Set(
-              journalEntries.filter((e) => e.text?.trim()).map((e) => e.date),
-            );
             const first = new Date(base.getFullYear(), base.getMonth(), 1).getDay();
             const days = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
             return [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)].map((day, i) => {
@@ -1020,7 +1030,7 @@ export default function Journal() {
                 <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16, marginBottom: 10, textAlign: 'center' }}>
                   Saved Entries
                 </Text>
-                {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry, idx) => (
+                {sortedGratitude.map((entry, idx) => (
                   <View key={idx} style={{
                     marginBottom: 10,
                     backgroundColor: isDarkMode ? '#EFE9FB' : '#FFFFFF',

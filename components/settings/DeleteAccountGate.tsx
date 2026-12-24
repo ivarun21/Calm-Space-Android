@@ -1,5 +1,5 @@
 // Deletion gate: export first, then password re-auth + typed DELETE.
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { deletionGateReady } from '@/lib/accountSettings';

@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView,
   StyleSheet, Text, TouchableOpacity, View,

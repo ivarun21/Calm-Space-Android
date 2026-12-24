@@ -1,4 +1,5 @@
 import {useLocalSearchParams, useRouter} from 'expo-router';
+import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -58,23 +59,6 @@ const FACES = [
   { emoji: '🙂', label: 'Calm', circle: '#CDEED3', stroke: '#2E9E4F', kind: 'good' },
   { emoji: '😄', label: 'Joyful', circle: '#CFE2FB', stroke: '#3B7DD8', kind: 'happy' },
 ];
-
-function getGreeting() {
-  const hour = new Date().getHours();
-  return hour < 12 ? 'Morning Calm' : hour < 17 ? 'Afternoon Calm' : hour < 21 ? 'Evening Calm' : 'Night Calm';
-}
-
-// Small icon beside the date follows the time of day: rising sun
-// in the morning, sun through the day, setting sun in the evening,
-// moon at night.
-function timeOfDayIcon() {
-  const now = new Date();
-  const time = now.getHours() + now.getMinutes() / 60;
-  if (time >= 5 && time < 8) return { name: 'weather-sunset-up' as const, color: '#E08A2E' };
-  if (time >= 8 && time < 17) return { name: 'weather-sunny' as const, color: '#E8A812' };
-  if (time >= 17 && time < 19.5) return { name: 'weather-sunset-down' as const, color: '#D96C4A' };
-  return { name: 'weather-night' as const, color: '#6E6A85' };
-}
 
 function todayLabel() {
   return new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });

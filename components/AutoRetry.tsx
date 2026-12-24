@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ActivityIndicator, StyleProp, TextStyle, View, ViewStyle } from 'react-native';
 
 // Load fail ho to Retry button nahi dikhta (Varun, 22 Dec 2026):

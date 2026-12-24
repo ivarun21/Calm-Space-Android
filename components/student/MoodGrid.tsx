@@ -1,7 +1,6 @@
 // All moods in fixed rows (3 + 3 + 2) so every mood is visible at
 // once — no scrolling, no half-hidden row. Used by the check-in
 // modal and the calendar's change-mood picker, student and expert.
-import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { MOOD_EMOJIS } from '@/hooks/useMoodTracking';
 import { MoodIcon, moodKindForLabel } from '@/components/student/MoodIcon';

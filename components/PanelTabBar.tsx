@@ -1,4 +1,3 @@
-import React from 'react';
 import { useRouter } from 'expo-router';
 import { GlassTabBar, type GlassTabItem } from '@/components/GlassTabBar';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';

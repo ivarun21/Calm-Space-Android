@@ -16,16 +16,7 @@
 
 import { supabase } from './supabase';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from './networkTimeout';
-
-// Ek hi Admin account hai. Email yahan local rakha hai taaki
-// adminAccountSafety/adminUserManage se import cycle na bane;
-// asal const lib/adminUserManage.ts mein hai, dono ek rakho.
-const ADMIN_ACCOUNT_EMAIL = 'calmspaces.admin@sgtuniversity.org';
-
-function isAdminAccount(target: { type?: unknown; email?: unknown }): boolean {
-  return target.type === 'ADMIN'
-    || (typeof target.email === 'string' && target.email.trim().toLowerCase() === ADMIN_ACCOUNT_EMAIL);
-}
+import { isAdminAccount } from './adminAccount';
 
 export interface AdminUpdateError {
   code?: string;

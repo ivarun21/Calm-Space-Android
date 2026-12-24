@@ -483,7 +483,7 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
 
   // Nayi post apne aap dikhe, refresh dabana na pade: doosre
   // panels ki tarah realtime par feed dobara bharo, aur realtime
-  // kabhi band/miss ho jaye to har 15 second ka poll fallback.
+  // kabhi band/miss ho jaye to har 45 second ka poll fallback.
   useEffect(() => {
     if (activeTab !== 'BuddyConnect' || !accountId) return;
     const viewer = accountId;
@@ -503,7 +503,7 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
           // Reconnect par beech ke post changes ke liye ek baar refresh.
           if (status === 'SUBSCRIBED') refresh();
         });
-    const pollTimer = setInterval(refresh, 15_000);
+    const pollTimer = setInterval(refresh, 45_000);
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(pollTimer);

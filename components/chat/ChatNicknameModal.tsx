@@ -1,7 +1,7 @@
 // Chat ka nickname badalne wala chhota modal, Messages list ke
 // three-dots menu se khulta hai. Khali chhodo to nickname hat jata
 // hai aur asal naam wapas dikhta hai.
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateText } from '@/lib/validation';

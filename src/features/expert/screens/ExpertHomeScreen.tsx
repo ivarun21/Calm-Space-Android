@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
@@ -56,22 +57,6 @@ import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 // with a taller status bar/notch so nothing touches it.
 const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
 
-// Greeting and the small icon beside the date follow the time of
-// day, same as the student front page.
-function getGreeting() {
-  const hour = new Date().getHours();
-  return hour < 12 ? 'Morning Calm' : hour < 17 ? 'Afternoon Calm' : hour < 21 ? 'Evening Calm' : 'Night Calm';
-}
-
-function timeOfDayIcon() {
-  const now = new Date();
-  const time = now.getHours() + now.getMinutes() / 60;
-  if (time >= 5 && time < 8) return { name: 'weather-sunset-up' as const, color: '#E08A2E' };
-  if (time >= 8 && time < 17) return { name: 'weather-sunny' as const, color: '#E8A812' };
-  if (time >= 17 && time < 19.5) return { name: 'weather-sunset-down' as const, color: '#D96C4A' };
-  return { name: 'weather-night' as const, color: '#6E6A85' };
-}
-
 export default function ExpertHome() {
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardComposerInset();
@@ -121,7 +106,7 @@ export default function ExpertHome() {
   const {
     posts, loadingPosts, postsError, refetchPosts, fetchNextPage, hasNextPage, deletePost, createPost,
     fetchComments, addComment, deleteOwnComment,
-  } = useCommunity(profile?.registration_number?.toString());
+  } = useCommunity(profile?.registration_number?.toString(), activeTab === 'community');
   const { block } = useBlockedUsers(session?.user.id ?? null);
 
   // Community add-post / comments (existing modals reused).

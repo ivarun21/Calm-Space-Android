@@ -25,7 +25,10 @@ describe('home design (Varun Evening Calm screenshot, 19 Dec)', () => {
 
   it('header shows real date, time-based Calm heading and real streak only', () => {
     expect(src).toContain('todayLabel()');
-    expect(src).toContain("'Evening Calm'");
+    // Greeting shared lib me hai (student + expert ek hi).
+    const greeting = fs.readFileSync(
+      path.join(__dirname, '..', 'lib/greeting.ts'), 'utf8');
+    expect(greeting).toContain("'Evening Calm'");
     expect(src).toContain('Take a gentle breath and check in with yourself.');
     expect(src).toContain('moodStreak(dailyMoodEntries)');
     expect(src).toContain('streak >= 2');
@@ -40,10 +43,13 @@ describe('home design (Varun Evening Calm screenshot, 19 Dec)', () => {
     expect(src).toContain("alignSelf: 'flex-start'");
     expect(src).toContain('adjustsFontSizeToFit');
     // Subah ugta suraj, din suraj, shaam doobta suraj, raat moon
-    expect(src).toContain("'weather-sunset-up'");
-    expect(src).toContain("'weather-sunny'");
-    expect(src).toContain("'weather-sunset-down'");
-    expect(src).toContain("'weather-night'");
+    // (icon logic shared lib/greeting me hai)
+    const greeting = fs.readFileSync(
+      path.join(__dirname, '..', 'lib/greeting.ts'), 'utf8');
+    expect(greeting).toContain("'weather-sunset-up'");
+    expect(greeting).toContain("'weather-sunny'");
+    expect(greeting).toContain("'weather-sunset-down'");
+    expect(greeting).toContain("'weather-night'");
     expect(src).not.toContain('name="moon"');
   });
 

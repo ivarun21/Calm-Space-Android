@@ -159,11 +159,11 @@ export const ExpertCommunityTab = ({
           }
         });
     // Realtime kabhi band/miss ho jaye to bhi nayi post apne aap
-    // aa jaye: tab khula ho tab har 15 second me ek baar peeche
+    // aa jaye: tab khula ho tab har 45 second me ek baar peeche
     // se refresh, user ko kuch dabana nahi padta.
     const pollTimer = setInterval(() => {
       void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
-    }, 15_000);
+    }, 45_000);
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(pollTimer);

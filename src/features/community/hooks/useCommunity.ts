@@ -32,7 +32,7 @@ import { requestEventPush } from '@/lib/notificationService';
 
 /** Community feed for the signed-in expert. Must not expose stale account data.
  * Database RLS remains responsible for reads and writes server-side. */
-export const useCommunity = (userRegNo: string | undefined) => {
+export const useCommunity = (userRegNo: string | undefined, enabled: boolean = true) => {
   const { session } = useAuth();
   const viewerId = session?.user.id ?? null;
   const activeAccount = useRef(viewerId);
@@ -56,7 +56,10 @@ export const useCommunity = (userRegNo: string | undefined) => {
 
   const { data: postPages, isLoading: loadingPosts, isError: postsError, refetch: refetchPosts, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['community_posts', viewerId],
-    enabled: Boolean(viewerId),
+    // Expert home par community tab khule tabhi feed laao: pehle
+    // home khulte hi feed fetch hoti thi chahe tab khule hi na.
+    // Cache me padi feed band gate par bhi dikhti rehti hai.
+    enabled: Boolean(viewerId) && enabled,
     initialPageParam: 0,
     // Memory limit: sabse taaza 200 posts (10 pages) se zyada
     // phone par nahi rehte, chahe feed kitna bhi bada ho.

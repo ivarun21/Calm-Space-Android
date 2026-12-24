@@ -3,7 +3,7 @@
 // use wapas Admin banata hai, isliye pehchan profile email ke
 // saath login (auth) email se bhi hoti hai: profile email kisi
 // panel mein na aaye to bhi option gayab nahi hoga.
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';

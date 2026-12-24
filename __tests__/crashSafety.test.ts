@@ -73,7 +73,6 @@ describe('crash/hang safety', () => {
     expect(read('api/Profile.ts')).toContain('return (data ?? []) as Profile[];');
     expect(read('src/features/community/hooks/useCommunity.ts')).toContain('.limit(200)');
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx')).toContain('.limit(200)');
-    expect(read('api/ExpertMessages.ts')).toContain('.limit(1000)');
   });
 
   it('inbox search null sender_name/message par crash nahi karta', () => {

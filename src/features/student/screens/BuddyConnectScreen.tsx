@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
@@ -195,7 +195,7 @@ export default function BuddyConnect() {
   }, [viewerId]);
 
   // Realtime + poll sirf screen dikh rahi ho tab: peeche padi
-  // screen har 15 second me feed refresh karke network/battery
+  // screen har 45 second me feed refresh karke network/battery
   // khaati thi. Community khula hai ye badge ko bhi batao taaki
   // dekhte hue nayi post par badge na badhe.
   useFocusEffect(useCallback(() => {
@@ -221,13 +221,13 @@ export default function BuddyConnect() {
           }
         });
     // Realtime kabhi band/miss ho jaye to bhi nayi post apne aap
-    // aa jaye: screen khuli ho tab har 15 second me ek baar
+    // aa jaye: screen khuli ho tab har 45 second me ek baar
     // peeche se refresh, user ko kuch dabana nahi padta.
     const pollTimer = setInterval(() => {
       if (accountRef.current === id) {
         void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
       }
-    }, 15_000);
+    }, 45_000);
     return () => {
       setCommunityOpen(id, false);
       void markCommunitySeen(id);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator,View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusBar} from 'react-native';

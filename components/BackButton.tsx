@@ -1,7 +1,6 @@
 // One back button for the whole app: lavender pill, violet arrow + "Back".
 // Every screen uses this so the back control looks the same everywhere,
 // on light backgrounds and on purple headers alike.
-import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useSegments, type Href } from 'expo-router';
