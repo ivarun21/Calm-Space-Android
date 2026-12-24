@@ -76,24 +76,34 @@ export default function AdminLocation() {
       activeAdminId.current === viewerId && fetchSeq.current === requestSeq;
     try {
       const cached = peekScreenCache<StudentLocation[]>(viewerId, 'admin-locations');
-      const emergencyRows: unknown[] = [];
-      let fetchError: unknown = null;
-      for (let from = 0; ; from += 500) {
-        const { data, error } = await supabase
-          .from('student_locations').select(LOCATION_SELECT)
-          .eq('status', 'active').eq('is_emergency', true)
-          .order('shared_at', { ascending: false }).range(from, from + 499);
-        if (error) { fetchError = error; break; }
-        emergencyRows.push(...(data ?? []));
-        if (!data || data.length < 500) break;
-      }
       const wanted = Math.max(LOCATION_PAGE_SIZE, regularLoaded.current);
-      const { data: regularData, error: regularError } = fetchError
-        ? { data: null, error: fetchError }
-        : await supabase
+      // Emergency aur aam location ek saath: pehle emergency khatm
+      // hone ke baad aam shuru hoti thi, SOS screen dugni der mein
+      // taiyaar hoti thi.
+      const loadEmergency = async () => {
+        const rows: unknown[] = [];
+        for (let from = 0; ; from += 500) {
+          const { data, error } = await supabase
+            .from('student_locations').select(LOCATION_SELECT)
+            .eq('status', 'active').eq('is_emergency', true)
+            .order('shared_at', { ascending: false }).range(from, from + 499);
+          if (error) return { rows, error };
+          rows.push(...(data ?? []));
+          if (!data || data.length < 500) break;
+        }
+        return { rows, error: null };
+      };
+      const [emergency, regular] = await Promise.all([
+        loadEmergency(),
+        supabase
           .from('student_locations').select(LOCATION_SELECT)
           .eq('status', 'active').eq('is_emergency', false)
-          .order('shared_at', { ascending: false }).range(0, wanted - 1);
+          .order('shared_at', { ascending: false }).range(0, wanted - 1),
+      ]);
+      const emergencyRows = emergency.rows;
+      const { data: regularData, error: regularError } = emergency.error
+        ? { data: null, error: emergency.error }
+        : regular;
       const data = [...emergencyRows, ...(regularData ?? [])];
       const error = regularError;
       if (!isCurrent()) return { kind: 'stale' };

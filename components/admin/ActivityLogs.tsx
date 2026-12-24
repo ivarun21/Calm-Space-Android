@@ -203,22 +203,30 @@ export function ActivityLogs() {
   // me ya load() ke event hisse me hota hai.
   const fetchLogs = useCallback(async (isAlive: () => boolean) => {
     const cached = cachedUsers();
-    try {
-      const next = await fetchLogUsers();
-      if (!isAlive()) return;
-      setData(next);
-      if (accountId) saveScreenCache(accountId, 'admin-logs-users', next);
-    } catch {
-      if (isAlive() && !cached) setFailed(true);
-    } finally {
-      if (isAlive()) setLoading(false);
-    }
-    try {
-      const page = await fetchRecentPage(0);
-      if (isAlive()) applyRecentPage(page, 0);
-    } catch {
-      if (isAlive()) setRecentFailed(true);
-    }
+    // User list aur recent page ek saath: pehle ek khatm hone ke
+    // baad dusra shuru hota tha, screen dugni der mein taiyaar
+    // hoti thi. Ek fail ho to dusra phir bhi dikhega.
+    const usersLoad = (async () => {
+      try {
+        const next = await fetchLogUsers();
+        if (!isAlive()) return;
+        setData(next);
+        if (accountId) saveScreenCache(accountId, 'admin-logs-users', next);
+      } catch {
+        if (isAlive() && !cached) setFailed(true);
+      } finally {
+        if (isAlive()) setLoading(false);
+      }
+    })();
+    const recentLoad = (async () => {
+      try {
+        const page = await fetchRecentPage(0);
+        if (isAlive()) applyRecentPage(page, 0);
+      } catch {
+        if (isAlive()) setRecentFailed(true);
+      }
+    })();
+    await Promise.all([usersLoad, recentLoad]);
   }, [accountId, cachedUsers, applyRecentPage]);
 
   const load = useCallback(async () => {

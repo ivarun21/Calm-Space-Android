@@ -38,13 +38,16 @@ const enrichReports = async (
 ) => {
   const ids = [...new Set(reports.flatMap((r) =>
     [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))];
-  let nextNames: Record<string, string> = {};
-  if (ids.length) {
+  // Naam aur preview ek saath laao: pehle naam khatm hone ke baad
+  // preview shuru hota tha, reports dugni der mein taiyaar hote the.
+  const namesLoad = (async (): Promise<Record<string, string>> => {
+    if (!ids.length) return {};
     const { data: profiles } = await fetchPublicProfilesByIds(ids);
-    nextNames = Object.fromEntries(
+    const loaded = Object.fromEntries(
       profiles.map((p) => [p.id, p.name ?? 'User']));
-    onNames?.(nextNames);
-  }
+    onNames?.(loaded);
+    return loaded;
+  })();
   // Reported content preview: fetch the actual post/comment
   // text for post/comment reports so the admin can see what was
   // reported. Best effort only — a deleted target or a table
@@ -54,7 +57,9 @@ const enrichReports = async (
     const postIds = reports.filter((r) => r.target_type === 'post').map((r) => r.target_id);
     const commentIds = reports.filter((r) => r.target_type === 'comment').map((r) => r.target_id);
     const byTarget = new Map<string, string>();
-    if (postIds.length) {
+    // Post aur comment preview bhi ek saath, ek ke baad ek nahi.
+    const loadPosts = async () => {
+      if (!postIds.length) return;
       let { data: posts, error: postError } = await supabase
         .from('community_feed').select('id, content, media_type').in('id', postIds);
       if (postError) {
@@ -66,8 +71,9 @@ const enrichReports = async (
         byTarget.set(String(post.id),
           text || (post.media_type ? `[${post.media_type} post]` : ''));
       });
-    }
-    if (commentIds.length) {
+    };
+    const loadComments = async () => {
+      if (!commentIds.length) return;
       let { data: comments, error: commentError } = await supabase
         .from('community_comments').select('id, content').in('id', commentIds);
       if (commentError) {
@@ -78,7 +84,8 @@ const enrichReports = async (
         byTarget.set(String(comment.id),
           typeof comment.content === 'string' ? comment.content.trim() : '');
       });
-    }
+    };
+    await Promise.all([loadPosts(), loadComments()]);
     reports.forEach((r) => {
       const preview = byTarget.get(String(r.target_id));
       if (preview) nextPreviews[r.id] = preview;
@@ -86,7 +93,7 @@ const enrichReports = async (
   } catch {
     // Preview is optional; the report itself still shows.
   }
-  return { names: nextNames, previews: nextPreviews };
+  return { names: await namesLoad, previews: nextPreviews };
 };
 
 /** Admin review of user reports (content_reports table). */
