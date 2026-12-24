@@ -51,7 +51,8 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
       { key: 'home', label: 'Home', icon: 'home', active: active === 'home', onPress: goHome(`/student/student-home?tab=home${reg}`) },
       { key: 'mood', label: 'Stats', icon: 'bar-chart', active: active === 'mood', onPress: goHome(`/student/student-home?tab=mood${reg}`) },
       { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: active === 'community' ? () => {} : go('/student/buddy-connect') },
-      { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: active === 'messages', badge: unreadMessages, onPress: active === 'messages' ? () => {} : go('/student/message') },
+      // Messages tab nahi: home par already Messages button hai
+      // (unread badge ke saath), tab bar me duplicate tha.
       ...(isPeer ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: active === 'peer', onPress: goHome(`/student/student-home?tab=peer${reg}`) }] : []),
       { key: 'setting', label: 'Settings', icon: 'settings-outline', active: active === 'setting' || active === 'settings', onPress: active === 'setting' || active === 'settings' ? () => {} : go(`/student/student-setting${regOnly}`) },
     ];
@@ -60,7 +61,8 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
       { key: 'home', label: 'Home', icon: 'home', active: active === 'home', onPress: goHome('/expert/expert-home?tab=home') },
       { key: 'mood', label: 'Stats', icon: 'bar-chart', active: active === 'mood', onPress: goHome('/expert/expert-home?tab=mood') },
       { key: 'community', label: 'Community', icon: 'people', active: active === 'community', onPress: goHome('/expert/expert-home?tab=community') },
-      { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: active === 'messages', badge: unreadMessages, onPress: active === 'messages' ? () => {} : go('/expert/consultation') },
+      // Messages tab nahi: home par already Consultations button
+      // hai (unread badge ke saath), tab bar me duplicate tha.
       { key: 'settings', label: 'Settings', icon: 'settings-outline', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/expert/expert-setting') },
     ];
   } else {

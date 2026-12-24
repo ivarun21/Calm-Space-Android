@@ -26,12 +26,12 @@ describe('messages tab duplicate 2026-12-24', () => {
     expect(src).toContain("key: 'messages'");
   });
 
-  it('baaki screens ka tab bar: Messages tab rehta hai, wahan duplicate nahi', () => {
+  it('Community/Settings tab bar se bhi Messages hata (24 Dec baad me)', () => {
     const bar = read('components/PanelTabBar.tsx');
-    expect(bar).toContain("go('/student/message')");
-    expect(bar).toContain("go('/expert/consultation')");
+    expect(bar).not.toContain("go('/student/message')");
+    expect(bar).not.toContain("go('/expert/consultation')");
     expect(bar).toContain("go('/admin/message')");
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx'))
-      .toContain("key: 'messages'");
+      .not.toContain("key: 'messages'");
   });
 });

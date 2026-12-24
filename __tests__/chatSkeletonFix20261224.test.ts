@@ -32,14 +32,14 @@ describe('tab bar all panels', () => {
     expect(msg).not.toContain('BackButton');
     expect(msg).toContain('<PanelTabBar panel={panel} active="messages"');
   });
-  it('Messages tab har panel me messages screen kholta hai', () => {
+  it('Messages tab sirf Admin me hai; Student/Expert home button se khulta hai', () => {
     const bar = read('components/PanelTabBar.tsx');
-    expect(bar).toContain("go('/student/message')");
-    expect(bar).toContain("go('/expert/consultation')");
+    expect(bar).not.toContain("go('/student/message')");
+    expect(bar).not.toContain("go('/expert/consultation')");
     expect(bar).toContain("go('/admin/message')");
     expect(read('src/features/expert/screens/ConsultationScreen.tsx'))
       .toContain('<PanelTabBar panel="expert" active="messages" />');
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx'))
-      .toContain("key: 'messages'");
+      .not.toContain("key: 'messages'");
   });
 });
