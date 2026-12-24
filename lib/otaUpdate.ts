@@ -41,12 +41,12 @@ let pollStarted = false;
 export async function checkForOtaUpdateInBackground(): Promise<void> {
   if (__DEV__ || !Updates.isEnabled) return;
   // Push hote hi secondon me pata chale: pehli call ke baad har
-  // 3 second me peeche check chalta rehta hai (pehle 20 second tha).
+  // 1 second me peeche check chalta rehta hai (pehle 20 second tha).
   if (!pollStarted) {
     pollStarted = true;
     setInterval(() => {
       void checkForOtaUpdateInBackground();
-    }, 3000);
+    }, 1000);
   }
   if (checking) return;
   checking = true;

@@ -8,7 +8,9 @@ import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Modal, PanResponder, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { runOnJS } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -61,16 +63,12 @@ const CommittedStrokes = memo(function CommittedStrokes({ paths, width, height }
   );
 });
 
-const DoodleCanvas = memo(function DoodleCanvas({ paths, liveD, liveColor, liveWidth, width, height, panHandlers }: {
+const DoodleCanvas = memo(function DoodleCanvas({ paths, liveD, liveColor, liveWidth, width, height }: {
   paths: Stroke[]; liveD: string; liveColor: string; liveWidth: number;
   width: number; height: number;
-  panHandlers: Record<string, any>;
 }) {
   return (
-    <View
-      style={{ width: '100%', height: '100%' }}
-      {...panHandlers}
-    >
+    <View style={{ width: '100%', height: '100%' }}>
       <CommittedStrokes paths={paths} width={width} height={height} />
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>
       <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
@@ -180,25 +178,16 @@ export default function EnhancedDoodle() {
     queueLiveRedraw();
   }, [queueLiveRedraw]);
 
-  const handleTouchStart = useCallback((e: any) => {
-    // Only start drawing if exactly one finger; a second finger means
-    // zoom, so commit what was drawn instead of leaving a ghost.
-    if (e.nativeEvent.touches.length !== 1) {
-      commitCurrentPath();
-      return;
-    }
+  const handleTouchStart = useCallback((locationX: number, locationY: number) => {
     if (drawingRef.current) commitCurrentPath();
-    const { locationX, locationY } = e.nativeEvent;
     livePointsRef.current = [{ x: locationX, y: locationY }];
     lastPointRef.current = { x: locationX, y: locationY };
     drawingRef.current = true;
     queueLiveRedraw();
   }, [commitCurrentPath, queueLiveRedraw]);
 
-  const handleTouchMove = useCallback((e: any) => {
+  const handleTouchMove = useCallback((locationX: number, locationY: number) => {
     if (!drawingRef.current) return;
-    if (e.nativeEvent.touches.length !== 1) return; // ignore if multi-touch
-    const { locationX, locationY } = e.nativeEvent;
     const last = lastPointRef.current;
     // Skip points too close to see: the line looks the same and the
     // path stays short. The gap shrinks as the user zooms in, so
@@ -222,22 +211,18 @@ export default function EnhancedDoodle() {
     commitCurrentPath();
   }, [commitCurrentPath]);
 
-  // Work area ke touch PanResponder se pakdo. Pehle touch upar
-  // wale canvas par the; SVG par aane ke baad woh parent View par
-  // chale gaye aur upar ki SVG layers ne ungli ke touch rok liye,
-  // isliye drawing band ho gayi thi. Ab SVG layers pointerEvents
-  // none hain aur ye responder ek ungli ka poora stroke khud
-  // leta hai; do ungli ka zoom PinchZoomView sambhalta hai.
-  const panResponderRef = useRef(PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: handleTouchStart,
-    onPanResponderMove: handleTouchMove,
-    onPanResponderRelease: handleTouchEnd,
-    onPanResponderTerminate: handleTouchCancel,
-    onPanResponderTerminationRequest: () => false,
-    onShouldBlockNativeResponder: () => true,
-  }));
+  // Work area ke touch gesture-handler se pakdo. Pehle PanResponder
+  // tha, par upar wala PinchZoomView bhi gesture-handler hai aur
+  // woh ek ungli ke touch beech me rok leta tha, isliye drawing
+  // band thi. Ab drawing bhi wahi system hai: ek ungli draw,
+  // do ungli zoom/pan, dono saath chal sakte hain.
+  const drawGesture = Gesture.Pan()
+    .minPointers(1)
+    .maxPointers(1)
+    .onBegin((e) => { runOnJS(handleTouchStart)(e.x, e.y); })
+    .onUpdate((e) => { runOnJS(handleTouchMove)(e.x, e.y); })
+    .onEnd(() => { runOnJS(handleTouchEnd)(); })
+    .onFinalize(() => { runOnJS(handleTouchCancel)(); });
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -547,15 +532,16 @@ export default function EnhancedDoodle() {
               zoomLabelRef.current?.(zoom);
             }}
 >
-            <DoodleCanvas
-              paths={paths}
-              liveD={liveD}
-              liveColor={isEraser ? '#fff' : currentColor}
-              liveWidth={isEraser ? eraserSize : brushSize}
-              width={CANVAS_WIDTH}
-              height={CANVAS_HEIGHT}
-              panHandlers={panResponderRef.current.panHandlers}
-            />
+            <GestureDetector gesture={drawGesture}>
+              <DoodleCanvas
+                paths={paths}
+                liveD={liveD}
+                liveColor={isEraser ? '#fff' : currentColor}
+                liveWidth={isEraser ? eraserSize : brushSize}
+                width={CANVAS_WIDTH}
+                height={CANVAS_HEIGHT}
+              />
+            </GestureDetector>
           </PinchZoomView>
         </View>
       </View>

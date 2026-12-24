@@ -149,7 +149,7 @@ function buildOtaSite({
 // manifest ke asset nayi site me bhi rakh do; naam content-hash
 // hai isliye takraav nahi hota, aur har deploy pichla bachata
 // hai isliye assets judte rehte hain.
-function preservePreviousAssets(outDir, baseUrl, fetchText, fetchFile) {
+async function preservePreviousAssets(outDir, baseUrl, fetchText, fetchFile) {
   const getText =
     fetchText ||
     ((url) => execFileSync('curl', ['-fsSL', '--max-time', '30', url], { encoding: 'utf8' }));
@@ -167,18 +167,25 @@ function preservePreviousAssets(outDir, baseUrl, fetchText, fetchFile) {
   fs.mkdirSync(assetsOut, { recursive: true });
   let kept = 0;
   const items = [previous.launchAsset, ...(previous.assets || [])].filter(Boolean);
-  for (const item of items) {
-    if (!item.url) continue;
+  // Saare purane asset ek saath utaro, ek-ek karke nahi: yahi
+  // deri update ko secondon se minuteon me le jati thi.
+  await Promise.all(items.map(async (item) => {
+    if (!item.url) return;
     const fileName = path.basename(new URL(item.url).pathname);
     const dest = path.join(assetsOut, fileName);
-    if (fs.existsSync(dest)) continue;
+    if (fs.existsSync(dest)) return;
     try {
-      getFile(item.url, dest);
+      if (fetchFile) { getFile(item.url, dest); }
+      else {
+        const res = await fetch(item.url);
+        if (!res.ok) throw new Error(String(res.status));
+        fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
+      }
       kept += 1;
     } catch {
       console.log(`OTA: purana asset nahi bacha ${fileName}`);
     }
-  }
+  }));
   console.log(`OTA: purane asset bache ${kept}`);
   return kept;
 }
@@ -195,7 +202,7 @@ function parseArgs(argv) {
   return args;
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const root = path.resolve(__dirname, '..');
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
@@ -211,7 +218,7 @@ function main() {
     expoClient,
     createdAt: args['created-at'] || new Date().toISOString(),
   });
-  preservePreviousAssets(
+  await preservePreviousAssets(
     path.resolve(args.out || 'ota-site'),
     args['base-url'] || 'https://ivarun21.github.io/Calm-Space-Android',
   );
@@ -222,7 +229,7 @@ function main() {
 
 if (require.main === module) {
   try {
-    main();
+    main().catch((error) => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
