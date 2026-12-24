@@ -15,7 +15,12 @@
  * launch par check, aur purana code-signing config poori tarah hata
  * deta hai. Isliye stale android/ ho tab bhi APK sahi banta hai.
  */
-const { withAndroidManifest } = require('expo/config-plugins');
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  withAndroidManifest,
+  withDangerousMod,
+} = require('expo/config-plugins');
 
 const UPDATE_URL =
   'https://ivarun21.github.io/Calm-Space-Android/manifest.json';
@@ -25,6 +30,8 @@ const UPDATE_URL =
 const STALE_META_DATA = [
   'expo.modules.updates.CODE_SIGNING_CERTIFICATE',
   'expo.modules.updates.CODE_SIGNING_METADATA',
+  'expo.modules.updates.EXPO_UPDATES_REQUEST_HEADERS',
+  'expo.modules.updates.EXPO_UPDATES_CHANNEL',
 ];
 
 function applyOtaBridge(androidManifest, runtimeVersion) {
@@ -65,6 +72,47 @@ function applyOtaBridge(androidManifest, runtimeVersion) {
   return androidManifest;
 }
 
+// Build guard: agar PC par purana android/ pada hai aur prebuild
+// chalaye bina seedha Android Studio se APK ban jaye, to purani
+// OTA setting (Supabase URL / certificate / purana runtime) APK
+// me chali jati hai aur update phone par kabhi nahi aata — yahi
+// baar-baar hua. Ye guard har Android build par AndroidManifest
+// jaanchta hai aur galat setting ho to build wahi rok kar saaf
+// wajah batata hai, chup-chaap toota APK nahi banne deta.
+const GRADLE_GUARD_MARKER = '// calm-ota-bridge-guard';
+function gradleGuard(runtimeVersion) {
+  return `
+${GRADLE_GUARD_MARKER}
+tasks.register('verifyOtaBridgeConfig') {
+    doLast {
+        def manifestFile = file('src/main/AndroidManifest.xml')
+        def manifestText = manifestFile.text
+        def problems = []
+        if (!manifestText.contains('expo.modules.updates.EXPO_UPDATE_URL') ||
+            !manifestText.contains('${UPDATE_URL}')) {
+            problems.add('EXPO_UPDATE_URL sahi Pages manifest nahi hai')
+        }
+        if (manifestText.contains('CODE_SIGNING_CERTIFICATE') ||
+            manifestText.contains('CODE_SIGNING_METADATA')) {
+            problems.add('purana code-signing certificate AndroidManifest me pada hai')
+        }
+        if (!manifestText.contains('expo.modules.updates.EXPO_RUNTIME_VERSION') ||
+            !manifestText.contains('android:value="${runtimeVersion}"')) {
+            problems.add('EXPO_RUNTIME_VERSION ${runtimeVersion} nahi hai')
+        }
+        if (!problems.empty) {
+            throw new GradleException(
+                'OTA bridge config purani hai: ' + problems.join('; ') +
+                '. Pehle CMD me chalao: npx expo prebuild --platform android' +
+                ' (bina --clean), phir APK banao.')
+        }
+    }
+}
+tasks.matching { it.name.startsWith('assemble') || it.name.startsWith('bundle') }
+    .configureEach { dependsOn 'verifyOtaBridgeConfig' }
+`;
+}
+
 function withOtaBridge(config) {
   const runtimeVersion = config.runtimeVersion;
   if (!runtimeVersion || typeof runtimeVersion !== 'string') {
@@ -72,12 +120,36 @@ function withOtaBridge(config) {
       'withOtaBridge: app.json me runtimeVersion string hona chahiye',
     );
   }
-  return withAndroidManifest(config, (modConfig) => {
+  config = withAndroidManifest(config, (modConfig) => {
     modConfig.modResults = applyOtaBridge(modConfig.modResults, runtimeVersion);
     return modConfig;
   });
+  config = withDangerousMod(config, [
+    'android',
+    (modConfig) => {
+      const buildGradle = path.join(
+        modConfig.modRequest.platformProjectRoot,
+        'app',
+        'build.gradle',
+      );
+      if (fs.existsSync(buildGradle)) {
+        let contents = fs.readFileSync(buildGradle, 'utf8');
+        const markerIndex = contents.indexOf(GRADLE_GUARD_MARKER);
+        if (markerIndex >= 0) {
+          contents = contents.slice(0, markerIndex).trimEnd() + '\n';
+        }
+        fs.writeFileSync(
+          buildGradle,
+          contents.trimEnd() + '\n' + gradleGuard(runtimeVersion),
+        );
+      }
+      return modConfig;
+    },
+  ]);
+  return config;
 }
 
 module.exports = withOtaBridge;
 module.exports.applyOtaBridge = applyOtaBridge;
+module.exports.gradleGuard = gradleGuard;
 module.exports.UPDATE_URL = UPDATE_URL;

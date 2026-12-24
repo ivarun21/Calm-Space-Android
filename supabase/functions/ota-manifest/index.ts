@@ -52,7 +52,11 @@ serve(async (req) => {
   if (req.method !== "GET") return new Response(null, { status: 405 })
 
   const privateKeyPem = Deno.env.get("OTA_SIGNING_PRIVATE_KEY")
-  if (!privateKeyPem) return new Response(null, { status: 503 })
+  // Secret na ho to 503 kabhi nahi: purane APK jinka URL yahan
+  // baked hai, unka update check 503 par fail ho jata tha. Ab
+  // bina signature wala manifest seedha de do; jinke APK me
+  // certificate nahi hai unka update chal jayega, certificate
+  // wale ko naya APK lagega (wajah app me dikhegi).
 
   // Manifest exact bytes me sign hota hai — parse/re-serialize karne se
   // key order badal sakta hai aur phone signature reject kar dega.
@@ -75,6 +79,18 @@ serve(async (req) => {
   }
   if (parsed.id && req.headers.get("expo-current-update-id") === parsed.id) {
     return new Response(null, { status: 204 })
+  }
+
+  if (!privateKeyPem) {
+    return new Response(manifest, {
+      status: 200,
+      headers: {
+        "content-type": "application/json",
+        "expo-protocol-version": "1",
+        "expo-sfv-version": "0",
+        "cache-control": "no-store",
+      },
+    })
   }
 
   const signature = await signManifest(manifest, privateKeyPem)

@@ -40,6 +40,7 @@ export function getOtaStatus(): OtaStatus {
 export async function checkForOtaUpdateInBackground(): Promise<void> {
   if (checking || __DEV__ || !Updates.isEnabled) return;
   checking = true;
+  let stage = 'check';
   try {
     const result = await Updates.checkForUpdateAsync();
     if (!result.isAvailable) {
@@ -58,6 +59,7 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
         visibilityTime: 3000,
       });
     }
+    stage = 'download';
     const fetched = await Updates.fetchUpdateAsync();
     if (fetched.isNew) {
       lastStatus = { state: 'downloaded', updateId };
@@ -72,6 +74,7 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
           position: 'top',
           visibilityTime: 2000,
         });
+        stage = 'apply';
         await Updates.reloadAsync();
         return;
       }
@@ -88,8 +91,9 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
     // chalta tha update kyun nahi aaya. Ab asli wajah log me aur
     // ek baar chhote message me dikhti hai; app phir bhi chalti
     // rehti hai aur agli baar phir try hota hai.
-    const message =
+    const rawMessage =
       error instanceof Error ? error.message : 'Update check failed';
+    const message = `${stage}: ${rawMessage}`;
     lastStatus = { state: 'error', message, checkedAt: Date.now() };
     logger.warn(`OTA update check failed: ${message}`);
     if (!errorToastShown) {
@@ -97,9 +101,11 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
       Toast.show({
         type: 'error',
         text1: 'Update check failed',
-        text2: 'The app will try again next time it opens.',
+        // Asli wajah yahi dikhe, taaki screenshot se pakdi jaye;
+        // pehle generic message se wajah kabhi samajh nahi aati thi.
+        text2: message.slice(0, 180),
         position: 'top',
-        visibilityTime: 3000,
+        visibilityTime: 8000,
       });
     }
   } finally {
