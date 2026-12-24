@@ -384,21 +384,29 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           </>
         </LinearGradient>
       )}
-      {userId && mfaStatus === 'clear' && decision.action === 'allow'
-        && ['student', 'expert', 'admin'].includes(segments[0] ?? '') && (
+      {userId && (
         <>
-          {/* Order: pehle Security PIN, phir profile update
-              (registration/phone), phir home. Profile gate PIN
-              clear hone se pehle mount hi nahi hota. Dono gates
-              userId key ke saath hain: account badle to purani
-              gate state naye account par nahi jaati. */}
-          {pinClearUserId === userId && (
-            <ProfileDetailsGate key={`profile-${userId}`} userId={userId} />
-          )}
+          {/* Order dikhne me wahi: pehle MFA, phir Security PIN,
+              phir profile update, phir home. Lekin dono gate ke
+              check session aate hi peeche parallel chalte hain
+              (active=false par page nahi dikhta), warna har gate
+              ka network check ek ke baad ek jud kar login ke
+              baad home ko 1 second se zyada rokta tha. Dono
+              gates userId key ke saath hain: account badle to
+              purani gate state naye account par nahi jaati. */}
+          <ProfileDetailsGate
+            key={`profile-${userId}`}
+            userId={userId}
+            active={mfaStatus === 'clear' && decision.action === 'allow'
+              && pinClearUserId === userId
+              && ['student', 'expert', 'admin'].includes(segments[0] ?? '')}
+          />
           <RecoveryPinGate
             key={`pin-${userId}`}
             userId={userId}
             email={session?.user.email ?? ''}
+            active={mfaStatus === 'clear' && decision.action === 'allow'
+              && ['student', 'expert', 'admin'].includes(segments[0] ?? '')}
             onClearChange={(clear) => {
               setPinClearUserId((prev) =>
                 clear ? userId : prev === userId ? null : prev);

@@ -398,7 +398,7 @@ useEffect(() => {
         const userId = signInData.user.id;
         // Unlock ka promise yahin turant register ho jata hai taaki
         // chat/inbox ko pata rahe key ban rahi hai aur woh "Private"
-        // cache na karein. Sirf bhaari derive 650ms rukta hai:
+        // cache na karein. Sirf bhaari derive 100ms rukta hai:
         // toast aur Home ka pehla frame pehle saaf chal jaye, warna
         // wohi kaam toast ko atak-atak ke lata tha (Varun, 23 Dec).
         void (async () => {
@@ -406,7 +406,7 @@ useEffect(() => {
             await withNetworkTimeout(
               unlockPrivateData(userId, email, password, {
                 beforeDerive: () => new Promise<void>((resolve) => {
-                  setTimeout(resolve, 650);
+                  setTimeout(resolve, 100);
                 }),
               }),
               AUTH_TIMEOUTS.unlockMs,

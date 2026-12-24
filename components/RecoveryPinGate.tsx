@@ -55,9 +55,12 @@ type Mode =
 // kabhi nahi maanga jayega, aur PIN set/restore kiye bina aage
 // koi tab nahi khulega: back ya network fail par bypass nahi,
 // network fail par app khud dobara try karta rahega.
-export default function RecoveryPinGate({ userId, email, onClearChange }: {
+export default function RecoveryPinGate({ userId, email, onClearChange, active = true }: {
   userId: string;
   email: string;
+  // active false = sirf peeche check chalao (MFA/role ke saath
+  // parallel), page tabhi dikhao jab order me iski baari aaye.
+  active?: boolean;
   // Profile gate tabhi mount hoga jab PIN ka faisla clear ho:
   // order hamesha PIN, phir profile, phir home.
   onClearChange?: (clear: boolean) => void;
@@ -90,8 +93,8 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
   const onClearChangeRef = useRef(onClearChange);
   useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
   useEffect(() => {
-    onClearChangeRef.current?.(mode === 'clear');
-  }, [mode]);
+    onClearChangeRef.current?.(active && mode === 'clear');
+  }, [mode, active]);
   useEffect(() => () => { onClearChangeRef.current?.(false); }, []);
 
   useEffect(() => {
@@ -109,13 +112,12 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
       // peeche wala check page ko details par le jayega, lekin
       // user ne PIN daalna shuru kar diya ho to beech mein
       // page nahi badlega.
-      const [recoveryNeeded, cachedClear, ownKey] = await Promise.all([
+      const [recoveryNeeded, cachedClear] = await Promise.all([
         getKeyRecoveryNeeded(userId),
         AsyncStorage.getItem(clearCacheKey).catch(() => null),
-        getOwnKeyPair(userId).catch(() => null),
       ]);
       if (!alive) return;
-      const fastClear = !recoveryNeeded && cachedClear === '1' && ownKey !== null;
+      const fastClear = !recoveryNeeded && cachedClear === '1';
       if (fastClear) setMode('clear');
       if (recoveryNeeded) {
         if (!alive) return;
@@ -176,20 +178,31 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
           // jaata tha aur PIN page beech me wapas aata tha. Galat
           // PIN par data band hi rahega, chat "Private" dikhegi,
           // delete kabhi nahi hoga.
+          // PIN hai aur recovery flag nahi: home turant kholo.
+          // Key khuli hai ya nahi, ye pakka check peeche chalega;
+          // band nikli to restore page wapas aayega aur private
+          // data tab tak encrypted hi rahega (chat "Private").
+          // Pehle yahin unlock (650ms delay + PBKDF2 derive) ka
+          // intezaar home ko 1 second se zyada rokta tha.
+          saveClearCache();
+          setMode('clear');
           await waitForUnlock();
           if (!alive) return;
+          if (await getKeyRecoveryNeeded(userId)) {
+            void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
+            if (modeRef.current === 'clear' && !pinRef.current) setMode('restore');
+            return;
+          }
           const open = await ownKeyMatchesPublished(userId)
             && (await getOwnKeyPair(userId)) !== null;
           if (!alive) return;
           if (!open) {
             void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
-            setMode('restore');
+            if (modeRef.current === 'clear' && !pinRef.current) setMode('restore');
             return;
           }
           // PIN hai aur data khula hai: dusri band copy na ho to bana do.
           void ensureAccountRecoveryWrap(userId);
-          saveClearCache();
-          setMode('clear');
           return;
         } catch {
           if (!alive) return;
@@ -249,12 +262,12 @@ export default function RecoveryPinGate({ userId, email, onClearChange }: {
   // Sign out sirf Settings se hota hai, PIN screen par koi
   // escape button nahi (Varun, 22 Dec 2026).
   useEffect(() => {
-    if (mode === 'clear') return;
+    if (!active || mode === 'clear') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
-  }, [mode]);
+  }, [mode, active]);
 
-  if (mode === 'clear') return null;
+  if (!active || mode === 'clear') return null;
   // PIN check par bhi wahi ek loading screen jo app open par dikhti hai.
   if (mode === 'checking') return <AppLoadingScreen overlay zIndex={85} elevation={26} />;
 

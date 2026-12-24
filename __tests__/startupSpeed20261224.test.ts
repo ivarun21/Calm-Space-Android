@@ -42,8 +42,8 @@ describe('startup/login speed (24 Dec 2026)', () => {
     // Server check aur restore raasta waisa hi hai.
     expect(gate).toContain('hasRecoveryPin()');
     expect(gate).toContain("setMode('restore')");
-    // Logout par cache saaf.
-    expect(read('lib/sessionLogout.ts')).toContain('calm.pinGateClear.');
+    // Aam logout par login-speed cache rehta hai, delete/block par saaf.
+    expect(read('lib/sessionLogout.ts')).toContain('keepLoginSpeedCache');
   });
 
   it('font/security splash ko 1 second nahi rokte', () => {

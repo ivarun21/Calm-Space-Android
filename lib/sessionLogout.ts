@@ -45,9 +45,14 @@ import {
 export async function clearLocalAccountData(
   userId: string,
   extraKeys: readonly string[] = [],
+  // Sirf aam logout par: role/PIN-clear/profile-complete jaise
+  // non-sensitive nishan phone par rehne do, taaki agla login
+  // cache se turant home khole aur pakke check peeche chalein.
+  // Delete/block par ye bhi saaf hote hain (default false).
+  keepLoginSpeedCache = false,
 ): Promise<void> {
   await Promise.all([
-    clearCachedRole(),
+    ...(keepLoginSpeedCache ? [] : [clearCachedRole()]),
     clearChatCacheForUser(userId),
     clearScreenCacheForUser(userId),
     clearPrivateDataKeys(userId),
@@ -71,9 +76,11 @@ export async function clearLocalAccountData(
       reminderNotificationIdKey(userId),
       profilePhotoStorageKey(userId),
       `blocked_users:${userId}`,
-      `calm.pinGateClear.${userId}`,
-      `calm.profileDetailsComplete.${userId}`,
-      ROLE_CACHE_KEY,
+      ...(keepLoginSpeedCache ? [] : [
+        `calm.pinGateClear.${userId}`,
+        `calm.profileDetailsComplete.${userId}`,
+        ROLE_CACHE_KEY,
+      ]),
       `mood_prompt_handled:${userId}`,
       `auto_slots_cleared:${userId}`,
       ...LEGACY_JOURNAL_KEYS,
@@ -173,7 +180,7 @@ async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
     // raha unlock bhi bekaar (clearPrivateDataKeys ke andar).
     if (userId) {
       await withNetworkTimeout(
-        clearLocalAccountData(userId), 15_000, 'Local cleanup',
+        clearLocalAccountData(userId, [], true), 15_000, 'Local cleanup',
       ).catch(() => undefined);
     }
 

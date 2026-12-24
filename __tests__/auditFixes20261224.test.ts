@@ -65,8 +65,8 @@ describe('audit fixes 24 Dec 2026', () => {
   it('3. unlock promise turant register, derive delay andar', () => {
     const login = read('src/features/auth/screens/LoginScreen.tsx');
     expect(login).toContain('beforeDerive');
-    expect(login).toContain('setTimeout(resolve, 650)');
-    expect(login).not.toContain('}, 650);');
+    expect(login).toContain('setTimeout(resolve, 100)');
+    expect(login).not.toContain('}, 100);');
     const register = read('src/features/auth/screens/StudentRegisterScreen.tsx');
     expect(register).toContain('beforeDerive: () => profileReady');
     const priv = read('lib/privateData.ts');
@@ -117,7 +117,7 @@ describe('audit fixes 24 Dec 2026', () => {
     expect(logout).toContain('logoutInFlight');
     expect(logout).toContain('withNetworkTimeout');
     expect(logout.indexOf('supabase.auth.signOut()'))
-      .toBeLessThan(logout.indexOf('clearLocalAccountData(userId)', logout.indexOf('supabase.auth.signOut()')));
+      .toBeLessThan(logout.indexOf('clearLocalAccountData(userId, [], true)', logout.indexOf('supabase.auth.signOut()')));
     for (const file of [
       'src/features/student/screens/StudentSettingsScreen.tsx',
       'src/features/expert/screens/ExpertSettingsScreen.tsx',
