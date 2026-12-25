@@ -3,14 +3,11 @@ import type * as React from 'react';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { PinchZoomView } from '@/components/PinchZoomView';
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -23,6 +20,28 @@ const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
 
 
 type Stroke = { id: number; d: string; color: string; strokeWidth: number };
+
+// Normal drawing wali smooth line: seedhe tukdo (L L L) ki jagah
+// midpoint quadratic curve, taaki line ungli ke peeche jagged na
+// lage aur kone na katein. Ek point par chhoti si line, taaki tap
+// karte hi dot turant dikhe, ungli uthane ka intezaar na ho.
+// Live aur commit dono yahi path use karte hain, isliye ungli
+// uthte hi drawing ki shape nahi badalti (Varun, 25 Dec 2026).
+const round1 = (n: number) => Math.round(n * 10) / 10;
+function doodleSmoothPath(pts: { x: number; y: number }[]): string {
+  if (!pts.length) return '';
+  const p0 = pts[0];
+  if (pts.length === 1) return `M${round1(p0.x)},${round1(p0.y)} L${round1(p0.x + 0.01)},${round1(p0.y)}`;
+  let d = `M${round1(p0.x)},${round1(p0.y)}`;
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const midX = (pts[i].x + pts[i + 1].x) / 2;
+    const midY = (pts[i].y + pts[i + 1].y) / 2;
+    d += ` Q${round1(pts[i].x)},${round1(pts[i].y)} ${round1(midX)},${round1(midY)}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L${round1(last.x)},${round1(last.y)}`;
+  return d;
+}
 
 // Zoom text keeps its own state: pinch zoom must not re-render the
 // whole screen (palette, slider, canvas) just to update "1.5x".
@@ -151,10 +170,7 @@ export default function EnhancedDoodle() {
     redrawQueuedRef.current = true;
     requestAnimationFrame(() => {
       redrawQueuedRef.current = false;
-      const pts = livePointsRef.current;
-      liveSetterRef.current?.(pts.length
-        ? `M${pts[0].x},${pts[0].y}` + pts.slice(1).map((pt) => ` L${pt.x},${pt.y}`).join('')
-        : '');
+      liveSetterRef.current?.(doodleSmoothPath(livePointsRef.current));
     });
   }, []);
 
@@ -181,10 +197,7 @@ export default function EnhancedDoodle() {
     if (!drawingRef.current) return;
     drawingRef.current = false;
     lastPointRef.current = null;
-    const pts = livePointsRef.current;
-    const d = doodlePathForCommit(pts.length
-      ? `M${pts[0].x},${pts[0].y}` + pts.slice(1).map((pt) => ` L${pt.x},${pt.y}`).join('')
-      : '');
+    const d = doodlePathForCommit(doodleSmoothPath(livePointsRef.current));
     if (d) {
       const brush = brushRef.current;
       setPaths((prev) => [...prev, {
@@ -196,8 +209,10 @@ export default function EnhancedDoodle() {
       setRedoStack([]);
     }
     livePointsRef.current = [];
-    queueLiveRedraw();
-  }, [queueLiveRedraw]);
+    // Live stroke usi render me saaf ho jisme committed stroke
+    // aata hai: ek frame ke liye dohari line ya blink nahi.
+    liveSetterRef.current?.('');
+  }, []);
 
   const handleTouchStart = useCallback((locationX: number, locationY: number) => {
     if (drawingRef.current) commitCurrentPath();
@@ -213,11 +228,22 @@ export default function EnhancedDoodle() {
     // Skip points too close to see: the line looks the same and the
     // path stays short. The gap shrinks as the user zooms in, so
     // zoomed-in drawing keeps its detail.
-    const minGap = 1.2 / zoomRef.current;
+    const minGap = 2 / zoomRef.current;
     if (last) {
       const dx = locationX - last.x;
       const dy = locationY - last.y;
-      if (dx * dx + dy * dy < minGap * minGap) return;
+      const dist = Math.hypot(dx, dy);
+      if (dist < minGap) return;
+      // Tez ungli par phone points door-door deta hai; beech ke
+      // points bhar do taaki smooth curve kone na kaate aur line
+      // ungli ke raaste par hi chale.
+      const steps = Math.floor(dist / 12);
+      for (let i = 1; i < steps; i += 1) {
+        livePointsRef.current.push({
+          x: last.x + (dx * i) / steps,
+          y: last.y + (dy * i) / steps,
+        });
+      }
     }
     lastPointRef.current = { x: locationX, y: locationY };
     livePointsRef.current.push({ x: locationX, y: locationY });
@@ -232,23 +258,103 @@ export default function EnhancedDoodle() {
     commitCurrentPath();
   }, [commitCurrentPath]);
 
-  // Work area ke touch gesture-handler se pakdo. Pehle PanResponder
-  // tha, par upar wala PinchZoomView bhi gesture-handler hai aur
-  // woh ek ungli ke touch beech me rok leta tha, isliye drawing
-  // band thi. Ab drawing bhi wahi system hai: ek ungli draw,
-  // do ungli zoom/pan, dono saath chal sakte hain.
-  // Gesture ek hi baar bane: har render par naya gesture banne se
-  // native touch handler baar-baar dobara lagta tha aur cursor
-  // der se chalta tha.
-  const drawGesture = useMemo(() => Gesture.Pan()
-    .minDistance(0)
-    .minPointers(1)
-    .maxPointers(1)
-    .onBegin((e) => { runOnJS(handleTouchStart)(e.x, e.y); })
-    .onUpdate((e) => { runOnJS(handleTouchMove)(e.x, e.y); })
-    .onEnd(() => { runOnJS(handleTouchEnd)(); })
-    .onFinalize(() => { runOnJS(handleTouchCancel)(); }),
-  [handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel]);
+  // Drawing seedha React Native touch par hai, gesture-handler par
+  // nahi. RNGH ka native handler pehli mount par kabhi-kabhi lagta
+  // hi nahi tha: app kholkar seedha Doodle kholo to draw nahi hota
+  // tha, back Home jaakar dobara kholo to chal jata tha (Varun,
+  // 25 Dec 2026, teen fix ke baad bhi). Plain touch har mount par
+  // turant chalta hai. Do ungli ka zoom/pan bhi yahin haath se
+  // gin lete hain, isliye canvas par koi native gesture nahi hai.
+  const [zoomTransform, setZoomTransform] = useState({ scale: 1, tx: 0, ty: 0 });
+  const zoomTransformRef = useRef(zoomTransform);
+  const pinchRef = useRef<null | {
+    startDist: number; startScale: number;
+    startTx: number; startTy: number; startMidX: number; startMidY: number;
+  }>(null);
+  const zoomQueuedRef = useRef(false);
+  const applyZoom = useCallback((next: { scale: number; tx: number; ty: number }) => {
+    zoomTransformRef.current = next;
+    zoomRef.current = next.scale;
+    if (zoomQueuedRef.current) return;
+    zoomQueuedRef.current = true;
+    requestAnimationFrame(() => {
+      zoomQueuedRef.current = false;
+      setZoomTransform(zoomTransformRef.current);
+      zoomLabelRef.current?.(zoomTransformRef.current.scale);
+    });
+  }, []);
+
+  // Bahar wale safed dabbe ke touch ko canvas ke point me badlo:
+  // zoom beech se hota hai, isliye center se hisaab lagta hai.
+  const toCanvasPoint = useCallback((locationX: number, locationY: number) => {
+    const { scale, tx, ty } = zoomTransformRef.current;
+    const cx = CANVAS_WIDTH / 2;
+    const cy = CANVAS_HEIGHT / 2;
+    return {
+      x: cx + (locationX - cx - tx) / scale,
+      y: cy + (locationY - cy - ty) / scale,
+    };
+  }, [CANVAS_WIDTH, CANVAS_HEIGHT]);
+
+  const onCanvasTouchStart = useCallback((event: any) => {
+    const touches = event.nativeEvent.touches;
+    if (touches.length >= 2) {
+      commitCurrentPath();
+      const [a, b] = touches;
+      const { scale, tx, ty } = zoomTransformRef.current;
+      pinchRef.current = {
+        startDist: Math.hypot(b.locationX - a.locationX, b.locationY - a.locationY) || 1,
+        startScale: scale, startTx: tx, startTy: ty,
+        startMidX: (a.locationX + b.locationX) / 2,
+        startMidY: (a.locationY + b.locationY) / 2,
+      };
+      return;
+    }
+    const t = touches[0];
+    const pt = toCanvasPoint(t.locationX, t.locationY);
+    handleTouchStart(pt.x, pt.y);
+  }, [commitCurrentPath, handleTouchStart, toCanvasPoint]);
+
+  const onCanvasTouchMove = useCallback((event: any) => {
+    const touches = event.nativeEvent.touches;
+    if (touches.length >= 2 && pinchRef.current) {
+      const [a, b] = touches;
+      const pinch = pinchRef.current;
+      const dist = Math.hypot(b.locationX - a.locationX, b.locationY - a.locationY) || 1;
+      const scale = Math.min(5.5, Math.max(1, pinch.startScale * dist / pinch.startDist));
+      const midX = (a.locationX + b.locationX) / 2;
+      const midY = (a.locationY + b.locationY) / 2;
+      // Zoom ungliyon ke beech wale point par anchor ho: jo hissa
+      // ungliyon ke neeche tha wahi neeche rahe, canvas beech se
+      // uchhal kar door na jaye. Pan ki had canvas ke size se hai,
+      // taaki kinara dabbe ke kinare par hi ruke, khaali jagah na
+      // dikhe.
+      const cx = CANVAS_WIDTH / 2;
+      const cy = CANVAS_HEIGHT / 2;
+      const limitX = (scale - 1) * cx;
+      const limitY = (scale - 1) * cy;
+      const anchoredTx = midX - cx - (scale / pinch.startScale) * (pinch.startMidX - cx - pinch.startTx);
+      const anchoredTy = midY - cy - (scale / pinch.startScale) * (pinch.startMidY - cy - pinch.startTy);
+      const tx = scale <= 1 ? 0 : Math.min(limitX, Math.max(-limitX, anchoredTx));
+      const ty = scale <= 1 ? 0 : Math.min(limitY, Math.max(-limitY, anchoredTy));
+      applyZoom({ scale, tx, ty });
+      return;
+    }
+    if (touches.length === 1 && !pinchRef.current) {
+      const t = touches[0];
+      const pt = toCanvasPoint(t.locationX, t.locationY);
+      handleTouchMove(pt.x, pt.y);
+    }
+  }, [applyZoom, handleTouchMove, toCanvasPoint, CANVAS_WIDTH, CANVAS_HEIGHT]);
+
+  const onCanvasTouchEnd = useCallback((event: any) => {
+    if (event.nativeEvent.touches.length === 0) {
+      pinchRef.current = null;
+      handleTouchEnd();
+    } else if (event.nativeEvent.touches.length < 2) {
+      pinchRef.current = null;
+    }
+  }, [handleTouchEnd]);
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -301,7 +407,7 @@ export default function EnhancedDoodle() {
         livePointsRef.current = [];
         lastPointRef.current = null;
         drawingRef.current = false;
-        queueLiveRedraw();
+        liveSetterRef.current?.('');
       } },
     ]);
   };
@@ -530,10 +636,21 @@ export default function EnhancedDoodle() {
 
       {/* Canvas with two-finger zoom. No scroll layer around it:
           it only competed with the drawing touches. */}
-      <View style={{ flex: 1, paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Padding 8: canvas width-16 hai, 16 padding par kinare
+          screen se bahar kat jate the. */}
+      <View style={{ flex: 1, paddingHorizontal: 8, paddingBottom: 8, alignItems: 'center', justifyContent: 'center' }}>
         <View
           ref={canvasRef}
           collapsable={false}
+          // Canvas touch ka malik rahe: beech stroke me koi aur
+          // responder (navigation swipe waghera) ungli na chheene.
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderTerminationRequest={() => false}
+          onTouchStart={onCanvasTouchStart}
+          onTouchMove={onCanvasTouchMove}
+          onTouchEnd={onCanvasTouchEnd}
+          onTouchCancel={onCanvasTouchEnd}
           style={{
             // White paper on purpose: the eraser paints white, so the
             // sheet must stay white; only the frame is themed.
@@ -551,30 +668,27 @@ export default function EnhancedDoodle() {
             borderColor: '#D9CFF5',
           }}
         >
-          <PinchZoomView
-            maxZoom={5.5}
-            onZoomEnd={(zoom) => {
-              zoomRef.current = zoom;
-              zoomLabelRef.current?.(zoom);
+          <View
+            style={{
+              width: CANVAS_WIDTH,
+              height: CANVAS_HEIGHT,
+              transform: [
+                { translateX: zoomTransform.tx },
+                { translateY: zoomTransform.ty },
+                { scale: zoomTransform.scale },
+              ],
             }}
->
-            <GestureDetector gesture={drawGesture}>
-              {/* Seedha View zaroori hai: GestureDetector apne child
-                  par touch lagata hai, custom component (DoodleCanvas)
-                  woh props aage nahi deta tha, isliye work area me
-                  kuch draw hi nahi ho raha tha (Varun, 25 Dec 2026). */}
-              <View style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}>
-              <DoodleCanvas
-                paths={paths}
-                liveColor={isEraser ? '#fff' : currentColor}
-                liveWidth={isEraser ? eraserSize : brushSize}
-                width={CANVAS_WIDTH}
-                height={CANVAS_HEIGHT}
-                onRegisterLive={registerLive}
-              />
-              </View>
-            </GestureDetector>
-          </PinchZoomView>
+            pointerEvents="none"
+          >
+            <DoodleCanvas
+              paths={paths}
+              liveColor={isEraser ? '#fff' : currentColor}
+              liveWidth={isEraser ? eraserSize : brushSize}
+              width={CANVAS_WIDTH}
+              height={CANVAS_HEIGHT}
+              onRegisterLive={registerLive}
+            />
+          </View>
         </View>
       </View>
 

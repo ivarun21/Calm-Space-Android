@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useRef } from 'react';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS, useAnimatedStyle, useSharedValue,
 } from 'react-native-reanimated';
@@ -13,10 +13,17 @@ export function PinchZoomView({
   children,
   maxZoom = 5.5,
   onZoomEnd,
+  drawGesture,
 }: {
   children: ReactNode;
   maxZoom?: number;
   onZoomEnd?: (zoom: number) => void;
+  // Ek ungli wala draw gesture yahin jodo: alag nested
+  // GestureDetector pehli baar screen khulne par touch pakadta hi
+  // nahi tha, back jaakar dobara kholne par chalta tha
+  // (Varun, 25 Dec 2026). Ek hi detector me draw + zoom + pan
+  // simultaneous chalenge.
+  drawGesture?: GestureType;
 }) {
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -61,8 +68,10 @@ export function PinchZoomView({
       savedTy.value = ty.value;
     });
 
-  return Gesture.Simultaneous(pinch, pan);
-  }, [maxZoom, scale, savedScale, tx, ty, savedTx, savedTy]);
+  return drawGesture
+    ? Gesture.Simultaneous(drawGesture, pinch, pan)
+    : Gesture.Simultaneous(pinch, pan);
+  }, [maxZoom, scale, savedScale, tx, ty, savedTx, savedTy, drawGesture]);
 
   const style = useAnimatedStyle(() => ({
     flex: 1,

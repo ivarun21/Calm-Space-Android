@@ -11,12 +11,10 @@ const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 describe('doodle work area touch', () => {
   const src = read('src/features/student/screens/DoodleScreen.tsx');
 
-  it('canvas PanResponder se stroke leta hai', () => {
-    expect(src).toContain('PanResponder.create');
-    expect(src).toContain('onStartShouldSetPanResponder: () => true');
-    expect(src).toContain('onPanResponderGrant: handleTouchStart');
-    expect(src).toContain('onPanResponderMove: handleTouchMove');
-    expect(src).toContain('panHandlers={panResponderRef.current.panHandlers}');
+  it('canvas plain touch se stroke leta hai', () => {
+    expect(src).toContain('onTouchStart={onCanvasTouchStart}');
+    expect(src).toContain('onTouchMove={onCanvasTouchMove}');
+    expect(src).toContain('onTouchEnd={onCanvasTouchEnd}');
   });
 
   it('SVG layers touch nahi rokti', () => {
