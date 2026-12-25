@@ -2,18 +2,20 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { supabase } from '@/lib/supabase';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 
-// Support Team ke red-dot number: Settings tab par help messages
-// ki ginti, aur Settings ke andar Location par active location
-// ki ginti. Community badge jaisa hi hai — naya aate hi number
-// badhta hai, delete/inactive hote hi ghat jata hai, kyunki har
-// realtime badlav par ginti server se dobara li jaati hai.
+// Support Team ke red-dot number: Moderation tab par help
+// messages ki ginti, aur Moderation ke teeno upper button par
+// apni-apni ginti — Reported Posts (pending), Location (active)
+// aur Help. Naya aate hi number badhta hai, delete/inactive/
+// reviewed hote hi ghat jata hai, kyunki har realtime badlav
+// par ginti server se dobara li jaati hai.
 
 export interface AdminBadgeCounts {
   helpCount: number;
   locationCount: number;
+  reportCount: number;
 }
 
-const ZERO: AdminBadgeCounts = { helpCount: 0, locationCount: 0 };
+const ZERO: AdminBadgeCounts = { helpCount: 0, locationCount: 0, reportCount: 0 };
 
 async function headCount(
   table: string,
@@ -54,9 +56,10 @@ export function useAdminBadges(
     const generation = ++generationRef.current;
     const stale = () =>
       generation !== generationRef.current || ownerRef.current !== owner;
-    const [help, locations] = await Promise.all([
+    const [help, locations, reports] = await Promise.all([
       headCount('help'),
       headCount('student_locations', (q) => q.eq('status', 'active')),
+      headCount('content_reports', (q) => q.eq('status', 'pending')),
     ]);
     if (stale()) return;
     // Ek ginti fail ho to uska purana number hi rehne do.
@@ -67,6 +70,7 @@ export function useAdminBadges(
         counts: {
           helpCount: help ?? before.helpCount,
           locationCount: locations ?? before.locationCount,
+          reportCount: reports ?? before.reportCount,
         },
       };
     });
@@ -82,6 +86,9 @@ export function useAdminBadges(
         () => { void recount(); })
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'student_locations' },
+        () => { void recount(); })
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'content_reports' },
         () => { void recount(); })
       .subscribe();
     const timer = setInterval(() => { void recount(); }, 60_000);

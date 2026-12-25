@@ -27,7 +27,7 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
   const router = useRouter();
   const unreadMessages = useUnreadMessageCount();
   const { session } = useAuth();
-  // Support Team: Settings tab par help messages ka red-dot number.
+  // Support Team: Moderation tab par help messages ka red-dot number.
   const { helpCount } = useAdminBadges(session?.user.id, panel === 'admin');
   const go = (href: string) => () => {
     if (href) router.replace(href as never);
@@ -68,10 +68,10 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
   } else {
     items = [
       { key: 'home', label: 'Overview', icon: 'grid-outline', active: active === 'home', onPress: goHome('/admin/admin-home?tab=home') },
-      { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: active === 'community', onPress: goHome('/admin/admin-home?tab=community') },
+      { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: active === 'community', badge: helpCount, onPress: goHome('/admin/admin-home?tab=community') },
       { key: 'logs', label: 'Safety', icon: 'list-outline', active: active === 'logs' || active === 'sos', onPress: goHome('/admin/admin-home?tab=logs') },
       { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: active === 'messages', badge: unreadMessages, onPress: active === 'messages' ? () => {} : go('/admin/message') },
-      { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', badge: helpCount, onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },
+      { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },
     ];
   }
 

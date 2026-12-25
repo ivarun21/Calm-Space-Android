@@ -67,7 +67,7 @@ describe('signup bina registration number + help form fields', () => {
     'src/features/auth/screens/StudentRegisterScreen.tsx', 'utf8');
   const help = fs.readFileSync('src/features/public/screens/HelpScreen.tsx', 'utf8');
   const admin = fs.readFileSync(
-    'src/features/admin/screens/AdminSettingsScreen.tsx', 'utf8');
+    'components/admin/AdminHelpMessages.tsx', 'utf8');
 
   it('signup par registration number nahi manga jata', () => {
     // Varun, 25 Dec 2026: registration number login ke baad

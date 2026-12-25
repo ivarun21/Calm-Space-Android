@@ -48,6 +48,12 @@ const sortLocations = (rows: StudentLocation[]): StudentLocation[] =>
 const BACK_TOP_MARGIN = topSafePadding(40, 20);
 
 export default function AdminLocation() {
+  return <AdminLocationContent />;
+}
+
+// Moderation ke Location tab mein bhi yahi list chalti hai
+// (embedded): wahan apna header/tab bar nahi, sirf list.
+export function AdminLocationContent({ embedded = false }: { embedded?: boolean }) {
   const { session } = useAuth();
   const { data: adminProfile, isLoading: profileLoading } = useProfile(session?.user.id);
   const adminId = isAuthorizedAdminLocationViewer(session?.user.id, adminProfile) ? session!.user.id : null;
@@ -326,6 +332,11 @@ export default function AdminLocation() {
   };
 
   if (!adminId) {
+    if (embedded) {
+      return session?.user.id && profileLoading
+        ? null
+        : <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16, marginTop: 40 }}>Support Team access required.</Text>;
+    }
     return (
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
         {session?.user.id && profileLoading
@@ -335,9 +346,9 @@ export default function AdminLocation() {
     );
   }
 
-  return (
-    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24 }}>
-      <View style={{ marginTop: BACK_TOP_MARGIN }} />
+  const body = (
+    <>
+      {embedded ? null : <View style={{ marginTop: BACK_TOP_MARGIN }} />}
 
       {/* Header */}
       <View style={{ backgroundColor: '#EFE9FB', borderWidth: 1, borderColor: '#D9CFF5', padding: 18, borderRadius: 26, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
@@ -498,6 +509,15 @@ export default function AdminLocation() {
           </TouchableOpacity>
         ) : null}
       </ScrollView>
+    </>
+  );
+
+  if (embedded) {
+    return <View style={{ flex: 1, paddingHorizontal: 16 }}>{body}</View>;
+  }
+  return (
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24 }}>
+      {body}
       <PanelTabBar panel="admin" active="sos" />
     </LinearGradient>
   );

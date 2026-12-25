@@ -43,6 +43,9 @@ import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
 import { AppUsageCard } from '@/components/admin/AppUsageCard';
 import { ContentReports } from '@/components/admin/ContentReports';
+import { AdminHelpMessages } from '@/components/admin/AdminHelpMessages';
+import { AdminLocationContent } from '@/src/features/admin/screens/AdminLocationScreen';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
@@ -74,7 +77,7 @@ export default function AdminHome() {
   usePrefetchRoutes(['/admin/admin-setting', '/admin/message', '/admin/location']);
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
-  const { helpCount } = useAdminBadges(session?.user.id, true);
+  const { helpCount, locationCount, reportCount } = useAdminBadges(session?.user.id, true);
   const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
   const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email);
@@ -89,7 +92,7 @@ export default function AdminHome() {
     if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }
-  const [moderationTab, setModerationTab] = useState<'reports' | 'posts'>('reports');
+  const [moderationTab, setModerationTab] = useState<'reports' | 'location' | 'help' | 'posts'>('reports');
   // Community posts khule hon tabhi badge reset ho; Moderation
   // (reports) khulne se bina dekhi posts seen nahi hoti.
   useEffect(() => {
@@ -598,13 +601,51 @@ export default function AdminHome() {
         </TouchableOpacity>
       </View>
 
-      {moderationTab === 'reports' ? (
+      {/* Moderation ke teeno upper button: har ek par apna
+          red-dot number — pending reports, active location,
+          help messages. */}
+      {moderationTab !== 'posts' ? (
+        <View style={styles.modTabRow}>
+          {([
+            { key: 'reports', label: 'Reported Posts', count: reportCount },
+            { key: 'location', label: 'Location', count: locationCount },
+            { key: 'help', label: 'Help', count: helpCount },
+          ] as const).map((tab) => (
+            <TouchableOpacity activeOpacity={0.85}
+              key={tab.key}
+              onPress={() => setModerationTab(tab.key)}
+              style={[styles.modTabBtn, moderationTab === tab.key && styles.modTabBtnActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: moderationTab === tab.key }}
+              accessibilityLabel={tab.count > 0 ? `${tab.label}, ${tab.count}` : tab.label}
+            >
+              <Text style={[styles.modTabText, moderationTab === tab.key && styles.modTabTextActive]} numberOfLines={1} adjustsFontSizeToFit>
+                {tab.label}
+              </Text>
+              <UnreadBadge count={tab.count} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={{ flex: 1, position: 'relative' }}>
+      <KeepAliveTab active={moderationTab === 'reports'}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
           <Text style={styles.modHeading}>High Priority Reports</Text>
           <ContentReports />
         </ScrollView>
-      ) : (
+      </KeepAliveTab>
+      <KeepAliveTab active={moderationTab === 'location'}>
+        <AdminLocationContent embedded />
+      </KeepAliveTab>
+      <KeepAliveTab active={moderationTab === 'help'}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+          <AdminHelpMessages adminId={hasAdminAccess ? (session?.user.id ?? null) : null} />
+        </ScrollView>
+      </KeepAliveTab>
+      <KeepAliveTab active={moderationTab === 'posts'}>
       <FlatList
+        style={{ flex: 1 }}
         data={posts}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
@@ -646,7 +687,8 @@ export default function AdminHome() {
           <Text style={styles.infoText}>No posts yet</Text>
         )}
       />
-      )}
+      </KeepAliveTab>
+      </View>
     </View>
   );
 
@@ -680,10 +722,10 @@ export default function AdminHome() {
         blurTarget={blurTargetRef}
         items={[
           { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => { setHomeSection('overview'); setActiveTab('home'); } },
-          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
+          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', badge: helpCount, onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
           { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
-          { key: 'settings', label: 'Settings', icon: 'settings', active: false, badge: helpCount, onPress: () => router.push('/admin/admin-setting') },
+          { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
         ]}
       />
       <PermissionRationaleModal
@@ -810,4 +852,9 @@ const styles = StyleSheet.create({
   communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
 
   modHeading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
+  modTabRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginBottom: 12 },
+  modTabBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE9FB', paddingHorizontal: 8 },
+  modTabBtnActive: { backgroundColor: '#2E6BD8' },
+  modTabText: { color: '#5B4BC4', fontWeight: '700', fontSize: 15 },
+  modTabTextActive: { color: '#FFFFFF' },
 });

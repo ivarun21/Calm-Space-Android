@@ -14,7 +14,7 @@ describe('admin block user', () => {
     expect(card).toContain('Block User');
     expect(card).toContain('Message');
     expect(read('components/expert/AuthorProfilePopup.tsx')).toContain('onToggleBlock');
-    expect(read('src/features/admin/screens/AdminSettingsScreen.tsx')).toContain('onToggleBlock');
+    expect(read('components/admin/AdminHelpMessages.tsx')).toContain('onToggleBlock');
   });
 
   it('admin block = login band, admin se kuch nahi chhupta', () => {

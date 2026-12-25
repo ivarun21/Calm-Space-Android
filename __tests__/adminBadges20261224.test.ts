@@ -25,19 +25,23 @@ describe('admin badges 2026-12-24', () => {
     expect(hook).toContain("event: '*', schema: 'public', table: 'student_locations'");
   });
 
-  it('Settings tab par help number: home bar aur PanelTabBar dono me', () => {
+  it('Moderation tab par help number: home bar aur PanelTabBar dono me', () => {
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain('useAdminBadges');
     expect(home).toContain("badge: helpCount");
     const bar = read('components/PanelTabBar.tsx');
     expect(bar).toContain("panel === 'admin'");
     expect(bar).toContain('badge: helpCount');
+    // Settings tab par ab badge nahi (Help Moderation me gaya).
+    expect(bar).not.toContain("label: 'Settings', icon: 'settings', active: active === 'settings', badge:");
   });
 
-  it('Settings ke andar Location card par red-dot number', () => {
+  it('Location aur Help Settings se Moderation me gaye', () => {
     const settings = read('src/features/admin/screens/AdminSettingsScreen.tsx');
-    expect(settings).toContain('useAdminBadges');
-    expect(settings).toContain('<UnreadBadge count={locationCount} />');
-    expect(settings).toContain('Manage Location');
+    expect(settings).not.toContain('Manage Location');
+    expect(settings).not.toContain('Help Messages');
+    const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
+    expect(home).toContain('AdminLocationContent embedded');
+    expect(home).toContain('AdminHelpMessages');
   });
 });
