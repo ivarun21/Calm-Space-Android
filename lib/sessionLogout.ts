@@ -79,6 +79,7 @@ export async function clearLocalAccountData(
       ...(keepLoginSpeedCache ? [] : [
         `calm.pinGateClear.${userId}`,
         `calm.profileDetailsComplete.${userId}`,
+        `calm.profileDetailsComplete.v2.${userId}`,
         ROLE_CACHE_KEY,
       ]),
       `mood_prompt_handled:${userId}`,

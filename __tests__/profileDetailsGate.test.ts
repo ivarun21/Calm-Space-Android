@@ -6,11 +6,30 @@ const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
 
 describe('compulsory profile details gate', () => {
   it('missing registration or phone means update is compulsory', () => {
-    expect(profileDetailsComplete({ registration_number: 241300001, phone_number: 9000000002 })).toBe(true);
-    expect(profileDetailsComplete({ registration_number: null, phone_number: 9000000002 })).toBe(false);
-    expect(profileDetailsComplete({ registration_number: 241300001, phone_number: null })).toBe(false);
+    expect(profileDetailsComplete({ registration_number: 241300001, phone_number: 9000000002, date_of_birth: '2004-01-15' })).toBe(true);
+    expect(profileDetailsComplete({ registration_number: null, phone_number: 9000000002, date_of_birth: '2004-01-15' })).toBe(false);
+    expect(profileDetailsComplete({ registration_number: 241300001, phone_number: null, date_of_birth: '2004-01-15' })).toBe(false);
+    expect(profileDetailsComplete({ registration_number: 241300001, phone_number: 9000000002 })).toBe(false);
+    expect(profileDetailsState({ registration_number: 241300001, phone_number: 9000000002 }).missingDateOfBirth).toBe(true);
     expect(profileDetailsComplete({ registration_number: 0, phone_number: 0 })).toBe(false);
     expect(profileDetailsState(null).missingRegistration).toBe(true);
+  });
+
+  it('registration number mein phone number pada ho to missing maana jata hai', () => {
+    const state = profileDetailsState({
+      registration_number: 9000000002, phone_number: 9000000002, date_of_birth: '2004-01-15',
+    });
+    expect(state.registrationIsPhone).toBe(true);
+    expect(state.missingRegistration).toBe(true);
+    expect(state.registrationNumber).toBe('');
+    expect(state.phoneNumber).toBe('9000000002');
+    expect(profileDetailsComplete({
+      registration_number: 9000000002, phone_number: 9000000002, date_of_birth: '2004-01-15',
+    })).toBe(false);
+    const gate = read('components/ProfileDetailsGate.tsx');
+    expect(gate).toContain('Date of Birth');
+    expect(gate).toContain('dateOfBirth: dobCheck.value');
+    expect(gate).toContain('Registration number cannot be your phone number');
   });
 
   it('order is Security PIN, then profile update, then home', () => {
