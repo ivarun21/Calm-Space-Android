@@ -101,15 +101,17 @@ function lastSeenText(device: PhoneDevice, now: number): string {
 function matchesSearch(device: PhoneDevice, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
+  // Logout ke baad account ki detail search me bhi na aaye.
+  const loggedOut = device.is_logged_in === false;
   const haystack = [
     device.device_model,
     device.device_name,
-    device.user_name,
-    device.user_email,
-    device.user_type,
+    loggedOut ? null : device.user_name,
+    loggedOut ? null : device.user_email,
+    loggedOut ? null : device.user_type,
     device.device_code,
     device.ip_address,
-    device.registration_number != null
+    !loggedOut && device.registration_number != null
       ? String(device.registration_number)
       : null,
     device.app_version,
@@ -176,7 +178,7 @@ function PhoneCard({
         <Text style={styles.phoneName} numberOfLines={1}>
           {device.device_model ||
             device.device_name ||
-            device.user_name ||
+            (device.is_logged_in === false ? 'Phone' : device.user_name) ||
             'Phone'}
         </Text>
         <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
@@ -192,10 +194,10 @@ function PhoneCard({
           ? 'Account: Logged out'
           : `Account: ${device.user_name || '—'}${device.user_type ? ` (${device.user_type})` : ''}`}
       </Text>
-      {device.user_email ? (
+      {device.is_logged_in !== false && device.user_email ? (
         <Text style={styles.line} numberOfLines={1}>{device.user_email}</Text>
       ) : null}
-      {device.registration_number != null ? (
+      {device.is_logged_in !== false && device.registration_number != null ? (
         <Text style={styles.line}>
           Registration: {device.registration_number}
         </Text>
