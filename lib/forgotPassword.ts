@@ -61,7 +61,10 @@ export function validateForgotSecurityDetails(
 ): ForgotSecurityCheck {
   const registrationNumber = input.registrationNumber.replace(/[\s-]/g, '');
   const reg = validateRegistrationNumber(registrationNumber);
-  if (!reg.ok || !/^\d+$/.test(reg.value)) {
+  if (!reg.ok) {
+    return { ok: false, error: reg.error };
+  }
+  if (!/^\d+$/.test(reg.value)) {
     return { ok: false, error: 'Enter a valid registration number.' };
   }
   const dateOfBirth = normalizeDateOfBirth(input.dateOfBirth);

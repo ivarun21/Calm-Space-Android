@@ -32,8 +32,10 @@ describe('help message', () => {
     expect(validateHelpContact({ name: 'Varun', email: 'a@b.com', registrationNumber: '12a' }).ok).toBe(false);
     expect(validateHelpContact({ name: 'Varun', email: 'A@B.com', registrationNumber: '' }))
       .toEqual({ ok: true, name: 'Varun', email: 'a@b.com', registrationNumber: null });
-    expect(validateHelpContact({ name: 'Varun', email: 'a@b.com', registrationNumber: '12345' }))
-      .toMatchObject({ ok: true, registrationNumber: '12345' });
+    expect(validateHelpContact({ name: 'Varun', email: 'a@b.com', registrationNumber: '241302259' }))
+      .toMatchObject({ ok: true, registrationNumber: '241302259' });
+    expect(validateHelpContact({ name: 'Varun', email: 'a@b.com', registrationNumber: '9876543210' }))
+      .toMatchObject({ ok: false, error: 'Wrong registration_number' });
   });
 
   it('fallback row carries name/email on top of the message', () => {

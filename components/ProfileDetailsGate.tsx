@@ -111,6 +111,13 @@ export default function ProfileDetailsGate({ userId, active = true }: {
       setError('Please enter your correct registration number.');
       return;
     }
+    // Registration number 2 se start hota hai (Varun, 25 Dec 2026).
+    // Pehle se saved wala bina badle chalega, naya/badla hua 2 se
+    // start na ho to galat hai.
+    if (reg !== savedRegistration && !reg.startsWith('2')) {
+      setError('Wrong registration_number');
+      return;
+    }
     const phoneCheck = validatePhone(phoneNumber);
     if (!phoneCheck.ok) {
       setError('Enter a valid 10-digit mobile number starting with 6-9.');

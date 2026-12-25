@@ -280,7 +280,13 @@ useEffect(() => {
     }
     const parsedInput = parseLoginInput();
     if (!parsedInput) {
-      Toast.show({ type: 'error', text1: 'Enter a valid email or registration number' });
+      const trimmedLogin = loginInput.trim();
+      Toast.show({
+        type: 'error',
+        text1: /^\d+$/.test(trimmedLogin) && !trimmedLogin.startsWith('2')
+          ? 'Wrong registration_number'
+          : 'Enter a valid email or registration number',
+      });
       return;
     }
     loginRequestInFlight.current = true;

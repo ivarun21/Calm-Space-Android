@@ -79,6 +79,11 @@ export function validateRegistrationNumber(input: unknown): ValidationResult {
     maxLength: INPUT_LIMITS.registrationNumber,
   });
   if (!base.ok) return base;
+  // Registration number 2 se start hota hai (Varun, 25 Dec 2026).
+  // 2 ke alawa kisi aur se start ho to woh galat hai.
+  if (!base.value.startsWith('2')) {
+    return fail('Wrong registration_number');
+  }
   if (!/^[A-Za-z0-9/-]+$/.test(base.value) || !/[A-Za-z0-9]/.test(base.value)) {
     return fail('Registration number contains invalid characters.');
   }

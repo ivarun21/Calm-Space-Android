@@ -34,7 +34,10 @@ export function validateHelpContact(input: {
   let registrationNumber: string | null = null;
   if (input.registrationNumber.trim()) {
     const reg = validateRegistrationNumber(input.registrationNumber);
-    if (!reg.ok || !/^\d{1,15}$/.test(reg.value) || /^0+$/.test(reg.value)) {
+    if (!reg.ok) {
+      return { ok: false, error: reg.error };
+    }
+    if (!/^\d{1,15}$/.test(reg.value) || /^0+$/.test(reg.value)) {
       return { ok: false, error: 'Registration number must contain only numbers.' };
     }
     registrationNumber = reg.value;

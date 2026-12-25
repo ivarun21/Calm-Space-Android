@@ -117,7 +117,11 @@ export default function StudentRegister() {
     // Registration number compulsory hai. Username, phone, faculty
     // aur date of birth Settings se baad mein bhare ja sakte hain.
     const registrationCheck = validateRegistrationNumber(input.registrationNumber);
-    if (!registrationCheck.ok || !/^\d{1,15}$/.test(registrationCheck.value) || /^0+$/.test(registrationCheck.value)) {
+    if (!registrationCheck.ok) {
+      Alert.alert("Invalid Registration Number", registrationCheck.error);
+      return null;
+    }
+    if (!/^\d{1,15}$/.test(registrationCheck.value) || /^0+$/.test(registrationCheck.value)) {
       Alert.alert("Invalid Registration Number", "Registration number must contain only numbers.");
       return null;
     }
