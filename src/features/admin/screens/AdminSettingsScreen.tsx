@@ -18,7 +18,6 @@ import { AccountSettingsSection } from '@/components/settings/AccountSettingsSec
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
 import { profileCompletionPercent } from '@/lib/profileCompletion';
-import { ContentReports } from '@/components/admin/ContentReports';
 import { AppVersionSettingsSection } from '@/components/admin/AppVersionSettingsSection';
 import { DataCleanupSection } from '@/components/admin/DataCleanupSection';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -132,10 +131,6 @@ export default function AdminSetting() {
               <Text style={styles.actionSubtitle} numberOfLines={2}>Add, edit or delete resources</Text>
             </TouchableOpacity>
           </View>
-        </View>
-
-        <View style={styles.section}>
-          <ContentReports />
         </View>
 
         <View style={styles.section}>
