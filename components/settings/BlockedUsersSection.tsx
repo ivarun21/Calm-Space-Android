@@ -33,7 +33,8 @@ export function BlockedUsersSection({ userId }: { userId: string | null }) {
     return () => { alive = false; };
   }, [blockedIds]);
 
-  if (!userId) return null;
+  // userId der se aaye ya na aaye, box hamesha dikhe: feature
+  // gayab lage to user ko lagta hai hata diya gaya.
 
   return (
     <View style={{

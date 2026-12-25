@@ -86,6 +86,23 @@ export async function getMfaState(includeFactors = false): Promise<{
   needsChallenge: boolean;
   error: string | null;
 }> {
+  // Network atka rahe to state kabhi aata hi nahi tha aur Settings
+  // mein setup button gayab rehta tha. 10 second par error maan lo,
+  // caller retry karega; gate ke liye ye fail-closed hi hai.
+  const timeout = new Promise<{ factors: MfaFactor[]; needsChallenge: boolean; error: string }>(
+    (resolve) => setTimeout(
+      () => resolve({ factors: [], needsChallenge: false, error: 'Authenticator status could not be loaded.' }),
+      10000,
+    ),
+  );
+  return Promise.race([loadMfaState(includeFactors), timeout]);
+}
+
+async function loadMfaState(includeFactors: boolean): Promise<{
+  factors: MfaFactor[];
+  needsChallenge: boolean;
+  error: string | null;
+}> {
   try {
     // AAL session token se hi padha jata hai, network nahi lagta.
     // Zyadaatar user ke paas authenticator hai hi nahi, unke liye

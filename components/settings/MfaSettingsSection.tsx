@@ -2,7 +2,7 @@
 // Enroll -> scan QR (or type the secret) -> enter 6-digit code to turn
 // on. Turning off needs the account password and a fresh 6-digit code.
 import * as Clipboard from 'expo-clipboard';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { recordAudit } from '@/lib/integrity';
@@ -11,6 +11,7 @@ import {
   disableMfa, getMfaState, startMfaEnrollment, verifyMfaCode,
   type MfaEnrollment, type MfaFactor,
 } from '@/lib/mfa';
+import { useFocusEffect } from 'expo-router';
 import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { scheduleAutoFocus, useAutoFocusInput } from '@/lib/useAutoFocusInput';
@@ -79,14 +80,9 @@ export function MfaSettingsSection() {
     applyMfaState(await getMfaState(true));
   }, [applyMfaState]);
 
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const state = await getMfaState(true);
-      if (alive) applyMfaState(state);
-    })();
-    return () => { alive = false; };
-  }, [applyMfaState]);
+  // Screen khulte hi aur wapas aate hi taaza state: authenticator
+  // dusre phone par on/off hua ho to yahan purana haal na dikhe.
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   const verified = factors.find((f) => f.status === 'verified');
 
@@ -94,7 +90,7 @@ export function MfaSettingsSection() {
     setBusy(true);
     try {
       const result = await startMfaEnrollment();
-      if (!result.ok) { Alert.alert('Authenticator', result.error); return; }
+      if (!result.ok) { void refresh(); Alert.alert('Authenticator', result.error); return; }
       setEnrollment(result.enrollment);
       setCode('');
     } finally { setBusy(false); }
@@ -156,16 +152,7 @@ export function MfaSettingsSection() {
         Authenticator, etc.) on top of your password when you sign in.
       </Text>
 
-      {loading ? (
-        null
-      ) : loadError && !verified && !enrollment ? (
-        <>
-          <Text style={{ color: '#B3261E', marginBottom: 12, lineHeight: 20 }}>
-            {loadError} Your authenticator may already be on — please try again before setting up a new one.
-          </Text>
-          <AutoRetry onRetry={() => { setLoading(true); void refresh(); }} />
-        </>
-      ) : verified && !enrollment ? (
+      {verified && !enrollment ? (
         <>
           <Text style={{ color: '#2E7D5B', fontWeight: '600', marginBottom: 12 }}>
             Authenticator is ON for this account.
@@ -265,10 +252,18 @@ export function MfaSettingsSection() {
           </TouchableOpacity>
         </>
       ) : (
-        <TouchableOpacity style={buttonStyle} disabled={busy} onPress={() => void beginEnroll()}
-          accessibilityRole="button" accessibilityLabel="Set up authenticator app">
-          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{busy ? 'Please wait...' : 'Set up authenticator app'}</Text>
-        </TouchableOpacity>
+        <>
+          {loadError && !loading ? (
+            <Text style={{ color: '#B3261E', marginBottom: 12, lineHeight: 20 }}>
+              {loadError} Your authenticator may already be on — the button below checks first, so no duplicate setup will start.
+            </Text>
+          ) : null}
+          {loadError ? <AutoRetry onRetry={() => { void refresh(); }} /> : null}
+          <TouchableOpacity style={buttonStyle} disabled={busy} onPress={() => void beginEnroll()}
+            accessibilityRole="button" accessibilityLabel="Set up authenticator app">
+            <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{busy ? 'Please wait...' : 'Set up authenticator app'}</Text>
+          </TouchableOpacity>
+        </>
       )}
     </View>
   );
