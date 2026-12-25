@@ -52,7 +52,6 @@ export const CommunityMediaSourceButtons: React.FC<{
         <Text style={styles.label}>Camera Video</Text>
       </TouchableOpacity>
     </View>
-    <Text style={styles.hint}>Photo up to 10 MB • Video up to 50 MB, 3 minutes</Text>
   </View>
 );
 

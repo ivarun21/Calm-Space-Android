@@ -168,7 +168,7 @@ export const useCommunity = (userRegNo: string | undefined, enabled: boolean = t
       return false;
     }
     if (!isValidCommunityPostText(draft, Boolean(media))) {
-      Alert.alert('Invalid post', 'Add text or media, up to 5000 characters.');
+      Alert.alert('Invalid post', 'Add text or media.');
       return false;
     }
     posting.current = true;

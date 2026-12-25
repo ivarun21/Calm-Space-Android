@@ -670,11 +670,10 @@ export function ActivityLogs() {
           )}
         </View>
 
-        <Text style={styles.heading}>Activity (latest 500)</Text>
+        <Text style={styles.heading}>Activity</Text>
         <Text style={styles.note}>
-          Showing the latest 500 activity entries for this user. Only
-          the action and time are shown. Message, journal and mood
-          content is never shown here.
+          Only the action and time are shown. Message, journal and
+          mood content is never shown here.
         </Text>
         {rowsLoading ? (
           null

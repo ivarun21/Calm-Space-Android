@@ -135,7 +135,7 @@ describe('activity logs per-user redesign', () => {
 
   it('click par do section: User Details aur Activity', () => {
     expect(logs).toContain('User Details');
-    expect(logs).toContain('>Activity (latest 500)<');
+    expect(logs).toContain('>Activity<');
     for (const label of ['Registration number', 'Phone', 'Role', 'Faculty', 'Email']) {
       expect(logs).toContain(label);
     }
