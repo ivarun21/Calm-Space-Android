@@ -46,8 +46,13 @@ export default function AuthProvider({ children }: PropsWithChildren) {
 
         // Subscribe first: an earlier getSession() result must not overwrite a
         // newer SIGNED_IN / SIGNED_OUT / TOKEN_REFRESHED event.
-        const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+        const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
             if (!mounted) return;
+            // INITIAL_SESSION khaali aaye to woh pakka logout nahi
+            // hai: save session abhi padha/refresh ho raha ho sakta
+            // hai. Use logout maan lene se Admin khud logout dikhta
+            // tha (Varun, 26 Dec 2026). Pakka jawab getSession dega.
+            if (event === 'INITIAL_SESSION' && !nextSession && !authEventReceived) return;
             authEventReceived = true;
             applySession(nextSession);
         });
@@ -62,14 +67,28 @@ export default function AuthProvider({ children }: PropsWithChildren) {
                 if (mounted) logger.warn('Unable to restore auth session');
             })
             .finally(() => {
-                if (mounted && !authEventReceived) setLoading(false);
+                // getSession pakka jawab de chuka hai (session ho ya
+                // na ho), ab loading band karna surakshit hai.
+                if (mounted && !authEventReceived) {
+                    authEventReceived = true;
+                    setLoading(false);
+                }
             });
 
-        // Session restore latak jaye to app loading circle par kabhi
-        // atka na rahe: thodi der mein loading band ho jati hai, aur
-        // session baad mein aaye to applySession use laga deta hai.
+        // Session restore dheere ho (purana phone, token refresh
+        // network par) to 2.5 second mein loading band karke login
+        // par bhej dena khud-logout jaisa dikhta tha. Ab fallback
+        // session dobara maangta hai, login par nahi bhejta; pakka
+        // jawab aate hi loading band hoti hai.
         const loadingFallback = setTimeout(() => {
-            if (mounted) setLoading(false);
+            if (!mounted || authEventReceived) return;
+            void supabase.auth.getSession()
+                .then(({ data }) => {
+                    if (!mounted || authEventReceived) return;
+                    authEventReceived = true;
+                    applySession(data.session);
+                })
+                .catch(() => undefined);
         }, 2500);
 
         // Token refresh sirf app khula ho tab: background mein band,

@@ -30,7 +30,7 @@ describe('loading kabhi atke nahi', () => {
     expect(layout).toContain('withNetworkTimeout');
   });
 
-  it('session restore latke to loading fallback band kar deta hai', () => {
+  it('session restore dheere ho to fallback dobara maangta hai, login nahi bhejta', () => {
     const auth = read('src/providers/AuthProvider.tsx');
     expect(auth).toContain('loadingFallback');
     expect(auth).toContain('setLoading(false)');
