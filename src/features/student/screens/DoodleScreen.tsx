@@ -790,8 +790,7 @@ export default function EnhancedDoodle() {
               fontWeight: 'bold',
               color: '#171233',
               textAlign: 'center',
-              marginBottom: 20,
-            , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+              marginBottom: 20, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               <Ionicons name="color-palette-outline" size={20} color="#171233" /> Custom Color Picker
             </Text>
 
@@ -817,8 +816,7 @@ export default function EnhancedDoodle() {
                 fontSize: 16,
                 fontWeight: 'bold',
                 color: '#171233',
-                marginTop: 8,
-              , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                marginTop: 8, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {customColor.toUpperCase()}
               </Text>
             </View>

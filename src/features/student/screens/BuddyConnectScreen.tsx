@@ -644,8 +644,7 @@ export default function BuddyConnect() {
           fontSize: 20,
           fontWeight: 'bold',
           color: '#171233',
-          textAlign: 'center',
-        , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+          textAlign: 'center', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           Community
         </Text>
         
@@ -772,8 +771,7 @@ export default function BuddyConnect() {
                 paddingVertical: 4,
                 borderRadius: 999,
                 overflow: 'hidden',
-                marginBottom: 8,
-              , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                marginBottom: 8, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Posting...
               </Text>
             )}
@@ -829,8 +827,7 @@ export default function BuddyConnect() {
                 marginLeft: 5,
                 color: '#5B4BC4',
                 fontSize: 14,
-                fontWeight: '600',
-              , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Comments
               </Text>
             </TouchableOpacity>
@@ -902,8 +899,7 @@ export default function BuddyConnect() {
               fontWeight: 'bold',
               color: '#171233',
               marginBottom: 20,
-              textAlign: 'center',
-            , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+              textAlign: 'center', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               Create New Post
             </Text>
             
@@ -959,8 +955,7 @@ export default function BuddyConnect() {
                 <Text style={{
                   color: '#171233',
                   fontSize: 16,
-                  fontWeight: '600',
-                , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                  fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   Cancel
                 </Text>
               </TouchableOpacity>
@@ -982,8 +977,7 @@ export default function BuddyConnect() {
                 <Text style={{
                   color: '#FFFFFF',
                   fontSize: 16,
-                  fontWeight: '600',
-                , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                  fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {isPosting ? 'Posting...' : 'Post'}
                 </Text>
               </TouchableOpacity>
@@ -1019,8 +1013,7 @@ export default function BuddyConnect() {
               <Text style={{
                 fontSize: 18,
                 fontWeight: 'bold',
-                color: '#171233',
-              , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                color: '#171233', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Comments
               </Text>
               <TouchableOpacity
