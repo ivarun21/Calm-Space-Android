@@ -51,18 +51,39 @@ export function phoneName(): string {
   );
 }
 
-// Login wale phone ki jaankari server ko bhejna: phone ka naam
-// aur code yahan se, IP address aur login account server khud
-// pakadta hai. SQL (20261225_phone_devices.sql) live na ho to
-// chup chaap fail — app par koi asar nahi, agle heartbeat par
-// phir koshish hogi.
+// Model ka naam, jaise "Samsung SM-S918B" ya "Apple iPhone 13 Pro".
+// Phone Updates me search isi se hota hai, taaki same model ke
+// kai phone account naam se alag pehchane jayen.
+export function phoneModel(): string {
+  const brand = (Device.brand || '').trim();
+  const model = (Device.modelName || '').trim();
+  if (brand && model) {
+    return model.toLowerCase().startsWith(brand.toLowerCase())
+      ? model
+      : `${brand} ${model}`;
+  }
+  return model || brand || 'Phone';
+}
+
+// Login wale phone ki jaankari server ko bhejna: phone ka naam,
+// model aur code yahan se, IP address aur login account server
+// khud pakadta hai. SQL live na ho to chup chaap fail — app par
+// koi asar nahi, agle heartbeat par phir koshish hogi.
 export async function registerPhoneDevice(): Promise<void> {
   try {
     const code = await getPhoneCode();
-    await supabase.rpc('record_phone_device', {
+    const { error } = await supabase.rpc('record_phone_device', {
       p_device_code: code,
       p_device_name: phoneName(),
+      p_device_model: phoneModel(),
     });
+    if (error) {
+      // Purana SQL (bina model wala) live ho to usi se bhej do.
+      await supabase.rpc('record_phone_device', {
+        p_device_code: code,
+        p_device_name: phoneName(),
+      });
+    }
   } catch {
     // Chup chaap: agle heartbeat par phir koshish hogi.
   }

@@ -1,29 +1,50 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AutoRetry } from '@/components/AutoRetry';
 
 // Moderation > Phone Updates (Varun, 25 Dec 2026).
-// Jo bhi login kare, us phone ka naam, IP address, phone ka
-// code aur kaunsa account login hai — list yahan dikhti hai.
-// Dusra section: jo user abhi online hain (pichhle 3 minute
-// me heartbeat aaya ho). Ye jaankari sirf Support Team ko
-// dikhti hai, aam user ko code kahin nahi dikhta.
+// Jo bhi login kare, us phone ka model naam, IP address,
+// phone ka code aur kaunsa account login hai — list yahan
+// dikhti hai. Dusra section: jo user abhi online hain
+// (pichhle 3 minute me heartbeat aaya ho). Ye jaankari sirf
+// Support Team ko dikhti hai, aam user ko code kahin nahi
+// dikhta.
+//
+// Har device par Toggle ON/OFF: ON wale phone ko hi naya
+// update milega, OFF wale ko nahi. Upar search hai — model
+// (Samsung, iPhone 13 Pro) ya account naam se dhoondho,
+// taaki same model ke kai phone me mismatch na ho. "Update
+// All" dabane par us samay ka update sabke liye khul jata
+// hai; agli nayi push phir sirf ON wale phone ko jayegi.
 
 type PhoneDevice = {
   device_code: string;
   device_name: string | null;
+  device_model: string | null;
   ip_address: string | null;
   user_name: string | null;
   user_email: string | null;
   user_type: string | null;
+  updates_enabled: boolean | null;
   first_seen_at: string;
   last_seen_at: string;
 };
 
 const ONLINE_WITHIN_MS = 3 * 60 * 1000;
+const MANIFEST_URL =
+  'https://ivarun21.github.io/Calm-Space-Android/manifest.json';
 
 function isOnline(device: PhoneDevice, now: number): boolean {
   return now - new Date(device.last_seen_at).getTime() < ONLINE_WITHIN_MS;
@@ -40,20 +61,50 @@ function lastSeenText(device: PhoneDevice, now: number): string {
   return `Last seen ${days} day${days === 1 ? '' : 's'} ago`;
 }
 
-function PhoneCard({ device, now }: { device: PhoneDevice; now: number }) {
+function matchesSearch(device: PhoneDevice, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const haystack = [
+    device.device_model,
+    device.device_name,
+    device.user_name,
+    device.user_email,
+    device.user_type,
+    device.device_code,
+    device.ip_address,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return q.split(/\s+/).every((word) => haystack.includes(word));
+}
+
+function PhoneCard({
+  device,
+  now,
+  onToggle,
+}: {
+  device: PhoneDevice;
+  now: number;
+  onToggle: (device: PhoneDevice, enabled: boolean) => void;
+}) {
   const online = isOnline(device, now);
+  const enabled = device.updates_enabled === true;
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
         <Ionicons name="phone-portrait-outline" size={22} color="#5B4BC4" />
         <Text style={styles.phoneName} numberOfLines={1}>
-          {device.device_name || 'Phone'}
+          {device.device_model || device.device_name || 'Phone'}
         </Text>
         <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
         <Text style={styles.onlineText}>{lastSeenText(device, now)}</Text>
       </View>
-      <Text style={styles.line}>Code: {device.device_code}</Text>
-      <Text style={styles.line}>IP: {device.ip_address || '—'}</Text>
+      {device.device_name && device.device_name !== device.device_model ? (
+        <Text style={styles.line} numberOfLines={1}>
+          Phone: {device.device_name}
+        </Text>
+      ) : null}
       <Text style={styles.line} numberOfLines={1}>
         Account: {device.user_name || '—'}
         {device.user_type ? ` (${device.user_type})` : ''}
@@ -61,6 +112,20 @@ function PhoneCard({ device, now }: { device: PhoneDevice; now: number }) {
       {device.user_email ? (
         <Text style={styles.line} numberOfLines={1}>{device.user_email}</Text>
       ) : null}
+      <Text style={styles.line}>Code: {device.device_code}</Text>
+      <Text style={styles.line}>IP: {device.ip_address || '—'}</Text>
+      <View style={styles.toggleRow}>
+        <Text style={styles.toggleLabel}>
+          Updates {enabled ? 'ON' : 'OFF'}
+        </Text>
+        <Switch
+          value={enabled}
+          onValueChange={(value) => onToggle(device, value)}
+          trackColor={{ false: '#C9C2DE', true: '#5B4BC4' }}
+          thumbColor="#FFFFFF"
+          accessibilityLabel={`Updates for ${device.device_model || device.device_name || 'phone'}`}
+        />
+      </View>
     </View>
   );
 }
@@ -70,6 +135,10 @@ export function PhoneUpdates() {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [query, setQuery] = useState('');
+  const [publishing, setPublishing] = useState(false);
+  const [publishNote, setPublishNote] = useState<string | null>(null);
+  const [publishedForAll, setPublishedForAll] = useState(false);
   const loadingRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -89,19 +158,146 @@ export function PhoneUpdates() {
     }
   }, []);
 
+  // Abhi wala update sabke liye khula hai ya nahi, ye dikhao.
+  const loadPublishState = useCallback(async () => {
+    try {
+      const [manifestRes, published] = await Promise.all([
+        fetch(`${MANIFEST_URL}?v=${Date.now()}`),
+        supabase.rpc('admin_ota_published_id'),
+      ]);
+      if (!manifestRes.ok || published.error) return;
+      const manifest = (await manifestRes.json()) as { id?: string };
+      setPublishedForAll(
+        Boolean(manifest.id) && manifest.id === published.data,
+      );
+    } catch {
+      // Na mile to kuch mat dikhao, list phir bhi chalegi.
+    }
+  }, []);
+
   useEffect(() => {
     void load();
+    void loadPublishState();
     // Online list taaza rahe: har 30 second me dobara dekho.
     const timer = setInterval(() => { void load(); }, 30_000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, loadPublishState]);
 
-  const online = devices.filter((d) => isOnline(d, now));
+  const onToggle = useCallback(
+    async (device: PhoneDevice, enabled: boolean) => {
+      // Pehle screen par badal do, server fail ho to wapas.
+      setDevices((prev) =>
+        prev.map((d) =>
+          d.device_code === device.device_code
+            ? { ...d, updates_enabled: enabled }
+            : d,
+        ),
+      );
+      try {
+        const { error } = await supabase.rpc('admin_set_phone_updates', {
+          p_device_code: device.device_code,
+          p_enabled: enabled,
+        });
+        if (error) throw error;
+        setPublishNote(
+          enabled
+            ? 'Updates ON. New updates will reach this phone.'
+            : 'Updates OFF. This phone will not get new updates.',
+        );
+      } catch {
+        setDevices((prev) =>
+          prev.map((d) =>
+            d.device_code === device.device_code
+              ? { ...d, updates_enabled: device.updates_enabled }
+              : d,
+          ),
+        );
+        setPublishNote('Could not change. Please try again.');
+      }
+    },
+    [],
+  );
+
+  const onUpdateAll = useCallback(async () => {
+    if (publishing) return;
+    setPublishing(true);
+    setPublishNote(null);
+    try {
+      const res = await fetch(`${MANIFEST_URL}?v=${Date.now()}`);
+      if (!res.ok) throw new Error('manifest');
+      const manifest = (await res.json()) as { id?: string };
+      if (!manifest.id) throw new Error('manifest');
+      const { error } = await supabase.rpc('admin_publish_all_updates', {
+        p_manifest_id: manifest.id,
+      });
+      if (error) throw error;
+      setPublishedForAll(true);
+      setPublishNote('Update All done. This update will reach every phone.');
+    } catch {
+      setPublishNote('Update All could not be done. Please try again.');
+    } finally {
+      setPublishing(false);
+    }
+  }, [publishing]);
+
+  const visible = useMemo(
+    () => devices.filter((d) => matchesSearch(d, query)),
+    [devices, query],
+  );
+  const online = visible.filter((d) => isOnline(d, now));
+  const searching = query.trim().length > 0;
 
   return (
     <ScrollView
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}
       keyboardShouldPersistTaps="handled">
+      <View style={styles.searchRow}>
+        <Ionicons name="search-outline" size={20} color="#4B4560" />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search model or account name"
+          placeholderTextColor="#6E6785"
+          style={styles.searchInput}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {searching ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setQuery('')}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            style={styles.clearBtn}>
+            <Ionicons name="close-circle" size={20} color="#4B4560" />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => { void onUpdateAll(); }}
+        disabled={publishing}
+        accessibilityRole="button"
+        accessibilityLabel="Update All"
+        style={[styles.updateAllBtn, publishing && styles.updateAllBusy]}>
+        {publishing ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <>
+            <Ionicons name="cloud-upload-outline" size={20} color="#FFFFFF" />
+            <Text style={styles.updateAllText}>Update All</Text>
+          </>
+        )}
+      </TouchableOpacity>
+      <Text style={styles.noteText}>
+        {publishedForAll
+          ? 'The current update is open for every phone.'
+          : 'New updates go only to phones with Updates ON. Update All opens the current update for every phone.'}
+      </Text>
+      {publishNote ? <Text style={styles.noteText}>{publishNote}</Text> : null}
+
       <View style={styles.headingRow}>
         <Text style={styles.heading}>Online Now ({online.length})</Text>
         <TouchableOpacity
@@ -119,21 +315,35 @@ export function PhoneUpdates() {
           <AutoRetry onRetry={() => { void load(); }} />
         </View>
       ) : online.length === 0 ? (
-        <Text style={styles.emptyText}>No one is online right now.</Text>
+        <Text style={styles.emptyText}>
+          {searching ? 'No online phone matches your search.' : 'No one is online right now.'}
+        </Text>
       ) : (
         online.map((device) => (
-          <PhoneCard key={`online-${device.device_code}`} device={device} now={now} />
+          <PhoneCard
+            key={`online-${device.device_code}`}
+            device={device}
+            now={now}
+            onToggle={onToggle}
+          />
         ))
       )}
 
-      <Text style={styles.heading}>All Phones ({devices.length})</Text>
-      {loaded && !failed && devices.length === 0 ? (
+      <Text style={styles.heading}>All Phones ({visible.length})</Text>
+      {loaded && !failed && visible.length === 0 ? (
         <Text style={styles.emptyText}>
-          No phone yet. As soon as someone logs in, their phone will show here.
+          {searching
+            ? 'No phone matches your search.'
+            : 'No phone yet. As soon as someone logs in, their phone will show here.'}
         </Text>
       ) : (
-        devices.map((device) => (
-          <PhoneCard key={device.device_code} device={device} now={now} />
+        visible.map((device) => (
+          <PhoneCard
+            key={device.device_code}
+            device={device}
+            now={now}
+            onToggle={onToggle}
+          />
         ))
       )}
     </ScrollView>
@@ -141,6 +351,22 @@ export function PhoneUpdates() {
 }
 
 const styles = StyleSheet.create({
+  searchRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#FFFFFF', borderRadius: 16,
+    borderWidth: 1, borderColor: '#E4DCF7',
+    paddingHorizontal: 12, marginTop: 14, minHeight: 48,
+  },
+  searchInput: { flex: 1, fontSize: 15, color: '#171233', paddingVertical: 10 },
+  clearBtn: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  updateAllBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 8, backgroundColor: '#5B4BC4', borderRadius: 16,
+    minHeight: 50, marginTop: 12,
+  },
+  updateAllBusy: { opacity: 0.7 },
+  updateAllText: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
+  noteText: { fontSize: 13, color: '#4B4560', marginTop: 8 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
   refreshBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -155,6 +381,12 @@ const styles = StyleSheet.create({
   dotOffline: { backgroundColor: '#B9B2CC' },
   onlineText: { fontSize: 12, fontWeight: '700', color: '#4B4560' },
   line: { fontSize: 14, color: '#171233', marginTop: 2 },
+  toggleRow: {
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', marginTop: 10,
+    borderTopWidth: 1, borderTopColor: '#EFEAFB', paddingTop: 10,
+  },
+  toggleLabel: { fontSize: 15, fontWeight: '800', color: '#171233' },
   emptyText: { fontSize: 14, color: '#4B4560', marginBottom: 8 },
   errorBox: { backgroundColor: '#FDECEC', borderRadius: 16, padding: 14, marginBottom: 10 },
   errorText: { fontSize: 14, color: '#171233', marginBottom: 6 },

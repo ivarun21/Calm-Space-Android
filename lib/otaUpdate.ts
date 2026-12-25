@@ -7,6 +7,14 @@
 // zabardasti restart kabhi nahi hota, aur slow/no internet par
 // ye chup-chaap ruk jata hai, app kabhi nahi rukti.
 //
+// Phone Updates wala rule (Varun, 25 Dec 2026): naya update
+// pehle sirf un phone ko milega jinka toggle Moderation >
+// Phone Updates me ON hai. "Update All" dabane par wahi update
+// sabke liye khul jata hai; agli nayi push phir sirf ON wale
+// phone ko jayegi. Server se jawab na mile (SQL live na ho ya
+// internet band ho) to update rokna nahi hai — purana tareeka
+// chalega, taaki koi phone atke nahi.
+//
 // Dhyaan: native change (naya native module, permission, SDK)
 // OTA se nahi ja sakta. Aisi cheez ke liye runtimeVersion badha
 // kar Play Store par naya AAB dena padega.
@@ -15,6 +23,8 @@ import * as Updates from 'expo-updates';
 import Toast from 'react-native-toast-message';
 
 import { logger } from './logger';
+import { getPhoneCode } from './phoneDevice';
+import { supabase } from './supabase';
 
 let checking = false;
 let lastToastUpdateId: string | null = null;
@@ -37,6 +47,37 @@ export function getOtaStatus(): OtaStatus {
 
 let pollStarted = false;
 
+// Toggle wala jawab har second server se na poochna pade:
+// ek update ke liye jawab 10 second yaad rakho. Toggle ON
+// karte hi zyada se zyada 10 second me update aa jayega.
+let allowedCache: { updateId: string; allowed: boolean; at: number } | null =
+  null;
+
+async function updateAllowedForThisPhone(updateId: string): Promise<boolean> {
+  if (
+    allowedCache &&
+    allowedCache.updateId === updateId &&
+    Date.now() - allowedCache.at < 10_000
+  ) {
+    return allowedCache.allowed;
+  }
+  try {
+    const code = await getPhoneCode();
+    const { data, error } = await supabase.rpc('phone_update_allowed', {
+      p_device_code: code,
+      p_manifest_id: updateId,
+    });
+    if (error || typeof data !== 'boolean') {
+      // Server se pakka jawab nahi mila: update mat roko.
+      return true;
+    }
+    allowedCache = { updateId, allowed: data, at: Date.now() };
+    return data;
+  } catch {
+    return true;
+  }
+}
+
 /** Peeche update check + download. Kabhi throw nahi karta. */
 export async function checkForOtaUpdateInBackground(): Promise<void> {
   if (__DEV__ || !Updates.isEnabled) return;
@@ -58,6 +99,13 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
       return;
     }
     const updateId = result.manifest?.id ?? 'update';
+    // Is phone ka toggle OFF hai aur Update All bhi nahi hua,
+    // to ye update is phone ke liye hai hi nahi: chup chaap
+    // purana version chalta rahe, koi message nahi.
+    if (!(await updateAllowedForThisPhone(updateId))) {
+      lastStatus = { state: 'up-to-date', checkedAt: Date.now() };
+      return;
+    }
     lastStatus = { state: 'downloading', updateId };
     if (lastToastUpdateId !== updateId) {
       lastToastUpdateId = updateId;
