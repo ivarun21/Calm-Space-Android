@@ -71,7 +71,7 @@ describe('OTA bridge prebuild plugin', () => {
     expect(byName['expo.modules.updates.EXPO_RUNTIME_VERSION']).toBe('2.0.6');
     expect(byName['expo.modules.updates.ENABLED']).toBe('true');
     expect(byName['expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH']).toBe(
-      'NEVER',
+      'ALWAYS',
     );
     expect(byName['koi.aur.meta-data']).toBe('rehna-chahiye');
     // Koi duplicate meta-data nahi.

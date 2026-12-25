@@ -56,7 +56,10 @@ function applyOtaBridge(androidManifest, runtimeVersion) {
     'expo.modules.updates.ENABLED': 'true',
     'expo.modules.updates.EXPO_UPDATE_URL': UPDATE_URL,
     'expo.modules.updates.EXPO_RUNTIME_VERSION': String(runtimeVersion),
-    'expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH': 'NEVER',
+    // Varun, 25 Dec 2026: toggle gate hata, OTA sab phone me.
+    // Launch par native check bhi chale taaki JS poll kisi wajah
+    // se ruk jaye to bhi update phone tak pahunch jaye.
+    'expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH': 'ALWAYS',
     'expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS': '0',
   };
 
@@ -103,8 +106,8 @@ tasks.register('verifyOtaBridgeConfig') {
             problems.add('purana code-signing certificate AndroidManifest me pada hai')
         }
         if (!manifestText.contains('expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH') ||
-            !manifestText.contains('android:value="NEVER"')) {
-            problems.add('launch par native update check band nahi hai (toggle bypass hoga)')
+            !manifestText.contains('android:value="ALWAYS"')) {
+            problems.add('launch par native update check ALWAYS nahi hai (update phone tak nahi pahunchega)')
         }
         if (!manifestText.contains('expo.modules.updates.EXPO_RUNTIME_VERSION') ||
             !manifestText.contains('android:value="${runtimeVersion}"')) {
