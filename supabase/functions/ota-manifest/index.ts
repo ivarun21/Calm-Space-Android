@@ -157,7 +157,7 @@ serve(async (req) => {
   // Toggle OFF wale phone ko manifest hi mat do, warna native
   // check use download karke agle khulne par laga dega.
   const phoneCode = phoneCodeFromRequest(req)
-  if (phoneCode && !(await updateAllowedForPhone(phoneCode, parsed.id))) {
+  if (!phoneCode || !(await updateAllowedForPhone(phoneCode, parsed.id))) {
     return noUpdate()
   }
 

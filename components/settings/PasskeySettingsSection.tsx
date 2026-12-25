@@ -50,9 +50,13 @@ export function PasskeySettingsSection() {
 
   return (
     <View style={{ marginBottom: 8 }}>
-      {/* Testing ke liye Passkey wala word hataya (Varun, 25 Dec
-          2026): update aaya ya nahi, Settings dekhkar pata chalega.
-          Kaam waise hi rakha hai, sirf word gaya hai. */}
+      {/* Testing marker (Varun, 25 Dec 2026): Passkey word wapas
+          laaya hai taaki toggle ON wale phone par update aaya ya
+          nahi, Settings dekhkar pakka pata chale. Toggle OFF wale
+          phone par ye word nahi aana chahiye. */}
+      <Text style={{ color: '#171233', fontSize: 17, fontWeight: '700', marginBottom: 12 }}>
+        Passkey
+      </Text>
       {available ? (
         <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
           Sign in with fingerprint or face. No password needed.
