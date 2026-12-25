@@ -23,8 +23,7 @@ function verifyAndroidRelease({ app, pkg }) {
   // sakta, aur expo-updates bina us header ke manifest ko legacy
   // keh kar reject kar deta hai — 2.0.6 APK par isiliye update kabhi
   // aaya hi nahi, toast bhi nahi. Function wahi Pages manifest
-  // header ke saath deta hai; secret ho to signed, na ho to bina
-  // signature, 503 kabhi nahi. Seedha Pages URL ya aadha signing
+  // header ke saath deta hai; signature kabhi nahi lagta (APK me certificate nahi hai). Seedha Pages URL ya aadha signing
   // config wapas lag jaye to build rok do.
   if (expo?.updates?.enabled !== true ||
       expo?.updates?.url !== 'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest') {

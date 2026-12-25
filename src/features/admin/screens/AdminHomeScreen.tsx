@@ -43,7 +43,6 @@ import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
 import { AppUsageCard } from '@/components/admin/AppUsageCard';
 import { ContentReports } from '@/components/admin/ContentReports';
-import { PhoneUpdates } from '@/components/admin/PhoneUpdates';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
@@ -90,7 +89,7 @@ export default function AdminHome() {
     if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }
-  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'phones'>('reports');
+  const [moderationTab, setModerationTab] = useState<'reports' | 'posts'>('reports');
   // Community posts khule hon tabhi badge reset ho; Moderation
   // (reports) khulne se bina dekhi posts seen nahi hoti.
   useEffect(() => {
@@ -599,27 +598,11 @@ export default function AdminHome() {
         </TouchableOpacity>
       </View>
 
-      {/* Reported Posts / Phone Updates tabs sirf Moderation mein;
-          Community Posts khule hon to wahan nahi dikhte. */}
-      {moderationTab !== 'posts' && (
-      <View style={styles.modTabs}>
-        {([['reports', 'Reported Posts'], ['phones', 'Phone Updates']] as const).map(([key, label]) => (
-          <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setModerationTab(key)}
-            style={[styles.modTab, moderationTab === key && styles.modTabActive]}
-            accessibilityRole="button" accessibilityLabel={label}
-            accessibilityState={{ selected: moderationTab === key }}>
-            <Text style={[styles.modTabText, moderationTab === key && styles.modTabTextActive]} numberOfLines={1}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      )}
       {moderationTab === 'reports' ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
           <Text style={styles.modHeading}>High Priority Reports</Text>
           <ContentReports />
         </ScrollView>
-      ) : moderationTab === 'phones' ? (
-        <PhoneUpdates />
       ) : (
       <FlatList
         data={posts}
@@ -826,10 +809,5 @@ const styles = StyleSheet.create({
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
 
-  modTabs: { flexDirection: 'row', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#D9CFF5', marginBottom: 8 },
-  modTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },
-  modTabText: { fontSize: 13, fontWeight: '700', color: '#4B4560' },
-  modTabTextActive: { color: '#2E6BD8' },
   modHeading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
 });

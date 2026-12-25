@@ -37,7 +37,7 @@ import { verifyPlayIntegrityOnServer } from '@/lib/playIntegrity';
 import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
 import { useAppUsageTracking } from '@/lib/appUsage';
 import { useScreenActivityLogging } from '@/lib/screenActivity';
-import { checkForOtaUpdateInBackground } from '@/lib/otaUpdate';
+import { startOtaUpdates } from '@/lib/ota';
 import { topSafePadding } from '@/lib/topSafePadding';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
@@ -461,26 +461,9 @@ export default function RootLayout() {
     void verifyPlayIntegrityOnServer().catch(() => null);
   }, []);
 
-  // On-air update peeche download ho jata hai, agle restart par
-  // lagta hai. App khulte hi aur wapas foreground aane par check
-  // hota hai; slow/no internet par app kabhi nahi rukti.
-  useEffect(() => {
-    void checkForOtaUpdateInBackground();
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void checkForOtaUpdateInBackground();
-    });
-    // Push hote hi hand-to-hand pata chale: app khuli ho to har
-    // 20 second me peeche check, download shuru hote hi toast.
-    const timer = setInterval(() => {
-      if (AppState.currentState === 'active') {
-        void checkForOtaUpdateInBackground();
-      }
-    }, 20000);
-    return () => {
-      sub.remove();
-      clearInterval(timer);
-    };
-  }, []);
+  // OTA update: app khulte hi check shuru, har 5 second me
+  // peeche check, naya mile to download karke turant lag jaye.
+  useEffect(() => startOtaUpdates(), []);
 
   // Immersive mode: Android navigation buttons stay hidden app-wide,
   // an edge swipe reveals them briefly. Keyboard/dialogs/scrolling on

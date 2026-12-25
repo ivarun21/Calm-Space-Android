@@ -17,7 +17,6 @@ import { profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { logger } from '@/lib/logger';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
-import { markPhoneLoggedOut } from '@/lib/phoneDevice';
 import {
   beginPushLogout,
   endPushLogout,
@@ -170,15 +169,6 @@ async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
     // karne par signOut fail hone par bhi chat cache, private key
     // aur profile/role cache ud jaata tha aur user andar rehte
     // hue bhi apna data "Private" dekhne lagta tha.
-    // SignOut se pehle, login रहते hue hi Phone Updates list
-    // se is phone ka account hata do (Varun, 25 Dec 2026):
-    // logout ke baad naam/email/detail list me nahi dikhni
-    // chahiye. Fail ho to appUsage wala raasta phir koshish
-    // karega, logout isse rukega nahi.
-    await withNetworkTimeout(
-      markPhoneLoggedOut(), 5_000, 'Phone list update',
-    ).catch(() => undefined);
-
     const { error: signOutError } = await withNetworkTimeout(
       supabase.auth.signOut(), 15_000, 'Sign out',
     );

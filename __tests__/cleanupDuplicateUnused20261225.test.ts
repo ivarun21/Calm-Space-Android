@@ -30,7 +30,7 @@ describe('duplicate unused files saaf (25 Dec 2026)', () => {
     for (const file of [
       'docs/passkey-setup.md',
       'docs/email-code-setup.md',
-      'docs/ota-bridge-setup.md',
+      'docs/ota.md',
       '__tests__/passkey.test.ts',
       '__tests__/doodleDirectTouch20261225.test.ts',
     ]) {
