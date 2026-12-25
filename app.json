@@ -190,12 +190,8 @@
     },
     "extra": {
       "router": {},
-      "eas": {
-        "projectId": "d723afcd-f94c-4365-a334-bb9307e7ed0d"
-      },
       "expoPushProjectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa",
       "playIntegrityCloudProjectNumber": "188756484691"
-    },
-    "owner": "helpdeskcalm"
+    }
   }
 }
