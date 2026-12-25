@@ -14,11 +14,11 @@ describe('OTA sab phone ke liye', () => {
     expect(fn).toContain('mode: "all"');
   });
 
-  it('app toggle check nahi karta aur 5 second me check karta hai', () => {
+  it('app toggle check nahi karta aur 0.9 second me check karta hai', () => {
     const app = read('lib/otaUpdate.ts');
     expect(app).not.toContain('phone_update_allowed');
     expect(app).not.toContain('updateAllowedForThisPhone');
-    expect(app).toContain('}, 5000);');
+    expect(app).toContain('}, 900);');
     expect(app).toContain('Updates.reloadAsync()');
   });
 

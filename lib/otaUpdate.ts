@@ -7,7 +7,7 @@
 // baad me theek karenge. Phone Updates system (Moderation >
 // Phone Updates list) waise hi rehta hai, sirf update rokne
 // wala gate hata hai. Update time minimum: app khulte hi
-// check, phir har 5 second me peeche check, download hote hi
+// check, phir har 0.9 second me peeche check, download hote hi
 // turant lag jaye. Slow/no internet par ye chup-chaap ruk
 // jata hai, app kabhi nahi rukti.
 //
@@ -44,12 +44,12 @@ let pollStarted = false;
 export async function checkForOtaUpdateInBackground(): Promise<void> {
   if (__DEV__ || !Updates.isEnabled) return;
   // Push hote hi secondon me pata chale: pehli call ke baad har
-  // 5 second me peeche check chalta rehta hai.
+  // 0.9 second me peeche check chalta rehta hai (Varun: speed 0.9 second).
   if (!pollStarted) {
     pollStarted = true;
     setInterval(() => {
       void checkForOtaUpdateInBackground();
-    }, 5000);
+    }, 900);
   }
   if (checking) return;
   checking = true;
