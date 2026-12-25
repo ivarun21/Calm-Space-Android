@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useMemo, useRef } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS, useAnimatedStyle, useSharedValue,
@@ -25,6 +25,13 @@ export function PinchZoomView({
   const savedTx = useSharedValue(0);
   const savedTy = useSharedValue(0);
 
+  const onZoomEndRef = useRef(onZoomEnd);
+  onZoomEndRef.current = onZoomEnd;
+
+  // Gesture ek hi baar banein: har render par naye gesture banne se
+  // native touch handler dobara lagta tha aur neeche wale canvas
+  // ka cursor der se chalta tha (Varun, 25 Dec 2026).
+  const gesture = useMemo(() => {
   const pinch = Gesture.Pinch()
     .onUpdate((event) => {
       scale.value = Math.min(maxZoom, Math.max(1, savedScale.value * event.scale));
@@ -37,7 +44,7 @@ export function PinchZoomView({
         savedTx.value = 0;
         savedTy.value = 0;
       }
-      if (onZoomEnd) runOnJS(onZoomEnd)(scale.value);
+      if (onZoomEndRef.current) runOnJS(onZoomEndRef.current)(scale.value);
     });
 
   const pan = Gesture.Pan()
@@ -54,6 +61,9 @@ export function PinchZoomView({
       savedTy.value = ty.value;
     });
 
+  return Gesture.Simultaneous(pinch, pan);
+  }, [maxZoom, scale, savedScale, tx, ty, savedTx, savedTy]);
+
   const style = useAnimatedStyle(() => ({
     flex: 1,
     transform: [
@@ -64,7 +74,7 @@ export function PinchZoomView({
   }));
 
   return (
-    <GestureDetector gesture={Gesture.Simultaneous(pinch, pan)}>
+    <GestureDetector gesture={gesture}>
       <Animated.View style={style}>{children}</Animated.View>
     </GestureDetector>
   );
