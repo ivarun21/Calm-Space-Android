@@ -7,7 +7,7 @@ const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 describe('moderation location + help tabs 2026-12-26', () => {
   it('Moderation ke andar teeno upper button, har ek par apna number', () => {
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
-    expect(home).toContain("label: 'Reported Posts', count: reportCount");
+    expect(home).toContain("label: 'Reports', count: reportCount");
     expect(home).toContain("label: 'Location', count: locationCount");
     expect(home).toContain("label: 'Help', count: helpCount");
     expect(home).toContain('<UnreadBadge count={tab.count} />');

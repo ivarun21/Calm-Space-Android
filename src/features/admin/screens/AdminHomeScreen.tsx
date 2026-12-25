@@ -607,7 +607,7 @@ export default function AdminHome() {
       {moderationTab !== 'posts' ? (
         <View style={styles.modTabRow}>
           {([
-            { key: 'reports', label: 'Reported Posts', count: reportCount },
+            { key: 'reports', label: 'Reports', count: reportCount },
             { key: 'location', label: 'Location', count: locationCount },
             { key: 'help', label: 'Help', count: helpCount },
           ] as const).map((tab) => (

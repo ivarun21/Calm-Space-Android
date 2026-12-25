@@ -10,9 +10,9 @@ describe('Settings se duplicate User Reports hata (26 Dec 2026)', () => {
     expect(settings).not.toContain('User Reports');
   });
 
-  it('Moderation me Reported Posts wala ContentReports waisa hi hai', () => {
+  it('Moderation me Reports wala ContentReports waisa hi hai', () => {
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain('<ContentReports />');
-    expect(home).toContain("label: 'Reported Posts'");
+    expect(home).toContain("label: 'Reports'");
   });
 });

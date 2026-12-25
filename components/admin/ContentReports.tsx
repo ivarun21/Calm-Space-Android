@@ -96,7 +96,7 @@ const enrichReports = async (
   return { names: await namesLoad, previews: nextPreviews };
 };
 
-/** Admin review of user reports (content_reports table). */
+/** Admin review of all reports — community (post/comment) aur user, ek hi list (content_reports). */
 export function ContentReports() {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
@@ -322,8 +322,8 @@ export function ContentReports() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>User Reports</Text>
-      <Text style={styles.note}>Newest reports first. Load more to see older reports.</Text>
+      <Text style={styles.heading}>Reports</Text>
+      <Text style={styles.note}>Community and user reports together. Newest first.</Text>
       {unavailable && !loading ? (
         <View style={styles.errorCard}>
           <Text style={styles.errorText}>
@@ -347,7 +347,7 @@ export function ContentReports() {
                 {names[row.reported_user_id ?? ''] ?? 'Reported content'}
               </Text>
               <Text style={styles.note} numberOfLines={1}>
-                {row.target_type} • {formatDateTime(row.created_at)}
+                {row.target_type === 'user' ? 'User report' : `Community report • ${row.target_type}`} • {formatDateTime(row.created_at)}
               </Text>
             </View>
             <View style={[styles.statusPill, row.status === 'pending' ? styles.statusPending : styles.statusDone]}>
