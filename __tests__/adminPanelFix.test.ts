@@ -17,7 +17,7 @@ describe('admin panel fix 2026-12-21', () => {
   it('SOS card error par all clear nahi bolta', () => {
     const s = read('components/admin/AdminOverview.tsx');
     expect(s).toContain('SOS status unavailable');
-    expect(s).toContain('latest 50');
+    expect(s).not.toContain('latest 50');
   });
 
   it('reports reopen ho sakte hain, purani reports load-more se dikhti hain', () => {
@@ -30,7 +30,7 @@ describe('admin panel fix 2026-12-21', () => {
   it('activity log raw code nahi dikhata', () => {
     const s = read('components/admin/ActivityLogs.tsx');
     expect(s).toContain('Other activity');
-    expect(s).toContain('latest 500');
+    expect(s).not.toContain('latest 500');
   });
 
   it('comments newest pehle aate hain taaki naye comment dikhen', () => {

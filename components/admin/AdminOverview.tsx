@@ -319,10 +319,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
 
       {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
 
-      <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings (latest 50)</Text>
-      <Text style={styles.note}>
-        Search and the counts below cover only the latest 50 bookings.
-      </Text>
+      <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings</Text>
       <TextInput
         value={query}
         onChangeText={(t) => setQuery(t.replace(/[\u0000-\u001F\u007F]/g, ''))}
