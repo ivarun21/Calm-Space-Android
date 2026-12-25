@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type * as React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -20,41 +20,62 @@ export default function PinBoxes({ value, onChange, onComplete, label, autoFocus
 }) {
   const ownRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const inputRef = outerRef ?? ownRef;
+  // Keyboard band karke box par tap karne par keyboard nahi
+  // khulta tha (Varun, 26 Dec 2026): input pehle se focused
+  // hota tha, isliye focus() kuch nahi karta tha. Pehle blur,
+  // phir focus: keyboard har tap par pakka khulega.
+  const openKeyboard = () => {
+    inputRef.current?.blur();
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+  useEffect(() => {
+    if (!autoFocus) return;
+    const timer = setTimeout(openKeyboard, 350);
+    return () => clearTimeout(timer);
+    // Sirf pehli baar khulne par.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable
-        style={styles.boxes}
-        onPress={() => inputRef.current?.focus()}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-      >
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <View key={i} style={[styles.box, (value.length === i || (value.length === 6 && i === 5)) && styles.boxActive]}>
-            <Text style={styles.boxText}>{value[i] ? (showDigits ? value[i] : '●') : ''}</Text>
-          </View>
-        ))}
-      </Pressable>
-      <TextInput
-        ref={inputRef}
-        style={styles.hidden}
-        value={value}
-        onChangeText={(v) => {
-          const clean = v.replace(/\D/g, '').slice(0, 6);
-          onChange(clean);
-          if (clean.length === 6 && value.length < 6) onComplete?.(clean);
-        }}
-        keyboardType="number-pad"
-        secureTextEntry={!showDigits}
-        textContentType="oneTimeCode"
-        autoComplete="one-time-code"
-        maxLength={6}
-        autoFocus={autoFocus}
-        showSoftInputOnFocus
-        onFocus={onFocus}
-        accessibilityLabel={label}
-        caretHidden
-      />
+      <View style={styles.boxWrap}>
+        <Pressable
+          style={styles.boxes}
+          onPress={openKeyboard}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+        >
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <View key={i} style={[styles.box, (value.length === i || (value.length === 6 && i === 5)) && styles.boxActive]}>
+              <Text style={styles.boxText}>{value[i] ? (showDigits ? value[i] : '●') : ''}</Text>
+            </View>
+          ))}
+        </Pressable>
+        {/* Input boxon ke upar poora faila hai: tap seedha input
+            par lagta hai, isliye keyboard pakka khulta hai.
+            Pehle ye 1x1 chhupa tha aur tap sirf Pressable par
+            lagta tha. */}
+        <TextInput
+          ref={inputRef}
+          style={styles.hidden}
+          value={value}
+          onChangeText={(v) => {
+            const clean = v.replace(/\D/g, '').slice(0, 6);
+            onChange(clean);
+            if (clean.length === 6 && value.length < 6) onComplete?.(clean);
+          }}
+          keyboardType="number-pad"
+          secureTextEntry={!showDigits}
+          textContentType="oneTimeCode"
+          autoComplete="one-time-code"
+          maxLength={6}
+          showSoftInputOnFocus
+          onPressIn={openKeyboard}
+          onFocus={onFocus}
+          accessibilityLabel={label}
+          caretHidden
+        />
+      </View>
     </View>
   );
 }
@@ -62,6 +83,7 @@ export default function PinBoxes({ value, onChange, onComplete, label, autoFocus
 const styles = StyleSheet.create({
   wrap: { marginBottom: 18 },
   label: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
+  boxWrap: { position: 'relative' },
   boxes: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
   box: {
     width: 46, height: 58, borderRadius: 16, backgroundColor: '#F7F0FE',
@@ -70,6 +92,8 @@ const styles = StyleSheet.create({
   },
   boxActive: { borderColor: '#5B4BC4', borderWidth: 2 },
   boxText: { fontSize: 20, color: '#171233' },
-  hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
+  hidden: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    opacity: 0, color: 'transparent',
+  },
 });
-

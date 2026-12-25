@@ -150,7 +150,17 @@ export async function getKeyRecoveryNeeded(userId: string): Promise<boolean> {
 }
 
 export async function markKeyRecoveryNeeded(userId: string): Promise<void> {
+  // Naya Forgot matlab purani PIN verification khatm: bind
+  // pending nishan bhi hatao, warna gate PIN page skip kar
+  // dega. PIN ab ek baar phir aayega, phir nahi (Varun,
+  // 26 Dec 2026: jab tak Forget na karun PIN na poochhe).
+  await SecureStore.deleteItemAsync(`calm.pinBindPending.${userId}`)
+    .catch(() => undefined);
   await setKeyRecoveryNeeded(userId, true);
+}
+
+export async function clearKeyRecoveryNeeded(userId: string): Promise<void> {
+  await setKeyRecoveryNeeded(userId, false);
 }
 
 async function setKeyRecoveryNeeded(userId: string, needed: boolean): Promise<void> {
@@ -185,6 +195,16 @@ const pendingPasswordPair = new Map<string, KeyPair>();
 // kar deta hai. Nishan sirf PIN verify ke baad lagta hai, isliye
 // bina PIN daale data kabhi apne aap band nahi hota.
 const pinBindPendingKey = (userId: string) => `calm.pinBindPending.${userId}`;
+
+// PIN verify ho chuka hai, sirf password se band karna bacha
+// hai: gate is haalat mein PIN page dobara nahi dikhayega.
+export async function isPinBindPending(userId: string): Promise<boolean> {
+  try {
+    return (await SecureStore.getItemAsync(pinBindPendingKey(userId))) === '1';
+  } catch {
+    return false;
+  }
+}
 
 async function savePasswordKeyWrap(
   userId: string,
@@ -221,6 +241,12 @@ export async function bindRestoredKeyToPassword(userId: string): Promise<boolean
     } catch {
       logger.warn('PIN bind pending save failed');
     }
+    // PIN verify ho gaya aur data is phone par khula hai:
+    // recovery flag yahin saaf karo. Pehle flag laga rehta
+    // tha, isliye app dobara khulte hi PIN page phir aa jata
+    // tha, kai baar PIN daalne ke baad bhi (Varun, 26 Dec
+    // 2026). Ab PIN sirf agle Forgot par aayega.
+    await setKeyRecoveryNeeded(userId, false);
     return false;
   }
   if (bytesToBase64(pending.publicKey) === bytesToBase64(own.publicKey)) {
@@ -467,6 +493,22 @@ async function unlockPrivateDataInner(
       pendingPasswordPair.delete(userId);
       await SecureStore.deleteItemAsync(pinBindPendingKey(userId)).catch(() => undefined);
       return bound;
+    }
+    // Race: unlock chalte-chalte user ne PIN daal diya aur
+    // asal key phone par aa gayi. Stored dobara padho: woh
+    // published se milti ho to PIN ho chuka hai, flag mat
+    // lagao, asal key ko is password se band karke aage badho.
+    // Pehle yahin flag dobara lag jata tha aur PIN page har
+    // baar wapas aata tha (Varun, 26 Dec 2026).
+    const restoredNow = await getOwnKeyPair(userId);
+    if (restoredNow && !stale()
+      && bytesToBase64(restoredNow.publicKey) === published) {
+      await savePasswordKeyWrap(userId, restoredNow, pair);
+      await setKeyRecoveryNeeded(userId, false);
+      ownCache.set(userId, restoredNow);
+      cachePublicKey(userId, published);
+      pendingPasswordPair.delete(userId);
+      return restoredNow;
     }
     // Published key kisi aur (purani) password/PIN ki hai. Use
     // overwrite karna purana encrypted data kho dega, isliye yahan

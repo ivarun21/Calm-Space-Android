@@ -8,7 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import {
   bindRestoredKeyToPassword, bindRestoredKeyToPasswordWhenReady,
-  getKeyRecoveryNeeded, getOwnKeyPair, isPrivateKeyUnlockInFlight,
+  clearKeyRecoveryNeeded, getKeyRecoveryNeeded, getOwnKeyPair,
+  isPinBindPending, isPrivateKeyUnlockInFlight,
   onPrivateKeyUnlockSettled, ownKeyMatchesPublished, startFreshPrivateData,
 } from '@/lib/privateData';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -133,6 +134,20 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       }
       if (recoveryNeeded) {
         if (!alive) return;
+        // PIN pehle hi verify ho chuka hai (bind pending
+        // nishan) aur asal key phone par khuli hai: PIN page
+        // dobara mat dikhao, flag saaf karke seedha Home.
+        // PIN sirf Register ke baad set karne, ya Forgot ke
+        // baad ek baar aayega (Varun, 26 Dec 2026).
+        if (await isPinBindPending(userId)
+          && (await getOwnKeyPair(userId)) !== null) {
+          if (!alive) return;
+          await clearKeyRecoveryNeeded(userId);
+          saveClearCache();
+          setMode('clear');
+          return;
+        }
+        if (!alive) return;
         setMode('restore');
         const hasPin = await withNetworkTimeout(
           hasRecoveryPin(), 8000, 'Recovery PIN check',
@@ -236,7 +251,16 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     if (settledUserId !== userId || modeRef.current !== 'clear') return;
     void (async () => {
       // Local flag milte hi PIN page turant, server check peeche.
+      // Lekin PIN verify ho chuka ho (bind pending + key khuli)
+      // to page wapas kabhi nahi aayega.
       if (await getKeyRecoveryNeeded(userId)) {
+        if (modeRef.current !== 'clear') return;
+        if (await isPinBindPending(userId)
+          && (await getOwnKeyPair(userId)) !== null) {
+          await clearKeyRecoveryNeeded(userId);
+          saveClearCache();
+          return;
+        }
         if (modeRef.current !== 'clear') return;
         setMode('restore');
         const hasPin = await withNetworkTimeout(
