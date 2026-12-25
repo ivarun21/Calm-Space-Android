@@ -63,11 +63,14 @@ describe('recovery PIN gate, registration and PIN forgot', () => {
     const gate = read('components/RecoveryPinGate.tsx');
     expect(gate).toContain('Set Your Security PIN');
     // PIN set na ho to set screen turant dikhti hai, key ka wait
-    // nahi; save peeche retry ke saath chalta hai aur fail ho to
-    // PIN page wapas aata hai.
+    // nahi; save peeche retry ke saath chalta hai. Save fail ho
+    // to bhi PIN page wapas nahi aata (Varun, 25 Dec 2026):
+    // PIN phone par rakha rehta hai aur internet aate hi apne
+    // aap database mein save ho jata hai.
     expect(gate).toContain("if (!hasPin) {");
     expect(gate).toContain('isRecoveryPinSavePending(userId)');
-    expect(gate).toContain('onRecoveryPinSaveFailed');
+    expect(gate).not.toContain('onRecoveryPinSaveFailed');
+    expect(gate).toContain('resumePendingRecoveryPinSave(userId)');
     expect(gate).toContain('saveRecoveryPinInBackground(userId, email, enteredPin)');
     expect(gate).toContain('Enter Your Security PIN');
     expect(gate).toContain('Forgot PIN');

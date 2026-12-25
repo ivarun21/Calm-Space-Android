@@ -510,6 +510,10 @@ export async function clearPrivateDataKeys(userId: string): Promise<void> {
   try {
     await SecureStore.deleteItemAsync(storageKey(userId));
     await SecureStore.deleteItemAsync(recoveryNeededKey(userId));
+    // Database mein save hone ka intezaar karta PIN bhi phone
+    // se hatao (lib/recoveryPin.ts wali copy), warna logout ke
+    // baad bhi woh is phone par pada rahega.
+    await SecureStore.deleteItemAsync(`calm.pinPendingSave.${userId}`);
   } catch {
     logger.warn('Private key delete failed');
   }

@@ -1,4 +1,5 @@
 import nacl from 'tweetnacl';
+import * as SecureStore from 'expo-secure-store';
 import { supabase } from '@/lib/supabase';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 import {
@@ -81,19 +82,84 @@ export async function setRecoveryPin(
 }
 
 // PIN save peeche chalta rahe to user ko wait na karna pade.
-// Gate ko pata rahe ki save chal raha hai, warna woh PIN set
-// screen dobara dikha dega. Fail ho jaye to gate ko khabar
-// milti hai aur PIN page saaf message ke saath wapas aata hai.
-let pinSavePendingFor: string | null = null;
-const pinSaveFailListeners = new Set<() => void>();
+// Varun (25 Dec 2026): PIN daal diya phir bhi baar-baar maang
+// raha tha aur "check your connection" wala error aata tha,
+// kyunki save fail hote hi PIN page wapas aa jata tha aur app
+// band karne par pending save bhool jata tha. Ab PIN pehle
+// phone ke secure hisse mein rakh liya jata hai; database mein
+// save na ho to bhi page wapas nahi aata, app peeche ruk-ruk
+// kar try karta rehta hai aur internet aate hi apne aap save
+// ho jata hai. App dobara khule to wahi pending PIN wahi se
+// aage save hota hai, user se dobara nahi maanga jata. Save
+// pakka ho jane par phone wali copy hat jati hai. Logout par
+// bhi hat jati hai (clearPrivateDataKeys).
+const pendingPinKey = (userId: string) => `calm.pinPendingSave.${userId}`;
 
-export function isRecoveryPinSavePending(userId: string): boolean {
-  return pinSavePendingFor === userId;
+interface PendingPinSave { email: string; pin: string }
+
+async function readPendingPinSave(
+  userId: string,
+): Promise<PendingPinSave | null> {
+  try {
+    const raw = await SecureStore.getItemAsync(pendingPinKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingPinSave>;
+    if (!parsed.email || !parsed.pin || !isValidRecoveryPin(parsed.pin)) {
+      return null;
+    }
+    return { email: parsed.email, pin: parsed.pin };
+  } catch {
+    return null;
+  }
 }
 
-export function onRecoveryPinSaveFailed(listener: () => void): () => void {
-  pinSaveFailListeners.add(listener);
-  return () => { pinSaveFailListeners.delete(listener); };
+export async function hasPendingRecoveryPinSave(
+  userId: string,
+): Promise<boolean> {
+  return (await readPendingPinSave(userId)) !== null;
+}
+
+const pinSaveRunningFor = new Set<string>();
+
+export function isRecoveryPinSavePending(userId: string): boolean {
+  return pinSaveRunningFor.has(userId);
+}
+
+function runPendingPinSave(userId: string): void {
+  if (pinSaveRunningFor.has(userId)) return;
+  pinSaveRunningFor.add(userId);
+  void (async () => {
+    let waitMs = 2000;
+    try {
+      for (;;) {
+        const pending = await readPendingPinSave(userId);
+        // Phone wali copy hat gayi (save ho gaya ya logout):
+        // peeche wala kaam band.
+        if (!pending) return;
+        const ok = await setRecoveryPin(userId, pending.email, pending.pin)
+          .catch(() => false);
+        if (ok) {
+          // Beech mein naya PIN aa gaya ho to use mat hatao,
+          // woh agle chakkar mein save hoga.
+          const latest = await readPendingPinSave(userId);
+          if (latest && latest.pin === pending.pin
+            && latest.email === pending.email) {
+            await SecureStore.deleteItemAsync(pendingPinKey(userId))
+              .catch(() => undefined);
+            return;
+          }
+          waitMs = 2000;
+          continue;
+        }
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, waitMs);
+        });
+        waitMs = Math.min(waitMs * 2, 60_000);
+      }
+    } finally {
+      pinSaveRunningFor.delete(userId);
+    }
+  })();
 }
 
 export function saveRecoveryPinInBackground(
@@ -101,22 +167,28 @@ export function saveRecoveryPinInBackground(
   email: string,
   pin: string,
 ): void {
-  pinSavePendingFor = userId;
+  if (!isValidRecoveryPin(pin)) return;
   void (async () => {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const ok = await setRecoveryPin(userId, email, pin)
-        .catch(() => false);
-      if (ok) {
-        if (pinSavePendingFor === userId) pinSavePendingFor = null;
-        return;
-      }
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 2000 * (attempt + 1));
-      });
-    }
-    if (pinSavePendingFor === userId) pinSavePendingFor = null;
-    pinSaveFailListeners.forEach((listener) => listener());
+    // Pehle phone par rakho, phir peeche save chalao: beech
+    // mein app band ho jaye to bhi PIN yaad rahega.
+    await SecureStore.setItemAsync(
+      pendingPinKey(userId),
+      JSON.stringify({ email, pin } satisfies PendingPinSave),
+    ).catch(() => undefined);
+    runPendingPinSave(userId);
   })();
+}
+
+// App khulne par: pichhli baar ka pending PIN phone par pada
+// ho to use peeche save karna shuru kar do aur gate ko bata
+// do ki PIN set ho chuka hai, page dobara mat dikhao.
+export async function resumePendingRecoveryPinSave(
+  userId: string,
+): Promise<boolean> {
+  const pending = await readPendingPinSave(userId);
+  if (!pending) return false;
+  runPendingPinSave(userId);
+  return true;
 }
 
 // null = pata nahi chala (network/migration pending). Gate aisi

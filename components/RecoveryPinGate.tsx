@@ -16,7 +16,7 @@ import { journalEntriesKey, journalStorageKeys, toolkitGratitudeKey } from '@/li
 import { clearChatCacheForUser } from '@/lib/chatMessageCache';
 import {
   ensureAccountRecoveryWrap, hasRecoveryPin, isRecoveryPinSavePending,
-  isValidRecoveryPin, onRecoveryPinSaveFailed,
+  isValidRecoveryPin, resumePendingRecoveryPinSave,
   restoreKeyPairWithDetails, restoreKeyPairWithPin,
   saveRecoveryPinInBackground,
 } from '@/lib/recoveryPin';
@@ -121,6 +121,15 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       if (!alive) return;
       const fastClear = !recoveryNeeded && cachedClear === '1';
       if (fastClear) setMode('clear');
+      // Pichhli baar PIN daala tha par database mein save nahi
+      // ho paya tha: woh PIN phone par rakha hai, peeche save
+      // phir shuru kar do aur page dobara mat dikhao (Varun,
+      // 25 Dec 2026). Internet aate hi apne aap save ho jayega.
+      if (!recoveryNeeded
+        && await resumePendingRecoveryPinSave(userId)) {
+        if (alive) { saveClearCache(); setMode('clear'); }
+        return;
+      }
       if (recoveryNeeded) {
         if (!alive) return;
         setMode('restore');
@@ -250,14 +259,10 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     })();
   }), [userId]);
 
-  // Background PIN save fail ho jaye to PIN page wapas lao,
-  // taaki user ko lage nahi ki PIN lag gayi jab lagi hi nahi.
-  useEffect(() => onRecoveryPinSaveFailed(() => {
-    setError(
-      'Your PIN could not be saved. Please check your connection and set it again.',
-    );
-    setMode('set');
-  }), []);
+  // Background PIN save fail ho jaye to bhi PIN page wapas
+  // nahi aata (Varun, 25 Dec 2026): PIN phone par rakha hai,
+  // app peeche try karta rehta hai aur internet aate hi
+  // database mein apne aap save ho jata hai.
 
   // Back dabane par PIN gate bypass nahi hota (Varun, 21 Dec
   // 2026): PIN set/restore kiye bina aage koi tab nahi khulega.
@@ -293,8 +298,10 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       return;
     }
     setError(null);
-    // PIN save peeche chalta rahega, user turant home par jayega.
-    // Save fail ho to upar wala listener PIN page wapas layega.
+    // PIN pehle phone par rakh liya jata hai, save peeche
+    // chalta rahega, user turant home par jayega. Save fail
+    // ho to bhi page wapas nahi aayega; internet aate hi
+    // database mein apne aap save ho jayega.
     saveRecoveryPinInBackground(userId, email, enteredPin);
     // Fresh start / details-restore ke baad wali key bhi naye
     // password se band ho jaye, warna agle login par PIN phir
