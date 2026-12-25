@@ -36,6 +36,7 @@ export default function AdminSetting() {
   const adminId = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email)
     ? session!.user.id : null;
   const [loggingOut, setLoggingOut] = useState(false);
+  const [showCleanup, setShowCleanup] = useState(false);
   const handleLogout = async () => {
     if (loggingOut) return;
     Alert.alert(
@@ -112,40 +113,9 @@ export default function AdminSetting() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Quick Actions Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle} numberOfLines={1}>Quick Actions</Text>
-          
-          <View style={styles.actionGrid}>
-            <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
-              onPress={() => router.push('/admin/learning' as never)}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Open learning support and resource upload"
-            >
-              <View style={styles.actionIconContainer}>
-                <Ionicons name="book-outline" size={32} color="#5B4BC4" />
-              </View>
-              <Text style={styles.actionTitle} numberOfLines={2}>Learning Support</Text>
-              <Text style={styles.actionSubtitle} numberOfLines={2}>Add, edit or delete resources</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <AppVersionSettingsSection />
-        </View>
-
-        {/* Data Cleanup: purana operational data counts ke saath,
-            har delete par confirm. Private content kabhi nahi. */}
-        <View style={styles.section}>
-          <DataCleanupSection />
-        </View>
-
         {/* Account Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle} numberOfLines={1}>Account</Text>
+          <Text style={styles.sectionTitle} numberOfLines={1}>Personal Settings</Text>
           {!!adminProfile && (
             <View style={{ alignItems: 'center', marginVertical: 16 }}>
               <ProfileProgressRing percent={profileCompletionPercent(adminProfile)}>
@@ -164,7 +134,7 @@ export default function AdminSetting() {
           )}
           <AccountSettingsSection
             profile={adminProfile?.id === adminId ? adminProfile : null}
-            userId={adminId} />
+            userId={adminId} hideHelpSos />
           <MfaSettingsSection />
           <PasskeySettingsSection />
           <TouchableOpacity
@@ -188,6 +158,53 @@ export default function AdminSetting() {
 
           <BlockedUsersSection userId={adminId} />
 
+        </View>
+
+
+        {/* App Settings: Learning, version, Data Cleanup button. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle} numberOfLines={1}>App Settings</Text>
+          <View style={[styles.actionGrid, { marginTop: 16 }]}>
+            <TouchableOpacity
+              style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
+              onPress={() => router.push('/admin/learning' as never)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Open learning support and resource upload"
+            >
+              <View style={styles.actionIconContainer}>
+                <Ionicons name="book-outline" size={32} color="#5B4BC4" />
+              </View>
+              <Text style={styles.actionTitle} numberOfLines={2}>Learning Support</Text>
+              <Text style={styles.actionSubtitle} numberOfLines={2}>Add, edit or delete resources</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={{ marginTop: 16 }}>
+            <AppVersionSettingsSection />
+          </View>
+          <TouchableOpacity
+            style={[styles.logoutButton, { marginTop: 16 }]}
+            onPress={() => setShowCleanup((v) => !v)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Data Cleanup"
+            accessibilityState={{ expanded: showCleanup }}
+          >
+            <View style={styles.logoutContent}>
+              <View style={styles.logoutIconContainer}>
+                <Ionicons name="trash-outline" size={24} color="#171233" />
+              </View>
+              <View style={styles.logoutTextContainer}>
+                <Text style={styles.logoutText} numberOfLines={1}>Data Cleanup</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>Old data counts and cleanup</Text>
+              </View>
+              <Ionicons name={showCleanup ? 'chevron-up' : 'chevron-down'} size={20} color="#8A84A3" />
+            </View>
+          </TouchableOpacity>
+          {showCleanup ? <DataCleanupSection /> : null}
+        </View>
+
+        <View style={styles.section}>
           <TouchableOpacity
             style={[styles.logoutButton, loggingOut && { opacity: 0.6 }]}
             onPress={handleLogout}

@@ -41,7 +41,7 @@ function dobForForm(profile: Profile | null): string {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
 }
 
-export function AccountSettingsSection({ profile, userId, section = 'all' }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs' }) {
+export function AccountSettingsSection({ profile, userId, section = 'all', hideHelpSos = false }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs'; hideHelpSos?: boolean }) {
   const router = useRouter();
   // SOS Settings ke andar (Varun): helplines/location flow same route.
   const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
@@ -222,6 +222,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
 
       </>)}
       {section !== 'edit' && (<>
+      {!hideHelpSos && (<>
       <TouchableOpacity onPress={() => router.push(sosRoute as never)}
         accessibilityRole="button" accessibilityLabel="SOS emergency"
         style={{ backgroundColor: '#FBDCE6', borderRadius: 28, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
@@ -235,6 +236,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all' }: { p
         <Ionicons name="help-circle-outline" size={24} color={'#5B4BC4'} />
         <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Need Help?</Text>
       </TouchableOpacity>
+      </>)}
 
 
       <AdminRoleSwitchSection profile={profile} userId={userId} />
