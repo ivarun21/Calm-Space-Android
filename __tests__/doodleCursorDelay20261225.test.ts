@@ -16,8 +16,9 @@ describe('doodle cursor turant chale', () => {
     expect(doodle).not.toContain('liveD={liveD}');
   });
 
-  it('draw gesture har render par naya nahi banta', () => {
-    expect(doodle).toContain('const drawGesture = useMemo');
+  it('drawing plain touch par hai, koi gesture dobara nahi lagta', () => {
+    expect(doodle).toContain('onTouchStart={onCanvasTouchStart}');
+    expect(doodle).not.toContain('react-native-gesture-handler');
   });
 
   it('pinch/pan gesture har render par naya nahi banta', () => {

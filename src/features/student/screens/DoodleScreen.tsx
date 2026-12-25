@@ -3,14 +3,11 @@ import type * as React from 'react';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { PinchZoomView } from '@/components/PinchZoomView';
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
-import { Gesture } from 'react-native-gesture-handler';
-import { runOnJS } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -113,13 +110,6 @@ export default function EnhancedDoodle() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const [isSaving, setIsSaving] = useState(false);
-  // Pehli mount par native touch handler kabhi-kabhi lagta hi nahi
-  // tha: app kholkar seedha Doodle kholo to draw nahi hota tha,
-  // back Home jaakar dobara kholo to chal jata tha (Varun,
-  // 25 Dec 2026). Wahi dobara-kholna yahan khud kar dete hain:
-  // screen khulne ke thodi der baad canvas ek baar remount hota
-  // hai, drawing (paths) parent me hai isliye kuch khota nahi.
-  const [canvasEpoch, setCanvasEpoch] = useState(0);
 
   const [paths, setPaths] = useState<Stroke[]>([]);
   const liveSetterRef = useRef<((d: string) => void) | null>(null);
@@ -239,38 +229,93 @@ export default function EnhancedDoodle() {
     commitCurrentPath();
   }, [commitCurrentPath]);
 
-  // Work area ke touch gesture-handler se pakdo. Pehle PanResponder
-  // tha, par upar wala PinchZoomView bhi gesture-handler hai aur
-  // woh ek ungli ke touch beech me rok leta tha, isliye drawing
-  // band thi. Ab drawing bhi wahi system hai: ek ungli draw,
-  // do ungli zoom/pan, dono saath chal sakte hain.
-  // Gesture ek hi baar bane: har render par naya gesture banne se
-  // native touch handler baar-baar dobara lagta tha aur cursor
-  // der se chalta tha.
-  const drawGesture = useMemo(() => Gesture.Pan()
-    .minDistance(0)
-    .minPointers(1)
-    .maxPointers(1)
-    .onBegin((e) => { runOnJS(handleTouchStart)(e.x, e.y); })
-    .onUpdate((e) => { runOnJS(handleTouchMove)(e.x, e.y); })
-    .onEnd(() => { runOnJS(handleTouchEnd)(); })
-    .onFinalize(() => { runOnJS(handleTouchCancel)(); }),
-  [handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel]);
+  // Drawing seedha React Native touch par hai, gesture-handler par
+  // nahi. RNGH ka native handler pehli mount par kabhi-kabhi lagta
+  // hi nahi tha: app kholkar seedha Doodle kholo to draw nahi hota
+  // tha, back Home jaakar dobara kholo to chal jata tha (Varun,
+  // 25 Dec 2026, teen fix ke baad bhi). Plain touch har mount par
+  // turant chalta hai. Do ungli ka zoom/pan bhi yahin haath se
+  // gin lete hain, isliye canvas par koi native gesture nahi hai.
+  const [zoomTransform, setZoomTransform] = useState({ scale: 1, tx: 0, ty: 0 });
+  const zoomTransformRef = useRef(zoomTransform);
+  const pinchRef = useRef<null | {
+    startDist: number; startScale: number;
+    startTx: number; startTy: number; startMidX: number; startMidY: number;
+  }>(null);
+  const zoomQueuedRef = useRef(false);
+  const applyZoom = useCallback((next: { scale: number; tx: number; ty: number }) => {
+    zoomTransformRef.current = next;
+    zoomRef.current = next.scale;
+    if (zoomQueuedRef.current) return;
+    zoomQueuedRef.current = true;
+    requestAnimationFrame(() => {
+      zoomQueuedRef.current = false;
+      setZoomTransform(zoomTransformRef.current);
+      zoomLabelRef.current?.(zoomTransformRef.current.scale);
+    });
+  }, []);
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const remountOnce = () => {
-      // Ungli chal rahi ho to beech me remount mat karo, thoda ruk kar karo.
-      if (drawingRef.current) {
-        timer = setTimeout(remountOnce, 150);
-        return;
-      }
-      setCanvasEpoch(1);
-      queueLiveRedraw();
+  // Bahar wale safed dabbe ke touch ko canvas ke point me badlo:
+  // zoom beech se hota hai, isliye center se hisaab lagta hai.
+  const toCanvasPoint = useCallback((locationX: number, locationY: number) => {
+    const { scale, tx, ty } = zoomTransformRef.current;
+    const cx = CANVAS_WIDTH / 2;
+    const cy = CANVAS_HEIGHT / 2;
+    return {
+      x: cx + (locationX - cx - tx) / scale,
+      y: cy + (locationY - cy - ty) / scale,
     };
-    timer = setTimeout(remountOnce, 400);
-    return () => clearTimeout(timer);
-  }, [queueLiveRedraw]);
+  }, [CANVAS_WIDTH, CANVAS_HEIGHT]);
+
+  const onCanvasTouchStart = useCallback((event: any) => {
+    const touches = event.nativeEvent.touches;
+    if (touches.length >= 2) {
+      commitCurrentPath();
+      const [a, b] = touches;
+      const { scale, tx, ty } = zoomTransformRef.current;
+      pinchRef.current = {
+        startDist: Math.hypot(b.locationX - a.locationX, b.locationY - a.locationY) || 1,
+        startScale: scale, startTx: tx, startTy: ty,
+        startMidX: (a.locationX + b.locationX) / 2,
+        startMidY: (a.locationY + b.locationY) / 2,
+      };
+      return;
+    }
+    const t = touches[0];
+    const pt = toCanvasPoint(t.locationX, t.locationY);
+    handleTouchStart(pt.x, pt.y);
+  }, [commitCurrentPath, handleTouchStart, toCanvasPoint]);
+
+  const onCanvasTouchMove = useCallback((event: any) => {
+    const touches = event.nativeEvent.touches;
+    if (touches.length >= 2 && pinchRef.current) {
+      const [a, b] = touches;
+      const pinch = pinchRef.current;
+      const dist = Math.hypot(b.locationX - a.locationX, b.locationY - a.locationY) || 1;
+      const scale = Math.min(5.5, Math.max(1, pinch.startScale * dist / pinch.startDist));
+      const midX = (a.locationX + b.locationX) / 2;
+      const midY = (a.locationY + b.locationY) / 2;
+      const limit = 220 * (scale - 1);
+      const tx = scale <= 1 ? 0 : Math.min(limit, Math.max(-limit, pinch.startTx + midX - pinch.startMidX));
+      const ty = scale <= 1 ? 0 : Math.min(limit, Math.max(-limit, pinch.startTy + midY - pinch.startMidY));
+      applyZoom({ scale, tx, ty });
+      return;
+    }
+    if (touches.length === 1 && !pinchRef.current) {
+      const t = touches[0];
+      const pt = toCanvasPoint(t.locationX, t.locationY);
+      handleTouchMove(pt.x, pt.y);
+    }
+  }, [applyZoom, handleTouchMove, toCanvasPoint]);
+
+  const onCanvasTouchEnd = useCallback((event: any) => {
+    if (event.nativeEvent.touches.length === 0) {
+      pinchRef.current = null;
+      handleTouchEnd();
+    } else if (event.nativeEvent.touches.length < 2) {
+      pinchRef.current = null;
+    }
+  }, [handleTouchEnd]);
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -556,6 +601,10 @@ export default function EnhancedDoodle() {
         <View
           ref={canvasRef}
           collapsable={false}
+          onTouchStart={onCanvasTouchStart}
+          onTouchMove={onCanvasTouchMove}
+          onTouchEnd={onCanvasTouchEnd}
+          onTouchCancel={onCanvasTouchEnd}
           style={{
             // White paper on purpose: the eraser paints white, so the
             // sheet must stay white; only the frame is themed.
@@ -573,26 +622,27 @@ export default function EnhancedDoodle() {
             borderColor: '#D9CFF5',
           }}
         >
-          <PinchZoomView
-            key={canvasEpoch}
-            maxZoom={5.5}
-            drawGesture={drawGesture}
-            onZoomEnd={(zoom) => {
-              zoomRef.current = zoom;
-              zoomLabelRef.current?.(zoom);
+          <View
+            style={{
+              width: CANVAS_WIDTH,
+              height: CANVAS_HEIGHT,
+              transform: [
+                { translateX: zoomTransform.tx },
+                { translateY: zoomTransform.ty },
+                { scale: zoomTransform.scale },
+              ],
             }}
->
-              <View style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}>
-              <DoodleCanvas
-                paths={paths}
-                liveColor={isEraser ? '#fff' : currentColor}
-                liveWidth={isEraser ? eraserSize : brushSize}
-                width={CANVAS_WIDTH}
-                height={CANVAS_HEIGHT}
-                onRegisterLive={registerLive}
-              />
-              </View>
-          </PinchZoomView>
+            pointerEvents="none"
+          >
+            <DoodleCanvas
+              paths={paths}
+              liveColor={isEraser ? '#fff' : currentColor}
+              liveWidth={isEraser ? eraserSize : brushSize}
+              width={CANVAS_WIDTH}
+              height={CANVAS_HEIGHT}
+              onRegisterLive={registerLive}
+            />
+          </View>
         </View>
       </View>
 
