@@ -53,11 +53,11 @@ export function PasskeySettingsSection() {
       <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
         Passkey
       </Text>
-      <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
-        {available
-          ? 'Sign in with fingerprint or face. No password needed.'
-          : 'Coming soon. Sign in with your password as usual.'}
-      </Text>
+      {available ? (
+        <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
+          Sign in with fingerprint or face. No password needed.
+        </Text>
+      ) : null}
       {available ? items.map((item) => (
         <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
           <Text style={{ color: '#171233', flex: 1 }}>{item.friendlyName}</Text>
