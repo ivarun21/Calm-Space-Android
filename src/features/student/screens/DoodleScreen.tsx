@@ -7,7 +7,7 @@ import { PinchZoomView } from '@/components/PinchZoomView';
 import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -63,14 +63,22 @@ const CommittedStrokes = memo(function CommittedStrokes({ paths, width, height }
   );
 });
 
-const DoodleCanvas = memo(function DoodleCanvas({ paths, liveD, liveColor, liveWidth, width, height }: {
-  paths: Stroke[]; liveD: string; liveColor: string; liveWidth: number;
-  width: number; height: number;
+// Live stroke apni alag state rakhta hai: ungli chalte hi sirf ye
+// chhota SVG dobara banta hai, poori screen (palette, slider,
+// gesture) nahi. Pehle har frame poori screen render hoti thi aur
+// naya drawGesture banta tha, isliye purane phone par cursor
+// minuteon tak atka rehta tha (Varun, 25 Dec 2026).
+function LiveStroke({ liveColor, liveWidth, width, height, onRegister }: {
+  liveColor: string; liveWidth: number; width: number; height: number;
+  onRegister: (setter: ((d: string) => void) | null) => void;
 }) {
+  const [liveD, setLiveD] = useState('');
+  useEffect(() => {
+    onRegister(setLiveD);
+    return () => { onRegister(null); };
+  }, [onRegister]);
   return (
-    <View style={{ width: '100%', height: '100%' }}>
-      <CommittedStrokes paths={paths} width={width} height={height} />
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>
       <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         {liveD ? (
           <SvgPath
@@ -83,7 +91,19 @@ const DoodleCanvas = memo(function DoodleCanvas({ paths, liveD, liveColor, liveW
           />
         ) : null}
       </Svg>
-      </View>
+    </View>
+  );
+}
+
+const DoodleCanvas = memo(function DoodleCanvas({ paths, liveColor, liveWidth, width, height, onRegisterLive }: {
+  paths: Stroke[]; liveColor: string; liveWidth: number;
+  width: number; height: number;
+  onRegisterLive: (setter: ((d: string) => void) | null) => void;
+}) {
+  return (
+    <View style={{ width: '100%', height: '100%' }}>
+      <CommittedStrokes paths={paths} width={width} height={height} />
+      <LiveStroke liveColor={liveColor} liveWidth={liveWidth} width={width} height={height} onRegister={onRegisterLive} />
     </View>
   );
 });
@@ -95,9 +115,10 @@ export default function EnhancedDoodle() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [paths, setPaths] = useState<Stroke[]>([]);
-  // Live stroke har frame dikhe: points ref me rehte hain, frame
-  // par sirf live SVG path banta hai, poori screen nahi.
-  const [liveD, setLiveD] = useState('');
+  const liveSetterRef = useRef<((d: string) => void) | null>(null);
+  const registerLive = useCallback((setter: ((d: string) => void) | null) => {
+    liveSetterRef.current = setter;
+  }, []);
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [currentColor, setCurrentColor] = useState<string>('#222222');
   const [brushSize, setBrushSize] = useState<number>(5);
@@ -131,7 +152,7 @@ export default function EnhancedDoodle() {
     requestAnimationFrame(() => {
       redrawQueuedRef.current = false;
       const pts = livePointsRef.current;
-      setLiveD(pts.length
+      liveSetterRef.current?.(pts.length
         ? `M${pts[0].x},${pts[0].y}` + pts.slice(1).map((pt) => ` L${pt.x},${pt.y}`).join('')
         : '');
     });
@@ -216,14 +237,18 @@ export default function EnhancedDoodle() {
   // woh ek ungli ke touch beech me rok leta tha, isliye drawing
   // band thi. Ab drawing bhi wahi system hai: ek ungli draw,
   // do ungli zoom/pan, dono saath chal sakte hain.
-  const drawGesture = Gesture.Pan()
+  // Gesture ek hi baar bane: har render par naya gesture banne se
+  // native touch handler baar-baar dobara lagta tha aur cursor
+  // der se chalta tha.
+  const drawGesture = useMemo(() => Gesture.Pan()
     .minDistance(0)
     .minPointers(1)
     .maxPointers(1)
     .onBegin((e) => { runOnJS(handleTouchStart)(e.x, e.y); })
     .onUpdate((e) => { runOnJS(handleTouchMove)(e.x, e.y); })
     .onEnd(() => { runOnJS(handleTouchEnd)(); })
-    .onFinalize(() => { runOnJS(handleTouchCancel)(); });
+    .onFinalize(() => { runOnJS(handleTouchCancel)(); }),
+  [handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel]);
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -541,11 +566,11 @@ export default function EnhancedDoodle() {
               <View style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}>
               <DoodleCanvas
                 paths={paths}
-                liveD={liveD}
                 liveColor={isEraser ? '#fff' : currentColor}
                 liveWidth={isEraser ? eraserSize : brushSize}
                 width={CANVAS_WIDTH}
                 height={CANVAS_HEIGHT}
+                onRegisterLive={registerLive}
               />
               </View>
             </GestureDetector>
