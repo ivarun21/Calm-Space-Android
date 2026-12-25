@@ -1239,7 +1239,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   placeholder: {
-    width: 40,
+    width: 76,
   },
   searchContainer: {
     flexDirection: 'row',

@@ -49,6 +49,7 @@ export default function SupportPage() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Support Shelf</Text>
+        <View style={{ width: 76 }} />
       </View>
       {/* Support Content */}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>

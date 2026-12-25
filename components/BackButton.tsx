@@ -64,7 +64,9 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   fixedLook: {
-    width: 'auto',
+    // Fixed width: screen titles centre against a same-width spacer
+    // on the opposite side, so the title sits at the true centre.
+    width: 76,
     height: 'auto',
     minWidth: 36,
     minHeight: 36,

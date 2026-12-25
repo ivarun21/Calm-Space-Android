@@ -827,6 +827,7 @@ export default function ExpertClientPage() {
             {(searchQuery ? filteredSessions.length : sessionRequests.length)} request{(searchQuery ? filteredSessions.length : sessionRequests.length) !== 1 ? 's' : ''}
           </Text>
         </View>
+        <View style={{ width: 76, alignItems: 'flex-end' }}>
         <TouchableOpacity
           onPress={onRefresh}
           style={styles.refreshButton}
@@ -835,6 +836,7 @@ export default function ExpertClientPage() {
         >
           <Ionicons name="refresh-outline" size={24} color="#171233" />
         </TouchableOpacity>
+        </View>
       </View>
 
       {/* Content */}

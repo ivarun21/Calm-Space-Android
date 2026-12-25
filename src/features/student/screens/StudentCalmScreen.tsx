@@ -63,6 +63,7 @@ export default function StudentCalm() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>CALM Support</Text>
+        <View style={{ width: 76 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -164,7 +165,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingTop: HEADER_TOP_PADDING, paddingBottom: 15, paddingHorizontal: 20 },
   backButton: { backgroundColor: '#F7F0FE', borderRadius: 24, padding: 8, elevation: 3, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   backButtonText: { color: '#5B4BC4', fontWeight: 'bold' },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, marginRight: 44, fontWeight: '800', color: '#171233' },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: '#171233' },
   scrollContent: { paddingBottom: 40 },
   card: { backgroundColor: '#F7F0FE', borderRadius: 26, padding: 24, marginHorizontal: 20, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   cardTitle: { fontSize: 22, fontWeight: '800', color: '#171233', textAlign: 'center' },

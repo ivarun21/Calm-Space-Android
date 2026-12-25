@@ -457,6 +457,7 @@ export default function AdminHome() {
   const renderHomeContent = () => (
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
+        <View style={{ width: 48 }} />
         <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
           {homeSection === 'users' ? 'Users' : 'C.A.L.M Support Team'}
         </Text>
@@ -849,7 +850,7 @@ const styles = StyleSheet.create({
   retryBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, backgroundColor: '#E7E4FB', marginTop: 12 },
   retryBtnText: { color: '#171233', fontWeight: '700' },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
-  addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+  addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
 
   modHeading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },

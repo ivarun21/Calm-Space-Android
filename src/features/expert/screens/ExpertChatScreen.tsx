@@ -609,6 +609,7 @@ export default function ExpertChatPage() {
                             </View>
                         ) : null}
                     </View>
+                    <View style={{ width: 50 }} />
                 </TouchableOpacity>
                 <ProfileBioSheet
                     visible={bioSheetOpen}

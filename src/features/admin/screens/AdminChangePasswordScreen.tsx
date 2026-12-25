@@ -183,7 +183,7 @@ export default function AdminChangePassword() {
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Change Password</Text>
           </View>
 
-          <View style={{ width: 44 }} />
+          <View style={{ width: 76 }} />
         </View>
       </LinearGradient>
 

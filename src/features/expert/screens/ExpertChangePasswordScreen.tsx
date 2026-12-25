@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   backButton: { padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   backButtonText: { color: '#5B4BC4', fontSize: 16, fontWeight: '600' },
   headerTitle: { color: '#171233', fontSize: 20, fontWeight: 'bold', flex: 1, textAlign: 'center', paddingHorizontal: 8 },
-  refreshButton: { width: 44, height: 44 }, // placeholder to balance layout
+  refreshButton: { width: 76, height: 44 }, // placeholder to balance layout
 
   settingContainer: {
     padding: 20,
