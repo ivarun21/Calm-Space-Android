@@ -206,6 +206,78 @@ export async function isPinBindPending(userId: string): Promise<boolean> {
   }
 }
 
+// Band copy sirf phone par rakhi thi, isliye dusre phone,
+// reinstall ya bind pura hone se pehle logout par PIN phir
+// maangta tha (Varun, 26 Dec 2026). Ab wahi band copy database
+// mein bhi apne aap save hoti hai: woh naye password wali key
+// se band hai, database kholne wala use khol nahi sakta, aur
+// kisi bhi phone par wahi password se login karte hi woh khul
+// jati hai — PIN sirf ek baar, Forget ke baad. Database save
+// us pal fail ho (network) to band copy phone par pending
+// rehti hai aur peeche ruk-ruk kar save hoti rehti hai;
+// pending copy sirf ciphertext hai, logout par bhi rehti hai
+// taaki agle login par save pura hokar PIN na maange.
+const passwordWrapPendingKey = (userId: string) =>
+  `calm.passwordWrapPendingSave.${userId}`;
+const passwordWrapSaveRunningFor = new Set<string>();
+
+async function savePasswordWrapToDatabase(
+  userId: string,
+  wrapped: string,
+): Promise<boolean> {
+  try {
+    const { data, error } = await withNetworkTimeout(
+      supabase.rpc('set_password_key_wrap', { p_wrap: wrapped }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password key wrap save',
+    );
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+function runPendingPasswordWrapSave(userId: string): void {
+  if (passwordWrapSaveRunningFor.has(userId)) return;
+  passwordWrapSaveRunningFor.add(userId);
+  void (async () => {
+    let waitMs = 2000;
+    try {
+      for (;;) {
+        const pending = await SecureStore
+          .getItemAsync(passwordWrapPendingKey(userId)).catch(() => null);
+        if (!pending) return;
+        if (await savePasswordWrapToDatabase(userId, pending)) {
+          const latest = await SecureStore
+            .getItemAsync(passwordWrapPendingKey(userId)).catch(() => null);
+          if (latest === pending) {
+            await SecureStore.deleteItemAsync(passwordWrapPendingKey(userId))
+              .catch(() => undefined);
+            return;
+          }
+          waitMs = 2000;
+          continue;
+        }
+        await new Promise<void>((resolve) => { setTimeout(resolve, waitMs); });
+        waitMs = Math.min(waitMs * 2, 60_000);
+      }
+    } finally {
+      passwordWrapSaveRunningFor.delete(userId);
+    }
+  })();
+}
+
+/** App/login par bulao: pending band copy database mein save karo. */
+export async function resumePendingPasswordWrapSave(
+  userId: string,
+): Promise<boolean> {
+  const pending = await SecureStore
+    .getItemAsync(passwordWrapPendingKey(userId)).catch(() => null);
+  if (!pending) return false;
+  runPendingPasswordWrapSave(userId);
+  return true;
+}
+
 async function savePasswordKeyWrap(
   userId: string,
   own: KeyPair,
@@ -214,12 +286,17 @@ async function savePasswordKeyWrap(
   const wrapped = encryptForSelf(bytesToBase64(own.secretKey), passwordPair);
   if (!wrapped) return false;
   try {
+    // Pehle phone par pakka rakho (band copy + database pending
+    // copy), phir database save peeche chalao: beech mein app
+    // band ya logout ho jaye to bhi PIN dobara nahi aayega.
     await SecureStore.setItemAsync(passwordWrapKey(userId), wrapped);
+    await SecureStore.setItemAsync(passwordWrapPendingKey(userId), wrapped);
     await SecureStore.deleteItemAsync(pinBindPendingKey(userId));
   } catch {
     logger.warn('Password key wrap save failed');
     return false;
   }
+  runPendingPasswordWrapSave(userId);
   return true;
 }
 
@@ -254,7 +331,19 @@ export async function bindRestoredKeyToPassword(userId: string): Promise<boolean
     await SecureStore.deleteItemAsync(pinBindPendingKey(userId)).catch(() => undefined);
     return true;
   }
-  if (!await savePasswordKeyWrap(userId, own, pending)) return false;
+  if (!await savePasswordKeyWrap(userId, own, pending)) {
+    // PIN verify ho chuka hai, sirf band copy save fail hua:
+    // nishan laga kar flag saaf karo, warna PIN page har baar
+    // wapas aata tha. Agla unlock band copy bana kar database
+    // mein save kar dega, PIN dobara nahi aayega.
+    try {
+      await SecureStore.setItemAsync(pinBindPendingKey(userId), '1');
+    } catch {
+      logger.warn('PIN bind pending save failed');
+    }
+    await setKeyRecoveryNeeded(userId, false);
+    return false;
+  }
   pendingPasswordPair.delete(userId);
   await setKeyRecoveryNeeded(userId, false);
   return true;
@@ -285,8 +374,39 @@ async function openPasswordKeyWrap(
   published: string,
 ): Promise<KeyPair | null> {
   try {
-    const wrapped = await SecureStore.getItemAsync(passwordWrapKey(userId));
-    if (!wrapped) return null;
+    // Pehle is phone wali band copy, na mile ya na khule to
+    // database wali: PIN ek baar kisi phone par verify hua ho
+    // to band copy database mein save hai, is phone par wahi
+    // password se login karte hi khul jayegi, PIN nahi aayega.
+    const local = await SecureStore.getItemAsync(passwordWrapKey(userId))
+      ?? await SecureStore.getItemAsync(passwordWrapPendingKey(userId));
+    const openedLocal = local
+      ? openWrappedSecret(local, passwordPair, published) : null;
+    if (openedLocal) return openedLocal;
+    const { data, error } = await withNetworkTimeout(
+      supabase.rpc('get_password_key_wrap'),
+      AUTH_TIMEOUTS.lookupMs,
+      'Password key wrap check',
+    ).then((r) => r, () => ({ data: null, error: { code: 'network' } }));
+    if (error || typeof data !== 'string' || !data) return null;
+    const opened = openWrappedSecret(data, passwordPair, published);
+    if (opened) {
+      // Is phone par bhi rakh lo, agli baar network bina khule.
+      await SecureStore.setItemAsync(passwordWrapKey(userId), data)
+        .catch(() => undefined);
+    }
+    return opened;
+  } catch {
+    return null;
+  }
+}
+
+function openWrappedSecret(
+  wrapped: string,
+  passwordPair: KeyPair,
+  published: string,
+): KeyPair | null {
+  try {
     const secretB64 = decryptFrom(
       wrapped,
       bytesToBase64(passwordPair.publicKey),
@@ -433,6 +553,9 @@ async function unlockPrivateDataInner(
   const pair = await deriveKeyPairAsync(email, password);
   // Logout ho chuka hai: key na rakho, na publish karo, na flag lagao.
   if (stale()) return pair;
+  // Pichhli baar ki band copy database mein save hona baki ho
+  // to peeche save shuru kar do (PIN dobara nahi aayega).
+  void resumePendingPasswordWrapSave(userId);
   // Password reset ke baad nayi password se alag key banti hai. Agar
   // is phone par PIN se wapas laayi hui purani key rakhi hai aur woh
   // profile ki public key se milti hai, to use mat badlo, warna

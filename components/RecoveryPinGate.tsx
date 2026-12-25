@@ -10,7 +10,8 @@ import {
   bindRestoredKeyToPassword, bindRestoredKeyToPasswordWhenReady,
   clearKeyRecoveryNeeded, getKeyRecoveryNeeded, getOwnKeyPair,
   isPinBindPending, isPrivateKeyUnlockInFlight,
-  onPrivateKeyUnlockSettled, ownKeyMatchesPublished, startFreshPrivateData,
+  onPrivateKeyUnlockSettled, ownKeyMatchesPublished,
+  resumePendingPasswordWrapSave, startFreshPrivateData,
 } from '@/lib/privateData';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { journalEntriesKey, journalStorageKeys, toolkitGratitudeKey } from '@/lib/journalStorage';
@@ -103,6 +104,10 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
 
   useEffect(() => {
     let alive = true;
+    // Naye password wali band copy database mein save hona
+    // baki ho to peeche save shuru kar do: PIN ek hi baar
+    // aayega, Forget ke baad (Varun, 26 Dec 2026).
+    void resumePendingPasswordWrapSave(userId);
     void (async () => {
       // Slow network par PIN check fail ho to Try Again wali
       // screen kabhi nahi aati (Varun, 22 Dec 2026). App khud
