@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { registerPhoneDevice } from '@/lib/phoneDevice';
 
 // App usage time naapna: app khula aur saamne ho to har minute
 // heartbeat server ko jaata hai, wahan din ke hisaab se judta hai.
@@ -22,6 +23,9 @@ export function useAppUsageTracking(userId: string | null) {
   useEffect(() => {
     if (!userId) return;
     pendingSeconds.current = 0;
+    // Login hote hi phone ki jaankari (naam, code, IP, account)
+    // Support Team ki Phone Updates list me aa jaye.
+    void registerPhoneDevice();
     lastTickAt.current = AppState.currentState === 'active' ? Date.now() : null;
 
     const collect = () => {
@@ -39,6 +43,8 @@ export function useAppUsageTracking(userId: string | null) {
       void (async () => {
         try {
           const { error } = await supabase.rpc('record_app_usage', { p_seconds: seconds });
+          // Har heartbeat ke saath phone online bhi mark ho.
+          void registerPhoneDevice();
           // Safal ho to bheja hua time hata do. Fail ho (SQL abhi
           // nahi lagi, ya net band hai) to time rakho, agle
           // heartbeat par phir koshish hogi.

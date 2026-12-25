@@ -43,6 +43,7 @@ import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
 import { AppUsageCard } from '@/components/admin/AppUsageCard';
 import { ContentReports } from '@/components/admin/ContentReports';
+import { PhoneUpdates } from '@/components/admin/PhoneUpdates';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
@@ -89,7 +90,7 @@ export default function AdminHome() {
     if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }
-  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts'>('reports');
+  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts' | 'phones'>('reports');
   // Community posts khule hon tabhi badge reset ho; Moderation
   // (reports/experts) khulne se bina dekhi posts seen nahi hoti.
   useEffect(() => {
@@ -602,7 +603,7 @@ export default function AdminHome() {
           Community Posts khule hon to wahan nahi dikhte. */}
       {moderationTab !== 'posts' && (
       <View style={styles.modTabs}>
-        {([['reports', 'Reported Posts'], ['experts', 'Experts']] as const).map(([key, label]) => (
+        {([['reports', 'Reported Posts'], ['experts', 'Experts'], ['phones', 'Phone Updates']] as const).map(([key, label]) => (
           <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setModerationTab(key)}
             style={[styles.modTab, moderationTab === key && styles.modTabActive]}
             accessibilityRole="button" accessibilityLabel={label}
@@ -617,6 +618,8 @@ export default function AdminHome() {
           <Text style={styles.modHeading}>High Priority Reports</Text>
           <ContentReports />
         </ScrollView>
+      ) : moderationTab === 'phones' ? (
+        <PhoneUpdates />
       ) : moderationTab === 'experts' ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}>
           <View style={styles.expertSignupCard}>
@@ -857,7 +860,7 @@ const styles = StyleSheet.create({
   modTabs: { flexDirection: 'row', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#D9CFF5', marginBottom: 8 },
   modTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },
-  modTabText: { fontSize: 14, fontWeight: '700', color: '#4B4560' },
+  modTabText: { fontSize: 13, fontWeight: '700', color: '#4B4560' },
   modTabTextActive: { color: '#2E6BD8' },
   modHeading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
   expertSignupCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E3EAFB', borderRadius: 26, padding: 18, marginTop: 14, borderWidth: 1, borderColor: '#C9D8F5' },
