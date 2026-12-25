@@ -80,7 +80,7 @@ export default function StudentHome() {
   const params = useLocalSearchParams<{ registration: string; tab?: string }>();
   const [activeTab, setActiveTab] = useState(() =>
     params.tab && ['home', 'mood', 'peer'].includes(params.tab) ? params.tab : 'home');
-  usePrefetchRoutes(['/student/buddy-connect', '/student/student-setting', '/student/message', '/student/journal', '/student/doodle', '/student/toolkit-breathing', '/student/support']);
+  usePrefetchRoutes(['/student/buddy-connect', '/student/student-setting', '/student/message', '/student/journal', '/student/toolkit-breathing', '/student/support']);
   // Route param se tab badle to render me hi badlo, effect ka wait nahi.
   const [prevTabParam, setPrevTabParam] = useState(params.tab);
   if (prevTabParam !== params.tab) {

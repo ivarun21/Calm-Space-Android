@@ -338,6 +338,9 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         <Stack.Screen name="admin/(messages)/message" options={{ animation: 'none' }} />
         <Stack.Screen name="admin/(settings)/admin-setting" options={{ animation: 'none' }} />
         <Stack.Screen name="student/(chat)/message" options={{ animation: 'none' }} />
+        {/* Doodle par swipe-back band: native gesture drawing ki ungli chheen leta tha (Varun, 25 Dec 2026) */}
+        <Stack.Screen name="student/(wellbeing)/doodle" options={{ animation: 'none', gestureEnabled: false }} />
+        <Stack.Screen name="expert/(wellbeing)/doodle" options={{ animation: 'none', gestureEnabled: false }} />
       </Stack>
       {decision.action !== 'allow' && (
         <AppLoadingScreen overlay />

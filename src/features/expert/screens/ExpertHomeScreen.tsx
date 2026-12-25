@@ -62,7 +62,7 @@ export default function ExpertHome() {
   const keyboardInset = useKeyboardComposerInset();
   const blurTargetRef = useRef<React.ElementRef<typeof View>>(null);
   const router = useRouter();
-  usePrefetchRoutes(['/expert/expert-setting', '/expert/consultation', '/expert/expert-client', '/expert/schedule', '/expert/support', '/expert/journal', '/expert/doodle']);
+  usePrefetchRoutes(['/expert/expert-setting', '/expert/consultation', '/expert/expert-client', '/expert/schedule', '/expert/support', '/expert/journal']);
   const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
   // SOS/Settings ke tab bar se aane par wahi tab khule.
   const [activeTab, setActiveTab] = useState<'home' | 'mood' | 'community'>(() =>

@@ -7,7 +7,7 @@ import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Modal, PanResponder, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -345,23 +345,11 @@ export default function EnhancedDoodle() {
     }
   }, [handleTouchEnd]);
 
-  // Canvas ka touch PanResponder se: page khulte hi pehli baar
-  // mein hi draw shuru. Capture true hai taaki navigation ya
-  // koi upar wala responder ungli na chheen sake.
-  const touchHandlersRef = useRef({ onCanvasTouchStart, onCanvasTouchMove, onCanvasTouchEnd });
-  touchHandlersRef.current = { onCanvasTouchStart, onCanvasTouchMove, onCanvasTouchEnd };
-  const canvasPanResponder = useRef(PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onStartShouldSetPanResponderCapture: () => true,
-    onMoveShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponderCapture: () => true,
-    onPanResponderTerminationRequest: () => false,
-    onShouldBlockNativeResponder: () => true,
-    onPanResponderGrant: (event) => touchHandlersRef.current.onCanvasTouchStart(event),
-    onPanResponderMove: (event) => touchHandlersRef.current.onCanvasTouchMove(event),
-    onPanResponderRelease: (event) => touchHandlersRef.current.onCanvasTouchEnd(event),
-    onPanResponderTerminate: (event) => touchHandlersRef.current.onCanvasTouchEnd(event),
-  })).current;
+  // Canvas ka touch seedha onTouch par hai, PanResponder par bhi
+  // nahi: responder ki ladai me navigation/gesture ungli chheen
+  // leta tha aur work area me kuch banta hi nahi tha, update
+  // download hone ke baad bhi (Varun, 25 Dec 2026). onTouch
+  // har touch par seedha yahin aata hai, koi beech wala nahi.
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -649,9 +637,10 @@ export default function EnhancedDoodle() {
         <View
           ref={canvasRef}
           collapsable={false}
-          // Canvas touch ka malik rahe: beech stroke me koi aur
-          // responder (navigation swipe waghera) ungli na chheene.
-          {...canvasPanResponder.panHandlers}
+          onTouchStart={onCanvasTouchStart}
+          onTouchMove={onCanvasTouchMove}
+          onTouchEnd={onCanvasTouchEnd}
+          onTouchCancel={onCanvasTouchEnd}
           style={{
             // White paper on purpose: the eraser paints white, so the
             // sheet must stay white; only the frame is themed.
