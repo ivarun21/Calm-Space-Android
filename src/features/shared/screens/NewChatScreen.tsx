@@ -1,9 +1,10 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { searchPublicProfiles, type PeopleSearchProfile } from '@/lib/publicProfiles';
 import { normalizeSenderType } from '@/lib/chatConversationSafety';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
@@ -13,7 +14,7 @@ import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 export function peopleRoleLabel(type: string | null | undefined): string {
   switch (normalizeSenderType(type || '')) {

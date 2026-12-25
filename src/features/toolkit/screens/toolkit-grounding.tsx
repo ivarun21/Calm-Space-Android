@@ -1,10 +1,11 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
@@ -16,7 +17,7 @@ import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(60, 20);
 
 export default function ToolkitGrounding() {
   const router = useRouter();

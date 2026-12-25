@@ -1,7 +1,8 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
 import { formatDateTime } from '@/lib/utils';
@@ -44,7 +45,7 @@ const sortLocations = (rows: StudentLocation[]): StudentLocation[] =>
 
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
-const BACK_TOP_MARGIN = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
+const BACK_TOP_MARGIN = topSafePadding(40, 20);
 
 export default function AdminLocation() {
   const { session } = useAuth();

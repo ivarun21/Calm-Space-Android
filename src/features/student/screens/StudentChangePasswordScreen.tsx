@@ -1,9 +1,10 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
@@ -17,7 +18,7 @@ import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 export default function ChangePasswordScreen() {
   const keyboardInset = useKeyboardComposerInset();

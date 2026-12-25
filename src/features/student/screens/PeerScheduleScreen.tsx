@@ -1,9 +1,10 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { recordAudit } from '@/lib/integrity';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Modal, Platform, TextInput, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Modal, Platform, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -25,7 +26,7 @@ import { BackButton } from '@/components/BackButton';
 import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 interface TimeSlot {
   id?: string;

@@ -21,6 +21,7 @@ import {
   saveRecoveryPinInBackground,
 } from '@/lib/recoveryPin';
 import PinBoxes from '@/components/PinBoxes';
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
@@ -526,18 +527,6 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
               </>
             )}
 
-            {(mode === 'restore' || mode === 'forgot-details') && (
-              <TouchableOpacity
-                style={styles.closeButton}
-                onPress={() => { setError(null); setMode('skip-confirm'); }}
-                disabled={busy}
-                accessibilityRole="button"
-                accessibilityLabel="Skip restore"
-              >
-                <Ionicons name="close" size={26} color="#4B4560" />
-              </TouchableOpacity>
-            )}
-
             {mode === 'skip-confirm' && (
               <>
                 <Text style={styles.title}>Skip Restore?</Text>
@@ -608,6 +597,17 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
 
           </ScrollView>
         </KeyboardAvoidingView>
+        {(mode === 'restore' || mode === 'forgot-details') && (
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={() => { setError(null); setMode('skip-confirm'); }}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel="Skip restore"
+          >
+            <Ionicons name="close" size={26} color="#4B4560" />
+          </TouchableOpacity>
+        )}
       </LinearGradient>
     </View>
   );
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
   keyboard: { flex: 1 },
   scroll: {
     flexGrow: 1, justifyContent: 'center', paddingHorizontal: 34,
-    paddingTop: 60, paddingBottom: 28, maxWidth: 520, width: '100%',
+    paddingTop: topSafePadding(60, 36), paddingBottom: 28, maxWidth: 520, width: '100%',
     alignSelf: 'center',
   },
   title: {
@@ -654,8 +654,11 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
   error: { color: '#B3261E', fontSize: 14, lineHeight: 20, marginBottom: 14, textAlign: 'center' },
+  // Cross upar wali bar se neeche rahega, har phone par
+  // (Varun, 25 Dec 2026). Background upar tak waisa hi hai.
   closeButton: {
-    position: 'absolute', top: 0, right: 0, width: 44, height: 44,
+    position: 'absolute', top: topSafePadding(44, 12), right: 16,
+    width: 44, height: 44, zIndex: 2,
     alignItems: 'center', justifyContent: 'center',
   },
   linkWrap: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 14 },

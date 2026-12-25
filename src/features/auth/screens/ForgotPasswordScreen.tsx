@@ -18,6 +18,7 @@ import {
 } from '@/lib/forgotPassword';
 import { markKeyRecoveryNeeded } from '@/lib/privateData';
 import PinBoxes from '@/components/PinBoxes';
+import { topSafePadding } from '@/lib/topSafePadding';
 import { DateField } from '@/components/DateField';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
@@ -412,7 +413,7 @@ const styles = StyleSheet.create({
   keyboard: { flex: 1 },
   scrollContent: {
     flexGrow: 1, justifyContent: 'center', paddingHorizontal: 34,
-    paddingTop: 60, paddingBottom: 28, maxWidth: 520, width: '100%',
+    paddingTop: topSafePadding(60, 36), paddingBottom: 28, maxWidth: 520, width: '100%',
     alignSelf: 'center',
   },
   title: {

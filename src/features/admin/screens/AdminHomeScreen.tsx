@@ -1,6 +1,7 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import React, { useEffect, useRef, useState } from 'react';
 import { Colors } from '@/constants/Colors';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
@@ -63,8 +64,8 @@ const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
-const HOME_TOP_PADDING = Math.max(16, (StatusBar.currentHeight ?? 0) + 20);
-const COMMUNITY_TOP_PADDING = Math.max(20, (StatusBar.currentHeight ?? 0) + 20);
+const HOME_TOP_PADDING = topSafePadding(16, 20);
+const COMMUNITY_TOP_PADDING = topSafePadding(20, 20);
 
 export default function AdminHome() {
   const keyboardInset = useKeyboardComposerInset();

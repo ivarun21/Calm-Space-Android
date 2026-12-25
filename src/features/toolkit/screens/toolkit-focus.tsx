@@ -1,3 +1,4 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
@@ -6,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Animated, AppState, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateText } from '@/lib/validation';
@@ -18,8 +19,8 @@ import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 const stripControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
-const MODAL_TOP_MARGIN = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(60, 20);
+const MODAL_TOP_MARGIN = topSafePadding(50, 20);
 
 export default function ToolkitFocus() {
   const router = useRouter();

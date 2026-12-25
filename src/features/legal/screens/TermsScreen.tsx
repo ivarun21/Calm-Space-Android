@@ -1,7 +1,8 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 // Terms of service screen.
 import { useFonts } from 'expo-font';
 import { useRouter } from 'expo-router';
-import { ScrollView, StatusBar, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/Colors';
 import { globalStyles } from '@/constants/GlobalStyles';
@@ -9,7 +10,7 @@ import { BackButton } from '@/components/BackButton';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 
 // Keep the back button clear of taller status bars/notches.
-const BACK_TOP = Math.max(12, (StatusBar.currentHeight ?? 0) + 12);
+const BACK_TOP = topSafePadding(12, 12);
 
 export default function TermsPage() {
   const router = useRouter();

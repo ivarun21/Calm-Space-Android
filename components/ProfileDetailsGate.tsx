@@ -16,6 +16,7 @@ import {
 } from '@/api/Profile';
 import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
+import { topSafePadding } from '@/lib/topSafePadding';
 
 type Mode = 'checking' | 'clear' | 'update';
 
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
   keyboard: { flex: 1 },
   scroll: {
     flexGrow: 1, justifyContent: 'center', paddingHorizontal: 34,
-    paddingTop: 60, paddingBottom: 28, maxWidth: 520, width: '100%',
+    paddingTop: topSafePadding(60, 36), paddingBottom: 28, maxWidth: 520, width: '100%',
     alignSelf: 'center',
   },
   title: {

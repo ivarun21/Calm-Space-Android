@@ -1,3 +1,4 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { Colors } from '@/constants/Colors';
@@ -10,7 +11,7 @@ import { presenceLabel, withDateSeparators, type ChatListItem } from '@/lib/chat
 import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
 import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
 import { shouldCatchUp, shouldRetry , uniqueChannelName } from '@/lib/realtimeChannel';
-import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import {
     decryptMessageRows,
@@ -53,7 +54,7 @@ import { AutoRetry } from '@/components/AutoRetry';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 function formatTimestamp(timestamp: string) {
     const messageDate = new Date(timestamp);

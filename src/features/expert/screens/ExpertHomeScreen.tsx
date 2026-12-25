@@ -1,8 +1,9 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import { Colors } from '@/constants/Colors';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Keyboard, Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,7 +56,7 @@ import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 
 // Same header offset as the student front page, grown on devices
 // with a taller status bar/notch so nothing touches it.
-const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(40, 20);
 
 export default function ExpertHome() {
   const insets = useSafeAreaInsets();

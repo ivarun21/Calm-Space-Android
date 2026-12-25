@@ -14,6 +14,7 @@ import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
+import { topSafePadding } from '@/lib/topSafePadding';
 
 
 // Mental-health helplines. Tele-MANAS 14416 is intentionally not
@@ -258,12 +259,12 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: 20,
     alignItems: 'center',
-    paddingTop: 100,
+    paddingTop: topSafePadding(100, 76),
     paddingBottom: GLASS_TAB_BAR_SPACE,
   },
   backButton: {
     position: 'absolute',
-    top: 40,
+    top: topSafePadding(44, 12),
     left: 20,
     zIndex: 10,
     minWidth: 44,

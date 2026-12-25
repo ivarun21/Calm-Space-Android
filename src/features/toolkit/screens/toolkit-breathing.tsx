@@ -1,3 +1,4 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { recordAudit } from '@/lib/integrity';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
@@ -7,7 +8,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Asset } from 'expo-asset';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Animated, AppState, Easing, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, AppState, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BackButton } from '@/components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,7 +24,7 @@ const WindIcon: React.FC = () => (
 );
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 // Box Breathing Visual Guide component (imported from home page)
 function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: number; isActive?: boolean }) {

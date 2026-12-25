@@ -1,10 +1,11 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { FIELD_LIMITS, validateChatMessage, validateText } from '@/lib/validation';
 import { ChatMessage } from '@/types/Message';
@@ -58,7 +59,7 @@ import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(30, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(30, 20);
 
 const formatTime = (timestamp: string) => {
   const date = new Date(timestamp);

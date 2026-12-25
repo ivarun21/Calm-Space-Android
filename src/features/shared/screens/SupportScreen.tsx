@@ -1,6 +1,7 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { useRouter, useSegments, type Href } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import {ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
+import {ScrollView, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 
 import { Colors, Radius } from '@/constants/Colors';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
@@ -9,7 +10,7 @@ import { BackButton } from '@/components/BackButton';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 // Bundled icon with a text fallback so a missing/failed asset never
 // leaves an empty, unexplained tile.

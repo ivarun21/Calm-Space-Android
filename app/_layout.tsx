@@ -38,6 +38,7 @@ import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
 import { useAppUsageTracking } from '@/lib/appUsage';
 import { useScreenActivityLogging } from '@/lib/screenActivity';
 import { checkForOtaUpdateInBackground } from '@/lib/otaUpdate';
+import { topSafePadding } from '@/lib/topSafePadding';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -355,7 +356,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 1 }}
           accessibilityViewIsModal
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 90, elevation: 28, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24, paddingBottom: 24 + mfaKeyboardInset }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 90, elevation: 28, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24, paddingTop: topSafePadding(24, 24), paddingBottom: 24 + mfaKeyboardInset }}
         >
           <>
           <Text style={{ color: '#171233', fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
@@ -585,7 +586,7 @@ export default function RootLayout() {
               <StatusBar style="dark" />
               <AppUpdateGate />
               <OfflineBanner />
-              <Toast config={toastConfig}/>
+              <Toast config={toastConfig} topOffset={topSafePadding(40, 12)} />
               <AppAlertHost />
             </QueryProvider>
           </AuthProvider>

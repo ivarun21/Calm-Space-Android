@@ -1,3 +1,4 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
@@ -35,7 +36,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 type HelpMessage = { id: string; message: string; sender_id?: string | null; sender_type?: string; sender_name?: string | null; sender_email?: string | null; sender_registration_number?: number | null; created_at: string };
 

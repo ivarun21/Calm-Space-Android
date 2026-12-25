@@ -1,4 +1,5 @@
-import { ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { topSafePadding } from '@/lib/topSafePadding';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
@@ -6,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 export default function PrivacyPolicy() {
   const router = useRouter();

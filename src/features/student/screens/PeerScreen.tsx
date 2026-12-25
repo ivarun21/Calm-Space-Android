@@ -10,6 +10,7 @@ import { useProfile } from "@/api/Profile";
 import { useEffect, useState } from "react";
 import { ensureAutoSlots } from "@/lib/autoSchedule";
 import { PanelTabBar } from '@/components/PanelTabBar';
+import { topSafePadding } from '@/lib/topSafePadding';
 
 // embedded: Student Home ke Peer tab ke andar chalta hai, wahan
 // Home ki apni tab bar pehle se hai — dusri bar upar chipak jaati
@@ -66,7 +67,7 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
 
     return (
       <>
-        <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
+        <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={[styles.container, !embedded && { paddingTop: topSafePadding(50) }]}>
             {/* Header */}
             <View style={styles.header}>
                 <View style={styles.dateRow}>

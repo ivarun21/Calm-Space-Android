@@ -1,3 +1,4 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
@@ -13,7 +14,7 @@ import { getLocalDateKey } from '@/lib/moodSafety';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateText } from '@/lib/validation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
@@ -23,7 +24,7 @@ import { AutoRetry } from '@/components/AutoRetry';
 const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 interface GratitudeEntry {
   id: string;

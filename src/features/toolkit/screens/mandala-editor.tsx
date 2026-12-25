@@ -1,7 +1,8 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { memo, useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import type * as React from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, useWindowDimensions } from "react-native";
+import { BackHandler, View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, useWindowDimensions } from "react-native";
 import * as Sharing from "expo-sharing";
 import Svg, { Path } from "react-native-svg";
 import { mandalaTemplates } from "@/constants/data/mandala-data";
@@ -422,7 +423,7 @@ const styles = StyleSheet.create({
   // all remaining space so drawing gets most of the screen.
   content: {
     flex: 1,
-    paddingTop: Math.max(36, (StatusBar.currentHeight ?? 0) + 10),
+    paddingTop: topSafePadding(36, 10),
     paddingHorizontal: 8,
     paddingBottom: 14,
     gap: 8,

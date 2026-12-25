@@ -1,8 +1,9 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
-import { ActivityIndicator, View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
+import { ActivityIndicator, View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -51,7 +52,7 @@ import { AutoRetry } from '@/components/AutoRetry';
 import { markCommunitySeen, setCommunityOpen } from '@/lib/useCommunityBadge';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 // Expert ke post par photo ke aage chhota sa badge, taaki student
 // ko pata chale ye expert ki post hai. Student/peer ke liye kuch

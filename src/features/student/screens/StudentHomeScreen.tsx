@@ -1,7 +1,8 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import React, { useEffect, useState } from 'react';
-import { Image, ScrollView, Text, TouchableOpacity, View, StatusBar, useWindowDimensions } from 'react-native';
+import { Image, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -45,7 +46,7 @@ const C = {
   streakBg: '#FDEBD7', streakInk: '#C2610C', todayBg: '#E7E4FB', todayInk: '#5B4BC4',
 };
 
-const HEADER_TOP_PADDING = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(40, 20);
 const TAB_SPACE = 92;
 
 // Five faces in the design, mapped to existing mood values so slot

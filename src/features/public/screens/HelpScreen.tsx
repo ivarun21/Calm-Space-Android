@@ -1,6 +1,7 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
@@ -13,7 +14,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
-const BACK_TOP = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const BACK_TOP = topSafePadding(50, 20);
 
 export default function Help() {
   const keyboardInset = useKeyboardComposerInset();

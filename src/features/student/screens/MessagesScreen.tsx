@@ -1,3 +1,4 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Colors } from '@/constants/Colors';
@@ -5,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { decryptMessageRows, onPrivateKeyUnlockSettled } from '@/lib/privateData';
 import { isLockedText } from '@/lib/privateDataCrypto';
@@ -43,7 +44,7 @@ import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 export default function MessagesPage({ chatPathname = '/student/chat', newChatPathname = '/student/new-chat', panel = 'student' }: { chatPathname?: string; newChatPathname?: string; panel?: 'student' | 'admin' } = {}) {
   const router = useRouter();

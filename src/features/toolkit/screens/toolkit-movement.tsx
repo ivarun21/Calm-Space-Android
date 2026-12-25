@@ -1,14 +1,15 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { remainingMs, remainingSeconds } from '@/lib/toolkitLogic';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { AppState, Modal, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(60, 20);
 
 const SHAKE_STEPS = [
   { name: 'Shake Your Hands', duration: 10, instruction: 'Shake your hands vigorously! Let all the tension go!' },

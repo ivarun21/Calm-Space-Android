@@ -1,7 +1,8 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View , Linking } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View , Linking } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { usePermissions } from '@/lib/useAppPermissions';
@@ -16,8 +17,8 @@ import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
 
 // Keep the existing offsets, but grow them on devices with a taller status bar/notch.
-const BACK_TOP = Math.max(40, (StatusBar.currentHeight ?? 0) + 20);
-const CONTENT_TOP_PADDING = Math.max(100, (StatusBar.currentHeight ?? 0) + 76);
+const BACK_TOP = topSafePadding(40, 20);
+const CONTENT_TOP_PADDING = topSafePadding(100, 76);
 
 export default function Emergency() {
   const { session } = useAuth();

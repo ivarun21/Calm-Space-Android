@@ -9,6 +9,7 @@ import Animated, {
 import { Ionicons } from '@expo/vector-icons';
 import { useSignedStorageUrl } from '@/lib/signedStorageUrl';
 import { CommunityVideoPlayer } from './CommunityVideoPlayer';
+import { topSafePadding } from '@/lib/topSafePadding';
 
 // Community post ka media tap karte hi poore page par khul jata hai.
 // Photo pinch karke aur zoom ho sakti hai, double tap par bhi.
@@ -107,7 +108,7 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     position: 'absolute',
-    top: 44,
+    top: topSafePadding(44, 12),
     right: 18,
     width: 40,
     height: 40,
