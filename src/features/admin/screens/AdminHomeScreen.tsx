@@ -90,9 +90,9 @@ export default function AdminHome() {
     if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }
-  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'experts' | 'phones'>('reports');
+  const [moderationTab, setModerationTab] = useState<'reports' | 'posts' | 'phones'>('reports');
   // Community posts khule hon tabhi badge reset ho; Moderation
-  // (reports/experts) khulne se bina dekhi posts seen nahi hoti.
+  // (reports) khulne se bina dekhi posts seen nahi hoti.
   useEffect(() => {
     if (activeTab !== 'BuddyConnect' || moderationTab !== 'posts') return;
     setCommunityOpen(session?.user.id, true);
@@ -599,11 +599,11 @@ export default function AdminHome() {
         </TouchableOpacity>
       </View>
 
-      {/* Reported Posts / Experts tabs sirf Moderation mein;
+      {/* Reported Posts / Phone Updates tabs sirf Moderation mein;
           Community Posts khule hon to wahan nahi dikhte. */}
       {moderationTab !== 'posts' && (
       <View style={styles.modTabs}>
-        {([['reports', 'Reported Posts'], ['experts', 'Experts'], ['phones', 'Phone Updates']] as const).map(([key, label]) => (
+        {([['reports', 'Reported Posts'], ['phones', 'Phone Updates']] as const).map(([key, label]) => (
           <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setModerationTab(key)}
             style={[styles.modTab, moderationTab === key && styles.modTabActive]}
             accessibilityRole="button" accessibilityLabel={label}
@@ -620,35 +620,6 @@ export default function AdminHome() {
         </ScrollView>
       ) : moderationTab === 'phones' ? (
         <PhoneUpdates />
-      ) : moderationTab === 'experts' ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}>
-          <View style={styles.expertSignupCard}>
-            <Ionicons name="person-add-outline" size={24} color="#2E6BD8" />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.escalationTitle}>
-                {usersLoadFailed ? 'Experts could not be loaded' : `${stats.expertCount} Experts`}
-              </Text>
-              <Text style={styles.escalationSub}>
-                {usersLoadFailed ? 'Please check your connection and try again.' : 'Manage expert accounts in User Management'}
-              </Text>
-            </View>
-            {usersLoadFailed ? (
-            <AutoRetry onRetry={() => { void retryUsers(); }} />
-            ) : (
-            <TouchableOpacity activeOpacity={0.85} onPress={() => {
-              setUserTypeFilter('EXPERT');
-              setSearchQuery('');
-              setVisibleUserCount(30);
-              setHomeSection('users');
-              setActiveTab('home');
-            }}
-              accessibilityRole="button" accessibilityLabel="Review experts"
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
-              <Text style={{ color: '#2E6BD8', fontWeight: '800' }}>Review</Text>
-            </TouchableOpacity>
-            )}
-          </View>
-        </ScrollView>
       ) : (
       <FlatList
         data={posts}
@@ -855,13 +826,10 @@ const styles = StyleSheet.create({
   addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
 
-  escalationTitle: { fontSize: 16, fontWeight: '800', color: '#171233' },
-  escalationSub: { fontSize: 13, color: '#4B4560', marginTop: 3, lineHeight: 18 },
   modTabs: { flexDirection: 'row', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#D9CFF5', marginBottom: 8 },
   modTab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   modTabActive: { borderBottomWidth: 3, borderBottomColor: '#2E6BD8' },
   modTabText: { fontSize: 13, fontWeight: '700', color: '#4B4560' },
   modTabTextActive: { color: '#2E6BD8' },
   modHeading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
-  expertSignupCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E3EAFB', borderRadius: 26, padding: 18, marginTop: 14, borderWidth: 1, borderColor: '#C9D8F5' },
 });

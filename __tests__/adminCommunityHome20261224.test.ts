@@ -17,10 +17,10 @@ describe('admin home community posts 2026-12-24', () => {
       .toBeLessThan(overview.indexOf('Community Posts'));
   });
 
-  it('Moderation me Community Posts tab nahi, sirf Reported Posts aur Experts', () => {
+  it('Moderation me Community Posts tab nahi, sirf Reported Posts aur Phone Updates', () => {
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain(
-      "[['reports', 'Reported Posts'], ['experts', 'Experts']]",
+      "[['reports', 'Reported Posts'], ['phones', 'Phone Updates']]",
     );
     expect(home).not.toContain("['posts', 'Community Posts']");
   });

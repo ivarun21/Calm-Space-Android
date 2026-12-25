@@ -3,15 +3,15 @@ import { join } from 'path';
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
 
-// Varun (25 Dec 2026): Moderation me Experts tab ke side me
+// Varun (25 Dec 2026): Moderation me Reported Posts tab ke side me
 // "Phone Updates" tab. Jo bhi login kare, phone ka naam, IP
 // address, phone ka code aur kaunsa account login hai — list
 // bane. Dusra section: jo user abhi online hain. Code system
 // har kisi ko pata na ho.
 describe('Phone Updates tab', () => {
-  it('Moderation me Experts ke side me Phone Updates tab hai', () => {
+  it('Moderation me Reported Posts ke side me Phone Updates tab hai', () => {
     const admin = read('src/features/admin/screens/AdminHomeScreen.tsx');
-    expect(admin).toContain("['experts', 'Experts'], ['phones', 'Phone Updates']");
+    expect(admin).toContain("['reports', 'Reported Posts'], ['phones', 'Phone Updates']");
     expect(admin).toContain("moderationTab === 'phones'");
     expect(admin).toContain('<PhoneUpdates />');
   });
