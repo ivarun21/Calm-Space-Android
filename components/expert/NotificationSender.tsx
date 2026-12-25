@@ -44,7 +44,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label} numberOfLines={2}>Send Announcement</Text>
+      <Text style={styles.label}>Send Announcement</Text>
       <TextInput
         style={styles.input}
         placeholder="Title"
@@ -86,7 +86,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
             { text: 'Peer Listeners', onPress: () => setForm({...form, receiver_type: 'PEERS'}) },
           ]);
         }}>
-          <Text numberOfLines={1} style={{ color: '#171233', fontWeight: '600' }}>{AUDIENCE_LABELS[form.receiver_type] ?? 'Everyone'}</Text>
+          <Text style={{ color: '#171233', fontWeight: '600' }}>{AUDIENCE_LABELS[form.receiver_type] ?? 'Everyone'}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

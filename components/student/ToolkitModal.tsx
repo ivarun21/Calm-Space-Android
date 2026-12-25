@@ -57,7 +57,7 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
               accessibilityRole="button" accessibilityLabel="Close self-help toolkit">
               <Ionicons name="arrow-back" size={20} color="#171233" />
             </TouchableOpacity>
-            <Text style={styles.title} numberOfLines={1}>Self-help Toolkit</Text>
+            <Text style={styles.title}>Self-help Toolkit</Text>
             <View style={{ width: 44 }} />
           </View>
 
@@ -90,7 +90,7 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
                   onPress={() => openToolkit(item.route)}
                   accessibilityRole="button" accessibilityLabel={item.name}>
                   {renderIcon(item, 50)}
-                  <Text style={styles.itemText} numberOfLines={2}>{item.name}</Text>
+                  <Text style={styles.itemText}>{item.name}</Text>
                 </TouchableOpacity>
               ))}
             </View>

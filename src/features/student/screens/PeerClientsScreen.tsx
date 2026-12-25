@@ -718,7 +718,7 @@ export default function PeerClientsPage() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Clients</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>My Clients</Text>
           {!!profile?.registration_number && (
             <Text style={styles.headerSubtitle}>
               Reg No: {profile.registration_number}
@@ -828,7 +828,7 @@ export default function PeerClientsPage() {
               {/* Client Header */}
               <View style={styles.clientHeader}>
                 <View style={styles.clientInfo}>
-                  <Text style={styles.clientName} numberOfLines={1}>{client.studentName}</Text>
+                  <Text style={styles.clientName}>{client.studentName}</Text>
                   <Text style={styles.clientReg}>Reg: {client.studentReg}</Text>
                 </View>
                 <View
@@ -861,7 +861,7 @@ export default function PeerClientsPage() {
                 {!!client.studentCourse && (
                   <View style={styles.detailRow}>
                     <Ionicons name="school-outline" size={16} color={'#5B4BC4'} />
-                    <Text style={styles.detailText} numberOfLines={2}>{facultyLabel(client.studentCourse) || client.studentCourse}</Text>
+                    <Text style={styles.detailText}>{facultyLabel(client.studentCourse) || client.studentCourse}</Text>
                   </View>
                 )}
                 <View style={styles.detailRow}>
@@ -890,7 +890,7 @@ export default function PeerClientsPage() {
               {!!client.notes && (
                 <View style={styles.notesContainer}>
                   <Text style={styles.notesLabel}>Notes:</Text>
-                  <Text style={styles.notesText} numberOfLines={4}>{client.notes}</Text>
+                  <Text style={styles.notesText}>{client.notes}</Text>
                 </View>
               )}
 

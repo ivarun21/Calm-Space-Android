@@ -180,7 +180,7 @@ export default function AdminChangePassword() {
 
           <View style={styles.headerTitleContainer}>
             <Ionicons name="key-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Change Password</Text>
           </View>
 
           <View style={{ width: 44 }} />
@@ -190,7 +190,7 @@ export default function AdminChangePassword() {
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Greeting */}
-        <Text style={styles.greeting} numberOfLines={1} adjustsFontSizeToFit>Hello, {profile?.name || 'Support Team'}!</Text>
+        <Text style={styles.greeting} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Hello, {profile?.name || 'Support Team'}!</Text>
 
         {/* Current Password */}
         <View style={styles.inputCard}>
@@ -264,7 +264,7 @@ export default function AdminChangePassword() {
         {/* Change Password Button */}
         <TouchableOpacity style={[styles.changeButton, isSubmitting && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isSubmitting} accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}>
           <Ionicons name="shield-checkmark" size={24} color="white" />
-          <Text style={styles.changeButtonText} numberOfLines={1}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
+          <Text style={styles.changeButtonText}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
         </TouchableOpacity>
       </ScrollView>
       </KeyboardAvoidingView>

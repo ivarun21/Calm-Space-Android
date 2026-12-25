@@ -512,7 +512,7 @@ export default function EnhancedDoodle() {
         <View style={{ width: 56, alignItems: 'flex-start' }}>
           <BackButton onPress={handleClose} accessibilityLabel="Go back" />
         </View>
-        <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
           Digital Doodle
         </Text>
         <View style={{ width: 56, alignItems: 'flex-end' }}>

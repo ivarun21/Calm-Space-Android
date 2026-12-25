@@ -62,7 +62,7 @@ export default function StudentCalm() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>CALM Support</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>CALM Support</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -155,7 +155,7 @@ export default function StudentCalm() {
 const SupportButton = ({ label, onPress }: { label: string, onPress: () => void }) => (
   <TouchableOpacity style={styles.supportBtn} onPress={onPress}>
     <AppIcon name="connect" size={44} />
-    <Text style={styles.supportLabel} numberOfLines={3}>{label}</Text>
+    <Text style={styles.supportLabel}>{label}</Text>
   </TouchableOpacity>
 );
 

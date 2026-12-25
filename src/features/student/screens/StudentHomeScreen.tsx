@@ -233,7 +233,7 @@ export default function StudentHome() {
                 <Text style={{ color: C.streakInk, fontSize: 12, fontWeight: '700' }}>{streak}-Day Streak</Text>
               </View>
             )}
-            <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 }} numberOfLines={2}>{getGreeting()}</Text>
+            <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 }}>{getGreeting()}</Text>
             <Text style={{ color: C.sub, fontSize: 15, marginTop: 6 }}>Take a gentle breath and check in with yourself.</Text>
 
             <View style={{ backgroundColor: C.checkin, borderRadius: 28, padding: 20, marginTop: 22, shadowColor: '#8B7AC8', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
@@ -464,6 +464,6 @@ const HomeButton: React.FC<{ icon: AppIconName; label: string; onPress: () => vo
       <AppIcon name={icon} size={46} />
       <UnreadBadge count={badge ?? 0} />
     </View>
-    <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
+    <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
   </TouchableOpacity>
 );

@@ -274,8 +274,8 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
           <Ionicons name="book-outline" size={28} color="#5B4BC4" />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.learningTitle} numberOfLines={1}>Learning Support</Text>
-          <Text style={styles.learningSub} numberOfLines={2}>Add, edit or delete resources</Text>
+          <Text style={styles.learningTitle}>Learning Support</Text>
+          <Text style={styles.learningSub}>Add, edit or delete resources</Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
       </TouchableOpacity>
@@ -371,7 +371,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         <Text style={styles.note}>No bookings found.</Text>
       ) : shownBookings.map((booking) => (
         <View key={booking.id} style={styles.bookingCard}>
-          <Text style={styles.bookingTitle} numberOfLines={2}>
+          <Text style={styles.bookingTitle}>
             {booking.studentName} → {booking.expertName}
           </Text>
           <Text style={styles.note}>

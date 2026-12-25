@@ -59,8 +59,8 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
             accessible={false}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.username} numberOfLines={1}>{post.author_username}</Text>
-            <Text style={styles.time} numberOfLines={1}>
+            <Text style={styles.username}>{post.author_username}</Text>
+            <Text style={styles.time}>
               {post.author_type ? `${post.author_type} \u00b7 ` : ''}{formatRelativeTime(post.created_at)}
             </Text>
           </View>

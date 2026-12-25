@@ -80,10 +80,10 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           <Text style={styles.avatarText}>{(user.name || 'U').charAt(0).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-          <Text style={styles.userName} numberOfLines={2}>{user.name}</Text>
-          <Text style={styles.userSub} numberOfLines={1}>User #{user.reg_no || '—'}</Text>
+          <Text style={styles.userName}>{user.name}</Text>
+          <Text style={styles.userSub}>User #{user.reg_no || '—'}</Text>
           {isReviewerAccount(user) ? (
-            <Text style={styles.reviewerNote} numberOfLines={2}>
+            <Text style={styles.reviewerNote}>
               Play reviewer account — do not delete
             </Text>
           ) : null}
@@ -105,11 +105,11 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
         <View style={styles.row}>
           <View style={styles.col}>
             <Text style={styles.label}>REG. NUMBER</Text>
-            <Text style={styles.value} numberOfLines={2}>{user.reg_no || 'N/A'}</Text>
+            <Text style={styles.value}>{user.reg_no || 'N/A'}</Text>
           </View>
           <View style={styles.col}>
             <Text style={styles.label}>PHONE</Text>
-            <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>{user.phone || 'N/A'}</Text>
+            <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{user.phone || 'N/A'}</Text>
           </View>
         </View>
 
@@ -118,11 +118,11 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
             <View style={styles.row}>
               <View style={styles.col}>
                 <Text style={styles.label}>EMAIL</Text>
-                <Text style={styles.value} numberOfLines={2}>{user.email || 'N/A'}</Text>
+                <Text style={styles.value}>{user.email || 'N/A'}</Text>
               </View>
               <View style={styles.col}>
                 <Text style={styles.label}>COURSE</Text>
-                <Text style={styles.value} numberOfLines={2}>{user.course || 'N/A'}</Text>
+                <Text style={styles.value}>{user.course || 'N/A'}</Text>
               </View>
             </View>
         </View>

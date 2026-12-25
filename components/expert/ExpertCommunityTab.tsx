@@ -43,8 +43,8 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
         >
           <Image source={profilePics[item.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.avatar} accessible={false} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.authorName} numberOfLines={1}>{item.author_name || 'User'}</Text>
-            <Text style={styles.time} numberOfLines={1}>
+            <Text style={styles.authorName}>{item.author_name || 'User'}</Text>
+            <Text style={styles.time}>
               {authorRoleLabel(item.author_type)}{dateTime ? ` • ${dateTime}` : ''}
             </Text>
           </View>
@@ -174,7 +174,7 @@ export const ExpertCommunityTab = ({
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={[styles.header, { paddingTop: Math.max(50, insets.top + 15) }]}>
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Expert Community</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Expert Community</Text>
         <TouchableOpacity
           style={styles.addButton}
           onPress={onAddPost}

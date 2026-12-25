@@ -18,8 +18,8 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`Students, ${stats.studentCount}`}
         accessibilityState={{ selected: userTypeFilter === 'STUDENT' }}
       >
-        <Text style={[styles.statValue, { color: '#5B4BC4' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.studentCount}</Text>
-        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Students</Text>
+        <Text style={[styles.statValue, { color: '#5B4BC4' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{stats.studentCount}</Text>
+        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Students</Text>
       </TouchableOpacity>
 
       <TouchableOpacity activeOpacity={0.85}
@@ -29,8 +29,8 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`Experts, ${stats.expertCount}`}
         accessibilityState={{ selected: userTypeFilter === 'EXPERT' }}
       >
-        <Text style={[styles.statValue, { color: '#2E6BD8' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.expertCount}</Text>
-        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Experts</Text>
+        <Text style={[styles.statValue, { color: '#2E6BD8' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{stats.expertCount}</Text>
+        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Experts</Text>
       </TouchableOpacity>
 
       <TouchableOpacity activeOpacity={0.85}
@@ -40,8 +40,8 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`Peers, ${stats.peerCount}`}
         accessibilityState={{ selected: userTypeFilter === 'PEER' }}
       >
-        <Text style={[styles.statValue, { color: '#9D174D' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.peerCount}</Text>
-        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Peers</Text>
+        <Text style={[styles.statValue, { color: '#9D174D' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{stats.peerCount}</Text>
+        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Peers</Text>
       </TouchableOpacity>
 
       <TouchableOpacity activeOpacity={0.85}
@@ -51,8 +51,8 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`Admin, ${stats.adminCount}`}
         accessibilityState={{ selected: userTypeFilter === 'ADMIN' }}
       >
-        <Text style={[styles.statValue, { color: '#B45309' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.adminCount}</Text>
-        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Admin</Text>
+        <Text style={[styles.statValue, { color: '#B45309' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{stats.adminCount}</Text>
+        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Admin</Text>
       </TouchableOpacity>
 
       <TouchableOpacity activeOpacity={0.85}
@@ -62,8 +62,8 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
         accessibilityLabel={`All users, ${stats.totalCount}`}
         accessibilityState={{ selected: userTypeFilter === null }}
       >
-        <Text style={[styles.statValue, { color: '#3E9B63' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.totalCount}</Text>
-        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>All Users</Text>
+        <Text style={[styles.statValue, { color: '#3E9B63' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{stats.totalCount}</Text>
+        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>All Users</Text>
       </TouchableOpacity>
     </View>
   );

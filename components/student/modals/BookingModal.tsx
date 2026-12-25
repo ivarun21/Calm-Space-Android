@@ -242,7 +242,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               accessibilityState={{ disabled: booking }}>
               <Ionicons name="arrow-back" size={20} color="#171233" />
             </TouchableOpacity>
-            <Text style={styles.title} numberOfLines={1}>
+            <Text style={styles.title}>
               {step === 'directory' ? `${roleLabel} Directory`
                 : step === 'profile' ? `${roleLabel} Profile`
                 : step === 'booking' ? 'Book a Session' : 'Request Sent'}
@@ -295,11 +295,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     <View style={styles.dirTop}>
                       <Image source={picFor(e)} style={styles.dirPic} />
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.dirName} numberOfLines={2}>{e.name || roleLabel}</Text>
-                        <Text style={styles.dirRole} numberOfLines={1}>{e.course?.trim() || roleLabel}</Text>
+                        <Text style={styles.dirName}>{e.name || roleLabel}</Text>
+                        <Text style={styles.dirRole}>{e.course?.trim() || roleLabel}</Text>
                       </View>
                     </View>
-                    {!!e.bio && <Text style={styles.dirBio} numberOfLines={3}>{e.bio}</Text>}
+                    {!!e.bio && <Text style={styles.dirBio}>{e.bio}</Text>}
                   </TouchableOpacity>
                   <View style={styles.dirActions}>
                     <TouchableOpacity onPress={() => openMessage(e)} style={styles.messageBtn}
@@ -332,7 +332,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <View style={[styles.statCard, { backgroundColor: '#EFE9FB' }]}>
                   <Ionicons name="book-outline" size={20} color="#4B4560" />
                   <Text style={styles.statLab}>FACULTY</Text>
-                  <Text style={styles.statVal} numberOfLines={2}>{selectedExpert.course?.trim() || '—'}</Text>
+                  <Text style={styles.statVal}>{selectedExpert.course?.trim() || '—'}</Text>
                 </View>
               </View>
               <Text style={styles.aboutTitle}><Ionicons name="person-outline" size={16} color="#171233" /> About Me</Text>
@@ -365,8 +365,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <View style={styles.darkCard}>
                 <Image source={picFor(selectedExpert)} style={styles.darkPic} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.darkName} numberOfLines={2}>{selectedExpert.name || roleLabel}</Text>
-                  <Text style={styles.darkSub} numberOfLines={1}>{selectedExpert.course?.trim() || roleLabel}</Text>
+                  <Text style={styles.darkName}>{selectedExpert.name || roleLabel}</Text>
+                  <Text style={styles.darkSub}>{selectedExpert.course?.trim() || roleLabel}</Text>
                 </View>
               </View>
 
@@ -488,7 +488,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <Image source={picFor(selectedExpert)} style={styles.darkPic} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.darkSub}>{roleLabel}</Text>
-                    <Text style={styles.darkName} numberOfLines={2}>{selectedExpert.name || roleLabel}</Text>
+                    <Text style={styles.darkName}>{selectedExpert.name || roleLabel}</Text>
                   </View>
                 </View>
                 <View style={styles.summaryRow}>

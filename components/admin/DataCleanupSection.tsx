@@ -162,7 +162,7 @@ export function DataCleanupSection() {
     <View>
       <View style={styles.titleRow}>
         <Ionicons name="trash-outline" size={24} color="#5B4BC4" />
-        <Text style={styles.title} numberOfLines={1}>Data Cleanup</Text>
+        <Text style={styles.title}>Data Cleanup</Text>
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => void loadCounts()}

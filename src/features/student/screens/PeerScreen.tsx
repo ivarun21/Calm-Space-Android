@@ -72,9 +72,9 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
             <View style={styles.header}>
                 <View style={styles.dateRow}>
                     <Ionicons name="moon" size={16} color="#6E6A85" />
-                    <Text style={styles.dateText} numberOfLines={1}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+                    <Text style={styles.dateText}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
                 </View>
-                <Text style={styles.welcomeText} numberOfLines={2}>Welcome{profile?.name ? `, ${profile.name}` : ''}!</Text>
+                <Text style={styles.welcomeText}>Welcome{profile?.name ? `, ${profile.name}` : ''}!</Text>
                 <Text style={styles.subText}>Peer Listener Dashboard</Text>
             </View>
 

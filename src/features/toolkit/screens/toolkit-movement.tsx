@@ -125,7 +125,7 @@ export default function ToolkitMovement() {
       {/* Header */}
       <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
         <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-        <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Movement Exercise</Text>
+        <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Movement Exercise</Text>
         <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Connect with your body through movement</Text>
       </View>
 
@@ -137,7 +137,7 @@ export default function ToolkitMovement() {
             style={{ backgroundColor: '#EFE9FB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowDanceArt(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Dance and Movement Art</Text>
+            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Dance and Movement Art</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Express yourself through creative movement</Text>
           </TouchableOpacity>
 
@@ -146,7 +146,7 @@ export default function ToolkitMovement() {
             style={{ backgroundColor: '#FBDCE6', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowShakeOut(true)}
           >
-            <Text style={{ color: '#9D174D', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Shake It Out!</Text>
+            <Text style={{ color: '#9D174D', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Shake It Out!</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>60 seconds of energizing movement</Text>
           </TouchableOpacity>
         </View>

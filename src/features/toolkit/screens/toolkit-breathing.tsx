@@ -126,7 +126,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
           pehle se rakhi hai: bada hokar text par nahi chadhta. */}
       <View style={{ width: 196, height: 196, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={{ position: 'absolute', width: 100, height: 100, transform: [{ scale }], borderRadius: 24, borderWidth: 4, borderColor: '#5B4BC4', backgroundColor: '#F7F0FE' }} />
-        <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
+        <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{phase}</Text>
       </View>
       <Text style={{ color: '#171233', marginTop: 4, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
     </View>
@@ -242,7 +242,7 @@ function BreathPacerWithAudio() {
           ) : (
             audioFiles.map((file, idx) => (
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ color: '#171233', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{file.name}</Text>
+                <Text style={{ color: '#171233', flex: 1, minWidth: 0, marginRight: 8 }}>{file.name}</Text>
                 {isPlaying && currentTrack === idx ? (
                   <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#C2436B', borderRadius: 16, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Stop</Text>
@@ -532,7 +532,7 @@ export default function ToolkitBreathing() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Breathing Exercise</Text>
+  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Breathing Exercise</Text>
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
@@ -559,7 +559,7 @@ export default function ToolkitBreathing() {
                 style={[styles.exChip, activeExercise === ex.id && styles.exChipActive]}
                 accessibilityRole="button" accessibilityLabel={`Start ${ex.title.trim()}`}
                 accessibilityState={{ selected: activeExercise === ex.id, disabled: isRunning }}>
-                <Text style={[styles.exChipText, activeExercise === ex.id && styles.exChipTextActive]} numberOfLines={1}>
+                <Text style={[styles.exChipText, activeExercise === ex.id && styles.exChipTextActive]}>
                   {ex.id === 'box' ? 'Box Breathing' : ex.id === '478' ? '4-7-8 Relax' : 'Star Breathing'}
                 </Text>
               </TouchableOpacity>
@@ -694,7 +694,7 @@ export default function ToolkitBreathing() {
         {/* Exercise Cards */}
         {BREATHING_EXERCISES.map((exercise) => (
           <View key={exercise.id} style={styles.exerciseCard}>
-            <Text style={styles.exerciseTitle} numberOfLines={1} adjustsFontSizeToFit>{exercise.title}</Text>
+            <Text style={styles.exerciseTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{exercise.title}</Text>
             <Text style={styles.exerciseDescription}>{exercise.description}</Text>
 
             <TouchableOpacity

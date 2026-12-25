@@ -1089,15 +1089,15 @@ export default function Chat() {
             style={styles.headerProfileImage}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.headerTitle} numberOfLines={1}>{visibleAlias || participantName || participantPublicName || 'Chat'}</Text>
+            <Text style={styles.headerTitle}>{visibleAlias || participantName || participantPublicName || 'Chat'}</Text>
             {!!participantBio && (
-              <Text style={styles.headerBio} numberOfLines={1}>{participantBio}</Text>
+              <Text style={styles.headerBio}>{participantBio}</Text>
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {participantOnline ? (
                 <View style={styles.onlineDot} />
               ) : null}
-              <Text style={styles.headerStatus} numberOfLines={1}>{participantOnline ? 'Online' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
+              <Text style={styles.headerStatus}>{participantOnline ? 'Online' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
             </View>
           </View>
         </TouchableOpacity>

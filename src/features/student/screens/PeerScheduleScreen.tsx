@@ -602,7 +602,7 @@ export default function PeerSchedule() {
           >
             <Ionicons name="chevron-back" size={24} color={'#5B4BC4'} />
           </TouchableOpacity>
-          <Text style={[styles.monthText, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={[styles.monthText, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </Text>
           <TouchableOpacity
@@ -811,8 +811,8 @@ export default function PeerSchedule() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerContent}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Schedule</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>{profile?.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>My Schedule</Text>
+          <Text style={styles.headerSubtitle}>{profile?.name}</Text>
         </View>
       </View>
 

@@ -33,12 +33,12 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
     <View style={styles.card}>
       <View style={styles.row}>
         <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-          <Text style={styles.expertName} numberOfLines={2}>{session.expert_name || 'Unknown Expert'}</Text>
-          <Text style={styles.type} numberOfLines={2}>
+          <Text style={styles.expertName}>{session.expert_name || 'Unknown Expert'}</Text>
+          <Text style={styles.type}>
             <Ionicons name={session.session_type === 'peer_listener' ? 'people-outline' : 'medkit-outline'} size={14} color="#5B4BC4" /> {session.session_type === 'peer_listener' ? 'Peer Listener Session' : 'Expert Consultation'}
           </Text>
           <Text style={styles.detail}>Date: {dateLabel}</Text>
-          <Text style={styles.detail} numberOfLines={2}>Time: {formatSlotTime(session.session_time)}</Text>
+          <Text style={styles.detail}>Time: {formatSlotTime(session.session_time)}</Text>
           <Text style={[styles.status, { color: statusView.color }]}>
             Status: {statusView.label}
           </Text>

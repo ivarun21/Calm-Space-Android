@@ -290,7 +290,6 @@ export function GlassTabBar({
                     <UnreadBadge count={item.badge ?? 0} />
                   </View>
                   <Text
-                    numberOfLines={1}
                     style={[styles.label, selected && styles.labelActive]}
                   >
                     {item.label}

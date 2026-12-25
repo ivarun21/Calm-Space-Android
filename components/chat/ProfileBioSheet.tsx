@@ -23,7 +23,7 @@ export function ProfileBioSheet({ visible, name, type, bio, pictureIndex, onClos
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close profile">
         <Pressable style={styles.card} onPress={() => {}}>
           <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={72} />
-          <Text style={styles.name} numberOfLines={2}>{displayName}</Text>
+          <Text style={styles.name}>{displayName}</Text>
           {!!role && <Text style={styles.role}>{role}</Text>}
           <ScrollView style={styles.bioScroll} showsVerticalScrollIndicator={false}>
             <Text style={styles.bio}>{text || 'No bio'}</Text>

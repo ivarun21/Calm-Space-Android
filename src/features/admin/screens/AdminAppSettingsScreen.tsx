@@ -53,7 +53,7 @@ export default function AdminAppSettings() {
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Ionicons name="apps-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>App Settings</Text>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>App Settings</Text>
           </View>
           <View style={{ width: 44 }} />
         </View>
@@ -80,8 +80,8 @@ export default function AdminAppSettings() {
                 <Ionicons name="trash-outline" size={24} color="#171233" />
               </View>
               <View style={styles.rowTextContainer}>
-                <Text style={styles.rowText} numberOfLines={1}>Data Cleanup</Text>
-                <Text style={styles.rowSubtext} numberOfLines={2}>Old data counts and cleanup</Text>
+                <Text style={styles.rowText}>Data Cleanup</Text>
+                <Text style={styles.rowSubtext}>Old data counts and cleanup</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>

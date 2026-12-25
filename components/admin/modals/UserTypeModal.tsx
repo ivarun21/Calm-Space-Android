@@ -59,7 +59,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
       <View style={styles.overlay}>
         <View style={styles.container}>
           <ScrollView showsVerticalScrollIndicator={false}>
-          <Text style={styles.title} numberOfLines={2}><Ionicons name="swap-horizontal-outline" size={20} color="#171233" /> Change User Type</Text>
+          <Text style={styles.title}><Ionicons name="swap-horizontal-outline" size={20} color="#171233" /> Change User Type</Text>
 
           {pendingType ? (
             <>

@@ -741,11 +741,11 @@ export function ActivityLogs() {
               </Text>
             </View>
             <View style={styles.resultInfo}>
-              <Text style={styles.resultName} numberOfLines={1}>{user.name}</Text>
-              <Text style={styles.resultMeta} numberOfLines={1}>
+              <Text style={styles.resultName}>{user.name}</Text>
+              <Text style={styles.resultMeta}>
                 {roleLabel(user.role)}{user.registration ? ` · ${user.registration}` : ''}
               </Text>
-              <Text style={styles.resultMeta} numberOfLines={1}>{user.email}</Text>
+              <Text style={styles.resultMeta}>{user.email}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#5B4BC4" />
           </TouchableOpacity>

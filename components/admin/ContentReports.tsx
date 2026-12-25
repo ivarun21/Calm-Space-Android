@@ -343,10 +343,10 @@ export function ContentReports() {
               <Text style={styles.avatarText}>{(names[row.reported_user_id ?? ''] ?? names[row.reporter_id] ?? 'U').charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.title} numberOfLines={2}>
+              <Text style={styles.title}>
                 {names[row.reported_user_id ?? ''] ?? 'Reported content'}
               </Text>
-              <Text style={styles.note} numberOfLines={1}>
+              <Text style={styles.note}>
                 {row.target_type === 'user' ? 'User report' : `Community report • ${row.target_type}`} • {formatDateTime(row.created_at)}
               </Text>
             </View>
@@ -362,7 +362,7 @@ export function ContentReports() {
               <Text style={styles.previewLabel}>
                 Reported {row.target_type === 'comment' ? 'comment' : 'post'}
               </Text>
-              <Text style={styles.quoteText} numberOfLines={4}>{previews[row.id]}</Text>
+              <Text style={styles.quoteText}>{previews[row.id]}</Text>
             </View>
           ) : null}
           <Text style={styles.note}>

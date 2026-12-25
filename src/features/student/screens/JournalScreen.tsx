@@ -628,7 +628,7 @@ export default function Journal() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
             <BackButton onPress={leaveJournal} accessibilityLabel="Go back" />
-            <Text style={{ color: '#171233', fontSize: 28, fontWeight: '800' }} numberOfLines={1}>My Journal</Text>
+            <Text style={{ color: '#171233', fontSize: 28, fontWeight: '800' }}>My Journal</Text>
           </View>
           <TouchableOpacity onPress={() => { if (searchOpen) { setSearchQuery(''); setVisibleCount(30); } setSearchOpen((v) => !v); }}
             style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' }}
@@ -738,7 +738,7 @@ export default function Journal() {
         <Text style={{ fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#4B4560', marginTop: 24, marginBottom: 12 }}>RECENT</Text>
         {filteredJournal.slice(0, visibleCount).map((entry, i) => {
           const d = new Date(`${entry.date}T00:00:00`);
-          const title = entry.text.trim().split('\n')[0]?.slice(0, 42) || 'Journal entry';
+          const title = entry.text.trim().split('\n')[0] || 'Journal entry';
           return (
             <TouchableOpacity key={entry.date} onPress={() => openEntry(entry)}
               accessibilityRole="button" accessibilityLabel={`Open journal entry ${entry.date}`}
@@ -746,13 +746,13 @@ export default function Journal() {
               style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
                 borderLeftWidth: 5, borderLeftColor: ['#7FB069', '#E8A33D', '#2E6BD8', '#E9A5B4'][i % 4],
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }} numberOfLines={1}>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}>
                 <Ionicons name={entry.date === getLocalDateKey() ? 'sunny-outline' : 'moon-outline'} size={15} color="#5B4BC4" /> {title}
               </Text>
               <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>
                 {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{entry.date === getLocalDateKey() ? ' • Today' : ''}
               </Text>
-              <Text style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 10 }} numberOfLines={3}>{entry.text}</Text>
+              <Text style={{ fontSize: 15, color: '#4B4560', lineHeight: 22, marginTop: 10 }}>{entry.text}</Text>
             </TouchableOpacity>
           );
         })}
@@ -862,7 +862,7 @@ export default function Journal() {
                     borderColor: !isDarkMode ? '#FDEBD7' : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}><Ionicons name="sunny-outline" size={15} color="#C99536" /> Soft Lavender</Text>
+                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }}><Ionicons name="sunny-outline" size={15} color="#C99536" /> Soft Lavender</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -884,7 +884,7 @@ export default function Journal() {
                     borderColor: isDarkMode ? '#5B4BC4' : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}><Ionicons name="heart" size={15} color="#5B4BC4" /> Deep Lavender</Text>
+                  <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }}><Ionicons name="heart" size={15} color="#5B4BC4" /> Deep Lavender</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -906,7 +906,7 @@ export default function Journal() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>
+                <Text style={{ color: colors.text, fontWeight: '600', textAlign: 'center', flexShrink: 1 }}>
                   <Ionicons name="folder-outline" size={15} color="#171233" /> Choose Background ({backgroundImage || 'Default'})
                 </Text>
               </TouchableOpacity>

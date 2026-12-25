@@ -405,7 +405,7 @@ export default function ThreeMinuteGratitude() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>3-Minute Gratitude</Text>
+  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>3-Minute Gratitude</Text>
       </View>
 
       {/* Edge-to-edge Android: window resize nahi hoti, isliye chat wala
@@ -414,7 +414,7 @@ export default function ThreeMinuteGratitude() {
       <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.content} contentContainerStyle={[styles.contentContainer, { paddingBottom: scrollPaddingAboveKeyboard(32, keyboardInset) }]} keyboardShouldPersistTaps="handled">
         {/* Timer */}
         <View style={styles.timerCard}>
-          <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit>{formatTime(timeRemaining)}</Text>
+          <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{formatTime(timeRemaining)}</Text>
           <Text style={styles.timerLabel}>Take 3 minutes to reflect</Text>
           {!timerRunning && (timeRemaining === 180 || timeRemaining === 0) && (
             <TouchableOpacity onPress={startTimer} style={styles.startTimerButton} accessibilityRole="button" accessibilityLabel="Start 3 minute timer">

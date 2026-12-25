@@ -89,7 +89,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
             tairti thi aur neeche gap dikhta tha. */}
         <View style={[styles.container, { paddingBottom: keyboardInset > 0 ? 20 : 20 + insets.bottom }]}>
           <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={1}>Comments</Text>
+            <Text style={styles.title}>Comments</Text>
             <TouchableOpacity activeOpacity={0.85}
               onPress={onClose}
               style={styles.iconBtn}
@@ -129,7 +129,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                         </Text>
                       ) : (
                         <>
-                          <Text style={styles.commentUser} numberOfLines={1}>{comment.author_username}</Text>
+                          <Text style={styles.commentUser}>{comment.author_username}</Text>
                           <Text style={styles.commentLabel}>{comment.author_type}</Text>
                           <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
                         </>

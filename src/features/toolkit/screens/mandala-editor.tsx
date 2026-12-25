@@ -231,7 +231,7 @@ const SampleMandala = () => {
             accessibilityRole="button" accessibilityLabel="Close mandala colouring">
             <Ionicons name="close" size={20} color="#171233" />
           </TouchableOpacity>
-          <Text style={styles.subtitle} numberOfLines={2}>Pick a design, choose a colour, tap a part to fill it.</Text>
+          <Text style={styles.subtitle}>Pick a design, choose a colour, tap a part to fill it.</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <TouchableOpacity onPress={() => setShowColorPicker(true)} style={styles.topCircle}
               accessibilityRole="button" accessibilityLabel="Custom colour">
@@ -275,7 +275,7 @@ const SampleMandala = () => {
                     resizeMode="contain"
                   />
                 </View>
-                <Text style={styles.templateName} numberOfLines={2}>{template.name}</Text>
+                <Text style={styles.templateName}>{template.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -381,7 +381,7 @@ const SampleMandala = () => {
             accessibilityState={{ disabled: !selectedTemplate || isSharing, busy: isSharing }}
           >
             <Ionicons name="share-outline" size={18} color={'#FFFFFF'} />
-            <Text style={styles.saveButtonText} numberOfLines={1}>Share image</Text>
+            <Text style={styles.saveButtonText}>Share image</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.clearButton, (!selectedTemplate || !hasColouring) && styles.buttonDisabled]}
@@ -396,7 +396,7 @@ const SampleMandala = () => {
             accessibilityState={{ disabled: !selectedTemplate || !hasColouring }}
           >
             <Ionicons name="refresh-outline" size={18} color={'#5B4BC4'} />
-            <Text style={styles.clearButtonText} numberOfLines={1}>Clear</Text>
+            <Text style={styles.clearButtonText}>Clear</Text>
           </TouchableOpacity>
         </View>
       </View>

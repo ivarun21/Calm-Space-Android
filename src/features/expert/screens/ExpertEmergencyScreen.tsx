@@ -128,7 +128,7 @@ export default function Emergency() {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.contentContainer}>
 
       {/* Title */}
-      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Emergency Support</Text>
+      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Emergency Support</Text>
 
       {/* Crisis numbers first: 112, Tele-MANAS, KIRAN */}
       <CrisisHelplines />
@@ -142,7 +142,7 @@ export default function Emergency() {
         accessibilityState={{ disabled: isSharing, busy: isSharing }}
       >
         <Ionicons name="location-outline" size={20} color="#5B4BC4" />
-        <Text style={styles.shareLocationButtonText} numberOfLines={1}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
+        <Text style={styles.shareLocationButtonText}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
         <Text style={styles.buttonDescription}>Send your location to the support team</Text>
       </TouchableOpacity>
 

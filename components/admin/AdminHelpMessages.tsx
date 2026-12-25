@@ -260,7 +260,7 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleRow}>
           <Ionicons name="chatbubbles-outline" size={24} color={'#5B4BC4'} />
-          <Text style={styles.sectionTitle} numberOfLines={1}>Help Messages</Text>
+          <Text style={styles.sectionTitle}>Help Messages</Text>
         </View>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{helpMessages.length}</Text>
@@ -309,7 +309,7 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
                     accessibilityLabel={`View details of ${messageObj.sender_name || 'help sender'}`}
                     style={{ flexShrink: 1, minHeight: 44, justifyContent: 'center' }}
                   >
-                    <Text style={[styles.senderType, { color: getSenderColor(messageObj.sender_type) }]} numberOfLines={1}>
+                    <Text style={[styles.senderType, { color: getSenderColor(messageObj.sender_type) }]}>
                       {messageObj.sender_name
                         ? `${messageObj.sender_name} (${messageObj.sender_type || 'User'})`
                         : messageObj.sender_type || 'Anonymous'}
@@ -319,7 +319,7 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
                 <Text style={styles.timestamp}>{formatDateTime(messageObj.created_at)}</Text>
               </View>
               {(messageObj.sender_email || messageObj.sender_registration_number) ? (
-                <Text style={styles.senderContact} numberOfLines={2}>
+                <Text style={styles.senderContact}>
                   {[messageObj.sender_email,
                     messageObj.sender_registration_number
                       ? `Reg. No. ${messageObj.sender_registration_number}` : null,

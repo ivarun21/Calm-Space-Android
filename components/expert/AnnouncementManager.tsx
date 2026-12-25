@@ -144,7 +144,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
             </>
           ) : (
             <>
-              <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
+              <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.message}>{item.message}</Text>
               <Text style={styles.meta}>
                 {item.sender_name ? `${item.sender_name} \u2022 ` : ''}{AUDIENCE_LABELS[item.receiver_type] ?? 'Everyone'}{Number.isNaN(new Date(item.created_at).getTime()) ? '' : ` \u2022 ${new Date(item.created_at).toLocaleDateString()}`}

@@ -647,7 +647,7 @@ export default function ExpertSchedulePage() {
           >
             <Ionicons name="chevron-back" size={24} color={'#5B4BC4'} />
           </TouchableOpacity>
-          <Text style={styles.monthText} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={styles.monthText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </Text>
           <TouchableOpacity
@@ -722,7 +722,7 @@ export default function ExpertSchedulePage() {
       <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.customSlotModal}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>Add Custom Time Slot</Text>
+            <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Add Custom Time Slot</Text>
             <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={28} color="#171233" />
             </TouchableOpacity>
@@ -819,7 +819,7 @@ export default function ExpertSchedulePage() {
               ) : (
                 <>
                   <Ionicons name="checkmark-circle" size={20} color="#fff" />
-                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Add Slot</Text>
+                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Add Slot</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -836,8 +836,8 @@ export default function ExpertSchedulePage() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={loading} />
         <View style={styles.headerContent}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Schedule</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>{profile?.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>My Schedule</Text>
+          <Text style={styles.headerSubtitle}>{profile?.name}</Text>
         </View>
       </View>
 
@@ -902,7 +902,7 @@ export default function ExpertSchedulePage() {
           <View style={styles.scheduleSection}>
             <View style={styles.scheduleSectionHeader}>
               <View>
-                <Text style={styles.scheduleSectionTitle} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={styles.scheduleSectionTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
                   {selectedDate.toLocaleDateString('en-US', {
                     weekday: 'long',
                     month: 'long',
@@ -923,7 +923,7 @@ export default function ExpertSchedulePage() {
                 disabled={loading}
               >
                 <Ionicons name="calendar" size={18} color="#fff" />
-                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Add Default</Text>
+                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Add Default</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -932,7 +932,7 @@ export default function ExpertSchedulePage() {
                 disabled={loading}
               >
                 <Ionicons name="add-circle" size={18} color="#fff" />
-                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Custom Slot</Text>
+                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Custom Slot</Text>
               </TouchableOpacity>
 
               {slots.length > 0 && (
@@ -942,7 +942,7 @@ export default function ExpertSchedulePage() {
                   disabled={loading}
                 >
                   <Ionicons name="trash" size={18} color="#fff" />
-                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Delete All</Text>
+                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Delete All</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -963,7 +963,7 @@ export default function ExpertSchedulePage() {
                     <View style={styles.slotInfo}>
                       <View style={styles.slotTimeContainer}>
                         <Ionicons name="time-outline" size={20} color={'#5B4BC4'} />
-                        <Text style={styles.slotTime} numberOfLines={1}>
+                        <Text style={styles.slotTime}>
                           {formatTime(slot.start_time)} - {formatTime(slot.end_time)}
                         </Text>
                       </View>

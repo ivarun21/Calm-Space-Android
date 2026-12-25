@@ -79,7 +79,7 @@ export default function PrivacyPolicy() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Privacy Policy</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Privacy Policy</Text>
         <View style={styles.headerSpacer} />
       </View>
 

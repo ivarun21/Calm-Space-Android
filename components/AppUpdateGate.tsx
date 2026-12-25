@@ -119,7 +119,7 @@ export default function AppUpdateGate() {
                 <Ionicons name="close" size={18} color={'#4B4560'} />
               </TouchableOpacity>
             </View>
-            <Text style={styles.bannerText} numberOfLines={3}>{message}</Text>
+            <Text style={styles.bannerText}>{message}</Text>
             <View style={styles.bannerButtons}>
               <TouchableOpacity activeOpacity={0.85}
                 onPress={() => { void openPlayStore(); }}

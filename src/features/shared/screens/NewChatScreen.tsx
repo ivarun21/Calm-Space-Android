@@ -114,8 +114,8 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
     >
       <ChatAvatar name={item.name} pictureIndex={item.profile_picture_index} size={50} />
       <View style={styles.messageContent}>
-        <Text style={styles.senderName} numberOfLines={1}>{item.name || 'Calm Space member'}</Text>
-        <Text style={styles.senderTypeLabel} numberOfLines={1}>{peopleRoleLabel(item.type)}</Text>
+        <Text style={styles.senderName}>{item.name || 'Calm Space member'}</Text>
+        <Text style={styles.senderTypeLabel}>{peopleRoleLabel(item.type)}</Text>
       </View>
       <View style={styles.chatButton}>
         <Ionicons name="chatbubble-ellipses-outline" size={16} color="#FFFFFF" />
@@ -130,8 +130,8 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>New Chat</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>Search by name or registration number</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>New Chat</Text>
+          <Text style={styles.headerSubtitle}>Search by name or registration number</Text>
         </View>
         <View style={styles.headerSpacer} />
       </View>

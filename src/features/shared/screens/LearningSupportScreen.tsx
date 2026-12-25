@@ -291,14 +291,14 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           <Ionicons name={item.file_type?.startsWith('audio/') ? 'headset-outline' : 'document-text-outline'} size={24} color="#5B4BC4" />
         </View>
         <View style={styles.resourceInfo}>
-          <Text style={styles.resourceTitle} numberOfLines={2}>{item.resource_title}</Text>
+          <Text style={styles.resourceTitle}>{item.resource_title}</Text>
           {isMoodAudio(item) ? (
             <Text style={{ color: '#2E7D52', fontSize: 12, fontWeight: '800', marginTop: 2 }}>
               For your {latestMoodLabel} mood
             </Text>
           ) : null}
           {item.description?.trim() ? (
-            <Text style={styles.resourceDescription} numberOfLines={2}>
+            <Text style={styles.resourceDescription}>
               {item.description}
             </Text>
           ) : null}
@@ -307,7 +307,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 
       {item.category?.trim() ? (
         <View style={styles.resourceMeta}>
-          <Text style={styles.resourceMetaText} numberOfLines={1}><Ionicons name="folder-outline" size={13} color="#4B4560" /> {item.category}</Text>
+          <Text style={styles.resourceMetaText}><Ionicons name="folder-outline" size={13} color="#4B4560" /> {item.category}</Text>
         </View>
       ) : null}
 
@@ -319,7 +319,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           accessibilityRole="button"
           accessibilityLabel={`Preview ${item.resource_title}`}
         >
-          <Text style={styles.previewButtonText} numberOfLines={1}><Ionicons name="eye-outline" size={15} color="#5B4BC4" /> Preview</Text>
+          <Text style={styles.previewButtonText}><Ionicons name="eye-outline" size={15} color="#5B4BC4" /> Preview</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -331,7 +331,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           accessibilityLabel={`Open file ${item.resource_title}`}
           accessibilityState={{ disabled: downloadingId !== null, busy: downloadingId === item.id }}
         >
-          <Text style={styles.downloadButtonText} numberOfLines={1}><Ionicons name="open-outline" size={15} color="#2E6BD8" /> {downloadingId === item.id ? 'Opening...' : 'Open file'}</Text>
+          <Text style={styles.downloadButtonText}><Ionicons name="open-outline" size={15} color="#2E6BD8" /> {downloadingId === item.id ? 'Opening...' : 'Open file'}</Text>
         </TouchableOpacity>
 
         {canDelete && (
@@ -344,7 +344,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
             accessibilityLabel={`Delete ${item.resource_title}`}
             accessibilityState={{ disabled: deletingId !== null, busy: deletingId === item.id }}
           >
-            <Text style={[styles.downloadButtonText, { color: '#FFFFFF' }]} numberOfLines={1}><Ionicons name="trash-outline" size={15} color="#FFFFFF" /> {deletingId === item.id ? 'Deleting...' : 'Delete'}</Text>
+            <Text style={[styles.downloadButtonText, { color: '#FFFFFF' }]}><Ionicons name="trash-outline" size={15} color="#FFFFFF" /> {deletingId === item.id ? 'Deleting...' : 'Delete'}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -358,8 +358,8 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Learning Support</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>Academic Resources{profile?.name ? ` for ${profile.name}` : ''}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Learning Support</Text>
+          <Text style={styles.headerSubtitle}>Academic Resources{profile?.name ? ` for ${profile.name}` : ''}</Text>
         </View>
       </View>
 
@@ -428,7 +428,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { width: modalWidth }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>Resource Preview</Text>
+              <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Resource Preview</Text>
               <TouchableOpacity
                 onPress={() => setShowPreviewModal(false)}
                 style={styles.modalCloseButton}
@@ -443,7 +443,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 
             {selectedResource && (
               <ScrollView style={styles.modalBody}>
-                <Text style={styles.modalResourceTitle} numberOfLines={2}>{selectedResource.resource_title}</Text>
+                <Text style={styles.modalResourceTitle}>{selectedResource.resource_title}</Text>
                 <Text style={styles.modalResourceDescription}>
                   {selectedResource.description}
                 </Text>
@@ -496,7 +496,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                       accessibilityRole="button"
                       accessibilityLabel={`Open file ${selectedResource.resource_title}`}
                     >
-                      <Text style={styles.modalDownloadButtonText} numberOfLines={1}><Ionicons name="open-outline" size={16} color="#FFFFFF" /> Open file</Text>
+                      <Text style={styles.modalDownloadButtonText}><Ionicons name="open-outline" size={16} color="#FFFFFF" /> Open file</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -510,7 +510,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         <View style={[styles.modalOverlay, { paddingBottom: keyboardInset }]}>
           <View style={[styles.modalContent, { width: modalWidth }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle} numberOfLines={1}>Upload Resource</Text>
+              <Text style={styles.modalTitle}>Upload Resource</Text>
               <TouchableOpacity onPress={() => setUploadOpen(false)} disabled={uploading} style={styles.modalCloseButton} accessibilityRole="button" accessibilityLabel="Close upload" accessibilityState={{ disabled: uploading }}>
                 <Ionicons name="close" size={20} color="#171233" />
               </TouchableOpacity>
@@ -520,7 +520,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
               <TextInput style={styles.uploadInput} placeholder="Description (optional)" placeholderTextColor="#6E6A85" value={uploadDescription} onChangeText={setUploadDescription} maxLength={300} multiline accessibilityLabel="Resource description" />
               <TextInput style={styles.uploadInput} placeholder="Category (optional)" placeholderTextColor="#6E6A85" value={uploadCategory} onChangeText={setUploadCategory} maxLength={60} accessibilityLabel="Resource category" />
               <TouchableOpacity style={styles.retryButton} onPress={() => { void pickResourceFile(); }} disabled={uploading} accessibilityRole="button" accessibilityLabel="Choose file" accessibilityState={{ disabled: uploading }}>
-                <Text style={styles.retryButtonText} numberOfLines={1}>{uploadFile ? uploadFile.name : 'Choose PDF / JPG / PNG / Audio'}</Text>
+                <Text style={styles.retryButtonText}>{uploadFile ? uploadFile.name : 'Choose PDF / JPG / PNG / Audio'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.uploadButton, uploading && { opacity: 0.6 }]}
@@ -541,7 +541,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 
       {/* Footer */}
       <View style={styles.footer}>
-        <Text style={styles.footerText} numberOfLines={1}>
+        <Text style={styles.footerText}>
           {visibleResources.length} resource{visibleResources.length !== 1 ? 's' : ''} shown{hasNextPage ? ' \u2022 scroll for more' : ''}
         </Text>
       </View>

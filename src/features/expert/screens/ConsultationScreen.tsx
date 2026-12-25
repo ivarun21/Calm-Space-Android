@@ -535,10 +535,10 @@ export default function ConsultationPage() {
                 </View>
                 <View style={styles.messageContent}>
                     <View style={styles.messageTop}>
-                        <Text style={styles.senderName} numberOfLines={1}>{displayName}</Text>
+                        <Text style={styles.senderName}>{displayName}</Text>
                         <Text style={styles.timestamp}>{formatTimestamp(item.latest_timestamp)}</Text>
                     </View>
-                    <Text style={styles.lastMessage} numberOfLines={2}>{item.latest_message}</Text>
+                    <Text style={styles.lastMessage}>{item.latest_message}</Text>
                     {pinnedIds.includes(item.sender_id) && (
                         <Text style={styles.senderTypeLabel}>
                             <Ionicons name="pin" size={12} color="#5B4BC4" /> Pinned
@@ -595,8 +595,8 @@ export default function ConsultationPage() {
             {/* Header */}
             <View style={styles.header}>
                 <View style={styles.headerTitleContainer}>
-                    <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Consultations</Text>
-                    <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
+                    <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Consultations</Text>
+                    <Text style={styles.headerSubtitle}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
                 </View>
                 <TouchableOpacity
                     onPress={() => router.push('/expert/new-chat' as never)}

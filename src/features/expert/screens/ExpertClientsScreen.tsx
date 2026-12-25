@@ -670,27 +670,27 @@ export default function ExpertClientPage() {
         <View style={styles.studentInfo}>
           <View style={styles.infoRow}>
             <Ionicons name="person" size={18} color={'#5B4BC4'} />
-            <Text style={styles.studentName} numberOfLines={1}>{session.student_name}</Text>
+            <Text style={styles.studentName}>{session.student_name}</Text>
           </View>
           <View style={styles.infoRow}>
             <Ionicons name="card-outline" size={18} color="#4B4560" />
-            <Text style={styles.infoText} numberOfLines={1}>ID: {session.student_registration_number}</Text>
+            <Text style={styles.infoText}>ID: {session.student_registration_number}</Text>
           </View>
           {!!session.student_email && (
             <View style={styles.infoRow}>
               <Ionicons name="mail-outline" size={18} color="#4B4560" />
-              <Text style={styles.infoText} numberOfLines={1}>{session.student_email}</Text>
+              <Text style={styles.infoText}>{session.student_email}</Text>
             </View>
           )}
           {!!session.student_course && session.student_course !== 'N/A' && (
             <View style={styles.infoRow}>
               <Ionicons name="school-outline" size={18} color="#4B4560" />
-              <Text style={styles.infoText} numberOfLines={2}>{facultyLabel(session.student_course) || session.student_course}</Text>
+              <Text style={styles.infoText}>{facultyLabel(session.student_course) || session.student_course}</Text>
             </View>
           )}
           <View style={styles.infoRow}>
             <Ionicons name="repeat-outline" size={18} color="#4B4560" />
-            <Text style={styles.infoText} numberOfLines={1}>
+            <Text style={styles.infoText}>
               {sessionsForStudent(sessionRequests, session) > 1
                 ? `Returning student · ${sessionsForStudent(sessionRequests, session)} sessions booked`
                 : 'First session with you'}
@@ -822,7 +822,7 @@ export default function ExpertClientPage() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerContent}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Session Requests</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Session Requests</Text>
           <Text style={styles.headerSubtitle}>
             {(searchQuery ? filteredSessions.length : sessionRequests.length)} request{(searchQuery ? filteredSessions.length : sessionRequests.length) !== 1 ? 's' : ''}
           </Text>
@@ -898,7 +898,7 @@ export default function ExpertClientPage() {
         {/* Session Requests List */}
         <View style={styles.clientsSection}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle} numberOfLines={1}>{searchQuery ? 'Search Results' : 'All Session Requests'}</Text>
+            <Text style={styles.sectionTitle}>{searchQuery ? 'Search Results' : 'All Session Requests'}</Text>
             <View style={styles.clientCount}>
               <Text style={styles.clientCountText}>{searchQuery ? filteredSessions.length : sessionRequests.length}</Text>
             </View>

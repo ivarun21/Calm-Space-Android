@@ -175,7 +175,7 @@ export default function ToolkitGrounding() {
       {/* Header */}
       <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
         <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Grounding Techniques</Text>
+  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Grounding Techniques</Text>
         <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Stay present and centered</Text>
       </View>
 
@@ -187,7 +187,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#EFE9FB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShow54321(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit><Ionicons name="list-outline" size={22} color="#171233" /> 5-4-3-2-1 Technique</Text>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}><Ionicons name="list-outline" size={22} color="#171233" /> 5-4-3-2-1 Technique</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Use your 5 senses to ground yourself in the present moment</Text>
           </TouchableOpacity>
 
@@ -196,7 +196,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#FBDCE6', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShowDescribeWorld(true)}
           >
-            <Text style={{ color: '#9D174D', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Describe Your World</Text>
+            <Text style={{ color: '#9D174D', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Describe Your World</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Mindfully observe and describe your environment</Text>
           </TouchableOpacity>
 
@@ -207,7 +207,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#E3EAFB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShowMuscleRelax(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Progressive Muscle Relaxation</Text>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Progressive Muscle Relaxation</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Tense and release muscle groups to reduce stress</Text>
           </TouchableOpacity>
 
@@ -216,7 +216,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShowMindfulWalk(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>Mindful Walking</Text>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Mindful Walking</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Connect with your body through conscious movement</Text>
           </TouchableOpacity>
         </View>

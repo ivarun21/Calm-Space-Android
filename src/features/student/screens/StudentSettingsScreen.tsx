@@ -263,8 +263,8 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
         <Ionicons name={icon as never} size={20} color="#4B4560" />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.designRowText} numberOfLines={1}>{label}</Text>
-        {!!sub && <Text style={styles.designRowSub} numberOfLines={1}>{sub}</Text>}
+        <Text style={styles.designRowText}>{label}</Text>
+        {!!sub && <Text style={styles.designRowSub}>{sub}</Text>}
       </View>
       {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color="#8A84A3" /> : null)}
     </TouchableOpacity>
@@ -290,7 +290,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
             <Ionicons name="arrow-back" size={20} color="#171233" />
           </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
-        <Text style={styles.designHeaderTitle} numberOfLines={1}>
+        <Text style={styles.designHeaderTitle}>
           {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : 'Edit Profile'}
         </Text>
         {view === 'settings' ? (
@@ -346,8 +346,8 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
                 <Ionicons name="log-out-outline" size={24} color="#D64570" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutTitle} numberOfLines={1}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
+                <Text style={styles.logoutTitle}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
+                <Text style={styles.logoutSubtext}>Log out of your account</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
@@ -355,7 +355,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
           <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount}
             accessibilityRole="button" accessibilityLabel="Delete Account and Data">
             <Ionicons name="trash-outline" size={20} color={'#B3261E'} />
-            <Text style={styles.logoutText} numberOfLines={1}>Delete Account & Data</Text>
+            <Text style={styles.logoutText}>Delete Account & Data</Text>
           </TouchableOpacity>
         </>)}
 

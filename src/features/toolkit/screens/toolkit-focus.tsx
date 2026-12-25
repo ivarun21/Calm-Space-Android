@@ -279,7 +279,7 @@ export default function ToolkitFocus() {
       {/* Header */}
       <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
         <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>Focus Toolkit</Text>
+  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Focus Toolkit</Text>
         <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Strengthen your attention and clarity</Text>
       </View>
 
@@ -290,7 +290,7 @@ export default function ToolkitFocus() {
             style={{ backgroundColor: '#EFE9FB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowWordBuilder(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit><Ionicons name="text-outline" size={20} color="#171233" /> A-Z Word Builder</Text>
+            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}><Ionicons name="text-outline" size={20} color="#171233" /> A-Z Word Builder</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Fill the alphabet with category words</Text>
           </TouchableOpacity>
 
@@ -299,7 +299,7 @@ export default function ToolkitFocus() {
             style={{ backgroundColor: '#FBDCE6', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowScanner(true)}
           >
-            <Text style={{ color: '#9D174D', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit><Ionicons name="eye-outline" size={20} color="#9D174D" /> Name All Things</Text>
+            <Text style={{ color: '#9D174D', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}><Ionicons name="eye-outline" size={20} color="#9D174D" /> Name All Things</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Visual challenges with 1-minute timer</Text>
           </TouchableOpacity>
 
@@ -308,7 +308,7 @@ export default function ToolkitFocus() {
             style={{ backgroundColor: '#E3EAFB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 3, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 10 }}
             onPress={() => setShowReframe(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit><Ionicons name="chatbubble-ellipses-outline" size={20} color="#171233" /> Flip the script</Text>
+            <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}><Ionicons name="chatbubble-ellipses-outline" size={20} color="#171233" /> Flip the script</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Shift perspective with guided prompts</Text>
           </TouchableOpacity>
         </View>
@@ -322,7 +322,7 @@ export default function ToolkitFocus() {
               <TouchableOpacity onPress={() => { setShowWordBuilder(false); resetStates(); }} style={{ alignSelf: 'flex-start', marginBottom: 10, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close A-Z Word Builder">
                 <Text style={{ color: '#171233', fontSize: 16, fontWeight: 'bold' }}><Ionicons name="close" size={16} color="#171233" /> Close</Text>
               </TouchableOpacity>
-              <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit><Ionicons name="text-outline" size={20} color="#171233" /> A-Z Word Builder</Text>
+              <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}><Ionicons name="text-outline" size={20} color="#171233" /> A-Z Word Builder</Text>
               <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center', marginTop: 5 }}>
                 Progress: {getCompletionPercentage()}% ({Object.keys(wordAnswers).filter(key => wordAnswers[key].trim()).length}/26)
               </Text>
@@ -418,7 +418,7 @@ export default function ToolkitFocus() {
                   Alert.alert('Completed', `Great job! You completed ${getCompletionPercentage()}% of the alphabet.`);
                 }}
               >
-                <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }} numberOfLines={1}><Ionicons name="checkmark" size={17} color="#FFFFFF" /> Done</Text>
+                <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }}><Ionicons name="checkmark" size={17} color="#FFFFFF" /> Done</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -532,7 +532,7 @@ export default function ToolkitFocus() {
                 accessibilityLabel="Add item"
                 accessibilityState={{ disabled: !canAddScannerAnswer(scannerActive, scannerTimer) }}
               >
-                <Text style={{ color: '#fff', fontWeight: 'bold' }} numberOfLines={1}>Add</Text>
+                <Text style={{ color: '#fff', fontWeight: 'bold' }}>Add</Text>
               </TouchableOpacity>
             </View>
 
@@ -574,7 +574,7 @@ export default function ToolkitFocus() {
                     flexDirection: 'row',
                     justifyContent: 'space-between'
                   }}>
-                    <Text style={{ fontSize: 14, color: '#171233', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{answer}</Text>
+                    <Text style={{ fontSize: 14, color: '#171233', flex: 1, minWidth: 0, marginRight: 8 }}>{answer}</Text>
                     <TouchableOpacity onPress={() => setScannerAnswers(prev => prev.filter((_, i) => i !== index))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -8 }} accessibilityRole="button" accessibilityLabel={`Remove ${answer}`}>
                       <Ionicons name="close" size={15} color="#C2436B" />
                     </TouchableOpacity>
@@ -598,7 +598,7 @@ export default function ToolkitFocus() {
                 marginTop: 10
               }}
             >
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }} numberOfLines={1}>Show Results</Text>
+              <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>Show Results</Text>
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>

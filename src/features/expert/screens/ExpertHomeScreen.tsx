@@ -389,8 +389,8 @@ export default function ExpertHome() {
                 <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FEFCFF' }} />
               </TouchableOpacity>
             </View>
-            <Text style={{ color: '#171233', fontSize: 32, fontWeight: '800', marginTop: 12 }} numberOfLines={2}>{getGreeting()}</Text>
-            <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6, marginBottom: 22 }} numberOfLines={2}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
+            <Text style={{ color: '#171233', fontSize: 32, fontWeight: '800', marginTop: 12 }}>{getGreeting()}</Text>
+            <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6, marginBottom: 22 }}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
 
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
 
@@ -628,7 +628,7 @@ const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5
       <Ionicons name={icon} size={30} color={ink} />
       <UnreadBadge count={badge ?? 0} />
     </View>
-    <Text style={{ color: '#171233', fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{label}</Text>
+    <Text style={{ color: '#171233', fontSize: 14, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
   </TouchableOpacity>
 );
 

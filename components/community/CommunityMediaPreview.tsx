@@ -37,7 +37,7 @@ export const CommunityMediaPreview: React.FC<{
           size={18}
           color={Colors.primary}
         />
-        <Text style={styles.label} numberOfLines={1}>
+        <Text style={styles.label}>
           {media.type === 'image' ? 'Photo ready' : 'Video ready'}
           {size ? ` • ${size}` : ''}
         </Text>

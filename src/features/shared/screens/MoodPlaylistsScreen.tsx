@@ -150,7 +150,7 @@ export default function MoodPlaylists() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Mood Playlists</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Mood Playlists</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -182,8 +182,8 @@ export default function MoodPlaylists() {
                 <Ionicons name={playlist.icon} size={36} color={playlist.id === 'angry' ? '#FFFFFF' : '#171233'} />
               </LinearGradient>
               <View style={styles.categoryBody}>
-                <Text style={styles.categoryTitle} numberOfLines={2}>{playlist.title}</Text>
-                <Text style={styles.categoryDesc} numberOfLines={2}>{playlist.description}</Text>
+                <Text style={styles.categoryTitle}>{playlist.title}</Text>
+                <Text style={styles.categoryDesc}>{playlist.description}</Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -203,8 +203,8 @@ export default function MoodPlaylists() {
       <View style={styles.miniPlayer}>
         <View style={styles.miniArt}><Ionicons name={featured.icon} size={20} color="#FFFFFF" /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.miniTitle} numberOfLines={1}>{featured.title}</Text>
-          <Text style={styles.miniSub} numberOfLines={1}>{featured.description}</Text>
+          <Text style={styles.miniTitle}>{featured.title}</Text>
+          <Text style={styles.miniSub}>{featured.description}</Text>
         </View>
         <TouchableOpacity onPress={() => openPlaylist(featured)} style={styles.miniPlay}
           accessibilityRole="button" accessibilityLabel={`Play ${featured.title} in Spotify`}>

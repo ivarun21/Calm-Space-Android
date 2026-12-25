@@ -30,13 +30,11 @@ export function QuotedBlock({
     >
       <Text
         style={[styles.quoteName, onMine ? styles.quoteNameOnMine : styles.quoteNameOnTheirs]}
-        numberOfLines={1}
       >
         {target.senderName}
       </Text>
       <Text
         style={[styles.quoteText, onMine ? styles.quoteTextOnMine : styles.quoteTextOnTheirs]}
-        numberOfLines={2}
       >
         {quotePreview(target.text)}
       </Text>
@@ -55,10 +53,10 @@ export function ReplyBar({
   return (
     <View style={styles.bar}>
       <View style={styles.barText}>
-        <Text style={styles.barName} numberOfLines={1}>
+        <Text style={styles.barName}>
           Reply to {target.senderName}
         </Text>
-        <Text style={styles.barPreview} numberOfLines={1}>
+        <Text style={styles.barPreview}>
           {quotePreview(target.text)}
         </Text>
       </View>

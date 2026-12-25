@@ -352,7 +352,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
 
       {/* Header */}
       <View style={{ backgroundColor: '#EFE9FB', borderWidth: 1, borderColor: '#D9CFF5', padding: 18, borderRadius: 26, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
           <Ionicons name="location-outline" size={20} color="#171233" /> Student Locations
         </Text>
         <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginTop: 4 }}>
@@ -395,16 +395,16 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
               {/* Header */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233', marginBottom: 4 }} numberOfLines={1}>
+                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233', marginBottom: 4 }}>
                     {location.student_name}
                   </Text>
-                  <Text style={{ fontSize: 14, color: '#4B4560' }} numberOfLines={1}>
+                  <Text style={{ fontSize: 14, color: '#4B4560' }}>
                     ID: {location.student_reg}
                   </Text>
                 </View>
                 {location.is_emergency && (
                   <View style={{ backgroundColor: '#FBDCE6', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, marginLeft: 8 }}>
-                    <Text style={{ color: '#9D174D', fontSize: 12, fontWeight: '800' }} numberOfLines={1}>EMERGENCY</Text>
+                    <Text style={{ color: '#9D174D', fontSize: 12, fontWeight: '800' }}>EMERGENCY</Text>
                   </View>
                 )}
               </View>
@@ -412,7 +412,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
               {/* Location Details */}
               <View style={{ backgroundColor: '#EFE9FB', padding: 14, borderRadius: 18, marginBottom: 12 }}>
                 <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>EXACT LOCATION</Text>
-                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
                   {isValidLocationCoordinates(location.latitude, location.longitude)
                     ? `${location.latitude.toFixed(7)}, ${location.longitude.toFixed(7)}`
                     : 'Unavailable'}
@@ -450,7 +450,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${location.student_name}'s location in maps`}
                 >
-                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
+                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }}>
                     <Ionicons name="map-outline" size={15} color="#FFFFFF" /> Open Maps
                   </Text>
                 </TouchableOpacity>
@@ -480,7 +480,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
                   accessibilityLabel={`Mark ${location.student_name}'s location inactive`}
                   accessibilityState={{ disabled: inactiveInFlightIds.has(location.id), busy: inactiveInFlightIds.has(location.id) }}
                 >
-                  <Text style={{ color: '#9D174D', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
+                  <Text style={{ color: '#9D174D', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }}>
                     {inactiveInFlightIds.has(location.id) ? 'Marking...' : <><Ionicons name="close-circle-outline" size={15} color="#C2436B" /> Mark Inactive</>}
                   </Text>
                 </TouchableOpacity>

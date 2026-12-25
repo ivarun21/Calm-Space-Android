@@ -86,7 +86,7 @@ describe('home motivation line wraps instead of cutting', () => {
   it('new home design greeting wraps instead of cutting', () => {
     expect(src).toContain('Take a gentle breath and check in with yourself.');
     expect(src).toContain('Daily Check-in');
-    expect(src).toContain('numberOfLines={2}>{getGreeting');
+    expect(src).toContain('>{getGreeting');
   });
 });
 

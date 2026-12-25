@@ -726,7 +726,7 @@ export default function BuddyConnect() {
                 <Text style={{
                   fontSize: 12,
                   color: '#4B4560',
-                }} numberOfLines={1}>
+                }}>
                   {new Date(item.created_at).toLocaleDateString()} • {new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                 </Text>
               </View>
@@ -1061,7 +1061,7 @@ export default function BuddyConnect() {
                     <Text style={{
                       fontSize: 12,
                       color: '#4B4560',
-                    }} numberOfLines={1}>
+                    }}>
                       {new Date(selectedPostForComments.created_at).toLocaleDateString()} • {new Date(selectedPostForComments.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                     </Text>
                   </View>
@@ -1125,7 +1125,7 @@ export default function BuddyConnect() {
                       <Text style={{
                         fontSize: 12,
                         color: '#4B4560',
-                      }} numberOfLines={1}>
+                      }}>
                         {new Date(item.created_at).toLocaleDateString()} • {new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                       </Text>
                     </View>

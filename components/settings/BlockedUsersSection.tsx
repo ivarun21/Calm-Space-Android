@@ -48,7 +48,7 @@ export function BlockedUsersSection({ userId }: { userId: string | null }) {
     }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <Ionicons name="ban-outline" size={20} color="#5B4BC4" />
-        <Text style={{ color: '#171233', fontSize: 16, fontWeight: '700', flex: 1, minWidth: 0 }} numberOfLines={1}>
+        <Text style={{ color: '#171233', fontSize: 16, fontWeight: '700', flex: 1, minWidth: 0 }}>
           Blocked Users
         </Text>
       </View>
@@ -56,7 +56,7 @@ export function BlockedUsersSection({ userId }: { userId: string | null }) {
         <Text style={{ color: '#4B4560' }}>You have not blocked anyone.</Text>
       ) : [...blockedIds].map((id) => (
         <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
-          <Text style={{ color: '#171233', flex: 1, minWidth: 0 }} numberOfLines={1}>{blockedNames[id] ?? 'Blocked user'}</Text>
+          <Text style={{ color: '#171233', flex: 1, minWidth: 0 }}>{blockedNames[id] ?? 'Blocked user'}</Text>
           <TouchableOpacity onPress={() => {
               void unblock(id).then((ok) => {
                 if (!ok) Alert.alert('Could not unblock', 'This user could not be unblocked. Please check your connection and try again.');

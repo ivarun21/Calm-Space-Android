@@ -59,7 +59,7 @@ export default function AdminPersonalSettings() {
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Ionicons name="person-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Personal Settings</Text>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Personal Settings</Text>
           </View>
           {!!adminProfile ? (
             <Image
@@ -92,7 +92,7 @@ export default function AdminPersonalSettings() {
                   />
                 </ProfileProgressRing>
                 {!!adminProfile.name && (
-                  <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginTop: 10 }} numberOfLines={1}>
+                  <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginTop: 10 }}>
                     {adminProfile.name}
                   </Text>
                 )}

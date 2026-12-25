@@ -101,12 +101,12 @@ export const MoodCalendar = ({
   return (
     <View style={{ backgroundColor: '#F7F0FE', borderRadius: 28, paddingVertical: 20, paddingHorizontal: 20, width: '92%', maxWidth: 560, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-        <Text style={{ color: '#171233', fontSize: 17, fontWeight: '800', flex: 1 }} numberOfLines={1}>Mood History Calendar</Text>
+        <Text style={{ color: '#171233', fontSize: 17, fontWeight: '800', flex: 1 }}>Mood History Calendar</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
           <TouchableOpacity onPress={goToPreviousMonth} style={{ minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Previous month">
             <Ionicons name="chevron-back" size={18} color="#171233" />
           </TouchableOpacity>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233' }} numberOfLines={1}>{monthNames[currentMonth].slice(0, 3)} {currentYear}</Text>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233' }}>{monthNames[currentMonth]} {currentYear}</Text>
           <TouchableOpacity onPress={goToNextMonth} disabled={isCurrentMonth} style={{ minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: isCurrentMonth ? 0.3 : 1 }} accessibilityRole="button" accessibilityLabel="Next month" accessibilityState={{ disabled: isCurrentMonth }}>
             <Ionicons name="chevron-forward" size={18} color="#171233" />
           </TouchableOpacity>
@@ -153,7 +153,7 @@ export const MoodCalendar = ({
         style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
         <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#4B4560', fontWeight: '700' }}>DAILY REFLECTION</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 }}>
-          <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', flex: 1 }} numberOfLines={1}>{monthNames[currentMonth]} {clampedSelectedDay}</Text>
+          <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', flex: 1 }}>{monthNames[currentMonth]} {clampedSelectedDay}</Text>
           {!!selectedMood && (<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><MoodIcon kind={moodKindForEmoji(selectedMood)} size={20} /><Text style={{ fontSize: 13, color: '#171233', fontWeight: '600' }}>{selectedEntries[selectedEntries.length - 1]?.label ?? moodLabelForEmoji(selectedMood)}</Text></View>)}
         </View>
         <Text style={{ fontSize: 14, color: '#4B4560', lineHeight: 20, marginTop: 8 }}>

@@ -91,7 +91,7 @@ export default function AdminSetting() {
           
           <View style={styles.headerTitleContainer}>
             <Ionicons name="settings-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Settings</Text>
           </View>
           
           <View style={{ width: 44 }} />
@@ -122,8 +122,8 @@ export default function AdminSetting() {
                 <Ionicons name="person-outline" size={24} color="#171233" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText} numberOfLines={1}>Personal Settings</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>
+                <Text style={styles.logoutText}>Personal Settings</Text>
+                <Text style={styles.logoutSubtext}>
                   {adminProfile?.name ? adminProfile.name : 'Profile, password and account'}
                 </Text>
               </View>
@@ -156,8 +156,8 @@ export default function AdminSetting() {
                 <Ionicons name="key-outline" size={24} color="#171233" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>Change your account password</Text>
+                <Text style={styles.logoutText}>Change Password</Text>
+                <Text style={styles.logoutSubtext}>Change your account password</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
@@ -180,8 +180,8 @@ export default function AdminSetting() {
                 <Ionicons name="apps-outline" size={24} color="#171233" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText} numberOfLines={1}>App Settings</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>App update and data cleanup</Text>
+                <Text style={styles.logoutText}>App Settings</Text>
+                <Text style={styles.logoutSubtext}>App update and data cleanup</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
@@ -203,8 +203,8 @@ export default function AdminSetting() {
                 <Ionicons name="log-out-outline" size={24} color="#D64570" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText} numberOfLines={1}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>Log out of your account</Text>
+                <Text style={styles.logoutText}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
+                <Text style={styles.logoutSubtext}>Log out of your account</Text>
               </View>
             </View>
           </TouchableOpacity>

@@ -457,7 +457,7 @@ export default function AdminHome() {
   const renderHomeContent = () => (
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
-        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
           {homeSection === 'users' ? 'Users' : 'C.A.L.M Support Team'}
         </Text>
         <TouchableOpacity activeOpacity={0.85}
@@ -540,7 +540,7 @@ export default function AdminHome() {
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity activeOpacity={0.85} onPress={() => setSearchQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear search">
-            <Text style={styles.clearBtnText} numberOfLines={1}>Clear</Text>
+            <Text style={styles.clearBtnText}>Clear</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -596,7 +596,7 @@ export default function AdminHome() {
           accessibilityRole="button" accessibilityLabel="Back to Support Team dashboard">
           <Ionicons name="arrow-back" size={21} color="#171233" />
         </TouchableOpacity>
-        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
+        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
         <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#5B4BC4" />
         </TouchableOpacity>
@@ -620,7 +620,7 @@ export default function AdminHome() {
               accessibilityState={{ selected: moderationTab === tab.key }}
               accessibilityLabel={tab.count > 0 ? `${tab.label}, ${tab.count}` : tab.label}
             >
-              <Text style={[styles.modTabText, moderationTab === tab.key && styles.modTabTextActive]} numberOfLines={1} adjustsFontSizeToFit>
+              <Text style={[styles.modTabText, moderationTab === tab.key && styles.modTabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
                 {tab.label}
               </Text>
               <UnreadBadge count={tab.count} />

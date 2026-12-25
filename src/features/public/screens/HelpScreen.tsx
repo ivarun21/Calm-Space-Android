@@ -151,7 +151,7 @@ export default function Help() {
 
         <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
           <View style={styles.contentContainer}>
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Help & Support</Text>
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Help & Support</Text>
             <Text style={styles.subtitle}>
               Need assistance? Send us a message.
             </Text>
@@ -223,7 +223,7 @@ export default function Help() {
               accessibilityRole="button"
               accessibilityState={{ disabled: isLoading, busy: isLoading }}
             >
-              <Text style={styles.sendButtonText} numberOfLines={1}>
+              <Text style={styles.sendButtonText}>
                 {isLoading ? 'Sending...' : 'Send Message'}
               </Text>
             </TouchableOpacity>

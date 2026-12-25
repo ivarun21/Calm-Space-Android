@@ -14,7 +14,7 @@ export function UnreadBadge({ count }: { count: number }) {
       accessibilityLabel={`${count} unread messages`}
       pointerEvents="none"
     >
-      <Text style={styles.text} numberOfLines={1}>{label}</Text>
+      <Text style={styles.text}>{label}</Text>
     </View>
   );
 }

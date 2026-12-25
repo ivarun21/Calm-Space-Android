@@ -26,7 +26,7 @@ export function AnnouncementsCard({ profileType }: { profileType?: string | null
         <>
           {shown.map((item) => (
             <View key={item.id} style={{ borderTopWidth: 1, borderTopColor: '#E7E4FB', paddingVertical: 10 }}>
-              <Text style={{ fontWeight: 'bold', color: '#171233' }} numberOfLines={2}>{item.title}</Text>
+              <Text style={{ fontWeight: 'bold', color: '#171233' }}>{item.title}</Text>
               <Text style={{ color: '#4B4560', marginTop: 2 }}>{item.message}</Text>
               <Text style={{ color: '#4B4560', fontSize: 12, marginTop: 4 }}>
                 {/* Support-side announcements show as the team, never a person's name. */}

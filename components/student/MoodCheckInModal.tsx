@@ -105,7 +105,7 @@ export const MoodCheckInModal = ({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <Text style={{ fontSize: 24, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }} numberOfLines={2}>
+            <Text style={{ fontSize: 24, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }}>
               Mood Check-In
             </Text>
 
@@ -147,7 +147,7 @@ export const MoodCheckInModal = ({
               </View>
             )}
 
-            <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center', marginBottom: 10 }} numberOfLines={3}>
+            <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center', marginBottom: 10 }}>
               Hi {studentName}! How are you feeling right now?
             </Text>
 

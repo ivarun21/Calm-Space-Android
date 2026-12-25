@@ -62,7 +62,7 @@ export function AuthorProfilePopup({
             style={styles.avatar}
             accessible={false}
           />
-          <Text style={styles.name} numberOfLines={2}>
+          <Text style={styles.name}>
             {details?.name || fallbackName || 'User'}
           </Text>
           <Text style={styles.role}>

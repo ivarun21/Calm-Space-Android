@@ -118,7 +118,7 @@ export default function ExpertChangePassword() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={isSubmitting} />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Change Password</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Change Password</Text>
         <View style={styles.refreshButton} />
       </View>
 
@@ -126,7 +126,7 @@ export default function ExpertChangePassword() {
       <ScrollView contentContainerStyle={styles.settingContainer} keyboardShouldPersistTaps="handled">
         {/* Greeting */}
         {profile?.name ? (
-          <Text style={styles.greetingText} numberOfLines={1} adjustsFontSizeToFit>Hello, {profile.name}!</Text>
+          <Text style={styles.greetingText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Hello, {profile.name}!</Text>
         ) : null}
 
         {/* Current Password */}
@@ -200,7 +200,7 @@ export default function ExpertChangePassword() {
         {/* Change Password Button */}
         <TouchableOpacity style={[styles.changePasswordBtn, isSubmitting && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isSubmitting} accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}>
           <Ionicons name="key-outline" size={22} color="#FFFFFF" style={{ marginRight: 10 }} />
-          <Text style={styles.changePasswordText} numberOfLines={1}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
+          <Text style={styles.changePasswordText}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
         </TouchableOpacity>
       </ScrollView>
       </KeyboardAvoidingView>

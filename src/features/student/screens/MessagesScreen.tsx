@@ -702,13 +702,13 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 
           <View style={styles.messageContent}>
             <View style={styles.messageTop}>
-              <Text style={styles.senderName} numberOfLines={1}>
+              <Text style={styles.senderName}>
                 {aliases[item.sender_id] || item.sender_name}
               </Text>
               <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
             </View>
 
-            <Text style={styles.lastMessage} numberOfLines={2}>
+            <Text style={styles.lastMessage}>
               {item.message}
             </Text>
 
@@ -765,8 +765,8 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Conversations</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>My Conversations</Text>
+          <Text style={styles.headerSubtitle}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
         </View>
         <TouchableOpacity
           onPress={() => router.push(newChatPathname as never)}

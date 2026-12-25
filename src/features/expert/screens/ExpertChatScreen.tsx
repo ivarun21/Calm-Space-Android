@@ -101,7 +101,7 @@ const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertNam
                     size={28}
                     style={styles.messageAvatar}
                 />
-                <Text style={styles.senderName} numberOfLines={1}>
+                <Text style={styles.senderName}>
                     {item.sender_name}
                 </Text>
                 <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
@@ -585,8 +585,8 @@ export default function ExpertChatPage() {
                         style={styles.headerAvatar}
                     />
                     <View style={styles.headerText}>
-                        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Chat</Text>
-                        <Text style={styles.headerSubtitle} numberOfLines={1}>
+                        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Chat</Text>
+                        <Text style={styles.headerSubtitle}>
                             {visibleStudentProfile?.name
                                 ? (visibleStudentProfile.registration_number
                                     ? `${visibleStudentProfile.name} (${visibleStudentProfile.registration_number})`
@@ -594,7 +594,7 @@ export default function ExpertChatPage() {
                                 : 'Student'}
                         </Text>
                         {!!headerBio && (
-                            <Text style={styles.headerBio} numberOfLines={1}>
+                            <Text style={styles.headerBio}>
                                 {headerBio}
                             </Text>
                         )}
@@ -603,7 +603,7 @@ export default function ExpertChatPage() {
                                 {studentPresence === 'Online' ? (
                                     <View style={styles.onlineDot} />
                                 ) : null}
-                                <Text style={styles.presenceText} numberOfLines={1}>
+                                <Text style={styles.presenceText}>
                                     {studentPresence}
                                 </Text>
                             </View>
@@ -625,15 +625,15 @@ export default function ExpertChatPage() {
                 <Text style={styles.studentInfoTitle}>Student Information</Text>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Name:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.name || 'Not specified'}</Text>
+                    <Text style={styles.infoValue}>{visibleStudentProfile?.name || 'Not specified'}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Registration:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.registration_number ?? 'Not specified'}</Text>
+                    <Text style={styles.infoValue}>{visibleStudentProfile?.registration_number ?? 'Not specified'}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Email:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.email || 'Not specified'}</Text>
+                    <Text style={styles.infoValue}>{visibleStudentProfile?.email || 'Not specified'}</Text>
                 </View>
             </View>
 
@@ -706,7 +706,7 @@ export default function ExpertChatPage() {
                     disabled={isSending || newMessage.trim() === ''}
                     accessibilityState={{ disabled: isSending || newMessage.trim() === '', busy: isSending }}
                 >
-                    <Text style={styles.sendButtonText} numberOfLines={1}>{isSending ? 'Sending...' : 'Send'}</Text>
+                    <Text style={styles.sendButtonText}>{isSending ? 'Sending...' : 'Send'}</Text>
                 </TouchableOpacity>
             </View>
 
