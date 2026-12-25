@@ -81,9 +81,16 @@ async function updateAllowedForPhone(
   code: string,
   manifestId: string | undefined,
 ): Promise<boolean> {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")
-  if (!supabaseUrl || !anonKey) return false
+  const supabaseUrl =
+    Deno.env.get("SUPABASE_URL") ??
+    "https://jkkpeutduevzuelhlxnk.supabase.co"
+  // Edge env me anon key na mile to app wala public anon key:
+  // pehle env na milne par toggle ON wale phone ko bhi 204
+  // mil raha tha, update aata hi nahi tha (Varun, 25 Dec 2026).
+  const anonKey =
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+    Deno.env.get("SUPABASE_ANON_KEY") ??
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impra3BldXRkdWV2enVlbGhseG5rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3NjA5NTIsImV4cCI6MjA3MjMzNjk1Mn0.9sZACfdTC7dT8km8sSKFzPDFhD7M2RIYO3ueua7GfHU"
   try {
     const res = await fetch(
       `${supabaseUrl}/rest/v1/rpc/phone_update_allowed`,
