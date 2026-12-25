@@ -592,7 +592,7 @@ export default function AdminHome() {
           accessibilityRole="button" accessibilityLabel="Back to Support Team dashboard">
           <Ionicons name="arrow-back" size={21} color="#171233" />
         </TouchableOpacity>
-        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>{moderationTab === 'posts' ? 'Community Posts' : 'Moderations'}</Text>
+        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
         <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#5B4BC4" />
         </TouchableOpacity>
@@ -680,7 +680,7 @@ export default function AdminHome() {
         blurTarget={blurTargetRef}
         items={[
           { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => { setHomeSection('overview'); setActiveTab('home'); } },
-          { key: 'community', label: 'Moderations', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
+          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
           { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, badge: helpCount, onPress: () => router.push('/admin/admin-setting') },
