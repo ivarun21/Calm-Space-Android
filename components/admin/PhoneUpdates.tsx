@@ -22,6 +22,11 @@ import { AutoRetry } from '@/components/AutoRetry';
 // Support Team ko dikhti hai, aam user ko code kahin nahi
 // dikhta.
 //
+// Ek hi list hai, Online/All alag section nahi: har phone
+// par status dikhta hai — Online now, Last seen, ya Logged
+// out. Jo phone ek baar list me aa gaya woh kabhi nahi
+// hatta; logout par sirf account hat-ta hai.
+//
 // Har device par Toggle ON/OFF: ON wale phone ko hi naya
 // update milega, OFF wale ko nahi. Upar search hai — model
 // (Samsung, iPhone 13 Pro) ya account naam se dhoondho,
@@ -46,6 +51,8 @@ type PhoneDevice = {
   update_id: string | null;
   runtime_version: string | null;
   last_login_at: string | null;
+  is_logged_in: boolean | null;
+  logged_out_at: string | null;
   first_seen_at: string | null;
   last_seen_at: string | null;
 };
@@ -55,7 +62,7 @@ const MANIFEST_URL =
   'https://ivarun21.github.io/Calm-Space-Android/manifest.json';
 
 function isOnline(device: PhoneDevice, now: number): boolean {
-  if (!device.last_seen_at) return false;
+  if (!device.last_seen_at || device.is_logged_in === false) return false;
   return now - new Date(device.last_seen_at).getTime() < ONLINE_WITHIN_MS;
 }
 
@@ -70,7 +77,8 @@ function dateTimeText(value: string | null): string {
 }
 
 function lastSeenText(device: PhoneDevice, now: number): string {
-  if (!device.last_seen_at) return 'No phone yet';
+  if (device.is_logged_in === false) return 'Logged out';
+  if (!device.last_seen_at) return 'Offline';
   const diffMs = now - new Date(device.last_seen_at).getTime();
   if (diffMs < ONLINE_WITHIN_MS) return 'Online now';
   const minutes = Math.floor(diffMs / 60000);
@@ -141,8 +149,9 @@ function PhoneCard({
         </Text>
       ) : null}
       <Text style={styles.line} numberOfLines={1}>
-        Account: {device.user_name || '—'}
-        {device.user_type ? ` (${device.user_type})` : ''}
+        {device.is_logged_in === false
+          ? 'Account: Logged out'
+          : `Account: ${device.user_name || '—'}${device.user_type ? ` (${device.user_type})` : ''}`}
       </Text>
       {device.user_email ? (
         <Text style={styles.line} numberOfLines={1}>{device.user_email}</Text>
@@ -152,8 +161,7 @@ function PhoneCard({
           Registration: {device.registration_number}
         </Text>
       ) : null}
-      {hasPhone ? (
-        <>
+      <>
           <Text style={styles.line}>
             Version: {device.app_version || '—'}
             {isLatest
@@ -167,13 +175,7 @@ function PhoneCard({
           </Text>
           <Text style={styles.line}>Code: {device.device_code}</Text>
           <Text style={styles.line}>IP: {device.ip_address || '—'}</Text>
-        </>
-      ) : (
-        <Text style={styles.line}>
-          No phone detected yet. As soon as this user logs in
-          with the updated version, their phone will show here.
-        </Text>
-      )}
+      </>
       {hasPhone ? (
       <View style={styles.toggleRow}>
         <Text style={styles.toggleLabel}>
@@ -364,7 +366,9 @@ export function PhoneUpdates() {
       {publishNote ? <Text style={styles.noteText}>{publishNote}</Text> : null}
 
       <View style={styles.headingRow}>
-        <Text style={styles.heading}>Online Now ({online.length})</Text>
+        <Text style={styles.heading}>
+          All Phones ({visible.length}) · Online {online.length}
+        </Text>
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => { void load(); }}
@@ -374,33 +378,17 @@ export function PhoneUpdates() {
           <Ionicons name="refresh-outline" size={20} color="#2E6BD8" />
         </TouchableOpacity>
       </View>
-      {!loaded ? null : failed ? (
+      {loaded && failed ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>Phone list could not be loaded.</Text>
           <AutoRetry onRetry={() => { void load(); }} />
         </View>
-      ) : online.length === 0 ? (
-        <Text style={styles.emptyText}>
-          {searching ? 'No online phone matches your search.' : 'No one is online right now.'}
-        </Text>
-      ) : (
-        online.map((device) => (
-          <PhoneCard
-            key={`online-${device.device_code ?? device.user_id ?? device.user_email}`}
-            device={device}
-            now={now}
-            latestUpdateId={latestUpdateId}
-            onToggle={onToggle}
-          />
-        ))
-      )}
-
-      <Text style={styles.heading}>All Users & Phones ({visible.length})</Text>
+      ) : null}
       {loaded && !failed && visible.length === 0 ? (
         <Text style={styles.emptyText}>
           {searching
             ? 'No phone matches your search.'
-            : 'No user yet. Every user will show here with their phone.'}
+            : 'No phone yet. As soon as someone logs in, their phone will show here and stay here.'}
         </Text>
       ) : (
         visible.map((device) => (
@@ -435,7 +423,7 @@ const styles = StyleSheet.create({
   updateAllText: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
   noteText: { fontSize: 13, color: '#4B4560', marginTop: 8 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
+  heading: { flex: 1, fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
   refreshBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   card: {
     backgroundColor: '#FFFFFF', borderRadius: 20, padding: 14, marginBottom: 10,

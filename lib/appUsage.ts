@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { registerPhoneDevice } from '@/lib/phoneDevice';
+import { markPhoneLoggedOut, registerPhoneDevice } from '@/lib/phoneDevice';
 
 // App usage time naapna: app khula aur saamne ho to har minute
 // heartbeat server ko jaata hai, wahan din ke hisaab se judta hai.
@@ -16,6 +16,15 @@ const HEARTBEAT_MS = 60_000;
 const MAX_SEND_SECONDS = 3600;
 
 export function useAppUsageTracking(userId: string | null) {
+  const prevUserId = useRef<string | null>(null);
+  // Logout hote hi phone se account hat jaye (phone list me
+  // hamesha rahega). User ko iska kuch pata nahi lagta.
+  useEffect(() => {
+    if (prevUserId.current && !userId) {
+      void markPhoneLoggedOut();
+    }
+    prevUserId.current = userId;
+  }, [userId]);
   const pendingSeconds = useRef(0);
   const lastTickAt = useRef<number | null>(null);
   const sending = useRef(false);

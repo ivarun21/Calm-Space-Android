@@ -5,8 +5,9 @@ import * as Updates from 'expo-updates';
 import { supabase } from '@/lib/supabase';
 
 // Phone ka code: pehli baar app khulne par khud banta hai aur
-// phone ke secure hisse me rehta hai. Ye kisi user ko kahin
-// nahi dikhta — sirf Support Team ke Moderation > Phone
+// phone ke secure hisse me rehta hai. User ko kabhi pata nahi
+// lagta ki phone ki detail/code gaya hai — koi message, koi
+// screen nahi; ye sirf Support Team ke Moderation > Phone
 // Updates tab me dikhta hai. Account badalne ya logout se code
 // nahi badalta; app hatakar dobara dalne par naya code banta hai.
 
@@ -99,5 +100,18 @@ export async function registerPhoneDevice(
     }
   } catch {
     // Chup chaap: agle heartbeat par phir koshish hogi.
+  }
+}
+
+// Logout par account hat jaye, lekin phone list se kabhi na
+// jaye. Chup chaap peeche hota hai, user ko kuch nahi dikhta.
+export async function markPhoneLoggedOut(): Promise<void> {
+  try {
+    const code = await getPhoneCode();
+    await supabase.rpc('mark_phone_logged_out', {
+      p_device_code: code,
+    });
+  } catch {
+    // Chup chaap.
   }
 }
