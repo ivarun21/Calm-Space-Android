@@ -175,12 +175,14 @@ function PhoneCard({
     <View style={styles.card}>
       <View style={styles.cardTop}>
         <Ionicons name="phone-portrait-outline" size={22} color="#5B4BC4" />
-        <Text style={styles.phoneName} numberOfLines={1}>
+        <Text style={styles.phoneName}>
           {device.device_model ||
             device.device_name ||
             (device.is_logged_in === false ? 'Phone' : device.user_name) ||
             'Phone'}
         </Text>
+      </View>
+      <View style={styles.statusRow}>
         <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
         <Text style={styles.onlineText}>{lastSeenText(device, now)}</Text>
       </View>
@@ -528,7 +530,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E4DCF7',
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  phoneName: { flex: 1, fontSize: 16, fontWeight: '800', color: '#171233' },
+  phoneName: { flex: 1, fontSize: 17, fontWeight: '800', color: '#171233' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   dotOnline: { backgroundColor: '#1E9E57' },
   dotOffline: { backgroundColor: '#B9B2CC' },
