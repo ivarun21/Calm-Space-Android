@@ -304,7 +304,7 @@ export default function StudentHome() {
 
             <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', marginTop: 28, marginBottom: 14 }}>Your Space</Text>
 
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Breathe, 4-7-8 technique, 5 minutes, start session"
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Breathe, 4-7-9 technique, 5 minutes, start session"
               activeOpacity={0.85} onPress={() => router.push('/student/toolkit-breathing' as never)}
               style={{ backgroundColor: C.breathe, borderWidth: 1, borderColor: C.breatheBorder, borderRadius: 28, padding: 22, minHeight: 168, overflow: 'hidden' }}>
               <View style={{ position: 'absolute', right: 18, top: 24, width: 118, height: 118, borderRadius: 59, backgroundColor: '#E4D8FA', alignItems: 'center', justifyContent: 'center' }}>
