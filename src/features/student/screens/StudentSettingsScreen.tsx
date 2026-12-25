@@ -30,7 +30,6 @@ import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
-import { roleLabel } from '@/lib/profileBio';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { AutoRetry } from '@/components/AutoRetry';
 import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
@@ -372,16 +371,6 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
           <Text style={[styles.profileName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.name?.trim() || 'Your Profile'}</Text>
           <Text style={styles.profileSub}>{safeProfile?.bio?.trim() || (safeProfile?.username ? `@${safeProfile.username}` : 'Finding my peace')}</Text>
 
-          <View style={styles.statRow}>
-            <View style={styles.statCard}>
-              <Text style={[styles.statVal, styles.statValReg]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.55}>{safeProfile?.registration_number ?? '—'}</Text>
-              <Text style={[styles.statLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="id-card-outline" size={14} color="#4B4560" /> Registration No.</Text>
-            </View>
-            <View style={[styles.statCard, { backgroundColor: '#FBDCE6' }]}>
-              <Text style={[styles.statVal, { color: '#171233' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{roleLabel(safeProfile?.type) || '—'}</Text>
-              <Text style={[styles.statLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="flag-outline" size={14} color="#4B4560" /> Account Type</Text>
-            </View>
-          </View>
 
           <TouchableOpacity style={styles.editProfileBtn} onPress={() => router.push('/student/student-profile-edit' as never)}
             accessibilityRole="button" accessibilityLabel="Edit Profile">
@@ -758,11 +747,6 @@ const styles = StyleSheet.create({
   designRowSub: { fontSize: 13, color: '#4B4560', marginTop: 2 },
   profileName: { fontSize: 26, fontWeight: '800', color: '#171233', textAlign: 'center', paddingHorizontal: 16 },
   profileSub: { fontSize: 15, color: '#4B4560', textAlign: 'center', marginTop: 6, marginBottom: 22, paddingHorizontal: 16 },
-  statRow: { flexDirection: 'row', gap: 14, width: '100%', marginBottom: 20 },
-  statCard: { flex: 1, backgroundColor: '#E3EAFB', borderRadius: 24, padding: 20, alignItems: 'center', minHeight: 104, justifyContent: 'center' },
-  statVal: { fontSize: 24, fontWeight: '800', color: '#171233' },
-  statValReg: { fontSize: 16 },
-  statLab: { fontSize: 13, color: '#4B4560', marginTop: 6, textAlign: 'center' },
   editProfileBtn: { width: '100%', minHeight: 58, borderRadius: 29, backgroundColor: '#5B4BC4', alignItems: 'center', justifyContent: 'center' },
   editProfileText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   editPic: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: '#171233' },
