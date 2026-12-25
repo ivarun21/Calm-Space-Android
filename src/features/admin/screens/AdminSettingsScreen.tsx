@@ -6,18 +6,12 @@ import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, StyleSheet, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
-import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
-import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
-import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
-import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
-import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
@@ -97,7 +91,13 @@ export default function AdminSetting() {
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
           </View>
           
-          <View style={{ width: 44 }} />
+          {!!adminProfile ? (
+            <Image
+              source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
+              style={styles.cornerDp}
+              accessibilityLabel="Profile photo"
+            />
+          ) : <View style={{ width: 44 }} />}
         </View>
       </LinearGradient>
 
@@ -110,53 +110,37 @@ export default function AdminSetting() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Account Section */}
+        {/* Personal Settings ek button mein: andar uska apna page,
+            corner mein chhoti DP. */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle} numberOfLines={1}>Personal Settings</Text>
-          {!!adminProfile && (
-            <View style={{ alignItems: 'center', marginVertical: 16 }}>
-              <ProfileProgressRing percent={profileCompletionPercent(adminProfile)}>
-                <Image
-                  source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
-                  style={{ width: '100%', height: '100%', borderRadius: 65 }}
-                  accessibilityLabel="Profile photo"
-                />
-              </ProfileProgressRing>
-              {!!adminProfile.name && (
-                <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginTop: 10 }} numberOfLines={1}>
-                  {adminProfile.name}
-                </Text>
-              )}
-            </View>
-          )}
-          <AccountSettingsSection
-            profile={adminProfile?.id === adminId ? adminProfile : null}
-            userId={adminId} hideHelpSos />
-          <MfaSettingsSection />
-          <PasskeySettingsSection />
           <TouchableOpacity
             style={styles.logoutButton}
-            onPress={()=> {router.push('/admin/change-password')}}
+            onPress={() => router.push('/admin/personal-settings' as never)}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Change Password"
+            accessibilityLabel="Personal Settings"
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
-                <Ionicons name="key-outline" size={24} color="#171233" />
+                <Ionicons name="person-outline" size={24} color="#171233" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>Change your account password</Text>
+                <Text style={styles.logoutText} numberOfLines={1}>Personal Settings</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>
+                  {adminProfile?.name ? adminProfile.name : 'Profile, password and account'}
+                </Text>
               </View>
+              {!!adminProfile && (
+                <Image
+                  source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
+                  style={styles.buttonDp}
+                  accessibilityLabel="Profile photo"
+                />
+              )}
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
-
-          <BlockedUsersSection userId={adminId} />
-
         </View>
-
 
         {/* App Settings button: andar App Update Settings aur
             Data Cleanup button, Data Cleanup ka apna page hai. */}
@@ -264,11 +248,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginTop: 24,
   },
-  sectionTitle: {
-    flexShrink: 1,
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#171233',
+  cornerDp: {
+    width: 44, height: 44, borderRadius: 22,
+    borderWidth: 2, borderColor: '#FFFFFF',
+  },
+  buttonDp: {
+    width: 40, height: 40, borderRadius: 20, marginRight: 8,
   },
   logoutButton: {
     minHeight: 44,

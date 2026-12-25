@@ -14,8 +14,17 @@ describe('Admin Settings sections (26 Dec 2026)', () => {
     expect(s).not.toContain('DataCleanupSection');
     expect(s).not.toContain('AppVersionSettingsSection');
   });
+  it('Personal Settings ek button, corner me chhoti DP', () => {
+    expect(s).toContain("router.push('/admin/personal-settings'");
+    expect(s).toContain('cornerDp');
+    expect(s).not.toContain('AccountSettingsSection');
+    const page = read('src/features/admin/screens/AdminPersonalSettingsScreen.tsx');
+    expect(page).toContain('cornerDp');
+    expect(page).toContain('AccountSettingsSection');
+  });
   it('Admin Settings me Need Help aur SOS nahi', () => {
-    expect(s).toContain('hideHelpSos');
+    const page = read('src/features/admin/screens/AdminPersonalSettingsScreen.tsx');
+    expect(page).toContain('hideHelpSos');
     const account = read('components/settings/AccountSettingsSection.tsx');
     expect(account).toContain('{!hideHelpSos && (<>');
   });
