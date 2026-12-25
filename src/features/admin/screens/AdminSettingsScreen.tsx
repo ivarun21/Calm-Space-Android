@@ -18,8 +18,6 @@ import { AccountSettingsSection } from '@/components/settings/AccountSettingsSec
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
 import { profileCompletionPercent } from '@/lib/profileCompletion';
-import { AppVersionSettingsSection } from '@/components/admin/AppVersionSettingsSection';
-import { DataCleanupSection } from '@/components/admin/DataCleanupSection';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
@@ -36,7 +34,6 @@ export default function AdminSetting() {
   const adminId = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email)
     ? session!.user.id : null;
   const [loggingOut, setLoggingOut] = useState(false);
-  const [showCleanup, setShowCleanup] = useState(false);
   const handleLogout = async () => {
     if (loggingOut) return;
     Alert.alert(
@@ -161,47 +158,27 @@ export default function AdminSetting() {
         </View>
 
 
-        {/* App Settings: Learning, version, Data Cleanup button. */}
+        {/* App Settings button: andar App Update Settings aur
+            Data Cleanup button, Data Cleanup ka apna page hai. */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle} numberOfLines={1}>App Settings</Text>
-          <View style={[styles.actionGrid, { marginTop: 16 }]}>
-            <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
-              onPress={() => router.push('/admin/learning' as never)}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Open learning support and resource upload"
-            >
-              <View style={styles.actionIconContainer}>
-                <Ionicons name="book-outline" size={32} color="#5B4BC4" />
-              </View>
-              <Text style={styles.actionTitle} numberOfLines={2}>Learning Support</Text>
-              <Text style={styles.actionSubtitle} numberOfLines={2}>Add, edit or delete resources</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={{ marginTop: 16 }}>
-            <AppVersionSettingsSection />
-          </View>
           <TouchableOpacity
-            style={[styles.logoutButton, { marginTop: 16 }]}
-            onPress={() => setShowCleanup((v) => !v)}
+            style={styles.logoutButton}
+            onPress={() => router.push('/admin/app-settings' as never)}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Data Cleanup"
-            accessibilityState={{ expanded: showCleanup }}
+            accessibilityLabel="App Settings"
           >
             <View style={styles.logoutContent}>
               <View style={styles.logoutIconContainer}>
-                <Ionicons name="trash-outline" size={24} color="#171233" />
+                <Ionicons name="apps-outline" size={24} color="#171233" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutText} numberOfLines={1}>Data Cleanup</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>Old data counts and cleanup</Text>
+                <Text style={styles.logoutText} numberOfLines={1}>App Settings</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>App update, learning and data cleanup</Text>
               </View>
-              <Ionicons name={showCleanup ? 'chevron-up' : 'chevron-down'} size={20} color="#8A84A3" />
+              <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
-          {showCleanup ? <DataCleanupSection /> : null}
         </View>
 
         <View style={styles.section}>
@@ -293,43 +270,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     color: '#171233',
-  },
-  actionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-  },
-  actionCard: {
-    flex: 1,
-    minWidth: 140,
-    minHeight: 44,
-    borderRadius: 28,
-    padding: 20,
-    shadowColor: '#8B7AC8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  actionIconContainer: {
-    position: 'relative',
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#F7F0FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  actionTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#171233',
-    marginBottom: 4,
-  },
-  actionSubtitle: {
-    fontSize: 12,
-    color: '#4B4560',
   },
   logoutButton: {
     minHeight: 44,
