@@ -41,11 +41,11 @@ describe('admin overview and student home labels', () => {
     expect(overview).not.toContain('onOpenMessages');
     expect(overview).not.toContain('Open messages');
     expect(overview).not.toContain('onOpenSupport');
-    // Learning Support Overview se Admin Settings mein chala gaya.
-    expect(overview).not.toContain('Learning Support');
-    const adminSettings = readFileSync(
-      join(__dirname, '..', 'src/features/admin/screens/AdminSettingsScreen.tsx'), 'utf8');
-    expect(adminSettings).toContain('>Learning Support</Text>');
+    // Learning Support Home par Community Posts row ke neeche, SOS se upar.
+    expect(overview).toContain('>Learning Support</Text>');
+    const appSettings = readFileSync(
+      join(__dirname, '..', 'src/features/admin/screens/AdminAppSettingsScreen.tsx'), 'utf8');
+    expect(appSettings).not.toContain('Learning Support');
   });
 
   it('recent bookings start small with show more/less', () => {

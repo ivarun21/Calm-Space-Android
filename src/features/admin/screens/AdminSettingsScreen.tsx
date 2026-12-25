@@ -181,7 +181,7 @@ export default function AdminSetting() {
               </View>
               <View style={styles.logoutTextContainer}>
                 <Text style={styles.logoutText} numberOfLines={1}>App Settings</Text>
-                <Text style={styles.logoutSubtext} numberOfLines={2}>App update, learning and data cleanup</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>App update and data cleanup</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>

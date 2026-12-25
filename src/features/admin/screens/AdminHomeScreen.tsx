@@ -518,6 +518,7 @@ export default function AdminHome() {
             setModerationTab('posts');
             setActiveTab('BuddyConnect');
           }}
+          onOpenLearningSupport={() => router.push('/admin/learning' as never)}
           announcementSender={(
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
           )}

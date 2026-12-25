@@ -42,7 +42,7 @@ describe('moderation location + help tabs 2026-12-26', () => {
     expect(settings).not.toContain('Manage Location');
     expect(settings).not.toContain('Help Messages');
     expect(settings).not.toContain("from('help')");
-    expect(settings).toContain('Learning Support');
+    expect(settings).not.toContain('Learning Support');
     expect(settings).toContain('DataCleanupSection');
     expect(settings).toContain('Logout');
   });

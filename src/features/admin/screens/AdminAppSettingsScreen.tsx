@@ -65,20 +65,7 @@ export default function AdminAppSettings() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.actionCard, { backgroundColor: '#E7E4FB' }]}
-            onPress={() => router.push('/admin/learning' as never)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Open learning support and resource upload"
-          >
-            <View style={styles.actionIconContainer}>
-              <Ionicons name="book-outline" size={32} color="#5B4BC4" />
-            </View>
-            <Text style={styles.actionTitle} numberOfLines={2}>Learning Support</Text>
-            <Text style={styles.actionSubtitle} numberOfLines={2}>Add, edit or delete resources</Text>
-          </TouchableOpacity>
-          <View style={{ marginTop: 16 }}>
+          <View>
             <AppVersionSettingsSection />
           </View>
           <TouchableOpacity
@@ -135,22 +122,6 @@ const styles = StyleSheet.create({
   headerTitle: { flexShrink: 1, fontSize: 28, fontWeight: 'bold', color: '#171233' },
   content: { flex: 1 },
   section: { paddingHorizontal: 20, marginTop: 24 },
-  actionCard: {
-    minHeight: 44, borderRadius: 28, padding: 20,
-    shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1, shadowRadius: 8, elevation: 5,
-  },
-  actionIconContainer: {
-    width: 56, height: 56, borderRadius: 28, backgroundColor: '#F7F0FE',
-    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
-  },
-  actionTitle: { fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 4 },
-  actionSubtitle: { fontSize: 12, color: '#4B4560' },
-  rowButton: {
-    minHeight: 44, backgroundColor: '#F7F0FE', borderRadius: 24, overflow: 'hidden',
-    shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05, shadowRadius: 8, elevation: 2, marginBottom: 16,
-  },
   rowContent: { flexDirection: 'row', alignItems: 'center', padding: 16 },
   rowIconContainer: {
     width: 48, height: 48, borderRadius: 24, backgroundColor: '#FBDCE6',

@@ -7,7 +7,7 @@ describe('Data Cleanup apna page (26 Dec 2026)', () => {
     const s = read('src/features/admin/screens/AdminAppSettingsScreen.tsx');
     expect(s).toContain('AppVersionSettingsSection');
     expect(s).toContain("router.push('/admin/data-cleanup'");
-    expect(s).toContain('Learning Support');
+    expect(s).not.toContain('Learning Support');
     expect(s).not.toContain('DataCleanupSection');
   });
   it('Data Cleanup page me poora cleanup section', () => {

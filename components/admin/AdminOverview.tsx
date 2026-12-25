@@ -20,6 +20,8 @@ interface Props {
   // Home se seedha saari community posts; badge = bina dekhi nayi posts.
   onOpenCommunityPosts: () => void;
   communityBadge: number;
+  // Learning Support first row ke neeche, SOS card se upar.
+  onOpenLearningSupport: () => void;
   // Send Announcement yahin Overview mein, Recent Bookings ke upar.
   announcementSender?: React.ReactNode;
 }
@@ -42,7 +44,7 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge, announcementSender }: Props) {
+export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge, onOpenLearningSupport, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   // Aakhri copy pehle render se hi dikhao, taaza peeche se aayegi.
@@ -264,6 +266,20 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         </TouchableOpacity>
       </View>
 
+      <TouchableOpacity activeOpacity={0.85} style={styles.learningCard}
+        onPress={onOpenLearningSupport}
+        accessibilityRole="button"
+        accessibilityLabel="Open learning support and resource upload">
+        <View style={styles.learningIcon}>
+          <Ionicons name="book-outline" size={28} color="#5B4BC4" />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.learningTitle} numberOfLines={1}>Learning Support</Text>
+          <Text style={styles.learningSub} numberOfLines={2}>Add, edit or delete resources</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
+      </TouchableOpacity>
+
       <View style={[styles.emergencyCard,
         sosAllClear && styles.emergencyCardCalm,
         !sosActive && !sosAllClear && styles.emergencyCardWarn]}>
@@ -449,6 +465,10 @@ const styles = StyleSheet.create({
   darkLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
   darkVal: { fontSize: 34, fontWeight: '800', color: '#171233', marginTop: 8 },
   darkSub: { fontSize: 12, color: '#5B4BC4', marginTop: 6, fontWeight: '600' },
+  learningCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E7E4FB', borderRadius: 26, padding: 20, marginBottom: 14, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 5 },
+  learningIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' },
+  learningTitle: { fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 4 },
+  learningSub: { fontSize: 12, color: '#4B4560' },
   emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FBDCE6', borderRadius: 26, padding: 20, borderWidth: 1, borderColor: '#F0B8CC' },
   emergencyCardCalm: { backgroundColor: '#EAF6EC', borderColor: '#BFE3C6' },
   emergencyTextCalm: { color: '#1E6B34' },
