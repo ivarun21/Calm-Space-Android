@@ -17,6 +17,7 @@ import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
 import { AdminOverview } from '@/components/admin/AdminOverview';
 import { AdminUserCard } from '@/components/admin/AdminUserCard';
+import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
 import { CommunityPostCard } from '@/components/admin/CommunityPostCard';
 import { UserTypeModal } from '@/components/admin/modals/UserTypeModal';
 import { PostModal } from '@/components/admin/modals/PostModal';
@@ -519,6 +520,8 @@ export default function AdminHome() {
         />
       ) : (
       <>
+      {/* Saare users ki ginti: Student, Expert, Peer, Admin aur total. */}
+      <AdminStatsRow stats={stats} userTypeFilter={userTypeFilter} onFilterPress={(f) => { setUserTypeFilter(f); setVisibleUserCount(30); }} />
       <View style={styles.searchContainer}>
         <TextInput
           value={searchQuery}

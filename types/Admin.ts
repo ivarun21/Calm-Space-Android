@@ -21,5 +21,6 @@ export interface UserStatistics {
   studentCount: number;
   expertCount: number;
   peerCount: number;
+  adminCount: number;
   totalCount: number;
 }

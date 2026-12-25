@@ -45,6 +45,17 @@ export const AdminStatsRow: React.FC<AdminStatsRowProps> = ({ stats, userTypeFil
       </TouchableOpacity>
 
       <TouchableOpacity activeOpacity={0.85}
+        style={[styles.statBox, userTypeFilter === 'ADMIN' && styles.activeStatBox]}
+        onPress={() => onFilterPress(userTypeFilter === 'ADMIN' ? null : 'ADMIN')}
+        accessibilityRole="button"
+        accessibilityLabel={`Admin, ${stats.adminCount}`}
+        accessibilityState={{ selected: userTypeFilter === 'ADMIN' }}
+      >
+        <Text style={[styles.statValue, { color: '#B45309' }]} numberOfLines={1} adjustsFontSizeToFit>{stats.adminCount}</Text>
+        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>Admin</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity activeOpacity={0.85}
         style={[styles.statBox, userTypeFilter === null && styles.activeStatBox]}
         onPress={() => onFilterPress(null)}
         accessibilityRole="button"

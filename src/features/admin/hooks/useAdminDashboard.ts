@@ -36,6 +36,7 @@ export const useAdminDashboard = (activeTab: string) => {
     studentCount: users.filter(u => u.type === 'STUDENT').length,
     expertCount: users.filter(u => u.type === 'EXPERT').length,
     peerCount: users.filter(u => u.type === 'PEER').length,
+    adminCount: users.filter(u => u.type === 'ADMIN').length,
     totalCount: users.length,
   };
 

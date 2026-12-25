@@ -71,6 +71,7 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     studentCount: visibleUsers.filter(u => u.type === 'STUDENT').length,
     expertCount: visibleUsers.filter(u => u.type === 'EXPERT').length,
     peerCount: visibleUsers.filter(u => u.type === 'PEER').length,
+    adminCount: visibleUsers.filter(u => u.type === 'ADMIN').length,
     totalCount: visibleUsers.length,
   };
 
