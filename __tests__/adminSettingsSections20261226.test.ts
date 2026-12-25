@@ -14,9 +14,10 @@ describe('Admin Settings sections (26 Dec 2026)', () => {
     expect(s).not.toContain('DataCleanupSection');
     expect(s).not.toContain('AppVersionSettingsSection');
   });
-  it('Personal Settings ek button, corner me chhoti DP', () => {
+  it('Personal Settings ek button, button ke aage chhoti DP, top corner DP nahi', () => {
     expect(s).toContain("router.push('/admin/personal-settings'");
-    expect(s).toContain('cornerDp');
+    expect(s).toContain('buttonDp');
+    expect(s).not.toContain('cornerDp');
     expect(s).not.toContain('AccountSettingsSection');
     const page = read('src/features/admin/screens/AdminPersonalSettingsScreen.tsx');
     expect(page).toContain('cornerDp');

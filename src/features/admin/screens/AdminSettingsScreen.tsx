@@ -94,13 +94,7 @@ export default function AdminSetting() {
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
           </View>
           
-          {!!adminProfile ? (
-            <Image
-              source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
-              style={styles.cornerDp}
-              accessibilityLabel="Profile photo"
-            />
-          ) : <View style={{ width: 44 }} />}
+          <View style={{ width: 44 }} />
         </View>
       </LinearGradient>
 
@@ -114,7 +108,7 @@ export default function AdminSetting() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Personal Settings ek button mein: andar uska apna page,
-            corner mein chhoti DP. */}
+            button ke aage chhoti DP. */}
         <View style={styles.section}>
           <TouchableOpacity
             style={styles.logoutButton}
@@ -276,10 +270,6 @@ const styles = StyleSheet.create({
   section: {
     paddingHorizontal: 20,
     marginTop: 24,
-  },
-  cornerDp: {
-    width: 44, height: 44, borderRadius: 22,
-    borderWidth: 2, borderColor: '#FFFFFF',
   },
   buttonDp: {
     width: 40, height: 40, borderRadius: 20, marginRight: 8,
