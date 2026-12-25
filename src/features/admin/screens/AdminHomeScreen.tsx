@@ -594,6 +594,9 @@ export default function AdminHome() {
         </TouchableOpacity>
       </View>
 
+      {/* Reported Posts / Experts tabs sirf Moderation mein;
+          Community Posts khule hon to wahan nahi dikhte. */}
+      {moderationTab !== 'posts' && (
       <View style={styles.modTabs}>
         {([['reports', 'Reported Posts'], ['experts', 'Experts']] as const).map(([key, label]) => (
           <TouchableOpacity activeOpacity={0.85} key={key} onPress={() => setModerationTab(key)}
@@ -604,6 +607,7 @@ export default function AdminHome() {
           </TouchableOpacity>
         ))}
       </View>
+      )}
       {moderationTab === 'reports' ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
           <Text style={styles.modHeading}>High Priority Reports</Text>
