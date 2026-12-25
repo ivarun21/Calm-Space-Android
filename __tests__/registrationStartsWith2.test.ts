@@ -23,10 +23,11 @@ describe('registration number starts with 2', () => {
     ]) {
       expect(readFileSync(join(root, file), 'utf8')).toContain('Wrong registration_number');
     }
-    // Register, Forgot/Recovery PIN aur Help central check ka error
-    // seedha dikhate hain.
+    // Forgot/Recovery PIN aur Help central check ka error seedha
+    // dikhate hain. Register page par registration number hi
+    // nahi manga jata (Varun, 25 Dec 2026), woh Update Your
+    // Profile page par bhara jata hai.
     for (const file of [
-      'src/features/auth/screens/StudentRegisterScreen.tsx',
       'lib/forgotPassword.ts',
       'lib/helpMessage.ts',
     ]) {

@@ -64,9 +64,9 @@ export function profileSeedFromUser(user: {
     type: 'STUDENT',
   };
   const reg = digits(meta.registration_number);
-  // Registration number is compulsory for new profiles (DB trigger
-  // rejects null/<=0 on insert), so only a real positive number is
-  // seeded; without one recovery must not fabricate a profile.
+  // Registration number register page par nahi manga jata
+  // (Varun, 25 Dec 2026); login ke baad Update Your Profile
+  // page par bharna compulsory hai. Metadata me ho to seed karo.
   if (reg !== undefined && reg > 0 && Number.isSafeInteger(reg)) {
     seed.registration_number = reg;
   }
@@ -135,10 +135,8 @@ export async function ensureOwnProfile(user: {
 
   const seed = profileSeedFromUser(user);
   if (!seed) return null;
-  // No registration number in signup metadata: a new profile row
-  // cannot be created without one (compulsory rule), so do not even
-  // attempt an insert the database will reject.
-  if (seed.registration_number === undefined) return null;
+  // Registration number na ho tab bhi profile row banti hai;
+  // Update Your Profile gate use bharne par majboor karega.
   // Full seed first; on a clash (username/reg/phone taken by an old
   // row) fall back to the minimal row so login is never blocked.
   try {
@@ -161,9 +159,7 @@ export async function ensureOwnProfile(user: {
       supabase
         .from('profiles')
         .upsert(
-          // registration_number stays: dropping it made this fallback
-          // insert fail the compulsory-registration-number trigger.
-          { id: seed.id, email: seed.email, name: seed.name, username: `u_${seed.id.slice(0, 12)}`, type: seed.type, registration_number: seed.registration_number, profile_picture_index: randomProfilePictureIndex() },
+          { id: seed.id, email: seed.email, name: seed.name, username: `u_${seed.id.slice(0, 12)}`, type: seed.type, registration_number: seed.registration_number ?? null, profile_picture_index: randomProfilePictureIndex() },
           { onConflict: 'id' },
         )
         .select('type')

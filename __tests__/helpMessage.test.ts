@@ -62,18 +62,19 @@ describe('help message', () => {
   });
 });
 
-describe('signup registration compulsory + help form fields', () => {
+describe('signup bina registration number + help form fields', () => {
   const register = fs.readFileSync(
     'src/features/auth/screens/StudentRegisterScreen.tsx', 'utf8');
   const help = fs.readFileSync('src/features/public/screens/HelpScreen.tsx', 'utf8');
   const admin = fs.readFileSync(
     'src/features/admin/screens/AdminSettingsScreen.tsx', 'utf8');
 
-  it('signup requires registration number', () => {
-    expect(register).toContain('Registration No.');
-    expect(register).not.toContain('Registration No. (Optional)');
-    expect(register).toContain('!input.registrationNumber.trim()');
-    expect(register).toContain('await checkRegistrationNumberExists(registrationValue)');
+  it('signup par registration number nahi manga jata', () => {
+    // Varun, 25 Dec 2026: registration number login ke baad
+    // Update Your Profile page par bhara jata hai.
+    expect(register).not.toContain('Registration No.');
+    expect(register).not.toContain('registrationNumber');
+    expect(register).toContain('registration_number: null');
   });
 
   it('help form has name, email and optional registration', () => {

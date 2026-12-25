@@ -121,11 +121,11 @@ describe('registration/login network steps are bounded', () => {
     expect(read('lib/privateData.ts')).toContain('AUTH_TIMEOUTS.publishMs');
   });
 
-  it('ensureProfile is bounded and keeps the compulsory registration number', () => {
+  it('ensureProfile is bounded and profile bina registration number ke bhi banti hai', () => {
     const source = read('lib/ensureProfile.ts');
     expect(source).toContain('withNetworkTimeout');
-    expect(source).toContain('registration_number: seed.registration_number');
-    expect(source).toContain('if (seed.registration_number === undefined) return null;');
+    expect(source).toContain('registration_number: seed.registration_number ?? null');
+    expect(source).not.toContain('if (seed.registration_number === undefined) return null;');
   });
 });
 

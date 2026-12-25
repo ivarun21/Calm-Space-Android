@@ -85,8 +85,10 @@ describe('auth/settings screens wire the validators in', () => {
 
   it('register validates every field locally before uniqueness checks', () => {
     const src = read('src/features/auth/screens/StudentRegisterScreen.tsx');
-    // Username/phone/faculty/DOB ab Settings mein hain, signup halka hai.
-    for (const fn of ['validateName', 'validateEmail', 'validateRegistrationNumber', 'validateNewPassword']) {
+    // Username/phone/faculty/DOB Settings mein hain aur
+    // registration number Update Your Profile page par hai
+    // (Varun, 25 Dec 2026), signup halka hai.
+    for (const fn of ['validateName', 'validateEmail', 'validateNewPassword']) {
       expect(src).toContain(fn);
     }
     expect(src).toContain('validated.email');

@@ -7,8 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import SplashLogo from '@/components/SplashLogo';
 import { BackButton } from '@/components/BackButton';
 import { supabase } from '@/lib/supabase';
-import { checkRegistrationNumberExists } from "@/api/Profile";
-import { validateEmail, validateName, validateRegistrationNumber } from '@/lib/validation';
+import { validateEmail, validateName } from '@/lib/validation';
 import Toast from 'react-native-toast-message';
 import { logger } from '@/lib/logger';
 import { INPUT_LIMITS, validateNewPassword } from '@/lib/inputSafety';
@@ -30,7 +29,6 @@ export default function StudentRegister() {
   // nahi hoti, isliye sirf KeyboardAvoidingView kaafi nahi tha).
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const [name, setName] = useState('');
-  const [registrationNumber, setRegistrationNumber] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -85,25 +83,18 @@ export default function StudentRegister() {
     setEmail(text.toLowerCase().trim());
   };
 
-  // Handler for registration number - only numbers
-  const handleRegistrationChange = (text: string) => {
-    const numbers = text.replace(/[^0-9]/g, '');
-    setRegistrationNumber(numbers);
-  };
-
   // Local validation first (format, length, real calendar date), the
   // network uniqueness checks only after everything local passes.
   // Returns the trimmed/normalized values to store, or null after
   // showing one plain message. Nothing raw or untrimmed is saved.
   const validateStudentData = async (input: {
     name: string;
-    registrationNumber: string;
     email: string;
     password: string;
     confirmPassword: string;
     consentAccepted: boolean;
   }) => {
-    if (!input.name.trim() || !input.email.trim() || !input.registrationNumber.trim() || !input.password || !input.confirmPassword) {
+    if (!input.name.trim() || !input.email.trim() || !input.password || !input.confirmPassword) {
       Alert.alert("Missing Fields", "All fields are required.");
       return null;
     }
@@ -114,18 +105,9 @@ export default function StudentRegister() {
       Alert.alert("Invalid Email", "Please enter a valid email address (e.g., name@example.com).");
       return null;
     }
-    // Registration number compulsory hai. Username, phone, faculty
-    // aur date of birth Settings se baad mein bhare ja sakte hain.
-    const registrationCheck = validateRegistrationNumber(input.registrationNumber);
-    if (!registrationCheck.ok) {
-      Alert.alert("Invalid Registration Number", registrationCheck.error);
-      return null;
-    }
-    if (!/^\d{1,15}$/.test(registrationCheck.value) || /^0+$/.test(registrationCheck.value)) {
-      Alert.alert("Invalid Registration Number", "Registration number must contain only numbers.");
-      return null;
-    }
-    const registrationValue = registrationCheck.value;
+    // Registration number yahan nahi manga jata (Varun, 25 Dec
+    // 2026): login ke baad Update Your Profile page par phone
+    // number aur date of birth ke saath bharna compulsory hai.
     const passwordCheck = validateNewPassword(input.password);
     if (!passwordCheck.ok) { Alert.alert("Invalid Password", passwordCheck.error); return null; }
     if (input.password !== input.confirmPassword) {
@@ -136,23 +118,7 @@ export default function StudentRegister() {
       Alert.alert("Consent required", "Please accept the Terms of Service and Privacy Policy to register.");
       return null;
     }
-    let registrationTaken: boolean;
-    try {
-      registrationTaken = await checkRegistrationNumberExists(registrationValue);
-    } catch (err) {
-      Alert.alert(
-        "Could not verify",
-        isNetworkTimeoutError(err)
-          ? "Checking your registration number is taking too long. Please check your connection and tap Create Account again."
-          : "We could not verify your registration number. Please check your connection and try again.",
-      );
-      return null;
-    }
-    if (registrationTaken) {
-      Alert.alert("Registration number already used", "This registration number is already used by another account.");
-      return null;
-    }
-    return { name: nameCheck.value, registrationNumber: registrationValue, email: emailCheck.value };
+    return { name: nameCheck.value, email: emailCheck.value };
   };
 
   async function signUpWithEmail() {
@@ -176,7 +142,7 @@ export default function StudentRegister() {
       }
 
       const validated = await validateStudentData({
-        name, registrationNumber, email, password, confirmPassword, consentAccepted
+        name, email, password, confirmPassword, consentAccepted
       });
       if (!validated) return;
 
@@ -190,7 +156,6 @@ export default function StudentRegister() {
           options: {
             data: {
               name: validated.name,
-              registration_number: validated.registrationNumber,
               type: "STUDENT",
             },
           },
@@ -270,7 +235,8 @@ export default function StudentRegister() {
         // Trigger wala hi default username, Settings se badal sakte hain.
         username: `u_${userId.slice(0, 8)}`,
         type: 'STUDENT',
-        registration_number: Number(validated.registrationNumber),
+        // Update Your Profile page par bhara jayega.
+        registration_number: null,
         phone_number: null,
         course: null,
         date_of_birth: null,
@@ -379,9 +345,6 @@ export default function StudentRegister() {
 
             <Text style={styles.label}>Email-Id</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={email} onChangeText={handleEmailChange} placeholder="e.g.@example.com" placeholderTextColor="#6E6A85" keyboardType="email-address" autoCapitalize="none" maxLength={INPUT_LIMITS.email} accessibilityLabel="Email-Id" />
-
-            <Text style={styles.label}>Registration No.</Text>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={registrationNumber} onChangeText={handleRegistrationChange} placeholder="@registration no." placeholderTextColor="#6E6A85" keyboardType="numeric" maxLength={INPUT_LIMITS.registrationNumber} accessibilityLabel="Registration number" />
 
             <Text style={styles.label}>Password</Text>
             <View style={styles.passwordWrapper}>
