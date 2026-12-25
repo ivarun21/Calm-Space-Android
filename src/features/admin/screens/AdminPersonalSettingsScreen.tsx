@@ -9,9 +9,6 @@ import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
-import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
-import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
-import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
 import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -20,7 +17,8 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
-// Personal Settings page: profile, account, password sab yahin.
+// Personal Settings page: profile aur account yahin.
+// Authenticator se Blocked Users tak main Settings par hai.
 // Header ke corner mein chhoti DP bhi hai.
 export default function AdminPersonalSettings() {
   const keyboardInset = useKeyboardComposerInset();
@@ -103,27 +101,6 @@ export default function AdminPersonalSettings() {
             <AccountSettingsSection
               profile={adminProfile?.id === adminId ? adminProfile : null}
               userId={adminId} hideHelpSos />
-            <MfaSettingsSection />
-            <PasskeySettingsSection />
-            <TouchableOpacity
-              style={styles.rowButton}
-              onPress={() => { router.push('/admin/change-password'); }}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Change Password"
-            >
-              <View style={styles.rowContent}>
-                <View style={styles.rowIconContainer}>
-                  <Ionicons name="key-outline" size={24} color="#171233" />
-                </View>
-                <View style={styles.rowTextContainer}>
-                  <Text style={styles.rowText} numberOfLines={1}>Change Password</Text>
-                  <Text style={styles.rowSubtext} numberOfLines={2}>Change your account password</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
-              </View>
-            </TouchableOpacity>
-            <BlockedUsersSection userId={adminId} />
           </View>
           <View style={{ height: GLASS_TAB_BAR_SPACE }} />
         </ScrollView>
@@ -165,17 +142,4 @@ const styles = StyleSheet.create({
   headerTitle: { flexShrink: 1, fontSize: 28, fontWeight: 'bold', color: '#171233' },
   content: { flex: 1 },
   section: { paddingHorizontal: 20, marginTop: 24 },
-  rowButton: {
-    minHeight: 44, backgroundColor: '#F7F0FE', borderRadius: 24, overflow: 'hidden',
-    shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05, shadowRadius: 8, elevation: 2, marginBottom: 16,
-  },
-  rowContent: { flexDirection: 'row', alignItems: 'center', padding: 16 },
-  rowIconContainer: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: '#FBDCE6',
-    alignItems: 'center', justifyContent: 'center', marginRight: 16,
-  },
-  rowTextContainer: { flex: 1, minWidth: 0 },
-  rowText: { fontSize: 16, fontWeight: '600', color: '#171233', marginBottom: 2 },
-  rowSubtext: { fontSize: 13, color: '#4B4560' },
 });

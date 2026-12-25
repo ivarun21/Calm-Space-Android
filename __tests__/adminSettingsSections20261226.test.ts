@@ -28,4 +28,21 @@ describe('Admin Settings sections (26 Dec 2026)', () => {
     const account = read('components/settings/AccountSettingsSection.tsx');
     expect(account).toContain('{!hideHelpSos && (<>');
   });
+
+  it('Authenticator se Blocked Users tak Personal Settings se bahar main Settings par', () => {
+    const page = read('src/features/admin/screens/AdminPersonalSettingsScreen.tsx');
+    for (const gone of ['MfaSettingsSection', 'PasskeySettingsSection', 'BlockedUsersSection', 'Change Password']) {
+      expect(page).not.toContain(gone);
+    }
+    // Profile/account Personal Settings page par hi bacha hai
+    expect(page).toContain('AccountSettingsSection');
+    // Main Settings par wahi order: Authenticator, Passkey, Change Password, Blocked Users
+    const order = ['<MfaSettingsSection', '<PasskeySettingsSection', 'Change Password', '<BlockedUsersSection']
+      .map((x) => s.indexOf(x));
+    expect(order.every((i) => i > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // Personal Settings button ke baad, App Settings se pehle
+    expect(order[0]).toBeGreaterThan(s.indexOf('Personal Settings'));
+    expect(order[3]).toBeLessThan(s.indexOf('App Settings'));
+  });
 });

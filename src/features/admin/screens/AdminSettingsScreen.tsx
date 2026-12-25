@@ -13,6 +13,9 @@ import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { profilePics } from '@/constants/ProfilePhotos';
+import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
+import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
+import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
@@ -140,6 +143,32 @@ export default function AdminSetting() {
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
+        </View>
+
+        {/* Authenticator se Blocked Users tak Personal Settings se
+            bahar, main Settings par waise hi. */}
+        <View style={styles.section}>
+          <MfaSettingsSection />
+          <PasskeySettingsSection />
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={() => { router.push('/admin/change-password'); }}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Change Password"
+          >
+            <View style={styles.logoutContent}>
+              <View style={styles.logoutIconContainer}>
+                <Ionicons name="key-outline" size={24} color="#171233" />
+              </View>
+              <View style={styles.logoutTextContainer}>
+                <Text style={styles.logoutText} numberOfLines={1}>Change Password</Text>
+                <Text style={styles.logoutSubtext} numberOfLines={2}>Change your account password</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
+            </View>
+          </TouchableOpacity>
+          <BlockedUsersSection userId={adminId} />
         </View>
 
         {/* App Settings button: andar App Update Settings aur
