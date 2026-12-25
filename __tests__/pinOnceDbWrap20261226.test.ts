@@ -40,4 +40,25 @@ describe('PIN once, new password key saved in database', () => {
     );
     expect(sql).toContain("'password_key_wrap'");
   });
+
+  // 26 Dec 2026: live SQL isliye fail hua kyunki
+  // public.user_keys table hi nahi thi. Migration khud
+  // table banayegi, koi pehle wali file nahi chahiye.
+  it('migration khud user_keys table banati hai', () => {
+    expect(sql).toContain('create table if not exists public.user_keys');
+    expect(sql).toContain('user_id uuid primary key');
+    expect(sql).toContain('references auth.users (id) on delete cascade');
+    expect(sql).toContain(
+      'alter table public.user_keys enable row level security',
+    );
+    expect(sql).toContain(
+      'revoke all on table public.user_keys from public, anon, authenticated',
+    );
+  });
+
+  it('band copy user_keys mein upsert hoti hai, profiles row na ho tab bhi', () => {
+    expect(sql).toContain('insert into public.user_keys');
+    expect(sql).toContain('on conflict (user_id) do update');
+    expect(sql).toContain('where user_id = auth.uid()');
+  });
 });
