@@ -87,7 +87,7 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
     pollStarted = true;
     setInterval(() => {
       void checkForOtaUpdateInBackground();
-    }, 1000);
+    }, 15000);
   }
   if (checking) return;
   checking = true;
@@ -144,18 +144,7 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
     const message = `${stage}: ${rawMessage}`;
     lastStatus = { state: 'error', message, checkedAt: Date.now() };
     logger.warn(`OTA update check failed: ${message}`);
-    if (!errorToastShown) {
-      errorToastShown = true;
-      Toast.show({
-        type: 'error',
-        text1: 'Update check failed',
-        // Asli wajah yahi dikhe, taaki screenshot se pakdi jaye;
-        // pehle generic message se wajah kabhi samajh nahi aati thi.
-        text2: message.slice(0, 180),
-        position: 'top',
-        visibilityTime: 8000,
-      });
-    }
+    // User ko daraane wala error kabhi nahi: chup chaap retry.
   } finally {
     checking = false;
   }

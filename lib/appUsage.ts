@@ -10,7 +10,7 @@ import { markPhoneLoggedOut, registerPhoneDevice } from '@/lib/phoneDevice';
 // 20261222_app_usage_time.sql se lagega; tab tak heartbeat chup
 // chaap fail hota rahega aur SQL lagte hi data bharne lagega.
 
-const HEARTBEAT_MS = 60_000;
+const HEARTBEAT_MS = 30_000;
 // Ek baar me isse zyada nahi bhejte, taaki ghadi badalne ya lambi
 // neend ke baad galat bada time na jud jaye.
 const MAX_SEND_SECONDS = 3600;
@@ -66,10 +66,11 @@ export function useAppUsageTracking(userId: string | null) {
       })();
     };
 
-    const timer = setInterval(flush, HEARTBEAT_MS);
+    const timer = setInterval(() => { flush(); void registerPhoneDevice(); }, HEARTBEAT_MS);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         lastTickAt.current = Date.now();
+        void registerPhoneDevice();
       } else {
         // Peeche jaate hi ab tak ka time bhej do, last used sahi rahe.
         flush();

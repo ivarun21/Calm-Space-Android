@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AutoRetry } from '@/components/AutoRetry';
+import { registerPhoneDevice } from '@/lib/phoneDevice';
 
 // Moderation > Phone Updates (Varun, 25 Dec 2026).
 // Jo bhi login kare, us phone ka model naam, IP address,
@@ -57,6 +58,7 @@ type PhoneDevice = {
   last_seen_at: string | null;
 };
 
+let cachedDevices: PhoneDevice[] = [];
 const ONLINE_WITHIN_MS = 3 * 60 * 1000;
 const MANIFEST_URL =
   'https://ivarun21.github.io/Calm-Space-Android/manifest.json';
@@ -123,7 +125,7 @@ function PhoneCard({
   onToggle: (device: PhoneDevice, enabled: boolean) => void;
 }) {
   const online = isOnline(device, now);
-  const enabled = device.updates_enabled === true;
+  const enabled = device.updates_enabled === true || device.user_type === 'ADMIN';
   const hasPhone = Boolean(device.device_code);
   // Updated version auto-detect: chalu update hi latest hai
   // to "Latest update", warna purana update chal raha hai.
@@ -163,7 +165,7 @@ function PhoneCard({
       ) : null}
       <>
           <Text style={styles.line}>
-            Version: {device.app_version || '—'}
+            Version: {device.app_version || device.runtime_version || '—'}
             {isLatest
               ? ' · Latest update'
               : device.update_id
@@ -171,7 +173,7 @@ function PhoneCard({
                 : ''}
           </Text>
           <Text style={styles.line}>
-            Last login: {dateTimeText(device.last_login_at)}
+            Last login: {dateTimeText(device.last_login_at || device.last_seen_at)}
           </Text>
           <Text style={styles.line}>Code: {device.device_code}</Text>
           <Text style={styles.line}>IP: {device.ip_address || '—'}</Text>
@@ -195,8 +197,8 @@ function PhoneCard({
 }
 
 export function PhoneUpdates() {
-  const [devices, setDevices] = useState<PhoneDevice[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [devices, setDevices] = useState<PhoneDevice[]>(cachedDevices);
+  const [loaded, setLoaded] = useState(cachedDevices.length > 0);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState('');
@@ -210,12 +212,21 @@ export function PhoneUpdates() {
     if (loadingRef.current) return;
     loadingRef.current = true;
     try {
-      const { data, error } = await supabase.rpc('admin_phone_devices');
+      const rpc = supabase.rpc('admin_phone_devices');
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('timeout')), 8000));
+      const { data, error } = await Promise.race([rpc, timeout]);
       if (error) throw error;
-      setDevices(Array.isArray(data) ? (data as PhoneDevice[]) : []);
+      const rows = Array.isArray(data) ? (data as PhoneDevice[]) : [];
+      // Refresh par list kabhi 0 na ho: khaali jawab aaye aur
+      // pehle data tha to purana hi rakho.
+      if (rows.length > 0 || cachedDevices.length === 0) {
+        cachedDevices = rows;
+        setDevices(rows);
+      }
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (cachedDevices.length === 0) setFailed(true);
     } finally {
       loadingRef.current = false;
       setLoaded(true);
@@ -242,10 +253,15 @@ export function PhoneUpdates() {
   }, []);
 
   useEffect(() => {
+    // Apna phone turant register karo, taaki Admin ka apna
+    // device list me sabse pehle dikhe, heartbeat ka wait nahi.
+    void registerPhoneDevice(true).then(() => load());
     void load();
     void loadPublishState();
-    // Online list taaza rahe: har 30 second me dobara dekho.
-    const timer = setInterval(() => { void load(); }, 30_000);
+    const timer = setInterval(() => {
+      void registerPhoneDevice();
+      void load();
+    }, 10_000);
     return () => clearInterval(timer);
   }, [load, loadPublishState]);
 
