@@ -1,5 +1,7 @@
 import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { supabase } from '@/lib/supabase';
 
 // Phone ka code: pehli baar app khulne par khud banta hai aur
@@ -69,16 +71,27 @@ export function phoneModel(): string {
 // model aur code yahan se, IP address aur login account server
 // khud pakadta hai. SQL live na ho to chup chaap fail — app par
 // koi asar nahi, agle heartbeat par phir koshish hogi.
-export async function registerPhoneDevice(): Promise<void> {
+// isLogin=true sirf login/session shuru hone par, taaki
+// "kab login kiya tha" sahi rahe; heartbeat par false.
+export async function registerPhoneDevice(
+  isLogin = false,
+): Promise<void> {
   try {
     const code = await getPhoneCode();
     const { error } = await supabase.rpc('record_phone_device', {
       p_device_code: code,
       p_device_name: phoneName(),
       p_device_model: phoneModel(),
+      // Updated version auto-detect: app version + chalu
+      // update ka id. Support Team ko dikhta hai ki kis phone
+      // par latest update pahucha aur kis par purana hai.
+      p_app_version: Constants.expoConfig?.version ?? null,
+      p_update_id: Updates.updateId ?? null,
+      p_runtime_version: Updates.runtimeVersion ?? null,
+      p_is_login: isLogin,
     });
     if (error) {
-      // Purana SQL (bina model wala) live ho to usi se bhej do.
+      // Purana SQL live ho to purane tareeke se bhej do.
       await supabase.rpc('record_phone_device', {
         p_device_code: code,
         p_device_name: phoneName(),

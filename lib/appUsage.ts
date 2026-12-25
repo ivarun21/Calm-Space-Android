@@ -25,7 +25,7 @@ export function useAppUsageTracking(userId: string | null) {
     pendingSeconds.current = 0;
     // Login hote hi phone ki jaankari (naam, code, IP, account)
     // Support Team ki Phone Updates list me aa jaye.
-    void registerPhoneDevice();
+    void registerPhoneDevice(true);
     lastTickAt.current = AppState.currentState === 'active' ? Date.now() : null;
 
     const collect = () => {

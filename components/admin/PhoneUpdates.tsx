@@ -30,16 +30,24 @@ import { AutoRetry } from '@/components/AutoRetry';
 // hai; agli nayi push phir sirf ON wale phone ko jayegi.
 
 type PhoneDevice = {
-  device_code: string;
+  // device_code null matlab ye user abhi updated version
+  // wale phone se login nahi hua; phir bhi list me dikhta hai.
+  device_code: string | null;
   device_name: string | null;
   device_model: string | null;
   ip_address: string | null;
+  user_id: string | null;
   user_name: string | null;
   user_email: string | null;
   user_type: string | null;
+  registration_number: number | null;
   updates_enabled: boolean | null;
-  first_seen_at: string;
-  last_seen_at: string;
+  app_version: string | null;
+  update_id: string | null;
+  runtime_version: string | null;
+  last_login_at: string | null;
+  first_seen_at: string | null;
+  last_seen_at: string | null;
 };
 
 const ONLINE_WITHIN_MS = 3 * 60 * 1000;
@@ -47,10 +55,22 @@ const MANIFEST_URL =
   'https://ivarun21.github.io/Calm-Space-Android/manifest.json';
 
 function isOnline(device: PhoneDevice, now: number): boolean {
+  if (!device.last_seen_at) return false;
   return now - new Date(device.last_seen_at).getTime() < ONLINE_WITHIN_MS;
 }
 
+function dateTimeText(value: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: 'numeric', minute: '2-digit',
+  });
+}
+
 function lastSeenText(device: PhoneDevice, now: number): string {
+  if (!device.last_seen_at) return 'No phone yet';
   const diffMs = now - new Date(device.last_seen_at).getTime();
   if (diffMs < ONLINE_WITHIN_MS) return 'Online now';
   const minutes = Math.floor(diffMs / 60000);
@@ -72,6 +92,10 @@ function matchesSearch(device: PhoneDevice, query: string): boolean {
     device.user_type,
     device.device_code,
     device.ip_address,
+    device.registration_number != null
+      ? String(device.registration_number)
+      : null,
+    device.app_version,
   ]
     .filter(Boolean)
     .join(' ')
@@ -82,20 +106,31 @@ function matchesSearch(device: PhoneDevice, query: string): boolean {
 function PhoneCard({
   device,
   now,
+  latestUpdateId,
   onToggle,
 }: {
   device: PhoneDevice;
   now: number;
+  latestUpdateId: string | null;
   onToggle: (device: PhoneDevice, enabled: boolean) => void;
 }) {
   const online = isOnline(device, now);
   const enabled = device.updates_enabled === true;
+  const hasPhone = Boolean(device.device_code);
+  // Updated version auto-detect: chalu update hi latest hai
+  // to "Latest update", warna purana update chal raha hai.
+  const isLatest = Boolean(
+    latestUpdateId && device.update_id === latestUpdateId,
+  );
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
         <Ionicons name="phone-portrait-outline" size={22} color="#5B4BC4" />
         <Text style={styles.phoneName} numberOfLines={1}>
-          {device.device_model || device.device_name || 'Phone'}
+          {device.device_model ||
+            device.device_name ||
+            device.user_name ||
+            'Phone'}
         </Text>
         <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
         <Text style={styles.onlineText}>{lastSeenText(device, now)}</Text>
@@ -112,8 +147,34 @@ function PhoneCard({
       {device.user_email ? (
         <Text style={styles.line} numberOfLines={1}>{device.user_email}</Text>
       ) : null}
-      <Text style={styles.line}>Code: {device.device_code}</Text>
-      <Text style={styles.line}>IP: {device.ip_address || '—'}</Text>
+      {device.registration_number != null ? (
+        <Text style={styles.line}>
+          Registration: {device.registration_number}
+        </Text>
+      ) : null}
+      {hasPhone ? (
+        <>
+          <Text style={styles.line}>
+            Version: {device.app_version || '—'}
+            {isLatest
+              ? ' · Latest update'
+              : device.update_id
+                ? ' · Old update'
+                : ''}
+          </Text>
+          <Text style={styles.line}>
+            Last login: {dateTimeText(device.last_login_at)}
+          </Text>
+          <Text style={styles.line}>Code: {device.device_code}</Text>
+          <Text style={styles.line}>IP: {device.ip_address || '—'}</Text>
+        </>
+      ) : (
+        <Text style={styles.line}>
+          No phone detected yet. As soon as this user logs in
+          with the updated version, their phone will show here.
+        </Text>
+      )}
+      {hasPhone ? (
       <View style={styles.toggleRow}>
         <Text style={styles.toggleLabel}>
           Updates {enabled ? 'ON' : 'OFF'}
@@ -126,6 +187,7 @@ function PhoneCard({
           accessibilityLabel={`Updates for ${device.device_model || device.device_name || 'phone'}`}
         />
       </View>
+      ) : null}
     </View>
   );
 }
@@ -139,6 +201,7 @@ export function PhoneUpdates() {
   const [publishing, setPublishing] = useState(false);
   const [publishNote, setPublishNote] = useState<string | null>(null);
   const [publishedForAll, setPublishedForAll] = useState(false);
+  const [latestUpdateId, setLatestUpdateId] = useState<string | null>(null);
   const loadingRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -167,6 +230,7 @@ export function PhoneUpdates() {
       ]);
       if (!manifestRes.ok || published.error) return;
       const manifest = (await manifestRes.json()) as { id?: string };
+      setLatestUpdateId(manifest.id ?? null);
       setPublishedForAll(
         Boolean(manifest.id) && manifest.id === published.data,
       );
@@ -185,6 +249,7 @@ export function PhoneUpdates() {
 
   const onToggle = useCallback(
     async (device: PhoneDevice, enabled: boolean) => {
+      if (!device.device_code) return;
       // Pehle screen par badal do, server fail ho to wapas.
       setDevices((prev) =>
         prev.map((d) =>
@@ -321,27 +386,29 @@ export function PhoneUpdates() {
       ) : (
         online.map((device) => (
           <PhoneCard
-            key={`online-${device.device_code}`}
+            key={`online-${device.device_code ?? device.user_id ?? device.user_email}`}
             device={device}
             now={now}
+            latestUpdateId={latestUpdateId}
             onToggle={onToggle}
           />
         ))
       )}
 
-      <Text style={styles.heading}>All Phones ({visible.length})</Text>
+      <Text style={styles.heading}>All Users & Phones ({visible.length})</Text>
       {loaded && !failed && visible.length === 0 ? (
         <Text style={styles.emptyText}>
           {searching
             ? 'No phone matches your search.'
-            : 'No phone yet. As soon as someone logs in, their phone will show here.'}
+            : 'No user yet. Every user will show here with their phone.'}
         </Text>
       ) : (
         visible.map((device) => (
           <PhoneCard
-            key={device.device_code}
+            key={device.device_code ?? device.user_id ?? device.user_email ?? 'user'}
             device={device}
             now={now}
+            latestUpdateId={latestUpdateId}
             onToggle={onToggle}
           />
         ))
