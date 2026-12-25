@@ -9,7 +9,8 @@ import { Colors } from '@/constants/Colors';
 import {
   bindRestoredKeyToPassword, bindRestoredKeyToPasswordWhenReady,
   clearKeyRecoveryNeeded, getKeyRecoveryNeeded, getOwnKeyPair,
-  isPinBindPending, isPrivateKeyUnlockInFlight,
+  isPinBindPending, isPinVerified, isPrivateKeyUnlockInFlight,
+  markPinVerified,
   onPrivateKeyUnlockSettled, ownKeyMatchesPublished,
   resumePendingPasswordWrapSave, startFreshPrivateData,
 } from '@/lib/privateData';
@@ -144,7 +145,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
         // dobara mat dikhao, flag saaf karke seedha Home.
         // PIN sirf Register ke baad set karne, ya Forgot ke
         // baad ek baar aayega (Varun, 26 Dec 2026).
-        if (await isPinBindPending(userId)
+        if ((isPinVerified(userId) || await isPinBindPending(userId))
           && (await getOwnKeyPair(userId)) !== null) {
           if (!alive) return;
           await clearKeyRecoveryNeeded(userId);
@@ -260,7 +261,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       // to page wapas kabhi nahi aayega.
       if (await getKeyRecoveryNeeded(userId)) {
         if (modeRef.current !== 'clear') return;
-        if (await isPinBindPending(userId)
+        if ((isPinVerified(userId) || await isPinBindPending(userId))
           && (await getOwnKeyPair(userId)) !== null) {
           await clearKeyRecoveryNeeded(userId);
           saveClearCache();
@@ -285,7 +286,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       if (hasPin !== true) return;
       const open = await ownKeyMatchesPublished(userId)
         && (await getOwnKeyPair(userId)) !== null;
-      if (!open && modeRef.current === 'clear') setMode('restore');
+      if (!open && !isPinVerified(userId) && modeRef.current === 'clear') setMode('restore');
     })();
   }), [userId]);
 
@@ -362,10 +363,15 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     // PIN verify hote hi khul jata hai. Nishan laga ho to
     // unlock khatm hote hi band copy khud ban jati hai, isliye
     // PIN dobara maangne wala purana race wapas nahi aata.
-    await bindRestoredKeyToPassword(userId).catch(() => false);
-    void bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
+    // Nishan turant, Home turant: band copy banana aur
+    // database save peeche chalega. Pehle bind ke disk write
+    // khatm hone ke baad hi Home khulta tha, isliye sahi PIN
+    // ke baad bhi kai der lagti thi (Varun, 26 Dec 2026).
+    markPinVerified(userId);
     saveClearCache();
     setMode('clear');
+    void bindRestoredKeyToPassword(userId).catch(() => false);
+    void bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
   });
 
   // Restore compulsory nahi hai (Varun, 23 Dec 2026): cross

@@ -15,20 +15,21 @@ describe('Security PIN se Home tez (25 Dec 2026)', () => {
     const gate = read('components/RecoveryPinGate.tsx');
     const restoreAt = gate.indexOf('const submitRestore');
     const restore = gate.slice(restoreAt, gate.indexOf('const submitSkipRestore'));
-    // Phone ke andar wala turant bind/pending-nishan yahin.
-    expect(restore).toContain('await bindRestoredKeyToPassword(userId)');
+    // Nishan turant, Home turant, bind peeche (26 Dec 2026).
+    expect(restore).toContain('markPinVerified(userId)');
+    expect(restore).toContain('void bindRestoredKeyToPassword(userId)');
     // Unlock ka intezaar Home ko nahi rokta.
     expect(restore).toContain(
       'void bindRestoredKeyToPasswordWhenReady(userId)');
     expect(restore).not.toContain(
       'await bindRestoredKeyToPasswordWhenReady(userId)');
     expect(restore.indexOf("setMode('clear')"))
-      .toBeGreaterThan(restore.indexOf('void bindRestoredKeyToPasswordWhenReady'));
+      .toBeLessThan(restore.indexOf('void bindRestoredKeyToPasswordWhenReady'));
   });
 
   it('key derivation sirf frame bhar kaam hone par rukta hai', () => {
     const data = read('lib/privateData.ts');
-    expect(data).toContain('Date.now() - lastYieldAt >= 12');
+    expect(data).toContain('Date.now() - lastYieldAt >= (priority ? 50 : 12)');
     expect(data).not.toContain('const CHUNK = 500;');
     // Restored key save aur flag hatana saath-saath.
     expect(data).toContain('await Promise.all([\n    storeKeyPair(userId, pair),');

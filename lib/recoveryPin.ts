@@ -218,7 +218,7 @@ export async function restoreKeyPairWithPin(
   if (!/^\d{6}$/.test(pin) && !/^\d{4}$/.test(pin)) return false;
   // Key derivation aur server check saath-saath: dono ka time
   // judne ki jagah bade wala hi lagega.
-  const pinPairPromise = deriveKeyPairAsync(email, `recovery-pin:${pin}`);
+  const pinPairPromise = deriveKeyPairAsync(email, `recovery-pin:${pin}`, { priority: true });
   const { data: wrapped, error } = (await withNetworkTimeout(
     client.rpc('get_recovery_wrap', { p_pin: pin }),
     AUTH_TIMEOUTS.lookupMs,

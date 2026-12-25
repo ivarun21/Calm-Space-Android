@@ -90,7 +90,32 @@ export function deriveKeyPair(email: string, password: string): KeyPair {
  * even though work was progressing. Chunked, the spinner keeps
  * animating and the screen stays responsive. Output is identical.
  */
-export async function deriveKeyPairAsync(email: string, password: string): Promise<KeyPair> {
+// PIN wala derive pehle: login wala unlock bhi peeche wahi
+// bhaari kaam karta hai, dono saath chalein to sahi PIN ke
+// baad bhi Home der se khulta tha (Varun, 26 Dec 2026).
+// Priority wala kaam kam rukta hai, baaki uske chalte dheere
+// chalte hain. Output dono ka bilkul wahi hai.
+let priorityDerivations = 0;
+
+export async function deriveKeyPairAsync(
+  email: string,
+  password: string,
+  options?: { priority?: boolean },
+): Promise<KeyPair> {
+  const priority = options?.priority === true;
+  if (priority) priorityDerivations += 1;
+  try {
+    return await deriveKeyPairChunked(email, password, priority);
+  } finally {
+    if (priority) priorityDerivations -= 1;
+  }
+}
+
+async function deriveKeyPairChunked(
+  email: string,
+  password: string,
+  priority: boolean,
+): Promise<KeyPair> {
   const salt = utf8(`calm-space-private-v1:${email.trim().toLowerCase()}`);
   const passwordBytes = utf8(password.slice(0, 72));
   const first = new Uint8Array(salt.length + 4);
@@ -124,9 +149,12 @@ export async function deriveKeyPairAsync(email: string, password: string): Promi
     outer.set(hash(inner), blockSize);
     u = hash(outer);
     for (let j = 0; j < derived.length; j += 1) derived[j] ^= u[j];
-    if (i % 250 === 0 && Date.now() - lastYieldAt >= 12) {
+    if (i % 250 === 0 && Date.now() - lastYieldAt >= (priority ? 50 : 12)) {
       // Hand the JS thread back so the loading UI can paint/animate.
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      // PIN wala kaam chal raha ho to login wala derive yahin
+      // thoda ruk jata hai, taaki PIN pehle khatm ho.
+      const waitMs = !priority && priorityDerivations > 0 ? 30 : 0;
+      await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
       lastYieldAt = Date.now();
     }
   }
@@ -154,6 +182,7 @@ export async function markKeyRecoveryNeeded(userId: string): Promise<void> {
   // pending nishan bhi hatao, warna gate PIN page skip kar
   // dega. PIN ab ek baar phir aayega, phir nahi (Varun,
   // 26 Dec 2026: jab tak Forget na karun PIN na poochhe).
+  pinVerifiedUsers.delete(userId);
   await SecureStore.deleteItemAsync(`calm.pinBindPending.${userId}`)
     .catch(() => undefined);
   await setKeyRecoveryNeeded(userId, true);
@@ -195,6 +224,21 @@ const pendingPasswordPair = new Map<string, KeyPair>();
 // kar deta hai. Nishan sirf PIN verify ke baad lagta hai, isliye
 // bina PIN daale data kabhi apne aap band nahi hota.
 const pinBindPendingKey = (userId: string) => `calm.pinBindPending.${userId}`;
+
+// PIN isi session mein verify ho chuka hai: ye nishan memory
+// mein turant lagta hai (disk write ka intezaar nahi), taaki
+// peeche chalta login-unlock khatm hote hi PIN page wapas na
+// laaye aur Home PIN ke turant baad khule (Varun, 26 Dec
+// 2026). Naya Forgot aaye to nishan hat jata hai.
+const pinVerifiedUsers = new Set<string>();
+
+export function markPinVerified(userId: string): void {
+  pinVerifiedUsers.add(userId);
+}
+
+export function isPinVerified(userId: string): boolean {
+  return pinVerifiedUsers.has(userId);
+}
 
 // PIN verify ho chuka hai, sirf password se band karna bacha
 // hai: gate is haalat mein PIN page dobara nahi dikhayega.
@@ -306,6 +350,7 @@ async function savePasswordKeyWrap(
  * par data khule aur PIN har baar na maange.
  */
 export async function bindRestoredKeyToPassword(userId: string): Promise<boolean> {
+  markPinVerified(userId);
   const pending = pendingPasswordPair.get(userId);
   const own = await getOwnKeyPair(userId);
   if (!own) return false;
@@ -590,7 +635,7 @@ async function unlockPrivateDataInner(
     // naye password se band kar do, PIN dobara nahi aayega.
     const bindPending = await SecureStore
       .getItemAsync(pinBindPendingKey(userId)).catch(() => null);
-    if (bindPending === '1' && !stale()
+    if ((bindPending === '1' || isPinVerified(userId)) && !stale()
       && await savePasswordKeyWrap(userId, stored, pair)) {
       await setKeyRecoveryNeeded(userId, false);
       pendingPasswordPair.delete(userId);
@@ -664,6 +709,34 @@ async function unlockPrivateDataInner(
  * the device (SecureStore + memory) and every cached public key.
  */
 export async function clearPrivateDataKeys(userId: string): Promise<void> {
+  // PIN verify ho chuka ho lekin band copy database mein save
+  // hona baki ho, to logout se pehle woh save pakka karo:
+  // warna asal key phone se hat jati thi aur agle login par
+  // dusre phone ki tarah PIN phir maangta tha (Varun, 26 Dec
+  // 2026). Unlock abhi chal raha ho to uske khatm hone ka
+  // bandha intezaar, sirf isi haalat mein.
+  try {
+    const bindPending = await SecureStore
+      .getItemAsync(pinBindPendingKey(userId)).catch(() => null);
+    if (isPinVerified(userId) || bindPending === '1') {
+      const running = unlockInFlight.get(userId);
+      if (running && !pendingPasswordPair.has(userId)) {
+        await Promise.race([
+          running.catch(() => null),
+          new Promise((resolve) => setTimeout(resolve, 15_000)),
+        ]);
+      }
+      const pending = pendingPasswordPair.get(userId);
+      const own = await getOwnKeyPair(userId);
+      if (pending && own
+        && bytesToBase64(pending.publicKey) !== bytesToBase64(own.publicKey)) {
+        await savePasswordKeyWrap(userId, own, pending);
+      }
+    }
+  } catch {
+    logger.warn('PIN bind before logout failed');
+  }
+  pinVerifiedUsers.delete(userId);
   // Chal raha unlock bekaar kar do: woh khatm hokar key/flag wapas
   // nahi rakhega. Recovery flag bhi saaf — agla login published key
   // se mismatch dekh kar flag dobara laga dega agar zaroorat ho.
