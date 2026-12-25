@@ -24,7 +24,7 @@ describe('admin announcement Overview mein, Logs saaf', () => {
     const overview = read('components/admin/AdminOverview.tsx');
     const cards = overview.indexOf('Bookings (7d)');
     const sender = overview.indexOf('{announcementSender ?');
-    const bookings = overview.indexOf('>Recent bookings</Text>');
+    const bookings = overview.indexOf('>Recent bookings (latest 50)</Text>');
     expect(cards).toBeGreaterThan(-1);
     expect(sender).toBeGreaterThan(cards);
     expect(bookings).toBeGreaterThan(sender);

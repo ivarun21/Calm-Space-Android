@@ -103,12 +103,12 @@ describe('17. community photo/video limits and types', () => {
       uri: 'file:///p.jpg', type: 'image', fileSize: COMMUNITY_IMAGE_MAX_BYTES + 1,
     });
     expect(photo.ok).toBe(false);
-    if (!photo.ok) expect(photo.message).not.toContain('MB');
+    if (!photo.ok) expect(photo.message).toContain('10 MB');
     const video = validateCommunityMedia({
       uri: 'file:///v.mp4', type: 'video', fileSize: COMMUNITY_VIDEO_MAX_BYTES + 1,
     });
     expect(video.ok).toBe(false);
-    if (!video.ok) expect(video.message).not.toContain('MB');
+    if (!video.ok) expect(video.message).toContain('50 MB');
   });
 
   it('rejects a video longer than 3 minutes and unsupported types', () => {

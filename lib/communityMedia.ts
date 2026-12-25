@@ -113,15 +113,15 @@ export function validateCommunityMedia(
       return {
         ok: false,
         message: selection.type === 'image'
-          ? `This photo is ${formatMediaSize(size)}. Please choose a smaller photo.`
-          : `This video is ${formatMediaSize(size)}. Please choose a smaller or shorter video.`,
+          ? `This photo is ${formatMediaSize(size)}. Photos up to 10 MB can be posted — please choose a smaller photo.`
+          : `This video is ${formatMediaSize(size)}. Videos up to 50 MB can be posted — please choose a smaller or shorter video.`,
       };
     }
   }
   if (selection.type === 'video' &&
       typeof selection.durationMs === 'number' &&
       selection.durationMs > COMMUNITY_VIDEO_MAX_DURATION_MS) {
-    return { ok: false, message: 'Please choose a shorter video.' };
+    return { ok: false, message: 'Videos up to 3 minutes can be posted — please choose a shorter video.' };
   }
   return { ok: true };
 }
@@ -134,7 +134,7 @@ export function friendlyCommunityMediaError(error: unknown): string {
   ).toLowerCase();
   if (raw.includes('payload too large') || raw.includes('entity too large') ||
       raw.includes('file size') || raw.includes('exceeded')) {
-    return 'This file is too large to post. Please choose a smaller file.';
+    return 'This file is too large to post. Photos up to 10 MB and videos up to 50 MB are allowed.';
   }
   if (raw.includes('mime') || raw.includes('invalid_mime') || raw.includes('not supported') ||
       raw.includes('invalid content-type') || raw.includes('415')) {

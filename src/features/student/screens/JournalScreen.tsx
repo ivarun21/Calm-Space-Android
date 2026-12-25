@@ -953,7 +953,7 @@ export default function Journal() {
             </Text>
             <Text style={{ color: colors.text, fontSize: 15, marginBottom: 16, textAlign: 'center', lineHeight: 21, opacity: 0.8 }}>
               {gratitudeDate === getLocalDateKey()
-                ? "Write things you're grateful for today. Even one is enough."
+                ? "Write up to 3 things you're grateful for today. Even one is enough."
                 : `Editing your entry for ${new Date(`${gratitudeDate}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Even one item is enough.`}
             </Text>
 

@@ -426,7 +426,7 @@ export default function ThreeMinuteGratitude() {
         {/* Gratitude Input */}
         <View style={styles.inputCard}>
           <Text style={styles.inputTitle}>What are you grateful for today?</Text>
-          <Text style={styles.inputSubtitle}>Write things that bring you joy or peace — even one counts</Text>
+          <Text style={styles.inputSubtitle}>Write up to 3 things that bring you joy or peace — even one counts</Text>
 
           {gratitudeInputs.map((value, index) => (
             <View key={index} style={styles.inputContainer}>

@@ -425,7 +425,7 @@ export default function ConsultationPage() {
         if (!owner) return;
         // WhatsApp jaisi limit: sirf 3 chat pin ho sakti hain.
         if (!pinnedIds.includes(partnerId) && pinnedIds.length >= 3) {
-            Alert.alert('Cannot pin chat', 'Unpin one chat first to pin this chat.');
+            Alert.alert('Pin limit reached', 'You can pin up to 3 chats. Unpin one chat first to pin this chat.');
             return;
         }
         const next = pinnedIds.includes(partnerId)

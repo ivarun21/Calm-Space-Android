@@ -60,7 +60,7 @@ export function validateResourceInput(input: {
     return { ok: false, error: 'Only PDF, JPG, PNG or audio (MP3/M4A/WAV) files can be uploaded.' };
   }
   if (input.size != null && input.size > RESOURCE_MAX_BYTES) {
-    return { ok: false, error: 'File is too large. Please choose a smaller file.' };
+    return { ok: false, error: 'File is too large. Keep it under 20 MB.' };
   }
   return { ok: true, title, mimeType };
 }
@@ -109,7 +109,7 @@ export async function uploadLearningResource(input: {
     throw new ResourceUploadError('That file looks empty. Please choose another file.');
   }
   if (data.byteLength > RESOURCE_MAX_BYTES) {
-    throw new ResourceUploadError('File is too large. Please choose a smaller file.');
+    throw new ResourceUploadError('File is too large. Keep it under 20 MB.');
   }
   const path = resourceStoragePath(input.userId, input.fileName);
   const { error: uploadError } = await supabase.storage
