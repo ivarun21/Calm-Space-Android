@@ -9,7 +9,7 @@ import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
@@ -113,6 +113,13 @@ export default function EnhancedDoodle() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const [isSaving, setIsSaving] = useState(false);
+  // Pehli mount par native touch handler kabhi-kabhi lagta hi nahi
+  // tha: app kholkar seedha Doodle kholo to draw nahi hota tha,
+  // back Home jaakar dobara kholo to chal jata tha (Varun,
+  // 25 Dec 2026). Wahi dobara-kholna yahan khud kar dete hain:
+  // screen khulne ke thodi der baad canvas ek baar remount hota
+  // hai, drawing (paths) parent me hai isliye kuch khota nahi.
+  const [canvasEpoch, setCanvasEpoch] = useState(0);
 
   const [paths, setPaths] = useState<Stroke[]>([]);
   const liveSetterRef = useRef<((d: string) => void) | null>(null);
@@ -249,6 +256,21 @@ export default function EnhancedDoodle() {
     .onEnd(() => { runOnJS(handleTouchEnd)(); })
     .onFinalize(() => { runOnJS(handleTouchCancel)(); }),
   [handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const remountOnce = () => {
+      // Ungli chal rahi ho to beech me remount mat karo, thoda ruk kar karo.
+      if (drawingRef.current) {
+        timer = setTimeout(remountOnce, 150);
+        return;
+      }
+      setCanvasEpoch(1);
+      queueLiveRedraw();
+    };
+    timer = setTimeout(remountOnce, 400);
+    return () => clearTimeout(timer);
+  }, [queueLiveRedraw]);
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -552,17 +574,14 @@ export default function EnhancedDoodle() {
           }}
         >
           <PinchZoomView
+            key={canvasEpoch}
             maxZoom={5.5}
+            drawGesture={drawGesture}
             onZoomEnd={(zoom) => {
               zoomRef.current = zoom;
               zoomLabelRef.current?.(zoom);
             }}
 >
-            <GestureDetector gesture={drawGesture}>
-              {/* Seedha View zaroori hai: GestureDetector apne child
-                  par touch lagata hai, custom component (DoodleCanvas)
-                  woh props aage nahi deta tha, isliye work area me
-                  kuch draw hi nahi ho raha tha (Varun, 25 Dec 2026). */}
               <View style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}>
               <DoodleCanvas
                 paths={paths}
@@ -573,7 +592,6 @@ export default function EnhancedDoodle() {
                 onRegisterLive={registerLive}
               />
               </View>
-            </GestureDetector>
           </PinchZoomView>
         </View>
       </View>
