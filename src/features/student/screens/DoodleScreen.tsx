@@ -7,7 +7,7 @@ import Slider from '@react-native-community/slider';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Modal, PanResponder, Platform, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View, StatusBar } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -49,7 +49,7 @@ function ZoomLabel({ onRegister }: {
   onRegister: (setter: ((zoom: number) => void) | null) => void;
 }) {
   const [zoom, setZoom] = useState(1);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onRegister(setZoom);
     return () => { onRegister(null); };
   }, [onRegister]);
@@ -92,7 +92,7 @@ function LiveStroke({ liveColor, liveWidth, width, height, onRegister }: {
   onRegister: (setter: ((d: string) => void) | null) => void;
 }) {
   const [liveD, setLiveD] = useState('');
-  useEffect(() => {
+  useLayoutEffect(() => {
     onRegister(setLiveD);
     return () => { onRegister(null); };
   }, [onRegister]);
@@ -162,16 +162,11 @@ export default function EnhancedDoodle() {
   // Touch handlers read the latest brush from refs, so they stay
   // stable and the memoised canvas never rebuilds mid-stroke.
   const brushRef = useRef({ color: '#222222', brushSize: 5, eraserSize: 10, isEraser: false });
-  const redrawQueuedRef = useRef(false);
+  // Live line seedha, usi pal: koi frame ka intezaar nahi.
+  // Page khulte hi pehla touch bhi turant dikhna chahiye
+  // (Varun, 25 Dec 2026: page dobara banakar pakka karo).
   const queueLiveRedraw = useCallback(() => {
-    // One redraw per frame at most, however many touch points the
-    // phone reports in between.
-    if (redrawQueuedRef.current) return;
-    redrawQueuedRef.current = true;
-    requestAnimationFrame(() => {
-      redrawQueuedRef.current = false;
-      liveSetterRef.current?.(doodleSmoothPath(livePointsRef.current));
-    });
+    liveSetterRef.current?.(doodleSmoothPath(livePointsRef.current));
   }, []);
 
   useLayoutEffect(() => {
@@ -271,17 +266,11 @@ export default function EnhancedDoodle() {
     startDist: number; startScale: number;
     startTx: number; startTy: number; startMidX: number; startMidY: number;
   }>(null);
-  const zoomQueuedRef = useRef(false);
   const applyZoom = useCallback((next: { scale: number; tx: number; ty: number }) => {
     zoomTransformRef.current = next;
     zoomRef.current = next.scale;
-    if (zoomQueuedRef.current) return;
-    zoomQueuedRef.current = true;
-    requestAnimationFrame(() => {
-      zoomQueuedRef.current = false;
-      setZoomTransform(zoomTransformRef.current);
-      zoomLabelRef.current?.(zoomTransformRef.current.scale);
-    });
+    setZoomTransform(next);
+    zoomLabelRef.current?.(next.scale);
   }, []);
 
   // Bahar wale safed dabbe ke touch ko canvas ke point me badlo:
@@ -355,6 +344,24 @@ export default function EnhancedDoodle() {
       pinchRef.current = null;
     }
   }, [handleTouchEnd]);
+
+  // Canvas ka touch PanResponder se: page khulte hi pehli baar
+  // mein hi draw shuru. Capture true hai taaki navigation ya
+  // koi upar wala responder ungli na chheen sake.
+  const touchHandlersRef = useRef({ onCanvasTouchStart, onCanvasTouchMove, onCanvasTouchEnd });
+  touchHandlersRef.current = { onCanvasTouchStart, onCanvasTouchMove, onCanvasTouchEnd };
+  const canvasPanResponder = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onStartShouldSetPanResponderCapture: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponderCapture: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
+    onPanResponderGrant: (event) => touchHandlersRef.current.onCanvasTouchStart(event),
+    onPanResponderMove: (event) => touchHandlersRef.current.onCanvasTouchMove(event),
+    onPanResponderRelease: (event) => touchHandlersRef.current.onCanvasTouchEnd(event),
+    onPanResponderTerminate: (event) => touchHandlersRef.current.onCanvasTouchEnd(event),
+  })).current;
 
   const handleUndo = () => {
     if (paths.length > 0) {
@@ -644,13 +651,7 @@ export default function EnhancedDoodle() {
           collapsable={false}
           // Canvas touch ka malik rahe: beech stroke me koi aur
           // responder (navigation swipe waghera) ungli na chheene.
-          onStartShouldSetResponder={() => true}
-          onMoveShouldSetResponder={() => true}
-          onResponderTerminationRequest={() => false}
-          onTouchStart={onCanvasTouchStart}
-          onTouchMove={onCanvasTouchMove}
-          onTouchEnd={onCanvasTouchEnd}
-          onTouchCancel={onCanvasTouchEnd}
+          {...canvasPanResponder.panHandlers}
           style={{
             // White paper on purpose: the eraser paints white, so the
             // sheet must stay white; only the frame is themed.
