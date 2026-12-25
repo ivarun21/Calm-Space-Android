@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { AutoRetry } from '@/components/AutoRetry';
 import { useAuth } from '@/providers/AuthProvider';
 import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { formatUsageMinutes, formatUsageShort } from '@/lib/formatUsage';
 
 // Support Team Home ke sabse upar: app usage daily wise, roz ka
 // alag, minutes me, leti hui bottle wali bar ke saath. Saare
@@ -111,7 +112,7 @@ export function AppUsageCard() {
         </>
       ) : (
         <>
-          <Text style={styles.total}>{totalMinutes} minutes this week</Text>
+          <Text style={styles.total}>{formatUsageMinutes(totalMinutes)} this week</Text>
           <Text style={styles.note}>
             Total time all users spent in the app, day by day.
           </Text>
@@ -130,7 +131,7 @@ export function AppUsageCard() {
                 <View style={styles.bottleNeck} />
                 <View style={styles.bottleCap} />
               </View>
-              <Text style={styles.dayMinutes}>{day.minutes} min</Text>
+              <Text style={styles.dayMinutes}>{formatUsageShort(day.minutes)}</Text>
             </View>
           ))}
         </>
@@ -162,5 +163,5 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#D9CFF5', borderLeftWidth: 0,
   },
   bottleCap: { width: 8, height: 17, borderRadius: 3, backgroundColor: '#5B4BC4' },
-  dayMinutes: { width: 64, textAlign: 'right', color: '#171233', fontSize: 13, fontWeight: '700' },
+  dayMinutes: { width: 76, textAlign: 'right', color: '#171233', fontSize: 13, fontWeight: '700' },
 });

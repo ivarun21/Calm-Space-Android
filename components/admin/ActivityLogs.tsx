@@ -12,6 +12,7 @@ import { Alert } from '@/lib/appAlert';
 import { Ionicons } from '@expo/vector-icons';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { AutoRetry } from '@/components/AutoRetry';
+import { formatUsageMinutes, formatUsageShort } from '@/lib/formatUsage';
 
 const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
@@ -560,7 +561,7 @@ export function ActivityLogs() {
       ['Last used', lastUsedAt
         ? new Date(lastUsedAt).toLocaleString() : 'Not recorded yet'],
       ['App usage this week', selectedUsage
-        ? `${selectedUsage.weekMinutes} minutes` : null],
+        ? formatUsageMinutes(selectedUsage.weekMinutes) : null],
     ];
     return (
       <View style={styles.container}>
@@ -651,10 +652,10 @@ export function ActivityLogs() {
                       return (
                         <View key={dayIndex}
                           style={[styles.calendarCell, isToday && styles.calendarToday]}
-                          accessibilityLabel={`${date} ${usageMonth.toLocaleDateString(undefined, { month: 'long' })}: ${minutes} minutes`}>
+                          accessibilityLabel={`${date} ${usageMonth.toLocaleDateString(undefined, { month: 'long' })}: ${formatUsageMinutes(minutes)}`}>
                           <Text style={styles.calendarDate}>{date}</Text>
                           <Text style={minutes > 0 ? styles.calendarMinutes : styles.calendarNoUse}>
-                            {minutes > 0 ? `${minutes}m` : '·'}
+                            {minutes > 0 ? formatUsageShort(minutes) : '·'}
                           </Text>
                         </View>
                       );
@@ -663,7 +664,7 @@ export function ActivityLogs() {
                 ));
               })()}
               <Text style={styles.meta}>
-                Total this month: {[...usageDays.values()].reduce((sum, m) => sum + m, 0)} minutes
+                Total this month: {formatUsageMinutes([...usageDays.values()].reduce((sum, m) => sum + m, 0))}
               </Text>
             </>
           )}
