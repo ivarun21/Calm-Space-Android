@@ -50,10 +50,6 @@ export function PasskeySettingsSection() {
 
   return (
     <View style={{ marginBottom: 8 }}>
-      {/* Testing marker (Varun, 25 Dec 2026) */}
-      <Text style={{ color: '#171233', fontSize: 17, fontWeight: '700', marginBottom: 12 }}>
-        Passkey Varun
-      </Text>
       {available ? (
         <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
           Sign in with fingerprint or face. No password needed.
