@@ -71,7 +71,7 @@ export function PanelTabBar({ panel, active, isPeer, registration }: PanelTabBar
       { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: active === 'community', onPress: goHome('/admin/admin-home?tab=community') },
       { key: 'logs', label: 'Safety', icon: 'list-outline', active: active === 'logs' || active === 'sos', onPress: goHome('/admin/admin-home?tab=logs') },
       { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: active === 'messages', badge: unreadMessages, onPress: active === 'messages' ? () => {} : go('/admin/message') },
-      { key: 'settings', label: 'Settings', icon: 'settings', active: active === 'settings', badge: helpCount, onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },
+      { key: 'settings', label: 'Setting', icon: 'settings', active: active === 'settings', badge: helpCount, onPress: active === 'settings' ? () => {} : go('/admin/admin-setting') },
     ];
   }
 

@@ -700,7 +700,7 @@ export default function AdminHome() {
           { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
           { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
-          { key: 'settings', label: 'Settings', icon: 'settings', active: false, badge: helpCount, onPress: () => router.push('/admin/admin-setting') },
+          { key: 'settings', label: 'Setting', icon: 'settings', active: false, badge: helpCount, onPress: () => router.push('/admin/admin-setting') },
         ]}
       />
       <PermissionRationaleModal
