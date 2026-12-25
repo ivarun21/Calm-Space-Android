@@ -11,9 +11,12 @@
 // pehle sirf un phone ko milega jinka toggle Moderation >
 // Phone Updates me ON hai. "Update All" dabane par wahi update
 // sabke liye khul jata hai; agli nayi push phir sirf ON wale
-// phone ko jayegi. Server se jawab na mile (SQL live na ho ya
-// internet band ho) to update rokna nahi hai — purana tareeka
-// chalega, taaki koi phone atke nahi.
+// phone ko jayegi. Toggle OFF par update kabhi nahi aana
+// chahiye (Varun, 25 Dec 2026): server se pakka "haan" na mile
+// — SQL live na ho, internet band ho, ya jawab samajh na aaye
+// — to update nahi milega. Pehle yahan ulta tha (jawab na mile
+// to update jaane do), isiliye OFF wale phone par bhi update
+// aa gaya tha.
 //
 // Dhyaan: native change (naya native module, permission, SDK)
 // OTA se nahi ja sakta. Aisi cheez ke liye runtimeVersion badha
@@ -47,34 +50,34 @@ export function getOtaStatus(): OtaStatus {
 
 let pollStarted = false;
 
-// Toggle wala jawab har second server se na poochna pade:
-// ek update ke liye jawab 10 second yaad rakho. Toggle ON
-// karte hi zyada se zyada 10 second me update aa jayega.
-let allowedCache: { updateId: string; allowed: boolean; at: number } | null =
-  null;
+// Phone ka code update server ko bhi bhejo, taaki app khulte
+// hi hone wala native check bhi toggle rule se bandha rahe.
+// Ye code native hisse me reh jata hai, isliye agli baar app
+// khulne par JS chalne se pehle wala check bhi code ke saath
+// jata hai aur server OFF wale phone ko manifest deta hi nahi.
+async function stampPhoneCodeForUpdateServer(): Promise<string> {
+  const code = await getPhoneCode();
+  try {
+    await Updates.setExtraParamAsync('calm-device-code', code);
+  } catch {
+    // Purana APK/module na mile to JS wala rule neeche phir bhi
+    // chalega; server wala bandobast naye bundle se lagega.
+  }
+  return code;
+}
 
 async function updateAllowedForThisPhone(updateId: string): Promise<boolean> {
-  if (
-    allowedCache &&
-    allowedCache.updateId === updateId &&
-    Date.now() - allowedCache.at < 10_000
-  ) {
-    return allowedCache.allowed;
-  }
   try {
-    const code = await getPhoneCode();
+    const code = await stampPhoneCodeForUpdateServer();
     const { data, error } = await supabase.rpc('phone_update_allowed', {
       p_device_code: code,
       p_manifest_id: updateId,
     });
-    if (error || typeof data !== 'boolean') {
-      // Server se pakka jawab nahi mila: update mat roko.
-      return true;
-    }
-    allowedCache = { updateId, allowed: data, at: Date.now() };
-    return data;
+    // Sirf pakka "haan" par update. Error, khaali ya ajeeb jawab
+    // matlab naa — OFF wale phone par update kabhi nahi.
+    return !error && data === true;
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -93,6 +96,7 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
   checking = true;
   let stage = 'check';
   try {
+    await stampPhoneCodeForUpdateServer();
     const result = await Updates.checkForUpdateAsync();
     if (!result.isAvailable) {
       lastStatus = { state: 'up-to-date', checkedAt: Date.now() };
@@ -116,6 +120,14 @@ export async function checkForOtaUpdateInBackground(): Promise<void> {
         position: 'top',
         visibilityTime: 3000,
       });
+    }
+    // Download se theek pehle dobara poochho: beech me toggle
+    // OFF kar diya gaya ho to download shuru hi na ho. Ek baar
+    // download ho gaya update agle khulne par lag jata hai,
+    // isliye rok download se pehle hi pakki honi chahiye.
+    if (!(await updateAllowedForThisPhone(updateId))) {
+      lastStatus = { state: 'up-to-date', checkedAt: Date.now() };
+      return;
     }
     stage = 'download';
     const fetched = await Updates.fetchUpdateAsync();

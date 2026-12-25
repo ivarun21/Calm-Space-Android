@@ -12,8 +12,8 @@ describe('Passkey settings text (Varun, 25 Dec 2026)', () => {
     expect(source).not.toContain('Sign in with your password as usual');
   });
 
-  it('keeps the passkey section for when it becomes available', () => {
-    expect(source).toContain('Passkey');
+  it('testing ke liye Passkey heading word bhi hataya, kaam rakha', () => {
+    expect(source).not.toContain('\n        Passkey\n');
     expect(source).toContain('Add a passkey');
   });
 });

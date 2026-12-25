@@ -13,6 +13,19 @@
 //
 // Deploy: supabase functions deploy ota-manifest --no-verify-jwt
 // (manifest public hai; suraksha signature se aati hai, login se nahi.)
+//
+// Phone Updates toggle wala bandobast (Varun, 25 Dec 2026):
+// toggle OFF wale phone ko update kabhi nahi aana chahiye. App
+// khulte hi native check JS se pehle chal jata tha, isliye sirf
+// app ke andar wala rule kaafi nahi tha — OFF phone par bhi
+// update aa gaya. Ab phone apna code Expo-Extra-Params header
+// me bhejta hai aur ye function manifest dene se pehle server
+// se poochhta hai: toggle ON hai ya Update All se khula hai?
+// Naa ho, ya server se pakka jawab na mile, to 204 (koi update
+// nahi). Code hi na aaya ho to woh purana bundle hai jisme ye
+// bandobast tha hi nahi; use ek baar manifest milta hai taaki
+// naya bundle aakar code bhejna shuru kar de — uske baad har
+// check code ke saath aata hai aur OFF pakka rukta hai.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 
@@ -51,6 +64,47 @@ async function signManifest(manifest: string, privateKeyPem: string): Promise<st
     new TextEncoder().encode(manifest),
   )
   return `sig="${base64(signature)}", keyid="${KEY_ID}", alg="${ALG}"`
+}
+
+// Expo-Extra-Params header se phone ka code nikalo. Format
+// structured-field dictionary hai, jaise:
+// calm-device-code="123456" ya calm-device-code=123456
+function phoneCodeFromRequest(req: Request): string | null {
+  const header = req.headers.get("expo-extra-params") ?? ""
+  const match = header.match(/calm-device-code="?([0-9]{6})"?/)
+  return match ? match[1] : null
+}
+
+// Server se poochho ye update is phone ko milega ya nahi.
+// Pakka "haan" (true) na mile to naa hi samjho.
+async function updateAllowedForPhone(
+  code: string,
+  manifestId: string | undefined,
+): Promise<boolean> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")
+  if (!supabaseUrl || !anonKey) return false
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/rpc/phone_update_allowed`,
+      {
+        method: "POST",
+        headers: {
+          apikey: anonKey,
+          authorization: `Bearer ${anonKey}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          p_device_code: code,
+          p_manifest_id: manifestId ?? null,
+        }),
+      },
+    )
+    if (!res.ok) return false
+    return (await res.json()) === true
+  } catch {
+    return false
+  }
 }
 
 serve(async (req) => {
@@ -98,6 +152,12 @@ serve(async (req) => {
     return noUpdate()
   }
   if (parsed.id && req.headers.get("expo-current-update-id") === parsed.id) {
+    return noUpdate()
+  }
+  // Toggle OFF wale phone ko manifest hi mat do, warna native
+  // check use download karke agle khulne par laga dega.
+  const phoneCode = phoneCodeFromRequest(req)
+  if (phoneCode && !(await updateAllowedForPhone(phoneCode, parsed.id))) {
     return noUpdate()
   }
 

@@ -56,7 +56,7 @@ function applyOtaBridge(androidManifest, runtimeVersion) {
     'expo.modules.updates.ENABLED': 'true',
     'expo.modules.updates.EXPO_UPDATE_URL': UPDATE_URL,
     'expo.modules.updates.EXPO_RUNTIME_VERSION': String(runtimeVersion),
-    'expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH': 'ALWAYS',
+    'expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH': 'NEVER',
     'expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS': '0',
   };
 
@@ -101,6 +101,10 @@ tasks.register('verifyOtaBridgeConfig') {
         if (manifestText.contains('CODE_SIGNING_CERTIFICATE') ||
             manifestText.contains('CODE_SIGNING_METADATA')) {
             problems.add('purana code-signing certificate AndroidManifest me pada hai')
+        }
+        if (!manifestText.contains('expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH') ||
+            !manifestText.contains('android:value="NEVER"')) {
+            problems.add('launch par native update check band nahi hai (toggle bypass hoga)')
         }
         if (!manifestText.contains('expo.modules.updates.EXPO_RUNTIME_VERSION') ||
             !manifestText.contains('android:value="${runtimeVersion}"')) {
