@@ -13,7 +13,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AutoRetry } from '@/components/AutoRetry';
-import { registerPhoneDevice } from '@/lib/phoneDevice';
+import {
+  getPhoneCode,
+  installedAppVersion,
+  registerPhoneDevice,
+} from '@/lib/phoneDevice';
 
 // Moderation > Phone Updates (Varun, 25 Dec 2026).
 // Jo bhi login kare, us phone ka model naam, IP address,
@@ -48,7 +52,10 @@ type PhoneDevice = {
   user_type: string | null;
   registration_number: number | null;
   updates_enabled: boolean | null;
+  ota_blocked?: boolean | null;
   app_version: string | null;
+  app_version_name?: string | null;
+  app_version_code?: number | string | null;
   update_id: string | null;
   runtime_version: string | null;
   last_login_at: string | null;
@@ -113,19 +120,49 @@ function matchesSearch(device: PhoneDevice, query: string): boolean {
   return q.split(/\s+/).every((word) => haystack.includes(word));
 }
 
+// Toggle ki asal haalat: jo set hai wahi dikhe. Admin phone
+// ko zabardasti ON mat dikhao, warna ek click me OFF hota hi
+// nahi, switch wapas ON par aa jata hai (Varun, 25 Dec 2026).
+function updatesEnabled(device: PhoneDevice): boolean {
+  if (typeof device.updates_enabled === 'boolean') {
+    return device.updates_enabled;
+  }
+  if (typeof device.ota_blocked === 'boolean') {
+    return !device.ota_blocked;
+  }
+  return false;
+}
+
+// Version me phone par installed app ka version: latest
+// download hai to latest, purana hai to purana.
+function versionText(device: PhoneDevice, ownCode: string | null): string {
+  if (device.app_version) return device.app_version;
+  if (device.app_version_name) {
+    return device.app_version_code != null
+      ? `${device.app_version_name} (${device.app_version_code})`
+      : device.app_version_name;
+  }
+  if (ownCode && device.device_code === ownCode) {
+    return installedAppVersion() || '—';
+  }
+  return '—';
+}
+
 function PhoneCard({
   device,
   now,
   latestUpdateId,
+  ownCode,
   onToggle,
 }: {
   device: PhoneDevice;
   now: number;
   latestUpdateId: string | null;
+  ownCode: string | null;
   onToggle: (device: PhoneDevice, enabled: boolean) => void;
 }) {
   const online = isOnline(device, now);
-  const enabled = device.updates_enabled === true || device.user_type === 'ADMIN';
+  const enabled = updatesEnabled(device);
   const hasPhone = Boolean(device.device_code);
   // Updated version auto-detect: chalu update hi latest hai
   // to "Latest update", warna purana update chal raha hai.
@@ -165,7 +202,7 @@ function PhoneCard({
       ) : null}
       <>
           <Text style={styles.line}>
-            Version: {device.app_version || device.runtime_version || '—'}
+            Version: {versionText(device, ownCode)}
             {isLatest
               ? ' · Latest update'
               : device.update_id
@@ -179,18 +216,24 @@ function PhoneCard({
           <Text style={styles.line}>IP: {device.ip_address || '—'}</Text>
       </>
       {hasPhone ? (
-      <View style={styles.toggleRow}>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onToggle(device, !enabled)}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: enabled }}
+        accessibilityLabel={`Updates for ${device.device_model || device.device_name || 'phone'}`}
+        style={styles.toggleRow}>
         <Text style={styles.toggleLabel}>
           Updates {enabled ? 'ON' : 'OFF'}
         </Text>
-        <Switch
-          value={enabled}
-          onValueChange={(value) => onToggle(device, value)}
-          trackColor={{ false: '#C9C2DE', true: '#5B4BC4' }}
-          thumbColor="#FFFFFF"
-          accessibilityLabel={`Updates for ${device.device_model || device.device_name || 'phone'}`}
-        />
-      </View>
+        <View pointerEvents="none">
+          <Switch
+            value={enabled}
+            trackColor={{ false: '#C9C2DE', true: '#5B4BC4' }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </TouchableOpacity>
       ) : null}
     </View>
   );
@@ -207,6 +250,12 @@ export function PhoneUpdates() {
   const [publishedForAll, setPublishedForAll] = useState(false);
   const [latestUpdateId, setLatestUpdateId] = useState<string | null>(null);
   const loadingRef = useRef(false);
+  const [ownCode, setOwnCode] = useState<string | null>(null);
+  // Abhi-abhi click kiya toggle: refresh ki purani list use
+  // wapas na palat de, isliye kuch der click wali haalat rakho.
+  const pendingTogglesRef = useRef(
+    new Map<string, { enabled: boolean; at: number }>(),
+  );
 
   const load = useCallback(async () => {
     if (loadingRef.current) return;
@@ -217,7 +266,21 @@ export function PhoneUpdates() {
         setTimeout(() => reject(new Error('timeout')), 8000));
       const { data, error } = await Promise.race([rpc, timeout]);
       if (error) throw error;
-      const rows = Array.isArray(data) ? (data as PhoneDevice[]) : [];
+      const rawRows = Array.isArray(data) ? (data as PhoneDevice[]) : [];
+      const rows = rawRows.map((row) => {
+        if (!row.device_code) return row;
+        const pending = pendingTogglesRef.current.get(row.device_code);
+        if (!pending) return row;
+        if (updatesEnabled(row) === pending.enabled) {
+          pendingTogglesRef.current.delete(row.device_code);
+          return row;
+        }
+        if (Date.now() - pending.at > 20_000) {
+          pendingTogglesRef.current.delete(row.device_code);
+          return row;
+        }
+        return { ...row, updates_enabled: pending.enabled, ota_blocked: !pending.enabled };
+      });
       // Refresh par list kabhi 0 na ho: khaali jawab aaye aur
       // pehle data tha to purana hi rakho.
       if (rows.length > 0 || cachedDevices.length === 0) {
@@ -255,11 +318,11 @@ export function PhoneUpdates() {
   useEffect(() => {
     // Apna phone turant register karo, taaki Admin ka apna
     // device list me sabse pehle dikhe, heartbeat ka wait nahi.
+    void getPhoneCode().then(setOwnCode).catch(() => undefined);
     void registerPhoneDevice(true).then(() => load());
     void load();
     void loadPublishState();
     const timer = setInterval(() => {
-      void registerPhoneDevice();
       void load();
     }, 10_000);
     return () => clearInterval(timer);
@@ -268,11 +331,21 @@ export function PhoneUpdates() {
   const onToggle = useCallback(
     async (device: PhoneDevice, enabled: boolean) => {
       if (!device.device_code) return;
+      pendingTogglesRef.current.set(device.device_code, {
+        enabled,
+        at: Date.now(),
+      });
       // Pehle screen par badal do, server fail ho to wapas.
+      // Ek click me turant ON/OFF dikhna chahiye.
+      cachedDevices = cachedDevices.map((d) =>
+        d.device_code === device.device_code
+          ? { ...d, updates_enabled: enabled, ota_blocked: !enabled }
+          : d,
+      );
       setDevices((prev) =>
         prev.map((d) =>
           d.device_code === device.device_code
-            ? { ...d, updates_enabled: enabled }
+            ? { ...d, updates_enabled: enabled, ota_blocked: !enabled }
             : d,
         ),
       );
@@ -288,10 +361,16 @@ export function PhoneUpdates() {
             : 'Updates OFF. This phone will not get new updates.',
         );
       } catch {
+        pendingTogglesRef.current.delete(device.device_code);
+        cachedDevices = cachedDevices.map((d) =>
+          d.device_code === device.device_code
+            ? { ...d, updates_enabled: device.updates_enabled, ota_blocked: device.ota_blocked }
+            : d,
+        );
         setDevices((prev) =>
           prev.map((d) =>
             d.device_code === device.device_code
-              ? { ...d, updates_enabled: device.updates_enabled }
+              ? { ...d, updates_enabled: device.updates_enabled, ota_blocked: device.ota_blocked }
               : d,
           ),
         );
@@ -413,6 +492,7 @@ export function PhoneUpdates() {
             device={device}
             now={now}
             latestUpdateId={latestUpdateId}
+            ownCode={ownCode}
             onToggle={onToggle}
           />
         ))

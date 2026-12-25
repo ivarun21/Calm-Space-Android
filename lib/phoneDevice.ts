@@ -45,6 +45,23 @@ export async function getPhoneCode(): Promise<string> {
   return code;
 }
 
+// Phone par installed app ka asal version, jaise "2.0.3 (23)".
+// Native version pehle: purana APK hai to purana version hi
+// dikhega, latest download hai to latest. OTA bundle ke config
+// se version nahi lena, woh purane APK par bhi naya dikha sakta hai.
+export function installedAppVersion(): string | null {
+  const name =
+    (Constants.nativeAppVersion || '').trim() ||
+    (Constants.expoConfig?.version || '').trim();
+  if (!name) return null;
+  const code =
+    (Constants.nativeBuildVersion || '').trim() ||
+    (Constants.expoConfig?.android?.versionCode != null
+      ? String(Constants.expoConfig.android.versionCode)
+      : '');
+  return code && code !== name ? `${name} (${code})` : name;
+}
+
 export function phoneName(): string {
   return (
     Device.deviceName ||
@@ -86,7 +103,7 @@ export async function registerPhoneDevice(
       // Updated version auto-detect: app version + chalu
       // update ka id. Support Team ko dikhta hai ki kis phone
       // par latest update pahucha aur kis par purana hai.
-      p_app_version: Constants.expoConfig?.version ?? null,
+      p_app_version: installedAppVersion(),
       p_update_id: Updates.updateId ?? null,
       p_runtime_version: Updates.runtimeVersion ?? null,
       p_is_login: isLogin,
