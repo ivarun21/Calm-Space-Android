@@ -15,10 +15,11 @@ describe('ota-manifest proper (25 Dec 2026)', () => {
     expect(fn).not.toContain('OTA_SIGNING_PRIVATE_KEY');
     expect(fn).not.toContain('expo-signature');
   });
-  it('toggle ON ko manifest, OFF ya bina code ko 204', () => {
-    expect(fn).toContain('phone_update_allowed');
+  it('sab phone ko manifest, toggle check nahi (Varun 25 Dec)', () => {
+    expect(fn).not.toContain('phone_update_allowed');
+    expect(fn).not.toContain('calm-device-code');
+    expect(fn).toContain('mode: "all"');
     expect(fn).toContain('status: 204');
-    expect(fn).toContain('calm-device-code');
   });
   it('dashboard editor se deploy par na bigde: template literal nahi', () => {
     expect(fn).not.toContain('`');
