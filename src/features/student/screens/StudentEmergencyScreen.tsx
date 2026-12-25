@@ -182,8 +182,8 @@ export default function Emergency() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <ScrollView contentContainerStyle={styles.contentContainer}>
         {/* Title */}
-        <Text style={styles.title}>Emergency Support</Text>
-        <Text style={styles.subtitle}>Help is just a tap away.</Text>
+        <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Emergency Support</Text>
+        <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Help is just a tap away.</Text>
 
         {/* Crisis numbers first: 112, Tele-MANAS, KIRAN */}
         <CrisisHelplines />
@@ -198,7 +198,7 @@ export default function Emergency() {
           accessibilityState={{ disabled: isSharing, busy: isSharing }}
         >
           <Ionicons name="location-outline" size={20} color="#5B4BC4" />
-          <Text style={styles.shareLocationButtonText}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
+          <Text style={[styles.shareLocationButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
           <Text style={styles.buttonDescription}>{isSharing ? 'Getting your location, please wait' : 'Send your location to the support team'}</Text>
         </TouchableOpacity>
 
@@ -210,16 +210,16 @@ export default function Emergency() {
           accessibilityLabel="Call ambulance on 102"
         >
           <Ionicons name="call-outline" size={20} color="#9D174D" />
-          <Text style={styles.hotlineButtonText}>Ambulance: 102</Text>
+          <Text style={[styles.hotlineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Ambulance: 102</Text>
           <Text style={styles.buttonDescription}>24/7 ambulance service</Text>
         </TouchableOpacity>
 
         {/* Mental Health Helplines */}
-        <Text style={styles.sectionTitle}>Mental Health Helplines</Text>
+        <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mental Health Helplines</Text>
 
         {HELPLINES.map((helpline) => (
           <View key={helpline.name} style={styles.helplineButton}>
-            <Text style={styles.helplineButtonText}>{helpline.name}</Text>
+            <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpline.name}</Text>
             {helpline.numbers.map((number) => (
               <TouchableOpacity
                 key={number.tel}
@@ -228,10 +228,10 @@ export default function Emergency() {
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${helpline.name} on ${number.display}`}
               >
-                <Text style={styles.helplineNumber}>{number.display}</Text>
+                <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{number.display}</Text>
               </TouchableOpacity>
             ))}
-            <Text style={styles.helplineTime}>{helpline.time}</Text>
+            <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpline.time}</Text>
             {!!helpline.note && <Text style={styles.helplineNote}>{helpline.note}</Text>}
           </View>
         ))}

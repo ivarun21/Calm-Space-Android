@@ -701,7 +701,7 @@ export default function PeerClientsPage() {
             <TouchableOpacity onPress={() => router.replace('/student/student-home' as never)}
               accessibilityRole="button" accessibilityLabel="Go to Home"
               style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
-              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
+              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Go to Home</Text>
             </TouchableOpacity>
           </>
         ) : (
@@ -718,9 +718,9 @@ export default function PeerClientsPage() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>My Clients</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>My Clients</Text>
           {!!profile?.registration_number && (
-            <Text style={styles.headerSubtitle}>
+            <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               Reg No: {profile.registration_number}
             </Text>
           )}
@@ -828,7 +828,7 @@ export default function PeerClientsPage() {
               {/* Client Header */}
               <View style={styles.clientHeader}>
                 <View style={styles.clientInfo}>
-                  <Text style={styles.clientName}>{client.studentName}</Text>
+                  <Text style={[styles.clientName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{client.studentName}</Text>
                   <Text style={styles.clientReg}>Reg: {client.studentReg}</Text>
                 </View>
                 <View
@@ -889,7 +889,7 @@ export default function PeerClientsPage() {
               {/* Notes */}
               {!!client.notes && (
                 <View style={styles.notesContainer}>
-                  <Text style={styles.notesLabel}>Notes:</Text>
+                  <Text style={[styles.notesLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Notes:</Text>
                   <Text style={styles.notesText}>{client.notes}</Text>
                 </View>
               )}
@@ -928,7 +928,7 @@ export default function PeerClientsPage() {
                 }}
               >
                 <Ionicons name="chatbubble-ellipses" size={18} color={'#5B4BC4'} />
-                <Text style={styles.chatButtonText}>Chat with Client</Text>
+                <Text style={[styles.chatButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Chat with Client</Text>
               </TouchableOpacity>
 
               {/* Action Buttons */}
@@ -941,7 +941,7 @@ export default function PeerClientsPage() {
                     accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                   >
                     <Ionicons name="checkmark-circle" size={20} color="white" />
-                    <Text style={styles.actionButtonText}>Approve</Text>
+                    <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Approve</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionButton, styles.rejectButton, actionInFlightId === client.id && { opacity: 0.5 }]}
@@ -950,7 +950,7 @@ export default function PeerClientsPage() {
                     accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                   >
                     <Ionicons name="close-circle" size={20} color="white" />
-                    <Text style={styles.actionButtonText}>Reject</Text>
+                    <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reject</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -964,7 +964,7 @@ export default function PeerClientsPage() {
                     accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                   >
                     <Ionicons name="checkmark-done" size={20} color="white" />
-                    <Text style={styles.actionButtonText}>Mark as Completed</Text>
+                    <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mark as Completed</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionButton, styles.rejectButton, actionInFlightId === client.id && { opacity: 0.5 }]}
@@ -973,7 +973,7 @@ export default function PeerClientsPage() {
                     accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                   >
                     <Ionicons name="close-circle" size={20} color="white" />
-                    <Text style={styles.actionButtonText}>Cancel Session</Text>
+                    <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel Session</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -993,7 +993,7 @@ export default function PeerClientsPage() {
           <View style={styles.modalContent}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Client Details</Text>
+              <Text style={[styles.modalTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Client Details</Text>
               <TouchableOpacity
                 onPress={() => setShowDetailsModal(false)}
                 style={styles.modalCloseButton}
@@ -1017,28 +1017,28 @@ export default function PeerClientsPage() {
                     onPress={() => handleMessageClient(selectedClient)}
                   >
                     <Ionicons name="chatbubble" size={20} color="white" />
-                    <Text style={styles.contactButtonText}>Message</Text>
+                    <Text style={[styles.contactButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Message</Text>
                   </TouchableOpacity>
                   
                 </View>
 
                 {/* Client Info Section */}
                 <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>Personal Information</Text>
+                  <Text style={[styles.modalSectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Personal Information</Text>
                   
                   <View style={styles.modalDetailRow}>
                     <Ionicons name="person" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Name</Text>
-                      <Text style={styles.modalDetailValue}>{selectedClient.studentName}</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Name</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedClient.studentName}</Text>
                     </View>
                   </View>
 
                   <View style={styles.modalDetailRow}>
                     <Ionicons name="card" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Registration Number</Text>
-                      <Text style={styles.modalDetailValue}>{selectedClient.studentReg}</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration Number</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedClient.studentReg}</Text>
                     </View>
                   </View>
 
@@ -1046,8 +1046,8 @@ export default function PeerClientsPage() {
                     <View style={styles.modalDetailRow}>
                       <Ionicons name="briefcase" size={20} color={'#5B4BC4'} />
                       <View style={styles.modalDetailContent}>
-                        <Text style={styles.modalDetailLabel}>User Type</Text>
-                        <Text style={styles.modalDetailValue}>{roleLabel(selectedClient.studentType) || 'Student'}</Text>
+                        <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>User Type</Text>
+                        <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{roleLabel(selectedClient.studentType) || 'Student'}</Text>
                       </View>
                     </View>
                   )}
@@ -1055,21 +1055,21 @@ export default function PeerClientsPage() {
 
                 {/* Session Info Section */}
                 <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>Session Information</Text>
+                  <Text style={[styles.modalSectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Session Information</Text>
                   
                   <View style={styles.modalDetailRow}>
                     <Ionicons name="calendar" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Date</Text>
-                      <Text style={styles.modalDetailValue}>{formatDate(selectedClient.session_date)}</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Date</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatDate(selectedClient.session_date)}</Text>
                     </View>
                   </View>
 
                   <View style={styles.modalDetailRow}>
                     <Ionicons name="time" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Time</Text>
-                      <Text style={styles.modalDetailValue}>{formatTime(selectedClient.session_time)}</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Time</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatTime(selectedClient.session_time)}</Text>
                     </View>
                   </View>
 
@@ -1081,8 +1081,8 @@ export default function PeerClientsPage() {
                         color={'#5B4BC4'}
                       />
                       <View style={styles.modalDetailContent}>
-                        <Text style={styles.modalDetailLabel}>Mode</Text>
-                        <Text style={styles.modalDetailValue}>
+                        <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mode</Text>
+                        <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                           {selectedClient.booking_mode === 'online' ? 'Online Session' : 'In-Person Session'}
                         </Text>
                       </View>
@@ -1092,7 +1092,7 @@ export default function PeerClientsPage() {
                   <View style={styles.modalDetailRow}>
                     <Ionicons name="information-circle" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Status</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Status</Text>
                       <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedClient.status) + '20' }]}>
                         <Text style={[styles.statusText, { color: getStatusColor(selectedClient.status) }]}>
                           {selectedClient.status.charAt(0).toUpperCase() + selectedClient.status.slice(1)}
@@ -1104,8 +1104,8 @@ export default function PeerClientsPage() {
                   <View style={styles.modalDetailRow}>
                     <Ionicons name="time-outline" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Requested On</Text>
-                      <Text style={styles.modalDetailValue}>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Requested On</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                         {Number.isNaN(new Date(selectedClient.created_at).getTime())
                           ? 'Date not set'
                           : new Date(selectedClient.created_at).toLocaleString('en-US', {
@@ -1120,7 +1120,7 @@ export default function PeerClientsPage() {
                 {/* Notes Section */}
                 {!!selectedClient.notes && (
                   <View style={styles.modalSection}>
-                    <Text style={styles.modalSectionTitle}>Notes</Text>
+                    <Text style={[styles.modalSectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Notes</Text>
                     <View style={styles.modalNotesBox}>
                       <Text style={styles.modalNotesText}>{selectedClient.notes}</Text>
                     </View>
@@ -1141,7 +1141,7 @@ export default function PeerClientsPage() {
                         }}
                       >
                         <Ionicons name="checkmark-circle" size={20} color="white" />
-                        <Text style={styles.actionButtonText}>Approve</Text>
+                        <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Approve</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.actionButton, styles.rejectButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
@@ -1153,7 +1153,7 @@ export default function PeerClientsPage() {
                         }}
                       >
                         <Ionicons name="close-circle" size={20} color="white" />
-                        <Text style={styles.actionButtonText}>Reject</Text>
+                        <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reject</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -1170,7 +1170,7 @@ export default function PeerClientsPage() {
                         }}
                       >
                         <Ionicons name="checkmark-done" size={20} color="white" />
-                        <Text style={styles.actionButtonText}>Mark as Completed</Text>
+                        <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mark as Completed</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.actionButton, styles.rejectButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
@@ -1182,7 +1182,7 @@ export default function PeerClientsPage() {
                         }}
                       >
                         <Ionicons name="close-circle" size={20} color="white" />
-                        <Text style={styles.actionButtonText}>Cancel Session</Text>
+                        <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel Session</Text>
                       </TouchableOpacity>
                     </View>
                   )}

@@ -175,8 +175,8 @@ export default function ToolkitGrounding() {
       {/* Header */}
       <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
         <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Grounding Techniques</Text>
-        <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Stay present and centered</Text>
+  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Grounding Techniques</Text>
+        <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Stay present and centered</Text>
       </View>
 
       <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
@@ -187,7 +187,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#EFE9FB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShow54321(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}><Ionicons name="list-outline" size={22} color="#171233" /> 5-4-3-2-1 Technique</Text>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}><Ionicons name="list-outline" size={22} color="#171233" /> 5-4-3-2-1 Technique</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Use your 5 senses to ground yourself in the present moment</Text>
           </TouchableOpacity>
 
@@ -196,7 +196,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#FBDCE6', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShowDescribeWorld(true)}
           >
-            <Text style={{ color: '#9D174D', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Describe Your World</Text>
+            <Text style={{ color: '#9D174D', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Describe Your World</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Mindfully observe and describe your environment</Text>
           </TouchableOpacity>
 
@@ -207,7 +207,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#E3EAFB', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShowMuscleRelax(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Progressive Muscle Relaxation</Text>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Progressive Muscle Relaxation</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Tense and release muscle groups to reduce stress</Text>
           </TouchableOpacity>
 
@@ -216,7 +216,7 @@ export default function ToolkitGrounding() {
             style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 5 }}
             onPress={() => setShowMindfulWalk(true)}
           >
-            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Mindful Walking</Text>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Mindful Walking</Text>
             <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center' }}>Connect with your body through conscious movement</Text>
           </TouchableOpacity>
         </View>
@@ -227,7 +227,7 @@ export default function ToolkitGrounding() {
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: groundingInset }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
             <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
-              <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
+              <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {steps54321[currentStep]?.title}
               </Text>
 
@@ -254,7 +254,7 @@ export default function ToolkitGrounding() {
                   disabled={isSaving}
                   accessibilityState={{ disabled: isSaving }}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Cancel</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
                 </TouchableOpacity>
 
                 {currentStep > 0 && (
@@ -262,7 +262,7 @@ export default function ToolkitGrounding() {
                     style={{ backgroundColor: '#6D5BD0', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                     onPress={() => setCurrentStep(currentStep - 1)}
                   >
-                    <Text style={{ color: '#fff', fontWeight: 'bold' }}>Previous</Text>
+                    <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Previous</Text>
                   </TouchableOpacity>
                 )}
 
@@ -271,7 +271,7 @@ export default function ToolkitGrounding() {
                     style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                     onPress={() => setCurrentStep(currentStep + 1)}
                   >
-                    <Text style={{ color: '#fff', fontWeight: 'bold' }}>Next</Text>
+                    <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Next</Text>
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
@@ -309,12 +309,12 @@ export default function ToolkitGrounding() {
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', paddingBottom: describeInset }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ width: '90%', maxWidth: 560, maxHeight: '100%', flexShrink: 1 }}>
             <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, flexShrink: 1 }}>
-              <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
+              <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 <Ionicons name="globe-outline" size={20} color="#171233" /> Describe Your World
               </Text>
 
               <ScrollView ref={describeScrollRef} onScroll={describeOnScroll} scrollEventThrottle={16} style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' }}>What sounds do you hear?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>What sounds do you hear?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#8B7AC8', borderRadius: 16, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the sounds around you..."
@@ -325,7 +325,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' }}>What scents do you smell?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>What scents do you smell?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#8B7AC8', borderRadius: 16, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe any scents or smells..."
@@ -336,7 +336,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' }}>What textures can you feel?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>What textures can you feel?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#8B7AC8', borderRadius: 16, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe textures and physical sensations..."
@@ -347,7 +347,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' }}>How does the temperature feel?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>How does the temperature feel?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#8B7AC8', borderRadius: 16, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the temperature and air..."
@@ -358,7 +358,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' }}>What colors do you see?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>What colors do you see?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#8B7AC8', borderRadius: 16, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe the colors and visual details..."
@@ -369,7 +369,7 @@ export default function ToolkitGrounding() {
                   maxLength={INPUT_LIMITS.toolkitLongText}
                 />
 
-                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' }}>How are you feeling right now?</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 5, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>How are you feeling right now?</Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: '#8B7AC8', borderRadius: 16, padding: 15, marginBottom: 15, fontSize: 16 }}
                   placeholder="Describe your current emotions and state..."
@@ -388,7 +388,7 @@ export default function ToolkitGrounding() {
                   disabled={isSaving}
                   accessibilityState={{ disabled: isSaving }}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Cancel</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={{ backgroundColor: '#6D5BD0', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
@@ -410,12 +410,12 @@ export default function ToolkitGrounding() {
       <Modal statusBarTranslucent navigationBarTranslucent visible={showMuscleRelax} animationType="none" transparent onRequestClose={() => { setShowMuscleRelax(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               <Ionicons name="fitness-outline" size={20} color="#171233" /> Progressive Muscle Relaxation
             </Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
-            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C2436B' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#C2436B' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {muscleGroups[muscleStep]?.name}
             </Text>
 
@@ -429,7 +429,7 @@ export default function ToolkitGrounding() {
                 style={{ backgroundColor: '#6E6A85', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => { setShowMuscleRelax(false); resetStates(); }}
               >
-                <Text style={{ color: '#fff', fontWeight: 'bold' }}>Close</Text>
+                <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Close</Text>
               </TouchableOpacity>
 
               {muscleStep > 0 && (
@@ -437,7 +437,7 @@ export default function ToolkitGrounding() {
                   style={{ backgroundColor: '#6D5BD0', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setMuscleStep(muscleStep - 1)}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Previous</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Previous</Text>
                 </TouchableOpacity>
               )}
 
@@ -446,7 +446,7 @@ export default function ToolkitGrounding() {
                   style={{ backgroundColor: '#C2436B', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setMuscleStep(muscleStep + 1)}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Next</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Next</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
@@ -457,7 +457,7 @@ export default function ToolkitGrounding() {
                     resetStates();
                   }}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Complete</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Complete</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -484,12 +484,12 @@ export default function ToolkitGrounding() {
       <Modal statusBarTranslucent navigationBarTranslucent visible={showMindfulWalk} animationType="none" transparent onRequestClose={() => { setShowMindfulWalk(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 25, width: '90%', maxWidth: 560, maxHeight: '90%' }}>
-            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               Mindful Walking
             </Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
 
-            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#4B4560' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 15, color: '#4B4560' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {walkingSteps[walkingStep]?.title}
             </Text>
 
@@ -503,7 +503,7 @@ export default function ToolkitGrounding() {
                 style={{ backgroundColor: '#6E6A85', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                 onPress={() => { setShowMindfulWalk(false); resetStates(); }}
               >
-                <Text style={{ color: '#fff', fontWeight: 'bold' }}>Close</Text>
+                <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Close</Text>
               </TouchableOpacity>
 
               {walkingStep > 0 && (
@@ -511,7 +511,7 @@ export default function ToolkitGrounding() {
                   style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setWalkingStep(walkingStep - 1)}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Previous</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Previous</Text>
                 </TouchableOpacity>
               )}
 
@@ -520,7 +520,7 @@ export default function ToolkitGrounding() {
                   style={{ backgroundColor: '#6D5BD0', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 16, minHeight: 44, justifyContent: 'center' }}
                   onPress={() => setWalkingStep(walkingStep + 1)}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Next</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Next</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
@@ -531,7 +531,7 @@ export default function ToolkitGrounding() {
                     resetStates();
                   }}
                 >
-                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>Complete</Text>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Complete</Text>
                 </TouchableOpacity>
               )}
             </View>

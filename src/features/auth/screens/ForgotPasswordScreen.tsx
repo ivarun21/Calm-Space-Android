@@ -50,7 +50,7 @@ function SubmitButton({ label, onPress, isLoading }: {
       accessibilityState={{ disabled: isLoading, busy: isLoading }}
     >
       {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
-      <Text style={styles.buttonText}>{isLoading ? 'Please wait...' : label}</Text>
+      <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isLoading ? 'Please wait...' : label}</Text>
     </TouchableOpacity>
   );
 }
@@ -229,7 +229,7 @@ export default function ForgotPasswordScreen() {
     placeholder: string, extra: object = {},
   ) => (
     <>
-      <Text style={styles.inputLabel}>{label}</Text>
+      <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
       <TextInput
         style={styles.input}
         placeholder={placeholder}
@@ -270,7 +270,7 @@ export default function ForgotPasswordScreen() {
           bounces={false}
           overScrollMode="never"
         >
-          <Text style={styles.title}>Forgot Password</Text>
+          <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Forgot Password</Text>
 
           {step === 'email' && (
             <>
@@ -290,7 +290,7 @@ export default function ForgotPasswordScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Back to Security Questions"
               >
-                <Text style={styles.backText}>Back to Security Questions</Text>
+                <Text style={[styles.backText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Back to Security Questions</Text>
               </TouchableOpacity>
             </>
           )}
@@ -303,8 +303,8 @@ export default function ForgotPasswordScreen() {
                 and only once.
               </Text>
               <View style={styles.codeCard}>
-                <Text style={styles.codeLabel}>Your OTP</Text>
-                <Text style={styles.codeText}>{shownOtp}</Text>
+                <Text style={[styles.codeLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your OTP</Text>
+                <Text style={[styles.codeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{shownOtp}</Text>
               </View>
               <PinBoxes
                 label="Enter OTP"
@@ -323,7 +323,7 @@ export default function ForgotPasswordScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Get a New OTP"
               >
-                <Text style={styles.backText}>
+                <Text style={[styles.backText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   Get a New OTP
                 </Text>
               </TouchableOpacity>
@@ -339,7 +339,7 @@ export default function ForgotPasswordScreen() {
               </Text>
               {field('Registration No.', registrationNumber, setRegistrationNumber,
                 'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
-              <Text style={styles.inputLabel}>Date of Birth</Text>
+              <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Date of Birth</Text>
               <DateField label="Date of Birth" value={dateOfBirth}
                 onChange={setDateOfBirth} format="DD/MM/YYYY"
                 placeholder="DD/MM/YYYY" initialYearsAgo={20} />
@@ -353,7 +353,7 @@ export default function ForgotPasswordScreen() {
 
           {step === 'password' && (
             <>
-              <Text style={styles.subtitle}>Choose a new password.</Text>
+              <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Choose a new password.</Text>
               {field('New Password', newPassword, setNewPassword,
                 'Enter new password', {
                   secureTextEntry: true, maxLength: INPUT_LIMITS.newPassword,
@@ -368,7 +368,7 @@ export default function ForgotPasswordScreen() {
 
           {step === 'done' && (
             <View style={styles.doneCard}>
-              <Text style={styles.doneText}>Your password has been updated.</Text>
+              <Text style={[styles.doneText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your password has been updated.</Text>
               <Text style={styles.doneText}>
                 Log in with your new password. The app will ask for
                 your security PIN once to open your older locked
@@ -387,12 +387,12 @@ export default function ForgotPasswordScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to Log-In"
           >
-            <Text style={styles.backText}>Back to Log-In</Text>
+            <Text style={[styles.backText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Back to Log-In</Text>
           </TouchableOpacity>
 
           {step === 'details' && (
             <View style={styles.noteCard}>
-              <Text style={styles.noteTitle}>A small note</Text>
+              <Text style={[styles.noteTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>A small note</Text>
               <Text style={styles.noteText}>
                 After the reset, log in with your new password. The
                 app will ask for your security PIN once, so your older

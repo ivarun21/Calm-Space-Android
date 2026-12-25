@@ -130,19 +130,19 @@ export default function ChangePasswordScreen() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={isSubmitting} />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Change Password</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Change Password</Text>
         <View style={styles.headerSpacer} />
       </View>
 
       {/* Main Content */}
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.welcomeText}>{displayName ? `Hello, ${displayName}!` : 'Hello!'}</Text>
+        <Text style={[styles.welcomeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{displayName ? `Hello, ${displayName}!` : 'Hello!'}</Text>
         <Text style={styles.warningText}>Please note: as soon as your password is changed, you will be logged out. You will need to log in again with your new password.</Text>
 
         {/* Current Password */}
         <View style={styles.inputContainer}>
-          <Text style={styles.inputLabel}>Current Password</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Current Password</Text>
           <View style={styles.passwordWrapper}>
             <TextInput
               style={styles.textInput}
@@ -171,7 +171,7 @@ export default function ChangePasswordScreen() {
 
         {/* New Password */}
         <View style={styles.inputContainer}>
-          <Text style={styles.inputLabel}>New Password</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Password</Text>
           <View style={styles.passwordWrapper}>
             <TextInput
               style={styles.textInput}
@@ -200,7 +200,7 @@ export default function ChangePasswordScreen() {
 
         {/* Confirm New Password */}
         <View style={styles.inputContainer}>
-          <Text style={styles.inputLabel}>Confirm New Password</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Confirm New Password</Text>
           <View style={styles.passwordWrapper}>
             <TextInput
               style={styles.textInput}
@@ -230,7 +230,7 @@ export default function ChangePasswordScreen() {
         {/* Change Password Button */}
         <TouchableOpacity style={[styles.changePasswordBtn, isSubmitting && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isSubmitting} accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}>
           <Ionicons name="key-outline" size={20} color={'#FFFFFF'} />
-          <Text style={styles.changePasswordText}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
+          <Text style={[styles.changePasswordText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
         </TouchableOpacity>
       </ScrollView>
       </KeyboardAvoidingView>

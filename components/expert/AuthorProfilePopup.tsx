@@ -62,10 +62,10 @@ export function AuthorProfilePopup({
             style={styles.avatar}
             accessible={false}
           />
-          <Text style={styles.name}>
+          <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {details?.name || fallbackName || 'User'}
           </Text>
-          <Text style={styles.role}>
+          <Text style={[styles.role, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {authorRoleLabel(details?.type || fallbackType)}
           </Text>
 
@@ -75,8 +75,8 @@ export function AuthorProfilePopup({
             ) : rows.length > 0 ? (
               rows.map(row => (
                 <View key={row.label} style={styles.row}>
-                  <Text style={styles.rowLabel}>{row.label}</Text>
-                  <Text style={styles.rowValue} selectable>{row.value}</Text>
+                  <Text style={[styles.rowLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{row.label}</Text>
+                  <Text style={[styles.rowValue, { flexShrink: 1 }]} selectable numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{row.value}</Text>
                 </View>
               ))
             ) : (
@@ -92,7 +92,7 @@ export function AuthorProfilePopup({
               accessibilityLabel={blocked ? 'Unblock this user' : 'Block this user'}
             >
               <Ionicons name={blocked ? 'checkmark-circle-outline' : 'ban-outline'} size={18} color="#C94F6D" />
-              <Text style={styles.blockText}>{blocked ? 'Unblock User' : 'Block User'}</Text>
+              <Text style={[styles.blockText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{blocked ? 'Unblock User' : 'Block User'}</Text>
             </TouchableOpacity>
           )}
 
@@ -103,7 +103,7 @@ export function AuthorProfilePopup({
             accessibilityLabel="Message this user"
           >
             <Ionicons name="chatbubble-outline" size={18} color={Colors.white} />
-            <Text style={styles.messageText}>Message</Text>
+            <Text style={[styles.messageText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Message</Text>
           </TouchableOpacity>
         </Pressable>
       </Pressable>

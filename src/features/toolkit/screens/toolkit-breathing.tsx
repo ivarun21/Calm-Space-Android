@@ -126,9 +126,9 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
           pehle se rakhi hai: bada hokar text par nahi chadhta. */}
       <View style={{ width: 196, height: 196, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={{ position: 'absolute', width: 100, height: 100, transform: [{ scale }], borderRadius: 24, borderWidth: 4, borderColor: '#5B4BC4', backgroundColor: '#F7F0FE' }} />
-        <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{phase}</Text>
+        <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{phase}</Text>
       </View>
-      <Text style={{ color: '#171233', marginTop: 4, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
+      <Text style={{ color: '#171233', marginTop: 4, fontSize: 16 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Box Breathing: 4-4-4-4</Text>
     </View>
   );
 }
@@ -242,7 +242,7 @@ function BreathPacerWithAudio() {
           ) : (
             audioFiles.map((file, idx) => (
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ color: '#171233', flex: 1, minWidth: 0, marginRight: 8 }}>{file.name}</Text>
+                <Text style={{ color: '#171233', flex: 1, minWidth: 0, marginRight: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{file.name}</Text>
                 {isPlaying && currentTrack === idx ? (
                   <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#C2436B', borderRadius: 16, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Stop</Text>
@@ -532,24 +532,24 @@ export default function ToolkitBreathing() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Breathing Exercise</Text>
+  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Breathing Exercise</Text>
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         <View style={styles.heroWrap}>
           <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.heroCircle}>
             <WindIcon />
-            {!!activeExercise && <Text style={styles.heroPhase}>{phase}</Text>}
+            {!!activeExercise && <Text style={[styles.heroPhase, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{phase}</Text>}
           </LinearGradient>
           <View style={styles.timerRow}>
             <View style={styles.timerCol}>
-              <Text style={styles.timerNum}>{String(Math.floor(elapsed / 60)).padStart(2, '0')}</Text>
-              <Text style={styles.timerLab}>MIN</Text>
+              <Text style={[styles.timerNum, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{String(Math.floor(elapsed / 60)).padStart(2, '0')}</Text>
+              <Text style={[styles.timerLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>MIN</Text>
             </View>
-            <Text style={styles.timerColon}>:</Text>
+            <Text style={[styles.timerColon, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>:</Text>
             <View style={styles.timerCol}>
-              <Text style={styles.timerNum}>{String(elapsed % 60).padStart(2, '0')}</Text>
-              <Text style={styles.timerLab}>SEC</Text>
+              <Text style={[styles.timerNum, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{String(elapsed % 60).padStart(2, '0')}</Text>
+              <Text style={[styles.timerLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SEC</Text>
             </View>
           </View>
           <View style={styles.chipRow}>
@@ -600,17 +600,17 @@ export default function ToolkitBreathing() {
             {/* Enhanced Box Breathing Components when Box Breathing is active */}
             {activeExercise === 'box' && (
               <View style={styles.enhancedBoxBreathingContainer}>
-                <Text style={styles.activeExerciseTitle}>Box Breathing</Text>
+                <Text style={[styles.activeExerciseTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Box Breathing</Text>
 
                 {/* Box Breathing Guide */}
                 <View style={styles.breathingComponentCard}>
-                  <Text style={styles.componentTitle}>Box Breathing Guide</Text>
+                  <Text style={[styles.componentTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Box Breathing Guide</Text>
                   <BoxBreathingGuide isActive={isActive && isRunning} />
                 </View>
 
                 {/* Breath Pacer with Audio */}
                 <View style={styles.breathingComponentCard}>
-                  <Text style={styles.componentTitle}>Audio-Enhanced Breathing</Text>
+                  <Text style={[styles.componentTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Audio-Enhanced Breathing</Text>
                   <BreathPacerWithAudio />
                 </View>
               </View>
@@ -642,7 +642,7 @@ export default function ToolkitBreathing() {
 
                 {/* Current phase display */}
                 <View style={styles.phaseDisplayContainer}>
-                  <Text style={styles.currentPhaseText}>{phase}</Text>
+                  <Text style={[styles.currentPhaseText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{phase}</Text>
                   <Text style={styles.triangleInstructions}>Follow the breathing pattern around the triangle</Text>
                 </View>
               </View>
@@ -680,13 +680,13 @@ export default function ToolkitBreathing() {
                 {/* Phase display */}
                 <View style={styles.starPhaseContainer}>
                   <Text style={styles.starPhaseText}>{phase}</Text>
-                  <Text style={styles.starSubText}>Follow the ball around the star</Text>
+                  <Text style={[styles.starSubText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Follow the ball around the star</Text>
                 </View>
               </View>
             )}
 
             <TouchableOpacity onPress={stopExercise} style={styles.stopButton} accessibilityRole="button" accessibilityLabel="Stop exercise">
-              <Text style={styles.stopButtonText}>Stop</Text>
+              <Text style={[styles.stopButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Stop</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -694,7 +694,7 @@ export default function ToolkitBreathing() {
         {/* Exercise Cards */}
         {BREATHING_EXERCISES.map((exercise) => (
           <View key={exercise.id} style={styles.exerciseCard}>
-            <Text style={styles.exerciseTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{exercise.title}</Text>
+            <Text style={styles.exerciseTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{exercise.title}</Text>
             <Text style={styles.exerciseDescription}>{exercise.description}</Text>
 
             <TouchableOpacity
@@ -720,7 +720,7 @@ export default function ToolkitBreathing() {
 
         {/* Tips */}
         <View style={styles.tipsCard}>
-          <Text style={styles.tipsTitle}>Breathing Tips</Text>
+          <Text style={[styles.tipsTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Breathing Tips</Text>
           <Text style={styles.tipText}>• Find a comfortable, quiet place</Text>
           <Text style={styles.tipText}>• Breathe through your nose when possible</Text>
           <Text style={styles.tipText}>• Focus on your breath, not distractions</Text>

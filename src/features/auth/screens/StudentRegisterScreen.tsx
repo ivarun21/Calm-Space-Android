@@ -338,16 +338,16 @@ export default function StudentRegister() {
           <View style={[styles.scrollContainer, { paddingBottom: scrollPaddingAboveKeyboard(30, keyboardInset) }]}>
             <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
             <View style={styles.logoWrap}><SplashLogo size={150} /></View>
-            <Text style={styles.title}>Start Your Journey</Text>
+            <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Your Journey</Text>
             <Text style={styles.noticeText}>Please fill the form carefully. Multiple registration attempts may trigger a security cooldown.</Text>
 
-            <Text style={styles.label}>Full Name</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Full Name</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={name} onChangeText={handleNameChange} placeholder="e.g. Alex Smith" placeholderTextColor="#6E6A85" autoCapitalize="words" maxLength={INPUT_LIMITS.name} accessibilityLabel="Full Name" />
 
-            <Text style={styles.label}>Email-Id</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email-Id</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={email} onChangeText={handleEmailChange} placeholder="e.g.@example.com" placeholderTextColor="#6E6A85" keyboardType="email-address" autoCapitalize="none" maxLength={INPUT_LIMITS.email} accessibilityLabel="Email-Id" />
 
-            <Text style={styles.label}>Password</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Password</Text>
             <View style={styles.passwordWrapper}>
               <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} value={password} onChangeText={setPassword} placeholder="••••••••" placeholderTextColor="#6E6A85" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
               <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.passwordToggle} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
@@ -355,7 +355,7 @@ export default function StudentRegister() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.label}>Confirm Password</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Confirm Password</Text>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" placeholderTextColor="#6E6A85" secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Confirm password" />
 
             <View style={styles.consentRow}>
@@ -364,20 +364,20 @@ export default function StudentRegister() {
               </TouchableOpacity>
               <Text style={styles.consentText}>
                 I agree to the{' '}
-                <Text style={styles.consentLink} onPress={() => router.push('/term')}>Terms</Text>
+                <Text style={[styles.consentLink, { flexShrink: 1 }]} onPress={() => router.push('/term')} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Terms</Text>
                 {' '}and{' '}
-                <Text style={styles.consentLink} onPress={() => router.push('/settings/privacy')}>Privacy Policy</Text>
+                <Text style={[styles.consentLink, { flexShrink: 1 }]} onPress={() => router.push('/settings/privacy')} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Privacy Policy</Text>
               </Text>
             </View>
 
             <TouchableOpacity style={[styles.registerButton, loading && styles.registerButtonDisabled]} onPress={signUpWithEmail} disabled={loading} accessibilityRole="button" accessibilityLabel="Create Account" accessibilityState={{ disabled: loading, busy: loading }}>
-              <Text style={styles.registerButtonText}>{loading ? 'Creating account...' : 'Create Account'}</Text>
+              <Text style={[styles.registerButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{loading ? 'Creating account...' : 'Create Account'}</Text>
             </TouchableOpacity>
 
             <View style={styles.loginRow}>
-              <Text style={styles.loginText}>Already have an account? </Text>
+              <Text style={[styles.loginText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Already have an account? </Text>
               <TouchableOpacity onPress={() => router.replace('/')} accessibilityRole="button" accessibilityLabel="Log In">
-                <Text style={styles.loginLink}>Log In</Text>
+                <Text style={[styles.loginLink, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Log In</Text>
               </TouchableOpacity>
             </View>
           </View>

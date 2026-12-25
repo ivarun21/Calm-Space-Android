@@ -128,7 +128,7 @@ export default function Emergency() {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.contentContainer}>
 
       {/* Title */}
-      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Emergency Support</Text>
+      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Emergency Support</Text>
 
       {/* Crisis numbers first: 112, Tele-MANAS, KIRAN */}
       <CrisisHelplines />
@@ -142,7 +142,7 @@ export default function Emergency() {
         accessibilityState={{ disabled: isSharing, busy: isSharing }}
       >
         <Ionicons name="location-outline" size={20} color="#5B4BC4" />
-        <Text style={styles.shareLocationButtonText}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
+        <Text style={[styles.shareLocationButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSharing ? 'Sharing...' : 'Share My Location'}</Text>
         <Text style={styles.buttonDescription}>Send your location to the support team</Text>
       </TouchableOpacity>
 
@@ -154,21 +154,21 @@ export default function Emergency() {
         accessibilityLabel="Call emergency hotline 102"
       >
         <Ionicons name="call-outline" size={20} color="#5B4BC4" />
-        <Text style={styles.hotlineButtonText}>Emergency Hotline: 102</Text>
+        <Text style={[styles.hotlineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Emergency Hotline: 102</Text>
         <Text style={styles.buttonDescription}>24/7 Emergency services</Text>
       </TouchableOpacity>
 
       {/* Mental Health Helplines */}
-      <Text style={styles.sectionTitle}>Mental Health Helplines</Text>
+      <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mental Health Helplines</Text>
 
       <TouchableOpacity
         onPress={() => { void callHelpline('tel:9999666555'); }}
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Vandrevala Foundation</Text>
-        <Text style={styles.helplineNumber}>9999666555</Text>
-        <Text style={styles.helplineTime}>24x7 | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Vandrevala Foundation</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>9999666555</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>24x7 | 7 days a week</Text>
         <Text style={styles.helplineNote}>WhatsApp chat support available</Text>
       </TouchableOpacity>
 
@@ -177,9 +177,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Tele MANAS</Text>
-        <Text style={styles.helplineNumber}>14416</Text>
-        <Text style={styles.helplineTime}>24/7 | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Tele MANAS</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>14416</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>24/7 | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -187,9 +187,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>MPower Minds</Text>
-        <Text style={styles.helplineNumber}>1800-120-820050</Text>
-        <Text style={styles.helplineTime}>24 hours | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>MPower Minds</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>1800-120-820050</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>24 hours | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -197,9 +197,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Fortis</Text>
-        <Text style={styles.helplineNumber}>+91-8376804102</Text>
-        <Text style={styles.helplineTime}>24 hours | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Fortis</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-8376804102</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>24 hours | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -207,9 +207,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>1Life Suicide Prevention & Crisis Support</Text>
-        <Text style={styles.helplineNumber}>7893078930</Text>
-        <Text style={styles.helplineTime}>5am to 12am | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>1Life Suicide Prevention & Crisis Support</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>7893078930</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>5am to 12am | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -217,9 +217,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Voice That Cares (VTC)</Text>
-        <Text style={styles.helplineNumber}>8448-8448-45</Text>
-        <Text style={styles.helplineTime}>9am-9pm | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Voice That Cares (VTC)</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>8448-8448-45</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>9am-9pm | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -227,9 +227,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Connecting Trust Distress Helpline</Text>
-        <Text style={styles.helplineNumber}>+91-9922001122</Text>
-        <Text style={styles.helplineTime}>12:00 PM - 08:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Connecting Trust Distress Helpline</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-9922001122</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>12:00 PM - 08:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -237,9 +237,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Connecting Trust Distress Helpline (2)</Text>
-        <Text style={styles.helplineNumber}>+91-9922004305</Text>
-        <Text style={styles.helplineTime}>12:00 PM - 08:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Connecting Trust Distress Helpline (2)</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-9922004305</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>12:00 PM - 08:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -247,9 +247,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Roshni Trust</Text>
-        <Text style={styles.helplineNumber}>+91 8142020033</Text>
-        <Text style={styles.helplineTime}>11:00 AM - 9:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Roshni Trust</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91 8142020033</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>11:00 AM - 9:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -257,9 +257,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Roshni Trust (2)</Text>
-        <Text style={styles.helplineNumber}>+91 8142020044</Text>
-        <Text style={styles.helplineTime}>11:00 AM - 9:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Roshni Trust (2)</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91 8142020044</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>11:00 AM - 9:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -267,9 +267,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Lifeline</Text>
-        <Text style={styles.helplineNumber}>+91-9163940404</Text>
-        <Text style={styles.helplineTime}>10:00 AM - 10:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Lifeline</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-9163940404</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>10:00 AM - 10:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -277,9 +277,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Lifeline (2)</Text>
-        <Text style={styles.helplineNumber}>+91-9088030303</Text>
-        <Text style={styles.helplineTime}>10:00 AM - 10:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Lifeline (2)</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-9088030303</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>10:00 AM - 10:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -287,9 +287,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Mann Talks</Text>
-        <Text style={styles.helplineNumber}>+91-8686139139</Text>
-        <Text style={styles.helplineTime}>9:00 AM - 8:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mann Talks</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-8686139139</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>9:00 AM - 8:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -297,9 +297,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Arpita Foundation</Text>
-        <Text style={styles.helplineNumber}>+91 80 23655557</Text>
-        <Text style={styles.helplineTime}>7:00 AM - 09:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Arpita Foundation</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91 80 23655557</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>7:00 AM - 09:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -307,9 +307,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Arpita Foundation (2)</Text>
-        <Text style={styles.helplineNumber}>+91 80 23656667</Text>
-        <Text style={styles.helplineTime}>7:00 AM - 09:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Arpita Foundation (2)</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91 80 23656667</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>7:00 AM - 09:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -317,9 +317,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Speak2Us</Text>
-        <Text style={styles.helplineNumber}>9375493754</Text>
-        <Text style={styles.helplineTime}>9am-6pm | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Speak2Us</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>9375493754</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>9am-6pm | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -327,9 +327,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Sangath</Text>
-        <Text style={styles.helplineNumber}>011-41198666</Text>
-        <Text style={styles.helplineTime}>10:00 AM - 6:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Sangath</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>011-41198666</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>10:00 AM - 6:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -337,9 +337,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Ankahee Helpline</Text>
-        <Text style={styles.helplineNumber}>8655486966</Text>
-        <Text style={styles.helplineTime}>4pm-10pm | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Ankahee Helpline</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>8655486966</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>4pm-10pm | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -347,9 +347,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Sumaitri</Text>
-        <Text style={styles.helplineNumber}>011-23389090</Text>
-        <Text style={styles.helplineTime}>12:30 PM - 5:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Sumaitri</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>011-23389090</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>12:30 PM - 5:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -357,9 +357,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Sumaitri (2)</Text>
-        <Text style={styles.helplineNumber}>+91-9315767849</Text>
-        <Text style={styles.helplineTime}>12:30 PM - 5:00 PM | 7 days a week</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Sumaitri (2)</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-9315767849</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>12:30 PM - 5:00 PM | 7 days a week</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -367,9 +367,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>iCALL</Text>
-        <Text style={styles.helplineNumber}>022-25521111</Text>
-        <Text style={styles.helplineTime}>10 AM - 8 PM | Monday to Saturday</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>iCALL</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>022-25521111</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>10 AM - 8 PM | Monday to Saturday</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -377,9 +377,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Muktaa Helpline</Text>
-        <Text style={styles.helplineNumber}>788-788-9882</Text>
-        <Text style={styles.helplineTime}>12-8 PM | Monday-Saturday</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Muktaa Helpline</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>788-788-9882</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>12-8 PM | Monday-Saturday</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -387,9 +387,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Muktaa Helpline (2)</Text>
-        <Text style={styles.helplineNumber}>080-69267931</Text>
-        <Text style={styles.helplineTime}>12-8 PM | Monday-Saturday</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Muktaa Helpline (2)</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>080-69267931</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>12-8 PM | Monday-Saturday</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -397,9 +397,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>Parivarthan</Text>
-        <Text style={styles.helplineNumber}>+91-7676602602</Text>
-        <Text style={styles.helplineTime}>1:00 PM - 10:00 PM | Monday to Friday</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Parivarthan</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-7676602602</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>1:00 PM - 10:00 PM | Monday to Friday</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -407,9 +407,9 @@ export default function Emergency() {
         style={styles.helplineButton}
         accessibilityRole="button"
       >
-        <Text style={styles.helplineButtonText}>COOJ Mental Health Foundation (COOJ)</Text>
-        <Text style={styles.helplineNumber}>+91-6361612525</Text>
-        <Text style={styles.helplineTime}>01:00 PM - 07:00 PM | Monday to Friday</Text>
+        <Text style={[styles.helplineButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>COOJ Mental Health Foundation (COOJ)</Text>
+        <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+91-6361612525</Text>
+        <Text style={[styles.helplineTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>01:00 PM - 07:00 PM | Monday to Friday</Text>
       </TouchableOpacity>
     </ScrollView>
 

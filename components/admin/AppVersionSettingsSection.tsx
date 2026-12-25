@@ -152,7 +152,7 @@ export function AppVersionSettingsSection() {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>App Update Setting</Text>
+      <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>App Update Setting</Text>
       {loading ? (
         null
       ) : (
@@ -174,7 +174,7 @@ export function AppVersionSettingsSection() {
               connection and try again.
             </Text>
           ) : null}
-          <Text style={styles.label}>Latest version code</Text>
+          <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Latest version code</Text>
           <TextInput
             value={latest}
             onChangeText={(text) => setLatest(text.replace(/\D/g, '').slice(0, 6))}
@@ -185,7 +185,7 @@ export function AppVersionSettingsSection() {
             accessibilityState={{ disabled: saving }}
             style={[styles.input, saving && { opacity: 0.6 }]}
           />
-          <Text style={styles.label}>Minimum version code</Text>
+          <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Minimum version code</Text>
           <TextInput
             value={minimum}
             onChangeText={(text) => setMinimum(text.replace(/\D/g, '').slice(0, 6))}
@@ -196,7 +196,7 @@ export function AppVersionSettingsSection() {
             accessibilityState={{ disabled: saving }}
             style={[styles.input, saving && { opacity: 0.6 }]}
           />
-          <Text style={styles.label}>Update message (optional)</Text>
+          <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Update message (optional)</Text>
           <TextInput
             value={message}
             onChangeText={(text) => setMessage(text.slice(0, 300))}
@@ -215,7 +215,7 @@ export function AppVersionSettingsSection() {
             accessibilityState={{ disabled: saving, busy: saving }}
             style={[styles.saveButton, saving && styles.saveButtonDisabled]}
           >
-            <Text style={styles.saveButtonText}>{saving ? 'Saving...' : 'Save Setting'}</Text>
+            <Text style={[styles.saveButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{saving ? 'Saving...' : 'Save Setting'}</Text>
           </TouchableOpacity>
         </>
       )}

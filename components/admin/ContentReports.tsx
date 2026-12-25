@@ -322,7 +322,7 @@ export function ContentReports() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>Reports</Text>
+      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reports</Text>
       <Text style={styles.note}>Community and user reports together. Newest first.</Text>
       {unavailable && !loading ? (
         <View style={styles.errorCard}>
@@ -335,15 +335,15 @@ export function ContentReports() {
       {loading ? (
         null
       ) : rows.length === 0 ? (
-        unavailable ? null : <Text style={styles.note}>No reports yet.</Text>
+        unavailable ? null : <Text style={[styles.note, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No reports yet.</Text>
       ) : rows.map((row) => (
         <View key={row.id} style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{(names[row.reported_user_id ?? ''] ?? names[row.reporter_id] ?? 'U').charAt(0).toUpperCase()}</Text>
+              <Text style={[styles.avatarText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{(names[row.reported_user_id ?? ''] ?? names[row.reporter_id] ?? 'U').charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.title}>
+              <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {names[row.reported_user_id ?? ''] ?? 'Reported content'}
               </Text>
               <Text style={styles.note}>
@@ -351,7 +351,7 @@ export function ContentReports() {
               </Text>
             </View>
             <View style={[styles.statusPill, row.status === 'pending' ? styles.statusPending : styles.statusDone]}>
-              <Text style={styles.statusPillText}>{row.status}</Text>
+              <Text style={[styles.statusPillText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{row.status}</Text>
             </View>
           </View>
           <View style={styles.quote}>
@@ -371,7 +371,7 @@ export function ContentReports() {
               ? ` about ${names[row.reported_user_id] ?? 'User'}` : ''}
             {' • '}{formatDateTime(row.created_at)}
           </Text>
-          <Text style={styles.status}>Status: {row.status}</Text>
+          <Text style={[styles.status, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Status: {row.status}</Text>
           <View style={styles.actions}>
             {(NEXT_STATUS[row.status] ?? []).map((status) => (
               <TouchableOpacity activeOpacity={0.85}
@@ -385,7 +385,7 @@ export function ContentReports() {
                   ? 'Reopen report' : `Mark report ${status}`}
                 accessibilityState={{ disabled: updatingIds.has(row.id), busy: updatingIds.has(row.id) }}
               >
-                <Text style={styles.buttonText}>
+                <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {updatingIds.has(row.id)
                     ? 'Updating...'
                     : status === 'reviewed'
@@ -404,7 +404,7 @@ export function ContentReports() {
           accessibilityState={{ disabled: loadingMore, busy: loadingMore }}>
           {loadingMore
             ? <ActivityIndicator color="#FFFFFF" />
-            : <Text style={styles.buttonText}>Load older reports</Text>}
+            : <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load older reports</Text>}
         </TouchableOpacity>
       ) : null}
     </View>

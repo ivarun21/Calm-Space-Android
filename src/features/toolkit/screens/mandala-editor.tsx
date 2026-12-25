@@ -231,7 +231,7 @@ const SampleMandala = () => {
             accessibilityRole="button" accessibilityLabel="Close mandala colouring">
             <Ionicons name="close" size={20} color="#171233" />
           </TouchableOpacity>
-          <Text style={styles.subtitle}>Pick a design, choose a colour, tap a part to fill it.</Text>
+          <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Pick a design, choose a colour, tap a part to fill it.</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <TouchableOpacity onPress={() => setShowColorPicker(true)} style={styles.topCircle}
               accessibilityRole="button" accessibilityLabel="Custom colour">
@@ -247,7 +247,7 @@ const SampleMandala = () => {
         </View>
         {/* Template selection (compact strip, canvas keeps the space) */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Choose a template</Text>
+          <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Choose a template</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.templateRow}>
             {mandalaTemplates.map((template) => (
               <TouchableOpacity
@@ -275,7 +275,7 @@ const SampleMandala = () => {
                     resizeMode="contain"
                   />
                 </View>
-                <Text style={styles.templateName}>{template.name}</Text>
+                <Text style={[styles.templateName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{template.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -284,10 +284,10 @@ const SampleMandala = () => {
         {/* Colour tray */}
         <View style={styles.card}>
           <View style={styles.trayHeader}>
-            <Text style={styles.sectionTitle}>Colours</Text>
+            <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Colours</Text>
             <View style={styles.selectedColourWrap}>
               <View style={[styles.selectedColourDot, { backgroundColor: selectedColor }]} />
-              <Text style={styles.selectedColourText}>Selected</Text>
+              <Text style={[styles.selectedColourText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Selected</Text>
             </View>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.colourRow}>
@@ -362,7 +362,7 @@ const SampleMandala = () => {
           ) : (
             <View style={[styles.emptyCanvas, { width: canvasSize, height: canvasSize }]}>
               <Ionicons name="flower-outline" size={44} color={'#B3A6E6'} />
-              <Text style={styles.emptyTitle}>Your mandala will appear here</Text>
+              <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your mandala will appear here</Text>
               <Text style={styles.emptyText}>Select a template above to start colouring.</Text>
             </View>
           )}
@@ -381,7 +381,7 @@ const SampleMandala = () => {
             accessibilityState={{ disabled: !selectedTemplate || isSharing, busy: isSharing }}
           >
             <Ionicons name="share-outline" size={18} color={'#FFFFFF'} />
-            <Text style={styles.saveButtonText}>Share image</Text>
+            <Text style={[styles.saveButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Share image</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.clearButton, (!selectedTemplate || !hasColouring) && styles.buttonDisabled]}
@@ -396,7 +396,7 @@ const SampleMandala = () => {
             accessibilityState={{ disabled: !selectedTemplate || !hasColouring }}
           >
             <Ionicons name="refresh-outline" size={18} color={'#5B4BC4'} />
-            <Text style={styles.clearButtonText}>Clear</Text>
+            <Text style={[styles.clearButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Clear</Text>
           </TouchableOpacity>
         </View>
       </View>

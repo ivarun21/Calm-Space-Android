@@ -76,7 +76,7 @@ export function DateField({
         accessibilityLabel={`${label}, open calendar`}
         style={[styles.box, style]}
       >
-        <Text style={[styles.text, !value && styles.placeholder]}>
+        <Text style={[styles.text, !value && styles.placeholder, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           {value || placeholder || format}
         </Text>
         <Ionicons name="calendar-outline" size={20} color="#5B4BC4" />

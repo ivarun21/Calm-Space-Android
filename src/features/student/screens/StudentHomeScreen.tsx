@@ -221,7 +221,7 @@ export default function StudentHome() {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
                 <MaterialCommunityIcons name={timeOfDayIcon().name} size={19} color={timeOfDayIcon().color} />
-                <Text style={{ color: C.sub, fontSize: 14, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{todayLabel()}</Text>
+                <Text style={{ color: C.sub, fontSize: 14, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{todayLabel()}</Text>
               </View>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push(settingsRoute as never)}>
                 <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FFFFFF' }} />
@@ -233,17 +233,17 @@ export default function StudentHome() {
                 <Text style={{ color: C.streakInk, fontSize: 12, fontWeight: '700' }}>{streak}-Day Streak</Text>
               </View>
             )}
-            <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 }}>{getGreeting()}</Text>
+            <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
             <Text style={{ color: C.sub, fontSize: 15, marginTop: 6 }}>Take a gentle breath and check in with yourself.</Text>
 
             <View style={{ backgroundColor: C.checkin, borderRadius: 28, padding: 20, marginTop: 22, shadowColor: '#8B7AC8', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Ionicons name="pulse" size={22} color="#5B4BC4" />
-                  <Text style={{ color: C.ink, fontSize: 19, fontWeight: '800' }}>Daily Check-in</Text>
+                  <Text style={{ color: C.ink, fontSize: 19, fontWeight: '800' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Daily Check-in</Text>
                 </View>
                 <View style={{ backgroundColor: C.todayBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
-                  <Text style={{ color: C.todayInk, fontSize: 12, fontWeight: '700' }}>Today</Text>
+                  <Text style={{ color: C.todayInk, fontSize: 12, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Today</Text>
                 </View>
               </View>
               {savedFace && !changingMood ? (
@@ -254,16 +254,16 @@ export default function StudentHome() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                       <Ionicons name="checkmark-circle" size={17} color="#2E9E4F" />
-                      <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>You feel {savedFace.label}</Text>
+                      <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>You feel {savedFace.label}</Text>
                     </View>
-                    <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600', marginTop: 3 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600', marginTop: 3 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
                       {activeSlot ? `${activeSlot.label.split(' (')[0]} check-in saved` : 'Check-in saved'}{savedTime ? ` • ${savedTime}` : ''}
                     </Text>
                   </View>
                   <TouchableOpacity accessibilityRole="button" accessibilityLabel="Change your saved mood"
                     onPress={() => setChangingMood(true)}
                     style={{ backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 36, justifyContent: 'center' }}>
-                    <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>Change</Text>
+                    <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
@@ -297,13 +297,13 @@ export default function StudentHome() {
               )}
               {isMoodQueryError && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-                  <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600' }}>Could not load your mood.</Text>
+                  <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could not load your mood.</Text>
                   <AutoRetry onRetry={() => { void loadMoodData(); }} />
                 </View>
               )}
             </View>
 
-            <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', marginTop: 28, marginBottom: 14 }}>Your Space</Text>
+            <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', marginTop: 28, marginBottom: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your Space</Text>
 
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Breathe, 4-7-8 technique, 5 minutes, start session"
               activeOpacity={0.85} onPress={() => router.push('/student/toolkit-breathing' as never)}
@@ -314,10 +314,10 @@ export default function StudentHome() {
                 </View>
               </View>
               <WindIcon />
-              <Text style={{ color: C.ink, fontSize: 23, fontWeight: '800', marginTop: 14, paddingRight: 112 }}>Breathe</Text>
-              <Text style={{ color: '#5B4BC4', fontSize: 14, fontWeight: '600', marginTop: 4, paddingRight: 112 }}>4-7-8 Technique • 5 min</Text>
+              <Text style={{ color: C.ink, fontSize: 23, fontWeight: '800', marginTop: 14, paddingRight: 112 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Breathe</Text>
+              <Text style={{ color: '#5B4BC4', fontSize: 14, fontWeight: '600', marginTop: 4, paddingRight: 112 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>4-7-8 Technique • 5 min</Text>
               <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 16 }}>
-                <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>Start Session</Text>
+                <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Session</Text>
                 <Ionicons name="arrow-forward" size={14} color="#5B4BC4" />
               </View>
             </TouchableOpacity>
@@ -329,10 +329,10 @@ export default function StudentHome() {
                 <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
                   <JournalIcon />
                 </View>
-                <Text style={{ color: C.journalInk, fontSize: 21, fontWeight: '800', marginTop: 14 }}>Journal</Text>
-                <Text style={{ color: C.journalInk, fontSize: 13, fontWeight: '600', marginTop: 3 }}>Write your thoughts</Text>
+                <Text style={{ color: C.journalInk, fontSize: 21, fontWeight: '800', marginTop: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Journal</Text>
+                <Text style={{ color: C.journalInk, fontSize: 13, fontWeight: '600', marginTop: 3 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Write your thoughts</Text>
                 <View style={{ alignSelf: 'flex-start', backgroundColor: '#F6C3D4', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 }}>
-                  <Text style={{ color: C.journalInk, fontSize: 11, fontWeight: '700' }}>Write today</Text>
+                  <Text style={{ color: C.journalInk, fontSize: 11, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Write today</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create, free canvas, doodle and unwind"
@@ -341,10 +341,10 @@ export default function StudentHome() {
                 <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
                   <CreateIcon />
                 </View>
-                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800', marginTop: 14 }}>Create</Text>
-                <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600', marginTop: 3 }}>Free Canvas</Text>
+                <Text style={{ color: C.ink, fontSize: 21, fontWeight: '800', marginTop: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Create</Text>
+                <Text style={{ color: C.sub, fontSize: 13, fontWeight: '600', marginTop: 3 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Free Canvas</Text>
                 <View style={{ alignSelf: 'flex-start', backgroundColor: '#C9D6F6', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 }}>
-                  <Text style={{ color: '#35509E', fontSize: 11, fontWeight: '700' }}>Doodle & unwind</Text>
+                  <Text style={{ color: '#35509E', fontSize: 11, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Doodle & unwind</Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -359,7 +359,7 @@ export default function StudentHome() {
             <View style={{ marginTop: 12 }}>
               {isProfileError && !profile ? (
                 <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, borderWidth: 1, borderColor: '#E7E4FB', padding: 16, marginBottom: 16 }}>
-                  <Text style={{ color: C.ink, fontSize: 16, fontWeight: 'bold', marginBottom: 6 }}>Announcements</Text>
+                  <Text style={{ color: C.ink, fontSize: 16, fontWeight: 'bold', marginBottom: 6 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Announcements</Text>
                   <Text style={{ color: C.sub }}>Could not load your details, so announcements cannot be shown yet.</Text>
                   <AutoRetry onRetry={() => { void refetchProfile(); }} />
                 </View>
@@ -397,7 +397,7 @@ export default function StudentHome() {
             </Text>
             <TouchableOpacity onPress={() => setActiveTab('home')} accessibilityRole="button" accessibilityLabel="Go to Home"
               style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
+              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Go to Home</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -464,6 +464,6 @@ const HomeButton: React.FC<{ icon: AppIconName; label: string; onPress: () => vo
       <AppIcon name={icon} size={46} />
       <UnreadBadge count={badge ?? 0} />
     </View>
-    <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
+    <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700', textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
   </TouchableOpacity>
 );

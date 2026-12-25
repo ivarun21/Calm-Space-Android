@@ -468,7 +468,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     placeholder: string, extra: object = {},
   ) => (
     <>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
       <TextInput
         style={styles.input}
         placeholder={placeholder}
@@ -494,7 +494,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       accessibilityState={{ disabled: busy, busy }}
     >
       {busy && <ActivityIndicator size="small" color="#FFFFFF" />}
-      <Text style={styles.buttonText}>{busy ? 'Please wait...' : label}</Text>
+      <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Please wait...' : label}</Text>
     </TouchableOpacity>
   );
 
@@ -506,7 +506,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Text style={styles.linkText}>{label}</Text>
+      <Text style={[styles.linkText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
     </TouchableOpacity>
   );
 
@@ -533,7 +533,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
           >
             {(mode === 'set' || mode === 'forgot-newpin') && (
               <>
-                <Text style={styles.title}>
+                <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {mode === 'set' ? 'Set Your Security PIN' : 'Set a New Security PIN'}
                 </Text>
                 <Text style={styles.subtitle}>
@@ -558,7 +558,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
 
             {mode === 'skip-confirm' && (
               <>
-                <Text style={styles.title}>Skip Restore?</Text>
+                <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Skip Restore?</Text>
                 <Text style={styles.subtitle}>
                   If you skip, your old private data will be deleted
                   forever. Your old messages, journal and mood history
@@ -573,7 +573,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
 
             {mode === 'restore' && (
               <>
-                <Text style={styles.title}>Enter Your Security PIN</Text>
+                <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Enter Your Security PIN</Text>
                 <Text style={styles.subtitle}>
                   Enter your 6-digit Security PIN to open your private data again.
                 </Text>
@@ -587,8 +587,8 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
 
             {mode === 'forgot-otp' && (
               <>
-                <Text style={styles.title}>Forgot PIN</Text>
-                <Text style={styles.subtitle}>
+                <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Forgot PIN</Text>
+                <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   Your details matched. A 6-digit code has been sent to
                   your email {maskEmail(email)}. Open your email app,
                   see the code there and enter it below. The code works
@@ -604,7 +604,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
 
             {mode === 'forgot-details' && (
               <>
-                <Text style={styles.title}>Confirm Your Details</Text>
+                <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Confirm Your Details</Text>
                 <Text style={styles.subtitle}>
                   Answer these security questions. Your code will be
                   sent to your email only after these match. Then you
@@ -613,7 +613,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                 </Text>
                 {field('Registration No.', registrationNumber, setRegistrationNumber,
                   'Registration number', { keyboardType: 'number-pad', maxLength: 20 })}
-                <Text style={styles.label}>Date of Birth</Text>
+                <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Date of Birth</Text>
                 <DateField label="Date of Birth" value={dateOfBirth}
                   onChange={setDateOfBirth} format="DD/MM/YYYY"
                   placeholder="DD/MM/YYYY" initialYearsAgo={20} />

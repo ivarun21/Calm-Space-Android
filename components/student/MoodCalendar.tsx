@@ -100,13 +100,16 @@ export const MoodCalendar = ({
 
   return (
     <View style={{ backgroundColor: '#F7F0FE', borderRadius: 28, paddingVertical: 20, paddingHorizontal: 20, width: '92%', maxWidth: 560, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-        <Text style={{ color: '#171233', fontSize: 17, fontWeight: '800', flex: 1 }}>Mood History Calendar</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+      {/* Title poori chaudaai par ek line; month wale button
+          neeche apni row mein, taaki chhote phone par title
+          wrap ya kata na ho. */}
+      <View style={{ marginBottom: 10 }}>
+        <Text style={{ color: '#171233', fontSize: 19, fontWeight: '800', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mood History Calendar</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 2, marginTop: 2 }}>
           <TouchableOpacity onPress={goToPreviousMonth} style={{ minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Previous month">
             <Ionicons name="chevron-back" size={18} color="#171233" />
           </TouchableOpacity>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233' }}>{monthNames[currentMonth]} {currentYear}</Text>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{monthNames[currentMonth]} {currentYear}</Text>
           <TouchableOpacity onPress={goToNextMonth} disabled={isCurrentMonth} style={{ minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: isCurrentMonth ? 0.3 : 1 }} accessibilityRole="button" accessibilityLabel="Next month" accessibilityState={{ disabled: isCurrentMonth }}>
             <Ionicons name="chevron-forward" size={18} color="#171233" />
           </TouchableOpacity>
@@ -138,7 +141,7 @@ export const MoodCalendar = ({
                   accessibilityLabel={`${day} ${monthNames[currentMonth]} ${currentYear}${mood ? `, mood ${moodLabelForEmoji(mood)}` : ', no mood recorded'}${isToday ? ', today' : ''}`}
                   accessibilityState={{ selected, disabled: isFuture }}
                 >
-                  <Text style={{ fontSize: 15, fontWeight: selected ? '800' : '600', color: selected ? '#FFFFFF' : '#4B4560' }}>{day}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: selected ? '800' : '600', color: selected ? '#FFFFFF' : '#4B4560' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{day}</Text>
                   {!!mood && <MoodIcon kind={moodKindForEmoji(mood)} size={14} />}
                 </TouchableOpacity>
               ) : <View style={{ width: '92%', aspectRatio: 1, maxWidth: 44, maxHeight: 44 }} />}
@@ -151,9 +154,9 @@ export const MoodCalendar = ({
           must stay separately reachable. */}
       <View
         style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 10, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
-        <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#4B4560', fontWeight: '700' }}>DAILY REFLECTION</Text>
+        <Text style={{ fontSize: 11, letterSpacing: 1.2, color: '#4B4560', fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>DAILY REFLECTION</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 8 }}>
-          <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', flex: 1 }}>{monthNames[currentMonth]} {clampedSelectedDay}</Text>
+          <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', flex: 1 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{monthNames[currentMonth]} {clampedSelectedDay}</Text>
           {!!selectedMood && (<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><MoodIcon kind={moodKindForEmoji(selectedMood)} size={20} /><Text style={{ fontSize: 13, color: '#171233', fontWeight: '600' }}>{selectedEntries[selectedEntries.length - 1]?.label ?? moodLabelForEmoji(selectedMood)}</Text></View>)}
         </View>
         <Text style={{ fontSize: 14, color: '#4B4560', lineHeight: 20, marginTop: 8 }}>
@@ -173,7 +176,7 @@ export const MoodCalendar = ({
                 onPress={() => setChangeTarget({ id: lastSelectedEntry.id, notes: lastSelectedEntry.notes ?? '' })}
                 accessibilityRole="button" accessibilityLabel="Edit last mood entry"
                 style={{ flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
-                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>Edit last</Text>
+                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Edit last</Text>
               </TouchableOpacity>
             )}
             {!!onDeleteEntry && (
@@ -186,7 +189,7 @@ export const MoodCalendar = ({
                 }}
                 accessibilityRole="button" accessibilityLabel="Delete last mood entry"
                 style={{ flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: '#FBDCE6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
-                <Text style={{ color: '#B3261E', fontWeight: '700', fontSize: 14 }}>Delete last</Text>
+                <Text style={{ color: '#B3261E', fontWeight: '700', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete last</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -195,8 +198,8 @@ export const MoodCalendar = ({
 
       <View style={{ width: '100%', backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginTop: 16, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' }}>Weekly Trend</Text>
-          <Text style={{ fontSize: 12, color: '#4B4560' }}>{weekDays[6].score ? 'Today' : 'Last 7 days'}</Text>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Weekly Trend</Text>
+          <Text style={{ fontSize: 12, color: '#4B4560' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{weekDays[6].score ? 'Today' : 'Last 7 days'}</Text>
         </View>
         {trendPoints ? (
           <Svg width="100%" height={92} viewBox="0 0 300 92">
@@ -207,7 +210,7 @@ export const MoodCalendar = ({
           </Svg>
         ) : <Text style={{ fontSize: 14, color: '#4B4560', marginTop: 14 }}>Check in this week to see your trend.</Text>}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          {weekDays.map((d, i) => <Text key={i} style={{ fontSize: 11, color: '#4B4560', width: 36, textAlign: 'center' }}>{d.label}</Text>)}
+          {weekDays.map((d, i) => <Text key={i} style={{ fontSize: 11, color: '#4B4560', width: 36, textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{d.label}</Text>)}
         </View>
       </View>
       <MoodInsightsCard dailyMoodEntries={dailyMoodEntries} />
@@ -215,8 +218,8 @@ export const MoodCalendar = ({
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', padding: 20 }}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Close change mood" />
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 25, padding: 18, width: '100%', maxWidth: 360, maxHeight: '88%', borderWidth: 1, borderColor: '#E7E4FB' }}>
-            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#171233', textAlign: 'center', marginBottom: 4 }}>Change mood</Text>
-            <Text style={{ fontSize: 13, color: '#4B4560', textAlign: 'center', marginBottom: 14 }}>Pick the corrected mood.</Text>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#171233', textAlign: 'center', marginBottom: 4 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change mood</Text>
+            <Text style={{ fontSize: 13, color: '#4B4560', textAlign: 'center', marginBottom: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Pick the corrected mood.</Text>
             <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
             <MoodGrid onSelect={(mood) => {
               const target = changeTarget;
@@ -225,7 +228,7 @@ export const MoodCalendar = ({
             }} />
             </ScrollView>
             <TouchableOpacity onPress={() => setChangeTarget(null)} accessibilityRole="button" accessibilityLabel="Cancel" style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}>
-              <Text style={{ color: '#5B4BC4', fontWeight: 'bold', textAlign: 'center' }}>Cancel</Text>
+              <Text style={{ color: '#5B4BC4', fontWeight: 'bold', textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>

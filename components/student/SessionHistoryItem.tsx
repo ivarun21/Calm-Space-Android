@@ -33,7 +33,7 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
     <View style={styles.card}>
       <View style={styles.row}>
         <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-          <Text style={styles.expertName}>{session.expert_name || 'Unknown Expert'}</Text>
+          <Text style={[styles.expertName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{session.expert_name || 'Unknown Expert'}</Text>
           <Text style={styles.type}>
             <Ionicons name={session.session_type === 'peer_listener' ? 'people-outline' : 'medkit-outline'} size={14} color="#5B4BC4" /> {session.session_type === 'peer_listener' ? 'Peer Listener Session' : 'Expert Consultation'}
           </Text>
@@ -51,7 +51,7 @@ export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session,
           accessibilityLabel={`Delete session with ${session.expert_name || 'unknown expert'} on ${dateLabel}`}
           accessibilityState={{ disabled: Boolean(deleting), busy: Boolean(deleting) }}
         >
-          <Text style={styles.deleteText}>{deleting ? 'Deleting...' : 'Delete'}</Text>
+          <Text style={[styles.deleteText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{deleting ? 'Deleting...' : 'Delete'}</Text>
         </TouchableOpacity>
       </View>
     </View>

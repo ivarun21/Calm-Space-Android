@@ -85,7 +85,7 @@ export function DatePickerModal({
     <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel="Close calendar">
         <Pressable style={styles.sheet} onPress={() => {}}>
-          <Text style={styles.title}>{title}</Text>
+          <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{title}</Text>
 
           <View style={styles.monthRow}>
             <TouchableOpacity activeOpacity={0.85}
@@ -105,7 +105,7 @@ export function DatePickerModal({
             >
               <Ionicons name="chevron-back" size={20} color={'#5B4BC4'} />
             </TouchableOpacity>
-            <Text style={styles.monthLabel}>{MONTH_NAMES[month]} {year}</Text>
+            <Text style={[styles.monthLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{MONTH_NAMES[month]} {year}</Text>
             <TouchableOpacity activeOpacity={0.85}
               style={[styles.navButton, isCurrentMonth && styles.navDisabled]}
               onPress={goToNextMonth}
@@ -134,7 +134,7 @@ export function DatePickerModal({
 
           <View style={styles.weekRow}>
             {WEEK_DAYS.map((label) => (
-              <Text key={label} style={styles.weekLabel}>{label}</Text>
+              <Text key={label} style={[styles.weekLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
             ))}
           </View>
 
@@ -162,7 +162,7 @@ export function DatePickerModal({
                       styles.dayText,
                       selected && styles.dayTextSelected,
                       future && styles.dayTextFuture,
-                    ]}>
+                    , { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                       {day}
                     </Text>
                   </View>
@@ -177,7 +177,7 @@ export function DatePickerModal({
             accessibilityRole="button"
             accessibilityLabel="Cancel date selection"
           >
-            <Text style={styles.cancelText}>Cancel</Text>
+            <Text style={[styles.cancelText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
         </Pressable>
       </Pressable>

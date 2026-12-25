@@ -68,7 +68,7 @@ function ExpertBadge({ authorType }: { authorType?: string | null }) {
       paddingVertical: 2,
       marginBottom: 3,
     }}>
-      <Text style={{ fontSize: 11, fontWeight: '700', color: '#5B4BC4' }}>Expert</Text>
+      <Text style={{ fontSize: 11, fontWeight: '700', color: '#5B4BC4' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Expert</Text>
     </View>
   );
 }
@@ -645,7 +645,7 @@ export default function BuddyConnect() {
           fontWeight: 'bold',
           color: '#171233',
           textAlign: 'center',
-        }}>
+        , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           Community
         </Text>
         
@@ -773,7 +773,7 @@ export default function BuddyConnect() {
                 borderRadius: 999,
                 overflow: 'hidden',
                 marginBottom: 8,
-              }}>
+              , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Posting...
               </Text>
             )}
@@ -830,7 +830,7 @@ export default function BuddyConnect() {
                 color: '#5B4BC4',
                 fontSize: 14,
                 fontWeight: '600',
-              }}>
+              , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Comments
               </Text>
             </TouchableOpacity>
@@ -903,7 +903,7 @@ export default function BuddyConnect() {
               color: '#171233',
               marginBottom: 20,
               textAlign: 'center',
-            }}>
+            , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               Create New Post
             </Text>
             
@@ -960,7 +960,7 @@ export default function BuddyConnect() {
                   color: '#171233',
                   fontSize: 16,
                   fontWeight: '600',
-                }}>
+                , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   Cancel
                 </Text>
               </TouchableOpacity>
@@ -983,7 +983,7 @@ export default function BuddyConnect() {
                   color: '#FFFFFF',
                   fontSize: 16,
                   fontWeight: '600',
-                }}>
+                , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {isPosting ? 'Posting...' : 'Post'}
                 </Text>
               </TouchableOpacity>
@@ -1020,7 +1020,7 @@ export default function BuddyConnect() {
                 fontSize: 18,
                 fontWeight: 'bold',
                 color: '#171233',
-              }}>
+              , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Comments
               </Text>
               <TouchableOpacity
@@ -1095,7 +1095,7 @@ export default function BuddyConnect() {
                 >
                   {commentsLoading
                     ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading older comments" />
-                    : <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>View older comments</Text>}
+                    : <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>View older comments</Text>}
                 </TouchableOpacity>
               ) : undefined}
               renderItem={({ item }) => (

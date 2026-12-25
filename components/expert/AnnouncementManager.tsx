@@ -83,7 +83,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
 
   return (
     <View style={[styles.container, inSheet && styles.containerInSheet]}>
-      <Text style={styles.heading}>Announcements</Text>
+      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Announcements</Text>
       {isLoading ? (
         null
       ) : isError && data.length === 0 ? (
@@ -92,7 +92,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
           <AutoRetry onRetry={() => { void refetch(); }} />
         </View>
       ) : data.length === 0 ? (
-        <Text style={styles.empty}>No recent announcements.</Text>
+        <Text style={[styles.empty, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No recent announcements.</Text>
       ) : shown.map((item) => (
         <View key={item.id} style={styles.card}>
           {editing?.id === item.id ? (
@@ -129,7 +129,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
                 >
                   {updating
                     ? <ActivityIndicator color="#fff" accessibilityLabel="Saving announcement" />
-                    : <Text style={styles.saveText}>Save</Text>}
+                    : <Text style={[styles.saveText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Save</Text>}
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.button}
@@ -138,15 +138,15 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
                   accessibilityRole="button"
                   accessibilityLabel="Cancel editing announcement"
                 >
-                  <Text style={styles.cancelText}>Cancel</Text>
+                  <Text style={[styles.cancelText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
                 </TouchableOpacity>
               </View>
             </>
           ) : (
             <>
-              <Text style={styles.title}>{item.title}</Text>
+              <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.title}</Text>
               <Text style={styles.message}>{item.message}</Text>
-              <Text style={styles.meta}>
+              <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {item.sender_name ? `${item.sender_name} \u2022 ` : ''}{AUDIENCE_LABELS[item.receiver_type] ?? 'Everyone'}{Number.isNaN(new Date(item.created_at).getTime()) ? '' : ` \u2022 ${new Date(item.created_at).toLocaleDateString()}`}
               </Text>
               <View style={styles.row}>
@@ -157,7 +157,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
                   accessibilityRole="button"
                   accessibilityLabel={`Edit announcement ${item.title}`}
                 >
-                  <Text style={styles.editText}>Edit</Text>
+                  <Text style={[styles.editText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Edit</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.button}
@@ -166,7 +166,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
                   accessibilityRole="button"
                   accessibilityLabel={`Delete announcement ${item.title}`}
                 >
-                  <Text style={styles.deleteText}>Delete</Text>
+                  <Text style={[styles.deleteText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete</Text>
                 </TouchableOpacity>
               </View>
             </>

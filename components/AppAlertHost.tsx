@@ -64,7 +64,7 @@ export default function AppAlertHost() {
               <View style={styles.sunGlow} />
               <Ionicons name="flower-outline" size={26} color={'#5B4BC4'} />
             </View>
-            {!!current.title && <Text style={styles.title}>{current.title}</Text>}
+            {!!current.title && <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{current.title}</Text>}
             {!!current.message && <Text style={styles.message}>{current.message}</Text>}
             <View style={[styles.buttons, stacked && styles.buttonsStacked]}>
               {current.buttons.map((button, index) => {

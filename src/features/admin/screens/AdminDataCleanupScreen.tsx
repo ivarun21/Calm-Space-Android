@@ -52,7 +52,7 @@ export default function AdminDataCleanup() {
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Ionicons name="trash-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Data Cleanup</Text>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Data Cleanup</Text>
           </View>
           <View style={{ width: 44 }} />
         </View>

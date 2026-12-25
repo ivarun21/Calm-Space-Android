@@ -215,7 +215,7 @@ export default function ExpertSetting() {
       {/* Header */}
       <View style={styles.header}>
         <View style={{ width: 44 }} />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Settings</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Settings</Text>
         <TouchableOpacity
           style={[styles.refreshButton, (loading || isRefetching) && { opacity: 0.5 }]}
           onPress={() => { void refetchProfile(); }}
@@ -243,14 +243,14 @@ export default function ExpertSetting() {
           </Animated.View>
 
           <TouchableOpacity style={[styles.editPhotoBtn, loading && { opacity: 0.6 }]} onPress={() => setChoosePicModal(true)} disabled={loading} accessibilityState={{ disabled: loading, busy: loading }}>
-            <Text style={styles.editPhotoText}>{loading ? 'Saving...' : 'Edit your profile photo'}</Text>
+            <Text style={[styles.editPhotoText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{loading ? 'Saving...' : 'Edit your profile photo'}</Text>
           </TouchableOpacity>
 
           {/* Expert Information */}
           <View style={styles.infoBox}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="person-circle" size={24} color={'#5B4BC4'} />
-              <Text style={styles.sectionTitle}>Expert Information</Text>
+              <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Expert Information</Text>
             </View>
 
             <View style={styles.infoRow}>
@@ -258,8 +258,8 @@ export default function ExpertSetting() {
                 <Ionicons name="person-outline" size={22} color={'#5B4BC4'} />
               </View>
               <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Full Name</Text>
-                <Text style={styles.infoValue}>{safeProfile?.name}</Text>
+                <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Full Name</Text>
+                <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.name}</Text>
               </View>
             </View>
 
@@ -268,8 +268,8 @@ export default function ExpertSetting() {
                 <Ionicons name="id-card-outline" size={22} color={'#5B4BC4'} />
               </View>
               <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Registration ID</Text>
-                <Text style={styles.infoValue}>{safeProfile?.registration_number}</Text>
+                <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration ID</Text>
+                <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.registration_number}</Text>
               </View>
             </View>
 
@@ -278,8 +278,8 @@ export default function ExpertSetting() {
                 <Ionicons name="mail-outline" size={22} color={'#5B4BC4'} />
               </View>
               <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Email</Text>
-                <Text style={styles.infoValue}>{safeProfile?.email}</Text>
+                <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email</Text>
+                <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.email}</Text>
               </View>
             </View>
 
@@ -289,8 +289,8 @@ export default function ExpertSetting() {
                   <Ionicons name="school-outline" size={22} color={'#5B4BC4'} />
                 </View>
                 <View style={styles.statContent}>
-                  <Text style={styles.infoLabel}>Faculty</Text>
-                  <Text style={styles.infoValue}>{facultyLabel(safeProfile?.course)}</Text>
+                  <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Faculty</Text>
+                  <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{facultyLabel(safeProfile?.course)}</Text>
                 </View>
               </View>
             )}
@@ -300,8 +300,8 @@ export default function ExpertSetting() {
                   <Ionicons name="chatbubble-ellipses-outline" size={22} color={'#5B4BC4'} />
                 </View>
                 <View style={styles.statContent}>
-                  <Text style={styles.infoLabel}>Bio</Text>
-                  <Text style={styles.infoValue}>{safeProfile?.bio?.trim() || 'No bio yet'}</Text>
+                  <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Bio</Text>
+                  <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.bio?.trim() || 'No bio yet'}</Text>
               </View>
             </View>
           </View>
@@ -311,23 +311,23 @@ export default function ExpertSetting() {
         <PasskeySettingsSection />
 
         {/* Legal */}
-        <Text style={styles.menuGroupTitle}>Legal</Text>
+        <Text style={[styles.menuGroupTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Legal</Text>
         <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/settings/privacy')} accessibilityRole="button" accessibilityLabel="Privacy Policy">
           <Ionicons name="shield-checkmark-outline" size={20} color={'#5B4BC4'} />
-          <Text style={styles.menuText}>Privacy Policy</Text>
+          <Text style={[styles.menuText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Privacy Policy</Text>
           <Ionicons name="chevron-forward" size={18} color={'#4B4560'} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/term')} accessibilityRole="button" accessibilityLabel="Terms of Service">
           <Ionicons name="document-text-outline" size={20} color={'#5B4BC4'} />
-          <Text style={styles.menuText}>Terms of Service</Text>
+          <Text style={[styles.menuText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Terms of Service</Text>
           <Ionicons name="chevron-forward" size={18} color={'#4B4560'} />
         </TouchableOpacity>
 
         {/* Account */}
-        <Text style={styles.menuGroupTitle}>Account</Text>
+        <Text style={[styles.menuGroupTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Account</Text>
         <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/expert/change-password')} accessibilityRole="button" accessibilityLabel="Change Password">
           <Ionicons name="key-outline" size={20} color={'#5B4BC4'} />
-          <Text style={styles.menuText}>Change Password</Text>
+          <Text style={[styles.menuText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change Password</Text>
           <Ionicons name="chevron-forward" size={18} color={'#4B4560'} />
         </TouchableOpacity>
 
@@ -341,7 +341,7 @@ export default function ExpertSetting() {
               <Ionicons name="log-out-outline" size={24} color="#D64570" />
             </View>
             <View style={styles.logoutTextContainer}>
-              <Text style={styles.logoutTitle}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
+              <Text style={[styles.logoutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
               <Text style={styles.logoutSubtext}>Log out of your account</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
@@ -351,7 +351,7 @@ export default function ExpertSetting() {
         {/* Delete Account Button (Compliance Required) */}
         <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount} accessibilityRole="button" accessibilityLabel="Delete Account and Data">
           <Ionicons name="trash-outline" size={20} color={'#B3261E'} />
-          <Text style={styles.logoutText}>Delete Account & Data</Text>
+          <Text style={[styles.logoutText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete Account & Data</Text>
         </TouchableOpacity>
         </View>
       </ScrollView>

@@ -602,7 +602,7 @@ export default function PeerSchedule() {
           >
             <Ionicons name="chevron-back" size={24} color={'#5B4BC4'} />
           </TouchableOpacity>
-          <Text style={[styles.monthText, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+          <Text style={[styles.monthText, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </Text>
           <TouchableOpacity
@@ -619,7 +619,7 @@ export default function PeerSchedule() {
         <View style={styles.weekDays}>
           {weekDays.map(day => (
             <View key={day} style={styles.weekDayCell}>
-              <Text style={styles.weekDayText}>{day}</Text>
+              <Text style={[styles.weekDayText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{day}</Text>
             </View>
           ))}
         </View>
@@ -652,7 +652,7 @@ export default function PeerSchedule() {
                     blocked && styles.blockedText,
                     isToday(day) && styles.todayText,
                     !blocked && hasSchedule(day) && styles.scheduledText
-                  ]}>
+                  , { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     {day.getDate()}
                   </Text>
                   {!blocked && hasSchedule(day) && <View style={styles.scheduleDot} />}
@@ -676,7 +676,7 @@ export default function PeerSchedule() {
       <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.customSlotModal}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Add Custom Time Slot</Text>
+            <Text style={[styles.modalTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Add Custom Time Slot</Text>
             <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close custom slot form">
               <Ionicons name="close" size={28} color={'#171233'} />
             </TouchableOpacity>
@@ -684,7 +684,7 @@ export default function PeerSchedule() {
 
           <ScrollView style={styles.customSlotForm} keyboardShouldPersistTaps="handled">
             {/* Start Time */}
-            <Text style={styles.formLabel}>Start Time</Text>
+            <Text style={[styles.formLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Time</Text>
             <View style={styles.timeInputRow}>
               <TextInput
                 style={styles.timeInput}
@@ -702,7 +702,7 @@ export default function PeerSchedule() {
                 placeholder="HH"
                 accessibilityLabel="Start hour"
               />
-              <Text style={styles.timeSeparator}>:</Text>
+              <Text style={[styles.timeSeparator, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>:</Text>
               <TextInput
                 style={styles.timeInput}
                 value={customSlot.startMinute}
@@ -722,7 +722,7 @@ export default function PeerSchedule() {
             </View>
 
             {/* End Time */}
-            <Text style={styles.formLabel}>End Time</Text>
+            <Text style={[styles.formLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>End Time</Text>
             <View style={styles.timeInputRow}>
               <TextInput
                 style={styles.timeInput}
@@ -740,7 +740,7 @@ export default function PeerSchedule() {
                 placeholder="HH"
                 accessibilityLabel="End hour"
               />
-              <Text style={styles.timeSeparator}>:</Text>
+              <Text style={[styles.timeSeparator, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>:</Text>
               <TextInput
                 style={styles.timeInput}
                 value={customSlot.endMinute}
@@ -773,7 +773,7 @@ export default function PeerSchedule() {
               ) : (
                 <>
                   <Ionicons name="checkmark-circle" size={20} color="#fff" />
-                  <Text style={styles.actionBtnText}>Add Slot</Text>
+                  <Text style={[styles.actionBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Add Slot</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -794,7 +794,7 @@ export default function PeerSchedule() {
             <TouchableOpacity onPress={() => router.replace('/student/student-home' as never)}
               accessibilityRole="button" accessibilityLabel="Go to Home"
               style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
-              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
+              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Go to Home</Text>
             </TouchableOpacity>
           </>
         ) : (
@@ -811,8 +811,8 @@ export default function PeerSchedule() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerContent}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>My Schedule</Text>
-          <Text style={styles.headerSubtitle}>{profile?.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>My Schedule</Text>
+          <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{profile?.name}</Text>
         </View>
       </View>
 
@@ -822,7 +822,7 @@ export default function PeerSchedule() {
         <View style={styles.infoCard}>
           <Ionicons name="information-circle" size={24} color={'#5B4BC4'} />
           <View style={styles.infoTextContainer}>
-            <Text style={styles.infoTitle}>Schedule Management</Text>
+            <Text style={[styles.infoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule Management</Text>
             <Text style={styles.infoText}>
               Tap a date to manage its slots. Default slots are added for the next 30 days; deleted slots stay deleted.
             </Text>
@@ -833,7 +833,7 @@ export default function PeerSchedule() {
           <View style={[styles.infoCard, { marginTop: 12 }]}>
             <Ionicons name="wifi-outline" size={24} color={'#5B4BC4'} />
             <View style={styles.infoTextContainer}>
-              <Text style={styles.infoTitle}>Could Not Load Schedule</Text>
+              <Text style={[styles.infoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Schedule</Text>
               <Text style={styles.infoText}>Check your connection and try again.</Text>
               <AutoRetry onRetry={() => { void loadAllSchedules(); if (selectedDate) void loadSlotsForDate(selectedDate); }} />
             </View>
@@ -848,11 +848,11 @@ export default function PeerSchedule() {
           <View style={styles.legendItems}>
             <View style={styles.legendItem}>
               <View style={[styles.legendBox, { backgroundColor: '#5B4BC4' + '20' }]} />
-              <Text style={styles.legendText}>Today</Text>
+              <Text style={[styles.legendText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Today</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendBox, { backgroundColor: '#D4ECD5' }]} />
-              <Text style={styles.legendText}>Has Schedule</Text>
+              <Text style={[styles.legendText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Has Schedule</Text>
             </View>
           </View>
         </View>
@@ -862,14 +862,14 @@ export default function PeerSchedule() {
           <View style={styles.scheduleSection}>
             <View style={styles.scheduleSectionHeader}>
               <View>
-                <Text style={styles.scheduleSectionTitle}>
+                <Text style={[styles.scheduleSectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {selectedDate.toLocaleDateString('en-US', {
                     weekday: 'long',
                     month: 'long',
                     day: 'numeric'
                   })}
                 </Text>
-                <Text style={styles.scheduleSectionSubtitle}>
+                <Text style={[styles.scheduleSectionSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {slots.length} slot{slots.length !== 1 ? 's' : ''} scheduled
                 </Text>
               </View>
@@ -883,7 +883,7 @@ export default function PeerSchedule() {
                 disabled={loading}
               >
                 <Ionicons name="calendar" size={18} color="#fff" />
-                <Text style={styles.actionBtnText}>Add Default</Text>
+                <Text style={[styles.actionBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Add Default</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -892,7 +892,7 @@ export default function PeerSchedule() {
                 disabled={loading}
               >
                 <Ionicons name="add-circle" size={18} color="#fff" />
-                <Text style={styles.actionBtnText}>Custom Slot</Text>
+                <Text style={[styles.actionBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Custom Slot</Text>
               </TouchableOpacity>
 
               {slots.length > 0 && (
@@ -902,7 +902,7 @@ export default function PeerSchedule() {
                   disabled={loading}
                 >
                   <Ionicons name="trash" size={18} color="#fff" />
-                  <Text style={styles.actionBtnText}>Delete All</Text>
+                  <Text style={[styles.actionBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete All</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -913,7 +913,7 @@ export default function PeerSchedule() {
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>
                 <Ionicons name="calendar-outline" size={50} color={'#6E6A85'} />
-                <Text style={styles.emptySlotsText}>No time slots scheduled</Text>
+                <Text style={[styles.emptySlotsText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No time slots scheduled</Text>
                 <Text style={styles.emptySlotsHint}>Add default slots or create a custom time slot</Text>
               </View>
             ) : (
@@ -923,7 +923,7 @@ export default function PeerSchedule() {
                     <View style={styles.slotInfo}>
                       <View style={styles.slotTimeContainer}>
                         <Ionicons name="time-outline" size={20} color={'#5B4BC4'} />
-                        <Text style={styles.slotTime}>
+                        <Text style={[styles.slotTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                           {formatTime(slot.start_time)} - {formatTime(slot.end_time)}
                         </Text>
                       </View>

@@ -72,7 +72,7 @@ export function MoodInsightsCard({
       <View style={card}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Ionicons name="sparkles-outline" size={19} color="#5B4BC4" />
-          <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             Smart Mood Summary
           </Text>
         </View>
@@ -86,7 +86,7 @@ export function MoodInsightsCard({
       <View style={card}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Ionicons name="ribbon-outline" size={19} color="#5B4BC4" />
-          <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             Your Week Report Card
           </Text>
         </View>
@@ -97,13 +97,13 @@ export function MoodInsightsCard({
         ) : (
           null
         )}
-        <Text style={{ fontSize: 12, letterSpacing: 1.1, fontWeight: '700', color: '#2E7D52', marginTop: 14 }}>
+        <Text style={{ fontSize: 12, letterSpacing: 1.1, fontWeight: '700', color: '#2E7D52', marginTop: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           WHAT WENT WELL
         </Text>
         {(report?.goodThings ?? []).map((text) => (
           <Text key={text} style={line}>• {text}</Text>
         ))}
-        <Text style={{ fontSize: 12, letterSpacing: 1.1, fontWeight: '700', color: '#5B4BC4', marginTop: 14 }}>
+        <Text style={{ fontSize: 12, letterSpacing: 1.1, fontWeight: '700', color: '#5B4BC4', marginTop: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           NEXT WEEK
         </Text>
         {(report?.nextSteps ?? []).map((text) => (

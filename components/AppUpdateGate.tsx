@@ -106,7 +106,7 @@ export default function AppUpdateGate() {
           </View>
           <View style={styles.bannerTextWrap}>
             <View style={styles.bannerTitleRow}>
-              <Text style={styles.bannerTitle}>Update available</Text>
+              <Text style={[styles.bannerTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Update available</Text>
               <TouchableOpacity activeOpacity={0.85}
                 onPress={() => {
                   setDismissed(true);
@@ -127,7 +127,7 @@ export default function AppUpdateGate() {
                 accessibilityLabel="Update Calm Space on Play Store"
                 style={styles.updateButtonSmall}
               >
-                <Text style={styles.updateButtonSmallText}>Update</Text>
+                <Text style={[styles.updateButtonSmallText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Update</Text>
               </TouchableOpacity>
               <TouchableOpacity activeOpacity={0.85}
                 onPress={() => {
@@ -138,7 +138,7 @@ export default function AppUpdateGate() {
                 accessibilityLabel="Update later"
                 style={styles.laterButton}
               >
-                <Text style={styles.laterButtonText}>Later</Text>
+                <Text style={[styles.laterButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Later</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -167,7 +167,7 @@ export default function AppUpdateGate() {
           <View style={styles.forceIcon}>
             <Ionicons name="cloud-download-outline" size={40} color={'#5B4BC4'} />
           </View>
-          <Text style={styles.forceTitle}>Please update Calm Space</Text>
+          <Text style={[styles.forceTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Please update Calm Space</Text>
           <Text style={styles.forceText}>{message}</Text>
           <TouchableOpacity activeOpacity={0.85}
             onPress={() => { void openPlayStore(); }}
@@ -176,14 +176,14 @@ export default function AppUpdateGate() {
             style={styles.updateButton}
           >
             <Ionicons name="logo-google-playstore" size={20} color="#FFFFFF" />
-            <Text style={styles.updateButtonText}>Update Now</Text>
+            <Text style={[styles.updateButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Update Now</Text>
           </TouchableOpacity>
           <Text style={styles.storeLinkText}>
             If the store does not open, visit:{'\n'}{PLAY_STORE_WEB_URL}
           </Text>
         </LinearGradient>
 
-        <Text style={styles.helplineHeading}>Emergency help</Text>
+        <Text style={[styles.helplineHeading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Emergency help</Text>
         {CRISIS_HELPLINES.map((helpline) => (
           <TouchableOpacity activeOpacity={0.85}
             key={helpline.id}
@@ -196,10 +196,10 @@ export default function AppUpdateGate() {
               <Ionicons name="call" size={18} color={'#5B4BC4'} />
             </View>
             <View style={styles.helplineTextWrap}>
-              <Text style={styles.helplineName}>{helpline.name}</Text>
+              <Text style={[styles.helplineName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpline.name}</Text>
               <Text style={styles.helplineDesc}>{helpline.description}</Text>
             </View>
-            <Text style={styles.helplineNumber}>{helpline.displayNumber}</Text>
+            <Text style={[styles.helplineNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpline.displayNumber}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>

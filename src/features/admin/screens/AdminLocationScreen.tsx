@@ -335,13 +335,13 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
     if (embedded) {
       return session?.user.id && profileLoading
         ? null
-        : <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16, marginTop: 40 }}>Support Team access required.</Text>;
+        : <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16, marginTop: 40 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Support Team access required.</Text>;
     }
     return (
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
         {session?.user.id && profileLoading
           ? null
-          : <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16 }}>Support Team access required.</Text>}
+          : <Text style={{ color: '#171233', textAlign: 'center', fontSize: 16 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Support Team access required.</Text>}
       </LinearGradient>
     );
   }
@@ -352,7 +352,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
 
       {/* Header */}
       <View style={{ backgroundColor: '#EFE9FB', borderWidth: 1, borderColor: '#D9CFF5', padding: 18, borderRadius: 26, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+        <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
           <Ionicons name="location-outline" size={20} color="#171233" /> Student Locations
         </Text>
         <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginTop: 4 }}>
@@ -362,7 +362,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
 
       {/* Location Count */}
       <View style={{ backgroundColor: '#F7F0FE', padding: 14, borderRadius: 24, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 }}>
-        <Text style={{ color: '#171233', fontSize: 16, fontWeight: '800', textAlign: 'center' }}>
+        <Text style={{ color: '#171233', fontSize: 16, fontWeight: '800', textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           Active Locations: {studentLocations.length}
         </Text>
         <Text style={{ color: '#171233', fontSize: 13, textAlign: 'center', marginTop: 4 }}>
@@ -395,7 +395,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
               {/* Header */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233', marginBottom: 4 }}>
+                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233', marginBottom: 4 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     {location.student_name}
                   </Text>
                   <Text style={{ fontSize: 14, color: '#4B4560' }}>
@@ -404,15 +404,15 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
                 </View>
                 {location.is_emergency && (
                   <View style={{ backgroundColor: '#FBDCE6', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, marginLeft: 8 }}>
-                    <Text style={{ color: '#9D174D', fontSize: 12, fontWeight: '800' }}>EMERGENCY</Text>
+                    <Text style={{ color: '#9D174D', fontSize: 12, fontWeight: '800' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>EMERGENCY</Text>
                   </View>
                 )}
               </View>
 
               {/* Location Details */}
               <View style={{ backgroundColor: '#EFE9FB', padding: 14, borderRadius: 18, marginBottom: 12 }}>
-                <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>EXACT LOCATION</Text>
-                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+                <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>EXACT LOCATION</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
                   {isValidLocationCoordinates(location.latitude, location.longitude)
                     ? `${location.latitude.toFixed(7)}, ${location.longitude.toFixed(7)}`
                     : 'Unavailable'}
@@ -420,15 +420,15 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
 
                 {!!location.address && (
                   <>
-                    <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>ADDRESS</Text>
+                    <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>ADDRESS</Text>
                     <Text style={{ fontSize: 14, color: '#171233', marginBottom: 8 }}>
                       {location.address}
                     </Text>
                   </>
                 )}
 
-                <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 }}>SHARED AT</Text>
-                <Text style={{ fontSize: 14, color: '#171233' }}>
+                <Text style={{ fontSize: 14, color: '#4B4560', marginBottom: 4 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SHARED AT</Text>
+                <Text style={{ fontSize: 14, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {formatDateTime(location.shared_at)}
                 </Text>
               </View>
@@ -450,7 +450,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${location.student_name}'s location in maps`}
                 >
-                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }}>
+                  <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     <Ionicons name="map-outline" size={15} color="#FFFFFF" /> Open Maps
                   </Text>
                 </TouchableOpacity>
@@ -480,7 +480,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
                   accessibilityLabel={`Mark ${location.student_name}'s location inactive`}
                   accessibilityState={{ disabled: inactiveInFlightIds.has(location.id), busy: inactiveInFlightIds.has(location.id) }}
                 >
-                  <Text style={{ color: '#9D174D', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }}>
+                  <Text style={{ color: '#9D174D', fontSize: 14, fontWeight: 'bold', textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     {inactiveInFlightIds.has(location.id) ? 'Marking...' : <><Ionicons name="close-circle-outline" size={15} color="#C2436B" /> Mark Inactive</>}
                   </Text>
                 </TouchableOpacity>
@@ -489,7 +489,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
           ))
         ) : (
           <View style={{ backgroundColor: '#F7F0FE', padding: 20, borderRadius: 24, alignItems: 'center' }}>
-            <Text style={{ fontSize: 18, color: '#171233', fontWeight: '800', marginBottom: 8 }}>
+            <Text style={{ fontSize: 18, color: '#171233', fontWeight: '800', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               <Ionicons name="location-outline" size={18} color="#171233" /> No Active Locations
             </Text>
             <Text style={{ fontSize: 14, color: '#4B4560', textAlign: 'center' }}>
@@ -505,7 +505,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
             accessibilityState={{ disabled: loadingMoreLocations, busy: loadingMoreLocations }}>
             {loadingMoreLocations
               ? <ActivityIndicator color="#FFFFFF" />
-              : <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Load older locations</Text>}
+              : <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load older locations</Text>}
           </TouchableOpacity>
         ) : null}
       </ScrollView>

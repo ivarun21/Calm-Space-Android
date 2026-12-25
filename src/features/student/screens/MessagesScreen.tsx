@@ -702,10 +702,10 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 
           <View style={styles.messageContent}>
             <View style={styles.messageTop}>
-              <Text style={styles.senderName}>
+              <Text style={[styles.senderName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {aliases[item.sender_id] || item.sender_name}
               </Text>
-              <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
+              <Text style={[styles.timestamp, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatTimestamp(item.created_at)}</Text>
             </View>
 
             <Text style={styles.lastMessage}>
@@ -713,11 +713,11 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
             </Text>
 
             {pinnedIds.includes(item.sender_id) && (
-              <Text style={styles.senderTypeLabel}>
+              <Text style={[styles.senderTypeLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 <Ionicons name="pin" size={12} color="#5B4BC4" /> Pinned
               </Text>
             )}
-            <Text style={styles.senderTypeLabel}>
+            <Text style={[styles.senderTypeLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
                 normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
                 normalizeSenderType(item.sender_type) === 'admin' ? 'Support Team' : 'Contact'}
@@ -765,8 +765,8 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>My Conversations</Text>
-          <Text style={styles.headerSubtitle}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>My Conversations</Text>
+          <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
         </View>
         <TouchableOpacity
           onPress={() => router.push(newChatPathname as never)}
@@ -774,7 +774,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
           accessibilityLabel="Start a new chat"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
           <Ionicons name="create-outline" size={17} color="#FFFFFF" />
-          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>New Chat</Text>
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
         </TouchableOpacity>
       </View>
 
@@ -819,7 +819,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
             <View style={[styles.checkbox, allSelected && styles.checkboxSelected]}>
               {allSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
             </View>
-            <Text style={styles.selectAllButtonText}>Select All</Text>
+            <Text style={[styles.selectAllButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Select All</Text>
           </TouchableOpacity>
 
           {selectedMessages.length > 0 && (
@@ -829,7 +829,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               accessibilityRole="button"
               accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedMessages.length} chats`}
             >
-              <Text style={styles.deleteButtonText}>
+              <Text style={[styles.deleteButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {allSelected ? 'Delete All' : `Delete (${selectedMessages.length})`}
               </Text>
             </TouchableOpacity>
@@ -865,7 +865,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               {!authLoading && !signedInUserId ? (
                 <>
                   <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
-                  <Text style={styles.emptyTitle}>Not Logged In</Text>
+                  <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Not Logged In</Text>
                   <Text style={styles.emptyText}>
                     You are not logged in. Please log in again to see your conversations.
                   </Text>
@@ -873,7 +873,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               ) : loadError && searchText.length === 0 ? (
                 <>
                   <Ionicons name="wifi-outline" size={44} color="#8B7AC8" />
-                  <Text style={styles.emptyTitle}>Could Not Load Conversations</Text>
+                  <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Conversations</Text>
                   <Text style={styles.emptyText}>
                     {profileRowMissing
                       ? 'Your profile could not be found yet. Please try again in a moment.'
@@ -884,7 +884,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               ) : searchText.length > 0 ? (
                 <>
                   <Ionicons name="search-outline" size={44} color="#8B7AC8" />
-                  <Text style={styles.emptyTitle}>No Conversations Found</Text>
+                  <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No Conversations Found</Text>
                   <Text style={styles.emptyText}>
                     No chats found for &quot;{searchText}&quot;. Tap New Chat above to talk to someone new.
                   </Text>
@@ -892,7 +892,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
               ) : (
                 <>
                   <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
-                  <Text style={styles.emptyTitle}>No messages yet</Text>
+                  <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No messages yet</Text>
                   <Text style={styles.emptyText}>
 Start a chat with New Chat above. When someone messages you, it will appear here.
                   </Text>

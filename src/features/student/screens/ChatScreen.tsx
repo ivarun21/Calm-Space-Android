@@ -97,13 +97,13 @@ const MessageItem = React.memo(({
 
     <View style={[styles.messageBubble, { maxWidth: windowWidth * 0.7 }, isSentByMe ? styles.myMessageBubble : styles.theirMessageBubble]}>
       {!isSentByMe && (
-        <Text style={styles.senderName}>{displayName}</Text>
+        <Text style={[styles.senderName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{displayName}</Text>
       )}
       {quote ? <QuotedBlock target={quote} onMine={isSentByMe} /> : null}
       <Text style={[styles.messageText, isSentByMe ? styles.myMessageText : styles.theirMessageText]}>
         {item.message}
       </Text>
-      <Text style={[styles.messageTime, isSentByMe ? styles.myMessageTime : styles.theirMessageTime]}>
+      <Text style={[styles.messageTime, isSentByMe ? styles.myMessageTime : styles.theirMessageTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
         {formatTime(item.created_at)}
       </Text>
     </View>
@@ -1004,7 +1004,7 @@ export default function Chat() {
     if (listItem.kind === 'separator') {
       return (
         <View style={{ alignSelf: 'center', backgroundColor: '#E7E4FB', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
-          <Text style={{ color: '#5B4BC4', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+          <Text style={{ color: '#5B4BC4', fontSize: 12, fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{listItem.label}</Text>
         </View>
       );
     }
@@ -1089,7 +1089,7 @@ export default function Chat() {
             style={styles.headerProfileImage}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.headerTitle}>{visibleAlias || participantName || participantPublicName || 'Chat'}</Text>
+            <Text style={[styles.headerTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleAlias || participantName || participantPublicName || 'Chat'}</Text>
             {!!participantBio && (
               <Text style={styles.headerBio}>{participantBio}</Text>
             )}
@@ -1097,7 +1097,7 @@ export default function Chat() {
               {participantOnline ? (
                 <View style={styles.onlineDot} />
               ) : null}
-              <Text style={styles.headerStatus}>{participantOnline ? 'Online' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
+              <Text style={[styles.headerStatus, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{participantOnline ? 'Online' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -1118,7 +1118,7 @@ export default function Chat() {
           activeOpacity={0.3}
           delayPressIn={0}
         >
-          <Text style={styles.menuButtonText}>⋯</Text>
+          <Text style={[styles.menuButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>⋯</Text>
         </TouchableOpacity>
       </View>
 
@@ -1199,7 +1199,7 @@ export default function Chat() {
           delayPressIn={0}
           disabled={isSending || !chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === ''}
         >
-          <Text style={styles.sendButtonText}>{isSending ? 'Sending...' : 'Send'}</Text>
+          <Text style={[styles.sendButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSending ? 'Sending...' : 'Send'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -1222,7 +1222,7 @@ export default function Chat() {
               activeOpacity={0.7}
               delayPressIn={0}
             >
-              <Text style={styles.modalOptionText}>Change Name</Text>
+              <Text style={[styles.modalOptionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change Name</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.modalOption}
@@ -1230,7 +1230,7 @@ export default function Chat() {
               activeOpacity={0.7}
               delayPressIn={0}
             >
-              <Text style={styles.modalOptionText}>Clear Chat</Text>
+              <Text style={[styles.modalOptionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Clear Chat</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.modalOption}
@@ -1246,7 +1246,7 @@ export default function Chat() {
               activeOpacity={0.7}
               delayPressIn={0}
             >
-              <Text style={styles.modalOptionText}>Report User</Text>
+              <Text style={[styles.modalOptionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Report User</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.modalOption}
@@ -1278,7 +1278,7 @@ export default function Chat() {
               activeOpacity={0.7}
               delayPressIn={0}
             >
-              <Text style={styles.modalOptionText}>{isContactBlocked ? 'Unblock User' : 'Block User'}</Text>
+              <Text style={[styles.modalOptionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isContactBlocked ? 'Unblock User' : 'Block User'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.modalOption}
@@ -1286,7 +1286,7 @@ export default function Chat() {
               activeOpacity={0.7}
               delayPressIn={0}
             >
-              <Text style={styles.modalOptionText}>Cancel</Text>
+              <Text style={[styles.modalOptionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
             </TouchableOpacity>
             </ScrollView>
           </View>
@@ -1304,7 +1304,7 @@ export default function Chat() {
         <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.modalContent, { padding: 16, width: '85%', maxWidth: 400, maxHeight: '88%' }]}>
             <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Text style={[styles.modalOptionText, { fontWeight: '700', marginBottom: 8 }]}>Change nickname</Text>
+            <Text style={[styles.modalOptionText, { fontWeight: '700', marginBottom: 8 }, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change nickname</Text>
             <TextInput
               value={tempAlias}
               onChangeText={setTempAlias}
@@ -1330,7 +1330,7 @@ export default function Chat() {
                 activeOpacity={0.7}
                 delayPressIn={0}
               >
-                <Text style={styles.modalOptionText}>Cancel</Text>
+                <Text style={[styles.modalOptionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleSaveAlias}
@@ -1338,7 +1338,7 @@ export default function Chat() {
                 activeOpacity={0.7}
                 delayPressIn={0}
               >
-                <Text style={styles.modalOptionText}>Save</Text>
+                <Text style={[styles.modalOptionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Save</Text>
               </TouchableOpacity>
             </View>
             </ScrollView>

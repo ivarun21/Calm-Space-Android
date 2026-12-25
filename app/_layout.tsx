@@ -359,7 +359,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 90, elevation: 28, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24, paddingTop: topSafePadding(24, 24), paddingBottom: 24 + mfaKeyboardInset }}
         >
           <>
-          <Text style={{ color: '#171233', fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
+          <Text style={{ color: '#171233', fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             Authenticator code
           </Text>
           <Text style={{ color: '#4B4560', fontSize: 15, textAlign: 'center', marginBottom: 20 }}>
@@ -386,7 +386,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             accessibilityLabel="Verify authenticator code"
             style={{ backgroundColor: '#5B4BC4', paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, minHeight: 48, justifyContent: 'center', opacity: mfaBusy || mfaCode.length !== 6 ? 0.6 : 1 }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
           </TouchableOpacity>
           </>
         </LinearGradient>

@@ -99,7 +99,7 @@ export function AppUsageCard() {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.heading}>App Usage</Text>
+      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>App Usage</Text>
       {days === null && !failed ? (
         null
       ) : !available ? (
@@ -112,7 +112,7 @@ export function AppUsageCard() {
         </>
       ) : (
         <>
-          <Text style={styles.total}>{formatUsageMinutes(totalMinutes)} this week</Text>
+          <Text style={[styles.total, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatUsageMinutes(totalMinutes)} this week</Text>
           <Text style={styles.note}>
             Total time all users spent in the app, day by day.
           </Text>
@@ -131,7 +131,7 @@ export function AppUsageCard() {
                 <View style={styles.bottleNeck} />
                 <View style={styles.bottleCap} />
               </View>
-              <Text style={styles.dayMinutes}>{formatUsageShort(day.minutes)}</Text>
+              <Text style={[styles.dayMinutes, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatUsageShort(day.minutes)}</Text>
             </View>
           ))}
         </>

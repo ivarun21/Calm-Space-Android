@@ -57,7 +57,7 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
               accessibilityRole="button" accessibilityLabel="Close self-help toolkit">
               <Ionicons name="arrow-back" size={20} color="#171233" />
             </TouchableOpacity>
-            <Text style={styles.title}>Self-help Toolkit</Text>
+            <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Self-help Toolkit</Text>
             <View style={{ width: 44 }} />
           </View>
 
@@ -67,30 +67,30 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
               <Text style={styles.suggestionText}>Suggestion: Try Mandala Coloring for deep focus.</Text>
             </View>
 
-            <Text style={styles.sectionTitle}>Mindful Tools</Text>
+            <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mindful Tools</Text>
 
             <View style={styles.mandalaCard}>
               <View style={styles.mandalaArt}>{renderIcon(mandala, 150)}</View>
               <View style={styles.mandalaRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.cardTitle}>Mandala Coloring</Text>
-                  <Text style={styles.cardSub}>Intricate patterns for deep focus</Text>
+                  <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mandala Coloring</Text>
+                  <Text style={[styles.cardSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Intricate patterns for deep focus</Text>
                 </View>
                 <TouchableOpacity onPress={() => openToolkit(mandala.route)} style={styles.startBtn}
                   accessibilityRole="button" accessibilityLabel="Mandala">
-                  <Text style={styles.startBtnText}>Start</Text>
+                  <Text style={[styles.startBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
-            <Text style={styles.sectionTitle}>Self-help Toolkit</Text>
+            <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Self-help Toolkit</Text>
             <View style={styles.grid}>
               {others.map((item) => (
                 <TouchableOpacity key={item.route} style={styles.item}
                   onPress={() => openToolkit(item.route)}
                   accessibilityRole="button" accessibilityLabel={item.name}>
                   {renderIcon(item, 50)}
-                  <Text style={styles.itemText}>{item.name}</Text>
+                  <Text style={[styles.itemText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.name}</Text>
                 </TouchableOpacity>
               ))}
             </View>

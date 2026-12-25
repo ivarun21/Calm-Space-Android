@@ -236,7 +236,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   return (
     <View>
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>System Health</Text>
+        <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>System Health</Text>
         <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }}
           style={[styles.refreshBtn, refreshing && { opacity: 0.5 }]}
           disabled={refreshing}
@@ -250,9 +250,9 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
       <View style={styles.darkRow}>
         <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={() => setStatusFilter('pending')}
           accessibilityRole="button" accessibilityLabel={`Pending bookings: ${counts.pending ?? 'not available'}`}>
-          <Text style={styles.darkLab}>Pending Bookings</Text>
-          <Text style={styles.darkVal}>{val('pending')}</Text>
-          <Text style={styles.darkSub}>Tap to filter below</Text>
+          <Text style={[styles.darkLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Pending Bookings</Text>
+          <Text style={[styles.darkVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{val('pending')}</Text>
+          <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Tap to filter below</Text>
         </TouchableOpacity>
         <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={onOpenCommunityPosts}
           accessibilityRole="button"
@@ -260,9 +260,9 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
             ? `Community Posts, ${communityBadge} new posts`
             : 'Community Posts'}>
           <UnreadBadge count={communityBadge} />
-          <Text style={styles.darkLab}>Community Posts</Text>
-          <Text style={styles.darkVal}>{communityBadge}</Text>
-          <Text style={styles.darkSub}>New posts • Tap to view all</Text>
+          <Text style={[styles.darkLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Community Posts</Text>
+          <Text style={[styles.darkVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{communityBadge}</Text>
+          <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New posts • Tap to view all</Text>
         </TouchableOpacity>
       </View>
 
@@ -274,7 +274,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
           <Ionicons name="book-outline" size={28} color="#5B4BC4" />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.learningTitle}>Learning Support</Text>
+          <Text style={[styles.learningTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Learning Support</Text>
           <Text style={styles.learningSub}>Add, edit or delete resources</Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
@@ -309,7 +309,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         </View>
         <TouchableOpacity activeOpacity={0.85} onPress={onOpenSos} style={styles.reviewBtn}
           accessibilityRole="button" accessibilityLabel="Review SOS locations">
-          <Text style={styles.reviewText}>Review</Text>
+          <Text style={[styles.reviewText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Review</Text>
         </TouchableOpacity>
       </View>
 
@@ -317,17 +317,17 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
       <View style={styles.metricCard}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View>
-            <Text style={styles.metricLab}>Bookings (7d)</Text>
-            <Text style={styles.metricVal}>{weekBars.reduce((a, b) => a + b.count, 0)}</Text>
+            <Text style={[styles.metricLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Bookings (7d)</Text>
+            <Text style={[styles.metricVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{weekBars.reduce((a, b) => a + b.count, 0)}</Text>
           </View>
           <Ionicons name="people-outline" size={22} color="#2E6BD8" />
         </View>
         <View style={styles.barRow}>
           {weekBars.map((b, i) => (
             <View key={i} style={styles.barCol}>
-              <Text style={styles.barCount}>{b.count}</Text>
+              <Text style={[styles.barCount, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{b.count}</Text>
               <View style={[styles.bar, { height: 14 + (b.count / maxBar) * 74 }]} />
-              <Text style={styles.barLab}>{b.label}</Text>
+              <Text style={[styles.barLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{b.label}</Text>
             </View>
           ))}
         </View>
@@ -368,10 +368,10 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
       ) : bookingsUnavailable ? (
         <Text style={styles.note}>Bookings are not available to admin yet.</Text>
       ) : visible.length === 0 ? (
-        <Text style={styles.note}>No bookings found.</Text>
+        <Text style={[styles.note, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No bookings found.</Text>
       ) : shownBookings.map((booking) => (
         <View key={booking.id} style={styles.bookingCard}>
-          <Text style={styles.bookingTitle}>
+          <Text style={[styles.bookingTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {booking.studentName} → {booking.expertName}
           </Text>
           <Text style={styles.note}>
@@ -390,7 +390,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
                 busy: cancellingId === booking.id,
               }}
             >
-              <Text style={styles.cancelText}>
+              <Text style={[styles.cancelText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {cancellingId === booking.id ? 'Cancelling...' : 'Cancel booking'}
               </Text>
             </TouchableOpacity>
@@ -405,7 +405,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
           accessibilityLabel={bookingsExpanded ? 'Show fewer bookings' : `Show all ${visible.length} bookings`}
           accessibilityState={{ expanded: bookingsExpanded }}
         >
-          <Text style={styles.showMoreText}>
+          <Text style={[styles.showMoreText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {bookingsExpanded ? 'Show less' : `Show more (${visible.length - 5} more)`}
           </Text>
           <Ionicons name={bookingsExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5B4BC4" />

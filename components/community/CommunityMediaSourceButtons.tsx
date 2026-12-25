@@ -25,7 +25,7 @@ export const CommunityMediaSourceButtons: React.FC<{
         accessibilityState={{ disabled: Boolean(disabled) }}
       >
         <Ionicons name="images" size={26} color="#5B4BC4" />
-        <Text style={styles.label}>Gallery</Text>
+        <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Gallery</Text>
       </TouchableOpacity>
       <TouchableOpacity
         activeOpacity={0.85}
@@ -37,7 +37,7 @@ export const CommunityMediaSourceButtons: React.FC<{
         accessibilityState={{ disabled: Boolean(disabled) }}
       >
         <Ionicons name="camera" size={26} color="#5B4BC4" />
-        <Text style={styles.label}>Camera Photo</Text>
+        <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Camera Photo</Text>
       </TouchableOpacity>
       <TouchableOpacity
         activeOpacity={0.85}
@@ -49,7 +49,7 @@ export const CommunityMediaSourceButtons: React.FC<{
         accessibilityState={{ disabled: Boolean(disabled) }}
       >
         <Ionicons name="videocam" size={26} color="#5B4BC4" />
-        <Text style={styles.label}>Camera Video</Text>
+        <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Camera Video</Text>
       </TouchableOpacity>
     </View>
   </View>

@@ -118,7 +118,7 @@ export default function ExpertChangePassword() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={isSubmitting} />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Change Password</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Change Password</Text>
         <View style={styles.refreshButton} />
       </View>
 
@@ -126,12 +126,12 @@ export default function ExpertChangePassword() {
       <ScrollView contentContainerStyle={styles.settingContainer} keyboardShouldPersistTaps="handled">
         {/* Greeting */}
         {profile?.name ? (
-          <Text style={styles.greetingText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Hello, {profile.name}!</Text>
+          <Text style={styles.greetingText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Hello, {profile.name}!</Text>
         ) : null}
 
         {/* Current Password */}
         <View style={styles.inputCard}>
-          <Text style={styles.inputLabel}>Current Password</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Current Password</Text>
           <View style={styles.passwordInputWrapper}>
             <TextInput
               style={styles.passwordInput}
@@ -153,7 +153,7 @@ export default function ExpertChangePassword() {
 
         {/* New Password */}
         <View style={styles.inputCard}>
-          <Text style={styles.inputLabel}>New Password</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Password</Text>
           <View style={styles.passwordInputWrapper}>
             <TextInput
               style={styles.passwordInput}
@@ -177,7 +177,7 @@ export default function ExpertChangePassword() {
 
         {/* Confirm New Password */}
         <View style={styles.inputCard}>
-          <Text style={styles.inputLabel}>Confirm New Password</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Confirm New Password</Text>
           <View style={styles.passwordInputWrapper}>
             <TextInput
               style={styles.passwordInput}
@@ -200,7 +200,7 @@ export default function ExpertChangePassword() {
         {/* Change Password Button */}
         <TouchableOpacity style={[styles.changePasswordBtn, isSubmitting && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isSubmitting} accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}>
           <Ionicons name="key-outline" size={22} color="#FFFFFF" style={{ marginRight: 10 }} />
-          <Text style={styles.changePasswordText}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
+          <Text style={[styles.changePasswordText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSubmitting ? 'Changing...' : 'Change Password'}</Text>
         </TouchableOpacity>
       </ScrollView>
       </KeyboardAvoidingView>

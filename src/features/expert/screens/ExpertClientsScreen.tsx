@@ -666,11 +666,11 @@ export default function ExpertClientPage() {
 
       {/* Student Information */}
       <View style={styles.studentSection}>
-        <Text style={styles.sectionLabel}>Student Details</Text>
+        <Text style={[styles.sectionLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Student Details</Text>
         <View style={styles.studentInfo}>
           <View style={styles.infoRow}>
             <Ionicons name="person" size={18} color={'#5B4BC4'} />
-            <Text style={styles.studentName}>{session.student_name}</Text>
+            <Text style={[styles.studentName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{session.student_name}</Text>
           </View>
           <View style={styles.infoRow}>
             <Ionicons name="card-outline" size={18} color="#4B4560" />
@@ -701,28 +701,28 @@ export default function ExpertClientPage() {
 
       {/* Session Details */}
       <View style={styles.sessionSection}>
-        <Text style={styles.sectionLabel}>Session Details</Text>
+        <Text style={[styles.sectionLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Session Details</Text>
         <View style={styles.sessionDetails}>
           <View style={styles.detailRow}>
             <Ionicons name="calendar-outline" size={18} color="#5B4BC4" />
             <View style={styles.detailContent}>
-              <Text style={styles.detailLabel}>Date</Text>
-              <Text style={styles.detailValue}>{formatDate(session.session_date)}</Text>
+              <Text style={[styles.detailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Date</Text>
+              <Text style={[styles.detailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatDate(session.session_date)}</Text>
             </View>
           </View>
           <View style={styles.detailRow}>
             <Ionicons name="time-outline" size={18} color="#5B4BC4" />
             <View style={styles.detailContent}>
-              <Text style={styles.detailLabel}>Time</Text>
-              <Text style={styles.detailValue}>{session.session_time ? formatSlotTime(session.session_time) : 'Not specified'}</Text>
+              <Text style={[styles.detailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Time</Text>
+              <Text style={[styles.detailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{session.session_time ? formatSlotTime(session.session_time) : 'Not specified'}</Text>
             </View>
           </View>
           {!!session.booking_mode && (
             <View style={styles.detailRow}>
               <Ionicons name={session.booking_mode === 'online' ? 'globe-outline' : 'business-outline'} size={18} color="#5B4BC4" />
               <View style={styles.detailContent}>
-                <Text style={styles.detailLabel}>Mode</Text>
-                <Text style={styles.detailValue}>
+                <Text style={[styles.detailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mode</Text>
+                <Text style={[styles.detailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {session.booking_mode === 'online' ? 'Online Session' : 'Offline Session'}
                 </Text>
               </View>
@@ -732,8 +732,8 @@ export default function ExpertClientPage() {
             <View style={styles.detailRow}>
               <Ionicons name="document-text-outline" size={18} color="#5B4BC4" />
               <View style={styles.detailContent}>
-                <Text style={styles.detailLabel}>Notes</Text>
-                <Text style={styles.detailValue}>{session.notes}</Text>
+                <Text style={[styles.detailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Notes</Text>
+                <Text style={[styles.detailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{session.notes}</Text>
               </View>
             </View>
           )}
@@ -759,7 +759,7 @@ export default function ExpertClientPage() {
               accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
               <Ionicons name="checkmark-circle" size={20} color="#fff" />
-              <Text style={styles.actionButtonText}>Approve</Text>
+              <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Approve</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -770,7 +770,7 @@ export default function ExpertClientPage() {
               accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
               <Ionicons name="close-circle" size={20} color="#fff" />
-              <Text style={styles.actionButtonText}>Reject</Text>
+              <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reject</Text>
             </TouchableOpacity>
           </>
         )}
@@ -785,7 +785,7 @@ export default function ExpertClientPage() {
               accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
               <Ionicons name="checkmark-done" size={20} color="#fff" />
-              <Text style={styles.actionButtonText}>Complete</Text>
+              <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Complete</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -796,7 +796,7 @@ export default function ExpertClientPage() {
               accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
               <Ionicons name="close-circle" size={20} color="#fff" />
-              <Text style={styles.actionButtonText}>Cancel</Text>
+              <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
             </TouchableOpacity>
           </>
         )}
@@ -809,7 +809,7 @@ export default function ExpertClientPage() {
           accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
         >
           <Ionicons name="trash" size={20} color="#fff" />
-          <Text style={styles.actionButtonText}>Delete</Text>
+          <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -822,8 +822,8 @@ export default function ExpertClientPage() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerContent}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Session Requests</Text>
-          <Text style={styles.headerSubtitle}>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Session Requests</Text>
+          <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {(searchQuery ? filteredSessions.length : sessionRequests.length)} request{(searchQuery ? filteredSessions.length : sessionRequests.length) !== 1 ? 's' : ''}
           </Text>
         </View>
@@ -876,20 +876,20 @@ export default function ExpertClientPage() {
           return (
             <View style={styles.summaryRow}>
               <View style={styles.summaryCard}>
-                <Text style={styles.summaryValue}>{summary.today}</Text>
-                <Text style={styles.summaryLabel}>Today</Text>
+                <Text style={[styles.summaryValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{summary.today}</Text>
+                <Text style={[styles.summaryLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Today</Text>
               </View>
               <View style={styles.summaryCard}>
-                <Text style={styles.summaryValue}>{summary.pending}</Text>
-                <Text style={styles.summaryLabel}>Pending</Text>
+                <Text style={[styles.summaryValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{summary.pending}</Text>
+                <Text style={[styles.summaryLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Pending</Text>
               </View>
               <View style={styles.summaryCard}>
-                <Text style={styles.summaryValue}>{summary.approved}</Text>
-                <Text style={styles.summaryLabel}>Approved</Text>
+                <Text style={[styles.summaryValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{summary.approved}</Text>
+                <Text style={[styles.summaryLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Approved</Text>
               </View>
               <View style={styles.summaryCard}>
-                <Text style={styles.summaryValue}>{summary.uniqueStudents}</Text>
-                <Text style={styles.summaryLabel}>Students</Text>
+                <Text style={[styles.summaryValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{summary.uniqueStudents}</Text>
+                <Text style={[styles.summaryLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Students</Text>
               </View>
             </View>
           );
@@ -898,9 +898,9 @@ export default function ExpertClientPage() {
         {/* Session Requests List */}
         <View style={styles.clientsSection}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{searchQuery ? 'Search Results' : 'All Session Requests'}</Text>
+            <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{searchQuery ? 'Search Results' : 'All Session Requests'}</Text>
             <View style={styles.clientCount}>
-              <Text style={styles.clientCountText}>{searchQuery ? filteredSessions.length : sessionRequests.length}</Text>
+              <Text style={[styles.clientCountText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{searchQuery ? filteredSessions.length : sessionRequests.length}</Text>
             </View>
           </View>
 
@@ -909,13 +909,13 @@ export default function ExpertClientPage() {
           ) : loadError && sessionRequests.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Ionicons name="cloud-offline-outline" size={80} color="#D9CFF5" />
-              <Text style={styles.emptyTitle}>Could Not Load Requests</Text>
+              <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Requests</Text>
               <Text style={styles.emptyText}>Check your connection. Requests will appear here when they load.</Text>
             </View>
           ) : sessionRequests.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Ionicons name="calendar-outline" size={80} color="#D9CFF5" />
-              <Text style={styles.emptyTitle}>No Session Requests</Text>
+              <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No Session Requests</Text>
               <Text style={styles.emptyText}>
                 Student session requests will appear here.
               </Text>
@@ -923,7 +923,7 @@ export default function ExpertClientPage() {
           ) : (filteredSessions.length === 0 && !!searchQuery) ? (
             <View style={styles.emptyContainer}>
               <Ionicons name="search-outline" size={80} color="#D9CFF5" />
-              <Text style={styles.emptyTitle}>No Results Found</Text>
+              <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No Results Found</Text>
               <Text style={styles.emptyText}>
                 No session requests match your search for &quot;{searchQuery}&quot;.{'\n'}
                 Try searching by student name, ID, or status.
@@ -940,7 +940,7 @@ export default function ExpertClientPage() {
               accessibilityState={{ disabled: loadingMoreSessions, busy: loadingMoreSessions }}>
               {loadingMoreSessions
                 ? <ActivityIndicator color="#FFFFFF" />
-                : <Text style={styles.loadMoreText}>Load older requests</Text>}
+                : <Text style={[styles.loadMoreText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load older requests</Text>}
             </TouchableOpacity>
           ) : null}
         </View>

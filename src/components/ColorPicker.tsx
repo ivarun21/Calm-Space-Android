@@ -55,7 +55,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
             >
                 <View style={styles.modalContainer}>
                   <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                    <Text style={styles.title}><Ionicons name="color-palette-outline" size={18} color="#171233" /> Custom Color Picker</Text>
+                    <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="color-palette-outline" size={18} color="#171233" /> Custom Color Picker</Text>
 
                     {/* Color Preview */}
                     <View style={styles.previewContainer}>
@@ -68,7 +68,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
 
                     {/* Hue Slider */}
                     <View style={styles.sliderContainer}>
-                        <Text style={styles.sliderLabel}>Hue: {hue}°</Text>
+                        <Text style={[styles.sliderLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Hue: {hue}°</Text>
                         <Slider
                             style={styles.slider}
                             minimumValue={0}
@@ -89,7 +89,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
 
                     {/* Saturation Slider */}
                     <View style={styles.sliderContainer}>
-                        <Text style={styles.sliderLabel}>Saturation: {saturation}%</Text>
+                        <Text style={[styles.sliderLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Saturation: {saturation}%</Text>
                         <Slider
                             style={styles.slider}
                             minimumValue={0}
@@ -131,7 +131,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
 
                     {/* Hex Input */}
                     <View style={{ marginBottom: 20 }}>
-                        <Text style={styles.sliderLabel}>Hex Code:</Text>
+                        <Text style={[styles.sliderLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Hex Code:</Text>
                         <TextInput
                             style={styles.hexInput}
                             value={customColor}
@@ -167,7 +167,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             accessibilityRole="button"
                             accessibilityLabel="Cancel"
                         >
-                            <Text style={{ color: "#C94F6D", fontSize: 16, fontWeight: "bold" }}>Cancel</Text>
+                            <Text style={{ color: "#C94F6D", fontSize: 16, fontWeight: "bold" , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                             onPress={applyCustomColor}
@@ -177,7 +177,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             accessibilityLabel="Apply color"
                             accessibilityState={{ disabled: !isValidHex }}
                         >
-                            <Text style={{ color: "#059669", fontSize: 16, fontWeight: "bold" }}>Apply</Text>
+                            <Text style={{ color: "#059669", fontSize: 16, fontWeight: "bold" , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Apply</Text>
                         </TouchableOpacity>
                     </View>
                   </ScrollView>

@@ -290,8 +290,8 @@ export function GlassTabBar({
                     <UnreadBadge count={item.badge ?? 0} />
                   </View>
                   <Text
-                    style={[styles.label, selected && styles.labelActive]}
-                  >
+                    style={[styles.label, selected && styles.labelActive, { flexShrink: 1 }]}
+                   numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     {item.label}
                   </Text>
                 </TouchableOpacity>

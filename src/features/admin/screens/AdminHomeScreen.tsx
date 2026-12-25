@@ -457,7 +457,7 @@ export default function AdminHome() {
   const renderHomeContent = () => (
     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
-        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
           {homeSection === 'users' ? 'Users' : 'C.A.L.M Support Team'}
         </Text>
         <TouchableOpacity activeOpacity={0.85}
@@ -469,7 +469,7 @@ export default function AdminHome() {
           <Ionicons name="notifications-outline" size={24} color="#5B4BC4" />
           {myAnnouncements.length > 0 && (
             <View style={styles.bellBadge}>
-              <Text style={styles.bellBadgeText}>{myAnnouncements.length > 99 ? '99+' : myAnnouncements.length}</Text>
+              <Text style={[styles.bellBadgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{myAnnouncements.length > 99 ? '99+' : myAnnouncements.length}</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -540,7 +540,7 @@ export default function AdminHome() {
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity activeOpacity={0.85} onPress={() => setSearchQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear search">
-            <Text style={styles.clearBtnText}>Clear</Text>
+            <Text style={[styles.clearBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Clear</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -596,7 +596,7 @@ export default function AdminHome() {
           accessibilityRole="button" accessibilityLabel="Back to Support Team dashboard">
           <Ionicons name="arrow-back" size={21} color="#171233" />
         </TouchableOpacity>
-        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
+        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
         <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#5B4BC4" />
         </TouchableOpacity>
@@ -620,7 +620,7 @@ export default function AdminHome() {
               accessibilityState={{ selected: moderationTab === tab.key }}
               accessibilityLabel={tab.count > 0 ? `${tab.label}, ${tab.count}` : tab.label}
             >
-              <Text style={[styles.modTabText, moderationTab === tab.key && styles.modTabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+              <Text style={[styles.modTabText, moderationTab === tab.key && styles.modTabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
                 {tab.label}
               </Text>
               <UnreadBadge count={tab.count} />
@@ -632,7 +632,7 @@ export default function AdminHome() {
       <View style={{ flex: 1, position: 'relative' }}>
       <KeepAliveTab active={moderationTab === 'reports'}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-          <Text style={styles.modHeading}>High Priority Reports</Text>
+          <Text style={[styles.modHeading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>High Priority Reports</Text>
           <ContentReports />
         </ScrollView>
       </KeepAliveTab>
@@ -773,7 +773,7 @@ export default function AdminHome() {
         <View style={[styles.sheetOverlay, { paddingBottom: keyboardInset }]}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Announcements</Text>
+              <Text style={[styles.sheetTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Announcements</Text>
               <TouchableOpacity activeOpacity={0.85} onPress={() => setAnnouncementsOpen(false)} accessibilityRole="button" accessibilityLabel="Close announcements" style={styles.sheetClose}>
                 <Ionicons name="close" size={24} color="#5B4BC4" />
               </TouchableOpacity>

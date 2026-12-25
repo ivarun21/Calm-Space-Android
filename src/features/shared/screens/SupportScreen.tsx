@@ -48,7 +48,7 @@ export default function SupportPage() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Support Shelf</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Support Shelf</Text>
       </View>
       {/* Support Content */}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
@@ -57,22 +57,22 @@ export default function SupportPage() {
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => { void openExternalUrl('https://sgtuniversity.knimbus.com/user#/').then((opened) => { if (!opened) Alert.alert('Could not open E Library', 'Please check your connection and try again.'); }); }} accessibilityRole="button" accessibilityLabel="E Library">
             <SupportIcon name="library" label="E Library" />
-            <Text style={styles.supportButtonText}>E Library</Text>
+            <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>E Library</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('emergency')} accessibilityRole="button" accessibilityLabel="SOS">
             <SupportIcon name="sos" label="SOS" />
-            <Text style={styles.supportButtonText}>SOS</Text>
+            <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SOS</Text>
           </TouchableOpacity>
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('learning')} accessibilityRole="button" accessibilityLabel="Learning Support">
             <SupportIcon name="learning" label="Learning Support" />
-            <Text style={styles.supportButtonText}>Learning Support</Text>
+            <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Learning Support</Text>
           </TouchableOpacity>
           {area !== 'admin' && (
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('mood-playlists')} accessibilityRole="button" accessibilityLabel="Mood Playlist">
             <SupportIcon name="playlist" label="Mood Playlist" />
-            <Text style={styles.supportButtonText}>Mood Playlist</Text>
+            <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mood Playlist</Text>
           </TouchableOpacity>
           )}
         </View>
@@ -83,7 +83,7 @@ export default function SupportPage() {
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => router.push('/help' as Href)} accessibilityRole="button" accessibilityLabel="Help">
             <SupportIcon name="help" label="Help" />
-            <Text style={styles.supportButtonText}>Help</Text>
+            <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Help</Text>
           </TouchableOpacity>
         </View>
         )}

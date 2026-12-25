@@ -101,10 +101,10 @@ const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertNam
                     size={28}
                     style={styles.messageAvatar}
                 />
-                <Text style={styles.senderName}>
+                <Text style={[styles.senderName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     {item.sender_name}
                 </Text>
-                <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
+                <Text style={[styles.timestamp, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatTimestamp(item.created_at)}</Text>
             </View>
             {quote ? <QuotedBlock target={quote} onMine={false} /> : null}
             <Text style={styles.messageText}>{item.message}</Text>
@@ -510,7 +510,7 @@ export default function ExpertChatPage() {
         if (listItem.kind === 'separator') {
             return (
                 <View style={{ alignSelf: 'center', backgroundColor: '#E7E4FB', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
-                    <Text style={{ color: '#5B4BC4', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+                    <Text style={{ color: '#5B4BC4', fontSize: 12, fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{listItem.label}</Text>
                 </View>
             );
         }
@@ -585,8 +585,8 @@ export default function ExpertChatPage() {
                         style={styles.headerAvatar}
                     />
                     <View style={styles.headerText}>
-                        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Chat</Text>
-                        <Text style={styles.headerSubtitle}>
+                        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Chat</Text>
+                        <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                             {visibleStudentProfile?.name
                                 ? (visibleStudentProfile.registration_number
                                     ? `${visibleStudentProfile.name} (${visibleStudentProfile.registration_number})`
@@ -622,18 +622,18 @@ export default function ExpertChatPage() {
 
             {/* Student Info Card */}
             <View style={styles.studentInfoCard}>
-                <Text style={styles.studentInfoTitle}>Student Information</Text>
+                <Text style={[styles.studentInfoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Student Information</Text>
                 <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Name:</Text>
-                    <Text style={styles.infoValue}>{visibleStudentProfile?.name || 'Not specified'}</Text>
+                    <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Name:</Text>
+                    <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleStudentProfile?.name || 'Not specified'}</Text>
                 </View>
                 <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Registration:</Text>
-                    <Text style={styles.infoValue}>{visibleStudentProfile?.registration_number ?? 'Not specified'}</Text>
+                    <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration:</Text>
+                    <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleStudentProfile?.registration_number ?? 'Not specified'}</Text>
                 </View>
                 <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Email:</Text>
-                    <Text style={styles.infoValue}>{visibleStudentProfile?.email || 'Not specified'}</Text>
+                    <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email:</Text>
+                    <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleStudentProfile?.email || 'Not specified'}</Text>
                 </View>
             </View>
 
@@ -643,7 +643,7 @@ export default function ExpertChatPage() {
                     <ChatLoadingSkeleton />
                 ) : chatBodyState === 'error' ? (
                     <View style={styles.emptyContainer}>
-                        <Text style={styles.emptyTitle}>Could Not Load Messages</Text>
+                        <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Messages</Text>
                         <Text style={styles.emptyText}>
                             Check your connection and try again.
                         </Text>
@@ -656,7 +656,7 @@ export default function ExpertChatPage() {
                 ) : visibleMessages.length === 0 ? (
                     <View style={styles.emptyContainer}>
                         <Ionicons name="chatbubbles-outline" size={44} color="#8B7AC8" />
-                        <Text style={styles.emptyTitle}>Start Conversation</Text>
+                        <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Conversation</Text>
                         <Text style={styles.emptyText}>
                             No messages yet{visibleStudentProfile?.name ? ` with ${visibleStudentProfile.name}` : ''}.
                             Send the first message to start the conversation!
@@ -706,7 +706,7 @@ export default function ExpertChatPage() {
                     disabled={isSending || newMessage.trim() === ''}
                     accessibilityState={{ disabled: isSending || newMessage.trim() === '', busy: isSending }}
                 >
-                    <Text style={styles.sendButtonText}>{isSending ? 'Sending...' : 'Send'}</Text>
+                    <Text style={[styles.sendButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSending ? 'Sending...' : 'Send'}</Text>
                 </TouchableOpacity>
             </View>
 

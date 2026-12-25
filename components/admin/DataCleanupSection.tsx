@@ -162,7 +162,7 @@ export function DataCleanupSection() {
     <View>
       <View style={styles.titleRow}>
         <Ionicons name="trash-outline" size={24} color="#5B4BC4" />
-        <Text style={styles.title}>Data Cleanup</Text>
+        <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Data Cleanup</Text>
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => void loadCounts()}
@@ -172,7 +172,7 @@ export function DataCleanupSection() {
           accessibilityState={{ disabled: showLoading || Boolean(busyKey), busy: showLoading }}
           style={styles.refreshBtn}
         >
-          <Text style={styles.refreshText}>Refresh</Text>
+          <Text style={[styles.refreshText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Refresh</Text>
         </TouchableOpacity>
       </View>
       <Text style={styles.note}>
@@ -184,7 +184,7 @@ export function DataCleanupSection() {
         null
       ) : verifyFailed ? (
         <View style={styles.errorCard}>
-          <Text style={styles.cardTitle}>Cleanup could not be checked</Text>
+          <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cleanup could not be checked</Text>
           <Text style={styles.cardText}>
             Your admin sign-in or the counts could not be checked, so
             delete is switched off. Check your connection and try again.
@@ -197,9 +197,9 @@ export function DataCleanupSection() {
         return (
           <View key={category.key} style={styles.card}>
             <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-              <Text style={styles.cardTitle}>{category.title}</Text>
-              <Text style={styles.cardText}>{category.description}</Text>
-              <Text style={styles.countText}>
+              <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{category.title}</Text>
+              <Text style={[styles.cardText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{category.description}</Text>
+              <Text style={[styles.countText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {count == null
                   ? 'Count unavailable'
                   : `${count} row${count === 1 ? '' : 's'} older than ${category.olderThanDays} days`}
@@ -219,7 +219,7 @@ export function DataCleanupSection() {
                 busy,
               }}
             >
-              <Text style={styles.deleteText}>{busy ? 'Deleting...' : 'Delete'}</Text>
+              <Text style={[styles.deleteText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Deleting...' : 'Delete'}</Text>
             </TouchableOpacity>
           </View>
         );

@@ -151,14 +151,14 @@ export default function Help() {
 
         <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
           <View style={styles.contentContainer}>
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Help & Support</Text>
-            <Text style={styles.subtitle}>
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Help & Support</Text>
+            <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               Need assistance? Send us a message.
             </Text>
 
             {/* Name / Email mandatory, registration optional */}
             <View style={styles.fieldContainer}>
-              <Text style={styles.inputLabel}>Your Name *</Text>
+              <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your Name *</Text>
               <TextInput
                 style={styles.fieldInput}
                 placeholder="Enter your full name"
@@ -171,7 +171,7 @@ export default function Help() {
               />
             </View>
             <View style={styles.fieldContainer}>
-              <Text style={styles.inputLabel}>Your Email *</Text>
+              <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your Email *</Text>
               <TextInput
                 style={styles.fieldInput}
                 placeholder="e.g., name@example.com"
@@ -185,7 +185,7 @@ export default function Help() {
               />
             </View>
             <View style={styles.fieldContainer}>
-              <Text style={styles.inputLabel}>Registration Number (Optional)</Text>
+              <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration Number (Optional)</Text>
               <TextInput
                 style={styles.fieldInput}
                 placeholder="Enter if you have one"
@@ -200,7 +200,7 @@ export default function Help() {
 
             {/* Message Input */}
             <View style={styles.messageContainer}>
-              <Text style={styles.inputLabel}>Your Message</Text>
+              <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your Message</Text>
               <TextInput
                 style={styles.textInput}
                 placeholder="Describe your issue or question..."
@@ -223,14 +223,14 @@ export default function Help() {
               accessibilityRole="button"
               accessibilityState={{ disabled: isLoading, busy: isLoading }}
             >
-              <Text style={styles.sendButtonText}>
+              <Text style={[styles.sendButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {isLoading ? 'Sending...' : 'Send Message'}
               </Text>
             </TouchableOpacity>
 
             {/* Help Information */}
             <View style={styles.helpInfoContainer}>
-              <Text style={styles.helpInfoTitle}>Common Issues:</Text>
+              <Text style={[styles.helpInfoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Common Issues:</Text>
               <Text style={styles.helpInfoText}>• Login problems</Text>
               <Text style={styles.helpInfoText}>• Registration issues</Text>
               <Text style={styles.helpInfoText}>• Account approval status</Text>

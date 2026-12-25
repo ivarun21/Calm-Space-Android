@@ -114,12 +114,12 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
     >
       <ChatAvatar name={item.name} pictureIndex={item.profile_picture_index} size={50} />
       <View style={styles.messageContent}>
-        <Text style={styles.senderName}>{item.name || 'Calm Space member'}</Text>
-        <Text style={styles.senderTypeLabel}>{peopleRoleLabel(item.type)}</Text>
+        <Text style={[styles.senderName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.name || 'Calm Space member'}</Text>
+        <Text style={[styles.senderTypeLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{peopleRoleLabel(item.type)}</Text>
       </View>
       <View style={styles.chatButton}>
         <Ionicons name="chatbubble-ellipses-outline" size={16} color="#FFFFFF" />
-        <Text style={styles.chatButtonText}>Chat</Text>
+        <Text style={[styles.chatButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Chat</Text>
       </View>
     </TouchableOpacity>
   );
@@ -130,8 +130,8 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>New Chat</Text>
-          <Text style={styles.headerSubtitle}>Search by name or registration number</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>New Chat</Text>
+          <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Search by name or registration number</Text>
         </View>
         <View style={styles.headerSpacer} />
       </View>
@@ -168,7 +168,7 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
       {term.length < 2 ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="people-outline" size={44} color="#8B7AC8" />
-          <Text style={styles.emptyTitle}>Start a new chat</Text>
+          <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start a new chat</Text>
           <Text style={styles.emptyText}>
             Type a name or registration number and the person will appear here.
           </Text>
@@ -178,14 +178,14 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
       ) : state === 'error' ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="wifi-outline" size={44} color="#8B7AC8" />
-          <Text style={styles.emptyTitle}>Search is not working right now</Text>
+          <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Search is not working right now</Text>
           <Text style={styles.emptyText}>Check your connection. We will keep trying.</Text>
           <AutoRetry onRetry={() => runSearch(term)} />
         </View>
       ) : people.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="search-outline" size={44} color="#8B7AC8" />
-          <Text style={styles.emptyTitle}>No person found</Text>
+          <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No person found</Text>
           <Text style={styles.emptyText}>
             No one found for &quot;{term}&quot;. Try a name or registration number.
           </Text>

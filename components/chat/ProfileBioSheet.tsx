@@ -23,8 +23,8 @@ export function ProfileBioSheet({ visible, name, type, bio, pictureIndex, onClos
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close profile">
         <Pressable style={styles.card} onPress={() => {}}>
           <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={72} />
-          <Text style={styles.name}>{displayName}</Text>
-          {!!role && <Text style={styles.role}>{role}</Text>}
+          <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{displayName}</Text>
+          {!!role && <Text style={[styles.role, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{role}</Text>}
           <ScrollView style={styles.bioScroll} showsVerticalScrollIndicator={false}>
             <Text style={styles.bio}>{text || 'No bio'}</Text>
           </ScrollView>
@@ -34,7 +34,7 @@ export function ProfileBioSheet({ visible, name, type, bio, pictureIndex, onClos
             accessibilityLabel="Close"
             style={styles.closeButton}
           >
-            <Text style={styles.closeText}>Close</Text>
+            <Text style={[styles.closeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Close</Text>
           </TouchableOpacity>
         </Pressable>
       </Pressable>

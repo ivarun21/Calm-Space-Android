@@ -512,7 +512,7 @@ export default function EnhancedDoodle() {
         <View style={{ width: 56, alignItems: 'flex-start' }}>
           <BackButton onPress={handleClose} accessibilityLabel="Go back" />
         </View>
-        <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+        <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
           Digital Doodle
         </Text>
         <View style={{ width: 56, alignItems: 'flex-end' }}>
@@ -571,7 +571,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Text style={{ color: '#5B4BC4', fontWeight: 'bold', fontSize: 12 }}>E</Text>
+          <Text style={{ color: '#5B4BC4', fontWeight: 'bold', fontSize: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>E</Text>
         </TouchableOpacity>
 
         {/* Custom Color Picker Button */}
@@ -597,7 +597,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Text style={{ color: '#7C6BD9', fontWeight: 'bold', fontSize: 14 }}>+</Text>
+          <Text style={{ color: '#7C6BD9', fontWeight: 'bold', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+</Text>
         </TouchableOpacity>
         </ScrollView>
       </View>
@@ -605,10 +605,10 @@ export default function EnhancedDoodle() {
       {/* Brush/Eraser Size Controls */}
       <View style={{ marginHorizontal: 16, marginBottom: 8, backgroundColor: Colors.cardBlue, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingHorizontal: 14, paddingVertical: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ color: '#5B4BC4', fontSize: 14, width: 80, fontWeight: '600' }}>
+          <Text style={{ color: '#5B4BC4', fontSize: 14, width: 80, fontWeight: '600' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {isEraser ? 'Eraser' : 'Brush'} Size:
           </Text>
-          <Text style={{ color: '#7C6BD9', fontSize: 14, fontWeight: 'bold', width: 30 }}>
+          <Text style={{ color: '#7C6BD9', fontSize: 14, fontWeight: 'bold', width: 30 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {isEraser ? eraserSize : brushSize}
           </Text>
           <Slider
@@ -712,7 +712,7 @@ export default function EnhancedDoodle() {
             shadowRadius: 2,
           }}
         >
-          <Ionicons name="trash-outline" size={20} color="#C2436B" /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' }}>Clear</Text>
+          <Ionicons name="trash-outline" size={20} color="#C2436B" /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Clear</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -744,7 +744,7 @@ export default function EnhancedDoodle() {
             flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
           }}
         >
-          <Ionicons name="arrow-undo-outline" size={20} color="#171233" style={{ opacity: paths.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 ? 0.3 : 1 }}>Undo</Text>
+          <Ionicons name="arrow-undo-outline" size={20} color="#171233" style={{ opacity: paths.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 ? 0.3 : 1 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Undo</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -757,7 +757,7 @@ export default function EnhancedDoodle() {
             flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
           }}
         >
-          <Ionicons name="arrow-redo-outline" size={20} color="#171233" style={{ opacity: redoStack.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: redoStack.length === 0 ? 0.3 : 1 }}>Redo</Text>
+          <Ionicons name="arrow-redo-outline" size={20} color="#171233" style={{ opacity: redoStack.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: redoStack.length === 0 ? 0.3 : 1 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Redo</Text>
         </TouchableOpacity>
 
       </View>
@@ -791,7 +791,7 @@ export default function EnhancedDoodle() {
               color: '#171233',
               textAlign: 'center',
               marginBottom: 20,
-            }}>
+            , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               <Ionicons name="color-palette-outline" size={20} color="#171233" /> Custom Color Picker
             </Text>
 
@@ -818,14 +818,14 @@ export default function EnhancedDoodle() {
                 fontWeight: 'bold',
                 color: '#171233',
                 marginTop: 8,
-              }}>
+              , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {customColor.toUpperCase()}
               </Text>
             </View>
 
             {/* Hue Slider */}
             <View style={{ marginBottom: 16 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Hue: {hue}°
               </Text>
               <Slider
@@ -847,7 +847,7 @@ export default function EnhancedDoodle() {
 
             {/* Saturation Slider */}
             <View style={{ marginBottom: 16 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Saturation: {saturation}%
               </Text>
               <Slider
@@ -869,7 +869,7 @@ export default function EnhancedDoodle() {
 
             {/* Lightness Slider */}
             <View style={{ marginBottom: 20 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#5B4BC4', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#5B4BC4', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Lightness: {lightness}%
               </Text>
               <Slider
@@ -891,7 +891,7 @@ export default function EnhancedDoodle() {
 
             {/* Hex Input */}
             <View style={{ marginBottom: 20 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#171233', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Hex Code:
               </Text>
               <TextInput
@@ -939,7 +939,7 @@ export default function EnhancedDoodle() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: '#C2436B', fontSize: 16, fontWeight: 'bold' }}>Cancel</Text>
+                <Text style={{ color: '#C2436B', fontSize: 16, fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -955,7 +955,7 @@ export default function EnhancedDoodle() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: '#059669', fontSize: 16, fontWeight: 'bold' }}>Apply</Text>
+                <Text style={{ color: '#059669', fontSize: 16, fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Apply</Text>
               </TouchableOpacity>
             </View>
           </View>

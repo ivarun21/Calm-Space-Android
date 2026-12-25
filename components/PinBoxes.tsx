@@ -37,7 +37,7 @@ export default function PinBoxes({ value, onChange, onComplete, label, autoFocus
   }, []);
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
       <View style={styles.boxWrap}>
         <Pressable
           style={styles.boxes}
@@ -47,7 +47,7 @@ export default function PinBoxes({ value, onChange, onComplete, label, autoFocus
         >
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <View key={i} style={[styles.box, (value.length === i || (value.length === 6 && i === 5)) && styles.boxActive]}>
-              <Text style={styles.boxText}>{value[i] ? (showDigits ? value[i] : '●') : ''}</Text>
+              <Text style={[styles.boxText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{value[i] ? (showDigits ? value[i] : '●') : ''}</Text>
             </View>
           ))}
         </Pressable>

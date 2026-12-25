@@ -535,16 +535,16 @@ export default function ConsultationPage() {
                 </View>
                 <View style={styles.messageContent}>
                     <View style={styles.messageTop}>
-                        <Text style={styles.senderName}>{displayName}</Text>
-                        <Text style={styles.timestamp}>{formatTimestamp(item.latest_timestamp)}</Text>
+                        <Text style={[styles.senderName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{displayName}</Text>
+                        <Text style={[styles.timestamp, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatTimestamp(item.latest_timestamp)}</Text>
                     </View>
                     <Text style={styles.lastMessage}>{item.latest_message}</Text>
                     {pinnedIds.includes(item.sender_id) && (
-                        <Text style={styles.senderTypeLabel}>
+                        <Text style={[styles.senderTypeLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                             <Ionicons name="pin" size={12} color="#5B4BC4" /> Pinned
                         </Text>
                     )}
-                    <Text style={styles.senderTypeLabel}>{peopleRoleLabel(item.sender_type)}</Text>
+                    <Text style={[styles.senderTypeLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{peopleRoleLabel(item.sender_type)}</Text>
                 </View>
                 {(item.unread_count ?? 0) > 0 && <View style={styles.unreadIndicator} />}
                 {!isSelectMode && (
@@ -595,8 +595,8 @@ export default function ConsultationPage() {
             {/* Header */}
             <View style={styles.header}>
                 <View style={styles.headerTitleContainer}>
-                    <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Consultations</Text>
-                    <Text style={styles.headerSubtitle}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
+                    <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Consultations</Text>
+                    <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
                 </View>
                 <TouchableOpacity
                     onPress={() => router.push('/expert/new-chat' as never)}
@@ -604,7 +604,7 @@ export default function ConsultationPage() {
                     accessibilityLabel="Start a new chat"
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
                     <Ionicons name="create-outline" size={17} color="#FFFFFF" />
-                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>New Chat</Text>
+                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
                 </TouchableOpacity>
             </View>
 
@@ -659,7 +659,7 @@ export default function ConsultationPage() {
                         }}>
                             {allSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                         </View>
-                        <Text style={{ fontSize: 14, fontWeight: '600', color: '#4B4560' }}>Select All</Text>
+                        <Text style={{ fontSize: 14, fontWeight: '600', color: '#4B4560' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Select All</Text>
                     </TouchableOpacity>
                     {selectedIds.length > 0 && (
                         <TouchableOpacity
@@ -673,7 +673,7 @@ export default function ConsultationPage() {
                             accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedIds.length} chats`}
                             style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24, backgroundColor: '#C2436B' }}
                         >
-                            <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF' }}>
+                            <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                                 {allSelected ? 'Delete All' : `Delete (${selectedIds.length})`}
                             </Text>
                         </TouchableOpacity>
@@ -698,20 +698,20 @@ export default function ConsultationPage() {
                             {loadError && !isSearchMode ? (
                                 <>
                                     <Ionicons name="cloud-offline-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
-                                    <Text style={styles.emptyTitle}>Could not load chats</Text>
+                                    <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could not load chats</Text>
                                     <Text style={styles.emptyText}>Check your connection and try again.</Text>
                                     <AutoRetry onRetry={() => { if (profile?.id) void loadMessagesData(profile.id).then(applyMessages); }} />
                                 </>
                             ) : isSearchMode ? (
                                 <>
                                     <Ionicons name="search-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
-                                    <Text style={styles.emptyTitle}>No results</Text>
+                                    <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No results</Text>
                                     <Text style={styles.emptyText}>No chats found for &quot;{searchText.trim()}&quot;. Tap New Chat above to talk to someone new.</Text>
                                 </>
                             ) : (
                                 <>
                                     <Ionicons name="chatbubbles-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
-                                    <Text style={styles.emptyTitle}>No messages yet</Text>
+                                    <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No messages yet</Text>
                                     <Text style={styles.emptyText}>Start a chat with New Chat above. When someone messages you, it will appear here.</Text>
                                 </>
                             )}

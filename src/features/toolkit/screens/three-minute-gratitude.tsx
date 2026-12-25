@@ -405,7 +405,7 @@ export default function ThreeMinuteGratitude() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>3-Minute Gratitude</Text>
+  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>3-Minute Gratitude</Text>
       </View>
 
       {/* Edge-to-edge Android: window resize nahi hoti, isliye chat wala
@@ -414,23 +414,23 @@ export default function ThreeMinuteGratitude() {
       <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.content} contentContainerStyle={[styles.contentContainer, { paddingBottom: scrollPaddingAboveKeyboard(32, keyboardInset) }]} keyboardShouldPersistTaps="handled">
         {/* Timer */}
         <View style={styles.timerCard}>
-          <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{formatTime(timeRemaining)}</Text>
-          <Text style={styles.timerLabel}>Take 3 minutes to reflect</Text>
+          <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{formatTime(timeRemaining)}</Text>
+          <Text style={[styles.timerLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Take 3 minutes to reflect</Text>
           {!timerRunning && (timeRemaining === 180 || timeRemaining === 0) && (
             <TouchableOpacity onPress={startTimer} style={styles.startTimerButton} accessibilityRole="button" accessibilityLabel="Start 3 minute timer">
-              <Text style={styles.startTimerText}>Start Timer</Text>
+              <Text style={[styles.startTimerText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Timer</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {/* Gratitude Input */}
         <View style={styles.inputCard}>
-          <Text style={styles.inputTitle}>What are you grateful for today?</Text>
+          <Text style={[styles.inputTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>What are you grateful for today?</Text>
           <Text style={styles.inputSubtitle}>Write things that bring you joy or peace — even one counts</Text>
 
           {gratitudeInputs.map((value, index) => (
             <View key={index} style={styles.inputContainer}>
-              <Text style={styles.inputNumber}>{index + 1}.</Text>
+              <Text style={[styles.inputNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{index + 1}.</Text>
               <TextInput
                 value={value}
                 onChangeText={(text) => {
@@ -474,10 +474,10 @@ export default function ThreeMinuteGratitude() {
         {/* Previous Entries */}
         {gratitudeEntries.length > 0 && (
           <View style={styles.historyCard}>
-            <Text style={styles.historyTitle}><Ionicons name="book-outline" size={18} color="#171233" /> Your Gratitude Journey</Text>
+            <Text style={[styles.historyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="book-outline" size={18} color="#171233" /> Your Gratitude Journey</Text>
             {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, visibleHistoryCount).map((entry, index) => (
               <View key={entry.id} style={styles.historyEntry}>
-                <Text style={styles.historyDate}>
+                <Text style={[styles.historyDate, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {(() => {
                     const [y, m, d] = entry.date.split('-').map(Number);
                     const localDate = y && m && d ? new Date(y, m - 1, d) : new Date(entry.date);
@@ -500,7 +500,7 @@ export default function ThreeMinuteGratitude() {
                 accessibilityRole="button"
                 accessibilityLabel="Load more gratitude entries"
               >
-                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 15 }}>Load more</Text>
+                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 15 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load more</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -508,7 +508,7 @@ export default function ThreeMinuteGratitude() {
 
         {/* Tips */}
         <View style={styles.tipsCard}>
-          <Text style={styles.tipsTitle}><Ionicons name="bulb-outline" size={17} color="#C99536" /> Gratitude Tips</Text>
+          <Text style={[styles.tipsTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="bulb-outline" size={17} color="#C99536" /> Gratitude Tips</Text>
           <Text style={styles.tipText}>• Be specific about what you&apos;re grateful for</Text>
           <Text style={styles.tipText}>• Focus on people, experiences, or small moments</Text>
           <Text style={styles.tipText}>• Try to feel the emotion, not just list items</Text>

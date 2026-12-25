@@ -57,7 +57,7 @@ export function PasskeySettingsSection() {
       ) : null}
       {available ? items.map((item) => (
         <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-          <Text style={{ color: '#171233', flex: 1 }}>{item.friendlyName}</Text>
+          <Text style={{ color: '#171233', flex: 1 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.friendlyName}</Text>
           <TouchableOpacity disabled={busy} accessibilityRole="button"
             accessibilityLabel={`Remove ${item.friendlyName}`}
             onPress={() => {
@@ -70,7 +70,7 @@ export function PasskeySettingsSection() {
                 } finally { setBusy(false); }
               })();
             }}>
-            <Text style={{ color: '#B3261E', fontWeight: '700' }}>Remove</Text>
+            <Text style={{ color: '#B3261E', fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Remove</Text>
           </TouchableOpacity>
         </View>
       )) : null}

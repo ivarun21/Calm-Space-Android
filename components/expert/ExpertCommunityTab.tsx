@@ -43,8 +43,8 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
         >
           <Image source={profilePics[item.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.avatar} accessible={false} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.authorName}>{item.author_name || 'User'}</Text>
-            <Text style={styles.time}>
+            <Text style={[styles.authorName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.author_name || 'User'}</Text>
+            <Text style={[styles.time, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {authorRoleLabel(item.author_type)}{dateTime ? ` • ${dateTime}` : ''}
             </Text>
           </View>
@@ -70,7 +70,7 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
         )}
       </View>
 
-      {!!item.pending && <Text style={styles.pendingChip}>Posting...</Text>}
+      {!!item.pending && <Text style={[styles.pendingChip, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Posting...</Text>}
       {!!item.content && <Text style={styles.content}>{item.content}</Text>}
 
       {!!item.media_url && isVideo && (
@@ -86,7 +86,7 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
       {!!item.media_url && !isVideo && mediaFailed && (
         <View style={styles.mediaFallback} accessibilityLabel="Post image could not be loaded">
           <Ionicons name="image-outline" size={40} color={'#4B4560'} />
-          <Text style={styles.mediaFallbackText}>Image unavailable</Text>
+          <Text style={[styles.mediaFallbackText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Image unavailable</Text>
         </View>
       )}
 
@@ -97,7 +97,7 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
         accessibilityLabel="View comments on this post"
       >
         <Ionicons name="chatbubble-outline" size={16} color={'#5B4BC4'} />
-        <Text style={styles.commentText}>Comments</Text>
+        <Text style={[styles.commentText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Comments</Text>
       </TouchableOpacity>
     </View>
   );
@@ -174,7 +174,7 @@ export const ExpertCommunityTab = ({
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={[styles.header, { paddingTop: Math.max(50, insets.top + 15) }]}>
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Expert Community</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Expert Community</Text>
         <TouchableOpacity
           style={styles.addButton}
           onPress={onAddPost}

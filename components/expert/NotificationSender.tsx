@@ -44,7 +44,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Send Announcement</Text>
+      <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Send Announcement</Text>
       <TextInput
         style={styles.input}
         placeholder="Title"
@@ -86,7 +86,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
             { text: 'Peer Listeners', onPress: () => setForm({...form, receiver_type: 'PEERS'}) },
           ]);
         }}>
-          <Text style={{ color: '#171233', fontWeight: '600' }}>{AUDIENCE_LABELS[form.receiver_type] ?? 'Everyone'}</Text>
+          <Text style={{ color: '#171233', fontWeight: '600' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{AUDIENCE_LABELS[form.receiver_type] ?? 'Everyone'}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -97,7 +97,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
           accessibilityLabel="Send announcement"
           accessibilityState={{ disabled: isSending, busy: isSending }}
         >
-          {isSending ? <ActivityIndicator color="#fff" accessibilityLabel="Sending announcement" /> : <Text style={styles.sendText}>Send</Text>}
+          {isSending ? <ActivityIndicator color="#fff" accessibilityLabel="Sending announcement" /> : <Text style={[styles.sendText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Send</Text>}
         </TouchableOpacity>
       </View>
     </View>

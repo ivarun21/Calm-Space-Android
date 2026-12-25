@@ -370,7 +370,7 @@ export default function ExpertHome() {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
                 <MaterialCommunityIcons name={timeOfDayIcon().name} size={19} color={timeOfDayIcon().color} />
-                <Text style={{ color: '#4B4560', fontSize: 14, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+                <Text style={{ color: '#4B4560', fontSize: 14, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
               </View>
               <TouchableOpacity
                 onPress={() => setAnnouncementsOpen(true)}
@@ -389,7 +389,7 @@ export default function ExpertHome() {
                 <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FEFCFF' }} />
               </TouchableOpacity>
             </View>
-            <Text style={{ color: '#171233', fontSize: 32, fontWeight: '800', marginTop: 12 }}>{getGreeting()}</Text>
+            <Text style={{ color: '#171233', fontSize: 32, fontWeight: '800', marginTop: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
             <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6, marginBottom: 22 }}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
 
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
@@ -404,10 +404,10 @@ export default function ExpertHome() {
                 </View>
               </View>
               <WindIcon />
-              <Text style={{ color: '#171233', fontSize: 23, fontWeight: '800', marginTop: 14, paddingRight: 112 }}>Breathe</Text>
-              <Text style={{ color: '#5B4BC4', fontSize: 14, fontWeight: '600', marginTop: 4, paddingRight: 112 }}>4-7-8 Technique • 5 min</Text>
+              <Text style={{ color: '#171233', fontSize: 23, fontWeight: '800', marginTop: 14, paddingRight: 112 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Breathe</Text>
+              <Text style={{ color: '#5B4BC4', fontSize: 14, fontWeight: '600', marginTop: 4, paddingRight: 112 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>4-7-8 Technique • 5 min</Text>
               <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 16 }}>
-                <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' }}>Start Session</Text>
+                <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Session</Text>
                 <Ionicons name="arrow-forward" size={14} color="#5B4BC4" />
               </View>
             </TouchableOpacity>
@@ -419,10 +419,10 @@ export default function ExpertHome() {
                 <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center' }}>
                   <JournalIcon />
                 </View>
-                <Text style={{ color: '#9D174D', fontSize: 21, fontWeight: '800', marginTop: 14 }}>Journal</Text>
-                <Text style={{ color: '#9D174D', fontSize: 13, fontWeight: '600', marginTop: 3 }}>Write your thoughts</Text>
+                <Text style={{ color: '#9D174D', fontSize: 21, fontWeight: '800', marginTop: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Journal</Text>
+                <Text style={{ color: '#9D174D', fontSize: 13, fontWeight: '600', marginTop: 3 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Write your thoughts</Text>
                 <View style={{ alignSelf: 'flex-start', backgroundColor: '#F6C3D4', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 }}>
-                  <Text style={{ color: '#9D174D', fontSize: 11, fontWeight: '700' }}>Write today</Text>
+                  <Text style={{ color: '#9D174D', fontSize: 11, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Write today</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create, free canvas, doodle and unwind"
@@ -431,15 +431,15 @@ export default function ExpertHome() {
                 <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center' }}>
                   <CreateIcon />
                 </View>
-                <Text style={{ color: '#171233', fontSize: 21, fontWeight: '800', marginTop: 14 }}>Create</Text>
-                <Text style={{ color: '#4B4560', fontSize: 13, fontWeight: '600', marginTop: 3 }}>Free Canvas</Text>
+                <Text style={{ color: '#171233', fontSize: 21, fontWeight: '800', marginTop: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Create</Text>
+                <Text style={{ color: '#4B4560', fontSize: 13, fontWeight: '600', marginTop: 3 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Free Canvas</Text>
                 <View style={{ alignSelf: 'flex-start', backgroundColor: '#C9D6F6', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 }}>
-                  <Text style={{ color: '#35509E', fontSize: 11, fontWeight: '700' }}>Doodle & unwind</Text>
+                  <Text style={{ color: '#35509E', fontSize: 11, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Doodle & unwind</Text>
                 </View>
               </TouchableOpacity>
             </View>
 
-            <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', marginTop: 8, marginBottom: 14 }}>Your Space</Text>
+            <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', marginTop: 8, marginBottom: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your Space</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
               <ActionButton icon="people" label="My Clients" tint="#EFE9FB" ink="#5B4BC4" onPress={() => router.push('/expert/expert-client')} />
               <ActionButton icon="chatbubbles" label="Consultations" tint="#FBDCE6" ink="#9D174D" badge={unreadMessages} onPress={() => router.push(`/expert/consultation`)} />
@@ -572,7 +572,7 @@ export default function ExpertHome() {
             style={{ backgroundColor: '#F7F0FE', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, maxHeight: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233' }}>Announcements</Text>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Announcements</Text>
               <TouchableOpacity
                 onPress={() => setAnnouncementsOpen(false)}
                 accessibilityRole="button"
@@ -628,7 +628,7 @@ const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5
       <Ionicons name={icon} size={30} color={ink} />
       <UnreadBadge count={badge ?? 0} />
     </View>
-    <Text style={{ color: '#171233', fontSize: 14, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
+    <Text style={{ color: '#171233', fontSize: 14, fontWeight: '700', textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
   </TouchableOpacity>
 );
 

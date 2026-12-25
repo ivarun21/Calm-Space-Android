@@ -43,15 +43,15 @@ export const PermissionRationaleModal: React.FC<PermissionRationaleModalProps> =
             <View style={styles.iconContainer} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Ionicons name={iconName} size={48} color={'#5B4BC4'} />
             </View>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{title}</Text>
             <Text style={styles.description}>{description}</Text>
             
             <TouchableOpacity activeOpacity={0.85} style={styles.confirmButton} onPress={handleConfirm} accessibilityRole="button" accessibilityLabel={buttonText}>
-              <Text style={styles.confirmButtonText}>{buttonText}</Text>
+              <Text style={[styles.confirmButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{buttonText}</Text>
             </TouchableOpacity>
             
             <TouchableOpacity activeOpacity={0.85} style={styles.cancelButton} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Not now">
-              <Text style={styles.cancelButtonText}>Not Now</Text>
+              <Text style={[styles.cancelButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Not Now</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>

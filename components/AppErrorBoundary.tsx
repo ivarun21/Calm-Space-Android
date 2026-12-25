@@ -44,7 +44,7 @@ export default class AppErrorBoundary extends React.Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     return (
       <View style={styles.wrap}>
-        <Text style={styles.title}>Something went wrong</Text>
+        <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Something went wrong</Text>
         <Text style={styles.body}>
           This screen could not be shown. Please go back.
         </Text>
@@ -54,7 +54,7 @@ export default class AppErrorBoundary extends React.Component<Props, State> {
           accessibilityRole="button"
           accessibilityLabel={this.props.recoverLabel ?? 'Go back'}
         >
-          <Text style={styles.buttonText}>{this.props.recoverLabel ?? 'Go back'}</Text>
+          <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{this.props.recoverLabel ?? 'Go back'}</Text>
         </TouchableOpacity>
       </View>
     );

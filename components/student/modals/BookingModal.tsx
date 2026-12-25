@@ -242,7 +242,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               accessibilityState={{ disabled: booking }}>
               <Ionicons name="arrow-back" size={20} color="#171233" />
             </TouchableOpacity>
-            <Text style={styles.title}>
+            <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {step === 'directory' ? `${roleLabel} Directory`
                 : step === 'profile' ? `${roleLabel} Profile`
                 : step === 'booking' ? 'Book a Session' : 'Request Sent'}
@@ -295,8 +295,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     <View style={styles.dirTop}>
                       <Image source={picFor(e)} style={styles.dirPic} />
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.dirName}>{e.name || roleLabel}</Text>
-                        <Text style={styles.dirRole}>{e.course?.trim() || roleLabel}</Text>
+                        <Text style={[styles.dirName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{e.name || roleLabel}</Text>
+                        <Text style={[styles.dirRole, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{e.course?.trim() || roleLabel}</Text>
                       </View>
                     </View>
                     {!!e.bio && <Text style={styles.dirBio}>{e.bio}</Text>}
@@ -305,12 +305,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     <TouchableOpacity onPress={() => openMessage(e)} style={styles.messageBtn}
                       accessibilityRole="button" accessibilityLabel={`Message ${e.name || roleLabel}`}>
                       <Ionicons name="chatbubble-outline" size={16} color="#2E6BD8" />
-                      <Text style={styles.messageText}>Message</Text>
+                      <Text style={[styles.messageText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Message</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => handleExpertSelect(e)} style={styles.bookSessionBtn}
                       accessibilityRole="button" accessibilityLabel={`Book session with ${e.name || roleLabel}`}>
                       <Ionicons name="calendar-outline" size={16} color="#FFFFFF" />
-                      <Text style={styles.bookSessionText}>Book Session</Text>
+                      <Text style={[styles.bookSessionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Book Session</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -320,30 +320,30 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             {step === 'profile' && selectedExpert && (<>
               <View style={styles.profileHead}>
                 <Image source={picFor(selectedExpert)} style={styles.profilePic} />
-                <Text style={styles.profileName}>{selectedExpert.name || roleLabel}</Text>
-                <Text style={styles.profileRole}>{selectedExpert.course?.trim() || roleLabel}</Text>
+                <Text style={[styles.profileName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>
+                <Text style={[styles.profileRole, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.course?.trim() || roleLabel}</Text>
               </View>
               <View style={styles.statRow}>
                 <View style={[styles.statCard, { backgroundColor: '#EAF3EC' }]}>
                   <Ionicons name="school-outline" size={20} color="#4B4560" />
-                  <Text style={styles.statLab}>ROLE</Text>
-                  <Text style={styles.statVal}>{roleLabel}</Text>
+                  <Text style={[styles.statLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>ROLE</Text>
+                  <Text style={[styles.statVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{roleLabel}</Text>
                 </View>
                 <View style={[styles.statCard, { backgroundColor: '#EFE9FB' }]}>
                   <Ionicons name="book-outline" size={20} color="#4B4560" />
-                  <Text style={styles.statLab}>FACULTY</Text>
-                  <Text style={styles.statVal}>{selectedExpert.course?.trim() || '—'}</Text>
+                  <Text style={[styles.statLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>FACULTY</Text>
+                  <Text style={[styles.statVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.course?.trim() || '—'}</Text>
                 </View>
               </View>
-              <Text style={styles.aboutTitle}><Ionicons name="person-outline" size={16} color="#171233" /> About Me</Text>
+              <Text style={[styles.aboutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="person-outline" size={16} color="#171233" /> About Me</Text>
               <Text style={styles.aboutText}>
                 {selectedExpert.bio?.trim() || 'No bio added yet. You can message them or book a session below.'}
               </Text>
               {!!selectedExpert.course?.trim() && (<>
-                <Text style={styles.aboutTitle}><Ionicons name="locate-outline" size={16} color="#171233" /> Specialties</Text>
+                <Text style={[styles.aboutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="locate-outline" size={16} color="#171233" /> Specialties</Text>
                 <View style={styles.chipRow}>
                   <View style={[styles.chip, { backgroundColor: '#DCE8D8' }]}>
-                    <Text style={styles.chipText}>{selectedExpert.course.trim()}</Text>
+                    <Text style={[styles.chipText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.course.trim()}</Text>
                   </View>
                 </View>
               </>)}
@@ -351,12 +351,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <TouchableOpacity onPress={() => openMessage(selectedExpert)} style={styles.darkBtn}
                   accessibilityRole="button" accessibilityLabel={`Message ${selectedExpert.name || roleLabel}`}>
                   <Ionicons name="chatbubble-outline" size={17} color="#FFFFFF" />
-                  <Text style={styles.darkBtnText}>Message</Text>
+                  <Text style={[styles.darkBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Message</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => handleExpertSelect(selectedExpert)} style={styles.darkBtn}
                   accessibilityRole="button" accessibilityLabel="Book a Session">
                   <Ionicons name="calendar-outline" size={17} color="#FFFFFF" />
-                  <Text style={styles.darkBtnText}>Book a Session</Text>
+                  <Text style={[styles.darkBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Book a Session</Text>
                 </TouchableOpacity>
               </View>
             </>)}
@@ -365,13 +365,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <View style={styles.darkCard}>
                 <Image source={picFor(selectedExpert)} style={styles.darkPic} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.darkName}>{selectedExpert.name || roleLabel}</Text>
-                  <Text style={styles.darkSub}>{selectedExpert.course?.trim() || roleLabel}</Text>
+                  <Text style={[styles.darkName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>
+                  <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.course?.trim() || roleLabel}</Text>
                 </View>
               </View>
 
               <View style={styles.sectionRow}>
-                <Text style={styles.sectionTitle}>Select Date</Text>
+                <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Select Date</Text>
                 <Text style={styles.monthLab}>{(selectedDate ? new Date(`${selectedDate}T00:00:00`) : new Date()).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -386,13 +386,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       <Text style={[styles.dateDow, selected && styles.dateTextActive]}>
                         {d.toLocaleDateString(undefined, { weekday: 'short' })}
                       </Text>
-                      <Text style={[styles.dateDay, selected && styles.dateTextActive]}>{d.getDate()}</Text>
+                      <Text style={[styles.dateDay, selected && styles.dateTextActive, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{d.getDate()}</Text>
                     </TouchableOpacity>
                   );
                 })}
               </ScrollView>
 
-              <Text style={styles.sectionTitle}>Available Slots</Text>
+              <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Available Slots</Text>
               {!selectedDate ? (
                 <Text style={styles.infoText}>Select a date to see available times.</Text>
               ) : loadingSlots ? (
@@ -406,7 +406,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <Text style={styles.infoText}>No available times for this date.</Text>
               ) : slotGroups.map((group) => (
                 <View key={group.label}>
-                  <Text style={styles.slotGroupLab}>
+                  <Text style={[styles.slotGroupLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     <Ionicons name={group.label === 'Morning' ? 'sunny-outline' : group.label === 'Afternoon' ? 'partly-sunny-outline' : 'moon-outline'} size={13} color="#5B4BC4" />{' '}{group.label.toUpperCase()}
                   </Text>
                   <View style={styles.optionsWrap}>
@@ -423,7 +423,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                           style={[styles.slotPill, selected && styles.slotPillActive]}
                           accessibilityRole="button" accessibilityLabel={`Time ${label}`}
                           accessibilityState={{ selected }}>
-                          <Text style={[styles.slotText, selected && styles.slotTextActive]}>{label}</Text>
+                          <Text style={[styles.slotText, selected && styles.slotTextActive, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
                         </TouchableOpacity>
                       );
                     })}
@@ -432,7 +432,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               ))}
 
               {type === 'EXPERT' && !!selectedTime && (<>
-                <Text style={styles.sectionTitle}>Session Mode</Text>
+                <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Session Mode</Text>
                 <View style={styles.optionsWrap}>
                   {(['online', 'offline'] as const).map((mode) => (
                     <TouchableOpacity key={mode} onPress={() => { setBookingMode(mode); setBookingError(null); }}
@@ -449,7 +449,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </>)}
 
               {!!selectedTime && (<>
-                <Text style={styles.sectionTitle}>Reason (optional)</Text>
+                <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reason (optional)</Text>
                 <TextInput value={reason} onChangeText={setReason}
                   placeholder="Anything you want them to know before the session"
                   placeholderTextColor={'#4B4560'} style={styles.reasonInput}
@@ -467,7 +467,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 accessibilityRole="button" accessibilityLabel="Send booking request"
                 accessibilityState={{ disabled: !selectedTime || (type === 'EXPERT' && !bookingMode) || booking, busy: booking }}>
                 {booking ? <ActivityIndicator color="#FFFFFF" accessibilityLabel="Booking session" />
-                  : <Text style={styles.confirmText}>Send Request</Text>}
+                  : <Text style={[styles.confirmText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Send Request</Text>}
               </TouchableOpacity>
             </>)}
 
@@ -476,41 +476,41 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <View style={styles.checkCircle}>
                   <Ionicons name="checkmark" size={36} color="#FFFFFF" />
                 </View>
-                <Text style={styles.confirmTitle}>Request Sent</Text>
-                <Text style={styles.confirmSub}>
+                <Text style={[styles.confirmTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Request Sent</Text>
+                <Text style={[styles.confirmSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   Your session request has been sent. It is not confirmed yet — it will be confirmed once the {roleLabel.toLowerCase()} approves it.
                   {reasonDropped ? ' Your reason could not be saved, so they will not see it.' : ''}
                 </Text>
               </View>
               <View style={styles.summaryCard}>
-                <Text style={styles.summaryLab}>SESSION SUMMARY</Text>
+                <Text style={[styles.summaryLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SESSION SUMMARY</Text>
                 <View style={styles.dirTop}>
                   <Image source={picFor(selectedExpert)} style={styles.darkPic} />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.darkSub}>{roleLabel}</Text>
-                    <Text style={styles.darkName}>{selectedExpert.name || roleLabel}</Text>
+                    <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{roleLabel}</Text>
+                    <Text style={[styles.darkName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>
                   </View>
                 </View>
                 <View style={styles.summaryRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.summaryLab}><Ionicons name="calendar-outline" size={13} color="#5B4BC4" /> DATE</Text>
-                    <Text style={styles.summaryVal}>
+                    <Text style={[styles.summaryLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="calendar-outline" size={13} color="#5B4BC4" /> DATE</Text>
+                    <Text style={[styles.summaryVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                       {selectedDate ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : '—'}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.summaryLab}><Ionicons name="time-outline" size={13} color="#5B4BC4" /> TIME</Text>
-                    <Text style={styles.summaryVal}>{selectedTime ? formatSlotTime(selectedTime) : '—'}{bookingMode ? ` • ${bookingMode === 'online' ? 'Online' : 'In person'}` : ''}</Text>
+                    <Text style={[styles.summaryLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="time-outline" size={13} color="#5B4BC4" /> TIME</Text>
+                    <Text style={[styles.summaryVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedTime ? formatSlotTime(selectedTime) : '—'}{bookingMode ? ` • ${bookingMode === 'online' ? 'Online' : 'In person'}` : ''}</Text>
                   </View>
                 </View>
               </View>
               <TouchableOpacity onPress={onClose} style={styles.confirmBtn}
                 accessibilityRole="button" accessibilityLabel="Done">
-                <Text style={styles.confirmText}>Done</Text>
+                <Text style={[styles.confirmText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Done</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => { onClose(); router.replace('/student/student-home' as never); }}
                 style={styles.backHomeBtn} accessibilityRole="button" accessibilityLabel="Back to Home">
-                <Text style={styles.backHomeText}>Back to Home</Text>
+                <Text style={[styles.backHomeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Back to Home</Text>
               </TouchableOpacity>
             </>)}
           </ScrollView>

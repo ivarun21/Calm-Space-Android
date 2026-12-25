@@ -77,10 +77,10 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
     <View style={[styles.card, { borderLeftColor: user.request_status ? getStatusColor(user.request_status) : getTypeColor(user.type) }]}>
       <View style={styles.header}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{(user.name || 'U').charAt(0).toUpperCase()}</Text>
+          <Text style={[styles.avatarText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{(user.name || 'U').charAt(0).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-          <Text style={styles.userName}>{user.name}</Text>
+          <Text style={[styles.userName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.name}</Text>
           <Text style={styles.userSub}>User #{user.reg_no || '—'}</Text>
           {isReviewerAccount(user) ? (
             <Text style={styles.reviewerNote}>
@@ -90,45 +90,45 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <View style={[styles.badge, { backgroundColor: getTypeColor(user.type) }]}>
-            <Text style={styles.badgeText}>{user.type}</Text>
+            <Text style={[styles.badgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.type}</Text>
           </View>
           {!!user.request_status && (
             <View style={[styles.statusBadge, { backgroundColor: getStatusColor(user.request_status) }]}>
-              <Text style={styles.statusText}>{user.request_status.toUpperCase()}</Text>
+              <Text style={[styles.statusText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.request_status.toUpperCase()}</Text>
             </View>
           )}
         </View>
       </View>
 
       <View style={styles.detailsSection}>
-        <Text style={styles.sectionTitle}>Registration</Text>
+        <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration</Text>
         <View style={styles.row}>
           <View style={styles.col}>
-            <Text style={styles.label}>REG. NUMBER</Text>
-            <Text style={styles.value}>{user.reg_no || 'N/A'}</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>REG. NUMBER</Text>
+            <Text style={[styles.value, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.reg_no || 'N/A'}</Text>
           </View>
           <View style={styles.col}>
-            <Text style={styles.label}>PHONE</Text>
-            <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{user.phone || 'N/A'}</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>PHONE</Text>
+            <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{user.phone || 'N/A'}</Text>
           </View>
         </View>
 
         <View style={{ marginTop: 12 }}>
-            <Text style={styles.sectionTitle}>Contact</Text>
+            <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Contact</Text>
             <View style={styles.row}>
               <View style={styles.col}>
-                <Text style={styles.label}>EMAIL</Text>
-                <Text style={styles.value}>{user.email || 'N/A'}</Text>
+                <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>EMAIL</Text>
+                <Text style={[styles.value, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.email || 'N/A'}</Text>
               </View>
               <View style={styles.col}>
-                <Text style={styles.label}>COURSE</Text>
-                <Text style={styles.value}>{user.course || 'N/A'}</Text>
+                <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>COURSE</Text>
+                <Text style={[styles.value, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.course || 'N/A'}</Text>
               </View>
             </View>
         </View>
 
         {roleChangeLocked ? (
-          <Text style={styles.roleLockedNote}>
+          <Text style={[styles.roleLockedNote, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {isSelf
               ? 'This is your own account, so its user type cannot be changed here.'
               : 'Support Team accounts cannot be changed to another user type here.'}
@@ -140,7 +140,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           accessibilityRole="button"
           accessibilityLabel={`Change user type for ${user.name}, currently ${user.type}`}
         >
-          <Text style={styles.changeTypeText}>Change User Type</Text>
+          <Text style={[styles.changeTypeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change User Type</Text>
           <View style={styles.currentTypeBadge}>
             <Text style={styles.currentTypeText}>Current: {user.type}</Text>
           </View>
@@ -154,7 +154,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
             accessibilityRole="button"
             accessibilityLabel={blocked ? `Unblock ${user.name}` : `Block ${user.name}`}
           >
-            <Text style={styles.blockText}>{blocked ? 'Unblock User' : 'Block User'}</Text>
+            <Text style={[styles.blockText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{blocked ? 'Unblock User' : 'Block User'}</Text>
           </TouchableOpacity>
         )}
 
@@ -165,7 +165,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
           accessibilityLabel={`${detailsOpen ? 'Hide' : 'View'} profile details for ${user.name}`}
           accessibilityState={{ expanded: detailsOpen }}
         >
-          <Text style={styles.detailsText}>{detailsOpen ? 'Hide Details' : 'View Details'}</Text>
+          <Text style={[styles.detailsText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{detailsOpen ? 'Hide Details' : 'View Details'}</Text>
         </TouchableOpacity>
 
         {detailsOpen && (
@@ -180,8 +180,8 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
               ['Community posts', counts ? (counts.communityPostCount ?? '—') : '—'],
             ] as [string, string | number][]).map(([label, value]) => (
               <View key={label} style={styles.detailRow}>
-                <Text style={styles.detailLabel}>{label}</Text>
-                <Text style={styles.detailValue}>{value}</Text>
+                <Text style={[styles.detailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
+                <Text style={[styles.detailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{value}</Text>
               </View>
             ))}
             <Text style={styles.privacyNote}>
@@ -201,7 +201,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
             accessibilityLabel={`Delete user ${user.name} from the database`}
             accessibilityState={{ disabled: Boolean(deletingUser), busy: Boolean(deletingUser) }}
           >
-            <Text style={styles.deleteUserText}>
+            <Text style={[styles.deleteUserText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {deletingUser ? 'Deleting...' : 'Delete User'}
             </Text>
           </TouchableOpacity>
@@ -216,7 +216,7 @@ export const AdminUserCard: React.FC<AdminUserCardProps> = ({
             accessibilityLabel={`Remove authenticator for ${user.name}`}
             accessibilityState={{ disabled: Boolean(removingAuthenticator), busy: Boolean(removingAuthenticator) }}
           >
-            <Text style={styles.removeAuthenticatorText}>
+            <Text style={[styles.removeAuthenticatorText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {removingAuthenticator ? 'Removing...' : 'Remove Authenticator'}
             </Text>
           </TouchableOpacity>

@@ -41,7 +41,7 @@ export const ReportReasonHost: React.FC = () => {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.title}>Report</Text>
+            <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Report</Text>
             <Text style={styles.description}>
               Why are you reporting this? Our team will review it. The other
               user will not be told who reported them.
@@ -57,7 +57,7 @@ export const ReportReasonHost: React.FC = () => {
                 accessibilityLabel={`Report for ${reason}`}
                 accessibilityState={{ disabled: submitting, busy: submitting }}
               >
-                <Text style={styles.reasonButtonText}>{reason}</Text>
+                <Text style={[styles.reasonButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{reason}</Text>
               </TouchableOpacity>
             ))}
 
@@ -69,7 +69,7 @@ export const ReportReasonHost: React.FC = () => {
               accessibilityLabel="Cancel report"
               accessibilityState={{ disabled: submitting }}
             >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+              <Text style={[styles.cancelButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>

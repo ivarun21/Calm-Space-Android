@@ -49,7 +49,7 @@ export function ChatNicknameModal({ visible, initialNickname, onClose, onSave }:
       >
         <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 16, width: '100%', maxWidth: 400, alignSelf: 'center', maxHeight: '88%' }}>
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: '#171233', marginBottom: 8 }}>Change nickname</Text>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: '#171233', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change nickname</Text>
             <TextInput
               value={value}
               onChangeText={setValue}
@@ -79,7 +79,7 @@ export function ChatNicknameModal({ visible, initialNickname, onClose, onSave }:
                 style={{ marginRight: 12, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}
                 activeOpacity={0.7}
               >
-                <Text style={{ fontSize: 16, color: '#171233' }}>Cancel</Text>
+                <Text style={{ fontSize: 16, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={save}
@@ -88,7 +88,7 @@ export function ChatNicknameModal({ visible, initialNickname, onClose, onSave }:
                 style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}
                 activeOpacity={0.7}
               >
-                <Text style={{ fontSize: 16, fontWeight: '700', color: '#5B4BC4' }}>Save</Text>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: '#5B4BC4' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Save</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>

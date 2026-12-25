@@ -457,17 +457,17 @@ useEffect(() => {
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
       <TouchableOpacity onPress={() => router.push('/help')} style={styles.helpButton} accessibilityRole="button" accessibilityLabel="Help">
-        <Text style={styles.helpButtonText}>Help</Text>
+        <Text style={[styles.helpButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Help</Text>
       </TouchableOpacity>
       <KeyboardAvoidingView style={[styles.keyboard, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
           <View style={styles.logoWrap}><SplashLogo size={190} /></View>
-          <Text style={styles.welcomeTitle}>Welcome Back</Text>
+          <Text style={[styles.welcomeTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Welcome Back</Text>
 
-          <Text style={styles.inputLabel}>Email-Id / Registration No.</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email-Id / Registration No.</Text>
           <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#6E6A85" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
 
-          <Text style={styles.inputLabel}>Password</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Password</Text>
           <View style={styles.passwordContainer}>
             <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#6E6A85" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
             <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
@@ -476,23 +476,23 @@ useEffect(() => {
           </View>
 
           <TouchableOpacity style={styles.forgotWrap} onPress={() => router.push('/forgot-password')} accessibilityRole="button" accessibilityLabel="Forgot Password">
-            <Text style={styles.forgotText}>Forgot Password?</Text>
+            <Text style={[styles.forgotText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Forgot Password?</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.loginButton, isLoading && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading} accessibilityRole="button" accessibilityLabel="Log-In" accessibilityState={{ disabled: isLoading, busy: isLoading }}>
             {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
-            <Text style={styles.loginButtonText}>{isLoading ? 'Logging in...' : 'Log-In'}</Text>
+            <Text style={[styles.loginButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isLoading ? 'Logging in...' : 'Log-In'}</Text>
           </TouchableOpacity>
 
           {isPasskeyAvailable() ? (
             <TouchableOpacity style={styles.passkeyWrap} disabled={isLoading} onPress={() => { void (async () => { try { const r = await withNetworkTimeout(signInWithPasskey(), AUTH_TIMEOUTS.authMs, 'Passkey sign in'); if (!r.ok) Toast.show({ type: 'error', text1: r.error }); } catch { Toast.show({ type: 'error', text1: 'This is taking too long', text2: 'Please sign in with your password instead.' }); } })(); }} accessibilityRole="button" accessibilityLabel="Sign in with passkey">
-              <Text style={styles.passkeyText}>Sign in with passkey</Text>
+              <Text style={[styles.passkeyText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Sign in with passkey</Text>
             </TouchableOpacity>
           ) : null}
 
           <View style={styles.signupRow}>
-            <Text style={styles.signupText}>Create an account? </Text>
+            <Text style={[styles.signupText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Create an account? </Text>
             <TouchableOpacity onPress={() => router.push('/student-register')} accessibilityRole="button" accessibilityLabel="Sign-Up">
-              <Text style={styles.signupLink}>Sign-Up</Text>
+              <Text style={[styles.signupLink, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Sign-Up</Text>
             </TouchableOpacity>
           </View>
           <MedicalDisclaimer />

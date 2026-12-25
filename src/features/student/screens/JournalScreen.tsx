@@ -628,7 +628,7 @@ export default function Journal() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
             <BackButton onPress={leaveJournal} accessibilityLabel="Go back" />
-            <Text style={{ color: '#171233', fontSize: 28, fontWeight: '800' }}>My Journal</Text>
+            <Text style={{ color: '#171233', fontSize: 28, fontWeight: '800' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>My Journal</Text>
           </View>
           <TouchableOpacity onPress={() => { if (searchOpen) { setSearchQuery(''); setVisibleCount(30); } setSearchOpen((v) => !v); }}
             style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' }}
@@ -655,7 +655,7 @@ export default function Journal() {
             accessibilityRole="button" accessibilityLabel="Previous month">
             <Ionicons name="chevron-back" size={20} color="#171233" />
           </TouchableOpacity>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
           </Text>
           <TouchableOpacity
@@ -690,7 +690,7 @@ export default function Journal() {
                       style={{ width: 44, height: 44, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? '#171233' : hasEntry ? '#DDF0E2' : 'transparent', borderWidth: hasEntry ? 2.5 : 0, borderColor: '#2E7D52', opacity: key > getLocalDateKey() ? 0.3 : 1 }}
                       accessibilityRole="button" accessibilityLabel={`Journal date ${key}${hasEntry ? ', has entry' : ''}`}
                       accessibilityState={{ selected, disabled: key > getLocalDateKey() }}>
-                      <Text style={{ fontSize: 15, fontWeight: selected || hasEntry ? '800' : '500', color: selected ? '#FFFFFF' : hasEntry ? '#1E5B3A' : '#4B4560' }}>{day}</Text>
+                      <Text style={{ fontSize: 15, fontWeight: selected || hasEntry ? '800' : '500', color: selected ? '#FFFFFF' : hasEntry ? '#1E5B3A' : '#4B4560' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{day}</Text>
                     </TouchableOpacity>
                   ) : <View style={{ width: 44, height: 44 }} />}
                 </View>
@@ -699,7 +699,7 @@ export default function Journal() {
           })()}
         </View>
 
-        <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', marginBottom: 12 }}>
+        <Text style={{ fontSize: 19, fontWeight: '800', color: '#171233', marginBottom: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           {selectedDate === getLocalDateKey()
             ? "Today's Reflection"
             : `Reflection — ${new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`}
@@ -716,14 +716,14 @@ export default function Journal() {
             accessibilityState={{ selected: listening }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 18, borderRadius: 24, backgroundColor: listening ? '#B3261E' : '#5B4BC4' }}>
             <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color="#FFFFFF" />
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {listening ? 'Listening… tap to stop' : 'Speak to write'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setVoiceLang(voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN')}
             accessibilityRole="button" accessibilityLabel="Voice language"
             style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 }}>
+            <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {voiceLang === 'hi-IN' ? 'हिंदी' : 'English'}
             </Text>
           </TouchableOpacity>
@@ -735,7 +735,7 @@ export default function Journal() {
           </TouchableOpacity>
         )}
 
-        <Text style={{ fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#4B4560', marginTop: 24, marginBottom: 12 }}>RECENT</Text>
+        <Text style={{ fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#4B4560', marginTop: 24, marginBottom: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>RECENT</Text>
         {filteredJournal.slice(0, visibleCount).map((entry, i) => {
           const d = new Date(`${entry.date}T00:00:00`);
           const title = entry.text.trim().split('\n')[0] || 'Journal entry';
@@ -746,7 +746,7 @@ export default function Journal() {
               style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
                 borderLeftWidth: 5, borderLeftColor: ['#7FB069', '#E8A33D', '#2E6BD8', '#E9A5B4'][i % 4],
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' }}>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 <Ionicons name={entry.date === getLocalDateKey() ? 'sunny-outline' : 'moon-outline'} size={15} color="#5B4BC4" /> {title}
               </Text>
               <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>
@@ -757,7 +757,7 @@ export default function Journal() {
           );
         })}
         {filteredGratitude.length > 0 && (
-          <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233', marginTop: 8, marginBottom: 12 }}>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233', marginTop: 8, marginBottom: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             <Ionicons name="heart" size={17} color="#C99536" /> Saved Gratitude Entries
           </Text>
         )}
@@ -767,7 +767,7 @@ export default function Journal() {
               style={{ backgroundColor: '#F7F0FE', borderRadius: 20, padding: 14, marginBottom: 12,
                 borderLeftWidth: 5, borderLeftColor: '#E8A33D',
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#171233' }}><Ionicons name="heart" size={15} color="#C99536" /> Gratitude</Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="heart" size={15} color="#C99536" /> Gratitude</Text>
               <Text style={{ fontSize: 13, color: '#4B4560', marginTop: 4 }}>{formatDateKey(entry.date)}{entry.date === getLocalDateKey() ? ' • Today' : ''}</Text>
               {entry.items.map((item, i) => (
                 <Text key={i} style={{ fontSize: 14, color: '#4B4560', lineHeight: 20, marginTop: 4 }}>• {item}</Text>
@@ -783,7 +783,7 @@ export default function Journal() {
           <TouchableOpacity onPress={() => setVisibleCount((count) => count + 30)}
             style={{ minHeight: 52, borderRadius: 26, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}
             accessibilityRole="button" accessibilityLabel="Load more entries">
-            <Text style={{ fontSize: 15, fontWeight: '700', color: '#171233' }}>Load more entries</Text>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load more entries</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -804,7 +804,7 @@ export default function Journal() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8 }}
             accessibilityLabel="Entry autosaved">
             <Ionicons name="checkmark-circle-outline" size={16} color="#2E7D52" />
-            <Text style={{ color: '#4B4560', fontSize: 13, fontWeight: '600' }}>Autosaved</Text>
+            <Text style={{ color: '#4B4560', fontSize: 13, fontWeight: '600' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Autosaved</Text>
           </View>
         )}
       </View>
@@ -833,13 +833,13 @@ export default function Journal() {
             borderColor: colors.border,
           }}>
             <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Text style={{ color: colors.text, fontSize: 24, fontWeight: '700', marginBottom: 20, textAlign: 'center' }}>
+            <Text style={{ color: colors.text, fontSize: 24, fontWeight: '700', marginBottom: 20, textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               Customize Background
             </Text>
 
             {/* Pastel depth toggle (bright only) */}
             <View style={{ marginBottom: 20 }}>
-              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 10 }}>
+              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 10 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Theme Mode
               </Text>
               <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -891,7 +891,7 @@ export default function Journal() {
 
             {/* Background Options */}
             <View style={{ marginBottom: 20 }}>
-              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 10 }}>
+              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 10 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Background Theme
               </Text>
               <TouchableOpacity
@@ -925,7 +925,7 @@ export default function Journal() {
                 borderColor: '#D9CFF5',
               }}
             >
-              <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 16 }}>Done</Text>
+              <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 16 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Done</Text>
             </TouchableOpacity>
             </ScrollView>
           </View>
@@ -948,7 +948,7 @@ export default function Journal() {
             borderColor: colors.border,
             elevation: 4,
           }}>
-            <Text style={{ color: colors.text, fontSize: 22, fontWeight: '700', marginBottom: 8, textAlign: 'center' }}>
+            <Text style={{ color: colors.text, fontSize: 22, fontWeight: '700', marginBottom: 8, textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               3 Things You&apos;re Grateful For
             </Text>
             <Text style={{ color: colors.text, fontSize: 15, marginBottom: 16, textAlign: 'center', lineHeight: 21, opacity: 0.8 }}>
@@ -1002,7 +1002,7 @@ export default function Journal() {
               disabled={gratitudeInputs.every(i => !i.trim()) || gratitudeSaved}
               accessibilityState={{ disabled: gratitudeInputs.every(i => !i.trim()) || gratitudeSaved }}
             >
-              <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 16 }}>
+              <Text style={{ color: '#5B4BC4', fontWeight: '600', fontSize: 16 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color="#5B4BC4" /> {gratitudeSaved ? 'Saved!' : 'Save Entry'}
               </Text>
             </TouchableOpacity>
@@ -1013,7 +1013,7 @@ export default function Journal() {
               accessibilityRole="button"
               accessibilityLabel="Close gratitude entry"
             >
-              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '500', opacity: 0.7 }}>Close</Text>
+              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '500', opacity: 0.7 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Close</Text>
             </TouchableOpacity>
 
             {/* Previous entries */}
@@ -1028,7 +1028,7 @@ export default function Journal() {
                 borderWidth: 1,
                 borderColor: colors.border,
               }}>
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16, marginBottom: 10, textAlign: 'center' }}>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16, marginBottom: 10, textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   Saved Entries
                 </Text>
                 {sortedGratitude.map((entry, idx) => (
@@ -1041,7 +1041,7 @@ export default function Journal() {
                     borderLeftColor: '#5B4BC4',
                     elevation: 2,
                   }}>
-                    <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15, marginBottom: 6 }}>
+                    <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15, marginBottom: 6 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                       <Ionicons name="calendar-outline" size={14} color="#4B4560" /> {formatDateKey(entry.date)}
                     </Text>
                     {entry.items.map((item, i) => (

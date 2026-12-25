@@ -187,12 +187,12 @@ export default function ProfileDetailsGate({ userId, active = true }: {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.title}>Update Your Profile</Text>
+            <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Update Your Profile</Text>
             <Text style={styles.subtitle}>
               Please add your registration number, phone number and
               date of birth. These are needed if you ever forget your password.
             </Text>
-            <Text style={styles.label}>Registration No.</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration No.</Text>
             <TextInput
               style={styles.input}
               placeholder="Registration number"
@@ -206,7 +206,7 @@ export default function ProfileDetailsGate({ userId, active = true }: {
               accessibilityLabel="Registration No."
               onFocus={scrollFocusedIntoView}
             />
-            <Text style={styles.label}>Phone Number</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Phone Number</Text>
             <TextInput
               style={styles.input}
               placeholder="Phone number"
@@ -220,7 +220,7 @@ export default function ProfileDetailsGate({ userId, active = true }: {
               accessibilityLabel="Phone Number"
               onFocus={scrollFocusedIntoView}
             />
-            <Text style={styles.label}>Date of Birth</Text>
+            <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Date of Birth</Text>
             <DateField label="Date of Birth" value={dateOfBirth}
               onChange={setDateOfBirth} format="DD/MM/YYYY"
               placeholder="DD/MM/YYYY" initialYearsAgo={20} />
@@ -234,7 +234,7 @@ export default function ProfileDetailsGate({ userId, active = true }: {
               accessibilityState={{ disabled: busy, busy }}
             >
               {busy && <ActivityIndicator size="small" color="#FFFFFF" />}
-              <Text style={styles.buttonText}>{busy ? 'Please wait...' : 'Save and Continue'}</Text>
+              <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Please wait...' : 'Save and Continue'}</Text>
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>

@@ -62,14 +62,14 @@ export default function StudentCalm() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>CALM Support</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>CALM Support</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Support Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Professional Support</Text>
-          <Text style={styles.cardSubtitle}>Connect with health professionals, anytime</Text>
+          <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Professional Support</Text>
+          <Text style={[styles.cardSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Connect with health professionals, anytime</Text>
           <View style={styles.row}>
             <SupportButton
               label="Connect with Psychologist"
@@ -84,8 +84,8 @@ export default function StudentCalm() {
 
         {/* History Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Session History</Text>
-          <Text style={styles.cardSubtitle}>Your booked sessions</Text>
+          <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Session History</Text>
+          <Text style={[styles.cardSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your booked sessions</Text>
           {(profileError || (!profileLoading && session?.user.id)) && !profile ? (
             <>
               <Text style={styles.infoText}>Your account could not be loaded, so your sessions cannot be shown yet.</Text>
@@ -155,7 +155,7 @@ export default function StudentCalm() {
 const SupportButton = ({ label, onPress }: { label: string, onPress: () => void }) => (
   <TouchableOpacity style={styles.supportBtn} onPress={onPress}>
     <AppIcon name="connect" size={44} />
-    <Text style={styles.supportLabel}>{label}</Text>
+    <Text style={[styles.supportLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
   </TouchableOpacity>
 );
 

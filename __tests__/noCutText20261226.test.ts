@@ -3,13 +3,21 @@ import * as path from 'path';
 
 const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 
-// Varun, 26 Dec 2026: kahin bhi incomplete word ya sentence nahi
-// dikhna chahiye. Text ya to poora wrap hoga, ya size chhota karke
-// fit hoga (adjustsFontSizeToFit + minimumFontScale).
-describe('kata hua text kahin nahi', () => {
-  it('Messages header subtitle poora wrap hota hai', () => {
+// Varun, 26 Dec 2026: heading/label/button wrap nahi honge,
+// ek hi line mein size adjust karke fit honge, katega bhi nahi.
+// Lambe paragraph wrap rahenge, warna woh kat jayenge.
+describe('heading ek line, kata hua text kahin nahi', () => {
+  it('Mood History Calendar title ek line mein hai, month button neeche', () => {
+    const src = read('components/student/MoodCalendar.tsx');
+    expect(src).toContain('numberOfLines={1} adjustsFontSizeToFit');
+    expect(src).toContain('>Mood History Calendar</Text>');
+    expect(src).toContain("justifyContent: 'flex-end'");
+  });
+
+  it('Messages header subtitle ek line mein size fit hota hai', () => {
     const src = read('src/features/student/screens/MessagesScreen.tsx');
-    expect(src).toContain('<Text style={styles.headerSubtitle}>Private chats');
+    expect(src).toContain('styles.headerSubtitle');
+    expect(src).toContain('numberOfLines={1} adjustsFontSizeToFit');
   });
 
   it('quote aur journal title slice se nahi kat-te', () => {
@@ -21,12 +29,14 @@ describe('kata hua text kahin nahi', () => {
     const files = [
       'src/features/student/screens/MessagesScreen.tsx',
       'src/features/admin/screens/AdminHomeScreen.tsx',
-      'components/admin/AdminStatsRow.tsx',
+      'components/student/MoodCalendar.tsx',
+      'components/student/MoodInsightsCard.tsx',
     ];
     for (const file of files) {
       for (const line of read(file).split('\n')) {
         if (line.includes('adjustsFontSizeToFit')) {
           expect(line).toContain('minimumFontScale');
+          expect(line).toContain('numberOfLines={1}');
         }
       }
     }

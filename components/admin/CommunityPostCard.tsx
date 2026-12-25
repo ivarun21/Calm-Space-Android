@@ -59,8 +59,8 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
             accessible={false}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.username}>{post.author_username}</Text>
-            <Text style={styles.time}>
+            <Text style={[styles.username, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{post.author_username}</Text>
+            <Text style={[styles.time, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {post.author_type ? `${post.author_type} \u00b7 ` : ''}{formatRelativeTime(post.created_at)}
             </Text>
           </View>
@@ -88,7 +88,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
               accessibilityLabel={`Message ${post.author_username}`}
             >
               <Ionicons name="chatbubble-outline" size={18} color="#5B4BC4" />
-              <Text style={styles.menuText}>Message</Text>
+              <Text style={[styles.menuText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Message</Text>
             </TouchableOpacity>
           )}
           {onToggleBlockPress && !isOwnPost && (
@@ -114,7 +114,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
         </View>
       )}
 
-      {post.pending && <Text style={styles.pendingChip}>Posting...</Text>}
+      {post.pending && <Text style={[styles.pendingChip, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Posting...</Text>}
 
       {!!post.content && (
         <Text style={styles.content}>{post.content}</Text>
@@ -131,14 +131,14 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
           ) : mediaKind === 'image' ? (
             <View style={styles.videoPlaceholder} accessibilityLabel="Post image could not be loaded">
               <Ionicons name="image-outline" size={48} color="white" />
-              <Text style={styles.videoText}>Image unavailable</Text>
+              <Text style={[styles.videoText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Image unavailable</Text>
             </View>
           ) : mediaKind === 'video' ? (
             <SignedCommunityVideo uri={post.media_url} style={styles.video} />
           ) : (
             <View style={styles.videoPlaceholder} accessibilityLabel="Post media could not be shown">
               <Ionicons name="document-outline" size={48} color="white" />
-              <Text style={styles.videoText}>Media unavailable</Text>
+              <Text style={[styles.videoText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Media unavailable</Text>
             </View>
           )}
         </View>

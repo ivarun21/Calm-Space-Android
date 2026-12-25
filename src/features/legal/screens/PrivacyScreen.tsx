@@ -79,7 +79,7 @@ export default function PrivacyPolicy() {
       {/* Header */}
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Privacy Policy</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Privacy Policy</Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -88,17 +88,17 @@ export default function PrivacyPolicy() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.effectiveDate}>Effective Date: December 14, 2026</Text>
+        <Text style={[styles.effectiveDate, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Effective Date: December 14, 2026</Text>
         <Text style={styles.introText}>
           Calm Space is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and share your information when you use the Calm Space mobile application.
         </Text>
 
         {sections.map((section, index) => (
           <View key={index} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{section.title}</Text>
             {section.items.map((item, itemIndex) => (
               <View key={itemIndex} style={styles.bulletRow}>
-                <Text style={styles.bullet}>•</Text>
+                <Text style={[styles.bullet, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>•</Text>
                 <Text style={styles.bulletText}>{item}</Text>
               </View>
             ))}
@@ -106,7 +106,7 @@ export default function PrivacyPolicy() {
         ))}
 
         <View style={styles.footer}>
-          <Text style={styles.footerTitle}>7. Contact Us</Text>
+          <Text style={[styles.footerTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>7. Contact Us</Text>
           <Text style={styles.footerText}>
             If you have questions about this policy, please contact us at helpdesk.calmspaces@sgtuniversity.org.
           </Text>

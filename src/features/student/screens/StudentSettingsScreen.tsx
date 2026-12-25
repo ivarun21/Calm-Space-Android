@@ -263,7 +263,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
         <Ionicons name={icon as never} size={20} color="#4B4560" />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.designRowText}>{label}</Text>
+        <Text style={[styles.designRowText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
         {!!sub && <Text style={styles.designRowSub}>{sub}</Text>}
       </View>
       {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color="#8A84A3" /> : null)}
@@ -273,8 +273,8 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
     <View key={label} style={styles.infoRow}>
       <View style={styles.statIcon}><Ionicons name={icon as never} size={22} color={'#5B4BC4'} /></View>
       <View style={styles.statContent}>
-        <Text style={styles.infoLabel}>{label}</Text>
-        <Text style={styles.infoValue}>{value ?? '—'}</Text>
+        <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
+        <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{value ?? '—'}</Text>
       </View>
     </View>
   );
@@ -290,7 +290,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
             <Ionicons name="arrow-back" size={20} color="#171233" />
           </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
-        <Text style={styles.designHeaderTitle}>
+        <Text style={[styles.designHeaderTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : 'Edit Profile'}
         </Text>
         {view === 'settings' ? (
@@ -306,10 +306,10 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
         <View key={view} style={styles.settingContainer}>
 
         {view === 'settings' && (<>
-          <Text style={styles.groupLab}>ACCOUNT</Text>
+          <Text style={[styles.groupLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>ACCOUNT</Text>
           <View style={styles.groupCard}>{row('person-outline', 'Personal Info', () => router.push('/student/student-profile' as never))}</View>
 
-          <Text style={styles.groupLab}>PRIVACY</Text>
+          <Text style={[styles.groupLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>PRIVACY</Text>
           <View style={styles.groupCard}>
             {row('shield-checkmark-outline', 'Privacy Policy', () => router.push('/settings/privacy'))}
             {row('document-text-outline', 'Terms of Service', () => router.push('/term'))}
@@ -326,7 +326,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
             <AdminRoleSwitchSection profile={safeProfile} userId={currentUserId} />
           </View>
 
-          <Text style={styles.groupLab}>ACCOUNT SECURITY</Text>
+          <Text style={[styles.groupLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>ACCOUNT SECURITY</Text>
           <View style={styles.groupCard}>
             {row('key-outline', 'Change Password', () => router.push('/student/change-password'))}
           </View>
@@ -346,7 +346,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
                 <Ionicons name="log-out-outline" size={24} color="#D64570" />
               </View>
               <View style={styles.logoutTextContainer}>
-                <Text style={styles.logoutTitle}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
+                <Text style={[styles.logoutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
                 <Text style={styles.logoutSubtext}>Log out of your account</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
@@ -355,7 +355,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
           <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount}
             accessibilityRole="button" accessibilityLabel="Delete Account and Data">
             <Ionicons name="trash-outline" size={20} color={'#B3261E'} />
-            <Text style={styles.logoutText}>Delete Account & Data</Text>
+            <Text style={[styles.logoutText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete Account & Data</Text>
           </TouchableOpacity>
         </>)}
 
@@ -367,31 +367,31 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
           </Animated.View>
           <TouchableOpacity style={styles.editPhotoBtn} onPress={() => setChoosePicModal(true)}
             accessibilityRole="button" accessibilityLabel="Edit your profile photo">
-            <Text style={styles.editPhotoText}>Edit your profile photo</Text>
+            <Text style={[styles.editPhotoText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Edit your profile photo</Text>
           </TouchableOpacity>
-          <Text style={styles.profileName}>{safeProfile?.name?.trim() || 'Your Profile'}</Text>
+          <Text style={[styles.profileName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.name?.trim() || 'Your Profile'}</Text>
           <Text style={styles.profileSub}>{safeProfile?.bio?.trim() || (safeProfile?.username ? `@${safeProfile.username}` : 'Finding my peace')}</Text>
 
           <View style={styles.statRow}>
             <View style={styles.statCard}>
-              <Text style={[styles.statVal, styles.statValReg]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.65}>{safeProfile?.registration_number ?? '—'}</Text>
-              <Text style={styles.statLab}><Ionicons name="id-card-outline" size={14} color="#4B4560" /> Registration No.</Text>
+              <Text style={[styles.statVal, styles.statValReg]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.55}>{safeProfile?.registration_number ?? '—'}</Text>
+              <Text style={[styles.statLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="id-card-outline" size={14} color="#4B4560" /> Registration No.</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#FBDCE6' }]}>
               <Text style={[styles.statVal, { color: '#171233' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{roleLabel(safeProfile?.type) || '—'}</Text>
-              <Text style={styles.statLab}><Ionicons name="flag-outline" size={14} color="#4B4560" /> Account Type</Text>
+              <Text style={[styles.statLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="flag-outline" size={14} color="#4B4560" /> Account Type</Text>
             </View>
           </View>
 
           <TouchableOpacity style={styles.editProfileBtn} onPress={() => router.push('/student/student-profile-edit' as never)}
             accessibilityRole="button" accessibilityLabel="Edit Profile">
-            <Text style={styles.editProfileText}>Edit Profile</Text>
+            <Text style={[styles.editProfileText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Edit Profile</Text>
           </TouchableOpacity>
 
           <View style={styles.infoBox}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="person-circle" size={24} color={'#5B4BC4'} />
-              <Text style={styles.sectionTitle}>Profile Information</Text>
+              <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Profile Information</Text>
             </View>
             {infoRow('person-outline', 'Full Name', safeProfile?.name)}
             {!!safeProfile?.username && infoRow('at-outline', 'Username', `@${safeProfile.username}`)}
@@ -409,17 +409,17 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
             <ProfileProgressRing percent={profileCompletionPercent(safeProfile)} size={120}>
               <Image source={profilePics[visibleProfilePhoto]} style={styles.editPic} />
             </ProfileProgressRing>
-            <Text style={styles.changePhotoText}>Change{'\n'}Photo</Text>
+            <Text style={[styles.changePhotoText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change{'\n'}Photo</Text>
           </TouchableOpacity>
           <View style={{ width: '100%', marginTop: 18 }}>
-            <Text style={styles.editLab}>Full Name</Text>
-            <View style={styles.darkPill}><Text style={styles.darkPillText}>{safeProfile?.name ?? '—'}</Text></View>
+            <Text style={[styles.editLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Full Name</Text>
+            <View style={styles.darkPill}><Text style={[styles.darkPillText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.name ?? '—'}</Text></View>
             <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="edit" />
-            <Text style={styles.editLab}>Email</Text>
+            <Text style={[styles.editLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email</Text>
             <View style={styles.darkPill}><Text style={styles.darkPillText}>{safeProfile?.email ?? '—'}</Text></View>
             <TouchableOpacity style={styles.cancelBtn} onPress={goBack}
               accessibilityRole="button" accessibilityLabel="Cancel">
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={[styles.cancelText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </>)}

@@ -50,7 +50,7 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
                     <TouchableOpacity onPress={() => router.dismissTo('/student/student-home' as never)}
                         accessibilityRole="button" accessibilityLabel="Go to Home"
                         style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
-                        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Go to Home</Text>
+                        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Go to Home</Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -72,10 +72,10 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
             <View style={styles.header}>
                 <View style={styles.dateRow}>
                     <Ionicons name="moon" size={16} color="#6E6A85" />
-                    <Text style={styles.dateText}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+                    <Text style={[styles.dateText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
                 </View>
-                <Text style={styles.welcomeText}>Welcome{profile?.name ? `, ${profile.name}` : ''}!</Text>
-                <Text style={styles.subText}>Peer Listener Dashboard</Text>
+                <Text style={[styles.welcomeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Welcome{profile?.name ? `, ${profile.name}` : ''}!</Text>
+                <Text style={[styles.subText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Peer Listener Dashboard</Text>
             </View>
 
             {/* Buttons Container */}
@@ -91,7 +91,7 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
                     <View style={styles.iconContainer}>
                         <AppIcon name="calendar" size={52} />
                     </View>
-                    <Text style={styles.buttonTitle}>Schedule</Text>
+                    <Text style={[styles.buttonTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule</Text>
                     <Text style={styles.buttonDescription}>
                         Manage your availability and appointments
                     </Text>
@@ -108,7 +108,7 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
                     <View style={styles.iconContainer}>
                         <AppIcon name="community" size={52} />
                     </View>
-                    <Text style={styles.buttonTitle}>My Clients</Text>
+                    <Text style={[styles.buttonTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>My Clients</Text>
                     <Text style={styles.buttonDescription}>
                         View and manage your client sessions
                     </Text>

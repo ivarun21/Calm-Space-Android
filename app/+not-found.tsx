@@ -8,15 +8,15 @@ export default function NotFoundScreen() {
   const router = useRouter();
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Page not found</Text>
-      <Text style={styles.message}>This page could not be opened.</Text>
+      <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Page not found</Text>
+      <Text style={[styles.message, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>This page could not be opened.</Text>
       <TouchableOpacity
         style={styles.button}
         onPress={() => router.replace('/')}
         accessibilityRole="button"
         accessibilityLabel="Go to home"
       >
-        <Text style={styles.buttonText}>Go to Home</Text>
+        <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Go to Home</Text>
       </TouchableOpacity>
     </View>
   );

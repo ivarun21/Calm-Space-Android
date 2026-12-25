@@ -59,14 +59,14 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
       <View style={styles.overlay}>
         <View style={styles.container}>
           <ScrollView showsVerticalScrollIndicator={false}>
-          <Text style={styles.title}><Ionicons name="swap-horizontal-outline" size={20} color="#171233" /> Change User Type</Text>
+          <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="swap-horizontal-outline" size={20} color="#171233" /> Change User Type</Text>
 
           {pendingType ? (
             <>
-              <Text style={styles.subtitle}>
-                Change <Text style={styles.highlight}>{user.name}</Text> from{' '}
-                <Text style={styles.highlightType}>{user.type}</Text> to{' '}
-                <Text style={styles.highlightType}>{pendingType}</Text>?
+              <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                Change <Text style={[styles.highlight, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.name}</Text> from{' '}
+                <Text style={[styles.highlightType, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.type}</Text> to{' '}
+                <Text style={[styles.highlightType, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{pendingType}</Text>?
                 {'\n'}
                 {consequence(pendingType)}
               </Text>
@@ -79,15 +79,15 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
                 accessibilityLabel={`Yes, change ${user.name} to ${pendingType}`}
                 accessibilityState={{ disabled: changingType, busy: changingType }}
               >
-                <Text style={styles.confirmBtnText}>Yes, Change Type</Text>
+                <Text style={[styles.confirmBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Yes, Change Type</Text>
               </TouchableOpacity>
             </>
           ) : (
             <>
-              <Text style={styles.subtitle}>
-                Change type for: <Text style={styles.highlight}>{user.name}</Text>
+              <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                Change type for: <Text style={[styles.highlight, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.name}</Text>
                 {'\n'}
-                Current type: <Text style={styles.highlightType}>{user.type}</Text>
+                Current type: <Text style={[styles.highlightType, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.type}</Text>
               </Text>
 
               <View style={styles.optionsContainer}>
@@ -108,10 +108,10 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
                       <Text style={styles.optionEmoji}>
                         <Ionicons name={type === 'STUDENT' ? 'school-outline' : type === 'PEER' ? 'people-outline' : type === 'EXPERT' ? 'medkit-outline' : 'shield-outline'} size={22} color="#5B4BC4" />
                       </Text>
-                      <Text style={styles.optionText}>{type}</Text>
+                      <Text style={[styles.optionText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{type}</Text>
                     </View>
                     {user.type === type && (
-                      <Text style={styles.currentLabel}><Ionicons name="checkmark" size={14} color="#5E9C76" /> Current</Text>
+                      <Text style={[styles.currentLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="checkmark" size={14} color="#5E9C76" /> Current</Text>
                     )}
                   </TouchableOpacity>
                 ))}
@@ -122,7 +122,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
           {changingType && (
             <View style={styles.loadingRow}>
               <ActivityIndicator color="#5B4BC4" accessibilityLabel="Updating user type" />
-              <Text style={styles.loadingText}>Updating user type...</Text>
+              <Text style={[styles.loadingText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Updating user type...</Text>
             </View>
           )}
 
@@ -134,7 +134,7 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
             accessibilityLabel={pendingType ? 'Cancel and go back to the list' : 'Cancel'}
             accessibilityState={{ disabled: changingType, busy: changingType }}
           >
-            <Text style={styles.cancelBtnText}>Cancel</Text>
+            <Text style={[styles.cancelBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
           </ScrollView>
         </View>

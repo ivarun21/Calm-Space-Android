@@ -471,7 +471,7 @@ export function ActivityLogs() {
       : `${label} for all users`);
     return (
       <View style={styles.deleteSection}>
-      <Text style={styles.heading}>{heading}</Text>
+      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{heading}</Text>
       <Text style={styles.note}>{note}</Text>
       <TouchableOpacity activeOpacity={0.85}
         style={styles.deleteButton}
@@ -480,10 +480,10 @@ export function ActivityLogs() {
         accessibilityRole="button"
         accessibilityLabel="Delete all activity older than one month"
       >
-        <Text style={styles.deleteButtonText}>Delete all older than one month</Text>
+        <Text style={[styles.deleteButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete all older than one month</Text>
       </TouchableOpacity>
 
-      <Text style={styles.deleteLabel}>Delete by date range</Text>
+      <Text style={[styles.deleteLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete by date range</Text>
       <View style={styles.deleteRow}>
         <TouchableOpacity activeOpacity={0.85}
           style={styles.dateField}
@@ -491,7 +491,7 @@ export function ActivityLogs() {
           accessibilityRole="button"
           accessibilityLabel="Select From date"
         >
-          <Text style={deleteFrom ? styles.dateText : styles.datePlaceholder}>
+          <Text style={[deleteFrom ? styles.dateText : styles.datePlaceholder, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {deleteFrom ? formatDay(deleteFrom) : 'From'}
           </Text>
           <Ionicons name="calendar-outline" size={18} color={'#5B4BC4'} />
@@ -502,7 +502,7 @@ export function ActivityLogs() {
           accessibilityRole="button"
           accessibilityLabel="Select To date"
         >
-          <Text style={deleteTo ? styles.dateText : styles.datePlaceholder}>
+          <Text style={[deleteTo ? styles.dateText : styles.datePlaceholder, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {deleteTo ? formatDay(deleteTo) : 'To'}
           </Text>
           <Ionicons name="calendar-outline" size={18} color={'#5B4BC4'} />
@@ -523,7 +523,7 @@ export function ActivityLogs() {
         accessibilityRole="button"
         accessibilityLabel="Delete activity in date range"
       >
-        <Text style={styles.deleteButtonText}>Delete date range</Text>
+        <Text style={[styles.deleteButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete date range</Text>
       </TouchableOpacity>
 
       </View>
@@ -573,20 +573,20 @@ export function ActivityLogs() {
           accessibilityLabel="Back to activity logs"
           accessibilityState={{ disabled: deleting, busy: deleting }}
         >
-          <Text style={styles.backText}>‹ Activity Logs</Text>
+          <Text style={[styles.backText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>‹ Activity Logs</Text>
         </TouchableOpacity>
 
-        <Text style={styles.heading}>User Details</Text>
+        <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>User Details</Text>
         <View style={styles.card}>
           {details.map(([label, value]) => (
             <View key={label} style={styles.detailRow}>
-              <Text style={styles.detailLabel}>{label}</Text>
-              <Text style={styles.detailValue}>{value ?? 'Not added'}</Text>
+              <Text style={[styles.detailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
+              <Text style={[styles.detailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{value ?? 'Not added'}</Text>
             </View>
           ))}
         </View>
 
-        <Text style={styles.heading}>App Usage Calendar</Text>
+        <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>App Usage Calendar</Text>
         <View style={styles.card}>
           <View style={styles.calendarHeader}>
             <TouchableOpacity activeOpacity={0.85}
@@ -598,7 +598,7 @@ export function ActivityLogs() {
             >
               <Ionicons name="chevron-back" size={20} color="#5B4BC4" />
             </TouchableOpacity>
-            <Text style={styles.calendarTitle}>
+            <Text style={[styles.calendarTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {usageMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
             </Text>
             <TouchableOpacity activeOpacity={0.85}
@@ -622,7 +622,7 @@ export function ActivityLogs() {
             <>
               <View style={styles.calendarRow}>
                 {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => (
-                  <Text key={name} style={styles.calendarDayName}>{name}</Text>
+                  <Text key={name} style={[styles.calendarDayName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{name}</Text>
                 ))}
               </View>
               {(() => {
@@ -653,7 +653,7 @@ export function ActivityLogs() {
                         <View key={dayIndex}
                           style={[styles.calendarCell, isToday && styles.calendarToday]}
                           accessibilityLabel={`${date} ${usageMonth.toLocaleDateString(undefined, { month: 'long' })}: ${formatUsageMinutes(minutes)}`}>
-                          <Text style={styles.calendarDate}>{date}</Text>
+                          <Text style={[styles.calendarDate, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{date}</Text>
                           <Text style={minutes > 0 ? styles.calendarMinutes : styles.calendarNoUse}>
                             {minutes > 0 ? formatUsageShort(minutes) : '·'}
                           </Text>
@@ -663,14 +663,14 @@ export function ActivityLogs() {
                   </View>
                 ));
               })()}
-              <Text style={styles.meta}>
+              <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 Total this month: {formatUsageMinutes([...usageDays.values()].reduce((sum, m) => sum + m, 0))}
               </Text>
             </>
           )}
         </View>
 
-        <Text style={styles.heading}>Activity</Text>
+        <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Activity</Text>
         <Text style={styles.note}>
           Only the action and time are shown. Message, journal and
           mood content is never shown here.
@@ -688,9 +688,9 @@ export function ActivityLogs() {
           const line = describe(row);
           return (
             <View key={row.id} style={styles.card}>
-              <Text style={styles.action}>{safeActivityLabel(row.action)}</Text>
-              {line ? <Text style={styles.meta}>{line}</Text> : null}
-              <Text style={styles.meta}>{new Date(row.created_at).toLocaleString()}</Text>
+              <Text style={[styles.action, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeActivityLabel(row.action)}</Text>
+              {line ? <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{line}</Text> : null}
+              <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{new Date(row.created_at).toLocaleString()}</Text>
             </View>
           );
         })}
@@ -703,7 +703,7 @@ export function ActivityLogs() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>Activity Logs</Text>
+      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Activity Logs</Text>
       <Text style={styles.note}>
         Search a user to see their log and when they last used the app.
       </Text>
@@ -736,23 +736,23 @@ export function ActivityLogs() {
             accessibilityLabel={`View activity of ${user.name}`}
           >
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
+              <Text style={[styles.avatarText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {user.name.trim().charAt(0).toUpperCase() || 'U'}
               </Text>
             </View>
             <View style={styles.resultInfo}>
-              <Text style={styles.resultName}>{user.name}</Text>
-              <Text style={styles.resultMeta}>
+              <Text style={[styles.resultName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.name}</Text>
+              <Text style={[styles.resultMeta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {roleLabel(user.role)}{user.registration ? ` · ${user.registration}` : ''}
               </Text>
-              <Text style={styles.resultMeta}>{user.email}</Text>
+              <Text style={[styles.resultMeta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{user.email}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#5B4BC4" />
           </TouchableOpacity>
         ))
       ) : null}
 
-      <Text style={styles.heading}>Recently Logs</Text>
+      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Recently Logs</Text>
       {recentFailed ? (
         <View>
           <Text style={styles.empty}>Recent logs could not be loaded.</Text>
@@ -776,8 +776,8 @@ export function ActivityLogs() {
             accessibilityLabel={`View activity of ${actorName}`}
           >
             <Text style={styles.action}>{actorName} · {safeActivityLabel(row.action)}</Text>
-            {line ? <Text style={styles.meta}>{line}</Text> : null}
-            <Text style={styles.meta}>{new Date(row.created_at).toLocaleString()}</Text>
+            {line ? <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{line}</Text> : null}
+            <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{new Date(row.created_at).toLocaleString()}</Text>
           </TouchableOpacity>
         );
       })}
@@ -797,7 +797,7 @@ export function ActivityLogs() {
         >
           {recentLoadingMore
             ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading more logs" />
-            : <Text style={styles.loadMoreText}>Load more logs</Text>}
+            : <Text style={[styles.loadMoreText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load more logs</Text>}
         </TouchableOpacity>
       )}
 

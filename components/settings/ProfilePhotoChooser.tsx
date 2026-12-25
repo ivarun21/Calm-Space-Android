@@ -39,7 +39,7 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
     <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={styles.content}>
-          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Choose Profile Photo</Text>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Choose Profile Photo</Text>
           <View style={styles.toggle} accessibilityRole="tablist">
             {(['male', 'female'] as const).map((side) => (
               <Pressable
@@ -87,7 +87,7 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
             ))}
           </ScrollView>
           <TouchableOpacity activeOpacity={0.85} onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Cancel">
-            <Text style={styles.closeText}>Cancel</Text>
+            <Text style={[styles.closeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
         </View>
       </View>

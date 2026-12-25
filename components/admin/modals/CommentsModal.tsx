@@ -89,7 +89,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
             tairti thi aur neeche gap dikhta tha. */}
         <View style={[styles.container, { paddingBottom: keyboardInset > 0 ? 20 : 20 + insets.bottom }]}>
           <View style={styles.header}>
-            <Text style={styles.title}>Comments</Text>
+            <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Comments</Text>
             <TouchableOpacity activeOpacity={0.85}
               onPress={onClose}
               style={styles.iconBtn}
@@ -124,14 +124,14 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                     )}
                     <View style={{ flex: 1, minWidth: 0 }}>
                       {anonymous ? (
-                        <Text style={styles.commentTime}>
+                        <Text style={[styles.commentTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                           {new Date(comment.created_at).toLocaleDateString()} • {new Date(comment.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                         </Text>
                       ) : (
                         <>
-                          <Text style={styles.commentUser}>{comment.author_username}</Text>
-                          <Text style={styles.commentLabel}>{comment.author_type}</Text>
-                          <Text style={styles.commentTime}>{formatRelativeTime(comment.created_at)}</Text>
+                          <Text style={[styles.commentUser, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{comment.author_username}</Text>
+                          <Text style={[styles.commentLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{comment.author_type}</Text>
+                          <Text style={[styles.commentTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatRelativeTime(comment.created_at)}</Text>
                         </>
                       )}
                     </View>

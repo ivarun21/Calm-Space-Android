@@ -150,28 +150,28 @@ export default function MoodPlaylists() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>Mood Playlists</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Mood Playlists</Text>
         <View style={{ width: 44 }} />
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
-        <Text style={styles.featuredHeading}>Featured Today</Text>
+        <Text style={[styles.featuredHeading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Featured Today</Text>
         <LinearGradient colors={gradients[featured.id]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.featuredCard}>
           <Ionicons name={featured.icon} size={44} color="#FFFFFF" />
-          <Text style={styles.featuredTitle}>{featured.title}</Text>
+          <Text style={[styles.featuredTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{featured.title}</Text>
           <Text style={styles.featuredDesc}>{featured.description}</Text>
           <View style={styles.featuredRow}>
-            <Text style={styles.featuredMeta}>SPOTIFY PLAYLIST</Text>
+            <Text style={[styles.featuredMeta, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SPOTIFY PLAYLIST</Text>
             <TouchableOpacity onPress={() => openPlaylist(featured)} style={styles.playPill}
               accessibilityRole="button" accessibilityLabel={`Play ${featured.title} in Spotify`}>
               <Ionicons name="play" size={15} color="#171233" />
-              <Text style={styles.playPillText}>Play</Text>
+              <Text style={[styles.playPillText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Play</Text>
             </TouchableOpacity>
           </View>
         </LinearGradient>
 
         <View style={styles.categoriesRow}>
-          <Text style={styles.categoriesHeading}>Categories</Text>
+          <Text style={[styles.categoriesHeading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Categories</Text>
         </View>
         <View style={styles.categoryGrid}>
           {categories.map((playlist) => (
@@ -182,15 +182,15 @@ export default function MoodPlaylists() {
                 <Ionicons name={playlist.icon} size={36} color={playlist.id === 'angry' ? '#FFFFFF' : '#171233'} />
               </LinearGradient>
               <View style={styles.categoryBody}>
-                <Text style={styles.categoryTitle}>{playlist.title}</Text>
-                <Text style={styles.categoryDesc}>{playlist.description}</Text>
+                <Text style={[styles.categoryTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{playlist.title}</Text>
+                <Text style={[styles.categoryDesc, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{playlist.description}</Text>
               </View>
             </TouchableOpacity>
           ))}
         </View>
 
         <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>How to Use</Text>
+          <Text style={[styles.infoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>How to Use</Text>
           <Text style={styles.infoText}>• Tap any playlist card to open it in Spotify</Text>
           <Text style={styles.infoText}>• Make sure you have Spotify installed on your device</Text>
           <Text style={styles.infoText}>• Create a free Spotify account if you don&apos;t have one</Text>
@@ -203,7 +203,7 @@ export default function MoodPlaylists() {
       <View style={styles.miniPlayer}>
         <View style={styles.miniArt}><Ionicons name={featured.icon} size={20} color="#FFFFFF" /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.miniTitle}>{featured.title}</Text>
+          <Text style={[styles.miniTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{featured.title}</Text>
           <Text style={styles.miniSub}>{featured.description}</Text>
         </View>
         <TouchableOpacity onPress={() => openPlaylist(featured)} style={styles.miniPlay}

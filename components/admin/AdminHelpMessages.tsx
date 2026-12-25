@@ -260,10 +260,10 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleRow}>
           <Ionicons name="chatbubbles-outline" size={24} color={'#5B4BC4'} />
-          <Text style={styles.sectionTitle}>Help Messages</Text>
+          <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Help Messages</Text>
         </View>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{helpMessages.length}</Text>
+          <Text style={[styles.badgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpMessages.length}</Text>
         </View>
       </View>
 
@@ -316,10 +316,10 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
                     </Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.timestamp}>{formatDateTime(messageObj.created_at)}</Text>
+                <Text style={[styles.timestamp, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatDateTime(messageObj.created_at)}</Text>
               </View>
               {(messageObj.sender_email || messageObj.sender_registration_number) ? (
-                <Text style={styles.senderContact}>
+                <Text style={[styles.senderContact, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {[messageObj.sender_email,
                     messageObj.sender_registration_number
                       ? `Reg. No. ${messageObj.sender_registration_number}` : null,
@@ -347,8 +347,8 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
       ) : (
         <View style={styles.emptyContainer}>
           <Ionicons name="chatbubbles-outline" size={64} color="#B7A8E8" />
-          <Text style={styles.emptyTitle}>No Help Messages</Text>
-          <Text style={styles.emptySubtitle}>Messages from users will appear here</Text>
+          <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No Help Messages</Text>
+          <Text style={[styles.emptySubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Messages from users will appear here</Text>
         </View>
       )}
 

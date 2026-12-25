@@ -33,7 +33,7 @@ export function ChatAvatar({ name, pictureIndex, size = 44, style }: Props) {
       style={[styles.initials, frame, style]}
       accessibilityLabel={name ? `${name} profile photo` : 'Profile photo'}
     >
-      <Text style={[styles.initialsText, { fontSize: Math.max(11, size * 0.36) }]}>
+      <Text style={[styles.initialsText, { fontSize: Math.max(11, size * 0.36) }, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
         {initialsForName(name)}
       </Text>
     </View>

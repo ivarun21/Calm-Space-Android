@@ -52,7 +52,7 @@ export function BackButton({ onPress, style, disabled, accessibilityLabel = 'Go 
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
     >
       <Ionicons name="arrow-back" size={17} color="#5B4BC4" />
-      <Text style={styles.label}>Back</Text>
+      <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Back</Text>
     </TouchableOpacity>
   );
 }

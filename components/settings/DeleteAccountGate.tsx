@@ -68,7 +68,7 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.55)', padding: 16, paddingBottom: 16 + keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ backgroundColor: '#F7F0FE', borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, maxHeight: '90%' }}>
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#B3261E', marginBottom: 8 }}>Delete account & data?</Text>
+          <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#B3261E', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete account & data?</Text>
           <Text style={{ color: '#4B4560', marginBottom: 14 }}>
             This permanently deletes your account and associated data. Export your data first if you want a copy.
           </Text>
@@ -92,13 +92,13 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
           <TouchableOpacity onPress={() => { void confirm(); }} disabled={!ready}
             accessibilityRole="button" accessibilityLabel="Delete everything" accessibilityState={{ disabled: !ready, busy }}
             style={{ backgroundColor: ready ? '#B3261E' : '#E7E4FB', borderRadius: 28, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-            <Text style={{ color: ready ? '#FFFFFF' : '#4B4560', fontWeight: 'bold' }}>Delete everything</Text>
+            <Text style={{ color: ready ? '#FFFFFF' : '#4B4560', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete everything</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={clearAndClose} disabled={busy || exporting}
             accessibilityRole="button" accessibilityLabel="Cancel deletion"
             accessibilityState={{ disabled: busy || exporting }}
             style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: busy || exporting ? 0.5 : 1 }}>
-            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Cancel</Text>
+            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
           </ScrollView>
         </View>

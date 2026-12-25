@@ -31,7 +31,7 @@ export default function TermsPage() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: BACK_TOP + 58, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={[globalStyles.title, { fontSize: 32, textAlign: 'center', marginBottom: 16 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.65}>
+        <Text style={[globalStyles.title, { fontSize: 32, textAlign: 'center', marginBottom: 16 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.55}>
           Terms and Conditions
         </Text>
         <View

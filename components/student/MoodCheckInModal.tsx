@@ -105,13 +105,13 @@ export const MoodCheckInModal = ({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <Text style={{ fontSize: 24, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }}>
+            <Text style={{ fontSize: 24, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               Mood Check-In
             </Text>
 
             {currentPromptInfo && (
               <View style={{ width: '100%', marginBottom: 10 }}>
-                <Text style={{ fontSize: 14, color: '#5B4BC4', textAlign: 'center', fontWeight: 'bold', marginBottom: 8 }}>
+                <Text style={{ fontSize: 14, color: '#5B4BC4', textAlign: 'center', fontWeight: 'bold', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {currentPromptInfo.timeLabel}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', marginBottom: 5 }}>
@@ -168,7 +168,7 @@ export const MoodCheckInModal = ({
               accessibilityLabel="Skip for now"
               style={{ minHeight: 48, minWidth: 160, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: '#D9CFF5', backgroundColor: '#EFE9FB', marginTop: 6 }}
             >
-              <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: '700' }}>Skip for now</Text>
+              <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Skip for now</Text>
             </Pressable>
             </ScrollView>
         </KeyboardAvoidingView>

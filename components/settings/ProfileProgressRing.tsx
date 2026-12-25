@@ -74,7 +74,7 @@ export function ProfileProgressRing({
         {complete ? (
           <Ionicons name="checkmark" size={14} color="#FFFFFF" />
         ) : (
-          <Text style={styles.badgeText}>{clamped}%</Text>
+          <Text style={[styles.badgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{clamped}%</Text>
         )}
       </View>
     </View>

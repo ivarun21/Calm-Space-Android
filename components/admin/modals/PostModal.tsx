@@ -79,7 +79,7 @@ export const PostModal: React.FC<PostModalProps> = ({
       >
         <View style={styles.container}>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={styles.title}>
+          <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {isEdit ? 'Edit Post' : 'Create New Post'}
           </Text>
 
@@ -116,7 +116,7 @@ export const PostModal: React.FC<PostModalProps> = ({
               accessibilityLabel="Cancel"
               accessibilityState={{ disabled: busy }}
             >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+              <Text style={[styles.cancelBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
             </TouchableOpacity>
 
             <TouchableOpacity activeOpacity={0.85}

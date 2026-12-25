@@ -144,7 +144,7 @@ export function MfaSettingsSection() {
 
   return (
     <View style={{ marginBottom: 8 }}>
-      <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
+      <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginBottom: 6 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
         Authenticator app (extra security)
       </Text>
       <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
@@ -203,13 +203,13 @@ export function MfaSettingsSection() {
               <TouchableOpacity style={ghostButtonStyle} disabled={busy}
                 onPress={() => { setShowDisable(false); setPassword(''); setDisableCode(''); setDisableFocusTarget('password'); }}
                 accessibilityRole="button" accessibilityLabel="Cancel">
-                <Text style={{ color: '#5B4BC4', fontWeight: '700' }}>Cancel</Text>
+                <Text style={{ color: '#5B4BC4', fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
               </TouchableOpacity>
             </>
           ) : (
             <TouchableOpacity style={ghostButtonStyle} disabled={busy} onPress={() => { setDisableFocusTarget('password'); setShowDisable(true); }}
               accessibilityRole="button" accessibilityLabel="Turn off authenticator">
-              <Text style={{ color: '#B3261E', fontWeight: '700' }}>Turn off authenticator</Text>
+              <Text style={{ color: '#B3261E', fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Turn off authenticator</Text>
             </TouchableOpacity>
           )}
         </>
@@ -248,7 +248,7 @@ export function MfaSettingsSection() {
           <TouchableOpacity style={ghostButtonStyle} disabled={busy}
             onPress={() => { setEnrollment(null); setCode(''); }}
             accessibilityRole="button" accessibilityLabel="Cancel authenticator setup">
-            <Text style={{ color: '#5B4BC4', fontWeight: '700' }}>Cancel</Text>
+            <Text style={{ color: '#5B4BC4', fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
         </>
       ) : (

@@ -154,7 +154,7 @@ export default function ResetPassword() {
     <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.modalContainer}>
-        <Text style={styles.modalTitle}>Reset Password</Text>
+        <Text style={[styles.modalTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reset Password</Text>
         <Text style={styles.warningText}>
           Please note: after a password reset, your older encrypted journal
           entries and private messages cannot be opened with the new
@@ -162,7 +162,7 @@ export default function ResetPassword() {
           it and change your password from Settings instead.
         </Text>
 
-        <Text style={styles.inputLabel}>New Password</Text>
+        <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Password</Text>
         <View style={styles.passwordContainer}>
           <TextInput
             style={styles.passwordInput}
@@ -178,7 +178,7 @@ export default function ResetPassword() {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.inputLabel}>Confirm New Password</Text>
+        <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Confirm New Password</Text>
         <View style={styles.passwordContainer}>
           <TextInput
             style={styles.passwordInput}
@@ -196,10 +196,10 @@ export default function ResetPassword() {
 
         <View style={styles.modalButtonsRow}>
           <TouchableOpacity style={[styles.cancelButton, isLoading && { opacity: 0.5 }]} onPress={() => { void leaveWithSignOut(); }} disabled={isLoading}>
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={[styles.cancelButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.confirmButton, isLoading && { opacity: 0.6 }]} onPress={handleResetPassword} disabled={isLoading} accessibilityState={{ disabled: isLoading, busy: isLoading }}>
-            <Text style={styles.confirmButtonText}>
+            <Text style={[styles.confirmButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {isLoading ? 'Updating...' : 'Update Password'}
             </Text>
           </TouchableOpacity>

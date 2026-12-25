@@ -49,7 +49,7 @@ export function BlockedUsersSection({ userId }: { userId: string | null }) {
     }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <Ionicons name="ban-outline" size={20} color="#5B4BC4" />
-        <Text style={{ color: '#171233', fontSize: 16, fontWeight: '700', flex: 1, minWidth: 0 }}>
+        <Text style={{ color: '#171233', fontSize: 16, fontWeight: '700', flex: 1, minWidth: 0 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           Blocked Users
         </Text>
       </View>
@@ -57,7 +57,7 @@ export function BlockedUsersSection({ userId }: { userId: string | null }) {
         <Text style={{ color: '#4B4560' }}>You have not blocked anyone.</Text>
       ) : [...blockedIds].map((id) => (
         <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
-          <Text style={{ color: '#171233', flex: 1, minWidth: 0 }}>{blockedNames[id] ?? 'Blocked user'}</Text>
+          <Text style={{ color: '#171233', flex: 1, minWidth: 0 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{blockedNames[id] ?? 'Blocked user'}</Text>
           <TouchableOpacity onPress={() => {
               void unblock(id).then((ok) => {
                 if (!ok) Alert.alert('Could not unblock', 'This user could not be unblocked. Please check your connection and try again.');
@@ -66,7 +66,7 @@ export function BlockedUsersSection({ userId }: { userId: string | null }) {
               });
             }} accessibilityRole="button"
             accessibilityLabel={`Unblock ${blockedNames[id] ?? 'user'}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
-            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Unblock</Text>
+            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Unblock</Text>
           </TouchableOpacity>
         </View>
       ))}

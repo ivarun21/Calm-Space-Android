@@ -184,7 +184,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
   const labStyle = dark ? { ...labelStyle, color: '#4B4560', fontSize: 13 } : labelStyle;
   return (
     <View style={{ width: '100%', marginTop: 8 }}>
-      {section !== 'edit' && <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#5B4BC4', marginBottom: 10 }}>Profile & Preferences</Text>}
+      {section !== 'edit' && <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#5B4BC4', marginBottom: 10 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Profile & Preferences</Text>}
       {section !== 'prefs' && (<>
       <Text style={labStyle}>Bio</Text>
       <TextInput value={bio} onChangeText={setBio} multiline maxLength={300}
@@ -209,7 +209,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
           accessibilityRole="button" accessibilityLabel={label}
           style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 24,
             backgroundColor: faculty === key ? '#EFE9FB' : '#FFFFFF', borderWidth: 1, borderColor: '#E7E0F5' }}>
-          <Text style={{ color: '#171233' }}>{label}</Text>
+          <Text style={{ color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
         </TouchableOpacity>
       ))}
       <Text style={labStyle}>Date of Birth</Text>
@@ -227,14 +227,14 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
         accessibilityRole="button" accessibilityLabel="SOS emergency"
         style={{ backgroundColor: '#FBDCE6', borderRadius: 28, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
         <Ionicons name="alert-circle" size={24} color="#B3261E" />
-        <Text style={{ color: '#B3261E', fontWeight: 'bold' }}>SOS</Text>
+        <Text style={{ color: '#B3261E', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SOS</Text>
       </TouchableOpacity>
 
       <TouchableOpacity onPress={() => router.push('/help' as never)}
         accessibilityRole="button" accessibilityLabel="Need Help?"
         style={{ backgroundColor: '#EFE9FB', borderRadius: 28, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, paddingHorizontal: 12 }}>
         <Ionicons name="help-circle-outline" size={24} color={'#5B4BC4'} />
-        <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>Need Help?</Text>
+        <Text style={{ color: '#5B4BC4', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Need Help?</Text>
       </TouchableOpacity>
       </>)}
 
@@ -243,7 +243,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
 
       <TouchableOpacity onPress={() => { void exportData(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Export my data" style={buttonStyle}>
-        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Export my data</Text>
+        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Export my data</Text>
       </TouchableOpacity>
       </>)}
     </View>

@@ -29,8 +29,8 @@ export function QuotedBlock({
       accessibilityLabel={`Reply to ${target.senderName}: ${quotePreview(target.text)}`}
     >
       <Text
-        style={[styles.quoteName, onMine ? styles.quoteNameOnMine : styles.quoteNameOnTheirs]}
-      >
+        style={[styles.quoteName, onMine ? styles.quoteNameOnMine : styles.quoteNameOnTheirs, { flexShrink: 1 }]}
+       numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
         {target.senderName}
       </Text>
       <Text
@@ -53,7 +53,7 @@ export function ReplyBar({
   return (
     <View style={styles.bar}>
       <View style={styles.barText}>
-        <Text style={styles.barName}>
+        <Text style={[styles.barName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           Reply to {target.senderName}
         </Text>
         <Text style={styles.barPreview}>

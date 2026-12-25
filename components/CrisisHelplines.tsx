@@ -10,7 +10,7 @@ import { callHelpline } from '@/lib/callHelpline';
 export default function CrisisHelplines() {
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>In crisis? Call now</Text>
+      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>In crisis? Call now</Text>
       {CRISIS_HELPLINES.map((helpline) => (
         <TouchableOpacity
           key={helpline.id}
@@ -19,8 +19,8 @@ export default function CrisisHelplines() {
           accessibilityRole="button"
           accessibilityLabel={`Call ${helpline.name} on ${helpline.displayNumber}`}
         >
-          <Text style={styles.name}>{helpline.name}</Text>
-          <Text style={styles.number}>{helpline.displayNumber}</Text>
+          <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpline.name}</Text>
+          <Text style={[styles.number, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpline.displayNumber}</Text>
           <Text style={styles.description}>{helpline.description}</Text>
         </TouchableOpacity>
       ))}
