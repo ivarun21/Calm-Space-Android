@@ -145,24 +145,6 @@ export default function AdminSetting() {
         <View style={styles.section}>
           <MfaSettingsSection />
           <PasskeySettingsSection />
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={() => { router.push('/admin/change-password'); }}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Change Password"
-          >
-            <View style={styles.logoutContent}>
-              <View style={styles.logoutIconContainer}>
-                <Ionicons name="key-outline" size={24} color="#171233" />
-              </View>
-              <View style={styles.logoutTextContainer}>
-                <Text style={[styles.logoutText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change Password</Text>
-                <Text style={styles.logoutSubtext}>Change your account password</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
-            </View>
-          </TouchableOpacity>
           <BlockedUsersSection userId={adminId} />
         </View>
 

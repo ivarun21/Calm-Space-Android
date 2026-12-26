@@ -37,8 +37,11 @@ describe('Admin Settings sections (26 Dec 2026)', () => {
     }
     // Profile/account Personal Settings page par hi bacha hai
     expect(page).toContain('AccountSettingsSection');
-    // Main Settings par wahi order: Authenticator, Passkey, Change Password, Blocked Users
-    const order = ['<MfaSettingsSection', '<PasskeySettingsSection', 'Change Password', '<BlockedUsersSection']
+    // Admin panel me Change Password button nahi hai (26 Dec 2026)
+    expect(s).not.toContain('Change Password');
+    expect(s).not.toContain('/admin/change-password');
+    // Main Settings par wahi order: Authenticator, Passkey, Blocked Users
+    const order = ['<MfaSettingsSection', '<PasskeySettingsSection', '<BlockedUsersSection']
       .map((x) => s.indexOf(x));
     expect(order.every((i) => i > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
