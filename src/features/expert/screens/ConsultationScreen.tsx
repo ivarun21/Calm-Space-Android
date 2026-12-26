@@ -594,21 +594,12 @@ export default function ConsultationPage() {
         <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             {/* Header */}
+            {/* Header mein sirf icon + Consultations; New Chat aur
+                subtitle title ko daba kar chhota kar rahe the
+                (Student Messages jaisa arrangement, Varun 26 Dec). */}
             <ScreenHeader
                 title="Consultations"
                 icon="chatbubbles-outline"
-                subtitle={`Private chats${profile?.name ? ` with ${profile.name}` : ''}`}
-                sideWidth={112}
-                right={(
-                    <TouchableOpacity
-                        onPress={() => router.push('/expert/new-chat' as never)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Start a new chat"
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
-                        <Ionicons name="create-outline" size={17} color="#FFFFFF" />
-                        <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
-                    </TouchableOpacity>
-                )}
             />
 
             {/* Search sirf purani chats ke liye (student Messages style) */}
@@ -638,6 +629,18 @@ export default function ConsultationPage() {
                         </TouchableOpacity>
                     )}
                 </View>
+            </View>
+
+            {/* New Chat search box ke neeche hai, header mein nahi */}
+            <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+                <TouchableOpacity
+                    onPress={() => router.push('/expert/new-chat' as never)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Start a new chat"
+                    style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
+                    <Ionicons name="create-outline" size={17} color="#FFFFFF" />
+                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
+                </TouchableOpacity>
             </View>
 
             {/* Select box sirf long-press ke baad upar banta hai */}
@@ -709,13 +712,13 @@ export default function ConsultationPage() {
                                 <>
                                     <Ionicons name="search-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No results</Text>
-                                    <Text style={styles.emptyText}>No chats found for &quot;{searchText.trim()}&quot;. Tap New Chat above to talk to someone new.</Text>
+                                    <Text style={styles.emptyText}>No chats found for &quot;{searchText.trim()}&quot;. Tap New Chat to talk to someone new.</Text>
                                 </>
                             ) : (
                                 <>
                                     <Ionicons name="chatbubbles-outline" size={56} color="#D9CFF5" style={styles.emptyIcon} />
                                     <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No messages yet</Text>
-                                    <Text style={styles.emptyText}>Start a chat with New Chat above. When someone messages you, it will appear here.</Text>
+                                    <Text style={styles.emptyText}>Start a chat with New Chat. When someone messages you, it will appear here.</Text>
                                 </>
                             )}
                         </View>
