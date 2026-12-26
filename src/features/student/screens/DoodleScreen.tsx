@@ -644,7 +644,7 @@ export default function EnhancedDoodle() {
           </TouchableOpacity>
         </View>
         <View style={{ height: 1, backgroundColor: '#E2D5F0', marginVertical: 7 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
           {([
             { key: 'brush', icon: 'brush-outline', label: 'Brush', active: !isEraser && !shape && !isFill, onPress: selectBrush },
             { key: 'eraser', icon: 'bandage-outline', label: 'Eraser', active: isEraser, onPress: toggleEraser },
@@ -658,7 +658,7 @@ export default function EnhancedDoodle() {
           ] as const).map((tool) => (
             <TouchableOpacity key={tool.key} onPress={tool.onPress} activeOpacity={0.85}
               accessibilityRole="button" accessibilityLabel={tool.label} accessibilityState={{ selected: tool.active }}
-              style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+              style={{ flex: 1, maxWidth: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
                 backgroundColor: tool.active ? '#5B4BC4' : Colors.surface,
                 borderWidth: 1, borderColor: tool.active ? '#5B4BC4' : '#D9CFF5' }}>
               <Ionicons name={tool.icon as any} size={19} color={tool.active ? '#FFFFFF' : '#5B4BC4'} />
