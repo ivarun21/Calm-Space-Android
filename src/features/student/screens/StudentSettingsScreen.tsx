@@ -17,6 +17,7 @@ import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
+import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
@@ -356,6 +357,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
             <Ionicons name="trash-outline" size={20} color={'#B3261E'} />
             <Text style={[styles.logoutText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete Account & Data</Text>
           </TouchableOpacity>
+          <AppVersionFooter />
         </>)}
 
         {view === 'profile' && (<>

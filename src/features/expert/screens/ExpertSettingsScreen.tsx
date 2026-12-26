@@ -17,6 +17,7 @@ import { AccountSettingsSection } from '@/components/settings/AccountSettingsSec
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
+import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
@@ -203,6 +204,7 @@ export default function ExpertSetting() {
           <Ionicons name="trash-outline" size={20} color={'#B3261E'} />
           <Text style={[styles.logoutText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete Account & Data</Text>
         </TouchableOpacity>
+        <AppVersionFooter />
         </View>
       </ScrollView>
 

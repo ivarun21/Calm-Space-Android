@@ -16,6 +16,7 @@ import { profilePics } from '@/constants/ProfilePhotos';
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
+import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
@@ -210,6 +211,7 @@ export default function AdminSetting() {
           </TouchableOpacity>
         </View>
 
+        <AppVersionFooter />
         <View style={{ height: GLASS_TAB_BAR_SPACE }} />
       </ScrollView>
       </KeyboardAvoidingView>
