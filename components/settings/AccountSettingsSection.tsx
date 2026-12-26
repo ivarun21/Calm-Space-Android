@@ -41,7 +41,7 @@ function dobForForm(profile: Profile | null): string {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
 }
 
-export function AccountSettingsSection({ profile, userId, section = 'all', hideHelpSos = false }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs'; hideHelpSos?: boolean }) {
+export function AccountSettingsSection({ profile, userId, section = 'all', hideHelpSos = false, lockedDetails = false }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs'; hideHelpSos?: boolean; lockedDetails?: boolean }) {
   const router = useRouter();
   // SOS Settings ke andar (Varun): helplines/location flow same route.
   const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
@@ -82,8 +82,12 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
   }
 
   if (!userId || !profile) return null;
+  // Admin account ki details permanent: role switch karke bhi app se edit nahi.
+  const detailsLocked = lockedDetails || isAdminAccountEmail(profile.email);
 
   const saveDetails = async () => {
+    // Admin details permanent hain (Varun, 26 Dec): app se edit nahi.
+    if (detailsLocked) return;
     // Claim the save slot before any await: the username/phone
     // checks below are network calls, and setting busy only after
     // them let a double-tap start two parallel saves.
@@ -187,24 +191,24 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
       {section !== 'edit' && <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#5B4BC4', marginBottom: 10 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Profile & Preferences</Text>}
       {section !== 'prefs' && (<>
       <Text style={labStyle}>Bio</Text>
-      <TextInput value={bio} onChangeText={setBio} multiline maxLength={300}
+      <TextInput value={bio} onChangeText={setBio} editable={!detailsLocked} multiline maxLength={300}
         placeholder="Write a short bio about yourself" placeholderTextColor={dark ? '#8A84A3' : undefined}
         accessibilityLabel="Bio" style={[inStyle, { minHeight: 96, paddingTop: 16, textAlignVertical: 'top', borderRadius: 24 }]} />
       <Text style={labStyle}>Phone number</Text>
-      <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={15}
+      <TextInput value={phone} onChangeText={setPhone} editable={!detailsLocked} keyboardType="phone-pad" maxLength={15}
         accessibilityLabel="Phone number" style={inStyle} placeholderTextColor={dark ? '#8A84A3' : undefined} />
       <Text style={labStyle}>Username</Text>
       <TextInput value={username} onChangeText={(t) => setUsername(t.toLowerCase().replace(/\s/g, ''))}
-        editable={!isAdminAccountEmail(profile.email)} autoCapitalize="none" maxLength={INPUT_LIMITS.username}
+        editable={!detailsLocked && !isAdminAccountEmail(profile.email)} autoCapitalize="none" maxLength={INPUT_LIMITS.username}
         placeholder="Choose a username" placeholderTextColor={dark ? '#8A84A3' : undefined} accessibilityLabel="Username" style={inStyle} />
       <Text style={labStyle}>Faculty / Course</Text>
-      <TouchableOpacity onPress={() => setShowFaculty((v) => !v)} accessibilityRole="button" accessibilityLabel="Select faculty or course"
+      <TouchableOpacity onPress={() => setShowFaculty((v) => !v)} disabled={detailsLocked} accessibilityRole="button" accessibilityLabel="Select faculty or course"
         style={[inStyle, { justifyContent: 'center' }]}>
         <Text style={{ color: faculty ? '#171233' : '#4B4560' }}>
           {faculty ? FACULTY[faculty as keyof typeof FACULTY] : 'Select your faculty'}
         </Text>
       </TouchableOpacity>
-      {showFaculty && Object.entries(FACULTY).map(([key, label]) => (
+      {!detailsLocked && showFaculty && Object.entries(FACULTY).map(([key, label]) => (
         <TouchableOpacity key={key} onPress={() => { setFaculty(key); setShowFaculty(false); }}
           accessibilityRole="button" accessibilityLabel={label}
           style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 24,
@@ -213,12 +217,20 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
         </TouchableOpacity>
       ))}
       <Text style={labStyle}>Date of Birth</Text>
-      <DateField label="Date of Birth" value={dob} onChange={setDob}
-        format="DD/MM/YYYY" placeholder="DD/MM/YYYY" initialYearsAgo={20} />
+      {detailsLocked ? (
+        <View style={[inStyle, { justifyContent: 'center' }]} accessibilityLabel="Date of Birth">
+          <Text style={{ color: '#171233' }}>{dob || 'DD/MM/YYYY'}</Text>
+        </View>
+      ) : (
+        <DateField label="Date of Birth" value={dob} onChange={setDob}
+          format="DD/MM/YYYY" placeholder="DD/MM/YYYY" initialYearsAgo={20} />
+      )}
+      {!detailsLocked && (
       <TouchableOpacity onPress={() => { void saveDetails(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Save profile details" style={buttonStyle}>
         <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>{dark ? 'Save Changes' : 'Save details'}</Text>
       </TouchableOpacity>
+      )}
 
       </>)}
       {section !== 'edit' && (<>
@@ -241,10 +253,12 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
 
       <AdminRoleSwitchSection profile={profile} userId={userId} />
 
+      {!detailsLocked && (
       <TouchableOpacity onPress={() => { void exportData(); }} disabled={busy}
         accessibilityRole="button" accessibilityLabel="Export my data" style={buttonStyle}>
         <Text style={{ color: '#FFFFFF', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Export my data</Text>
       </TouchableOpacity>
+      )}
       </>)}
     </View>
   );
