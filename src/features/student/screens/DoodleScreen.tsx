@@ -21,7 +21,21 @@ import { doodlePathForCommit } from '@/lib/toolkitLogic';
 const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 
-type Stroke = { id: number; d: string; color: string; strokeWidth: number };
+type Stroke = { id: number; d: string; color: string; strokeWidth: number; fill?: string };
+type ShapeKind = 'line' | 'rect' | 'circle' | 'triangle' | 'star' | 'heart';
+
+// Shape ka path start aur current point ke dabbe se banta hai.
+function doodleShapePath(kind: ShapeKind, a: {x:number;y:number}, b: {x:number;y:number}): string {
+  const x1=Math.min(a.x,b.x), x2=Math.max(a.x,b.x), y1=Math.min(a.y,b.y), y2=Math.max(a.y,b.y);
+  const cx=(x1+x2)/2, cy=(y1+y2)/2, rx=Math.max(1,(x2-x1)/2), ry=Math.max(1,(y2-y1)/2);
+  if (kind==='line') return `M${round1(a.x)},${round1(a.y)} L${round1(b.x)},${round1(b.y)}`;
+  if (kind==='rect') return `M${round1(x1)},${round1(y1)} L${round1(x2)},${round1(y1)} L${round1(x2)},${round1(y2)} L${round1(x1)},${round1(y2)} Z`;
+  if (kind==='circle') return `M${round1(cx-rx)},${round1(cy)} A${round1(rx)},${round1(ry)} 0 1,0 ${round1(cx+rx)},${round1(cy)} A${round1(rx)},${round1(ry)} 0 1,0 ${round1(cx-rx)},${round1(cy)} Z`;
+  if (kind==='triangle') return `M${round1(cx)},${round1(y1)} L${round1(x2)},${round1(y2)} L${round1(x1)},${round1(y2)} Z`;
+  if (kind==='star') { let d=''; for(let i=0;i<10;i++){const r=i%2?0.45:1; const t=-Math.PI/2+i*Math.PI/5; d+=`${i?'L':'M'}${round1(cx+rx*r*Math.cos(t))},${round1(cy+ry*r*Math.sin(t))} `;} return d+'Z'; }
+  const w=x2-x1,h=y2-y1;
+  return `M${round1(cx)},${round1(y1+h*0.92)} C${round1(x1-w*0.08)},${round1(y1+h*0.55)} ${round1(x1)},${round1(y1+h*0.18)} ${round1(x1+w*0.28)},${round1(y1+h*0.16)} C${round1(x1+w*0.43)},${round1(y1+h*0.15)} ${round1(cx)},${round1(y1+h*0.3)} ${round1(cx)},${round1(y1+h*0.38)} C${round1(cx)},${round1(y1+h*0.3)} ${round1(x1+w*0.57)},${round1(y1+h*0.15)} ${round1(x1+w*0.72)},${round1(y1+h*0.16)} C${round1(x2)},${round1(y1+h*0.18)} ${round1(x2+w*0.08)},${round1(y1+h*0.55)} ${round1(cx)},${round1(y1+h*0.92)} Z`;
+}
 
 // Normal drawing wali smooth line: seedhe tukdo (L L L) ki jagah
 // midpoint quadratic curve, taaki line ungli ke peeche jagged na
@@ -73,7 +87,7 @@ const CommittedStrokes = memo(function CommittedStrokes({ paths, width, height }
           key={stroke.id}
           d={stroke.d}
           stroke={stroke.color}
-          fill="none"
+          fill={stroke.fill ?? 'none'}
           strokeWidth={stroke.strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -172,6 +186,8 @@ export default function EnhancedDoodle() {
   const [brushSize, setBrushSize] = useState<number>(5);
   const [eraserSize, setEraserSize] = useState<number>(10);
   const [isEraser, setIsEraser] = useState<boolean>(false);
+  const [shape, setShape] = useState<ShapeKind | null>(null);
+  const [isFill, setIsFill] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [customColor, setCustomColor] = useState('#FF0000');
   const [hue, setHue] = useState(0);
@@ -194,7 +210,7 @@ export default function EnhancedDoodle() {
   const zoomLabelRef = useRef<((zoom: number) => void) | null>(null);
   // Touch handlers read the latest brush from refs, so they stay
   // stable and the memoised canvas never rebuilds mid-stroke.
-  const brushRef = useRef({ color: '#222222', brushSize: 5, eraserSize: 10, isEraser: false });
+  const brushRef = useRef({ color: '#222222', brushSize: 5, eraserSize: 10, isEraser: false, shape: null as ShapeKind | null, isFill: false });
   // Live line seedha, usi pal: koi frame ka intezaar nahi.
   // Page khulte hi pehla touch bhi turant dikhna chahiye
   // (Varun, 25 Dec 2026: page dobara banakar pakka karo).
@@ -225,8 +241,8 @@ export default function EnhancedDoodle() {
   }, []);
 
   useLayoutEffect(() => {
-    brushRef.current = { color: currentColor, brushSize, eraserSize, isEraser };
-  }, [currentColor, brushSize, eraserSize, isEraser]);
+    brushRef.current = { color: currentColor, brushSize, eraserSize, isEraser, shape, isFill };
+  }, [currentColor, brushSize, eraserSize, isEraser, shape, isFill]);
 
   const registerZoomLabel = useCallback(
     (setter: ((zoom: number) => void) | null) => {
@@ -238,7 +254,7 @@ export default function EnhancedDoodle() {
   // Drawing area first: near-full width, and all height left after
   // the compact header/palette/slider/bottom bar (~294px reserved).
   const CANVAS_WIDTH = width - 16;
-  const CANVAS_HEIGHT = Math.max(260, height - HEADER_TOP_PADDING - 244);
+  const CANVAS_HEIGHT = Math.max(240, height - HEADER_TOP_PADDING - 292);
 
   // Commit the in-progress stroke (if any). Every touch exit —
   // end, cancel, second finger for zoom — goes through here so a
@@ -247,14 +263,18 @@ export default function EnhancedDoodle() {
     if (!drawingRef.current) return;
     drawingRef.current = false;
     lastPointRef.current = null;
-    const d = doodlePathForCommit(doodleSmoothPath(allPointsRef.current));
+    const brush0 = brushRef.current;
+    const pts = allPointsRef.current;
+    const d = brush0.shape && pts.length > 1
+      ? doodleShapePath(brush0.shape, pts[0], pts[pts.length - 1])
+      : doodlePathForCommit(doodleSmoothPath(pts));
     if (d) {
       const brush = brushRef.current;
       setPaths((prev) => [...prev, {
         id: ++strokeIdRef.current,
         d,
-        color: brush.isEraser ? "#fff" : brush.color,
-        strokeWidth: brush.isEraser ? brush.eraserSize : brush.brushSize,
+        color: brush.isEraser && !brush.shape ? "#fff" : brush.color,
+        strokeWidth: brush.isEraser && !brush.shape ? brush.eraserSize : brush.brushSize,
       }]);
       setRedoStack([]);
     }
@@ -266,6 +286,28 @@ export default function EnhancedDoodle() {
   }, [clearLive]);
 
   const handleTouchStart = useCallback((locationX: number, locationY: number) => {
+    if (brushRef.current.isFill) {
+      // Band jagah ke andar tap: sabse upar wali band drawing ke
+      // neeche usi rang ki bhari copy, taaki kinare upar dikhein.
+      setPaths((prev) => {
+        for (let i = prev.length - 1; i >= 0; i -= 1) {
+          const nums = prev[i].d.match(/-?\d+\.?\d*/g)?.map(Number) ?? [];
+          if (nums.length < 4) continue;
+          const closedShape = prev[i].d.trim().endsWith('Z');
+          const startEndGap = Math.hypot(nums[0]-nums[nums.length-2], nums[1]-nums[nums.length-1]);
+          if (!closedShape && startEndGap > 40) continue;
+          const xs = nums.filter((_, j) => j % 2 === 0); const ys = nums.filter((_, j) => j % 2 === 1);
+          if (locationX >= Math.min(...xs) && locationX <= Math.max(...xs) && locationY >= Math.min(...ys) && locationY <= Math.max(...ys)) {
+            const closed = prev[i].d.trim().endsWith('Z') ? prev[i].d : `${prev[i].d} Z`;
+            const fillStroke: Stroke = { id: ++strokeIdRef.current, d: closed, color: brushRef.current.color, strokeWidth: 0.01, fill: brushRef.current.color };
+            const next = [...prev]; next.splice(i, 0, fillStroke); return next;
+          }
+        }
+        return prev;
+      });
+      setRedoStack([]);
+      return;
+    }
     if (drawingRef.current) commitCurrentPath();
     livePointsRef.current = [{ x: locationX, y: locationY }];
     allPointsRef.current = [{ x: locationX, y: locationY }];
@@ -276,6 +318,11 @@ export default function EnhancedDoodle() {
 
   const handleTouchMove = useCallback((locationX: number, locationY: number) => {
     if (!drawingRef.current) return;
+    if (brushRef.current.shape && allPointsRef.current.length) {
+      allPointsRef.current.push({ x: locationX, y: locationY });
+      liveApiRef.current?.setLive(doodleShapePath(brushRef.current.shape, allPointsRef.current[0], { x: locationX, y: locationY }));
+      return;
+    }
     const last = lastPointRef.current;
     // Skip points too close to see: the line looks the same and the
     // path stays short. The gap shrinks as the user zooms in, so
@@ -471,9 +518,10 @@ export default function EnhancedDoodle() {
     setIsEraser(false);
   };
 
-  const toggleEraser = () => {
-    setIsEraser(!isEraser);
-  };
+  const selectBrush = () => { setIsEraser(false); setShape(null); setIsFill(false); };
+  const toggleEraser = () => { setIsEraser(true); setShape(null); setIsFill(false); };
+  const selectFill = () => { setIsFill(true); setIsEraser(false); setShape(null); };
+  const selectShape = (kind: ShapeKind) => { setShape(kind); setIsEraser(false); setIsFill(false); };
 
   // Color picker functions
   // Optimized HSL to Hex conversion with memoization
@@ -575,113 +623,64 @@ export default function EnhancedDoodle() {
         right={<ZoomLabel onRegister={registerZoomLabel} />}
       />
 
-      {/* Color Palette - Pastel Colors */}
-      <View style={{ marginBottom: 8, marginHorizontal: 16, backgroundColor: Colors.cardLavender, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingVertical: 8, paddingHorizontal: 6 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
-        {colors.map((color, idx) => (
-          <TouchableOpacity
-            key={color}
-            onPress={() => handleColorSelect(color)}
-            hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
-            accessibilityRole="button"
-            accessibilityLabel={`Brush color ${color}`}
-            accessibilityState={{ selected: currentColor === color && !isEraser }}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 24,
-              backgroundColor: color,
-              marginHorizontal: 4,
-              borderWidth: currentColor === color && !isEraser ? 3 : 1,
-              borderColor: currentColor === color && !isEraser ? '#5B4BC4' : '#D9CFF5',
-              elevation: 2,
-              shadowColor: '#8B7AC8',
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.12,
-              shadowRadius: 2,
-            }}
-          />
-        ))}
-        {/* Eraser Button */}
-        <TouchableOpacity activeOpacity={0.85}
-          onPress={toggleEraser}
-          hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
-          accessibilityRole="button"
-          accessibilityLabel="Eraser"
-          accessibilityState={{ selected: isEraser }}
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: 24,
-            backgroundColor: Colors.surface,
-            marginHorizontal: 4,
-            borderWidth: isEraser ? 3 : 1,
-            borderColor: isEraser ? '#5B4BC4' : '#D9CFF5',
-            justifyContent: 'center',
-            alignItems: 'center',
-            elevation: 2,
-            shadowColor: '#8B7AC8',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.12,
-            shadowRadius: 2,
-          }}
-        >
-          <Text style={{ color: '#5B4BC4', fontWeight: 'bold', fontSize: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>E</Text>
-        </TouchableOpacity>
-
-        {/* Custom Color Picker Button */}
-        <TouchableOpacity activeOpacity={0.85}
-          onPress={openColorPicker}
-          hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
-          accessibilityRole="button"
-          accessibilityLabel="Custom color picker"
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: 24,
-            backgroundColor: Colors.cardCream,
-            marginHorizontal: 4,
-            borderWidth: 2,
-            borderColor: '#5B4BC4',
-            justifyContent: 'center',
-            alignItems: 'center',
-            elevation: 2,
-            shadowColor: '#8B7AC8',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.12,
-            shadowRadius: 2,
-          }}
-        >
-          <Text style={{ color: '#7C6BD9', fontWeight: 'bold', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+</Text>
-        </TouchableOpacity>
-        </ScrollView>
+      {/* Colors alag, tools alag: ek hi compact card, do saaf row */}
+      <View style={{ marginBottom: 6, marginHorizontal: 12, backgroundColor: Colors.cardLavender, borderRadius: 18, borderWidth: 1, borderColor: '#E2D5F0', paddingVertical: 7, paddingHorizontal: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', paddingRight: 4 }}>
+            {colors.map((color) => (
+              <TouchableOpacity key={color} onPress={() => handleColorSelect(color)} hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
+                accessibilityRole="button" accessibilityLabel={`Brush color ${color}`}
+                accessibilityState={{ selected: currentColor === color && !isEraser }}
+                style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color, marginHorizontal: 3,
+                  borderWidth: currentColor === color && !isEraser ? 3 : 1,
+                  borderColor: currentColor === color && !isEraser ? '#5B4BC4' : '#D9CFF5' }} />
+            ))}
+          </ScrollView>
+          <TouchableOpacity activeOpacity={0.85} onPress={openColorPicker} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            accessibilityRole="button" accessibilityLabel="Custom color picker"
+            style={{ width: 34, height: 34, borderRadius: 17, marginLeft: 6, backgroundColor: currentColor,
+              borderWidth: 2, borderColor: '#5B4BC4', justifyContent: 'center', alignItems: 'center' }}>
+            <Ionicons name="color-palette" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+        <View style={{ height: 1, backgroundColor: '#E2D5F0', marginVertical: 7 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          {([
+            { key: 'brush', icon: 'brush-outline', label: 'Brush', active: !isEraser && !shape && !isFill, onPress: selectBrush },
+            { key: 'eraser', icon: 'bandage-outline', label: 'Eraser', active: isEraser, onPress: toggleEraser },
+            { key: 'fill', icon: 'color-fill-outline', label: 'Fill', active: isFill, onPress: selectFill },
+            { key: 'line', icon: 'remove-outline', label: 'Line', active: shape === 'line', onPress: () => selectShape('line') },
+            { key: 'rect', icon: 'square-outline', label: 'Square', active: shape === 'rect', onPress: () => selectShape('rect') },
+            { key: 'circle', icon: 'ellipse-outline', label: 'Circle', active: shape === 'circle', onPress: () => selectShape('circle') },
+            { key: 'triangle', icon: 'triangle-outline', label: 'Triangle', active: shape === 'triangle', onPress: () => selectShape('triangle') },
+            { key: 'star', icon: 'star-outline', label: 'Star', active: shape === 'star', onPress: () => selectShape('star') },
+            { key: 'heart', icon: 'heart-outline', label: 'Heart', active: shape === 'heart', onPress: () => selectShape('heart') },
+          ] as const).map((tool) => (
+            <TouchableOpacity key={tool.key} onPress={tool.onPress} activeOpacity={0.85}
+              accessibilityRole="button" accessibilityLabel={tool.label} accessibilityState={{ selected: tool.active }}
+              style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: tool.active ? '#5B4BC4' : Colors.surface,
+                borderWidth: 1, borderColor: tool.active ? '#5B4BC4' : '#D9CFF5' }}>
+              <Ionicons name={tool.icon as any} size={19} color={tool.active ? '#FFFFFF' : '#5B4BC4'} />
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
       {/* Brush/Eraser Size Controls */}
-      <View style={{ marginHorizontal: 16, marginBottom: 8, backgroundColor: Colors.cardBlue, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingHorizontal: 14, paddingVertical: 4 }}>
+      <View style={{ marginHorizontal: 12, marginBottom: 6, backgroundColor: Colors.cardBlue, borderRadius: 16, borderWidth: 1, borderColor: '#E2D5F0', paddingHorizontal: 12, paddingVertical: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ color: '#5B4BC4', fontSize: 14, width: 80, fontWeight: '600' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
-            {isEraser ? 'Eraser' : 'Brush'} Size:
+          <View style={{ width: Math.max(6, Math.min(22, (isEraser ? eraserSize : brushSize) + 4)), height: Math.max(6, Math.min(22, (isEraser ? eraserSize : brushSize) + 4)), borderRadius: 11, backgroundColor: isEraser ? '#FFFFFF' : currentColor, borderWidth: 1, borderColor: '#D9CFF5', marginRight: 8 }} />
+          <Text style={{ color: '#171233', fontSize: 13, width: 74, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+            {isEraser ? 'Eraser' : isFill ? 'Fill' : shape ? 'Shape' : 'Brush'} Size:
           </Text>
-          <Text style={{ color: '#7C6BD9', fontSize: 14, fontWeight: 'bold', width: 30 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+          <Text style={{ color: '#5B4BC4', fontSize: 13, fontWeight: 'bold', width: 26, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {isEraser ? eraserSize : brushSize}
           </Text>
-          <Slider
-            style={{ flex: 1, marginLeft: 10 }}
-            minimumValue={1}
-            maximumValue={isEraser ? 30 : 20}
+          <Slider style={{ flex: 1, marginLeft: 6 }} minimumValue={1} maximumValue={isEraser ? 30 : 20}
             value={isEraser ? eraserSize : brushSize}
-            onValueChange={(value) => {
-              if (isEraser) {
-                setEraserSize(Math.round(value));
-              } else {
-                setBrushSize(Math.round(value));
-              }
-            }}
-            minimumTrackTintColor="#8A72D6"
-            maximumTrackTintColor="#E2D5F0"
-            thumbTintColor="#5B4BC4"
-          />
+            onValueChange={(value) => { if (isEraser) setEraserSize(Math.round(value)); else setBrushSize(Math.round(value)); }}
+            minimumTrackTintColor="#8A72D6" maximumTrackTintColor="#E2D5F0" thumbTintColor="#5B4BC4" />
         </View>
       </View>
 
@@ -746,11 +745,11 @@ export default function EnhancedDoodle() {
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 8,
-        marginBottom: 18,
-        marginHorizontal: 8,
+        marginBottom: 12,
+        marginHorizontal: 12,
         justifyContent: 'space-between',
-        paddingHorizontal: 10,
-        paddingVertical: 10,
+        paddingHorizontal: 8,
+        paddingVertical: 7,
         backgroundColor: Colors.cardLavender,
         borderRadius: 24,
         borderWidth: 1,
@@ -762,7 +761,7 @@ export default function EnhancedDoodle() {
           accessibilityLabel="Clear doodle"
           style={{
             backgroundColor: '#FCA5A5',
-            flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
+            flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
             elevation: 2,
             shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 1 },
@@ -782,7 +781,7 @@ export default function EnhancedDoodle() {
           style={{
             backgroundColor: paths.length === 0 ? Colors.surface : isSaving ? '#6EE7B7' : '#A7F3D0',
             opacity: isSaving ? 0.65 : 1,
-            flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
+            flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
             elevation: 2,
             shadowColor: '#8B7AC8',
             shadowOffset: { width: 0, height: 1 },
@@ -799,7 +798,7 @@ export default function EnhancedDoodle() {
           disabled={paths.length === 0}
           style={{
             backgroundColor: paths.length === 0 ? Colors.surface : "#FDE68A",
-            flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
+            flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
           }}
         >
           <Ionicons name="arrow-undo-outline" size={20} color="#171233" style={{ opacity: paths.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: paths.length === 0 ? 0.3 : 1 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Undo</Text>
@@ -812,7 +811,7 @@ export default function EnhancedDoodle() {
           disabled={redoStack.length === 0}
           style={{
             backgroundColor: redoStack.length === 0 ? Colors.surface : "#BFDBFE",
-            flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
+            flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 16,
           }}
         >
           <Ionicons name="arrow-redo-outline" size={20} color="#171233" style={{ opacity: redoStack.length === 0 ? 0.3 : 1 }} /><Text style={{ fontSize: 11, fontWeight: '700', color: '#171233', opacity: redoStack.length === 0 ? 0.3 : 1 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Redo</Text>
@@ -834,7 +833,7 @@ export default function EnhancedDoodle() {
             borderRadius: 24,
             borderWidth: 1,
             borderColor: '#E2D5F0',
-            padding: 24,
+            padding: 18,
             width: '100%',
             maxWidth: 350,
             elevation: 4,
@@ -858,9 +857,9 @@ export default function EnhancedDoodle() {
               marginBottom: 20,
             }}>
               <View style={{
-                width: 80,
-                height: 80,
-                borderRadius: 40,
+                width: 56,
+                height: 56,
+                borderRadius: 28,
                 backgroundColor: customColor,
                 borderWidth: 3,
                 borderColor: '#D9CFF5',
@@ -977,6 +976,18 @@ export default function EnhancedDoodle() {
                 maxLength={7}
                 autoCapitalize="characters"
               />
+            </View>
+
+                        {/* Halke-gehre shade ek tap par */}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
+              {[85, 70, 55, 40, 25].map((l) => {
+                const shade = hslToHex(hue, saturation, l);
+                return (
+                  <TouchableOpacity key={l} accessibilityRole="button" accessibilityLabel={`Shade ${l}`}
+                    onPress={() => { setLightness(l); setCustomColor(shade); }}
+                    style={{ width: 42, height: 30, borderRadius: 10, backgroundColor: shade, borderWidth: lightness === l ? 3 : 1, borderColor: lightness === l ? '#5B4BC4' : '#D9CFF5' }} />
+                );
+              })}
             </View>
 
             {/* Action Buttons */}
