@@ -63,6 +63,7 @@
     "android": {
       "package": "com.calmspace.helpdeskapp",
       "versionCode": 24,
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
