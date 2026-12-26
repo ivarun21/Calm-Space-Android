@@ -255,39 +255,34 @@ export default function StudentHome() {
             <Text style={{ color: C.sub, fontSize: 15, marginTop: 6 }}>Take a gentle breath and check in with yourself.</Text>
             </ScreenHeader>
 
-            <View style={{ backgroundColor: C.checkin, borderRadius: 28, padding: 18, marginTop: 22, shadowColor: '#8B7AC8', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
+            <View style={{ backgroundColor: C.checkin, borderRadius: 24, padding: 16, marginTop: 20, shadowColor: '#8B7AC8', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Ionicons name="pulse" size={22} color="#5B4BC4" />
-                  <Text style={{ color: C.ink, fontSize: 20, lineHeight: 25, fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>Daily Check-in</Text>
+                  <Text style={{ color: C.ink, fontSize: 18, lineHeight: 22, fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>Daily Check-in</Text>
                 </View>
                 <View style={{ backgroundColor: C.todayBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}>
-                  <Text style={{ color: C.todayInk, fontSize: 14, lineHeight: 18, fontWeight: '700' }} numberOfLines={2}>Today</Text>
+                  <Text style={{ color: C.todayInk, fontSize: 12, lineHeight: 16, fontWeight: '700' }} numberOfLines={1}>Today</Text>
                 </View>
               </View>
               {savedFace && !changingMood ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, backgroundColor: savedFace.circle, borderRadius: 20, padding: 14 }}>
-                  <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: savedFace.stroke }}>
-                    <MoodIcon kind={moodKindForLabel(savedFace.label)} size={42} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, backgroundColor: savedFace.circle, borderRadius: 18, padding: 12 }}>
+                  <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: savedFace.stroke }}>
+                    <MoodIcon kind={moodKindForLabel(savedFace.label)} size={36} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                       <Ionicons name="checkmark-circle" size={17} color="#2E9E4F" />
-                      <Text style={{ color: C.ink, fontSize: 18, lineHeight: 23, fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>You feel {savedFace.label}</Text>
+                      <Text style={{ color: C.ink, fontSize: 16, lineHeight: 20, fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>You feel {savedFace.label}</Text>
                     </View>
-                    <Text style={{ color: C.sub, fontSize: 15, lineHeight: 20, fontWeight: '600', marginTop: 3 }} numberOfLines={2}>
+                    <Text style={{ color: C.sub, fontSize: 13, lineHeight: 17, fontWeight: '600', marginTop: 2 }} numberOfLines={2}>
                       {activeSlot ? `${activeSlot.label.split(' (')[0]} check-in saved` : 'Check-in saved'}{savedTime ? ` • ${savedTime}` : ''}
                     </Text>
                   </View>
-                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Change your saved mood"
-                    onPress={() => setChangingMood(true)}
-                    style={{ backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 36, justifyContent: 'center' }}>
-                    <Text style={{ color: '#5B4BC4', fontSize: 14, lineHeight: 18, fontWeight: '700' }} numberOfLines={2}>Change</Text>
-                  </TouchableOpacity>
                 </View>
               ) : (
               <>
-              <Text style={{ color: C.sub, fontSize: 17, lineHeight: 23, marginTop: 14 }} numberOfLines={2}>{changingMood ? 'Pick your new mood' : 'How is your heart feeling right now?'}</Text>
+              <Text style={{ color: C.sub, fontSize: 15, lineHeight: 20, marginTop: 12 }} numberOfLines={2}>{changingMood ? 'Pick your new mood' : 'How is your heart feeling right now?'}</Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 }}>
                 {FACES.map((face) => {
                   const isSaved = face.emoji === savedFaceEmoji;
@@ -300,7 +295,7 @@ export default function StudentHome() {
                     <View style={{ width: moodCircle, height: moodCircle, borderRadius: moodCircle / 2, backgroundColor: face.circle, alignItems: 'center', justifyContent: 'center', borderWidth: isSaved ? 3 : 0, borderColor: face.stroke }}>
                       <MoodIcon kind={moodKindForLabel(face.label)} size={Math.round(moodCircle * 0.73)} />
                     </View>
-                    <Text style={{ color: isSaved ? face.stroke : C.sub, fontSize: 13, lineHeight: 16, textAlign: 'center', fontWeight: isSaved ? '800' : '700', marginTop: 7, maxWidth: '100%' }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{face.label}</Text>
+                    <Text style={{ color: isSaved ? face.stroke : C.sub, fontSize: 11, lineHeight: 14, textAlign: 'center', fontWeight: isSaved ? '800' : '700', marginTop: 7, maxWidth: '100%' }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{face.label}</Text>
                   </TouchableOpacity>
                   );
                 })}
