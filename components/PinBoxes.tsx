@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 // Har digit ka alag box, OTP jaisa. Tap karne par keyboard khulta hai,
 // digit bharta jata hai, box mein band gola dikhta hai.
-export default function PinBoxes({ value, onChange, onComplete, label, autoFocus, onFocus, showDigits, inputRef: outerRef }: {
+export default function PinBoxes({ value, onChange, onComplete, label, autoFocus, onFocus, showDigits, inputRef: outerRef, active = true, onRowPress }: {
   value: string;
   onChange: (v: string) => void;
   // 6 digit poore hote hi ek baar: PIN/OTP/authenticator khud
@@ -17,6 +17,15 @@ export default function PinBoxes({ value, onChange, onComplete, label, autoFocus
   // Email/authenticator code mein digit dikhta hai, PIN mein band gola.
   showDigits?: boolean;
   inputRef?: React.RefObject<React.ElementRef<typeof TextInput> | null>;
+  // Do row hon (PIN + Confirm) to blue box sirf usi row mein
+  // dikhe jiski baari hai (Varun, 26 Dec 2026): pehle dono
+  // row ke pehle box blue dikhte the. Ek row wali jagah par
+  // default true, wahan hamesha blue rahega.
+  active?: boolean;
+  // Row par tap ho to pehle ye chale. true lautaye to tap
+  // yahin ruk jayega: Confirm row par tap karne se focus
+  // upar wali PIN row par jata hai, number first se shuru.
+  onRowPress?: () => boolean;
 }) {
   const ownRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const inputRef = outerRef ?? ownRef;
@@ -25,6 +34,7 @@ export default function PinBoxes({ value, onChange, onComplete, label, autoFocus
   // hota tha, isliye focus() kuch nahi karta tha. Pehle blur,
   // phir focus: keyboard har tap par pakka khulega.
   const openKeyboard = () => {
+    if (onRowPress?.()) return;
     inputRef.current?.blur();
     setTimeout(() => inputRef.current?.focus(), 50);
   };
@@ -46,7 +56,7 @@ export default function PinBoxes({ value, onChange, onComplete, label, autoFocus
           accessibilityLabel={label}
         >
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <View key={i} style={[styles.box, (value.length === i || (value.length === 6 && i === 5)) && styles.boxActive]}>
+            <View key={i} style={[styles.box, active && (value.length === i || (value.length === 6 && i === 5)) && styles.boxActive]}>
               <Text style={[styles.boxText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{value[i] ? (showDigits ? value[i] : '●') : ''}</Text>
             </View>
           ))}

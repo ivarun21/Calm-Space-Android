@@ -87,6 +87,11 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     pinRef.current = pin;
   }, [mode, pin]);
   const [confirmPin, setConfirmPin] = useState('');
+  // Set PIN page par blue box sirf ek row mein (Varun,
+  // 26 Dec 2026): pehle upar wali PIN row, woh poori ho
+  // jaye tab Confirm row. Confirm par pehle tap kar dein
+  // to bhi number upar wali row ke first box se shuru hoga.
+  const [pinRow, setPinRow] = useState<'pin' | 'confirm'>('pin');
   const pinInputRef = useRef<ElementRef<typeof TextInput> | null>(null);
   const confirmPinRef = useRef<ElementRef<typeof TextInput> | null>(null);
   const [otp, setOtp] = useState('');
@@ -391,6 +396,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     await clearChatCacheForUser(userId).catch(() => null);
     setPin('');
     setConfirmPin('');
+    setPinRow('pin');
     setMode('set');
   });
 
@@ -466,6 +472,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     }
     setPin('');
     setConfirmPin('');
+    setPinRow('pin');
     setMode('forgot-newpin');
   });
 
@@ -546,16 +553,41 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                   This 6-digit PIN protects your private data.
                   Keep it safe and do not share it.
                 </Text>
-                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView} inputRef={pinInputRef}
+                <PinBoxes label="Security PIN" value={pin} autoFocus inputRef={pinInputRef}
+                  active={pinRow === 'pin'}
+                  onChange={(v) => { setPinRow('pin'); setPin(v); }}
+                  onRowPress={() => { setPinRow('pin'); return false; }}
+                  onFocus={(e) => { setPinRow('pin'); scrollFocusedIntoView(e); }}
                   onComplete={(entered) => {
                     if (confirmPin.length === 6) submitSet(entered, confirmPin);
-                    else confirmPinRef.current?.focus();
+                    else { setPinRow('confirm'); confirmPinRef.current?.focus(); }
                   }} />
-                <PinBoxes label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} onFocus={scrollFocusedIntoView}
+                <PinBoxes label="Confirm PIN" value={confirmPin}
                   inputRef={confirmPinRef}
+                  active={pinRow === 'confirm' && pin.length === 6}
+                  onChange={(v) => {
+                    // Upar wala PIN poora na ho to Confirm mein
+                    // number nahi jayega: pehle first row se shuru.
+                    if (pin.length < 6) { setPinRow('pin'); pinInputRef.current?.focus(); return; }
+                    setPinRow('confirm'); setConfirmPin(v);
+                  }}
+                  onRowPress={() => {
+                    if (pin.length < 6) {
+                      setPinRow('pin');
+                      pinInputRef.current?.blur();
+                      setTimeout(() => pinInputRef.current?.focus(), 50);
+                      return true;
+                    }
+                    setPinRow('confirm');
+                    return false;
+                  }}
+                  onFocus={(e) => {
+                    if (pin.length < 6) { setPinRow('pin'); pinInputRef.current?.focus(); return; }
+                    setPinRow('confirm'); scrollFocusedIntoView(e);
+                  }}
                   onComplete={(entered) => {
                     if (pin.length === 6) submitSet(pin, entered);
-                    else pinInputRef.current?.focus();
+                    else { setPinRow('pin'); pinInputRef.current?.focus(); }
                   }} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Save PIN and Continue', () => submitSet())}
