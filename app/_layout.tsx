@@ -350,6 +350,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         <Stack.Screen name="student/(support)/emergency" options={{ animation: 'none' }} />
         <Stack.Screen name="expert/(home)/expert-home" options={{ animation: 'none' }} />
         <Stack.Screen name="expert/(settings)/expert-setting" options={{ animation: 'none' }} />
+        <Stack.Screen name="expert/(settings)/personal-settings" options={{ animation: 'none' }} />
+        <Stack.Screen name="expert/(settings)/personal-settings-edit" options={{ animation: 'none' }} />
         <Stack.Screen name="expert/(support)/emergency" options={{ animation: 'none' }} />
         <Stack.Screen name="admin/(dashboard)/admin-home" options={{ animation: 'none' }} />
         <Stack.Screen name="admin/(messages)/message" options={{ animation: 'none' }} />

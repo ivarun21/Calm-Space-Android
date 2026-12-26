@@ -41,7 +41,7 @@ function dobForForm(profile: Profile | null): string {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
 }
 
-export function AccountSettingsSection({ profile, userId, section = 'all', hideHelpSos = false, lockedDetails = false }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs'; hideHelpSos?: boolean; lockedDetails?: boolean }) {
+export function AccountSettingsSection({ profile, userId, section = 'all', hideHelpSos = false, lockedDetails = false, onSaved }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs'; hideHelpSos?: boolean; lockedDetails?: boolean; onSaved?: () => void | Promise<void> }) {
   const router = useRouter();
   // SOS Settings ke andar (Varun): helplines/location flow same route.
   const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
@@ -154,7 +154,8 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
       const detailsChanged = Object.keys(patch).length > 1;
       const bioSavable = bioChanged && bioCheck.ok;
       if (!detailsChanged && !bioSavable) {
-        Alert.alert(problems.length ? 'Check details' : 'No changes', problems.join(' ') || 'Your profile details are already up to date.');
+        if (!problems.length && onSaved) await onSaved();
+        else Alert.alert(problems.length ? 'Check details' : 'No changes', problems.join(' ') || 'Your profile details are already up to date.');
         return;
       }
       let saved = false; let bioSaved = false;
@@ -165,7 +166,12 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
         problems.push(err instanceof Error && err.message ? err.message : 'Your details could not be saved. Please try again.');
       }
       if (saved || bioSaved) void recordAudit('settings.update', 'profiles', userId, {});
-      if ((saved || bioSaved) && !problems.length) Alert.alert('Saved', 'Your profile details were updated.');
+      if ((saved || bioSaved) && !problems.length) {
+        // Edit Profile se save matlab wapas Profile/Personal
+        // Settings, updated information ke saath (Varun).
+        if (onSaved) await onSaved();
+        else Alert.alert('Saved', 'Your profile details were updated.');
+      }
       else if (saved || bioSaved) Alert.alert('Partly saved', problems.join(' '));
       else Alert.alert('Save failed', problems.join(' ') || 'Please try again.');
     } finally {

@@ -323,7 +323,8 @@ export const useUpdateProfileDetails = () => {
       if (data.dateOfBirth !== undefined && String(updated.date_of_birth).slice(0, 10) !== data.dateOfBirth) throw new Error('Profile details could not be saved');
       return updated;
     },
-    onSuccess: async (_, variables) => {
+    onSuccess: async (updated, variables) => {
+      queryClient.setQueryData(['profile', variables.id], updated);
       await queryClient.invalidateQueries({ queryKey: ['profile', variables.id] });
     },
   });
@@ -376,7 +377,8 @@ export const useUpdateBio = () => {
       }
       return updated;
     },
-    onSuccess: async (_, variables) => {
+    onSuccess: async (updated, variables) => {
+      queryClient.setQueryData(['profile', variables.id], updated);
       await queryClient.invalidateQueries({ queryKey: ['profile', variables.id] });
     },
   });
