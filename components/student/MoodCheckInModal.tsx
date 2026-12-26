@@ -85,7 +85,7 @@ export const MoodCheckInModal = ({
             style={{
               backgroundColor: '#F7F0FE',
               borderRadius: 28,
-              padding: 16,
+              padding: 18,
               alignItems: 'center',
               width: '90%',
               maxWidth: 360,
@@ -105,13 +105,13 @@ export const MoodCheckInModal = ({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <Text style={{ fontSize: 24, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+            <Text style={{ fontSize: 25, lineHeight: 31, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%', flexShrink: 1 }} numberOfLines={2}>
               Mood Check-In
             </Text>
 
             {currentPromptInfo && (
               <View style={{ width: '100%', marginBottom: 10 }}>
-                <Text style={{ fontSize: 14, color: '#5B4BC4', textAlign: 'center', fontWeight: 'bold', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                <Text style={{ fontSize: 16, lineHeight: 21, color: '#5B4BC4', textAlign: 'center', fontWeight: 'bold', marginBottom: 8, flexShrink: 1 }} numberOfLines={2}>
                   {currentPromptInfo.timeLabel}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', marginBottom: 5 }}>
@@ -130,24 +130,24 @@ export const MoodCheckInModal = ({
                         borderColor: currentPromptInfo.scheduleKey === `slot_${num}` ? '#B3A6E6' : 'transparent'
                       }}
                     >
-                      <Text style={{ color: todayMoodProgress.completed >= num ? '#FFFFFF' : '#4B4560', fontSize: 12, fontWeight: 'bold' }}>
+                      <Text style={{ color: todayMoodProgress.completed >= num ? '#FFFFFF' : '#4B4560', fontSize: 13, fontWeight: 'bold' }}>
                         {num}
                       </Text>
                     </View>
                   ))}
                 </View>
-                <Text style={{ fontSize: 12, color: '#4B4560', textAlign: 'center' }}>
+                <Text style={{ fontSize: 14, lineHeight: 19, color: '#4B4560', textAlign: 'center' }} numberOfLines={2}>
                   Check-in {todayMoodProgress.completed + 1} of 6 today
                 </Text>
                 {missedPromptsQueue.length > 1 && (
-                  <Text style={{ fontSize: 11, color: '#C98E36', textAlign: 'center', marginTop: 5 }}>
+                  <Text style={{ fontSize: 14, lineHeight: 19, color: '#9A6A1F', fontWeight: '600', textAlign: 'center', marginTop: 5 }} numberOfLines={2}>
                     {missedPromptsQueue.length} pending check-ins
                   </Text>
                 )}
               </View>
             )}
 
-            <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center', marginBottom: 10 }}>
+            <Text style={{ fontSize: 17, lineHeight: 24, color: '#4B4560', textAlign: 'center', marginBottom: 10 }} numberOfLines={2}>
               Hi {studentName}! How are you feeling right now?
             </Text>
 
@@ -158,7 +158,7 @@ export const MoodCheckInModal = ({
                 onSelect={(mood) => { void submitMood(mood); }}
               />
             </View>
-            <Text style={{ color: '#4B4560', textAlign: 'center', marginBottom: 8 }}>
+            <Text style={{ fontSize: 15, lineHeight: 21, color: '#4B4560', textAlign: 'center', marginBottom: 8 }} numberOfLines={2}>
               Tap a mood — it saves and closes by itself.
             </Text>
             {isSubmitting && <ActivityIndicator size="small" color={'#5B4BC4'} accessibilityLabel="Saving mood" />}
@@ -168,7 +168,7 @@ export const MoodCheckInModal = ({
               accessibilityLabel="Skip for now"
               style={{ minHeight: 48, minWidth: 160, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: '#D9CFF5', backgroundColor: '#EFE9FB', marginTop: 6 }}
             >
-              <Text style={{ color: '#5B4BC4', fontSize: 15, fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Skip for now</Text>
+              <Text style={{ color: '#5B4BC4', fontSize: 16, lineHeight: 21, fontWeight: '700' }} numberOfLines={2}>Skip for now</Text>
             </Pressable>
             </ScrollView>
         </KeyboardAvoidingView>

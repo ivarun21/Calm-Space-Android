@@ -34,7 +34,7 @@ export function MoodGrid({ selectedEmoji, disabled, onSelect }: MoodGridProps) {
                 key={mood.emoji}
                 style={{
                   flex: row.length === 2 ? 0.32 : 1,
-                  minHeight: 76,
+                  minHeight: 86,
                   paddingVertical: 10,
                   paddingHorizontal: 4,
                   alignItems: 'center',
@@ -56,7 +56,7 @@ export function MoodGrid({ selectedEmoji, disabled, onSelect }: MoodGridProps) {
                 accessibilityLabel={`Select ${mood.label} mood`}
               >
                 <MoodIcon kind={moodKindForLabel(mood.label)} size={40} />
-                <Text style={{ fontSize: 12, textAlign: 'center', marginTop: 4, color: '#171233', fontWeight: '600' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                <Text style={{ fontSize: 14, lineHeight: 18, textAlign: 'center', marginTop: 5, color: '#171233', fontWeight: '700', flexShrink: 1 }} numberOfLines={2}>
                   {mood.label}
                 </Text>
               </TouchableOpacity>
