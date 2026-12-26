@@ -2,7 +2,9 @@
 export const notificationsPrefKey = (userId: string) => `settings.v1.${userId}.notifications`;
 export const reminderHourKey = (userId: string) => `settings.v1.${userId}.reminder_hour`;
 export const reminderNotificationIdKey = (userId: string) => `settings.v1.${userId}.reminder_id`;
-export const REMINDER_HOURS = [8, 13, 18, 20] as const;
+// Mood reminder ke 6 slots: subah 8 se raat 9 se pehle tak
+// (Varun, 22 Dec 2026).
+export const REMINDER_HOURS = [8, 11, 14, 16, 18, 20] as const;
 
 export function normalizePhone(value: string): string {
   return value.replace(/[\s()-]/g, '').replace(/^\+91/, '');
@@ -51,4 +53,16 @@ export function dobToIso(dob: string): string | null {
   if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day) return null;
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+/** Duplicate par aasan shabdon wala message, technical shabd nahi. */
+export function duplicateMessage(error: unknown): string | null {
+  const e = error as { code?: string; message?: string; details?: string } | null;
+  const text = `${e?.message ?? ''} ${e?.details ?? ''}`.toLowerCase();
+  if (e?.code !== '23505' && !text.includes('duplicate') && !text.includes('already exists')) return null;
+  if (text.includes('username')) return 'This username is already taken. Please choose another one.';
+  if (text.includes('phone')) return 'This phone number is already used by another account.';
+  if (text.includes('registration')) return 'This registration number is already used by another account.';
+  if (text.includes('email')) return 'This email is already registered. Please log in instead.';
+  return 'These details are already used by another account.';
 }

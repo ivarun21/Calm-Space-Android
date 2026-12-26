@@ -2,6 +2,16 @@
  * Report/block safety tests.
  * Supabase and AsyncStorage are mocked: no live data is touched.
  */
+import {
+  blockUser,
+  filterBlockedContent,
+  loadBlockedIds,
+  parseBlockedIds,
+  submitReport,
+  unblockUser,
+  validateReportInput,
+} from '@/lib/userSafety';
+
 const mockStore = new Map<string, string>();
 const mockFrom = jest.fn();
 
@@ -16,16 +26,6 @@ jest.mock('@/lib/supabase', () => ({
   supabase: { from: (...args: unknown[]) => mockFrom(...args) },
   SUPABASE_URL: 'https://example.supabase.co',
 }));
-
-import {
-  blockUser,
-  filterBlockedContent,
-  loadBlockedIds,
-  parseBlockedIds,
-  submitReport,
-  unblockUser,
-  validateReportInput,
-} from '@/lib/userSafety';
 
 const VIEWER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';

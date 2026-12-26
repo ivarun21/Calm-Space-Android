@@ -79,11 +79,10 @@ describe('mood note', () => {
     expect(note('bad\u0007note').ok).toBe(false);
   });
 
-  it('MoodCheckInModal caps, strips control chars and trims before saving', () => {
+  it('MoodCheckInModal has no note box, mood tap saves directly', () => {
     const src = read('components/student/MoodCheckInModal.tsx');
-    expect(src).toContain('maxLength={FIELD_LIMITS.moodNote}');
-    expect(src).toContain('stripControlChars(text)');
-    expect(src).toContain('onSelectMood(mood.emoji, note.trim())');
+    expect(src).not.toContain('Add a note');
+    expect(src).not.toContain('TextInput');
   });
 });
 
@@ -176,7 +175,7 @@ describe('admin search and activity logs', () => {
       expect(src).toContain('stripSearchControlChars(text)');
     }
     const logs = read('components/admin/ActivityLogs.tsx');
-    expect(logs).toContain('No activity matches your search.');
+    expect(logs).toContain('No user matches your search.');
   });
 
   it('SOS/emergency screens have no text input to validate', () => {

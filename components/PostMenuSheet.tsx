@@ -1,7 +1,7 @@
-import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export interface PostMenuAction {
   key: string;
@@ -26,17 +26,20 @@ export function PostMenuSheet({
   actions: PostMenuAction[];
   onClose: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable
         style={styles.overlay}
         onPress={onClose}
         accessibilityRole="button"
         accessibilityLabel="Close post options"
       >
-        <Pressable style={styles.sheet} onPress={() => {}}>
+        {/* Modal poori screen cover karta hai, isliye sheet ka
+            neeche wala hissa navigation/gesture bar ke upar rakho. */}
+        <Pressable style={[styles.sheet, { paddingBottom: 28 + insets.bottom }]} onPress={() => {}}>
           <View style={styles.handle} />
-          <Text style={styles.title}>{title}</Text>
+          <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{title}</Text>
           <ScrollView style={styles.actionsScroll} showsVerticalScrollIndicator={false}>
           {actions.map((action) => (
             <TouchableOpacity
@@ -56,7 +59,7 @@ export function PostMenuSheet({
                   color={action.destructive ? '#BC3232' : Colors.brandViolet}
                 />
               </View>
-              <Text style={[styles.rowText, action.destructive && styles.rowTextDestructive]}>
+              <Text style={[styles.rowText, action.destructive && styles.rowTextDestructive, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {action.label}
               </Text>
               <Ionicons name="chevron-forward" size={18} color={Colors.textLight} />
@@ -69,7 +72,7 @@ export function PostMenuSheet({
             accessibilityRole="button"
             accessibilityLabel="Cancel"
           >
-            <Text style={styles.cancelText}>Cancel</Text>
+            <Text style={[styles.cancelText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
         </Pressable>
       </Pressable>
@@ -84,7 +87,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: Colors.white,
+    backgroundColor: Colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,

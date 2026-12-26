@@ -3,8 +3,7 @@ import Constants from 'expo-constants';
 import type * as NotificationsTypes from 'expo-notifications';
 import { logger } from './logger';
 import { classifyMessagePushResponse, isSupportedEventPushRequest, isSupportedMessagePushRequest } from './pushRequestSafety';
-import type { EventPushType } from './pushRequestSafety';
-import type { PushRequestStatus } from './pushRequestSafety';
+import type { EventPushType , PushRequestStatus } from './pushRequestSafety';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
 
 // Check if running in Expo Go
@@ -12,21 +11,41 @@ const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnviron
 
 type NotificationsModule = typeof import('expo-notifications');
 
-function getNotificationsModule(): NotificationsModule | null {
+let notificationsLoad: Promise<NotificationsModule | null> | null = null;
+
+function loadNotificationsModule(): Promise<NotificationsModule | null> {
   if (isExpoGo) {
-    return null;
+    return Promise.resolve(null);
   }
 
-  return require('expo-notifications') as NotificationsModule;
+  // Native module kisi build mein missing/mismatch ho to top-level
+  // import module-load par hi throw karta tha aur app khulte hi crash
+  // ho jata tha (AuthProvider is file ko startup par import karta
+  // hai, error boundary use pakad hi nahi sakti). Isliye lazy load:
+  // fail ho to null, notification band hona app band hone se behtar hai.
+  notificationsLoad ??= import('expo-notifications').catch(() => {
+    // Agli koshish par phir try ho sake.
+    notificationsLoad = null;
+    return null;
+  });
+  return notificationsLoad;
 }
 
 // Configure notification behavior only if not in Expo Go
 if (!isExpoGo) {
-  getNotificationsModule()?.setNotificationHandler({
+  void loadNotificationsModule().then((Notifications) => {
+  try {
+  Notifications?.setNotificationHandler({
     handleNotification: async (notification) => {
       // No banner for a message from the chat already on screen, or from
-      // a blocked sender.
-      if (shouldSuppressMessageNotification(
+      // a blocked sender. A message push while the app is open is also
+      // skipped: the realtime watcher already shows one local
+      // notification with the sender's name, so the push would only
+      // duplicate it. Background/killed app still gets the push.
+      const data = notification.request.content.data as
+        | { type?: unknown; local?: unknown }
+        | undefined;
+      if ((data?.type === 'message' && data?.local !== true) || shouldSuppressMessageNotification(
         notification.request.content.data,
       )) {
         return {
@@ -46,6 +65,11 @@ if (!isExpoGo) {
       };
     },
   });
+  } catch {
+    // Handler na lage to bhi app normal chalega, bas banner
+    // ka default behaviour rahega.
+  }
+  });
 }
 
 export interface PushNotificationToken {
@@ -58,6 +82,27 @@ export interface PushNotificationToken {
 const pendingRegistrations = new Map<string, Promise<string | null>>();
 const loggingOutAccounts = new Set<string>();
 const savedTokens = new Map<string, string>();
+let lastRegisteredUserId: string | null = null;
+let tokenListenerStarted = false;
+
+/** Expo can rotate the push token while the app stays open for days.
+ * Re-register the fresh token for the signed-in account so closed-app
+ * notifications keep reaching this phone. */
+function watchPushTokenChanges(Notifications: NotificationsModule): void {
+  if (tokenListenerStarted) return;
+  if (!Notifications.addPushTokenListener) return;
+  tokenListenerStarted = true;
+  try {
+    Notifications.addPushTokenListener(() => {
+      const userId = lastRegisteredUserId;
+      if (userId && !loggingOutAccounts.has(userId)) {
+        void registerForPushNotificationsAsync(userId).catch(() => undefined);
+      }
+    });
+  } catch {
+    tokenListenerStarted = false;
+  }
+}
 
 const expoProjectId = () =>
   Constants.expoConfig?.extra?.expoPushProjectId ??
@@ -67,6 +112,7 @@ const expoProjectId = () =>
 /** Stop new registrations while logout is revoking this account's device token. */
 export function beginPushLogout(userId: string): void {
   loggingOutAccounts.add(userId);
+  if (lastRegisteredUserId === userId) lastRegisteredUserId = null;
 }
 
 export function endPushLogout(userId: string): void {
@@ -95,28 +141,12 @@ export function registerForPushNotificationsAsync(userId: string): Promise<strin
   return job;
 }
 
-/** The in-app notifications toggle. Default (unset) is on; only an
- * explicit 'false' opts out. A storage read failure must not block
- * registration for users who never opted out. */
-async function notificationsTurnedOff(userId: string): Promise<boolean> {
-  try {
-    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-    const { notificationsPrefKey } = require('./accountSettings');
-    return (await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false';
-  } catch {
-    return false;
-  }
-}
-
 /** Register for push notifications and persist only to the verified account. */
 async function registerPushToken(userId: string): Promise<string | null> {
   let token: string | null = null;
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
 
   try {
-    // Respect the settings toggle no matter who asks (AuthProvider on
-    // sign-in, home screen, or the toggle itself turning back on).
-    if (await notificationsTurnedOff(userId)) return null;
     // Skip push notifications in Expo Go since they're not supported in SDK 53+
     if (!Notifications) {
       logger.info('Push notifications are not available in Expo Go. Use a development build for full functionality.');
@@ -131,6 +161,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
         ['default', 'General'],
         ['messages', 'Messages'],
         ['announcements', 'Announcements'],
+        ['community', 'Community'],
         ['bookings', 'Sessions'],
         ['reminders', 'Reminders'],
       ] as const) {
@@ -171,14 +202,11 @@ async function registerPushToken(userId: string): Promise<string | null> {
 
     // Never register a token for an account that has already signed out or
     // switched during the async permission / token flow.
-    const { supabase } = require('./supabase');
+    const { supabase } = await import('./supabase');
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || authData.user?.id !== userId || loggingOutAccounts.has(userId)) {
       return null;
     }
-    // The toggle may have been turned off while this registration was in
-    // flight; persisting now would undo its token revocation.
-    if (await notificationsTurnedOff(userId)) return null;
 
     // Save token to Supabase only for the authenticated account.
     const { error: dbError } = await supabase
@@ -195,6 +223,8 @@ async function registerPushToken(userId: string): Promise<string | null> {
       return null;
     }
     savedTokens.set(userId, token);
+    lastRegisteredUserId = userId;
+    watchPushTokenChanges(Notifications);
     logger.info('Push token persisted to database');
 
   } catch {
@@ -211,11 +241,11 @@ async function registerPushToken(userId: string): Promise<string | null> {
  * Database RLS must enforce user_id = auth.uid() for both reads and deletes.
  */
 export async function revokeCurrentDevicePushToken(userId: string): Promise<boolean> {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return true; // No native push token exists in Expo Go.
   if (!userId) return false;
   try {
-    const { supabase } = require('./supabase');
+    const { supabase } = await import('./supabase');
     const { data: identity, error: authError } = await supabase.auth.getUser();
     if (authError || identity.user?.id !== userId) return false;
 
@@ -253,13 +283,13 @@ export async function revokeCurrentDevicePushToken(userId: string): Promise<bool
  * a confirmed sign-out. Never cancel them while the account is still signed in.
  */
 export async function clearLocalNotificationsAfterLogout(): Promise<boolean> {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return true;
   let allCleared = true;
   for (const clear of [
     () => Notifications.dismissAllNotificationsAsync(),
     () => Notifications.cancelAllScheduledNotificationsAsync(),
-    () => Notifications.setBadgeCountAsync(0),
+    ...(Platform.OS === 'web' ? [] : [() => Notifications.setBadgeCountAsync(0)]),
   ]) {
     try {
       await clear();
@@ -285,7 +315,7 @@ export async function sendLocalNotification(
     return;
   }
 
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
 
   if (!Notifications) {
     return;
@@ -304,7 +334,10 @@ export async function sendLocalNotification(
 
 /** Keep the phone's app-icon badge in step with the unread count. */
 export async function syncAppBadgeCount(count: number): Promise<void> {
-  const Notifications = getNotificationsModule();
+  // Web badge (badgin) rewrites document.title and throws on
+  // navigation; the badge is a phone app-icon feature only.
+  if (Platform.OS === 'web') return;
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return;
   try {
     await Notifications.setBadgeCountAsync(
@@ -327,7 +360,7 @@ export async function showIncomingMessageNotification(input: {
   senderName: string;
   badge: number;
 }): Promise<void> {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return;
   try {
     const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
@@ -344,7 +377,7 @@ export async function showIncomingMessageNotification(input: {
       content: {
         title: input.senderName,
         body: 'Sent you a message',
-        data: { type: 'message', senderId: input.senderId },
+        data: { type: 'message', senderId: input.senderId, local: true },
         sound: true,
         badge: Number.isFinite(input.badge) && input.badge > 0
           ? Math.floor(input.badge)
@@ -375,7 +408,7 @@ export async function sendPushNotificationToUsers(
     return 'rejected';
   }
   try {
-    const { supabase } = require('./supabase');
+    const { supabase } = await import('./supabase');
     // Do not transmit caller-supplied message text/title to an API that
     // intentionally ignores them. It uses a fixed private-safe preview.
     const { data: result, error } = await supabase.functions.invoke('send-push', {
@@ -400,20 +433,6 @@ export async function sendPushNotificationToUsers(
   }
 }
 
-/**
- * Audience broadcasts are not supported by the current secure send-push
- * Edge Function. Do not enumerate profiles or send unauthorized requests.
- */
-export async function sendNotificationToUserType(
-  _userType: 'STUDENT' | 'EXPERT' | 'PEER' | 'ADMIN' | 'ALL',
-  _title: string,
-  _body: string,
-  _data?: unknown,
-): Promise<PushRequestStatus> {
-  logger.warn('Broadcast push is unavailable until an authorized server-side flow exists');
-  return 'rejected';
-}
-
 /** Announcement/booking push. Only the row id travels; the server
  * verifies the row, the actor and resolves recipients itself. */
 export async function requestEventPush(
@@ -422,7 +441,7 @@ export async function requestEventPush(
 ): Promise<PushRequestStatus> {
   if (!isSupportedEventPushRequest({ type, id })) return 'rejected';
   try {
-    const { supabase } = require('./supabase');
+    const { supabase } = await import('./supabase');
     const { data: result, error } = await supabase.functions.invoke('send-push', {
       body: { data: { type, id } },
     });
@@ -433,43 +452,80 @@ export async function requestEventPush(
   }
 }
 
-/** Daily mood reminder (local, fires with the app closed). Scheduled
- * once per account unless the user turned notifications off; the
- * settings screen can change the hour afterwards. */
-export async function ensureDailyMoodReminder(userId: string): Promise<void> {
-  const Notifications = getNotificationsModule();
+/** Mood reminder by-default 6 slots par: subah 8, 11, dopahar 2,
+ * shaam 4, 6 aur raat 8 baje (9 se pehle). User ko kuch set nahi
+ * karna, setting bhi nahi hai. Local schedule hai, isliye app
+ * band ho tab bhi har slot par notification aata hai. */
+// Ek user ke liye ek hi schedule kaam ek baar: AuthProvider aur
+// Home dono ek saath bulate the, dono ko purana schedule nahi
+// milta tha aur 6 ki jagah 12 reminder ban jaate the.
+const moodReminderInFlight = new Map<string, Promise<void>>();
+
+export function ensureDailyMoodReminder(userId: string): Promise<void> {
+  if (!userId) return Promise.resolve();
+  const running = moodReminderInFlight.get(userId);
+  if (running) return running;
+  const work = ensureDailyMoodReminderInner(userId).finally(() => {
+    if (moodReminderInFlight.get(userId) === work) {
+      moodReminderInFlight.delete(userId);
+    }
+  });
+  moodReminderInFlight.set(userId, work);
+  return work;
+}
+
+async function ensureDailyMoodReminderInner(userId: string): Promise<void> {
+  const Notifications = await loadNotificationsModule();
   if (!Notifications || !userId) return;
   try {
-    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-    const { notificationsPrefKey, reminderHourKey, reminderNotificationIdKey } =
-      require('./accountSettings');
-    if ((await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') return;
-    const existingId = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
-    if (existingId) {
-      // A stored ID whose notification is no longer scheduled (cancelled
-      // elsewhere, permission revoked, OS cleanup) must not block
-      // rescheduling forever. If the schedule cannot be read, trust the
-      // stored ID rather than risk a duplicate reminder.
-      let scheduled;
-      try {
-        scheduled = await Notifications.getAllScheduledNotificationsAsync();
-      } catch {
-        return;
-      }
-      if (scheduled.some((n) => n.identifier === existingId)) return;
-      await AsyncStorage.removeItem(reminderNotificationIdKey(userId));
-    }
+    const { default: AsyncStorage } =
+      await import('@react-native-async-storage/async-storage');
+    const { REMINDER_HOURS, reminderNotificationIdKey } =
+      await import('./accountSettings');
     const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
     if (!permission.granted) return;
-    // Number(null) and Number('') are both 0, which would silently mean
-    // a midnight reminder instead of the 18:00 default.
-    const rawHour = await AsyncStorage.getItem(reminderHourKey(userId));
-    const storedHour = rawHour == null || rawHour.trim() === '' ? NaN : Number(rawHour);
-    const hour = Number.isInteger(storedHour) && storedHour >= 0 && storedHour <= 23
-      ? storedHour : 18;
-    // The reminders channel is normally created during push registration,
-    // which runs concurrently with this; create it here too so the
-    // channelId below always resolves on Android.
+    // Pehle se saare 6 slot schedule hon to dobara mat banao.
+    const stored = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
+    let storedIds: string[] = [];
+    try {
+      const parsed = stored ? JSON.parse(stored) : [];
+      storedIds = Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+    } catch {
+      storedIds = stored ? [stored] : [];
+    }
+    // Phone par pehle se lage saare mood reminder dekho: duplicate
+    // schedule (purani race se bane) yahin saaf honge, chahe unke
+    // id save wali list me hon ya na hon.
+    let scheduled: { identifier: string; content?: { data?: unknown } }[] = [];
+    try {
+      scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    } catch {
+      scheduled = [];
+    }
+    const moodScheduled = scheduled.filter((n) =>
+      (n.content?.data as { type?: unknown } | undefined)?.type === 'mood_reminder');
+    if (storedIds.length === REMINDER_HOURS.length) {
+      const live = new Set(scheduled.map((n) => n.identifier));
+      if (storedIds.every((id) => live.has(id))) {
+        // Sahi 6 lage hain; unke alawa jo duplicate hain hata do.
+        for (const extra of moodScheduled) {
+          if (!storedIds.includes(extra.identifier)) {
+            await Notifications.cancelScheduledNotificationAsync(extra.identifier)
+              .catch(() => undefined);
+          }
+        }
+        return;
+      }
+    }
+    // Purana ek-slot wala, aadha ya duplicate schedule saaf karke
+    // 6 naye lagao.
+    const cancelIds = new Set([
+      ...storedIds,
+      ...moodScheduled.map((n) => n.identifier),
+    ]);
+    for (const id of cancelIds) {
+      await Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
+    }
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('reminders', {
         name: 'Reminders',
@@ -478,39 +534,51 @@ export async function ensureDailyMoodReminder(userId: string): Promise<void> {
         lightColor: '#7452C2',
       });
     }
-    const id = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'Mood check-in',
-        body: 'How are you feeling right now?',
-        data: { type: 'mood_reminder' },
-        sound: true,
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour,
-        minute: 0,
-        channelId: 'reminders',
-      },
-    });
-    await AsyncStorage.setItem(reminderNotificationIdKey(userId), id);
+    const ids: string[] = [];
+    for (const hour of REMINDER_HOURS) {
+      ids.push(await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Mood check-in',
+          body: 'How are you feeling right now?',
+          data: { type: 'mood_reminder', userId },
+          sound: true,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DAILY,
+          hour,
+          minute: 0,
+          channelId: 'reminders',
+        },
+      }));
+    }
+    await AsyncStorage.setItem(reminderNotificationIdKey(userId), JSON.stringify(ids));
   } catch {
     logger.warn('Daily mood reminder could not be scheduled');
   }
 }
 
-/** Cancel the daily mood reminder and clear its stored ID, so turning
- * notifications back on (or ensureDailyMoodReminder) can reschedule it.
- * The ID is only cleared once the cancel succeeds; keeping it on failure
- * lets a retry still reach the scheduled notification. */
+/** Cancel saare mood reminder slots (logout par). */
 export async function cancelDailyMoodReminder(userId: string): Promise<boolean> {
   if (!userId) return false;
   try {
-    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-    const { reminderNotificationIdKey } = require('./accountSettings');
-    const id = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
-    if (!id) return true;
-    const Notifications = getNotificationsModule();
-    if (Notifications) await Notifications.cancelScheduledNotificationAsync(id);
+    const { default: AsyncStorage } =
+      await import('@react-native-async-storage/async-storage');
+    const { reminderNotificationIdKey } = await import('./accountSettings');
+    const stored = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
+    if (!stored) return true;
+    let ids: string[] = [stored];
+    try {
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed)) ids = parsed.filter((id) => typeof id === 'string');
+    } catch {
+      // Purana ek id wala format.
+    }
+    const Notifications = await loadNotificationsModule();
+    if (Notifications) {
+      for (const id of ids) {
+        await Notifications.cancelScheduledNotificationAsync(id);
+      }
+    }
     await AsyncStorage.removeItem(reminderNotificationIdKey(userId));
     return true;
   } catch {
@@ -526,34 +594,46 @@ export function setupNotificationListeners(
   onNotificationReceived?: (notification: NotificationsTypes.Notification) => void,
   onNotificationResponse?: (response: NotificationsTypes.NotificationResponse) => void
 ) {
-  const Notifications = getNotificationsModule();
+  let receivedSubscription: NotificationsTypes.Subscription | null = null;
+  let responseSubscription: NotificationsTypes.Subscription | null = null;
+  let removed = false;
 
-  if (!Notifications) {
-    return {
-      receivedSubscription: { remove: () => {} } as NotificationsTypes.Subscription,
-      responseSubscription: { remove: () => {} } as NotificationsTypes.Subscription,
-    };
-  }
+  // Module lazy load hota hai, listener load hote hi lag jaata hai.
+  // Cold-start tap getLastNotificationResponse se milta hai, isliye
+  // is chhoti der mein koi tap kho nahi jaata.
+  void loadNotificationsModule().then((Notifications) => {
+    if (!Notifications || removed) return;
 
-  // Notification received while app is foregrounded
-  const receivedSubscription = Notifications.addNotificationReceivedListener(
-    (notification) => {
-      logger.debug('Notification received');
-      onNotificationReceived?.(notification);
-    }
-  );
+    // Notification received while app is foregrounded
+    receivedSubscription = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        logger.debug('Notification received');
+        onNotificationReceived?.(notification);
+      }
+    );
 
-  // User tapped on notification
-  const responseSubscription = Notifications.addNotificationResponseReceivedListener(
-    (response) => {
-      logger.debug('Notification tapped');
-      onNotificationResponse?.(response);
-    }
-  );
+    // User tapped on notification
+    responseSubscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        logger.debug('Notification tapped');
+        onNotificationResponse?.(response);
+      }
+    );
+  });
 
   return {
-    receivedSubscription,
-    responseSubscription,
+    receivedSubscription: {
+      remove: () => {
+        removed = true;
+        receivedSubscription?.remove();
+      },
+    } as NotificationsTypes.Subscription,
+    responseSubscription: {
+      remove: () => {
+        removed = true;
+        responseSubscription?.remove();
+      },
+    } as NotificationsTypes.Subscription,
   };
 }
 
@@ -576,7 +656,7 @@ export function removeNotificationListeners(subscriptions: {
 export async function getLastNotificationResponse(): Promise<
   NotificationsTypes.NotificationResponse | null
 > {
-  const Notifications = getNotificationsModule();
+  const Notifications = await loadNotificationsModule();
   if (!Notifications) return null;
   try {
     return await Notifications.getLastNotificationResponseAsync();
@@ -587,10 +667,11 @@ export async function getLastNotificationResponse(): Promise<
 
 /** Clear the stored cold-start response once it has been handled. */
 export function clearLastNotificationResponse(): void {
-  const Notifications = getNotificationsModule();
-  try {
-    Notifications?.clearLastNotificationResponse();
-  } catch {
-    // Older native builds: the in-session claim set still dedupes.
-  }
+  void loadNotificationsModule().then((Notifications) => {
+    try {
+      Notifications?.clearLastNotificationResponse();
+    } catch {
+      // Older native builds: the in-session claim set still dedupes.
+    }
+  });
 }

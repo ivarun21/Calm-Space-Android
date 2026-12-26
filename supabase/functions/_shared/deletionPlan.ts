@@ -4,7 +4,7 @@
 export interface DeletionStep {
   table: string;
   /** Column filters; multiple entries are OR-ed by the executor. */
-  filters: Array<{ column: string; value: string | number }>;
+  filters: { column: string; value: string | number }[];
 }
 
 export function buildDeletionSteps(

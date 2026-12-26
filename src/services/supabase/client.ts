@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
 import { resolveSupabaseConfig } from './config';
 import { createChunkedSecureStorage } from '@/lib/secureSessionStorage';
+import { createTimeoutFetch } from '@/lib/fetchTimeout';
 
 // These fallback values are Supabase's client-safe project URL and anon key.
 // Both are public in compiled Expo builds. Database protection must use RLS policies.
@@ -48,11 +49,20 @@ const ExpoSecureStoreAdapter = createChunkedSecureStorage(
 );
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: {
+    // Bound every database/auth/function request so a slow network
+    // becomes a retryable error instead of an endless loading
+    // circle. Storage uploads/downloads are exempt (see
+    // lib/fetchTimeout.ts).
+    fetch: createTimeoutFetch(fetch),
+  },
   auth: {
     storage: ExpoSecureStoreAdapter as any,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // Passkey API beta hai; exact supabase-js version pin hai.
+    experimental: { passkey: true },
   },
   // No global Content-Type header: it rides along on storage uploads
   // too, where it collides with the file's own content type and the

@@ -1,9 +1,9 @@
 import React, { useState, useCallback } from 'react';
 
 import { supabase } from '@/lib/supabase';
-import { sendLocalNotification } from '@/lib/notificationService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { logger } from '@/lib/logger';
+import { recordAudit } from '@/lib/integrity';
 import {
   completedMoodScheduleKeys,
   countCompletedMoodSlots,
@@ -19,9 +19,70 @@ import {
 } from '@/lib/moodSafety';
 import {
   handledMoodScheduleKeys,
+  readLocalMoodMarkers,
   recordMoodSlotHandled,
 } from '@/lib/moodPromptState';
 import { Alert } from '@/lib/appAlert';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
+import { isOnlineNow, subscribeOnline } from '@/lib/networkStatus';
+import {
+  flushQueuedMoods, queueMood, readQueuedMoods, type QueuedMood,
+} from '@/lib/offlineMoodQueue';
+
+// Offline queue wali entry server par bhejna: wahi din + slot ki
+// purani entry ho to update, warna nayi. Duplicate nahi banta.
+async function sendQueuedMood(userId: string, mood: QueuedMood): Promise<boolean> {
+  let query = supabase
+    .from('mood_entries')
+    .select('id, notes')
+    .eq('user_id', userId)
+    .eq('entry_date', mood.entryDate);
+  query = mood.scheduleKey
+    ? query.eq('schedule_key', mood.scheduleKey)
+    : query.or('schedule_key.eq.,schedule_key.is.null');
+  const { data: rows, error: readError } = await withNetworkTimeout(
+    query.order('created_at', { ascending: false }).limit(1),
+    MOOD_TIMEOUT_MS,
+    'Syncing your mood',
+  );
+  if (readError) return false;
+  const existing = rows?.[0];
+  if (existing?.id) {
+    const { error } = await withNetworkTimeout(
+      supabase.from('mood_entries').update({
+        mood_emoji: mood.emoji,
+        mood_label: mood.label,
+        entry_time: mood.entryTime,
+        scheduled_label: mood.scheduledLabel,
+        notes: mood.notes ?? existing.notes ?? null,
+      }).eq('id', existing.id).eq('user_id', userId),
+      MOOD_TIMEOUT_MS,
+      'Syncing your mood',
+    );
+    return !error;
+  }
+  const { error } = await withNetworkTimeout(
+    supabase.from('mood_entries').insert([{
+      user_id: userId,
+      user_type: mood.userType,
+      mood_emoji: mood.emoji,
+      mood_label: mood.label,
+      entry_date: mood.entryDate,
+      entry_time: mood.entryTime,
+      scheduled_label: mood.scheduledLabel,
+      schedule_key: mood.scheduleKey,
+      notes: mood.notes,
+    }]),
+    MOOD_TIMEOUT_MS,
+    'Syncing your mood',
+  );
+  return !error;
+}
+
+// Every mood network call is bounded: on a slow connection an
+// unbounded await left saving/loading spinning forever with no
+// error and no way to retry.
+const MOOD_TIMEOUT_MS = 15_000;
 
 export const MOOD_EMOJIS = [
   { emoji: '😄', label: 'Happy' },
@@ -42,26 +103,31 @@ export function getTodayKey() {
 export const useMoodTracking = (userId: string | undefined, userType: string = 'STUDENT') => {
   const queryClient = useQueryClient();
   const saveGate = React.useRef(createMoodSaveGate());
+  // Prompt check ka generation: der se aaya purana jawab naye
+  // slot/user ke prompt ko overwrite nahi karega.
+  const promptCheckSeq = React.useRef(0);
   const [currentPromptInfo, setCurrentPromptInfo] = useState<{ timeLabel: string, scheduleKey: string } | null>(null);
   const [missedPromptsQueue, setMissedPromptsQueue] = useState<{ label: string, scheduleKey: string }[]>([]);
-  const [sentNotificationsToday, setSentNotificationsToday] = useState<Set<string>>(new Set());
-  const [lastNotificationDate, setLastNotificationDate] = useState<string>('');
 
   const { data: moodData = [], isLoading: isLoadingMoods, isError: isMoodQueryError, refetch: loadMoodData } = useQuery({
     queryKey: ['mood_entries', userId],
     queryFn: async () => {
       if (!userId) return [];
-      // Bounded history: last 366 days, explicit cap (calendar window).
+      // Bounded history: last 366 days (calendar window). Row cap nahi:
+      // din mein kai check-in hon to purani entry katni nahi chahiye.
       const since = new Date();
       since.setDate(since.getDate() - 366);
-      const { data, error } = await supabase
-        .from('mood_entries')
-        .select('*')
-        .eq('user_id', userId)
-        .gte('entry_date', getLocalDateKey(since))
-        .order('entry_date', { ascending: false })
-        .order('entry_time', { ascending: false })
-        .limit(1000);
+      const { data, error } = await withNetworkTimeout(
+        supabase
+          .from('mood_entries')
+          .select('id, entry_date, entry_time, mood_emoji, mood_label, notes, scheduled_label, schedule_key')
+          .eq('user_id', userId)
+          .gte('entry_date', getLocalDateKey(since))
+          .order('entry_date', { ascending: false })
+          .order('entry_time', { ascending: false }),
+        MOOD_TIMEOUT_MS,
+        'Loading mood history',
+      );
       if (error) throw error;
       return (data || []).slice().reverse();
     },
@@ -72,6 +138,19 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
   });
+
+  // Internet wapas aate hi offline mood queue sync ho jati hai.
+  React.useEffect(() => {
+    if (!userId) return;
+    const flush = () => {
+      void flushQueuedMoods(userId, (mood) => sendQueuedMood(userId, mood))
+        .then((sent) => {
+          if (sent) void queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
+        });
+    };
+    if (isOnlineNow()) flush();
+    return subscribeOnline((online) => { if (online) flush(); });
+  }, [userId, queryClient]);
 
   // Derived state from cached moodData
   const moodHistory = React.useMemo(() => {
@@ -128,13 +207,10 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
 
   const checkForMoodPrompt = useCallback(async () => {
     if (!userId) return false;
+    const seq = ++promptCheckSeq.current;
+    const stale = () => seq !== promptCheckSeq.current;
     const now = new Date();
     const today = getTodayKey();
-
-    if (lastNotificationDate !== today) {
-      setSentNotificationsToday(new Set());
-      setLastNotificationDate(today);
-    }
 
     // Only the current window can prompt; expired windows are gone.
     if (!currentMoodSlot(now)) {
@@ -144,41 +220,58 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     }
 
     try {
-      const { data: todayMoods, error } = await supabase
-        .from('mood_entries')
-        .select('schedule_key, entry_time')
-        .eq('user_id', userId)
-        .eq('entry_date', today);
+      const { data: todayMoods, error } = await withNetworkTimeout(
+        supabase
+          .from('mood_entries')
+          .select('schedule_key, entry_time')
+          .eq('user_id', userId)
+          .eq('entry_date', today),
+        MOOD_TIMEOUT_MS,
+        'Mood check-in check',
+      );
 
-      // If today's entries cannot be read, do not prompt: we cannot know
-      // whether this slot is already done, and a duplicate prompt/save
-      // is worse than a missed one.
-      if (error) {
-        logger.warn('Mood prompt check skipped: today entries unavailable');
+      // Mood poochhna compulsory hai, miss nahi hona chahiye. Net
+      // band ho ya entries na padh payein to bhi phone par lage
+      // handled mark se jaanch karke poochho; entry pehle se server
+      // par ho to save usi ko update karta hai, duplicate nahi banta.
+      // A slot counts as handled when an entry exists for it OR it was
+      // saved/skipped/deleted before (server + device marks). The marks
+      // are what stop a re-ask after delete and after logout/login.
+      const handledSlots = error
+        ? await readLocalMoodMarkers(userId, today)
+        : await handledMoodScheduleKeys(userId, today);
+      // Offline queue me pada mood bhi handled hai: sync se pehle
+      // wahi slot dobara mat poochho.
+      const queuedSlots = (await readQueuedMoods(userId))
+        .filter((mood) => mood.entryDate === today && mood.scheduleKey)
+        .map((mood) => mood.scheduleKey);
+      if (stale()) return false;
+      const completedSlots = new Set([
+        ...completedMoodScheduleKeys(error ? [] : todayMoods ?? []),
+        ...handledSlots,
+        ...queuedSlots,
+      ]);
+      // Check chalte-chalte slot badal gaya ho to purane slot ka
+      // prompt mat dikhao; agli check naye slot ko poochegi.
+      const slotNow = currentMoodSlot(new Date());
+      const slot = promptableMoodSlot(now, completedSlots);
+      if (stale()) return false;
+      if (slotNow?.scheduleKey !== slot?.scheduleKey) {
         setCurrentPromptInfo(null);
         setMissedPromptsQueue([]);
         return false;
       }
-
-      // A slot counts as handled when an entry exists for it OR it was
-      // saved/skipped/deleted before (server + device marks). The marks
-      // are what stop a re-ask after delete and after logout/login.
-      const handledSlots = await handledMoodScheduleKeys(userId, today);
-      const completedSlots = new Set([
-        ...completedMoodScheduleKeys(todayMoods ?? []),
-        ...handledSlots,
-      ]);
-      const slot = promptableMoodSlot(now, completedSlots);
       if (!slot) {
         setCurrentPromptInfo(null);
         setMissedPromptsQueue([]);
         return false;
       }
 
-      if (!sentNotificationsToday.has(slot.scheduleKey)) {
-        await sendLocalNotification('😊 Time for Mood Check-in', `${slot.label} - How are you feeling right now?`, { type: 'mood_reminder' });
-        setSentNotificationsToday(prev => new Set(prev).add(slot.scheduleKey));
-      }
+      // No local notification here: this check runs in-app on every
+      // cold start, so notifying from it repeated the same prompt
+      // notification on each launch. The scheduled daily reminder in
+      // notificationService is the closed-app reminder; in-app, the
+      // check-in modal itself is the prompt.
       setCurrentPromptInfo({ timeLabel: slot.label, scheduleKey: slot.scheduleKey });
       setMissedPromptsQueue([{ label: slot.label, scheduleKey: slot.scheduleKey }]);
       return true;
@@ -188,7 +281,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       setMissedPromptsQueue([]);
     }
     return false;
-  }, [userId, lastNotificationDate, sentNotificationsToday]);
+  }, [userId]);
 
   const saveMood = async (mood: string, notes: string = '') => {
     if (!userId) {
@@ -202,8 +295,15 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     try {
       // A mounted screen can outlive a sign-out or account switch. Do not
       // write personal wellness notes under a stale account identity.
-      const { data: identity, error: identityError } = await supabase.auth.getUser();
-      if (identityError || !isCurrentMoodAccount(userId, identity.user?.id)) {
+      // Offline me server se pehchan nahi ho sakti: login session
+      // phone par hai, mood queue me usi user ke naam save hoga aur
+      // sync ke time server khud jaanch lega.
+      const identity = isOnlineNow()
+        ? await withNetworkTimeout(
+          supabase.auth.getUser(), MOOD_TIMEOUT_MS, 'Checking your account',
+        )
+        : null;
+      if (identity && (identity.error || !isCurrentMoodAccount(userId, identity.data.user?.id))) {
         Alert.alert('Sign in required', 'Please sign in again before saving your mood.');
         return false;
       }
@@ -249,44 +349,106 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         notes: notes.trim() || null,
       };
 
+      // Offline: mood phone par queue me save, internet aate hi
+      // sync. Screen par turant dikhe isliye cache me bhi daal do.
+      if (!isOnlineNow()) {
+        await queueMood(userId, {
+          emoji: moodEntry.mood_emoji,
+          label: moodEntry.mood_label,
+          entryDate: moodEntry.entry_date,
+          entryTime: moodEntry.entry_time,
+          scheduledLabel: moodEntry.scheduled_label,
+          scheduleKey: moodEntry.schedule_key,
+          notes: moodEntry.notes,
+          userType: moodEntry.user_type,
+        });
+        queryClient.setQueryData(['mood_entries', userId], (old: any[] = []) => [
+          ...old.filter((e: any) => !(
+            moodEntryDateKey(e.entry_date) === moodEntry.entry_date
+            && (e.schedule_key ?? '') === moodEntry.schedule_key
+          )),
+          {
+            id: `offline-${moodEntry.entry_date}-${moodEntry.schedule_key || 'unscheduled'}`,
+            entry_date: moodEntry.entry_date,
+            entry_time: moodEntry.entry_time,
+            mood_emoji: moodEntry.mood_emoji,
+            mood_label: moodEntry.mood_label,
+            notes: moodEntry.notes,
+            scheduled_label: moodEntry.scheduled_label,
+            schedule_key: moodEntry.schedule_key,
+          },
+        ]);
+        // Offline save bhi handled mark karega, warna app dobara
+        // khulne par wahi slot phir poochha jata tha.
+        if (moodEntry.schedule_key) {
+          void recordMoodSlotHandled(
+            userId, moodEntry.entry_date, moodEntry.schedule_key, 'done');
+        }
+        setCurrentPromptInfo(null);
+        return true;
+      }
+
       // One slot, one entry: saving again in the same slot updates the
-      // existing row instead of inserting a duplicate.
+      // existing row instead of inserting a duplicate. The same holds
+      // for unscheduled saves (home face tap outside check-in hours):
+      // they update today's latest unscheduled row. A blank note (face
+      // tap passes none) must never wipe a note already saved.
       let savedId: string | null = null;
       let saveError: unknown = null;
       const updateExistingSlotEntry = async (): Promise<boolean> => {
-        const { data: existing } = await supabase
+        let query = supabase
           .from('mood_entries')
-          .select('id')
+          .select('id, notes, entry_time')
           .eq('user_id', userId)
-          .eq('entry_date', entryDate)
-          .eq('schedule_key', finalScheduleKey)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
+          .eq('entry_date', entryDate);
+        query = finalScheduleKey
+          ? query.eq('schedule_key', finalScheduleKey)
+          : query.or('schedule_key.eq.,schedule_key.is.null');
+        const { data: rows } = await withNetworkTimeout(
+          query
+            .order('created_at', { ascending: false })
+            .limit(finalScheduleKey ? 1 : 10),
+          MOOD_TIMEOUT_MS,
+          'Saving your mood',
+        );
+        // Unscheduled: only reuse a row that was itself saved outside
+        // the check-in windows, never a legacy in-window row.
+        const existing = (rows ?? []).find(
+          (row: any) => finalScheduleKey || !moodSlotForEntryTime(row.entry_time),
+        );
         if (!existing?.id) return false;
-        const { error } = await supabase
-          .from('mood_entries')
-          .update({
-            mood_emoji: moodEntry.mood_emoji,
-            mood_label: moodEntry.mood_label,
-            entry_time: moodEntry.entry_time,
-            scheduled_label: moodEntry.scheduled_label,
-            notes: moodEntry.notes,
-          })
-          .eq('id', existing.id)
-          .eq('user_id', userId);
+        const { error } = await withNetworkTimeout(
+          supabase
+            .from('mood_entries')
+            .update({
+              mood_emoji: moodEntry.mood_emoji,
+              mood_label: moodEntry.mood_label,
+              entry_time: moodEntry.entry_time,
+              scheduled_label: moodEntry.scheduled_label,
+              // Keep the old note when this save carries no note text.
+              notes: moodEntry.notes ?? existing.notes ?? null,
+            })
+            .eq('id', existing.id)
+            .eq('user_id', userId),
+          MOOD_TIMEOUT_MS,
+          'Saving your mood',
+        );
         if (error) { saveError = error; return false; }
         savedId = existing.id;
         return true;
       };
 
-      if (!finalScheduleKey || !(await updateExistingSlotEntry())) {
+      if (!(await updateExistingSlotEntry())) {
         if (!saveError) {
-          const { data: inserted, error } = await supabase
-            .from('mood_entries')
-            .insert([moodEntry])
-            .select('id')
-            .maybeSingle();
+          const { data: inserted, error } = await withNetworkTimeout(
+            supabase
+              .from('mood_entries')
+              .insert([moodEntry])
+              .select('id')
+              .maybeSingle(),
+            MOOD_TIMEOUT_MS,
+            'Saving your mood',
+          );
           if (error) {
             // Unique slot index (20261217 migration) caught a race:
             // the row exists now, so update it instead of failing.
@@ -301,13 +463,34 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       }
 
       if (saveError) {
-        logger.warn('Mood entry could not be saved');
-        Alert.alert('Save Failed', 'Unable to save your mood. Please try again.');
-        return false;
+        // Network beech me gaya ho to mood queue me rakh lo, data
+        // nahi udega, internet aate hi sync ho jayega.
+        logger.warn('Mood entry queued for sync');
+        await queueMood(userId, {
+          emoji: moodEntry.mood_emoji,
+          label: moodEntry.mood_label,
+          entryDate: moodEntry.entry_date,
+          entryTime: moodEntry.entry_time,
+          scheduledLabel: moodEntry.scheduled_label,
+          scheduleKey: moodEntry.schedule_key,
+          notes: moodEntry.notes,
+          userType: moodEntry.user_type,
+        });
+        if (moodEntry.schedule_key) {
+          void recordMoodSlotHandled(
+            userId, moodEntry.entry_date, moodEntry.schedule_key, 'done');
+        }
+        setCurrentPromptInfo(null);
+        void recordAudit('mood.save', 'mood_entries', null, {
+          emoji: moodEntry.mood_emoji, label: moodEntry.mood_label,
+        });
+        return true;
       }
       const inserted = savedId ? { id: savedId } : null;
       if (finalScheduleKey) {
-        await recordMoodSlotHandled(userId, entryDate, finalScheduleKey, 'done');
+        // Best-effort mark only: never hold the saved mood (or the
+        // closing popup) behind this extra write.
+        void recordMoodSlotHandled(userId, entryDate, finalScheduleKey, 'done');
       }
 
       // A successful database insert must not be reported as failed just
@@ -318,6 +501,10 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         logger.warn('Mood entry saved; refreshing history failed');
       }
       setCurrentPromptInfo(null);
+      // Activity log me mood ka emoji aur naam dikhega; notes kabhi nahi.
+      void recordAudit('mood.save', 'mood_entries', savedId ? String(savedId) : null, {
+        emoji: moodEntry.mood_emoji, label: moodEntry.mood_label,
+      });
       return inserted?.id ?? true;
     } catch {
       logger.warn('Unexpected failure while saving mood');
@@ -332,11 +519,21 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     if (!userId || !id) return false;
     const info = MOOD_EMOJIS.find(m => m.emoji === mood);
     if (!info) return false;
-    const { error } = await supabase.from('mood_entries')
-      .update({ mood_emoji: mood, mood_label: info.label, notes: notes.trim() || null })
-      .eq('id', id).eq('user_id', userId);
-    if (error) { Alert.alert('Save Failed', 'Unable to update your mood. Please try again.'); return false; }
+    try {
+      const { error } = await withNetworkTimeout(
+        supabase.from('mood_entries')
+          .update({ mood_emoji: mood, mood_label: info.label, notes: notes.trim() || null })
+          .eq('id', id).eq('user_id', userId),
+        MOOD_TIMEOUT_MS,
+        'Updating your mood',
+      );
+      if (error) { Alert.alert('Save Failed', 'Unable to update your mood. Please try again.'); return false; }
+    } catch {
+      Alert.alert('Save Failed', 'Unable to update your mood. Please try again.');
+      return false;
+    }
     await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
+    void recordAudit('mood.save', 'mood_entries', id, { emoji: mood, label: info.label });
     return true;
   };
 
@@ -345,32 +542,49 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     // Read the slot before deleting: after the row is gone the slot
     // must stay handled, or the app asks for the same slot again
     // (the exact delete -> logout/login -> re-ask Varun hit).
-    const { data: existing } = await supabase
-      .from('mood_entries')
-      .select('entry_date, schedule_key, entry_time')
-      .eq('id', id)
-      .eq('user_id', userId)
-      .maybeSingle();
-    const { error } = await supabase.from('mood_entries').delete().eq('id', id).eq('user_id', userId);
-    if (error) { Alert.alert('Delete Failed', 'Unable to remove this mood entry. Please try again.'); return false; }
+    let existing: any = null;
+    try {
+      const { data } = await withNetworkTimeout(
+        supabase
+          .from('mood_entries')
+          .select('entry_date, schedule_key, entry_time')
+          .eq('id', id)
+          .eq('user_id', userId)
+          .maybeSingle(),
+        MOOD_TIMEOUT_MS,
+        'Removing your mood entry',
+      );
+      existing = data;
+      const { error } = await withNetworkTimeout(
+        supabase.from('mood_entries').delete().eq('id', id).eq('user_id', userId),
+        MOOD_TIMEOUT_MS,
+        'Removing your mood entry',
+      );
+      if (error) { Alert.alert('Delete Failed', 'Unable to remove this mood entry. Please try again.'); return false; }
+    } catch {
+      Alert.alert('Delete Failed', 'Unable to remove this mood entry. Please try again.');
+      return false;
+    }
     const entryDate = moodEntryDateKey(existing?.entry_date);
     const scheduleKey =
       existing?.schedule_key || moodSlotForEntryTime(existing?.entry_time)?.scheduleKey;
     if (entryDate && scheduleKey) {
-      await recordMoodSlotHandled(userId, entryDate, scheduleKey, 'deleted');
+      void recordMoodSlotHandled(userId, entryDate, scheduleKey, 'deleted');
     }
     await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
     return true;
   };
 
-  // Closing the popup without choosing is a skip for this slot: mark it
-  // handled so it is not asked again on the next open/login.
+  // Sirf "Skip for now" button yahan aata hai: slot skipped
+  // mark hota hai aur dobara nahi poochha jata. Backdrop/back
+  // se band karna yahan nahi aata — woh sirf popup band karta
+  // hai, slot handled nahi hota aur dobara poochha jayega.
   const dismissMoodPrompt = useCallback(async () => {
     if (!userId || !currentPromptInfo) return;
     const { scheduleKey } = currentPromptInfo;
     setCurrentPromptInfo(null);
     setMissedPromptsQueue([]);
-    await recordMoodSlotHandled(userId, getTodayKey(), scheduleKey, 'skipped');
+    void recordMoodSlotHandled(userId, getTodayKey(), scheduleKey, 'skipped');
   }, [userId, currentPromptInfo]);
 
   return {

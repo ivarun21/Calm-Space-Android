@@ -30,13 +30,65 @@ export function withDateSeparators<T extends { id: string; created_at: string }>
 }
 
 /**
- * Presence aakhri message se pata chalti hai: pichhle 5 minute mein
- * message aaya ho to "Online", warna "Last message …".
+ * Header ka last seen aakhri aaye message ke time se banta hai.
+ * Aaj/kal ke liye din ka naam, usse purana ho to poori date.
  */
-export function presenceLabel(lastMessageAt: string | null, now = Date.now()): string {
+export function lastSeenLabel(lastMessageAt: string | null, now = Date.now()): string {
   if (!lastMessageAt) return '';
   const ts = Date.parse(lastMessageAt);
   if (!Number.isFinite(ts)) return '';
-  if (now - ts <= 5 * 60 * 1000) return 'Online';
-  return `Last message ${new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  const date = new Date(ts);
+  const day = chatDateLabel(lastMessageAt, new Date(now));
+  const when = day === 'Today'
+    ? 'today'
+    : day === 'Yesterday'
+      ? 'yesterday'
+      : `on ${day}`;
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `Last seen ${when} at ${time}`;
+}
+
+/**
+ * Online/Last seen ka EK hi rule dono taraf (Student chat aur
+ * Expert chat): aakhri aaya message pichhle 150 second ke andar
+ * ho to "Online", warna "Last seen …". Pehle Student taraf
+ * ~150s (60s + 90s timer) aur Expert taraf 5 minute tha, isliye
+ * ek hi bande ko ek taraf Online aur dusri taraf Last seen
+ * dikhta tha. Window yahin ek jagah hai; dono screen
+ * usePresenceLabel se yahi label leti hain.
+ */
+export const PRESENCE_ONLINE_WINDOW_MS = 150_000;
+
+function presenceAgeMs(lastMessageAt: string | null, now: number): number | null {
+  if (!lastMessageAt) return null;
+  const ts = Date.parse(lastMessageAt);
+  if (!Number.isFinite(ts)) return null;
+  // Server clock device se thoda aage ho to message "future" ka
+  // lagta hai; use abhi aaya hua hi maano, Online gayab na ho.
+  return Math.max(0, now - ts);
+}
+
+export function isPresenceOnline(lastMessageAt: string | null, now = Date.now()): boolean {
+  const age = presenceAgeMs(lastMessageAt, now);
+  return age !== null && age <= PRESENCE_ONLINE_WINDOW_MS;
+}
+
+/**
+ * Online khatm hone mein kitna time bacha hai, taaki screen exact
+ * usi pal timer se label Last seen par badal de (stale Online na
+ * rahe). Online na ho to null.
+ */
+export function msUntilPresenceOffline(
+  lastMessageAt: string | null,
+  now = Date.now(),
+): number | null {
+  const age = presenceAgeMs(lastMessageAt, now);
+  if (age === null || age > PRESENCE_ONLINE_WINDOW_MS) return null;
+  return PRESENCE_ONLINE_WINDOW_MS - age;
+}
+
+export function presenceLabel(lastMessageAt: string | null, now = Date.now()): string {
+  if (!lastMessageAt || !Number.isFinite(Date.parse(lastMessageAt))) return '';
+  if (isPresenceOnline(lastMessageAt, now)) return 'Online';
+  return lastSeenLabel(lastMessageAt, now);
 }

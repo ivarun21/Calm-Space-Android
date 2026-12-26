@@ -1,11 +1,13 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
-import { Image } from 'expo-image';
+import SplashLogo from '@/components/SplashLogo';
+import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator, StatusBar } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
@@ -13,49 +15,81 @@ import { logger } from '@/lib/logger';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateEmail, validateRegistrationNumber } from '@/lib/validation';
 import { resolveLoginEmail } from '@/lib/loginEmail';
+import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { ensureOwnProfile } from '@/lib/ensureProfile';
+import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
 import { recordAudit } from '@/lib/integrity';
+import { migratePlainBookingReasons, unlockPrivateData } from '@/lib/privateData';
 import { checkLoginBlock, loginBlockMessage, recordLoginAttempt } from '@/lib/loginGuard';
 import { isPasskeyAvailable, signInWithPasskey } from '@/lib/passkey';
 import { Alert } from '@/lib/appAlert';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ADMIN_BLOCKED_MESSAGE, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus,
+  ACCOUNT_NOT_FOUND_NOTICE_KEY, ADMIN_BLOCKED_MESSAGE,
+  ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus,
 } from '@/lib/adminUpdates';
+import { ACCOUNT_NOT_FOUND_MESSAGE } from '@/lib/userError';
+import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(60, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(60, 20);
 
 export default function FrontPage() {
   const router = useRouter();
-  const [loginModalVisible, setLoginModalVisible] = useState(false);
+  // Keyboard khulte hi screen upar khiske: edge-to-edge Android par
+  // window resize nahi hoti, isliye manual keyboard inset se poora
+  // form keyboard ke upar rehta hai aur focus wala box (email ya
+  // password) scroll hokar saaf dikhta hai, Log-In button ke saath.
+  const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const [loginInput, setLoginInput] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
-  const [isForgotPasswordLoading, setIsForgotPasswordLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [profileFetchFailed, setProfileFetchFailed] = useState(false);
-  const [profileRetryNonce, setProfileRetryNonce] = useState(0);
   // Synchronous guards prevent duplicate auth requests before React rerenders.
   const loginRequestInFlight = useRef(false);
   const redirectedForUserRef = useRef<string | null>(null);
-  const passwordResetInFlight = useRef(false);
   const { session, loading } = useAuth();
+  // Redirect effect ke guard refs se padhe jate hain: state deps me
+  // daalne se effect dobara chalta aur chalta hua redirect cancel ho jata.
+  const isRedirectingRef = useRef(isRedirecting);
+  const isProfileLoadingRef = useRef(isProfileLoading);
+  useLayoutEffect(() => {
+    isRedirectingRef.current = isRedirecting;
+    isProfileLoadingRef.current = isProfileLoading;
+  }, [isRedirecting, isProfileLoading]);
+  // Session user object bhi ref se: token refresh par naya object
+  // aane se redirect effect dobara nahi chalna chahiye, sirf user
+  // id badalne par chale.
+  const sessionUserId = session?.user?.id;
+  const sessionUserRef = useRef(session?.user);
+  useLayoutEffect(() => {
+    sessionUserRef.current = session?.user;
+  }, [session?.user]);
 
   // Admin ne chalu session mein block kiya ho to AuthProvider bahar
   // nikal kar ye notice chhodta hai; login screen par saaf dikhao.
   useEffect(() => {
     if (loading || session?.user?.id) return;
     let active = true;
-    void AsyncStorage.getItem(ADMIN_BLOCKED_NOTICE_KEY).then(async (notice) => {
+    void (async () => {
+      const deleted = await AsyncStorage.getItem(ACCOUNT_NOT_FOUND_NOTICE_KEY)
+        .catch(() => null);
+      if (deleted) {
+        await AsyncStorage.removeItem(ACCOUNT_NOT_FOUND_NOTICE_KEY)
+          .catch(() => undefined);
+        if (active) Alert.alert(ACCOUNT_NOT_FOUND_MESSAGE);
+        return;
+      }
+      const notice = await AsyncStorage.getItem(ADMIN_BLOCKED_NOTICE_KEY)
+        .catch(() => null);
       if (!active || !notice) return;
       await AsyncStorage.removeItem(ADMIN_BLOCKED_NOTICE_KEY).catch(() => undefined);
       if (active) {
         Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
       }
-    }).catch(() => undefined);
+    })();
     return () => { active = false; };
   }, [loading, session?.user?.id]);
 
@@ -81,6 +115,14 @@ export default function FrontPage() {
 
     // Sanitize error messages for production to prevent user enumeration
     const lowerMessage = message.toLowerCase();
+    // Server session-guard blocked account ka login yahin rok de to
+    // generic galti ki jagah saaf blocked message dikhao.
+    if (lowerMessage.includes('account blocked')) {
+      return {
+        title: 'Account blocked',
+        message: ADMIN_BLOCKED_MESSAGE,
+      };
+    }
     if (
       lowerMessage.includes('invalid login credentials') ||
       lowerMessage.includes('email not confirmed') ||
@@ -106,7 +148,7 @@ export default function FrontPage() {
     };
   };
 
-  // One format check for both sign-in and forgot-password: anything
+  // Sign-in format check: anything
   // with '@' must be a real email, anything else must be this app's
   // numeric registration number. Malformed input (inner spaces,
   // symbols, an over-long number) is rejected here with a plain
@@ -127,157 +169,131 @@ export default function FrontPage() {
       : null;
   };
 
-  const handleForgotPassword = async () => {
-  if (passwordResetInFlight.current || loginRequestInFlight.current) return;
-  if (!loginInput.trim()) {
-    Toast.show({ type: 'error', text1: 'Enter your email or registration number first' });
-    return;
-  }
-  const parsedInput = parseLoginInput();
-  if (!parsedInput) {
-    Toast.show({ type: 'error', text1: 'Enter a valid email or registration number' });
-    return;
-  }
-
-  passwordResetInFlight.current = true;
-  setIsForgotPasswordLoading(true);
-  // Neutral response either way: never reveal whether an account exists
-  // for the typed email/registration number (enumeration).
-  const showNeutralMessage = () => {
-    Toast.show({
-      type: 'success',
-      text1: 'Check your email',
-      text2: 'If an account exists for those details, a password reset link has been sent.',
-    });
-  };
-  try {
-    let emailToUse = parsedInput.value;
-    if (parsedInput.kind === 'registration') {
-      const { email: resolvedEmail } = await resolveLoginEmail(parsedInput.value);
-      if (!resolvedEmail) {
-        showNeutralMessage();
-        return;
-      }
-      emailToUse = resolvedEmail.trim().toLowerCase();
-    }
-
-    const { error } = await supabase.auth.resetPasswordForEmail(emailToUse, {
-      redirectTo: 'calmspace://reset-password',
-    });
-
-    if (error) {
-      // Rate-limit/captcha errors are safe to surface; anything that could
-      // distinguish "no such account" stays behind the neutral message.
-      const lowerMessage = (error.message || '').toLowerCase();
-      if (isCaptchaAuthError(error) || lowerMessage.includes('rate limit') || error.status === 429) {
-        const authError = getAuthErrorDetails(error, 'Failed to send reset email');
-        Toast.show({ type: 'error', text1: authError.title, text2: authError.message });
-      } else {
-        showNeutralMessage();
-      }
-    } else {
-      showNeutralMessage();
-    }
-  } catch {
-    Toast.show({
-      type: 'error',
-      text1: 'Network error',
-      text2: 'Please check your internet connection'
-    });
-  } finally {
-    passwordResetInFlight.current = false;
-    setIsForgotPasswordLoading(false);
-  }
-};
-
 useEffect(() => {
+  let cancelled = false;
   const redirectUser = async () => {
     if (loading) return;
 
-    if (!session?.user?.id) {
+    const sessionUser = sessionUserRef.current;
+    if (!sessionUserId || !sessionUser) {
       redirectedForUserRef.current = null;
       setIsRedirecting(false);
-      setProfileFetchFailed(false);
       return;
     }
 
-    // One redirect attempt per signed-in user (Retry bumps the nonce).
-    // Re-running on every session refresh bounced login <-> home and
-    // made the login page blink.
-    if (redirectedForUserRef.current === session.user.id && profileRetryNonce === 0) return;
-    redirectedForUserRef.current = session.user.id;
+    // One redirect loop per signed-in user. Re-running on every
+    // session refresh bounced login <-> home and made the login
+    // page blink.
+    if (redirectedForUserRef.current === sessionUserId) return;
+    redirectedForUserRef.current = sessionUserId;
 
-    if (isRedirecting || isProfileLoading) return;
+    if (isRedirectingRef.current || isProfileLoadingRef.current) return;
 
     setIsRedirecting(true);
     setIsProfileLoading(true);
-    setProfileFetchFailed(false);
 
-    try {
-      // Admin-blocked account andar nahi jayega, chahe login kisi
-      // bhi raaste se hua ho (password/passkey/purana session).
-      if (await fetchAdminBlockedStatus(session.user.id)) {
-        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-        Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
-        setIsRedirecting(false);
-        return;
-      }
-      // Self-heal a missing profile row from signup metadata and
-      // normalize the role case (legacy/web rows may be lowercase):
-      // both used to leave a correct login stuck on this screen.
-      const profileType = await ensureOwnProfile(session.user);
-
-      // Never guess a destination: only a verified type routes home.
-      if (!profileType) {
-        logger.error('Profile fetch error during redirect');
-        setProfileFetchFailed(true);
-        setIsRedirecting(false);
-        return;
-      }
-
+    const routeHome = (profileType: string) => {
       switch (profileType) {
         case 'STUDENT':
         case 'PEER':
           router.replace('/student/student-home');
-          break;
+          return true;
         case 'EXPERT':
           router.replace('/expert/expert-home');
-          break;
+          return true;
         case 'ADMIN':
           router.replace('/admin/admin-home');
-          break;
+          return true;
         default:
-          logger.error('Unknown profile type during redirect');
-          setProfileFetchFailed(true);
+          return false;
+      }
+    };
+
+    try {
+      // Purana sahi role cache me ho to home turant kholo: slow
+      // network par profile check ka wait hi woh error lata tha
+      // jisme app atak jata tha. Guard peeche fresh check karke
+      // role badla ho to sahi panel par le jata hai, account
+      // delete/block ho gaya ho to AuthProvider bahar nikal kar
+      // saaf message dikhata hai.
+      const cachedRole = await readCachedRole(sessionUserId);
+      if (cancelled) return;
+      if (cachedRole && routeHome(cachedRole)) return;
+
+      // Cache nahi hai: check apne aap dobara try karta rahega,
+      // tab tak sirf loading circle dikhega. Error screen kabhi
+      // nahi aati, user ko Retry dabana nahi padta.
+      for (let attempt = 0; !cancelled; attempt++) {
+        // Blocked check aur profile check saath-saath chalao:
+        // pehle dono ek ke baad ek network par jate the aur Home
+        // dono ka time jod kar rukta tha. Blocked account phir
+        // bhi andar nahi jayega, chahe login kisi bhi raaste se
+        // hua ho (password/passkey/purana session).
+        const [blocked, profileType] = await Promise.all([
+          fetchAdminBlockedStatus(sessionUserId),
+          // Self-heal a missing profile row from signup metadata
+          // and normalize the role case (legacy/web rows may be
+          // lowercase): both used to leave a correct login stuck
+          // on this screen.
+          ensureOwnProfile(sessionUser),
+        ]);
+        if (blocked) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
           setIsRedirecting(false);
+          return;
+        }
+        if (cancelled) return;
+
+        if (profileType === 'ACCOUNT_NOT_FOUND') {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          Alert.alert(ACCOUNT_NOT_FOUND_MESSAGE);
+          setIsRedirecting(false);
+          return;
+        }
+
+        // Never guess a destination: only a verified type routes home.
+        if (profileType && routeHome(profileType)) {
+          void saveCachedRole(sessionUserId, profileType);
+          return;
+        }
+
+        logger.warn('Profile check did not finish, retrying');
+        await new Promise((resolve) => setTimeout(resolve, Math.min(2000 * 2 ** attempt, 15000)));
       }
     } catch (err) {
       logger.error('Redirect exception', err);
-      setProfileFetchFailed(true);
       setIsRedirecting(false);
     } finally {
-      setIsProfileLoading(false);
+      if (!cancelled) setIsProfileLoading(false);
     }
   };
 
-  redirectUser();
-  // isRedirecting/isProfileLoading are guards, not triggers.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [session?.user?.id, loading, profileRetryNonce]);
+  void redirectUser();
+  return () => { cancelled = true; };
+}, [sessionUserId, loading, router]);
 
   async function signInWithEmail() {
-    if (loginRequestInFlight.current || passwordResetInFlight.current) return;
+    if (loginRequestInFlight.current) return;
     if (!loginInput.trim() || !password) {
       Toast.show({ type: 'error', text1: 'Enter your email or registration number and password' });
       return;
     }
     const parsedInput = parseLoginInput();
     if (!parsedInput) {
-      Toast.show({ type: 'error', text1: 'Enter a valid email or registration number' });
+      const trimmedLogin = loginInput.trim();
+      Toast.show({
+        type: 'error',
+        text1: /^\d+$/.test(trimmedLogin) && !trimmedLogin.startsWith('2')
+          ? 'Wrong registration_number'
+          : 'Enter a valid email or registration number',
+      });
       return;
     }
     loginRequestInFlight.current = true;
     setIsLoading(true);
+    // Let the loading state paint before network/key work starts.
+    await yieldToUi();
 
     try {
       // Validated above: emails arrive trimmed/lowercased, registration
@@ -307,11 +323,10 @@ useEffect(() => {
         if (!profileData) {
           logger.info('Login attempt with non-existent registration number');
           Toast.show({
-            type: 'error', 
-            text1: 'Authentication failed',
-            text2: 'Unable to sign in. Please check your credentials.',
-            position: 'top', 
-            visibilityTime: 2000 
+            type: 'error',
+            text1: ACCOUNT_NOT_FOUND_MESSAGE,
+            position: 'top',
+            visibilityTime: 2000
           });
           setIsLoading(false);
           return;
@@ -336,7 +351,11 @@ useEffect(() => {
       }
 
       // Login with email and password
-      const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data: signInData, error } = await withNetworkTimeout(
+        supabase.auth.signInWithPassword({ email, password }),
+        AUTH_TIMEOUTS.authMs,
+        'Sign in',
+      );
       if (error) {
         const after = await recordLoginAttempt(email, false);
         if (after.blocked) {
@@ -356,7 +375,7 @@ useEffect(() => {
           text1: authError.title,
           text2: authError.message,
           position: 'top',
-          visibilityTime: 2000,
+          visibilityTime: authError.title === 'Account blocked' ? 4000 : 2000,
         });
         setIsLoading(false);
         return;
@@ -371,22 +390,56 @@ useEffect(() => {
         Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
         return;
       }
+      Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 2000 });
+      // Password se private key banti hai: dusre phone par wahi login
+      // se messages/journal khul jate hain. Purane booking reason
+      // plain hain to encrypt migration bhi yahin se chalta hai.
+      if (signInData.user?.id) {
+        // Private key banana bhaari kaam hai. Pehle ye Home khulne
+        // se pehle await hota tha, isliye login ke baad app atka
+        // aur slow lagta tha. Ab ye peeche chalta hai: Home turant
+        // khulta hai, key bante hi messages/journal khul jate
+        // hain, aur slow/failed publish agle login par retry hota
+        // hai. User pehle se signed in hai, isliye isse login
+        // fail nahi hona chahiye.
+        const userId = signInData.user.id;
+        // Unlock ka promise yahin turant register ho jata hai taaki
+        // chat/inbox ko pata rahe key ban rahi hai aur woh "Private"
+        // cache na karein. Sirf bhaari derive 100ms rukta hai:
+        // toast aur Home ka pehla frame pehle saaf chal jaye, warna
+        // wohi kaam toast ko atak-atak ke lata tha (Varun, 23 Dec).
+        void (async () => {
+          try {
+            await withNetworkTimeout(
+              unlockPrivateData(userId, email, password, {
+                beforeDerive: () => new Promise<void>((resolve) => {
+                  setTimeout(resolve, 100);
+                }),
+              }),
+              AUTH_TIMEOUTS.unlockMs,
+              'Private key setup',
+            );
+          } catch {
+            logger.warn('Private key setup deferred to next login');
+          }
+          void migratePlainBookingReasons(userId);
+        })();
+      }
       void recordLoginAttempt(email, true);
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);
-      // Success - close modal and let useEffect handle redirect
-      Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 1000 });
-      setLoginModalVisible(false);
       setLoginInput('');
       setPassword('');
       setIsLoading(false);
       // useEffect will automatically redirect when session updates
-    } catch {
-      Toast.show({ 
-        type: 'error', 
-        text1: 'Network error', 
-        text2: 'Please check your internet connection',
-        position: 'top', 
-        visibilityTime: 2000 
+    } catch (err) {
+      Toast.show({
+        type: 'error',
+        text1: isNetworkTimeoutError(err) ? 'This is taking too long' : 'Network error',
+        text2: isNetworkTimeoutError(err)
+          ? 'Sign-in did not finish in time. Please check your connection and try again.'
+          : 'Please check your internet connection',
+        position: 'top',
+        visibilityTime: 3000
       });
       setIsLoading(false);
     } finally {
@@ -395,194 +448,81 @@ useEffect(() => {
     }
   }
 
-  // Half-deleted account (profile gone, login bacha): let the user
-  // finish deleting from here instead of being stuck at login.
-  const finishDeletingAccount = () => {
-    Alert.alert(
-      'Delete this account?',
-      'Your profile could not be found. If you had asked to delete your account, this finishes deleting it permanently.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete account',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              const { data, error } = await supabase.rpc('delete_my_account');
-              if (error || data !== true) {
-                Alert.alert('Deletion failed', 'Your account could not be deleted. Please try again or contact the university help desk.');
-                return;
-              }
-              await supabase.auth.signOut({ scope: 'local' });
-              setProfileFetchFailed(false);
-              Alert.alert('Account deleted', 'Your account and associated data have been deleted.');
-            })();
-          },
-        },
-      ],
-    );
-  };
-
-  if (profileFetchFailed && session?.user?.id) {
-    return (
-      <View style={[styles.loaderContainer, { padding: 24 }]}>
-        <Text style={{ color: '#7452C2', fontSize: 16, textAlign: 'center', marginBottom: 16, fontFamily: 'Tinos' }}>
-          We could not load your profile. Please check your connection and try again.
-        </Text>
-        <TouchableOpacity
-          style={[styles.loginButton, { width: 'auto', paddingHorizontal: 40 }]}
-          onPress={() => setProfileRetryNonce((nonce) => nonce + 1)}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading profile"
-        >
-          <Text style={styles.loginButtonText}>Retry</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center', marginTop: 8 }}
-          onPress={() => { void supabase.auth.signOut({ scope: 'local' }); }}
-          accessibilityRole="button"
-          accessibilityLabel="Sign out"
-        >
-          <Text style={{ color: '#7452C2', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Sign Out</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={{ paddingVertical: 12, paddingHorizontal: 28, minHeight: 44, justifyContent: 'center' }}
-          onPress={finishDeletingAccount}
-          accessibilityRole="button"
-          accessibilityLabel="Delete this account"
-        >
-          <Text style={{ color: '#B3261E', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Delete This Account</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  // Show loader while determining destination to prevent UI flash
+  // App khulte hi sirf ek loading screen (AppLoadingScreen):
+  // guard/MFA/PIN check par bhi wahi dikhti hai, koi text nahi.
   if (loading || isRedirecting || isProfileLoading) {
-    return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#7452C2" />
-      </View>
-    );
+    return <AppLoadingScreen />;
   }
 
   return (
-    <LinearGradient colors={['#FFFFFF', '#FFFFFF', '#F7F2FC']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.container}>
-      {/* Help Button - Top Right */}
-      <View style={{ position: 'absolute', top: HEADER_TOP_PADDING, right: 16, zIndex: 100 }}>
-        <TouchableOpacity
-          style={{
-            backgroundColor: '#7452C2',
-            paddingVertical: 10,
-            paddingHorizontal: 16,
-            borderRadius: 25,
-            elevation: 4,
-            shadowColor: '#C3A6E8',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.3,
-            shadowRadius: 4,
-          }}
-          onPress={() => router.push('/help')}
-        >
-          <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold', fontFamily: 'Tinos' }}>Help</Text>
-        </TouchableOpacity>
-      </View>
+    <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
+      <TouchableOpacity onPress={() => router.push('/help')} style={styles.helpButton} accessibilityRole="button" accessibilityLabel="Help">
+        <Text style={[styles.helpButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Help</Text>
+      </TouchableOpacity>
+      <KeyboardAvoidingView style={[styles.keyboard, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+          <View style={styles.logoWrap}><SplashLogo size={190} /></View>
+          <Text style={[styles.welcomeTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Welcome Back</Text>
 
-      <Image source={require('../../../../assets/images/icon.png')} style={styles.logo} />
-      <Text style={styles.mainTitle} numberOfLines={1} adjustsFontSizeToFit>Calm Space</Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email-Id / Registration No.</Text>
+          <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#6E6A85" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
 
-      <View style={styles.buttonContainer}>
-        <TouchableOpacity style={styles.loginButton} onPress={() => setLoginModalVisible(true)}>
-          <Text style={styles.loginButtonText}>Login</Text>
-        </TouchableOpacity>
-        {/* Passkey button appears only when a ceremony can really run
-            on this device (see lib/passkey.ts); never a broken button. */}
-        {isPasskeyAvailable() ? (
-          <TouchableOpacity style={styles.signupButton} disabled={isLoading}
-            onPress={() => { void (async () => { const r = await signInWithPasskey(); if (!r.ok) Toast.show({ type: 'error', text1: r.error }); })(); }}
-            accessibilityRole="button" accessibilityLabel="Sign in with passkey">
-            <Text style={styles.signupButtonText}>Sign in with passkey</Text>
-          </TouchableOpacity>
-        ) : null}
-        <TouchableOpacity style={styles.signupButton} onPress={() => router.push('/student-register')}>
-          <Text style={styles.signupButtonText}>Sign up</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Modal visible={loginModalVisible} animationType="fade" transparent={true} statusBarTranslucent={true} onRequestClose={() => { if (!isLoading && !isForgotPasswordLoading) setLoginModalVisible(false); }}>
-        {/* Android window already resizes for the keyboard (adjustResize);
-            behavior="height" on top of that double-compensates and the
-            centred modal oscillates up/down. iOS needs padding. */}
-        <KeyboardAvoidingView style={styles.modalBackground} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-          <View style={styles.modalContainer}>
-            <Text style={styles.modalTitle}>Login</Text>
-
-            <Text style={styles.inputLabel}>Registration No / Email</Text>
-            <TextInput style={styles.input} placeholder="Enter registration number or email" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none"
-            maxLength={INPUT_LIMITS.loginId}
-          />
-
-            <Text style={styles.inputLabel}>Password</Text>
-            <View style={styles.passwordContainer}>
-              <TextInput style={styles.passwordInput} placeholder="Enter password" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible}
-              maxLength={INPUT_LIMITS.existingPassword}
-            />
-              <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
-                <Ionicons name={passwordVisible ? 'eye-off' : 'eye'} size={24} color="#7452C2" />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity 
-              onPress={handleForgotPassword} 
-              style={{ alignSelf: 'flex-end', marginBottom: 8, marginTop: -10, minHeight: 44, justifyContent: 'center', opacity: isForgotPasswordLoading || isLoading ? 0.5 : 1 }}
-              disabled={isForgotPasswordLoading || isLoading}
-            >
-              <Text style={{ color: '#7452C2', fontSize: 15, fontWeight: '600', fontFamily: 'Tinos', textDecorationLine: 'underline' }}>
-                {isForgotPasswordLoading ? 'Sending...' : 'Forgot Password?'}
-              </Text>
+          <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Password</Text>
+          <View style={styles.passwordContainer}>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#6E6A85" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
+            <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
+              <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#6E6A85" />
             </TouchableOpacity>
-
-            <View style={styles.modalButtonsRow}>
-              <TouchableOpacity style={[styles.cancelButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.5 }]} disabled={isLoading || isForgotPasswordLoading} onPress={() => { setLoginModalVisible(false); setLoginInput(''); setPassword(''); }}>
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.confirmButton, (isLoading || isForgotPasswordLoading) && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading || isForgotPasswordLoading} accessibilityState={{ disabled: isLoading || isForgotPasswordLoading, busy: isLoading }}>
-                {isLoading && <ActivityIndicator size="small" color="#FBF8FE" />}
-                <Text style={styles.confirmButtonText}>{isLoading ? 'Logging in...' : 'Login'}</Text>
-              </TouchableOpacity>
-            </View>
-            <MedicalDisclaimer />
           </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Modal>
+
+          <TouchableOpacity style={styles.forgotWrap} onPress={() => router.push('/forgot-password')} accessibilityRole="button" accessibilityLabel="Forgot Password">
+            <Text style={[styles.forgotText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Forgot Password?</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.loginButton, isLoading && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading} accessibilityRole="button" accessibilityLabel="Log-In" accessibilityState={{ disabled: isLoading, busy: isLoading }}>
+            {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
+            <Text style={[styles.loginButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isLoading ? 'Logging in...' : 'Log-In'}</Text>
+          </TouchableOpacity>
+
+          {isPasskeyAvailable() ? (
+            <TouchableOpacity style={styles.passkeyWrap} disabled={isLoading} onPress={() => { void (async () => { try { const r = await withNetworkTimeout(signInWithPasskey(), AUTH_TIMEOUTS.authMs, 'Passkey sign in'); if (!r.ok) Toast.show({ type: 'error', text1: r.error }); } catch { Toast.show({ type: 'error', text1: 'This is taking too long', text2: 'Please sign in with your password instead.' }); } })(); }} accessibilityRole="button" accessibilityLabel="Sign in with passkey">
+              <Text style={[styles.passkeyText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Sign in with passkey</Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <View style={styles.signupRow}>
+            <Text style={[styles.signupText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Create an account? </Text>
+            <TouchableOpacity onPress={() => router.push('/student-register')} accessibilityRole="button" accessibilityLabel="Sign-Up">
+              <Text style={[styles.signupLink, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Sign-Up</Text>
+            </TouchableOpacity>
+          </View>
+          <MedicalDisclaimer />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  logo: { width: '100%', maxWidth: 400, aspectRatio: 400 / 250, maxHeight: 250, marginLeft: 5 },
-  mainTitle: { textAlign: 'center', fontSize: 80, maxWidth: '100%', paddingHorizontal: 16, fontWeight: '600', color: '#7452C2', fontFamily: 'Agbalumo', letterSpacing: -1 },
-  buttonContainer: { marginTop: 40, width: '80%', alignItems: 'center' },
-  loginButton: { backgroundColor: '#7452C2', paddingVertical: 16, paddingHorizontal: 40, borderRadius: 25, marginBottom: 16, width: '100%', alignItems: 'center', shadowColor: '#C3A6E8', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5 },
-  loginButtonText: { color: 'white', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
-  signupButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#7452C2', paddingVertical: 16, paddingHorizontal: 40, borderRadius: 25, width: '100%', alignItems: 'center' },
-  signupButtonText: { color: '#7452C2', fontSize: 18, fontWeight: 'bold', fontFamily: 'Tinos' },
-  modalBackground: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  modalScrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
-  modalContainer: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 30, width: '90%', maxWidth: 400, shadowColor: '#C3A6E8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10 },
-  modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#7452C2', textAlign: 'center', marginBottom: 20, fontFamily: 'Tinos' },
-  inputLabel: { fontSize: 16, color: '#666', marginBottom: 8, fontFamily: 'Tinos' },
-  input: { borderWidth: 2, borderColor: '#7452C2', borderRadius: 12, padding: 12, fontSize: 16, marginBottom: 16, fontFamily: 'Tinos', color: '#35215E' },
-  passwordContainer: { position: 'relative', marginBottom: 20 },
-  passwordInput: { borderWidth: 2, borderColor: '#7452C2', borderRadius: 12, padding: 12, paddingRight: 45, fontSize: 16, fontFamily: 'Tinos', color: '#35215E' },
-  eyeIcon: { position: 'absolute', right: 12, top: 12, padding: 4 },
-  modalButtonsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  cancelButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#7452C2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45, justifyContent: 'center', minHeight: 48 },
-  cancelButtonText: { color: '#7452C2', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
-  confirmButton: { backgroundColor: '#7452C2', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, flex: 0.45, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48 },
-  confirmButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold', textAlign: 'center', fontFamily: 'Tinos' },
+  loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F6EEFC' },
+  container: { flex: 1 },
+  keyboard: { flex: 1 },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 34, paddingTop: HEADER_TOP_PADDING, paddingBottom: 28, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  logoWrap: { alignItems: 'center', marginBottom: 28 },
+  welcomeTitle: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#171233', marginBottom: 52, letterSpacing: 0.2 },
+  inputLabel: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
+  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
+  passwordContainer: { position: 'relative', marginBottom: 6 },
+  passwordInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, paddingRight: 52, fontSize: 16, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
+  eyeIcon: { position: 'absolute', right: 18, top: 15, padding: 4 },
+  forgotWrap: { alignSelf: 'flex-end', minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 },
+  forgotText: { color: '#4B4560', fontSize: 13, fontWeight: '600' },
+  loginButton: { backgroundColor: '#5B4BC4', paddingVertical: 18, borderRadius: 32, width: '100%', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 14, minHeight: 58 },
+  loginButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  passkeyWrap: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', marginTop: 8 },
+  passkeyText: { color: '#4B4560', fontSize: 14, fontWeight: '600' },
+  signupRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 30 },
+  signupText: { color: '#171233', fontSize: 15 },
+  signupLink: { color: '#2E6BD8', fontSize: 15, fontWeight: '500' },
+  helpButton: { position: 'absolute', top: HEADER_TOP_PADDING, right: 20, zIndex: 100, backgroundColor: '#5B4BC4', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 25, minHeight: 44, justifyContent: 'center' },
+  helpButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
 });

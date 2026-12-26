@@ -1,8 +1,11 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 
-// Halka fade + upar ki taraf slide: tab/screen badalte time
-// jhatka nahi lagta, purane phone par bhi bhaari nahi hai.
+// Tab badalte hi nayi screen turant aur saaf dikhti hai.
+// Koi fade/slide nahi: wohi purani screen ka ghost aur
+// ladkhadahat banata tha (Varun, 23 Dec 2026). Animation sirf
+// tab bubble ki hai, woh bhi chhoti aur tez, screen uska
+// intezaar kabhi nahi karti.
 export default function SmoothFadeIn({
   children,
   style,
@@ -10,35 +13,5 @@ export default function SmoothFadeIn({
   children: React.ReactNode;
   style?: object;
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const anim = Animated.timing(progress, {
-      toValue: 1,
-      duration: 220,
-      useNativeDriver: true,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [progress]);
-
-  return (
-    <Animated.View
-      style={[
-        { flex: 1 },
-        style,
-        {
-          opacity: progress,
-          transform: [{
-            translateY: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [8, 0],
-            }),
-          }],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
-  );
+  return <View style={[{ flex: 1, position: 'relative' }, style]}>{children}</View>;
 }

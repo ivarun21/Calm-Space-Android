@@ -4,21 +4,19 @@
  * One module-level watcher per signed-in user: it counts unread rows
  * (receiver = me, is_read = false), keeps the count live over realtime
  * while the app is running, and puts a local notification in the
- * phone's notification centre for each new message. Closed-app push
- * needs the separate server setup, which is deliberately not done;
- * this covers the app open or in the background.
+ * phone's notification centre for each new message while the app is
+ * open. Background/killed app is covered by the server push, so the
+ * local one is skipped then to avoid two notifications per message.
  */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
-import { notificationsPrefKey } from './accountSettings';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
 import {
   showIncomingMessageNotification,
   syncAppBadgeCount,
 } from './notificationService';
-import { shouldCatchUp, shouldRetry, uniqueChannelName } from './realtimeChannel';
+import { shouldCatchUp, shouldRetry, subscribeWithResubscribe, uniqueChannelName } from './realtimeChannel';
 import { logger } from './logger';
 
 export interface IncomingMessageRow {
@@ -82,7 +80,7 @@ export function useUnreadMessageCount(): number {
 }
 
 let watcherUserId: string | null = null;
-let watcherChannel: ReturnType<typeof supabase.channel> | null = null;
+let stopWatcherRealtime: (() => void) | null = null;
 let appStateSub: { remove: () => void } | null = null;
 const notifiedIds = new Set<string>();
 
@@ -107,16 +105,12 @@ async function refreshUnreadCount(userId: string): Promise<void> {
 }
 
 async function notifyIncoming(row: IncomingMessageRow, userId: string): Promise<void> {
+  // Background/killed: the server push already notifies. Showing the
+  // local one too would put two notifications in the tray.
+  if (AppState.currentState !== 'active') return;
   if (!shouldNotifyIncomingMessage(row, userId, notifiedIds)) return;
   notifiedIds.add(row.id as string);
   if (notifiedIds.size > 200) notifiedIds.clear();
-  try {
-    // Settings toggle off means no phone notification either; the
-    // in-app badge still counts.
-    if ((await AsyncStorage.getItem(notificationsPrefKey(userId))) === 'false') return;
-  } catch {
-    // A storage read failure must not silence notifications.
-  }
   if (watcherUserId !== userId) return;
   const senderName = typeof row.sender_name === 'string' && row.sender_name.trim()
     ? row.sender_name.trim()
@@ -144,7 +138,8 @@ export function startUnreadMessageWatcher(userId: string): void {
   watcherUserId = userId;
   void refreshUnreadCount(userId);
 
-  watcherChannel = supabase
+  stopWatcherRealtime = subscribeWithResubscribe(
+    () => supabase
     .channel(uniqueChannelName(`unread_messages_${userId}`))
     .on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'messages',
@@ -167,16 +162,20 @@ export function startUnreadMessageWatcher(userId: string): void {
       void refreshUnreadCount(userId);
     })
     .on('postgres_changes', {
+      // DELETE par filter mat lagao: purani row me receiver_id
+      // pakka nahi milta aur database "invalid column for
+      // filter" deta hai. Count refresh waise bhi apna hi hai.
       event: 'DELETE', schema: 'public', table: 'messages',
-      filter: `receiver_id=eq.${userId}`,
     }, () => {
       void refreshUnreadCount(userId);
-    })
-    .subscribe((status) => {
+    }),
+    (channel) => supabase.removeChannel(channel),
+    (status) => {
       if (shouldCatchUp(status) || shouldRetry(status)) {
         void refreshUnreadCount(userId);
       }
-    });
+    },
+  );
 
   appStateSub = AppState.addEventListener('change', (state) => {
     if (state === 'active') void refreshUnreadCount(userId);
@@ -185,8 +184,8 @@ export function startUnreadMessageWatcher(userId: string): void {
 
 /** Stop on sign-out / account switch and clear the badge. */
 export function stopUnreadMessageWatcher(): void {
-  if (watcherChannel) void supabase.removeChannel(watcherChannel);
-  watcherChannel = null;
+  stopWatcherRealtime?.();
+  stopWatcherRealtime = null;
   appStateSub?.remove();
   appStateSub = null;
   watcherUserId = null;

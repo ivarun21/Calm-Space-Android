@@ -17,8 +17,11 @@ const LIGHT_ITEMS = {
   'android:forceDarkAllowed': 'false',
   'android:windowLightStatusBar': 'true',
   'android:windowLightNavigationBar': 'true',
-  'android:statusBarColor': '#FFFFFF',
-  'android:navigationBarColor': '#FFFFFF',
+  // Edge-to-edge: statusBarColor/navigationBarColor deprecated hain
+  // (Android 15+ ignore karta hai, Play Console flag karta hai).
+  // Bars transparent rehte hain, light icons windowLight* se aate hain.
+  'android:enforceStatusBarContrast': 'false',
+  'android:enforceNavigationBarContrast': 'false',
   'android:windowBackground': '#FFFFFF',
 };
 

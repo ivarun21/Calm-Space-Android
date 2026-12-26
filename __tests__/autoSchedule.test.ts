@@ -1,18 +1,23 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { planAutoSlots, DEFAULT_SLOT_TIMES } from '@/lib/autoSchedule';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
   setItem: jest.fn(async () => undefined),
 }));
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 
-import { planAutoSlots, DEFAULT_SLOT_TIMES } from '@/lib/autoSchedule';
-
 describe('auto slot planning (next 30 days)', () => {
   const now = new Date(2026, 11, 15, 7, 0, 0); // 15 Dec 2026, 7 AM local
 
-  it('fills 30 empty days with every default time, from 8 AM', () => {
+  it('fills 30 days from 9 AM, Sundays skipped', () => {
     const planned = planAutoSlots({ now, existingDates: new Set() });
-    expect(planned).toHaveLength(30 * DEFAULT_SLOT_TIMES.length);
-    expect(planned[0]).toEqual({ date: '2026-12-15', start_time: '08:00:00', end_time: '08:50:00' });
+    // 15 Dec 2026 - 13 Jan 2027 mein 4 Sunday (20, 27 Dec, 3, 10 Jan).
+    expect(planned).toHaveLength(26 * DEFAULT_SLOT_TIMES.length);
+    expect(planned[0]).toEqual({ date: '2026-12-15', start_time: '09:00:00', end_time: '09:50:00' });
+    expect(planned.some((s) => ['2026-12-20', '2026-12-27'].includes(s.date))).toBe(false);
     expect(planned[planned.length - 1].date).toBe('2027-01-13');
   });
 
@@ -29,16 +34,16 @@ describe('auto slot planning (next 30 days)', () => {
     });
     expect(planned.some((s) => s.date === '2026-12-15')).toBe(false);
     expect(planned.some((s) => s.date === '2026-12-16')).toBe(false);
-    expect(planned).toHaveLength(28 * DEFAULT_SLOT_TIMES.length);
+    expect(planned).toHaveLength(24 * DEFAULT_SLOT_TIMES.length);
   });
 
   it('never refills a date the owner cleared', () => {
     const planned = planAutoSlots({
       now,
       existingDates: new Set(),
-      clearedDates: new Set(['2026-12-20']),
+      clearedDates: new Set(['2026-12-21']),
     });
-    expect(planned.some((s) => s.date === '2026-12-20')).toBe(false);
+    expect(planned.some((s) => s.date === '2026-12-21')).toBe(false);
   });
 });
 
@@ -52,7 +57,7 @@ describe('auto slots fill missing times on a partly-filled date', () => {
       existingSlots: [{ date: '2026-12-15', start_time: '09:00:00' }],
     });
     expect(planned.map((s) => s.start_time)).toEqual([
-      '08:00:00', '10:00:00', '11:00:00', '12:00:00', '14:00:00', '15:00:00',
+      '10:00:00', '11:00:00', '12:00:00', '14:00:00', '15:00:00',
     ]);
   });
   it('still never fills a cleared date', () => {
@@ -78,7 +83,7 @@ describe('auto slots respect time overlap, not only exact start', () => {
     });
     // 09:00-09:50 and 10:00-10:50 both overlap 09:30-10:20.
     expect(planned.map((s) => s.start_time)).toEqual([
-      '08:00:00', '11:00:00', '12:00:00', '14:00:00', '15:00:00',
+      '11:00:00', '12:00:00', '14:00:00', '15:00:00',
     ]);
   });
   it('a slot that only touches a default boundary does not block it', () => {
@@ -88,7 +93,7 @@ describe('auto slots respect time overlap, not only exact start', () => {
       existingDates: new Set(['2026-12-15']),
       existingSlots: [{ date: '2026-12-15', start_time: '08:50:00', end_time: '09:00:00' }],
     });
-    expect(planned.map((s) => s.start_time)).toContain('08:00:00');
+    expect(planned.map((s) => s.start_time)).not.toContain('08:00:00');
     expect(planned.map((s) => s.start_time)).toContain('09:00:00');
   });
   it('legacy row without end_time still blocks its exact start', () => {
@@ -104,8 +109,6 @@ describe('auto slots respect time overlap, not only exact start', () => {
 
 describe('expert single-slot delete tombstones the date', () => {
   it('ExpertScheduleScreen does not only tombstone the last slot', () => {
-    const { readFileSync } = require('fs');
-    const { join } = require('path');
     const screen = readFileSync(
       join(__dirname, '..', 'src', 'features', 'expert', 'screens', 'ExpertScheduleScreen.tsx'),
       'utf8',

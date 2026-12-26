@@ -25,7 +25,7 @@ export const CommunityMediaPreview: React.FC<{
         <Image
           source={{ uri: media.uri }}
           style={styles.image}
-          resizeMode="cover"
+          resizeMode="contain"
           accessibilityLabel="Selected photo preview"
         />
       ) : (
@@ -37,7 +37,7 @@ export const CommunityMediaPreview: React.FC<{
           size={18}
           color={Colors.primary}
         />
-        <Text style={styles.label} numberOfLines={1}>
+        <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           {media.type === 'image' ? 'Photo ready' : 'Video ready'}
           {size ? ` • ${size}` : ''}
         </Text>
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.accentLight,
     borderRadius: 14,
   },
-  image: { width: '100%', height: 190, borderRadius: 10, backgroundColor: Colors.background },
+  image: { width: '78%', aspectRatio: 1, alignSelf: 'center', borderRadius: 10, backgroundColor: Colors.background },
   video: { height: 190, borderRadius: 10 },
   row: { flexDirection: 'row', alignItems: 'center', marginTop: 8, minHeight: 44 },
   label: { flex: 1, marginLeft: 6, color: Colors.text, fontSize: 14, fontWeight: '600' },

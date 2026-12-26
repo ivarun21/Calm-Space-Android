@@ -3,16 +3,19 @@ import { signOutCurrentSession } from "@/lib/sessionLogout";
 import { router } from "expo-router";
 import Toast from "react-native-toast-message";
 
+let logoutRunning = false;
+
 export const handleLogout = async () => {
+  // Do baar dabane par dusra logout shuru nahi hoga.
+  if (logoutRunning) return;
+  logoutRunning = true;
   try {
-    const status = await signOutCurrentSession();
+    await signOutCurrentSession();
     logger.info("User logged out");
     router.replace("/");
     Toast.show({
-      type: status.pushTokenRemoved && status.localNotificationsCleared ? 'success' : 'info',
+      type: 'success',
       text1: 'Log out successful',
-      text2: status.pushTokenRemoved && status.localNotificationsCleared
-        ? undefined : 'Notification cleanup could not be fully confirmed.',
       position: 'bottom',
       visibilityTime: 2500,
     });
@@ -25,6 +28,8 @@ export const handleLogout = async () => {
       position: 'bottom',
       visibilityTime: 2000
     });
+  } finally {
+    logoutRunning = false;
   }
 };
 

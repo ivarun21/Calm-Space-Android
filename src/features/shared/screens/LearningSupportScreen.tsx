@@ -1,8 +1,11 @@
+import { topSafePadding } from '@/lib/topSafePadding';
+import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@/lib/logger';
-import MedicalDisclaimer from '@/components/MedicalDisclaimer';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {  ActivityIndicator,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StatusBar,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
+import {  ActivityIndicator,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { LearningResource } from '@/types/LearningResource';
@@ -10,19 +13,46 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { downloadResource, previewResource, useLibraryResources } from '@/api/Resources';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import * as DocumentPicker from 'expo-document-picker';
 import { Alert } from '@/lib/appAlert';
 import { ResourceUploadError, uploadLearningResource, validateResourceInput } from '@/lib/resourceUpload';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { AutoRetry } from '@/components/AutoRetry';
+
+// Expert audio salah ka chhota player: play/pause yahi, bahar nahi.
+function ExpertAudioPlayer({ uri, title }: { uri: string; title: string }) {
+  const player = useAudioPlayer(uri);
+  const status = useAudioPlayerStatus(player);
+  return (
+    <TouchableOpacity
+      onPress={() => { if (status.playing) player.pause(); else player.play(); }}
+      accessibilityRole="button"
+      accessibilityLabel={status.playing ? `Pause ${title}` : `Play ${title}`}
+      style={{
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+        minHeight: 52, borderRadius: 26, backgroundColor: '#5B4BC4', marginTop: 14,
+        paddingHorizontal: 18,
+      }}>
+      <Ionicons name={status.playing ? 'pause' : 'play'} size={20} color="#FFFFFF" />
+      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+        {status.playing ? 'Pause expert audio' : 'Play expert audio'}
+      </Text>
+    </TouchableOpacity>
+  );
+}
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 export default function LearningSupport({ canUpload = false }: { canUpload?: boolean }) {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const {session} = useAuth();
   const {data:profile } = useProfile(session?.user.id);
-  const { data: resources, refetch: refetchResources, isLoading, isError, isRefetching, fetchNextPage, hasNextPage } = useLibraryResources(session?.user.id);
+  const { data: resources, refetch: refetchResources, isLoading, isError, fetchNextPage, hasNextPage } = useLibraryResources(session?.user.id);
   const { width: windowWidth } = useWindowDimensions();
   const modalWidth = Math.min(windowWidth * 0.9, 560);
 
@@ -31,19 +61,28 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const downloadInFlight = useRef(false);
   const [previewImageError, setPreviewImageError] = useState(false);
-  const [previewImageLoading, setPreviewImageLoading] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
   const [uploadCategory, setUploadCategory] = useState('');
   const [uploadFile, setUploadFile] = useState<{ uri: string; name: string; mimeType: string; size?: number } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const deleteInFlight = useRef(false);
+  // Only expert/admin (the upload areas) may delete a resource.
+  const canDelete = canUpload && (profile?.type === 'EXPERT' || profile?.type === 'ADMIN');
 
   const pickResourceFile = async () => {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/jpeg', 'image/png'],
-      copyToCacheDirectory: true,
-    });
+    let result;
+    try {
+      result = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/jpeg', 'image/png', 'audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/x-m4a'],
+        copyToCacheDirectory: true,
+      });
+    } catch {
+      Alert.alert('Could not open files', 'Please try choosing the file again.');
+      return;
+    }
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     setUploadFile({
@@ -56,9 +95,10 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   };
 
   const handleUpload = async () => {
-    if (uploading || !session?.user.id) return;
+    if (uploading) return;
+    if (!session?.user.id) { Alert.alert('Please sign in again', 'Your session has ended. Sign in again to upload.'); return; }
     if (!uploadFile) {
-      Alert.alert('Choose a file', 'Pick a PDF, JPG or PNG file first.');
+      Alert.alert('Choose a file', 'Pick a PDF, JPG, PNG or audio file first.');
       return;
     }
     const checked = validateResourceInput({
@@ -94,14 +134,17 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   };
 
   // Reset the preview image state whenever a different resource is opened.
-  useEffect(() => {
+  const previewKey = `${selectedResource?.id ?? ''}|${selectedResource?.file_url ?? ''}`;
+  const [prevPreviewKey, setPrevPreviewKey] = useState(previewKey);
+  if (previewKey !== prevPreviewKey) {
+    setPrevPreviewKey(previewKey);
     setPreviewImageError(false);
-    setPreviewImageLoading(false);
-  }, [selectedResource?.id, selectedResource?.file_url]);
+  }
 
-  // One guarded download path for both the list and the preview modal:
-  // the ref flips synchronously, so a double-tap cannot open two
-  // downloads before state re-renders.
+  // One guarded open-file path for both the list and the preview
+  // modal: the ref flips synchronously and downloadResource only
+  // resolves after its Alert is answered, so a double-tap cannot
+  // stack two Alerts or open the file twice.
   const handleDownload = async (resource: LearningResource) => {
     if (downloadInFlight.current) return;
     downloadInFlight.current = true;
@@ -120,51 +163,157 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     await handleDownload(selectedResource);
   };
 
+  // Delete a resource: confirm first, remove the library row, then
+  // remove its file from the library_pdfs bucket. file_url may be a
+  // storage path (new uploads) or a full public URL (older rows).
+  const handleDeleteResource = (resource: LearningResource) => {
+    if (!canDelete || deleteInFlight.current) return;
+    Alert.alert(
+      'Delete resource?',
+      `"${resource.resource_title}" will be removed for everyone. This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete', style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              if (deleteInFlight.current) return;
+              deleteInFlight.current = true;
+              setDeletingId(resource.id);
+              try {
+                const { data: deleted, error } = await supabase
+                  .from('library')
+                  .delete()
+                  .eq('id', resource.id)
+                  .select('id')
+                  .maybeSingle();
+                if (error || String(deleted?.id) !== String(resource.id)) {
+                  Alert.alert('Delete failed', 'The resource could not be deleted. Please try again.');
+                  return;
+                }
+                const rawUrl = String(resource.file_url ?? '');
+                const marker = '/library_pdfs/';
+                let storagePath = '';
+                try {
+                  storagePath = rawUrl.includes(marker)
+                    ? decodeURIComponent(rawUrl.split(marker)[1].split(/[?#]/)[0])
+                    : /^https?:\/\//i.test(rawUrl) ? '' : rawUrl;
+                } catch {
+                  storagePath = '';
+                }
+                let storageFailed = false;
+                if (storagePath) {
+                  const { error: storageError } = await supabase.storage
+                    .from('library_pdfs')
+                    .remove([storagePath]);
+                  storageFailed = Boolean(storageError);
+                }
+                await refetchResources();
+                Alert.alert(
+                  'Deleted',
+                  storageFailed
+                    ? 'The resource was removed, but its file could not be cleaned up from storage.'
+                    : 'The resource has been deleted.',
+                );
+              } catch {
+                Alert.alert('Delete failed', 'The resource could not be deleted. Please try again.');
+              } finally {
+                deleteInFlight.current = false;
+                setDeletingId(null);
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
   const userId = session?.user.id;
   useEffect(() => {
     if (!userId) return undefined;
     // Channel scoped to this user: a shared name collides when the
     // student and expert screens (or a remount) overlap, and
     // removeChannel fully releases it instead of leaving a zombie.
-    const channel = supabase
-      .channel(uniqueChannelName(`library_changes_${userId}`))
-      .on('postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'library'
-        },
-        () => {
-          logger.debug('Library resource change detected');
-          // Reload resources when changes occur
-          refetchResources();
-        }
-      )
-      .subscribe();
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName(`library_changes_${userId}`))
+        .on('postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'library'
+          },
+          () => {
+            logger.debug('Library resource change detected');
+            // Reload resources when changes occur
+            refetchResources();
+          }
+        ),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') refetchResources();
+      },
+    );
 
     return () => {
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [userId, refetchResources]);
 
+
+  // Rows without a file cannot be previewed or downloaded: hide them
+  // instead of showing dead Preview/Download buttons.
+  // Aaj ke mood ke hisaab se expert audio upar: title/description/
+  // category me mood ka naam ho to woh pehle dikhta hai.
+  const [latestMoodLabel, setLatestMoodLabel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    supabase.from('mood_entries').select('mood_label')
+      .eq('user_id', userId)
+      .order('entry_date', { ascending: false })
+      .order('entry_time', { ascending: false })
+      .limit(1).maybeSingle()
+      .then(({ data }) => { if (live) setLatestMoodLabel(data?.mood_label ?? null); });
+    return () => { live = false; };
+  }, [userId]);
+  const isMoodAudio = (r: LearningResource) => (
+    !!latestMoodLabel
+    && !!r.file_type?.startsWith('audio/')
+    && `${r.resource_title} ${r.description ?? ''} ${r.category ?? ''}`
+      .toLowerCase().includes(latestMoodLabel.toLowerCase())
+  );
+  const visibleResources = (resources ?? [])
+    .filter((r) => r.file_url?.trim())
+    .slice()
+    .sort((a, b) => Number(isMoodAudio(b)) - Number(isMoodAudio(a)));
 
   const renderResourceItem = ({ item }: { item: LearningResource }) => (
     <View style={styles.resourceCard}>
       <View style={styles.resourceHeader}>
         <View style={styles.resourceIcon}>
-          <Text style={styles.resourceIconText}>📄</Text>
+          <Ionicons name={item.file_type?.startsWith('audio/') ? 'headset-outline' : 'document-text-outline'} size={24} color="#5B4BC4" />
         </View>
         <View style={styles.resourceInfo}>
-          <Text style={styles.resourceTitle} numberOfLines={2}>{item.resource_title}</Text>
-          <Text style={styles.resourceDescription} numberOfLines={2}>
-            {item.description}
-          </Text>
+          <Text style={[styles.resourceTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.resource_title}</Text>
+          {isMoodAudio(item) ? (
+            <Text style={{ color: '#2E7D52', fontSize: 12, fontWeight: '800', marginTop: 2 }}>
+              For your {latestMoodLabel} mood
+            </Text>
+          ) : null}
+          {item.description?.trim() ? (
+            <Text style={styles.resourceDescription}>
+              {item.description}
+            </Text>
+          ) : null}
         </View>
       </View>
 
-      <View style={styles.resourceMeta}>
-        <Text style={styles.resourceMetaText} numberOfLines={1}>📁 {item.category}</Text>
-      </View>
+      {item.category?.trim() ? (
+        <View style={styles.resourceMeta}>
+          <Text style={[styles.resourceMetaText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="folder-outline" size={13} color="#4B4560" /> {item.category}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.resourceActions}>
         <TouchableOpacity
@@ -174,7 +323,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           accessibilityRole="button"
           accessibilityLabel={`Preview ${item.resource_title}`}
         >
-          <Text style={styles.previewButtonText} numberOfLines={1}>👁️ Preview</Text>
+          <Text style={styles.previewButtonText}><Ionicons name="eye-outline" size={15} color="#5B4BC4" /> Preview</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -183,25 +332,33 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           disabled={downloadingId !== null}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={`Download ${item.resource_title}`}
+          accessibilityLabel={`Open file ${item.resource_title}`}
           accessibilityState={{ disabled: downloadingId !== null, busy: downloadingId === item.id }}
         >
-          <Text style={styles.downloadButtonText} numberOfLines={1}>{downloadingId === item.id ? '⬇️ Opening...' : '⬇️ Download'}</Text>
+          <Text style={[styles.downloadButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="open-outline" size={15} color="#2E6BD8" /> {downloadingId === item.id ? 'Opening...' : 'Open file'}</Text>
         </TouchableOpacity>
+
+        {canDelete && (
+          <TouchableOpacity
+            style={[styles.deleteButton, deletingId !== null && { opacity: 0.6 }]}
+            onPress={() => handleDeleteResource(item)}
+            disabled={deletingId !== null}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${item.resource_title}`}
+            accessibilityState={{ disabled: deletingId !== null, busy: deletingId === item.id }}
+          >
+            <Text style={[styles.downloadButtonText, { color: '#FFFFFF' }]}><Ionicons name="trash-outline" size={15} color="#FFFFFF" /> {deletingId === item.id ? 'Deleting...' : 'Delete'}</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Learning Support</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>Academic Resources{profile?.name ? ` for ${profile.name}` : ''}</Text>
-        </View>
-      </View>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <ScreenHeader title="Learning Support" icon="school-outline" subtitle={`Academic Resources${profile?.name ? ` for ${profile.name}` : ''}`} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       {canUpload && (
         <TouchableOpacity
@@ -210,44 +367,40 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           accessibilityRole="button"
           accessibilityLabel="Upload resource"
         >
-          <Text style={styles.uploadButtonText}>＋ Upload Resource</Text>
+          <Text style={[styles.uploadButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>+ Upload Resource</Text>
         </TouchableOpacity>
       )}
 
       {/* Resources List */}
       <View style={styles.resourcesContainer}>
-        {isLoading || !session?.user.id ? (
-  <View style={styles.loadingContainer}>
-    <ActivityIndicator size="large" color="#8A72D6" />
-    <Text style={styles.loadingText}>📚 Loading resources...</Text>
+        {!session?.user.id ? (
+  <View style={styles.emptyContainer}>
+    <Ionicons name="person-outline" size={44} color="#8B7AC8" />
+    <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Please Sign In Again</Text>
+    <Text style={styles.emptyText}>Your session has ended. Go back and sign in again to see resources.</Text>
   </View>
+) : isLoading ? (
+  null
 ) : isError ? (
   <View style={styles.emptyContainer}>
-    <Text style={styles.emptyIcon}>⚠️</Text>
-    <Text style={styles.emptyTitle}>Could Not Load Resources</Text>
+    <Ionicons name="warning-outline" size={44} color="#C2436B" />
+    <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Resources</Text>
     <Text style={styles.emptyText}>
       Something went wrong while loading learning resources.
     </Text>
-    <TouchableOpacity
-      style={styles.retryButton}
-      onPress={() => refetchResources()}
-      accessibilityRole="button"
-      accessibilityLabel="Retry loading resources"
-    >
-      <Text style={styles.retryButtonText} numberOfLines={1}>Retry</Text>
-    </TouchableOpacity>
+    <AutoRetry onRetry={() => refetchResources()} />
   </View>
-) : !resources || resources.length === 0 ? (
+) : visibleResources.length === 0 ? (
   <View style={styles.emptyContainer}>
-    <Text style={styles.emptyIcon}>📭</Text>
-    <Text style={styles.emptyTitle}>No Resources Found</Text>
+    <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
+    <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No Resources Found</Text>
     <Text style={styles.emptyText}>
       No learning resources have been uploaded yet.
     </Text>
   </View>
 ) : (
   <FlatList
-    data={resources}
+    data={visibleResources}
     renderItem={renderResourceItem}
     keyExtractor={(item) => item.id}
     initialNumToRender={10}
@@ -255,8 +408,6 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     windowSize={7}
     removeClippedSubviews
     contentContainerStyle={styles.resourcesList}
-    refreshing={isRefetching}
-    onRefresh={refetchResources}
     onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
     onEndReachedThreshold={0.5}
   />
@@ -265,7 +416,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
       </View>
 
       {/* Preview Modal */}
-      <Modal
+      <Modal statusBarTranslucent navigationBarTranslucent
         visible={showPreviewModal}
         transparent={true}
         animationType="slide"
@@ -274,7 +425,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { width: modalWidth }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>Resource Preview</Text>
+              <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Resource Preview</Text>
               <TouchableOpacity
                 onPress={() => setShowPreviewModal(false)}
                 style={styles.modalCloseButton}
@@ -283,55 +434,56 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                 accessibilityRole="button"
                 accessibilityLabel="Close preview"
               >
-                <Text style={styles.modalCloseText}>✕</Text>
+                <Ionicons name="close" size={20} color="#171233" />
               </TouchableOpacity>
             </View>
 
             {selectedResource && (
               <ScrollView style={styles.modalBody}>
-                <Text style={styles.modalResourceTitle} numberOfLines={2}>{selectedResource.resource_title}</Text>
+                <Text style={[styles.modalResourceTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedResource.resource_title}</Text>
                 <Text style={styles.modalResourceDescription}>
                   {selectedResource.description}
                 </Text>
 
                 {/* Preview Content - Only for images */}
-                {selectedResource.file_type.startsWith('image/') && (
+                {selectedResource.file_type?.startsWith('image/') && (
                   <View style={styles.previewContainer}>
                     {previewImageError ? (
-                      <Text style={styles.previewFallbackText}>🖼️ Preview image could not be loaded.</Text>
+                      <Text style={styles.previewFallbackText}><Ionicons name="image-outline" size={16} color="#4B4560" /> Preview image could not be loaded.</Text>
                     ) : (
                       <>
                         <Image
                           source={{ uri: selectedResource.file_url }}
                           style={styles.previewImage}
                           resizeMode="contain"
-                          onLoadStart={() => setPreviewImageLoading(true)}
-                          onLoadEnd={() => setPreviewImageLoading(false)}
-                          onError={() => { setPreviewImageLoading(false); setPreviewImageError(true); }}
+                          onError={() => { setPreviewImageError(true); Alert.alert('Preview failed', 'The preview image could not be loaded. You can try opening the file instead.'); }}
                           accessibilityLabel={`Preview of ${selectedResource.resource_title}`}
                         />
-                        {previewImageLoading && (
-                          <ActivityIndicator size="small" color="#8A72D6" style={styles.previewSpinner} />
-                        )}
                       </>
                     )}
                   </View>
                 )}
 
+                {selectedResource.file_type?.startsWith('audio/') && (
+                  <ExpertAudioPlayer uri={selectedResource.file_url} title={selectedResource.resource_title} />
+                )}
+
                 <View style={styles.modalResourceDetails}>
+                  {selectedResource.category?.trim() ? (
+                    <Text style={styles.modalDetailText}>
+                      <Ionicons name="folder-outline" size={15} color="#171233" /> Category: {selectedResource.category}
+                    </Text>
+                  ) : null}
                   <Text style={styles.modalDetailText}>
-                    📁 Category: {selectedResource.category}
-                  </Text>
-                  <Text style={styles.modalDetailText}>
-                    📄 Type: {selectedResource.file_type}
+                    <Ionicons name="document-text-outline" size={15} color="#171233" /> Type: {selectedResource.file_type?.startsWith('image/') ? 'Image' : selectedResource.file_type?.startsWith('audio/') ? 'Expert audio' : 'PDF file'}
                   </Text>
                 </View>
 
                 <View style={styles.modalActions}>
                   {downloadingId !== null ? (
                     <View style={styles.downloadingContainer}>
-                      <ActivityIndicator size="small" color="#8A72D6" />
-                      <Text style={styles.downloadingText}>Downloading...</Text>
+                      <ActivityIndicator size="small" color="#8B7AC8" />
+                      <Text style={[styles.downloadingText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Opening...</Text>
                     </View>
                   ) : (
                     <TouchableOpacity
@@ -339,9 +491,9 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                       onPress={handleModalDownload}
                       activeOpacity={0.7}
                       accessibilityRole="button"
-                      accessibilityLabel={`Download ${selectedResource.resource_title}`}
+                      accessibilityLabel={`Open file ${selectedResource.resource_title}`}
                     >
-                      <Text style={styles.modalDownloadButtonText} numberOfLines={1}>⬇️ Download to Device</Text>
+                      <Text style={[styles.modalDownloadButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="open-outline" size={16} color="#FFFFFF" /> Open file</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -351,21 +503,21 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         </View>
       </Modal>
 
-      <Modal visible={uploadOpen} transparent animationType="slide" onRequestClose={() => setUploadOpen(false)}>
-        <View style={styles.modalOverlay}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={uploadOpen} transparent animationType="slide" onRequestClose={() => { if (!uploading) setUploadOpen(false); }}>
+        <View style={[styles.modalOverlay, { paddingBottom: keyboardInset }]}>
           <View style={[styles.modalContent, { width: modalWidth }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle} numberOfLines={1}>Upload Resource</Text>
-              <TouchableOpacity onPress={() => setUploadOpen(false)} style={styles.modalCloseButton} accessibilityRole="button" accessibilityLabel="Close upload">
-                <Text style={styles.modalCloseText}>✕</Text>
+              <Text style={[styles.modalTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Upload Resource</Text>
+              <TouchableOpacity onPress={() => setUploadOpen(false)} disabled={uploading} style={styles.modalCloseButton} accessibilityRole="button" accessibilityLabel="Close upload" accessibilityState={{ disabled: uploading }}>
+                <Ionicons name="close" size={20} color="#171233" />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled">
-              <TextInput style={styles.uploadInput} placeholder="Title" placeholderTextColor="#999" value={uploadTitle} onChangeText={setUploadTitle} maxLength={120} accessibilityLabel="Resource title" />
-              <TextInput style={styles.uploadInput} placeholder="Description (optional)" placeholderTextColor="#999" value={uploadDescription} onChangeText={setUploadDescription} maxLength={300} multiline accessibilityLabel="Resource description" />
-              <TextInput style={styles.uploadInput} placeholder="Category (optional)" placeholderTextColor="#999" value={uploadCategory} onChangeText={setUploadCategory} maxLength={60} accessibilityLabel="Resource category" />
-              <TouchableOpacity style={styles.retryButton} onPress={() => { void pickResourceFile(); }} accessibilityRole="button" accessibilityLabel="Choose file">
-                <Text style={styles.retryButtonText} numberOfLines={1}>{uploadFile ? uploadFile.name : 'Choose PDF / JPG / PNG'}</Text>
+              <TextInput style={styles.uploadInput} placeholder="Title" placeholderTextColor="#6E6A85" value={uploadTitle} onChangeText={setUploadTitle} maxLength={120} accessibilityLabel="Resource title" />
+              <TextInput style={styles.uploadInput} placeholder="Description (optional)" placeholderTextColor="#6E6A85" value={uploadDescription} onChangeText={setUploadDescription} maxLength={300} multiline accessibilityLabel="Resource description" />
+              <TextInput style={styles.uploadInput} placeholder="Category (optional)" placeholderTextColor="#6E6A85" value={uploadCategory} onChangeText={setUploadCategory} maxLength={60} accessibilityLabel="Resource category" />
+              <TouchableOpacity style={styles.retryButton} onPress={() => { void pickResourceFile(); }} disabled={uploading} accessibilityRole="button" accessibilityLabel="Choose file" accessibilityState={{ disabled: uploading }}>
+                <Text style={[styles.retryButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{uploadFile ? uploadFile.name : 'Choose PDF / JPG / PNG / Audio'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.uploadButton, uploading && { opacity: 0.6 }]}
@@ -377,18 +529,17 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
               >
                 {uploading
                   ? <ActivityIndicator color="#fff" accessibilityLabel="Uploading resource" />
-                  : <Text style={styles.uploadButtonText}>Upload</Text>}
+                  : <Text style={[styles.uploadButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Upload</Text>}
               </TouchableOpacity>
             </ScrollView>
           </View>
         </View>
       </Modal>
 
-      <MedicalDisclaimer />
       {/* Footer */}
       <View style={styles.footer}>
-        <Text style={styles.footerText} numberOfLines={1}>
-          {resources?.length ?? 0} resources available • Pull to refresh
+        <Text style={styles.footerText}>
+          {visibleResources.length} resource{visibleResources.length !== 1 ? 's' : ''} shown{hasNextPage ? ' \u2022 scroll for more' : ''}
         </Text>
       </View>
     </SafeAreaView>
@@ -396,24 +547,22 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
 }
 
 const styles = StyleSheet.create({
-  uploadButton: { backgroundColor: '#7452C2', marginHorizontal: 20, marginTop: 14, minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  uploadButton: { backgroundColor: '#5B4BC4', marginHorizontal: 20, marginTop: 14, minHeight: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   uploadButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
-  uploadInput: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E6DEF2', borderRadius: 12, padding: 12, marginBottom: 10, fontSize: 16, color: '#35215E', minHeight: 48 },
+  uploadInput: { backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#EFE9FB', borderRadius: 16, padding: 12, marginBottom: 10, fontSize: 16, color: '#171233', minHeight: 48 },
   container: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
   },
   header: {
-    backgroundColor: '#8A72D6',
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     elevation: 4,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
   },
   backButton: {
@@ -422,10 +571,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 20,
+    borderRadius: 24,
   },
   backButtonText: {
-    color: '#FBF8FE',
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -436,46 +585,45 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headerTitle: {
-    color: '#FBF8FE',
+    color: '#171233',
     fontSize: 24,
     fontWeight: 'bold',
     textAlign: 'center',
   },
   headerSubtitle: {
-    color: '#E2D5F0',
+    color: '#4B4560',
     fontSize: 14,
     textAlign: 'center',
     marginTop: 4,
   },
   categoriesContainer: {
-    backgroundColor: '#FBF8FE',
     paddingVertical: 15,
     borderBottomWidth: 1,
-    borderBottomColor: '#E6DEF2',
+    borderBottomColor: '#EFE9FB',
   },
   categoriesList: {
     paddingHorizontal: 20,
   },
   categoryButton: {
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#F7F0FE',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 24,
     marginRight: 10,
     borderWidth: 1,
-    borderColor: '#E6DEF2',
+    borderColor: '#EFE9FB',
   },
   selectedCategoryButton: {
-    backgroundColor: '#8A72D6',
-    borderColor: '#8A72D6',
+    backgroundColor: '#E7E4FB',
+    borderColor: '#D9CFF5',
   },
   categoryButtonText: {
     fontSize: 14,
-    color: '#666',
+    color: '#4B4560',
     fontWeight: '500',
   },
   selectedCategoryButtonText: {
-    color: '#FBF8FE',
+    color: '#171233',
     fontWeight: 'bold',
   },
   resourcesContainer: {
@@ -489,7 +637,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 18,
-    color: '#666',
+    color: '#4B4560',
   },
   emptyContainer: {
     flex: 1,
@@ -504,13 +652,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 10,
     textAlign: 'center',
   },
   emptyText: {
     fontSize: 16,
-    color: '#666',
+    color: '#4B4560',
     textAlign: 'center',
     lineHeight: 24,
   },
@@ -522,15 +670,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   resourceCard: {
-    backgroundColor: '#FBF8FE',
-    borderRadius: 12,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
     padding: 16,
     marginBottom: 16,
     elevation: 2,
-    shadowColor: '#C3A6E8',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
   },
   resourceHeader: {
     flexDirection: 'row',
@@ -539,7 +687,7 @@ const styles = StyleSheet.create({
   resourceIcon: {
     width: 50,
     height: 50,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#F7F0FE',
     borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
@@ -555,12 +703,12 @@ const styles = StyleSheet.create({
   resourceTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 4,
   },
   resourceDescription: {
     fontSize: 14,
-    color: '#666',
+    color: '#4B4560',
     lineHeight: 20,
   },
   resourceMeta: {
@@ -570,7 +718,7 @@ const styles = StyleSheet.create({
   },
   resourceMetaText: {
     fontSize: 12,
-    color: '#888',
+    color: '#4B4560',
   },
   resourceActions: {
     flexDirection: 'row',
@@ -580,42 +728,55 @@ const styles = StyleSheet.create({
   previewButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#A589E8',
-    paddingHorizontal: 20,
+    backgroundColor: '#EFE9FB',
+    paddingHorizontal: 8,
     paddingVertical: 10,
-    borderRadius: 20,
-    flex: 0.48,
+    borderRadius: 24,
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
   },
   previewButtonText: {
-    color: '#FBF8FE',
+    color: '#171233',
     fontSize: 14,
     fontWeight: 'bold',
   },
   downloadButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#7FB894',
-    paddingHorizontal: 20,
+    backgroundColor: '#E3EAFB',
+    paddingHorizontal: 8,
     paddingVertical: 10,
-    borderRadius: 20,
-    flex: 0.48,
+    borderRadius: 24,
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
   },
   downloadButtonText: {
-    color: '#FBF8FE',
+    color: '#2E6BD8',
     fontSize: 14,
     fontWeight: 'bold',
   },
+  deleteButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    backgroundColor: '#C2436B',
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    borderRadius: 24,
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(23, 18, 51, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modalContent: {
-    backgroundColor: '#FBF8FE',
-    borderRadius: 12,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 16,
     maxHeight: '90%',
   },
   modalHeader: {
@@ -624,7 +785,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#E6DEF2',
+    borderBottomColor: '#EFE9FB',
   },
   modalTitle: {
     flex: 1,
@@ -632,19 +793,19 @@ const styles = StyleSheet.create({
     marginRight: 8,
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
   },
   modalCloseButton: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FBF8FE',
+    borderRadius: 26,
+    backgroundColor: '#F7F0FE',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modalCloseText: {
     fontSize: 16,
-    color: '#666',
+    color: '#4B4560',
   },
   modalBody: {
     padding: 20,
@@ -652,12 +813,12 @@ const styles = StyleSheet.create({
   modalResourceTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 10,
   },
   modalResourceDescription: {
     fontSize: 16,
-    color: '#666',
+    color: '#4B4560',
     lineHeight: 24,
     marginBottom: 20,
   },
@@ -666,7 +827,7 @@ const styles = StyleSheet.create({
   },
   modalDetailText: {
     fontSize: 14,
-    color: '#888',
+    color: '#4B4560',
     marginBottom: 8,
   },
   modalActions: {
@@ -675,7 +836,7 @@ const styles = StyleSheet.create({
   modalDownloadButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#8A72D6',
+    backgroundColor: '#6D5BD0',
     paddingHorizontal: 30,
     paddingVertical: 12,
     borderRadius: 25,
@@ -683,14 +844,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalDownloadButtonText: {
-    color: '#FBF8FE',
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
   },
   previewContainer: {
     marginVertical: 15,
-    backgroundColor: '#FBF8FE',
-    borderRadius: 12,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 16,
     overflow: 'hidden',
     minHeight: 200,
     justifyContent: 'center',
@@ -706,20 +867,20 @@ const styles = StyleSheet.create({
   },
   previewFallbackText: {
     fontSize: 14,
-    color: '#666',
+    color: '#4B4560',
     textAlign: 'center',
     padding: 20,
   },
   retryButton: {
     marginTop: 20,
-    backgroundColor: '#8A72D6',
+    backgroundColor: '#6D5BD0',
     paddingHorizontal: 24,
     minHeight: 44,
     justifyContent: 'center',
-    borderRadius: 22,
+    borderRadius: 26,
   },
   retryButtonText: {
-    color: '#FBF8FE',
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -732,19 +893,19 @@ const styles = StyleSheet.create({
   downloadingText: {
     marginLeft: 10,
     fontSize: 16,
-    color: '#8A72D6',
+    color: '#4B4560',
     fontWeight: '600',
   },
   footer: {
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#F7F0FE',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderTopWidth: 1,
-    borderTopColor: '#E6DEF2',
+    borderTopColor: '#EFE9FB',
   },
   footerText: {
     fontSize: 12,
-    color: '#999',
+    color: '#4B4560',
     textAlign: 'center',
   },
 });

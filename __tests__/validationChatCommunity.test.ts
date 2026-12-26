@@ -131,9 +131,12 @@ describe('screens wire the shared validators before sending', () => {
     expect(help).toContain('maxLength={FIELD_LIMITS.helpMessage}');
     expect(help).toContain('buildHelpMessageRow(checked.value');
     const consultation = read('src/features/expert/screens/ConsultationScreen.tsx');
-    expect(consultation).toContain('maxLength={INPUT_LIMITS.userIdSearch}');
-    expect(consultation.indexOf("label: 'Search'"))
-      .toBeLessThan(consultation.indexOf('searchPublicProfiles(term)'));
+    expect(consultation).toContain('maxLength={INPUT_LIMITS.search}');
+    expect(consultation).not.toContain('searchPublicProfiles');
+    const newChat = read('src/features/shared/screens/NewChatScreen.tsx');
+    expect(newChat).toContain('maxLength={INPUT_LIMITS.search}');
+    expect(newChat.indexOf('term.length < 2'))
+      .toBeLessThan(newChat.indexOf('runSearch(term)'));
     const messages = read('src/features/student/screens/MessagesScreen.tsx');
     expect(messages).toContain('maxLength={INPUT_LIMITS.search}');
     expect(messages).toContain('searchText.trim().toLowerCase()');

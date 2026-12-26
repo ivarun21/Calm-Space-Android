@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatUnreadBadge } from '@/lib/unreadMessages';
 
@@ -15,7 +14,7 @@ export function UnreadBadge({ count }: { count: number }) {
       accessibilityLabel={`${count} unread messages`}
       pointerEvents="none"
     >
-      <Text style={styles.text} numberOfLines={1}>{label}</Text>
+      <Text style={[styles.text, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
     </View>
   );
 }

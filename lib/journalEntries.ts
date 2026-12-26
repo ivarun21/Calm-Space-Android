@@ -1,4 +1,5 @@
 // Dated journal + unified gratitude entries (device-only, per account).
+import { isLockedText } from './privateDataCrypto';
 export interface JournalEntry { date: string; text: string; updatedAt: string }
 export interface GratitudeEntry { id: string; date: string; items: string[]; timestamp: string }
 
@@ -76,7 +77,15 @@ export function mergeGratitudeEntries(
   a: readonly GratitudeEntry[], b: readonly GratitudeEntry[],
 ): GratitudeEntry[] {
   const byDate = new Map<string, GratitudeEntry>();
-  for (const entry of [...a, ...b]) {
+  // Locked placeholders are display-only: stripping them here keeps
+  // every merge result safe to save locally and push back.
+  const real = [...a, ...b]
+    .map((entry) => ({
+      ...entry,
+      items: entry.items.filter((item) => !isLockedText(item)),
+    }))
+    .filter((entry) => entry.items.some((item) => item.trim()));
+  for (const entry of real) {
     const existing = byDate.get(entry.date);
     if (!existing) { byDate.set(entry.date, { ...entry, items: [...entry.items] }); continue; }
     const seen = new Set(existing.items.map((i) => i.trim().toLowerCase()));

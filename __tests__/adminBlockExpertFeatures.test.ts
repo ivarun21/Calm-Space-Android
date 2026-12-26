@@ -14,7 +14,7 @@ describe('admin block user', () => {
     expect(card).toContain('Block User');
     expect(card).toContain('Message');
     expect(read('components/expert/AuthorProfilePopup.tsx')).toContain('onToggleBlock');
-    expect(read('src/features/admin/screens/AdminSettingsScreen.tsx')).toContain('onToggleBlock');
+    expect(read('components/admin/AdminHelpMessages.tsx')).toContain('onToggleBlock');
   });
 
   it('admin block = login band, admin se kuch nahi chhupta', () => {
@@ -49,6 +49,8 @@ describe('expert features admin mein', () => {
   it('resource upload wala Learning Support aur Support page admin route par', () => {
     expect(read('app/admin/(support)/learning.tsx')).toContain('canUpload');
     expect(read('app/admin/(support)/support.tsx')).toContain('SupportPage');
+    // Learning Support Home par hai, App Settings mein nahi.
+    expect(read('src/features/admin/screens/AdminAppSettingsScreen.tsx')).not.toContain('Learning Support');
     expect(read('components/admin/AdminOverview.tsx')).toContain('Learning Support');
   });
 });

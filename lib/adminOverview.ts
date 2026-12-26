@@ -1,4 +1,9 @@
 // Admin overview helpers — booking rows ko saaf karke dikhana/filter karna.
+// Privacy (20 Dec 2026): booking reason/notes kabhi admin tak nahi
+// aata — na query mein, na is type mein, na screen par. Admin sirf
+// metadata dekhta hai (kaun, kab, status).
+
+import { normalizeBookingStatus } from './bookingStatus';
 
 export interface AdminBooking {
   id: string;
@@ -9,8 +14,10 @@ export interface AdminBooking {
   sessionDate: string;
   sessionTime: string;
   status: string;
+  /** DB mein jo asal status hai; cancel guard usi se match kare,
+   * warna purani 'confirmed' row cancel nahi hogi. */
+  rawStatus: string;
   sessionType: string;
-  reason: string;
   createdAt: string;
 }
 
@@ -26,15 +33,19 @@ export function normalizeAdminBooking(row: Record<string, unknown>): AdminBookin
     expertName: text(row.expert_name) || 'Expert / Peer',
     sessionDate: text(row.session_date),
     sessionTime: text(row.session_time),
-    status: (text(row.status) || 'pending').toLowerCase(),
+    // Canonical: 'completed' wali purani row bhi Complete filter
+    // mein aaye; anjaan status pending nahi banta.
+    status: normalizeBookingStatus(text(row.status)) ?? 'unknown',
+    rawStatus: text(row.status),
     sessionType: text(row.session_type),
-    reason: text(row.notes) || text(row.reason),
     createdAt: text(row.created_at),
   };
 }
 
+// Booking rows store the finished status as 'complete' (not
+// 'completed'), so the filter chip must use that exact value.
 export const BOOKING_STATUS_FILTERS = [
-  'all', 'pending', 'approved', 'rejected', 'cancelled', 'completed',
+  'all', 'pending', 'approved', 'rejected', 'cancelled', 'complete',
 ] as const;
 
 export function filterAdminBookings(

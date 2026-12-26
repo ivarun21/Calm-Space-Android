@@ -55,10 +55,9 @@ describe('chatReply', () => {
     expect(quoteFor(msg({ reply_to: 'junk' }), byId, ME, 'Varun', 'Rahul')).toBeNull();
   });
 
-  it('keeps the quote preview short and single-line', () => {
+  it('keeps the full quote text, nothing cut', () => {
     expect(quotePreview('  hi\nthere  ')).toBe('hi there');
     const long = 'x'.repeat(300);
-    expect(quotePreview(long).length).toBeLessThanOrEqual(120);
-    expect(quotePreview(long).endsWith('…')).toBe(true);
+    expect(quotePreview(long)).toBe(long);
   });
 });

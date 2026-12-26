@@ -7,12 +7,18 @@ type NotificationPermissionStatus = 'granted' | 'denied' | 'undetermined';
 
 const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient';
 
-function getNotificationsModule() {
+// Native module missing/mismatch ho to load yahin fail hoga, app
+// nahi girega: permission check band hona app band hone se behtar hai.
+async function loadNotificationsModule() {
   if (isExpoGo) {
     return null;
   }
 
-  return require('expo-notifications') as typeof import('expo-notifications');
+  try {
+    return await import('expo-notifications');
+  } catch {
+    return null;
+  }
 }
 
 export type PermissionType = 'location' | 'notifications' | 'camera';
@@ -22,21 +28,25 @@ export const usePermissions = () => {
 
   const checkPermissionStatus = useCallback(async (type: PermissionType) => {
     let status: NotificationPermissionStatus = 'undetermined';
-    const Notifications = getNotificationsModule();
+    let canAskAgain = true;
+    const Notifications = await loadNotificationsModule();
 
     try {
       if (type === 'location') {
         const result = await Location.getForegroundPermissionsAsync();
         status = result.status as NotificationPermissionStatus;
+        canAskAgain = result.canAskAgain;
       } else if (type === 'notifications') {
         if (!Notifications) {
-          return { status: 'undetermined' as NotificationPermissionStatus };
+          return { status: 'undetermined' as NotificationPermissionStatus, canAskAgain: true };
         }
 
         const result = await Notifications.getPermissionsAsync() as {
           status: NotificationPermissionStatus;
+          canAskAgain?: boolean;
         };
         status = result.status;
+        canAskAgain = result.canAskAgain ?? true;
       } else if (type === 'camera') {
         status = 'undetermined';
       }
@@ -44,13 +54,13 @@ export const usePermissions = () => {
       logger.error(`Error checking ${type} permission:`, error);
     }
 
-    return { status };
+    return { status, canAskAgain };
   }, []);
 
   const requestPermission = useCallback(async (type: PermissionType): Promise<boolean> => {
     try {
       let status: NotificationPermissionStatus = 'undetermined';
-      const Notifications = getNotificationsModule();
+      const Notifications = await loadNotificationsModule();
 
       if (type === 'location') {
         const result = await Location.requestForegroundPermissionsAsync();

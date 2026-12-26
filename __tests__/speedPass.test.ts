@@ -1,3 +1,11 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  peekScreenCache, saveScreenCache, clearScreenCacheForUser,
+  screenCacheStorageKey,
+} from '@/lib/screenDataCache';
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
@@ -8,14 +16,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     multiRemove: jest.fn(async () => undefined),
   },
 }));
-
-import * as fs from 'fs';
-import * as path from 'path';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  peekScreenCache, saveScreenCache, clearScreenCacheForUser,
-  screenCacheStorageKey,
-} from '@/lib/screenDataCache';
 
 // Varun 16 Dec 2026: har screen 2-3 second ke andar load ho, purane
 // phone par bhi. Admin panel (location, help, overview, users) slow tha.
@@ -61,17 +61,19 @@ describe('speed fixes code mein hain', () => {
     expect(src).toContain('peekScreenCache');
   });
 
-  it('location fetch se pehle identity roundtrip nahi, limit hai', () => {
+  it('location fetch se pehle identity roundtrip nahi, emergency poora + page hai', () => {
     const src = read('src/features/admin/screens/AdminLocationScreen.tsx');
     const start = src.indexOf('const fetchStudentLocations');
     const fetchPart = src.slice(start, src.indexOf('useEffect', start));
     expect(fetchPart).not.toContain('getUser');
-    expect(fetchPart).toContain('.limit(100)');
+    expect(src).toContain('const LOCATION_PAGE_SIZE = 50;');
+    expect(fetchPart).toContain('applyActiveSosFilter(supabase');
+    expect(fetchPart).toContain('.range(0, wanted - 1)');
     expect(fetchPart).not.toContain("select('*')");
   });
 
   it('help slim columns + limit, users sirf section khulne par', () => {
-    const settings = read('src/features/admin/screens/AdminSettingsScreen.tsx');
+    const settings = read('components/admin/AdminHelpMessages.tsx');
     expect(settings).toContain(".select('id, message, sender_id, sender_type, sender_name, created_at')");
     expect(settings).toContain('.limit(100)');
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');

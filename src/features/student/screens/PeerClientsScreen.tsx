@@ -1,9 +1,12 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, StatusBar } from 'react-native';
 import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { decryptBookingRows } from '@/lib/privateData';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
 import { RefreshConfig } from '@/constants/RefreshConfig';
@@ -11,15 +14,22 @@ import { logger } from '@/lib/logger';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTimeToDb } from '@/lib/peerScheduleSafety';
+import { formatSlotTime } from '@/lib/bookingSlots';
+import { roleLabel } from '@/lib/profileBio';
 import { Alert } from '@/lib/appAlert';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { requestEventPush } from '@/lib/notificationService';
 import { facultyLabel } from '@/constants/courses';
 import { sessionsForStudent } from '@/lib/providerSummary';
+import { AutoRetry } from '@/components/AutoRetry';
+import {
+  bookingStatusLabel, normalizeBookingStatus, type BookingStatus,
+} from '@/lib/bookingStatus';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 interface ClientSession {
   id: string;
@@ -29,7 +39,8 @@ interface ClientSession {
   session_date: string;
   session_time: string;
   booking_mode?: 'online' | 'offline';
-  status: 'pending' | 'approved' | 'rejected' | 'complete';
+  // Canonical status; cancelled bhi yahin hai, anjaan 'unknown'.
+  status: BookingStatus | 'unknown';
   notes?: string;
   studentCourse?: string;
   created_at: string;
@@ -39,66 +50,214 @@ interface ClientDetails extends ClientSession {
   studentType?: string;
 }
 
-export default function PeerClientsPage() {
+// embedded: Peer page ke andar hi My Clients dikhta hai (Varun
+// 26 Dec) — wahan apna header/back nahi, Peer page ka header hai.
+export default function PeerClientsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const router = useRouter();
   const {session } = useAuth();
   const {data: profile} = useProfile(session?.user.id);
+  const isPeer = profile?.type === 'PEER';
+
+  // Peer-only route: non-peers who open it directly go home, and no
+  // client data is loaded for them. profile is undefined while
+  // loading, so only redirect on a real (loaded) profile answer.
+  useEffect(() => {
+    if (!embedded && session?.user.id && profile !== undefined && !isPeer) {
+      router.replace('/student/student-home' as never);
+    }
+  }, [embedded, session?.user.id, profile, isPeer, router]);
 
   const [clients, setClients] = useState<ClientSession[]>([]);
-  const [filteredClients, setFilteredClients] = useState<ClientSession[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'complete'>('all');
+  const [loadError, setLoadError] = useState(false);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), 8000);
+    return () => clearTimeout(timer);
+  }, []);
+  // Legacy requests may carry only expert_id or only the registration
+  // number; match either so no request stays hidden from the peer.
+  const ownerFilter = profile?.registration_number
+    ? `expert_id.eq.${profile.id},expert_registration_number.eq.${profile.registration_number}`
+    : `expert_id.eq.${profile?.id}`;
+  const slotOwnerFilter = profile?.registration_number
+    ? `peer_id.eq.${profile.id},peer_registration_number.eq.${profile.registration_number}`
+    : `peer_id.eq.${profile?.id}`;
+  const [selectedFilter, setSelectedFilter] = useState<'all' | BookingStatus>('all');
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [selectedClient, setSelectedClient] = useState<ClientDetails | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
+  const actionInFlight = useRef<Set<string>>(new Set());
+  // Synchronous lock so a double-tap cannot approve/reject/complete twice.
+  const beginAction = (id: string) => {
+    if (actionInFlight.current.has(id)) return false;
+    actionInFlight.current.add(id);
+    setActionInFlightId(id);
+    return true;
+  };
+  const endAction = (id: string) => {
+    actionInFlight.current.delete(id);
+    setActionInFlightId(current => (current === id ? null : current));
+  };
 
   const autoRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Latest peer registration, so a slow load for a previous account
   // can never publish its clients over the current account's list.
   const profileRegRef = useRef(profile?.registration_number);
-  profileRegRef.current = profile?.registration_number;
+  useLayoutEffect(() => {
+    profileRegRef.current = profile?.registration_number;
+  }, [profile?.registration_number]);
   const hasLoadedRef = useRef(false);
+  // Only the latest load may publish its list.
+  const loadSeqRef = useRef(0);
+  const loadInFlightRef = useRef(false);
+  const loadPendingRef = useRef(false);
+  const clientLimitRef = useRef(200);
+
+  const [hasLoadedClients, setHasLoadedClients] = useState(false);
+  // Pehla load shuru hote hi spinner render me hi dikhe; background
+  // refreshes (poll/realtime/focus) silent rehte hain, list flash nahi hoti.
+  const clientLoadKey = isPeer && profile?.id ? profile.id : null;
+  const [prevClientLoadKey, setPrevClientLoadKey] = useState(clientLoadKey);
+  if (prevClientLoadKey !== clientLoadKey) {
+    setPrevClientLoadKey(clientLoadKey);
+    if (clientLoadKey && !hasLoadedClients) setLoading(true);
+  }
+
+  // Sirf data laao, state yahan mat badlo: effect apne async hisse
+  // me result lagata hai, baaki caller loadClients se.
+  const fetchClients = useCallback(async (): Promise<
+    { clients: ClientSession[] } | { failed: true } | { unchanged: true } | null
+  > => {
+    const reg = profile?.registration_number;
+    if (!profile?.id || !isPeer) return null;
+    const requestSeq = ++loadSeqRef.current;
+    try {
+      // Load sessions where peer listener is the expert. Client email
+      // is never selected: peer listeners chat in-app only.
+      const { data, error } = await supabase
+        .from('book_request')
+        .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_course, created_at')
+        .or(ownerFilter)
+        .order('created_at', { ascending: false })
+        .limit(clientLimitRef.current);
+
+      if (profileRegRef.current !== reg || loadSeqRef.current !== requestSeq) return null;
+      if (error) {
+        logger.error('Error loading clients:', error);
+        return { failed: true };
+      }
+      if (!data) return { unchanged: true };
+      const decryptedData = profile?.id ? await decryptBookingRows(data, profile.id) : data;
+      const transformedClients: ClientSession[] = decryptedData.map(session => ({
+        id: session.id?.toString() || `session_${Math.random()}`,
+        studentId: session.student_id || '',
+        studentName: (session.user_name || session.student_name || '').trim() || 'Unknown Student',
+        studentReg: session.student_registration_number?.toString() || 'N/A',
+        session_date: session.session_date || '',
+        session_time: session.session_time || '',
+        booking_mode: ['online', 'offline'].includes(String(session.booking_mode || '').toLowerCase())
+          ? String(session.booking_mode).toLowerCase() as 'online' | 'offline' : undefined,
+        // Cancelled/anjaan ko pending mat banao: cancelled sahi
+        // dikhe, anjaan par Approve/Reject button na aaye.
+        status: normalizeBookingStatus(session.status) ?? 'unknown',
+        notes: session.notes || session.reason || '',
+        studentCourse: session.student_course || '',
+        created_at: session.created_at || ''
+      }));
+      if (loadSeqRef.current !== requestSeq) return null;
+      // Pending requests first so an old pending request is never
+      // buried under newer finished sessions.
+      transformedClients.sort((a, b) =>
+        (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+      hasLoadedRef.current = true;
+      return { clients: transformedClients };
+    } catch (error) {
+      logger.error('Error loading clients:', error);
+      return profileRegRef.current === reg && loadSeqRef.current === requestSeq
+        ? { failed: true } : null;
+    }
+  }, [profile, isPeer, ownerFilter]);
+
+  const loadClients = useCallback(async (silent = hasLoadedRef.current) => {
+    if (!profile?.id || !isPeer) { setLoading(false); return; }
+    // Ek samay par ek hi load: focus, realtime aur poll ek saath
+    // teen load chala dete the, purane phone par screen atakti thi.
+    if (loadInFlightRef.current) { loadPendingRef.current = true; return; }
+    loadInFlightRef.current = true;
+    try {
+    if (!silent) setLoading(true);
+    const result = await fetchClients();
+    if (!result) return;
+    if ('failed' in result) {
+      setLoadError(true);
+      if (!silent) setClients([]);
+    } else if ('clients' in result) {
+      setLoadError(false);
+      setClients(result.clients);
+      setHasLoadedClients(true);
+    }
+    setLoading(false);
+    } finally {
+      loadInFlightRef.current = false;
+      // Beech mein aaya load chhoota nahi: ek baar phir chalao.
+      if (loadPendingRef.current) {
+        loadPendingRef.current = false;
+        void loadClients();
+      }
+    }
+  }, [profile, isPeer, fetchClients]);
 
   useEffect(() => {
-    if (profile) {
-      loadClients();
-    }
-  }, [profile]);
+    if (!isPeer || !profile) return;
+    const silent = hasLoadedRef.current;
+    void (async () => {
+      const result = await fetchClients();
+      if (!result) return;
+      if ('failed' in result) {
+        setLoadError(true);
+        if (!silent) setClients([]);
+      } else if ('clients' in result) {
+        setLoadError(false);
+        setClients(result.clients);
+        setHasLoadedClients(true);
+      }
+      setLoading(false);
+    })();
+  }, [profile, isPeer, fetchClients]);
 
   // Auto-refresh on screen focus
   useFocusEffect(
     useCallback(() => {
-      if (profile) {
+      if (isPeer && profile) {
         loadClients();
       }
-    }, [profile])
+    }, [profile, isPeer, loadClients])
   );
 
-  // Setup auto-refresh interval (every 45 seconds) + Real-time subscription
-  useEffect(() => {
+  // Setup auto-refresh interval (every 45 seconds) + Real-time subscription.
+  // Sirf screen focus par: band screen par poll/channel battery khata tha.
+  useFocusEffect(useCallback(() => {
     // A profile row can carry a null registration number; subscribing
     // with eq.null would open a dead channel and poll for nothing.
-    if (!profile?.registration_number) return;
+    if (!isPeer || !profile?.id) return;
 
-    // Set up real-time subscription for instant updates
-    const channel = supabase
-      .channel(uniqueChannelName(`peer_clients_${profile.registration_number}`))
-      .on(
-        'postgres_changes',
-        {
-          event: '*', // Listen to INSERT, UPDATE, DELETE
-          schema: 'public',
-          table: 'book_request',
-          filter: `expert_registration_number=eq.${profile.registration_number}`,
-        },
-        (payload) => {
-          logger.debug('Client session changed:', payload);
-          // Reload data immediately on any change
-          loadClients();
-        }
-      )
-      .subscribe();
+    // Real-time subscription helper se: channel band ho to backoff
+    // resubscribe, SUBSCRIBED par catch-up reload pehle jaisa.
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+      .channel(uniqueChannelName(`peer_clients_${profile.id}`))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'book_request', filter: `expert_id=eq.${profile.id}` },
+        () => { loadClients(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'book_request', filter: `expert_registration_number=eq.${profile.registration_number ?? -1}` },
+        () => { loadClients(); }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') loadClients();
+      },
+    );
 
     // Also keep polling as backup (every 45 seconds)
     autoRefreshIntervalRef.current = setInterval(() => {
@@ -106,77 +265,16 @@ export default function PeerClientsPage() {
     }, RefreshConfig.CLIENT_LIST_REFRESH_INTERVAL);
 
     return () => {
-      supabase.removeChannel(channel);
+      stopRealtime();
       if (autoRefreshIntervalRef.current) {
         clearInterval(autoRefreshIntervalRef.current);
       }
     };
-  }, [profile]);
+  }, [profile, isPeer, loadClients]));
 
-  useEffect(() => {
-    filterClients();
-  }, [clients, searchQuery, selectedFilter]);
-
-
-  // Background refreshes (poll/realtime/focus) stay silent: the list
-  // must not flash a spinner or pop an alert every 45 seconds.
-  const loadClients = async (silent = hasLoadedRef.current) => {
-    const reg = profile?.registration_number;
-    if (!reg) return;
-    if (!silent) setLoading(true);
-    try {
-      // Load sessions where peer listener is the expert. Client email
-      // is never selected: peer listeners chat in-app only.
-      const { data, error } = await supabase
-        .from('book_request')
-        .select('id, student_id, user_name, student_name, student_registration_number, session_date, session_time, booking_mode, status, notes, reason, student_course, created_at')
-        .eq('expert_registration_number', reg)
-        .order('created_at', { ascending: false })
-        .limit(100);
-
-      if (profileRegRef.current !== reg) return;
-      if (error) {
-        logger.error('Error loading clients:', error);
-        if (!silent) {
-          Alert.alert('Error', 'Failed to load client sessions');
-          setClients([]);
-        }
-      } else if (data) {
-        const transformedClients: ClientSession[] = data.map(session => ({
-          id: session.id?.toString() || `session_${Math.random()}`,
-          studentId: session.student_id || '',
-          studentName: session.user_name || session.student_name || 'Unknown Student',
-          studentReg: session.student_registration_number?.toString() || 'N/A',
-          session_date: session.session_date || '',
-          session_time: session.session_time || '',
-          booking_mode: session.booking_mode || undefined,
-          status: session.status || 'pending',
-          notes: session.notes || session.reason || '',
-          studentCourse: session.student_course || '',
-          created_at: session.created_at || ''
-        }));
-        setClients(transformedClients);
-        hasLoadedRef.current = true;
-      }
-    } catch (error) {
-      logger.error('Error loading clients:', error);
-      if (!silent && profileRegRef.current === reg) {
-        if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
-          Alert.alert('Network Error', 'Unable to load clients. Please check your internet connection.');
-        } else {
-          Alert.alert('Error', 'An error occurred while loading clients');
-        }
-        setClients([]);
-      }
-    } finally {
-      if (profileRegRef.current === reg) {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    }
-  };
-
-  const filterClients = () => {
+  // Filter render me hi derive: alag state/effect se ek frame purani
+  // list dikhti thi.
+  const filteredClients = useMemo(() => {
     let filtered = [...clients];
 
     // Filter by status
@@ -194,23 +292,22 @@ export default function PeerClientsPage() {
       );
     }
 
-    setFilteredClients(filtered);
-  };
+    return filtered;
+  }, [clients, searchQuery, selectedFilter]);
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await loadClients(true);
-  };
+
 
   const handleViewDetails = async (client: ClientSession) => {
     try {
       // Fetch additional user details from profiles table
-      const { data: profileData, error } = await fetchPublicProfileByRegistration(
-        parseInt(client.studentReg),
-      );
+      const regNumber = Number.parseInt(client.studentReg, 10);
+      const { data: profileData, error } = Number.isSafeInteger(regNumber) && regNumber > 0
+        ? await fetchPublicProfileByRegistration(regNumber)
+        : { data: null, error: null };
 
       if (error) {
         logger.error('Error fetching client details:', error);
+        Alert.alert('Details unavailable', 'Some student details could not be loaded. You can still see the session below.');
       }
 
       // Combine client session data with profile data
@@ -259,16 +356,24 @@ export default function PeerClientsPage() {
   const freeBookedSlot = async (sessionData: any): Promise<boolean> => {
     const startTime = normalizeSessionTimeToDb(sessionData.session_time);
     if (!startTime) return false;
-    const { data, error } = await supabase
-      .from('student_schedule')
-      .update({ is_available: true, is_booked: false, booked_by: null })
-      .eq('peer_registration_number', profile?.registration_number)
-      .eq('date', sessionData.session_date)
-      .eq('start_time', startTime)
-      .eq('booked_by', sessionData.student_id)
-      .select('id');
-    if (error) logger.error('Error freeing slot:', error);
-    return !error && !!data?.length;
+    // Legacy slots may store the start as "09:00" or "9:00 AM"; try
+    // every stored form, always tied to this student (booked_by).
+    const variants = Array.from(new Set([
+      startTime, startTime.slice(0, 5), sessionData.session_time,
+    ].filter(Boolean)));
+    for (const variant of variants) {
+      const { data, error } = await supabase
+        .from('student_schedule')
+        .update({ is_available: true, is_booked: false, booked_by: null })
+        .or(slotOwnerFilter)
+        .eq('date', sessionData.session_date)
+        .eq('start_time', variant)
+        .eq('booked_by', sessionData.student_id)
+        .select('id');
+      if (error) logger.error('Error freeing slot:', error);
+      if (!error && data?.length) return true;
+    }
+    return false;
   };
 
   const handleApprove = async (clientId: string) => {
@@ -280,12 +385,13 @@ export default function PeerClientsPage() {
         {
           text: 'Approve',
           onPress: async () => {
+            if (!beginAction(clientId)) return;
             try {
               const { data: sessionData, error: fetchError } = await supabase
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
@@ -300,40 +406,58 @@ export default function PeerClientsPage() {
               }
 
               const sessionTimeFormatted = normalizeSessionTimeToDb(sessionData.session_time);
-              const peerRegNum = parseInt(profile?.registration_number?.toString() || '0', 10);
               if (!sessionTimeFormatted) {
                 Alert.alert('Error', 'This session has an invalid time.');
                 return;
               }
+              const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sessionData.session_date ?? '');
+              if (!dateMatch) {
+                Alert.alert('Error', 'This session has an invalid date.');
+                return;
+              }
+              const [startHour, startMinute] = sessionTimeFormatted.split(':').map(Number);
+              const startsAt = new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1,
+                Number(dateMatch[3]), startHour ?? 0, startMinute ?? 0);
+              if (startsAt.getTime() <= Date.now()) {
+                Alert.alert('Time Passed', 'This session time has already passed, so it cannot be approved. Please reject it.');
+                return;
+              }
 
-              const { data: matchingSlot, error: slotCheckError } = await supabase
+              const { data: matchingSlots, error: slotCheckError } = await supabase
                 .from('student_schedule')
                 .select('*')
-                .eq('peer_registration_number', peerRegNum)
+                .or(slotOwnerFilter)
                 .eq('date', sessionData.session_date)
-                .eq('start_time', sessionTimeFormatted)
-                .maybeSingle();
+                .eq('start_time', sessionTimeFormatted);
 
               if (slotCheckError) {
                 logger.error('Error checking slot availability:', slotCheckError);
                 Alert.alert('Error', 'Failed to check slot availability');
                 return;
               }
+              // Duplicate rows at one time: prefer the slot reserved
+              // for this student, else a truly free one.
+              const matchingSlot = (matchingSlots || []).find(
+                (slot: any) => String(slot.booked_by ?? '') === String(sessionData.student_id))
+                || (matchingSlots || []).find(
+                  (slot: any) => slot.is_available !== false && !slot.is_booked && !slot.booked_by)
+                || (matchingSlots || [])[0];
 
               const reservedForStudent = !!matchingSlot
                 && String(matchingSlot.booked_by ?? '') === String(sessionData.student_id);
-              if (!matchingSlot || (!matchingSlot.is_available && !reservedForStudent)) {
+              if (!matchingSlot || (matchingSlot.is_available === false && !reservedForStudent)) {
                 Alert.alert(
                   'Slot Unavailable',
-                  'This time slot is no longer available. It may have been booked by another student.',
+                  'This time slot is no longer available, so this request has been rejected. The student will be informed.',
                   [{ text: 'OK' }]
                 );
                 await supabase
                   .from('book_request')
                   .update({ status: 'rejected' })
                   .eq('id', clientId)
-                  .eq('expert_registration_number', profile?.registration_number)
+                  .or(ownerFilter)
                   .eq('status', 'pending');
+                void requestEventPush('booking', clientId);
                 await loadClients();
                 return;
               }
@@ -347,7 +471,7 @@ export default function PeerClientsPage() {
               const { data: claimedSlot, error: claimError } = await (
                 reservedForStudent
                   ? claimQuery.eq('booked_by', sessionData.student_id)
-                  : claimQuery.eq('is_available', true)
+                  : claimQuery.neq('is_available', false).is('booked_by', null).not('is_booked', 'is', true)
               ).select('id').maybeSingle();
 
               if (claimError || !claimedSlot) {
@@ -365,7 +489,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .update({ status: 'approved' })
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .eq('status', 'pending')
                 .select('id')
                 .maybeSingle();
@@ -387,6 +511,8 @@ export default function PeerClientsPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
+            } finally {
+              endAction(clientId);
             }
           }
         }
@@ -404,19 +530,21 @@ export default function PeerClientsPage() {
           text: 'Reject',
           style: 'destructive',
           onPress: async () => {
+            if (!beginAction(clientId)) return;
             try {
               const { data: sessionData, error: fetchError } = await supabase
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
                 Alert.alert('Error', 'Failed to fetch session details');
                 return;
               }
-              if (sessionData.status !== 'pending' && sessionData.status !== 'approved') {
+              const currentStatus = normalizeBookingStatus(sessionData.status);
+              if (currentStatus !== 'pending' && currentStatus !== 'approved') {
                 Alert.alert('Already Updated', 'This request can no longer be rejected.');
                 await loadClients();
                 return;
@@ -428,7 +556,7 @@ export default function PeerClientsPage() {
                 .from('book_request')
                 .update({ status: 'rejected' })
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .eq('status', sessionData.status)
                 .select('id')
                 .maybeSingle();
@@ -440,10 +568,11 @@ export default function PeerClientsPage() {
                 return;
               }
 
-              // Pending booking already reserves the slot; free it too.
-              if (sessionData.status === 'approved' || sessionData.status === 'pending') {
+              // Free the slot if this session holds it. A pending
+              // request may never have reserved one; that is fine.
+              {
                 const freed = await freeBookedSlot(sessionData);
-                if (!freed) {
+                if (!freed && currentStatus === 'approved') {
                   Alert.alert(
                     'Session Rejected',
                     'The session was rejected, but its slot could not be freed. Please check your schedule.',
@@ -459,6 +588,8 @@ export default function PeerClientsPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
+            } finally {
+              endAction(clientId);
             }
           }
         }
@@ -475,12 +606,13 @@ export default function PeerClientsPage() {
         {
           text: 'Complete',
           onPress: async () => {
+            if (!beginAction(clientId)) return;
             try {
               const { data: sessionData, error: fetchError } = await supabase
                 .from('book_request')
                 .select('*')
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
+                .or(ownerFilter)
                 .maybeSingle();
 
               if (fetchError || !sessionData) {
@@ -488,18 +620,36 @@ export default function PeerClientsPage() {
                 return;
               }
               // Only an approved session can be completed.
-              if (sessionData.status !== 'approved') {
+              // Purani 'confirmed' row bhi approved hi hai.
+              if (normalizeBookingStatus(sessionData.status) !== 'approved') {
                 Alert.alert('Not Approved', 'Only an approved session can be marked as completed.');
                 await loadClients();
                 return;
+              }
+              // A future session cannot be completed before it happens.
+              const startTime = normalizeSessionTimeToDb(sessionData.session_time);
+              const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sessionData.session_date ?? '');
+              if (!startTime || !dateMatch) {
+                Alert.alert('Error', 'This session has an invalid date or time, so it cannot be marked as completed.');
+                return;
+              }
+              {
+                const [hour, minute] = startTime.split(':').map(Number);
+                const startsAt = new Date(
+                  Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]),
+                  hour ?? 0, minute ?? 0);
+                if (startsAt.getTime() > Date.now()) {
+                  Alert.alert('Session not started', 'This session can be marked as completed after it starts.');
+                  return;
+                }
               }
 
               const { data: completed, error } = await supabase
                 .from('book_request')
                 .update({ status: 'complete' })
                 .eq('id', clientId)
-                .eq('expert_registration_number', profile?.registration_number)
-                .eq('status', 'approved')
+                .or(ownerFilter)
+                .eq('status', sessionData.status)
                 .select('id')
                 .maybeSingle();
 
@@ -510,6 +660,7 @@ export default function PeerClientsPage() {
               }
 
               const freed = await freeBookedSlot(sessionData);
+              void requestEventPush('booking', clientId);
               Alert.alert(
                 freed ? 'Success' : 'Session Completed',
                 freed
@@ -520,6 +671,8 @@ export default function PeerClientsPage() {
             } catch (err) {
               logger.error('Error:', err);
               Alert.alert('Error', 'An error occurred');
+            } finally {
+              endAction(clientId);
             }
           }
         }
@@ -528,7 +681,10 @@ export default function PeerClientsPage() {
   };
 
   const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr ?? '');
+    const date = match
+      ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+      : new Date(dateStr);
     if (Number.isNaN(date.getTime())) return 'Date not set';
     return date.toLocaleDateString('en-US', {
       month: 'short',
@@ -537,54 +693,111 @@ export default function PeerClientsPage() {
     });
   };
 
-  const formatTime = (timeStr: string) => {
-    try {
-      const [hours, minutes] = timeStr.split(':');
-      const hour = parseInt(hours);
-      if (Number.isNaN(hour) || !minutes) return timeStr;
-      const ampm = hour >= 12 ? 'PM' : 'AM';
-      const displayHour = hour % 12 || 12;
-      return `${displayHour}:${minutes} ${ampm}`;
-    } catch {
-      return timeStr;
-    }
-  };
+  const formatTime = (timeStr: string) => formatSlotTime(timeStr);
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'pending': return '#C98E36';
-      case 'approved': return '#7FB894';
-      case 'rejected': return '#8A72D6';
-      case 'complete': return '#A589E8';
-      default: return Colors.textSecondary;
+      case 'pending': return '#8A5A12';
+      case 'approved': return '#1E6B3C';
+      case 'rejected': return '#9D174D';
+      case 'complete': return '#4B3A8F';
+      case 'cancelled': return '#6E6A85';
+      default: return '#4B4560';
     }
   };
 
+  // All/Pending wali row hata kar saare filter ek Filter button ke
+  // menu mein hain (Varun 26 Dec). Schedule bhi usi ke side mein hai;
+  // neeche wala Schedule circle hata diya gaya hai.
+  const filterOptions = [
+    { value: 'all', label: 'All' },
+    { value: 'pending', label: 'Pending' },
+    { value: 'approved', label: 'Approved' },
+    { value: 'rejected', label: 'Rejected' },
+    { value: 'complete', label: 'Completed' },
+    { value: 'cancelled', label: 'Cancelled' },
+  ] as const;
+  const selectedFilterLabel = filterOptions.find((option) => option.value === selectedFilter)?.label ?? 'All';
+  const filterCount = (value: typeof filterOptions[number]['value']) =>
+    value === 'all' ? clients.length : clients.filter((client) => client.status === value).length;
+  const handleSchedule = () => {
+    router.push(profile?.registration_number ? `/student/peer-schedule?registration=${profile.registration_number}` : '/student/peer-schedule');
+  };
+  const filterAndScheduleButtons = (
+    <View style={styles.headingActions}>
+      <TouchableOpacity
+        style={[styles.headingButton, styles.filterButton, selectedFilter !== 'all' && styles.filterButtonActive]}
+        onPress={() => setShowFilterMenu(true)}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={`Filter clients, currently ${selectedFilterLabel}`}
+      >
+        <Ionicons name="funnel-outline" size={17} color={selectedFilter !== 'all' ? '#FFFFFF' : '#5B4BC4'} />
+        <Text style={[styles.headingButtonText, selectedFilter !== 'all' && styles.headingButtonTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+          Filter
+        </Text>
+        <Ionicons name="chevron-down" size={14} color={selectedFilter !== 'all' ? '#FFFFFF' : '#5B4BC4'} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.headingButton, styles.scheduleButton]}
+        onPress={handleSchedule}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Schedule"
+      >
+        <Ionicons name="calendar-outline" size={17} color="#FFFFFF" />
+        <Text style={[styles.headingButtonText, styles.headingButtonTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  if (!isPeer) {
+    return (
+      <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
+        {waited ? (
+          <>
+            <Text style={{ color: '#171233', fontSize: 16, textAlign: 'center' }}>
+              We could not load your clients. Please check your connection.
+            </Text>
+            <TouchableOpacity onPress={() => router.replace('/student/student-home' as never)}
+              accessibilityRole="button" accessibilityLabel="Go to Home"
+              style={{ backgroundColor: '#5B4BC4', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center', marginTop: 16 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Go to Home</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          null
+        )}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Clients</Text>
-          {profile?.registration_number && (
-            <Text style={styles.headerSubtitle}>
-              Reg No: {profile.registration_number}
-            </Text>
-          )}
+      {embedded ? (
+        <View style={styles.embeddedHeading}>
+          <Ionicons name="people-outline" size={24} color="#5B4BC4" />
+          <Text style={[styles.embeddedTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>My Clients</Text>
+          {filterAndScheduleButtons}
         </View>
-        <View style={styles.placeholder} />
-      </View>
+      ) : (
+        <>
+          <ScreenHeader title="My Clients" icon="people-outline" subtitle={profile?.registration_number ? `Reg No: ${profile.registration_number}` : undefined} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
+          <View style={styles.standaloneActions}>{filterAndScheduleButtons}</View>
+        </>
+      )}
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>
-        <Ionicons name="search" size={20} color={Colors.textSecondary} />
+        <Ionicons name="search" size={20} color={'#4B4560'} />
         <TextInput
           style={styles.searchInput}
           placeholder="Search by name or registration..."
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholderTextColor={Colors.textSecondary}
+          placeholderTextColor={'#4B4560'}
           maxLength={INPUT_LIMITS.search}
           returnKeyType="search"
           autoCapitalize="none"
@@ -592,78 +805,60 @@ export default function PeerClientsPage() {
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={20} color={Colors.textSecondary} />
+            <Ionicons name="close-circle" size={20} color={'#4B4560'} />
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Filter Tabs */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterContainer}
-        contentContainerStyle={styles.filterContent}
-      >
-        {(['all', 'pending', 'approved', 'rejected', 'complete'] as const).map((filter) => (
-          <TouchableOpacity
-            key={filter}
-            style={[
-              styles.filterTab,
-              selectedFilter === filter && styles.filterTabActive
-            ]}
-            onPress={() => setSelectedFilter(filter)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: selectedFilter === filter }}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === filter && styles.filterTextActive
-              ]}
-            >
-              {filter === 'complete' ? 'Completed' : filter.charAt(0).toUpperCase() + filter.slice(1)}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
       {/* Content */}
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>Loading clients...</Text>
-        </View>
+        null
       ) : filteredClients.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Ionicons name="people-outline" size={80} color={Colors.textSecondary} />
+        <View style={[styles.emptyContainer, embedded && { paddingBottom: 110 }]}>
+          <Ionicons name="people-outline" size={80} color={'#4B4560'} />
           <Text style={styles.emptyText}>
-            {searchQuery ? 'No matching clients found' : 'No client sessions yet'}
+            {loadError && !searchQuery ? 'Could Not Load Clients' : searchQuery ? 'No matching clients found' : 'No client sessions yet'}
           </Text>
           <Text style={styles.emptySubText}>
-            {searchQuery
-              ? 'Try adjusting your search'
-              : 'Client session requests will appear here'}
+            {loadError && !searchQuery
+              ? 'Check your connection and try again.'
+              : searchQuery
+                ? 'Try adjusting your search'
+                : 'Client session requests will appear here'}
           </Text>
+          {loadError && !searchQuery && (
+            <AutoRetry onRetry={() => { void loadClients(false); }} />
+          )}
         </View>
       ) : (
-        <ScrollView
+        <FlatList
+          data={filteredClients}
+          keyExtractor={(client) => String(client.id)}
           style={styles.scrollView}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: embedded ? 124 : 20 }}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} progressBackgroundColor="#FFFFFF" />
-          }
-        >
-          {filteredClients.map((client) => (
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          onEndReachedThreshold={0.4}
+          onEndReached={() => {
+            if (clients.length >= clientLimitRef.current) {
+              clientLimitRef.current += 200;
+              void loadClients();
+            }
+          }}
+          renderItem={({ item: client }) => (
             <TouchableOpacity
-              key={client.id}
               style={styles.clientCard}
               onPress={() => handleViewDetails(client)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Open session with ${client.studentName}`}
             >
               {/* Client Header */}
               <View style={styles.clientHeader}>
                 <View style={styles.clientInfo}>
-                  <Text style={styles.clientName} numberOfLines={1}>{client.studentName}</Text>
+                  <Text style={[styles.clientName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{client.studentName}</Text>
                   <Text style={styles.clientReg}>Reg: {client.studentReg}</Text>
                 </View>
                 <View
@@ -678,7 +873,7 @@ export default function PeerClientsPage() {
                       { color: getStatusColor(client.status) }
                     ]}
                   >
-                    {client.status.charAt(0).toUpperCase() + client.status.slice(1)}
+                    {bookingStatusLabel(client.status)}
                   </Text>
                 </View>
               </View>
@@ -686,33 +881,33 @@ export default function PeerClientsPage() {
               {/* Session Details */}
               <View style={styles.sessionDetails}>
                 <View style={styles.detailRow}>
-                  <Ionicons name="calendar" size={16} color={Colors.primary} />
+                  <Ionicons name="calendar" size={16} color={'#5B4BC4'} />
                   <Text style={styles.detailText}>{formatDate(client.session_date)}</Text>
                 </View>
                 <View style={styles.detailRow}>
-                  <Ionicons name="time" size={16} color={Colors.primary} />
+                  <Ionicons name="time" size={16} color={'#5B4BC4'} />
                   <Text style={styles.detailText}>{formatTime(client.session_time)}</Text>
                 </View>
                 {!!client.studentCourse && (
                   <View style={styles.detailRow}>
-                    <Ionicons name="school-outline" size={16} color={Colors.primary} />
-                    <Text style={styles.detailText} numberOfLines={2}>{facultyLabel(client.studentCourse) || client.studentCourse}</Text>
+                    <Ionicons name="school-outline" size={16} color={'#5B4BC4'} />
+                    <Text style={styles.detailText}>{facultyLabel(client.studentCourse) || client.studentCourse}</Text>
                   </View>
                 )}
                 <View style={styles.detailRow}>
-                  <Ionicons name="repeat-outline" size={16} color={Colors.primary} />
+                  <Ionicons name="repeat-outline" size={16} color={'#5B4BC4'} />
                   <Text style={styles.detailText}>
                     {sessionsForStudent(clients.map(c => ({ student_id: c.studentId, student_registration_number: c.studentReg })), { student_id: client.studentId, student_registration_number: client.studentReg }) > 1
                       ? 'Returning student'
                       : 'First session with you'}
                   </Text>
                 </View>
-                {client.booking_mode && (
+                {!!client.booking_mode && (
                   <View style={styles.detailRow}>
                     <Ionicons
                       name={client.booking_mode === 'online' ? 'videocam' : 'person'}
                       size={16}
-                      color={Colors.primary}
+                      color={'#5B4BC4'}
                     />
                     <Text style={styles.detailText}>
                       {client.booking_mode === 'online' ? 'Online Session' : 'In-Person Session'}
@@ -722,16 +917,18 @@ export default function PeerClientsPage() {
               </View>
 
               {/* Notes */}
-              {client.notes && (
+              {!!client.notes && (
                 <View style={styles.notesContainer}>
-                  <Text style={styles.notesLabel}>Notes:</Text>
-                  <Text style={styles.notesText} numberOfLines={4}>{client.notes}</Text>
+                  <Text style={[styles.notesLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Notes:</Text>
+                  <Text style={styles.notesText}>{client.notes}</Text>
                 </View>
               )}
 
               {/* Chat Button - Always visible */}
               <TouchableOpacity
                 style={styles.chatButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Chat with ${client.studentName}`}
                 onPress={(e) => {
                   e.stopPropagation();
                   
@@ -760,46 +957,105 @@ export default function PeerClientsPage() {
                   });
                 }}
               >
-                <Ionicons name="chatbubble-ellipses" size={18} color={Colors.primary} />
-                <Text style={styles.chatButtonText}>Chat with Client</Text>
+                <Ionicons name="chatbubble-ellipses" size={18} color={'#5B4BC4'} />
+                <Text style={[styles.chatButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Chat with Client</Text>
               </TouchableOpacity>
 
               {/* Action Buttons */}
               {client.status === 'pending' && (
                 <View style={styles.actionButtons}>
                   <TouchableOpacity
-                    style={[styles.actionButton, styles.approveButton]}
+                    style={[styles.actionButton, styles.approveButton, actionInFlightId === client.id && { opacity: 0.5 }]}
                     onPress={() => handleApprove(client.id)}
+                    disabled={actionInFlightId === client.id}
+                    accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                   >
                     <Ionicons name="checkmark-circle" size={20} color="white" />
-                    <Text style={styles.actionButtonText}>Approve</Text>
+                    <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Approve</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.actionButton, styles.rejectButton]}
+                    style={[styles.actionButton, styles.rejectButton, actionInFlightId === client.id && { opacity: 0.5 }]}
                     onPress={() => handleReject(client.id)}
+                    disabled={actionInFlightId === client.id}
+                    accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
                   >
                     <Ionicons name="close-circle" size={20} color="white" />
-                    <Text style={styles.actionButtonText}>Reject</Text>
+                    <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reject</Text>
                   </TouchableOpacity>
                 </View>
               )}
 
               {client.status === 'approved' && (
-                <TouchableOpacity
-                  style={[styles.actionButton, styles.completeButton]}
-                  onPress={() => handleComplete(client.id)}
-                >
-                  <Ionicons name="checkmark-done" size={20} color="white" />
-                  <Text style={styles.actionButtonText}>Mark as Completed</Text>
-                </TouchableOpacity>
+                <View style={styles.actionButtons}>
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.completeButton, actionInFlightId === client.id && { opacity: 0.5 }]}
+                    onPress={() => handleComplete(client.id)}
+                    disabled={actionInFlightId === client.id}
+                    accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
+                  >
+                    <Ionicons name="checkmark-done" size={20} color="white" />
+                    <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mark as Completed</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.rejectButton, actionInFlightId === client.id && { opacity: 0.5 }]}
+                    onPress={() => handleReject(client.id)}
+                    disabled={actionInFlightId === client.id}
+                    accessibilityState={{ disabled: actionInFlightId === client.id, busy: actionInFlightId === client.id }}
+                  >
+                    <Ionicons name="close-circle" size={20} color="white" />
+                    <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel Session</Text>
+                  </TouchableOpacity>
+                </View>
               )}
             </TouchableOpacity>
-          ))}
-        </ScrollView>
+          )}
+        />
       )}
 
+      {/* Filter menu: All/Pending/Approved/Rejected/Completed yahi hain */}
+      <Modal statusBarTranslucent navigationBarTranslucent
+        visible={showFilterMenu}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setShowFilterMenu(false)}
+      >
+        <View style={styles.filterMenuOverlay}>
+          <TouchableOpacity
+            style={styles.filterMenuBackdrop}
+            activeOpacity={1}
+            onPress={() => setShowFilterMenu(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close filter"
+          />
+          <View style={styles.filterMenuCard}>
+            <Text style={styles.filterMenuTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Filter</Text>
+            {filterOptions.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                style={[styles.filterMenuOption, selectedFilter === option.value && styles.filterMenuOptionActive]}
+                onPress={() => {
+                  setSelectedFilter(option.value);
+                  setShowFilterMenu(false);
+                }}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedFilter === option.value }}
+                accessibilityLabel={`Show ${option.label} clients`}
+              >
+                <Text style={[styles.filterMenuOptionText, selectedFilter === option.value && styles.filterMenuOptionTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                  {option.label} ({filterCount(option.value)})
+                </Text>
+                {selectedFilter === option.value && (
+                  <Ionicons name="checkmark" size={20} color="#5B4BC4" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
+
       {/* Client Details Modal */}
-      <Modal
+      <Modal statusBarTranslucent navigationBarTranslucent
         visible={showDetailsModal}
         animationType="slide"
         transparent={true}
@@ -809,7 +1065,7 @@ export default function PeerClientsPage() {
           <View style={styles.modalContent}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Client Details</Text>
+              <Text style={[styles.modalTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Client Details</Text>
               <TouchableOpacity
                 onPress={() => setShowDetailsModal(false)}
                 style={styles.modalCloseButton}
@@ -817,7 +1073,7 @@ export default function PeerClientsPage() {
                 accessibilityRole="button"
                 accessibilityLabel="Close client details"
               >
-                <Ionicons name="close" size={28} color={Colors.text} />
+                <Ionicons name="close" size={28} color={'#171233'} />
               </TouchableOpacity>
             </View>
 
@@ -833,37 +1089,37 @@ export default function PeerClientsPage() {
                     onPress={() => handleMessageClient(selectedClient)}
                   >
                     <Ionicons name="chatbubble" size={20} color="white" />
-                    <Text style={styles.contactButtonText}>Message</Text>
+                    <Text style={[styles.contactButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Message</Text>
                   </TouchableOpacity>
                   
                 </View>
 
                 {/* Client Info Section */}
                 <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>Personal Information</Text>
+                  <Text style={[styles.modalSectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Personal Information</Text>
                   
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="person" size={20} color={Colors.primary} />
+                    <Ionicons name="person" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Name</Text>
-                      <Text style={styles.modalDetailValue}>{selectedClient.studentName}</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Name</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedClient.studentName}</Text>
                     </View>
                   </View>
 
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="card" size={20} color={Colors.primary} />
+                    <Ionicons name="card" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Registration Number</Text>
-                      <Text style={styles.modalDetailValue}>{selectedClient.studentReg}</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration Number</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedClient.studentReg}</Text>
                     </View>
                   </View>
 
-                  {selectedClient.studentType && (
+                  {!!selectedClient.studentType && (
                     <View style={styles.modalDetailRow}>
-                      <Ionicons name="briefcase" size={20} color={Colors.primary} />
+                      <Ionicons name="briefcase" size={20} color={'#5B4BC4'} />
                       <View style={styles.modalDetailContent}>
-                        <Text style={styles.modalDetailLabel}>User Type</Text>
-                        <Text style={styles.modalDetailValue}>{selectedClient.studentType}</Text>
+                        <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>User Type</Text>
+                        <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{roleLabel(selectedClient.studentType) || 'Student'}</Text>
                       </View>
                     </View>
                   )}
@@ -871,34 +1127,34 @@ export default function PeerClientsPage() {
 
                 {/* Session Info Section */}
                 <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>Session Information</Text>
+                  <Text style={[styles.modalSectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Session Information</Text>
                   
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="calendar" size={20} color={Colors.primary} />
+                    <Ionicons name="calendar" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Date</Text>
-                      <Text style={styles.modalDetailValue}>{formatDate(selectedClient.session_date)}</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Date</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatDate(selectedClient.session_date)}</Text>
                     </View>
                   </View>
 
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="time" size={20} color={Colors.primary} />
+                    <Ionicons name="time" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Time</Text>
-                      <Text style={styles.modalDetailValue}>{formatTime(selectedClient.session_time)}</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Time</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatTime(selectedClient.session_time)}</Text>
                     </View>
                   </View>
 
-                  {selectedClient.booking_mode && (
+                  {!!selectedClient.booking_mode && (
                     <View style={styles.modalDetailRow}>
                       <Ionicons
                         name={selectedClient.booking_mode === 'online' ? 'videocam' : 'person'}
                         size={20}
-                        color={Colors.primary}
+                        color={'#5B4BC4'}
                       />
                       <View style={styles.modalDetailContent}>
-                        <Text style={styles.modalDetailLabel}>Mode</Text>
-                        <Text style={styles.modalDetailValue}>
+                        <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mode</Text>
+                        <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                           {selectedClient.booking_mode === 'online' ? 'Online Session' : 'In-Person Session'}
                         </Text>
                       </View>
@@ -906,35 +1162,37 @@ export default function PeerClientsPage() {
                   )}
 
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="information-circle" size={20} color={Colors.primary} />
+                    <Ionicons name="information-circle" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Status</Text>
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Status</Text>
                       <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedClient.status) + '20' }]}>
                         <Text style={[styles.statusText, { color: getStatusColor(selectedClient.status) }]}>
-                          {selectedClient.status.charAt(0).toUpperCase() + selectedClient.status.slice(1)}
+                          {bookingStatusLabel(selectedClient.status)}
                         </Text>
                       </View>
                     </View>
                   </View>
 
                   <View style={styles.modalDetailRow}>
-                    <Ionicons name="time-outline" size={20} color={Colors.primary} />
+                    <Ionicons name="time-outline" size={20} color={'#5B4BC4'} />
                     <View style={styles.modalDetailContent}>
-                      <Text style={styles.modalDetailLabel}>Requested On</Text>
-                      <Text style={styles.modalDetailValue}>
-                        {new Date(selectedClient.created_at).toLocaleString('en-US', {
-                          dateStyle: 'medium',
-                          timeStyle: 'short'
-                        })}
+                      <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Requested On</Text>
+                      <Text style={[styles.modalDetailValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                        {Number.isNaN(new Date(selectedClient.created_at).getTime())
+                          ? 'Date not set'
+                          : new Date(selectedClient.created_at).toLocaleString('en-US', {
+                              dateStyle: 'medium',
+                              timeStyle: 'short'
+                            })}
                       </Text>
                     </View>
                   </View>
                 </View>
 
                 {/* Notes Section */}
-                {selectedClient.notes && (
+                {!!selectedClient.notes && (
                   <View style={styles.modalSection}>
-                    <Text style={styles.modalSectionTitle}>Notes</Text>
+                    <Text style={[styles.modalSectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Notes</Text>
                     <View style={styles.modalNotesBox}>
                       <Text style={styles.modalNotesText}>{selectedClient.notes}</Text>
                     </View>
@@ -946,39 +1204,59 @@ export default function PeerClientsPage() {
                   {selectedClient.status === 'pending' && (
                     <View style={styles.actionButtons}>
                       <TouchableOpacity
-                        style={[styles.actionButton, styles.approveButton]}
+                        style={[styles.actionButton, styles.approveButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                        disabled={actionInFlightId === selectedClient.id}
+                        accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
                         onPress={() => {
                           setShowDetailsModal(false);
                           handleApprove(selectedClient.id);
                         }}
                       >
                         <Ionicons name="checkmark-circle" size={20} color="white" />
-                        <Text style={styles.actionButtonText}>Approve</Text>
+                        <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Approve</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.actionButton, styles.rejectButton]}
+                        style={[styles.actionButton, styles.rejectButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                        disabled={actionInFlightId === selectedClient.id}
+                        accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
                         onPress={() => {
                           setShowDetailsModal(false);
                           handleReject(selectedClient.id);
                         }}
                       >
                         <Ionicons name="close-circle" size={20} color="white" />
-                        <Text style={styles.actionButtonText}>Reject</Text>
+                        <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reject</Text>
                       </TouchableOpacity>
                     </View>
                   )}
 
                   {selectedClient.status === 'approved' && (
-                    <TouchableOpacity
-                      style={[styles.actionButton, styles.completeButton]}
-                      onPress={() => {
-                        setShowDetailsModal(false);
-                        handleComplete(selectedClient.id);
-                      }}
-                    >
-                      <Ionicons name="checkmark-done" size={20} color="white" />
-                      <Text style={styles.actionButtonText}>Mark as Completed</Text>
-                    </TouchableOpacity>
+                    <View style={styles.actionButtons}>
+                      <TouchableOpacity
+                        style={[styles.actionButton, styles.completeButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                        disabled={actionInFlightId === selectedClient.id}
+                        accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
+                        onPress={() => {
+                          setShowDetailsModal(false);
+                          handleComplete(selectedClient.id);
+                        }}
+                      >
+                        <Ionicons name="checkmark-done" size={20} color="white" />
+                        <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mark as Completed</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionButton, styles.rejectButton, actionInFlightId === selectedClient.id && { opacity: 0.5 }]}
+                        disabled={actionInFlightId === selectedClient.id}
+                        accessibilityState={{ disabled: actionInFlightId === selectedClient.id, busy: actionInFlightId === selectedClient.id }}
+                        onPress={() => {
+                          setShowDetailsModal(false);
+                          handleReject(selectedClient.id);
+                        }}
+                      >
+                        <Ionicons name="close-circle" size={20} color="white" />
+                        <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel Session</Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
               </ScrollView>
@@ -993,7 +1271,19 @@ export default function PeerClientsPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: 'transparent',
+  },
+  embeddedHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    marginTop: 4,
+  },
+  embeddedTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#171233',
   },
   header: {
     flexDirection: 'row',
@@ -1002,14 +1292,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 15,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    backgroundColor: 'transparent',
+    borderBottomWidth: 0,
+    borderBottomColor: '#D9CFF5',
   },
   backButton: {
     padding: 8,
-    minWidth: 44,
-    minHeight: 44,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F7F0FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1021,22 +1313,22 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     textAlign: 'center',
   },
   headerSubtitle: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     marginTop: 2,
     textAlign: 'center',
   },
   placeholder: {
-    width: 40,
+    width: 48,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.white,
+    backgroundColor: '#F7F0FE',
     marginHorizontal: 20,
     marginTop: 15,
     marginBottom: 10,
@@ -1044,44 +1336,107 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 25,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#D9CFF5',
   },
   searchInput: {
     flex: 1,
     marginLeft: 10,
     fontSize: 16,
-    color: Colors.text,
+    color: '#171233',
   },
-  filterContainer: {
-    marginBottom: 15,
-    maxHeight: 60,
+  headingActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginLeft: 'auto',
+    flexShrink: 0,
   },
-  filterContent: {
-    paddingHorizontal: 20,
-    paddingRight: 40,
+  standaloneActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 16,
+    marginTop: 12,
   },
-  filterTab: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
+  headingButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: 20,
-    backgroundColor: Colors.white,
+    paddingHorizontal: 11,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: Colors.border,
-    marginRight: 10,
   },
-  filterTabActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+  filterButton: {
+    backgroundColor: '#F7F0FE',
+    borderColor: '#D9CFF5',
   },
-  filterText: {
-    fontSize: 14,
+  filterButtonActive: {
+    backgroundColor: '#5B4BC4',
+    borderColor: '#5B4BC4',
+  },
+  scheduleButton: {
+    backgroundColor: '#5B4BC4',
+    borderColor: '#5B4BC4',
+  },
+  headingButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#171233',
+  },
+  headingButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  filterMenuOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(23, 18, 51, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  filterMenuBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  filterMenuCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 18,
+    gap: 8,
+  },
+  filterMenuTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#171233',
+    marginBottom: 4,
+  },
+  filterMenuOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: '#F7F0FE',
+    borderWidth: 1,
+    borderColor: '#D9CFF5',
+  },
+  filterMenuOptionActive: {
+    backgroundColor: '#EFE9FB',
+    borderColor: '#5B4BC4',
+  },
+  filterMenuOptionText: {
+    fontSize: 15,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: '#171233',
+    flexShrink: 1,
   },
-  filterTextActive: {
-    color: Colors.white,
+  filterMenuOptionTextActive: {
+    fontWeight: '800',
   },
   loadingContainer: {
     flex: 1,
@@ -1091,7 +1446,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 16,
-    color: Colors.textSecondary,
+    color: '#4B4560',
   },
   emptyContainer: {
     flex: 1,
@@ -1102,32 +1457,31 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     marginTop: 20,
     marginBottom: 10,
     textAlign: 'center',
   },
   emptySubText: {
     fontSize: 14,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     textAlign: 'center',
   },
   scrollView: {
     flex: 1,
-    paddingHorizontal: 20,
   },
   clientCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 15,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
     padding: 15,
     marginBottom: 15,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#D9CFF5',
   },
   clientHeader: {
     flexDirection: 'row',
@@ -1141,26 +1495,26 @@ const styles = StyleSheet.create({
   clientName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 4,
   },
   clientReg: {
     fontSize: 14,
-    color: Colors.textSecondary,
+    color: '#4B4560',
   },
   statusBadge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 12,
+    borderRadius: 20,
   },
   statusText: {
     fontSize: 12,
     fontWeight: 'bold',
   },
   sessionDetails: {
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 20,
     marginBottom: 10,
     gap: 8,
   },
@@ -1170,13 +1524,13 @@ const styles = StyleSheet.create({
   },
   detailText: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#171233',
     marginLeft: 8,
   },
   notesContainer: {
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 20,
     marginBottom: 12,
     borderLeftWidth: 3,
     borderLeftColor: '#C98E36',
@@ -1184,29 +1538,29 @@ const styles = StyleSheet.create({
   notesLabel: {
     fontSize: 12,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 4,
   },
   notesText: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#171233',
     lineHeight: 20,
   },
   chatButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.white,
+    backgroundColor: '#F7F0FE',
     borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderColor: '#5B4BC4',
     paddingVertical: 10,
     paddingHorizontal: 15,
-    borderRadius: 10,
+    borderRadius: 20,
     marginBottom: 10,
     gap: 8,
   },
   chatButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -1221,11 +1575,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
-    borderRadius: 10,
+    borderRadius: 20,
     gap: 8,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 3,
     elevation: 3,
   },
@@ -1233,10 +1587,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#7FB894',
   },
   rejectButton: {
-    backgroundColor: '#8A72D6',
+    backgroundColor: '#7A68C8',
   },
   completeButton: {
-    backgroundColor: '#A589E8',
+    backgroundColor: '#8B7AC8',
   },
   actionButtonText: {
     color: 'white',
@@ -1246,11 +1600,11 @@ const styles = StyleSheet.create({
   // Modal Styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(23,18,51,0.45)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: Colors.white,
+    backgroundColor: '#F7F0FE',
     borderTopLeftRadius: 25,
     borderTopRightRadius: 25,
     maxHeight: '90%',
@@ -1262,12 +1616,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#D9CFF5',
   },
   modalTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
   },
   modalCloseButton: {
     padding: 4,
@@ -1283,11 +1637,11 @@ const styles = StyleSheet.create({
   modalSectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#171233',
     marginBottom: 15,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#D9CFF5',
   },
   modalDetailRow: {
     flexDirection: 'row',
@@ -1301,26 +1655,26 @@ const styles = StyleSheet.create({
   },
   modalDetailLabel: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: '#4B4560',
     marginBottom: 4,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   modalDetailValue: {
     fontSize: 16,
-    color: Colors.text,
+    color: '#171233',
     fontWeight: '500',
   },
   modalNotesBox: {
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     padding: 15,
-    borderRadius: 10,
+    borderRadius: 20,
     borderLeftWidth: 3,
     borderLeftColor: '#C98E36',
   },
   modalNotesText: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#171233',
     lineHeight: 22,
   },
   modalActionsSection: {
@@ -1340,14 +1694,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
     paddingVertical: 12,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 20,
     gap: 8,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 3,
     elevation: 3,
     minWidth: '30%',

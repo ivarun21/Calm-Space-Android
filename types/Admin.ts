@@ -1,4 +1,3 @@
-import { Profile } from './Profile';
 
 export type UserRequestStatus = 'approved' | 'pending' | 'rejected';
 
@@ -22,5 +21,6 @@ export interface UserStatistics {
   studentCount: number;
   expertCount: number;
   peerCount: number;
+  adminCount: number;
   totalCount: number;
 }

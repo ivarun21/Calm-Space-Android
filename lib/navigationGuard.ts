@@ -60,8 +60,10 @@ export function loginRedirectWaitMs(
 export type GuardDecision =
   | { action: 'allow' }
   | { action: 'wait' } // session/role still resolving: render a loader
-  | { action: 'redirect-login' }
-  | { action: 'role-error' }; // role fetch failed: show retry, never guess
+  | { action: 'redirect-login' };
+// Role fetch fail hone par koi error screen nahi hai: layout check
+// ko apne aap dobara try karta hai aur tab tak 'wait' wala loading
+// circle hi dikhta hai (slow network par app atke nahi).
 
 export function decideNavigationGuard(input: {
   segments: readonly string[];
@@ -69,7 +71,6 @@ export function decideNavigationGuard(input: {
   hasSession: boolean;
   /** undefined = not fetched yet for this user; null = fetched, no/unknown type. */
   profileType: string | null | undefined;
-  roleFetchFailed: boolean;
 }): GuardDecision {
   const area = protectedAreaForSegments(input.segments);
   // Public routes (login/register/reset/...) always render, including for
@@ -78,7 +79,6 @@ export function decideNavigationGuard(input: {
 
   if (input.sessionLoading) return { action: 'wait' };
   if (!input.hasSession) return { action: 'redirect-login' };
-  if (input.roleFetchFailed) return { action: 'role-error' };
   if (input.profileType === undefined) return { action: 'wait' };
 
   // Role mismatch (or an unknown/missing profile type) goes back to login,

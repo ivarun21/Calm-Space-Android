@@ -29,7 +29,6 @@ describe('navigation guard', () => {
     sessionLoading: false,
     hasSession: true,
     profileType: 'STUDENT' as string | null | undefined,
-    roleFetchFailed: false,
   };
 
   it('allows public routes regardless of session or role', () => {
@@ -57,13 +56,15 @@ describe('navigation guard', () => {
       .toEqual({ action: 'allow' });
   });
 
-  it('waits while session/role resolve and surfaces role fetch failure', () => {
+  it('waits while session/role resolve, kabhi role-error nahi', () => {
     const segments = ['student', '(home)', 'student-home'];
     expect(decideNavigationGuard({ ...base, segments, sessionLoading: true }))
       .toEqual({ action: 'wait' });
     expect(decideNavigationGuard({ ...base, segments, profileType: undefined }))
       .toEqual({ action: 'wait' });
-    expect(decideNavigationGuard({ ...base, segments, profileType: undefined, roleFetchFailed: true }))
-      .toEqual({ action: 'role-error' });
+    // Slow network par role check fail ho to bhi sirf wait:
+    // layout apne aap dobara try karta hai, error screen nahi aati.
+    expect(decideNavigationGuard({ ...base, segments, profileType: undefined }))
+      .toEqual({ action: 'wait' });
   });
 });

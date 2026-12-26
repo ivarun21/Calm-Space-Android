@@ -5,6 +5,11 @@
  * failed with "file could not be found on this phone". The upload must
  * read the file (fetch) instead of gating on that legacy call.
  */
+import * as fs from 'fs';
+import * as path from 'path';
+
+import { friendlyCommunityMediaError, uploadCommunityMedia } from '@/lib/communityMedia';
+
 const mockUpload = jest.fn(async () => ({ error: null }));
 const mockGetPublicUrl = jest.fn((path: string) => ({
   data: { publicUrl: `https://example.supabase.co/storage/v1/object/public/media/${path}` },
@@ -18,11 +23,6 @@ jest.mock('@/lib/supabase', () => ({
   },
   SUPABASE_URL: 'https://example.supabase.co',
 }));
-
-import * as fs from 'fs';
-import * as path from 'path';
-
-import { friendlyCommunityMediaError, uploadCommunityMedia } from '@/lib/communityMedia';
 
 const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 const verifyOwner = async () => true;

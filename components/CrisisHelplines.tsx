@@ -1,5 +1,4 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { CRISIS_HELPLINES, crisisHelplineTelUrl } from '@/lib/crisisHelplines';
 import { callHelpline } from '@/lib/callHelpline';
 
@@ -11,7 +10,7 @@ import { callHelpline } from '@/lib/callHelpline';
 export default function CrisisHelplines() {
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>In crisis? Call now</Text>
+      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>In crisis? Call now</Text>
       {CRISIS_HELPLINES.map((helpline) => (
         <TouchableOpacity
           key={helpline.id}
@@ -20,8 +19,8 @@ export default function CrisisHelplines() {
           accessibilityRole="button"
           accessibilityLabel={`Call ${helpline.name} on ${helpline.displayNumber}`}
         >
-          <Text style={styles.name}>{helpline.name}</Text>
-          <Text style={styles.number}>{helpline.displayNumber}</Text>
+          <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpline.name}</Text>
+          <Text style={[styles.number, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpline.displayNumber}</Text>
           <Text style={styles.description}>{helpline.description}</Text>
         </TouchableOpacity>
       ))}
@@ -37,7 +36,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   heading: {
-    color: Colors.primary,
+    color: '#171233',
     fontSize: 20,
     fontWeight: 'bold',
     textAlign: 'center',
@@ -48,33 +47,33 @@ const styles = StyleSheet.create({
     minHeight: 56,
     marginBottom: 12,
     padding: 16,
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
     alignItems: 'center',
     elevation: 3,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 3,
-    borderWidth: 2,
-    borderColor: Colors.error,
+    borderWidth: 1,
+    borderColor: '#F3C6D8',
   },
   name: {
-    color: Colors.primary,
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
     marginBottom: 2,
     textAlign: 'center',
   },
   number: {
-    color: Colors.primary,
+    color: '#9D174D',
     fontSize: 22,
     fontWeight: 'bold',
     marginBottom: 2,
     textAlign: 'center',
   },
   description: {
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 13,
     textAlign: 'center',
   },

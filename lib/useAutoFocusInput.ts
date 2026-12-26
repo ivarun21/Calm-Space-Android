@@ -6,8 +6,10 @@
 // aur keyboard band reh jaata hai. Isliye interactions khatm hone ke
 // baad kuch baar focus try karo, aur app foreground mein wapas aane
 // par bhi cursor code box mein lao.
-import { useEffect, type RefObject } from 'react';
-import { AppState, InteractionManager, type TextInput } from 'react-native';
+import { useEffect, type ElementRef, type RefObject } from 'react';
+import { AppState, type TextInput } from 'react-native';
+
+import { runAfterInteractions } from './runAfterInteractions';
 
 export const AUTO_FOCUS_DELAYS_MS = [0, 150, 400, 800] as const;
 
@@ -21,7 +23,7 @@ export function scheduleAutoFocus(
 }
 
 export function useAutoFocusInput(
-  inputRef: RefObject<TextInput | null>,
+  inputRef: RefObject<ElementRef<typeof TextInput> | null>,
   active: boolean,
 ): void {
   useEffect(() => {
@@ -34,7 +36,7 @@ export function useAutoFocusInput(
       cancelScheduled = scheduleAutoFocus(() => inputRef.current?.focus());
     };
 
-    const task = InteractionManager.runAfterInteractions(() => {
+    const task = runAfterInteractions(() => {
       if (!cancelled) focusSoon();
     });
     // Authenticator app se code lekar wapas aane par keyboard phir

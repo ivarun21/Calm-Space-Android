@@ -1,5 +1,5 @@
-import React from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
@@ -19,18 +19,21 @@ export const ExpertMoodTab = ({
   onDeleteEntry
 }: ExpertMoodTabProps) => {
   return (
-    <ScrollView
-      style={{ flex: 1, width: '100%' }}
-      contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}
-      keyboardShouldPersistTaps="handled"
-    >
+    <View style={{ flex: 1, width: '100%' }}>
+      <ScreenHeader title="Stats" icon="bar-chart-outline" />
+      <ScrollView
+        style={{ flex: 1, width: '100%' }}
+        contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 16, paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }}
+        keyboardShouldPersistTaps="handled"
+      >
       <MoodCalendar
         moodHistory={moodHistory}
         dailyMoodEntries={dailyMoodEntries}
         todayMoodProgress={todayMoodProgress}
         onUpdateEntry={onUpdateEntry}
         onDeleteEntry={onDeleteEntry}
-      />
-    </ScrollView>
+        />
+      </ScrollView>
+    </View>
   );
 };

@@ -22,12 +22,20 @@ describe('admin announcement Overview mein, Logs saaf', () => {
 
   it('sender Recent Bookings ke upar, overview cards ke neeche hai', () => {
     const overview = read('components/admin/AdminOverview.tsx');
-    const cards = overview.indexOf('styles.cardGrid');
+    const cards = overview.indexOf('Bookings (7d)');
     const sender = overview.indexOf('{announcementSender ?');
     const bookings = overview.indexOf('>Recent bookings</Text>');
     expect(cards).toBeGreaterThan(-1);
     expect(sender).toBeGreaterThan(cards);
     expect(bookings).toBeGreaterThan(sender);
+  });
+
+  it('System Health ke saath Operational pill nahi hai, Refresh hai', () => {
+    const overview = read('components/admin/AdminOverview.tsx');
+    expect(overview).toContain('>System Health</Text>');
+    expect(overview).not.toContain('Operational');
+    expect(overview).not.toContain('operationalPill');
+    expect(overview).toContain('accessibilityLabel="Refresh overview"');
   });
 
   it('expert consultations student messages jaisi row use karta hai', () => {

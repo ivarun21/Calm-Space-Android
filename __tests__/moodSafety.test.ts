@@ -6,6 +6,7 @@ import {
   isCurrentMoodAccount,
   isValidLocalDateKey,
   promptableMoodSlot,
+  MOOD_TIME_SLOTS,
 } from '@/lib/moodSafety';
 
 describe('mood safety helpers', () => {
@@ -28,31 +29,27 @@ describe('mood safety helpers', () => {
     expect(gate.enter()).toBe(true);
   });
 
-  it('only prompts for the current slot; expired slots never queue', () => {
-    // 10:30 is inside slot_1 (8-11) but over an hour after it started:
-    // that check-in is skipped and never asked late.
-    expect(currentMoodSlot(new Date(2026, 11, 14, 10, 30))?.scheduleKey).toBe('slot_1');
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 10, 30), new Set())).toBeNull();
-    // Within the first hour of a slot it still prompts.
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 8, 30), new Set())?.scheduleKey)
+  it('din me sirf chhe slot, slot ke beech login par bhi mood poochha jata hai', () => {
+    expect(MOOD_TIME_SLOTS).toHaveLength(6);
+    // Slot ke beech me kabhi bhi aao, us slot ka mood poochha jayega.
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 10, 30), new Set())?.scheduleKey)
       .toBe('slot_1');
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 9, 0), new Set())?.scheduleKey)
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 10, 59), new Set())?.scheduleKey)
       .toBe('slot_1');
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 9, 1), new Set())).toBeNull();
-    // 12:00 is exactly one hour into slot_2 (11-13): still promptable,
-    // and slot_1 must not prompt even if missed.
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 12, 0), new Set())?.scheduleKey)
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 12, 59), new Set())?.scheduleKey)
       .toBe('slot_2');
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 12, 1), new Set())).toBeNull();
-    // Current slot already done: no prompt.
-    expect(promptableMoodSlot(new Date(2026, 11, 14, 12, 0), new Set(['slot_2'])))
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 20, 59), new Set())?.scheduleKey)
+      .toBe('slot_6');
+    // Ek slot ek hi baar: entry/handling ho jaye to dobara nahi.
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 10, 30), new Set(['slot_1'])))
       .toBeNull();
-    // Outside check-in hours: no prompt.
+    // Slot khatm ho jaye to woh wala nahi, sirf chalta slot.
+    expect(promptableMoodSlot(new Date(2026, 11, 14, 11, 0), new Set(['slot_1']))?.scheduleKey)
+      .toBe('slot_2');
+    // Chhe slot ke bahar mood nahi poochha jata.
     expect(promptableMoodSlot(new Date(2026, 11, 14, 7, 59), new Set())).toBeNull();
     expect(promptableMoodSlot(new Date(2026, 11, 14, 21, 0), new Set())).toBeNull();
-    // Window boundaries are start-inclusive, end-exclusive.
     expect(currentMoodSlot(new Date(2026, 11, 14, 11, 0))?.scheduleKey).toBe('slot_2');
-    expect(currentMoodSlot(new Date(2026, 11, 14, 20, 59))?.scheduleKey).toBe('slot_6');
   });
 
   it('counts progress by unique completed slots', () => {

@@ -3,10 +3,6 @@
  * row left in history), community photo/video limits with clear
  * messages for every role, and optimistic posting (no shaking box).
  */
-jest.mock('@/lib/supabase', () => ({
-  supabase: { storage: { from: jest.fn() } },
-}));
-
 import {
   friendlyCommunityMediaError,
   resolveCommunityMediaKind,
@@ -30,6 +26,10 @@ import {
   visibleSessionHistory,
 } from '@/lib/bookingDelete';
 import type { CommunityPost } from '@/types/Community';
+
+jest.mock('@/lib/supabase', () => ({
+  supabase: { storage: { from: jest.fn() } },
+}));
 
 const post = (id: string): CommunityPost => ({
   id,
@@ -103,12 +103,12 @@ describe('17. community photo/video limits and types', () => {
       uri: 'file:///p.jpg', type: 'image', fileSize: COMMUNITY_IMAGE_MAX_BYTES + 1,
     });
     expect(photo.ok).toBe(false);
-    if (!photo.ok) expect(photo.message).toContain('10 MB');
+    if (!photo.ok) expect(photo.message).not.toContain('MB');
     const video = validateCommunityMedia({
       uri: 'file:///v.mp4', type: 'video', fileSize: COMMUNITY_VIDEO_MAX_BYTES + 1,
     });
     expect(video.ok).toBe(false);
-    if (!video.ok) expect(video.message).toContain('50 MB');
+    if (!video.ok) expect(video.message).not.toContain('MB');
   });
 
   it('rejects a video longer than 3 minutes and unsupported types', () => {

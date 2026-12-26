@@ -1,18 +1,23 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
-import { supabase } from '@/lib/supabase';
+import { supabase, SUPABASE_URL } from '@/lib/supabase';
+import { recordAudit } from '@/lib/integrity';
 import { useAuth } from '@/providers/AuthProvider';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { mergePages, nextPageParam, pageRange } from '@/lib/pagination';
+import { FEED_MAX_PAGES, mergePages, nextPageParam, pageRange } from '@/lib/pagination';
 import type { CommunityPost, PostComment } from '@/types/Community';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { filterBlockedContent } from '@/lib/userSafety';
 import {
-  isMatchingCommunityAccount, isOwnedCommunityPost, isConfirmedCommunityPostDelete,
+  isOwnedCommunityPost, isConfirmedCommunityPostDelete,
   isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert,
   isValidCommunityPostText, isValidCommunityText,
-  normalizeJoinedProfile,
+  getOwnedCommunityMediaPath,
 } from '@/lib/communitySafety';
+import {
+  mapCommunityCommentRow, mapCommunityFeedRow,
+  mapLegacyCommunityComment, mapLegacyCommunityPost,
+} from '@/lib/communityFeed';
 import {
   friendlyCommunityMediaError,
   uploadCommunityMedia,
@@ -27,30 +32,42 @@ import {
   type CommunityPages,
 } from '@/lib/communityOptimistic';
 import { Alert } from '@/lib/appAlert';
+import { requestEventPush } from '@/lib/notificationService';
 
 /** Community feed for the signed-in expert. Must not expose stale account data.
  * Database RLS remains responsible for reads and writes server-side. */
-export const useCommunity = (userRegNo: string | undefined) => {
+export const useCommunity = (userRegNo: string | undefined, enabled: boolean = true) => {
   const { session } = useAuth();
   const viewerId = session?.user.id ?? null;
   const activeAccount = useRef(viewerId);
-  activeAccount.current = viewerId;
+  // Layout effect: query/async callbacks run after commit, so they
+  // always see the account from the latest render.
+  useLayoutEffect(() => {
+    activeAccount.current = viewerId;
+  }, [viewerId]);
   const deleting = useRef(new Set<string>());
   const posting = useRef(false);
   const commenting = useRef(false);
   const queryClient = useQueryClient();
   const { blockedIds } = useBlockedUsers(viewerId);
 
-  const verifiedViewer = async (expectedId: string) => {
-    const { data, error } = await supabase.auth.getUser();
-    return !error && isMatchingCommunityAccount(expectedId, data.user?.id) &&
-      activeAccount.current === expectedId;
-  };
+  // Har query/post par server se getUser() bulana slow tha aur
+  // account jaanch asal me session + RLS se hoti hai. Yahan sirf
+  // ye pakka karo ki screen ab bhi usi account par hai jiske
+  // liye kaam shuru hua tha.
+  const verifiedViewer = async (expectedId: string) =>
+    activeAccount.current === expectedId;
 
-  const { data: postPages, isLoading: loadingPosts, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+  const { data: postPages, isLoading: loadingPosts, isError: postsError, refetch: refetchPosts, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['community_posts', viewerId],
-    enabled: Boolean(viewerId),
+    // Expert home par community tab khule tabhi feed laao: pehle
+    // home khulte hi feed fetch hoti thi chahe tab khule hi na.
+    // Cache me padi feed band gate par bhi dikhti rehti hai.
+    enabled: Boolean(viewerId) && enabled,
     initialPageParam: 0,
+    // Memory limit: sabse taaza 200 posts (10 pages) se zyada
+    // phone par nahi rehte, chahe feed kitna bhi bada ho.
+    maxPages: FEED_MAX_PAGES,
     getNextPageParam: (lastPage: CommunityPost[], allPages: CommunityPost[][]) => nextPageParam(lastPage.length, allPages.length),
     queryFn: async ({ pageParam }: { pageParam: number }) => {
       if (!viewerId || !await verifiedViewer(viewerId)) {
@@ -59,7 +76,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
       const [from, to] = pageRange(pageParam);
       const { data, error } = await supabase
         .from('community_feed')
-        .select('*')
+        .select('id, author_id, author_name, author_username, author_profile_pic, author_type, content, media_url, media_type, created_at')
         .order('created_at', { ascending: false })
         .range(from, to);
 
@@ -73,23 +90,9 @@ export const useCommunity = (userRegNo: string | undefined) => {
           .order('created_at', { ascending: false })
           .range(from, to);
         if (legacyError) throw new Error('Community posts unavailable');
-        nextPosts = (legacy ?? []).map(post => {
-          const author = normalizeJoinedProfile(post.profiles);
-          return {
-          id: post.id,
-          author_id: post.profile_id || post.user_id,
-          author_name: author?.name || author?.username || 'User',
-          author_username: author?.username || author?.name || 'User',
-          author_profile_pic: author?.profile_picture_index || 0,
-          author_type: author?.type || 'STUDENT',
-          content: post.content,
-          media_url: post.media_url,
-          media_type: post.media_type,
-          created_at: post.created_at,
-          };
-        });
+        nextPosts = (legacy ?? []).map(post => mapLegacyCommunityPost(post, false));
       } else {
-        nextPosts = (data ?? []) as CommunityPost[];
+        nextPosts = ((data ?? []) as CommunityPost[]).map(row => mapCommunityFeedRow(row, false));
       }
       if (!await verifiedViewer(viewerId)) {
         throw new Error('Community account changed');
@@ -155,7 +158,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
       return false;
     }
     if (!isValidCommunityPostText(draft, Boolean(media))) {
-      Alert.alert('Invalid post', 'Add text or media, up to 5000 characters.');
+      Alert.alert('Invalid post', 'Add text or media.');
       return false;
     }
     posting.current = true;
@@ -174,32 +177,47 @@ export const useCommunity = (userRegNo: string | undefined) => {
       ['community_posts', owner],
       (data) => prependOptimisticPost(data, optimistic),
     );
+    let uploadedMediaUrl: string | null = null;
     try {
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
       const mediaUrl = media
         ? await uploadCommunityMedia(media.uri, media.type, owner, verifiedViewer, media)
         : null;
+      uploadedMediaUrl = mediaUrl;
       if (!await verifiedViewer(owner)) throw new Error('Account changed');
-      const createdAt = new Date().toISOString();
+      // created_at server ka default lagega: phone ki ghadi galat
+      // ho to post feed me galat jagah/time par dikhti thi.
       const { data, error } = await supabase.from('community_post').insert([{
         profile_id: owner,
         user_id: userRegNo,
         content: draft,
         media_url: mediaUrl,
         media_type: media?.type || null,
-        created_at: createdAt,
-      }]).select('id, profile_id').maybeSingle();
+      }]).select('id, profile_id, created_at').maybeSingle();
       if (error || !data || !isConfirmedCommunityPostInsert(data, owner)) {
         throw new Error('Post save not confirmed');
       }
       queryClient.setQueryData<CommunityPages>(
         ['community_posts', owner],
         (data2) => confirmOptimisticPost(data2, tempId, {
-          ...optimistic, id: data.id, media_url: mediaUrl, created_at: createdAt,
+          ...optimistic, id: data.id, media_url: mediaUrl,
+          created_at: typeof data.created_at === 'string' && data.created_at
+            ? data.created_at : optimistic.created_at,
         }),
       );
+      void recordAudit('community.post', 'community_post', String(data.id), {});
+      // Nayi post ka notification sabko, app band ho tab bhi.
+      void requestEventPush('community_post', String(data.id));
       return true;
     } catch (error) {
+      // The post did not save: remove the uploaded file so it does
+      // not stay behind as an orphan in storage.
+      if (uploadedMediaUrl) {
+        const mediaPath = getOwnedCommunityMediaPath(uploadedMediaUrl, owner, SUPABASE_URL);
+        if (mediaPath) {
+          await supabase.storage.from('media').remove([mediaPath]).catch(() => undefined);
+        }
+      }
       queryClient.setQueryData<CommunityPages>(
         ['community_posts', owner],
         (data) => removeOptimisticPost(data, tempId),
@@ -219,44 +237,31 @@ export const useCommunity = (userRegNo: string | undefined) => {
   };
 
   /** Comments for one post, blocked authors hidden. Null on failure. */
-  const fetchComments = async (postId: string): Promise<PostComment[] | null> => {
+  const fetchComments = async (postId: string, before?: string): Promise<PostComment[] | null> => {
     const owner = viewerId;
     if (!owner || !postId) return null;
     try {
       if (!await verifiedViewer(owner)) return null;
-      // Latest 200 comments only, reversed back to oldest-first: a
-      // viral post must not load and render thousands of rows.
-      const { data, error } = await supabase.from('community_comments')
-        .select('*').eq('post_id', postId)
+      // Page-page karke comments: pehle latest 200, before dekar purane
+      // aur. Hard limit nahi, poori history khulti hai.
+      let commentsQuery = supabase.from('community_comments')
+        .select('id, post_id, author_id, author_name, author_username, author_profile_pic, author_type, content, created_at').eq('post_id', postId);
+      if (before) commentsQuery = commentsQuery.lt('created_at', before);
+      const { data, error } = await commentsQuery
         .order('created_at', { ascending: false }).limit(200);
       let next: PostComment[];
       if (error) {
-        const { data: fallback, error: fallbackError } = await supabase
+        let fallbackQuery = supabase
           .from('post_comment')
           .select('id, post_id, profile_id, content, created_at, profiles(name, username, profile_picture_index, type)')
-          .eq('post_id', postId)
+          .eq('post_id', postId);
+        if (before) fallbackQuery = fallbackQuery.lt('created_at', before);
+        const { data: fallback, error: fallbackError } = await fallbackQuery
           .order('created_at', { ascending: false }).limit(200);
         if (fallbackError) throw new Error('Comments unavailable');
-        next = [...(fallback ?? [])].reverse().map(comment => {
-          const author = normalizeJoinedProfile(comment.profiles);
-          return {
-            id: comment.id,
-            post_id: comment.post_id,
-            author_id: comment.profile_id,
-            author_name: author?.name || author?.username || 'User',
-            author_username: author?.username || author?.name || 'User',
-            author_profile_pic: author?.profile_picture_index || 0,
-            author_type: author?.type || 'STUDENT',
-            content: comment.content,
-            created_at: comment.created_at,
-            isExpert: author?.type === 'EXPERT',
-          };
-        });
+        next = [...(fallback ?? [])].reverse().map(comment => mapLegacyCommunityComment(comment, false));
       } else {
-        next = [...(data ?? [])].reverse().map(comment => ({
-          ...comment,
-          isExpert: comment.author_type === 'EXPERT',
-        }));
+        next = [...(data ?? [])].reverse().map(comment => mapCommunityCommentRow(comment, false));
       }
       if (!await verifiedViewer(owner)) return null;
       return filterBlockedContent(next, blockedIds, owner);
@@ -286,6 +291,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
       if (error || !isConfirmedCommunityCommentInsert(data, owner, postId)) {
         throw new Error('Comment save not confirmed');
       }
+      void recordAudit('community.comment', 'community_post', postId, {});
       return activeAccount.current === owner;
     } catch {
       if (activeAccount.current === owner) {
@@ -318,7 +324,7 @@ export const useCommunity = (userRegNo: string | undefined) => {
 
   return {
     posts: viewerId ? filterBlockedContent(posts, blockedIds, viewerId) : [],
-    loadingPosts,
+    loadingPosts, postsError, refetchPosts,
     fetchNextPage, hasNextPage: Boolean(hasNextPage), isFetchingNextPage,
     deletePost,
     createPost,

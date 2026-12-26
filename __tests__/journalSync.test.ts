@@ -1,16 +1,20 @@
 import {
-  fetchRemoteJournal, fromGratitudeRow, fromJournalRow, mergeJournalEntries,
-  pushJournalEntries, syncGratitudeDay, toGratitudeRow, toJournalRow,
+  fetchRemoteJournal, fromGratitudeRow, fromJournalRow, mergeGratitudeEntries,
+  mergeJournalEntries, pushJournalEntries, syncGratitudeDay, syncJournalDay,
+  toGratitudeRow, toJournalRow,
 } from '@/lib/journalSync';
+import { LOCKED_TEXT } from '@/lib/privateDataCrypto';
 
 /** Minimal supabase-shaped fake: chainable, thenable query builder. */
 function fakeClient(results: Record<string, { data: unknown; error: unknown }>) {
   const upserts: { table: string; rows: unknown }[] = [];
+  const deletes: string[] = [];
   const client = {
     from(table: string) {
       const chain: Record<string, unknown> = {
         select: () => chain, eq: () => chain, order: () => chain,
-        limit: () => chain, delete: () => chain,
+        limit: () => chain,
+        delete: () => { deletes.push(table); return chain; },
         upsert: (rows: unknown) => {
           upserts.push({ table, rows });
           return Promise.resolve({ error: null });
@@ -21,7 +25,7 @@ function fakeClient(results: Record<string, { data: unknown; error: unknown }>) 
       return chain;
     },
   };
-  return { client: client as never, upserts };
+  return { client: client as never, upserts, deletes };
 }
 
 describe('journal server sync mapping', () => {
@@ -79,5 +83,43 @@ describe('journal server sync mapping', () => {
       timestamp: '2026-12-16T10:00:00.000Z',
     }], client);
     expect(upserts).toEqual([]);
+  });
+
+  it('locked placeholders never win a merge or reach local save', () => {
+    const locked = [{ date: '2026-12-16', text: LOCKED_TEXT, updatedAt: '2026-12-16T12:00:00.000Z' }];
+    const real = [{ date: '2026-12-16', text: 'asli entry', updatedAt: '2026-12-16T09:00:00.000Z' }];
+    expect(mergeJournalEntries(locked, real).map((e) => e.text)).toEqual(['asli entry']);
+    expect(mergeJournalEntries(real, locked).map((e) => e.text)).toEqual(['asli entry']);
+    expect(mergeJournalEntries(locked, locked)).toEqual([]);
+    const gratitude = mergeGratitudeEntries(
+      [{ id: 'a', date: '2026-12-16', items: [LOCKED_TEXT, 'Family'], timestamp: '2026-12-16T09:00:00.000Z' }],
+      [{ id: 'b', date: '2026-12-15', items: [LOCKED_TEXT], timestamp: '2026-12-15T09:00:00.000Z' }],
+    );
+    expect(gratitude).toHaveLength(1);
+    expect(gratitude[0].items).toEqual(['Family']);
+  });
+
+  it('locked entries are never pushed or saved over server ciphertext', async () => {
+    const { client, upserts, deletes } = fakeClient({});
+    await pushJournalEntries('u1',
+      [{ date: '2026-12-16', text: LOCKED_TEXT, updatedAt: '2026-12-16T12:00:00.000Z' }],
+      [{ id: 'g', date: '2026-12-16', items: [LOCKED_TEXT, 'Family'], timestamp: '2026-12-16T12:00:00.000Z' }],
+      client);
+    await syncJournalDay('u1', '2026-12-16', LOCKED_TEXT, client);
+    await syncGratitudeDay('u1',
+      { id: 'g', date: '2026-12-16', items: [LOCKED_TEXT], timestamp: '2026-12-16T12:00:00.000Z' },
+      client);
+    expect(upserts).toEqual([]);
+    expect(deletes).toEqual([]);
+  });
+
+  it('blank gratitude save deletes that day on the server', async () => {
+    const { client, upserts, deletes } = fakeClient({});
+    await syncGratitudeDay('u1', {
+      id: 'g', date: '2026-12-16', items: ['', '  '],
+      timestamp: '2026-12-16T10:00:00.000Z',
+    }, client);
+    expect(upserts).toEqual([]);
+    expect(deletes).toEqual(['gratitude_entries']);
   });
 });

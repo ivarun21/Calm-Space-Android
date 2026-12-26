@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useState } from 'react';
 import {
   Animated,
   PanResponder,
@@ -28,14 +29,12 @@ export function QuotedBlock({
       accessibilityLabel={`Reply to ${target.senderName}: ${quotePreview(target.text)}`}
     >
       <Text
-        style={[styles.quoteName, onMine ? styles.quoteNameOnMine : styles.quoteNameOnTheirs]}
-        numberOfLines={1}
-      >
+        style={[styles.quoteName, onMine ? styles.quoteNameOnMine : styles.quoteNameOnTheirs, { flexShrink: 1 }]}
+       numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
         {target.senderName}
       </Text>
       <Text
         style={[styles.quoteText, onMine ? styles.quoteTextOnMine : styles.quoteTextOnTheirs]}
-        numberOfLines={2}
       >
         {quotePreview(target.text)}
       </Text>
@@ -54,10 +53,10 @@ export function ReplyBar({
   return (
     <View style={styles.bar}>
       <View style={styles.barText}>
-        <Text style={styles.barName} numberOfLines={1}>
+        <Text style={[styles.barName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           Reply to {target.senderName}
         </Text>
-        <Text style={styles.barPreview} numberOfLines={1}>
+        <Text style={styles.barPreview}>
           {quotePreview(target.text)}
         </Text>
       </View>
@@ -68,7 +67,7 @@ export function ReplyBar({
         style={styles.barClose}
         activeOpacity={0.6}
       >
-        <Text style={styles.barCloseText}>✕</Text>
+        <Ionicons name="close" size={16} color="#4B4560" />
       </TouchableOpacity>
     </View>
   );
@@ -86,36 +85,34 @@ export function SwipeToReply({
   onReply: () => void;
   children: React.ReactNode;
 }) {
-  const translateX = useRef(new Animated.Value(0)).current;
-  const onReplyRef = useRef(onReply);
-  onReplyRef.current = onReply;
+  const [translateX] = useState(() => new Animated.Value(0));
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_event, gesture) =>
-        gesture.dx > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.6,
-      onPanResponderMove: (_event, gesture) => {
-        translateX.setValue(Math.max(0, Math.min(gesture.dx, 84)));
-      },
-      onPanResponderRelease: (_event, gesture) => {
-        if (gesture.dx >= REPLY_TRIGGER) onReplyRef.current();
-        Animated.spring(translateX, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 0,
-          speed: 24,
-        }).start();
-      },
-      onPanResponderTerminate: () => {
-        Animated.spring(translateX, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 0,
-          speed: 24,
-        }).start();
-      },
-    }),
-  ).current;
+  // Handlers har render taaza bante hain, isliye swipe hamesha
+  // sabse naya onReply bulata hai.
+  const panResponder = PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, gesture) =>
+      gesture.dx > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.6,
+    onPanResponderMove: (_event, gesture) => {
+      translateX.setValue(Math.max(0, Math.min(gesture.dx, 84)));
+    },
+    onPanResponderRelease: (_event, gesture) => {
+      if (gesture.dx >= REPLY_TRIGGER) onReply();
+      Animated.spring(translateX, {
+        toValue: 0,
+        useNativeDriver: true,
+        bounciness: 0,
+        speed: 24,
+      }).start();
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(translateX, {
+        toValue: 0,
+        useNativeDriver: true,
+        bounciness: 0,
+        speed: 24,
+      }).start();
+    },
+  });
 
   return (
     <Animated.View
@@ -123,7 +120,7 @@ export function SwipeToReply({
       {...panResponder.panHandlers}
     >
       <Pressable
-        onLongPress={() => onReplyRef.current()}
+        onLongPress={onReply}
         delayLongPress={350}
         accessibilityHint="Long press or swipe right to reply"
       >

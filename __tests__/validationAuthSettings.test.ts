@@ -85,18 +85,17 @@ describe('auth/settings screens wire the validators in', () => {
 
   it('register validates every field locally before uniqueness checks', () => {
     const src = read('src/features/auth/screens/StudentRegisterScreen.tsx');
-    for (const fn of [
-      'validateName', 'validateEmail', 'validatePhone',
-      'validateRegistrationNumber', 'validateEnum', 'validateDateOfBirth',
-      'validateNewPassword',
-    ]) {
+    // Username/phone/faculty/DOB Settings mein hain aur
+    // registration number Update Your Profile page par hai
+    // (Varun, 25 Dec 2026), signup halka hai.
+    for (const fn of ['validateName', 'validateEmail', 'validateNewPassword']) {
       expect(src).toContain(fn);
     }
-    // Local DOB validation must come before the network checks.
-    expect(src.indexOf('validateDateOfBirth')).toBeLessThan(src.indexOf('await checkPhoneExists'));
-    // Normalized values are what gets stored.
     expect(src).toContain('validated.email');
-    expect(src).toContain('validated.dobIso');
+    const settings = read('components/settings/AccountSettingsSection.tsx');
+    for (const fn of ['validatePhone', 'validateDateOfBirth', 'checkUsernameExists', 'checkPhoneExists']) {
+      expect(settings).toContain(fn);
+    }
   });
 
   it('account settings validates changed phone and bio centrally', () => {
@@ -116,8 +115,10 @@ describe('auth/settings screens wire the validators in', () => {
     const src = read('components/settings/MfaSettingsSection.tsx');
     expect(src).toContain('maxLength={INPUT_LIMITS.existingPassword}');
     expect(src).toContain('!password.trim()');
-    // Code fields stay digits-only, exactly 6.
-    expect(src).toContain("replace(/\\D/g, '').slice(0, 6)");
+    // Code fields PinBoxes se hain: digits-only, exactly 6 wahi rakhta hai.
+    expect(src).toContain('<PinBoxes');
+    expect(read('components/PinBoxes.tsx'))
+      .toContain("replace(/\\D/g, '').slice(0, 6)");
   });
 
   it('change-password screens treat a whitespace-only current password as empty', () => {

@@ -1,60 +1,49 @@
+import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
+import { useRef, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
-import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
-import { accountDeletionExtraKeys } from '@/lib/localDataCleanup';
-import { journalStorageKeys, toolkitGratitudeKey, legacyToolkitGratitudeKey } from '@/lib/journalStorage';
-import { chatAliasKeysForUser } from '@/lib/chatAliasStorage';
-import { chatClearKeysForUser } from '@/lib/chatClearStorage';
+import { useProfile, useDeleteAccount } from '@/api/Profile';
+import { legacyToolkitGratitudeKey } from '@/lib/journalStorage';
+import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { handleLogout } from '@/api/OtherMethods';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
+import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
+import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
-import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
 import { exportMyData } from '@/lib/dataExport';
-import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
+import { isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
-import { facultyLabel } from '@/constants/courses';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 export default function ExpertSetting() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-
-  // Settings states
-  const [selectedProfilePic, setSelectedProfilePic] = useState(0);
-  const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
-  const [choosePicModal, setChoosePicModal] = useState(false);
-  const photoSaveInFlight = useRef(false);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
   const { session } = useAuth();
   const currentUserId = session?.user.id ?? null;
-  const currentUserRef = useRef(currentUserId);
-  currentUserRef.current = currentUserId;
-  const { data: profile, refetch: refetchProfile, isRefetching } = useProfile(currentUserId);
-  const updateProfilePicture = useUpdateProfilePicture();
+  const { data: profile } = useProfile(currentUserId);
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const safeProfile = profile?.id === currentUserId ? profile : null;
-  const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
-    ? selectedProfilePic : 0;
+  const visibleProfilePhoto = safeProfile && isValidProfilePhotoIndex(safeProfile.profile_picture_index, profilePics.length)
+    ? safeProfile.profile_picture_index : 0;
 
   // Account deletion (Play compliance): same flow as student settings.
   const performDeleteAccount = async () => {
@@ -77,16 +66,10 @@ export default function ExpertSetting() {
             // key set as student settings) before reporting success.
             // Cleanup failure must not be reported as failed deletion.
             try {
-              const savedKeys = await AsyncStorage.getAllKeys();
-              await AsyncStorage.multiRemove([
-                ...journalStorageKeys(deletedUserId),
-                toolkitGratitudeKey(deletedUserId),
-                ...chatAliasKeysForUser(deletedUserId, savedKeys),
-                ...chatClearKeysForUser(deletedUserId, savedKeys),
-                ...(legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : []),
-                ...accountDeletionExtraKeys(deletedUserId, savedKeys),
-                profilePhotoStorageKey(deletedUserId),
-              ]);
+              await clearLocalAccountData(
+                deletedUserId,
+                legacyReg ? [legacyToolkitGratitudeKey(legacyReg)] : [],
+              );
             } catch {
               logger.error('Local cleanup after account deletion was not completed');
             } finally {
@@ -106,235 +89,109 @@ export default function ExpertSetting() {
     setDeleteGateVisible(true);
   };
 
-  // Never display or import an avatar stored under a previous account.
-  useEffect(() => {
-    let active = true;
-    setSelectedProfilePic(0);
-    setPhotoOwnerId(null);
-    setChoosePicModal(false);
-
-    if (!currentUserId || profile?.id !== currentUserId) {
-      return () => { active = false; };
-    }
-
-    const loadProfilePic = async () => {
-      const remoteIndex = profile.profile_picture_index;
-      if (isValidProfilePhotoIndex(remoteIndex, profilePics.length)) {
-        if (active && currentUserRef.current === currentUserId) {
-          setSelectedProfilePic(remoteIndex);
-          setPhotoOwnerId(currentUserId);
-        }
-        try {
-          await AsyncStorage.setItem(profilePhotoStorageKey(currentUserId), String(remoteIndex));
-        } catch {
-          logger.warn('Unable to cache expert profile photo');
-        }
-        return;
-      }
-
-      try {
-        const stored = await AsyncStorage.getItem(profilePhotoStorageKey(currentUserId));
-        const candidate = stored === null ? NaN : Number(stored);
-        if (active && currentUserRef.current === currentUserId) {
-          setSelectedProfilePic(isValidProfilePhotoIndex(candidate, profilePics.length) ? candidate : 0);
-          setPhotoOwnerId(currentUserId);
-        }
-      } catch {
-        if (active && currentUserRef.current === currentUserId) setPhotoOwnerId(currentUserId);
-      }
-    };
-    void loadProfilePic();
-    return () => { active = false; };
-  }, [currentUserId, profile?.id, profile?.profile_picture_index]);
-
-  useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }).start();
-  }, [fadeAnim]);
-
-  const handleSelectExpertProfilePic = async (index: number) => {
-    const owner = currentUserId;
-    if (!owner || safeProfile?.id !== owner || photoSaveInFlight.current ||
-        !isValidProfilePhotoIndex(index, profilePics.length)) return;
-    photoSaveInFlight.current = true;
-    setLoading(true);
-    setChoosePicModal(false);
-
-    try {
-      const { data: identity, error: authError } = await supabase.auth.getUser();
-      if (authError || identity.user?.id !== owner || currentUserRef.current !== owner) {
-        throw new Error('Stale profile session');
-      }
-
-      // Only publish the new selection after the server confirms the row.
-      await updateProfilePicture.mutateAsync({ id: owner, profilePictureIndex: index });
-      if (currentUserRef.current !== owner) return;
-      setSelectedProfilePic(index);
-      setPhotoOwnerId(owner);
-
-      try {
-        await AsyncStorage.setItem(profilePhotoStorageKey(owner), String(index));
-      } catch {
-        // The server change succeeded; cache failure is not a failed save.
-        logger.warn('Unable to cache expert profile photo');
-      }
-    } catch {
-      if (currentUserRef.current === owner) {
-        Alert.alert('Save failed', 'Unable to update your profile photo. Please try again.');
-      }
-    } finally {
-      photoSaveInFlight.current = false;
-      setLoading(false);
-    }
-  };
-
-
   const confirmLogout = () => {
+    if (loggingOut) return;
     Alert.alert('Logout', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Logout', style: 'destructive', onPress: () => { void handleLogout(); } },
+      { text: 'Logout', style: 'destructive', onPress: () => {
+        setLoggingOut(true);
+        void handleLogout().finally(() => setLoggingOut(false));
+      } },
     ]);
   };
 
   return (
     <LinearGradient
-      colors={[Colors.background, Colors.backgroundLight, Colors.accentLight]}
+      colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
       style={styles.container}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={{ width: 44 }} />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Settings</Text>
-        <TouchableOpacity
-          style={[styles.refreshButton, (loading || isRefetching) && { opacity: 0.5 }]}
-          onPress={() => { void refetchProfile(); }}
-          disabled={loading || isRefetching}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh profile"
-          accessibilityState={{ disabled: loading || isRefetching, busy: isRefetching }}
-        >
-          <Ionicons name="refresh" size={20} color={Colors.primary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Settings" icon="settings-outline" />
 
       {/* Profile Section with ScrollView */}
-      <ScrollView
+      <ScrollView removeClippedSubviews={false}
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: GLASS_TAB_BAR_SPACE + keyboardInset }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.settingContainer}>
-          <Animated.View style={[styles.profilePicContainer, { opacity: fadeAnim }]}>
-            <View style={{
-              shadowColor: Colors.shadow,
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.3,
-              shadowRadius: 10,
-            }}>
-              <Image source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.profilePic} accessibilityLabel="Profile photo" />
+          {/* Personal Settings ek button mein, Admin jaisa:
+              button ke aage DP, click par alag page jisme
+              Edit button aur user details hain. */}
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={() => router.push('/expert/personal-settings' as never)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Personal Settings"
+          >
+            <View style={styles.logoutContent}>
+              <View style={styles.logoutIconContainer}>
+                <Ionicons name="person-outline" size={24} color="#171233" />
+              </View>
+              <View style={styles.logoutTextContainer}>
+                <Text style={[styles.logoutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Personal Settings</Text>
+                <Text style={styles.logoutSubtext}>{safeProfile?.name ? safeProfile.name : 'Profile and account'}</Text>
+              </View>
+              <Image
+                source={profilePics[visibleProfilePhoto]}
+                defaultSource={profilePics[0]}
+                style={styles.buttonDp}
+                accessibilityLabel="Profile photo"
+              />
+              <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
-          </Animated.View>
-
-          <TouchableOpacity style={[styles.editPhotoBtn, loading && { opacity: 0.6 }]} onPress={() => setChoosePicModal(true)} disabled={loading} accessibilityState={{ disabled: loading, busy: loading }}>
-            <Text style={styles.editPhotoText} numberOfLines={1}>{loading ? 'Saving...' : 'Edit your profile photo'}</Text>
           </TouchableOpacity>
 
-          {/* Expert Information */}
-          <View style={styles.infoBox}>
-            <View style={styles.sectionTitleRow}>
-              <Ionicons name="person-circle" size={24} color={Colors.primary} />
-              <Text style={styles.sectionTitle} numberOfLines={1}>Expert Information</Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
-                <Ionicons name="person-outline" size={22} color={Colors.primary} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Full Name</Text>
-                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.name}</Text>
-              </View>
-            </View>
-
-            <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
-                <Ionicons name="id-card-outline" size={22} color={Colors.primary} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Registration ID</Text>
-                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.registration_number}</Text>
-              </View>
-            </View>
-
-            <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
-                <Ionicons name="mail-outline" size={22} color={Colors.primary} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={styles.infoLabel}>Email</Text>
-                <Text style={styles.infoValue} numberOfLines={1}>{safeProfile?.email}</Text>
-              </View>
-            </View>
-
-            {facultyLabel(safeProfile?.course) && (
-              <View style={styles.infoRow}>
-                <View style={styles.statIcon}>
-                  <Ionicons name="school-outline" size={22} color={Colors.primary} />
-                </View>
-                <View style={styles.statContent}>
-                  <Text style={styles.infoLabel}>Faculty</Text>
-                  <Text style={styles.infoValue}>{facultyLabel(safeProfile?.course)}</Text>
-                </View>
-              </View>
-            )}
-
-            <View style={styles.infoRow}>
-                <View style={styles.statIcon}>
-                  <Ionicons name="chatbubble-ellipses-outline" size={22} color={Colors.primary} />
-                </View>
-                <View style={styles.statContent}>
-                  <Text style={styles.infoLabel}>Bio</Text>
-                  <Text style={styles.infoValue}>{safeProfile?.bio?.trim() || 'No bio yet'}</Text>
-              </View>
-            </View>
-          </View>
-
-          <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
+          {/* SOS, Need Help aur Export main Settings par hi rahenge. */}
+          <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="prefs" />
         <MfaSettingsSection />
         <PasskeySettingsSection />
 
         {/* Legal */}
-        <Text style={styles.menuGroupTitle}>Legal</Text>
+        <Text style={[styles.menuGroupTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Legal</Text>
         <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/settings/privacy')} accessibilityRole="button" accessibilityLabel="Privacy Policy">
-          <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} />
-          <Text style={styles.menuText} numberOfLines={1}>Privacy Policy</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+          <Ionicons name="shield-checkmark-outline" size={20} color={'#5B4BC4'} />
+          <Text style={[styles.menuText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Privacy Policy</Text>
+          <Ionicons name="chevron-forward" size={18} color={'#4B4560'} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/term')} accessibilityRole="button" accessibilityLabel="Terms of Service">
-          <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
-          <Text style={styles.menuText} numberOfLines={1}>Terms of Service</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+          <Ionicons name="document-text-outline" size={20} color={'#5B4BC4'} />
+          <Text style={[styles.menuText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Terms of Service</Text>
+          <Ionicons name="chevron-forward" size={18} color={'#4B4560'} />
         </TouchableOpacity>
 
         {/* Account */}
-        <Text style={styles.menuGroupTitle}>Account</Text>
+        <Text style={[styles.menuGroupTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Account</Text>
         <TouchableOpacity style={styles.menuBtn} onPress={() => router.push('/expert/change-password')} accessibilityRole="button" accessibilityLabel="Change Password">
-          <Ionicons name="key-outline" size={20} color={Colors.primary} />
-          <Text style={styles.menuText} numberOfLines={1}>Change Password</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+          <Ionicons name="key-outline" size={20} color={'#5B4BC4'} />
+          <Text style={[styles.menuText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change Password</Text>
+          <Ionicons name="chevron-forward" size={18} color={'#4B4560'} />
         </TouchableOpacity>
+
+        <BlockedUsersSection userId={currentUserId} />
 
         {/* Logout sits apart from the menu and asks first, so a stray
             tap never signs the user out. */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={confirmLogout} accessibilityRole="button" accessibilityLabel="Logout">
-          <Ionicons name="log-out-outline" size={20} color={Colors.error} />
-          <Text style={styles.logoutText} numberOfLines={1}>Logout</Text>
+        <TouchableOpacity style={[styles.logoutButton, loggingOut && { opacity: 0.6 }]} onPress={confirmLogout} activeOpacity={0.8} disabled={loggingOut} accessibilityRole="button" accessibilityLabel="Logout" accessibilityState={{ disabled: loggingOut, busy: loggingOut }}>
+          <View style={styles.logoutContent}>
+            <View style={styles.logoutIconContainer}>
+              <Ionicons name="log-out-outline" size={24} color="#D64570" />
+            </View>
+            <View style={styles.logoutTextContainer}>
+              <Text style={[styles.logoutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{loggingOut ? 'Logging out...' : 'Logout'}</Text>
+              <Text style={styles.logoutSubtext}>Log out of your account</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
+          </View>
         </TouchableOpacity>
 
         {/* Delete Account Button (Compliance Required) */}
         <TouchableOpacity style={styles.deleteBtn} onPress={handleDeleteAccount} accessibilityRole="button" accessibilityLabel="Delete Account and Data">
-          <Ionicons name="trash-outline" size={20} color={Colors.error} />
-          <Text style={styles.logoutText} numberOfLines={1}>Delete Account & Data</Text>
+          <Ionicons name="trash-outline" size={20} color={'#B3261E'} />
+          <Text style={[styles.logoutText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete Account & Data</Text>
         </TouchableOpacity>
+        <AppVersionFooter />
         </View>
       </ScrollView>
 
@@ -345,12 +202,6 @@ export default function ExpertSetting() {
         onExport={async () => { if (currentUserId) await exportMyData(currentUserId, safeProfile); }}
         onConfirmed={() => { void performDeleteAccount(); }}
       />
-      <ProfilePhotoChooser
-        visible={choosePicModal}
-        selectedIndex={visibleProfilePhoto}
-        onSelect={(index) => { void handleSelectExpertProfilePic(index); }}
-        onClose={() => setChoosePicModal(false)}
-      />
       <PanelTabBar panel="expert" active="settings" />
     </LinearGradient>
   );
@@ -359,6 +210,7 @@ export default function ExpertSetting() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F0E7FA',
   },
   header: {
     flexDirection: 'row',
@@ -367,7 +219,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(247, 240, 254, 0.9)',
   },
   backButton: {
     padding: 8,
@@ -377,24 +229,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backButtonText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 16,
     fontWeight: '600',
   },
   headerTitle: {
-    color: Colors.primary,
+    color: '#171233',
     fontSize: 20,
     fontWeight: 'bold',
     flex: 1,
     textAlign: 'center',
     paddingHorizontal: 8,
-  },
-  refreshButton: {
-    padding: 8,
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   scrollView: {
     flex: 1,
@@ -413,10 +258,10 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     marginBottom: 16,
     borderWidth: 4,
-    borderColor: Colors.accent,
-    shadowColor: Colors.shadow,
+    borderColor: '#9B8CE0',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 8,
     alignSelf: 'center',
@@ -430,29 +275,29 @@ const styles = StyleSheet.create({
   editPhotoBtn: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: 20,
+    backgroundColor: '#5B4BC4',
+    borderRadius: 24,
     paddingVertical: 10,
     paddingHorizontal: 24,
     marginBottom: 24,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.12,
     shadowRadius: 3.84,
     elevation: 5,
   },
   editPhotoText: {
-    color: Colors.white,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
     textAlign: 'center',
   },
   infoBox: {
-    backgroundColor: Colors.white,
-    borderRadius: 16,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
     padding: 20,
     marginBottom: 20,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -467,7 +312,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     flex: 1,
     minWidth: 0,
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 18,
     fontWeight: 'bold',
     marginLeft: 8,
@@ -477,15 +322,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 16,
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     borderRadius: 12,
     marginBottom: 8,
   },
   statIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.accentLight,
+    borderRadius: 24,
+    backgroundColor: '#EFE9FB',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -495,19 +340,19 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   infoLabel: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 14,
     fontWeight: '600',
     marginBottom: 2,
   },
   infoValue: {
-    color: Colors.text,
+    color: '#171233',
     fontSize: 16,
     fontWeight: '500',
   },
   menuGroupTitle: {
     alignSelf: 'flex-start',
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 1,
@@ -521,33 +366,65 @@ const styles = StyleSheet.create({
     gap: 12,
     width: '100%',
     minHeight: 56,
-    backgroundColor: Colors.white,
-    borderRadius: 16,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E7E0F5',
     paddingHorizontal: 16,
     marginBottom: 10,
   },
   menuText: {
     flex: 1,
-    color: Colors.text,
+    color: '#171233',
     fontSize: 16,
     fontWeight: '600',
   },
-  logoutBtn: {
+  // Logout button waisa hi jaisa Admin panel mein hai: card par
+  // icon gola, Logout aur neeche chhoti line, aage chevron.
+  logoutButton: {
+    width: '100%',
+    minHeight: 44,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
+    overflow: 'hidden',
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  logoutContent: {
     flexDirection: 'row',
     alignItems: 'center',
+    padding: 16,
+  },
+  logoutIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FBDCE6',
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    width: '100%',
-    minHeight: 56,
-    backgroundColor: Colors.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.error,
-    paddingHorizontal: 16,
-    marginTop: 28,
-    marginBottom: 10,
+    marginRight: 16,
+  },
+  logoutTextContainer: {
+    flex: 1,
+    minWidth: 0,
+  },
+  logoutTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#171233',
+    marginBottom: 2,
+  },
+  logoutSubtext: {
+    fontSize: 13,
+    color: '#4B4560',
+  },
+  buttonDp: {
+    width: 40, height: 40, borderRadius: 20, marginRight: 8,
   },
   deleteBtn: {
     flexDirection: 'row',
@@ -556,15 +433,15 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
     minHeight: 56,
-    backgroundColor: '#F7F2FC',
-    borderRadius: 16,
+    backgroundColor: '#FBDCE6',
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: Colors.error,
+    borderColor: '#B3261E',
     paddingHorizontal: 16,
     marginBottom: 10,
   },
   logoutText: {
-    color: Colors.error,
+    color: '#B3261E',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -583,10 +460,10 @@ const styles = StyleSheet.create({
     height: 130,
     marginBottom: 16,
     borderWidth: 4,
-    borderColor: Colors.accent,
-    shadowColor: Colors.shadow,
+    borderColor: '#9B8CE0',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 8,
   },
@@ -597,45 +474,45 @@ const styles = StyleSheet.create({
     resizeMode: 'cover',
   },
   exEditPhotoBtn: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
     paddingVertical: 10,
     paddingHorizontal: 20,
     marginBottom: 30,
     borderWidth: 2,
-    borderColor: Colors.primary,
-    shadowColor: Colors.shadow,
+    borderColor: '#5B4BC4',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.12,
     shadowRadius: 3.84,
     elevation: 5,
   },
   exEditPhotoText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 14,
     fontWeight: '600',
   },
   exInfoBox: {
-    backgroundColor: Colors.white,
-    borderRadius: 16,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
     padding: 20,
     width: '100%',
     marginBottom: 20,
-    shadowColor: Colors.shadow,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
     elevation: 6,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E7E0F5',
   },
   exInfoLabel: {
-    color: Colors.textSecondary,
+    color: '#4B4560',
     fontSize: 14,
     fontWeight: '500',
   },
   exInfoValue: {
-    color: Colors.text,
+    color: '#171233',
     fontSize: 18,
     fontWeight: 'bold',
   },
@@ -643,13 +520,13 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#E7E0F5',
   },
   exSectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     marginLeft: 8,
-    color: Colors.primary,
+    color: '#5B4BC4',
     textShadowColor: 'rgba(0, 0, 0, 0.1)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 1,
@@ -663,7 +540,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -673,7 +550,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   exLogoutBtn: {
-    backgroundColor: Colors.white,
+    backgroundColor: '#F7F0FE',
     borderRadius: 25,
     paddingVertical: 12,
     paddingHorizontal: 40,
@@ -682,15 +559,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: Colors.error,
-    shadowColor: Colors.shadow,
+    borderColor: '#B3261E',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.23,
+    shadowOpacity: 0.12,
     shadowRadius: 2.62,
     elevation: 4,
   },
   exLogoutText: {
-    color: Colors.error,
+    color: '#B3261E',
     fontWeight: 'bold',
     fontSize: 16,
     letterSpacing: 1,
@@ -713,7 +590,7 @@ const styles = StyleSheet.create({
   exInfoItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.backgroundLight,
+    backgroundColor: '#EFE9FB',
     borderRadius: 12,
     padding: 16,
     flex: 1,

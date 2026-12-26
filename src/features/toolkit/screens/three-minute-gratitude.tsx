@@ -1,4 +1,8 @@
+import { topSafePadding } from '@/lib/topSafePadding';
+import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@/providers/AuthProvider';
@@ -9,16 +13,19 @@ import { fetchRemoteJournal, syncGratitudeDay } from '@/lib/journalSync';
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { validateText } from '@/lib/validation';
-
-const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppState, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
+import { AutoRetry } from '@/components/AutoRetry';
+
+const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 interface GratitudeEntry {
   id: string;
@@ -48,8 +55,10 @@ export default function ThreeMinuteGratitude() {
   const { session, loading: authLoading } = useAuth();
   const userId = session?.user.id ?? null;
   const { data: profile } = useProfile(userId);
+  const profileId = profile?.id;
+  const registrationNumber = profile?.registration_number;
   const activeUserRef = useRef(userId);
-  activeUserRef.current = userId;
+  useLayoutEffect(() => { activeUserRef.current = userId; }, [userId]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadRetryNonce, setLoadRetryNonce] = useState(0);
@@ -58,6 +67,8 @@ export default function ThreeMinuteGratitude() {
   const [gratitudeEntries, setGratitudeEntries] = useState<GratitudeEntry[]>([]);
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [visibleHistoryCount, setVisibleHistoryCount] = useState(30);
+  const gratitudeEntriesRef = useRef<GratitudeEntry[]>([]);
   const saveInFlight = useRef(false);
   // True when the server copy could not be fetched: saving then
   // could overwrite an unseen server entry, so re-check first.
@@ -102,8 +113,10 @@ export default function ThreeMinuteGratitude() {
   // immediately hides the previous user's entries. This effect depends
   // only on the account, so a late profile fetch cannot wipe typed text
   // or reset a running timer.
-  useEffect(() => {
-    let mounted = true;
+  const loadKey = `${userId ?? ''}|${loadRetryNonce}`;
+  const [prevLoadKey, setPrevLoadKey] = useState<string | null>(null);
+  if (loadKey !== prevLoadKey) {
+    setPrevLoadKey(loadKey);
     setLoadedUserId(null);
     setLoadFailed(false);
     setGratitudeEntries([]);
@@ -112,6 +125,10 @@ export default function ThreeMinuteGratitude() {
     setIsSaving(false);
     setIsTimerRunning(false);
     setTimeRemaining(180);
+  }
+
+  useEffect(() => {
+    let mounted = true;
     legacyImportOfferedForRef.current = null;
     remoteUnknownRef.current = false;
     if (navigationTimeoutRef.current) {
@@ -130,23 +147,30 @@ export default function ThreeMinuteGratitude() {
         const localEntries = mergeGratitudeEntries(
           parseGratitudeEntries(unifiedRaw), parseGratitudeEntries(toolkitRaw),
         );
-        // The server copy must join before any save, or a save here
-        // would overwrite a newer entry from another device unseen.
+        // Local copy shows first; the server copy joins after. Until
+        // it lands, remoteUnknown stays true so a save re-checks the
+        // server first and cannot overwrite a newer entry unseen.
+        remoteUnknownRef.current = true;
+        gratitudeEntriesRef.current = localEntries;
+        setGratitudeEntries(localEntries);
+        prefillTodaysEntry(localEntries);
+        setLoadedUserId(userId);
         let entries = localEntries;
         try {
-          const remote = await fetchRemoteJournal(userId);
+          const remote = await withNetworkTimeout(fetchRemoteJournal(userId), 10_000, 'Loading gratitude');
           if (!mounted || activeUserRef.current !== userId) return;
-          entries = mergeGratitudeEntries(localEntries, remote.gratitude);
+          entries = mergeGratitudeEntries(gratitudeEntriesRef.current, remote.gratitude);
           remoteUnknownRef.current = false;
         } catch {
           if (!mounted || activeUserRef.current !== userId) return;
+          entries = gratitudeEntriesRef.current;
           remoteUnknownRef.current = true;
         }
         await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(entries));
         await AsyncStorage.removeItem(toolkitGratitudeKey(userId));
+        gratitudeEntriesRef.current = entries;
         setGratitudeEntries(entries);
         prefillTodaysEntry(entries);
-        setLoadedUserId(userId);
       } catch {
         if (mounted && activeUserRef.current === userId) {
           setLoadedUserId(null);
@@ -166,8 +190,8 @@ export default function ThreeMinuteGratitude() {
     if (!userId || loadedUserId !== userId || gratitudeEntries.length > 0) {
       return () => { mounted = false; };
     }
-    if (!profile || profile.id !== userId ||
-        !Number.isSafeInteger(Number(profile.registration_number))) {
+    if (!profileId || profileId !== userId ||
+        !Number.isSafeInteger(Number(registrationNumber))) {
       return () => { mounted = false; };
     }
     if (legacyImportOfferedForRef.current === userId) {
@@ -176,7 +200,7 @@ export default function ThreeMinuteGratitude() {
     legacyImportOfferedForRef.current = userId;
 
     const scopedKey = unifiedGratitudeKey(userId);
-    const legacyKey = legacyToolkitGratitudeKey(String(profile.registration_number));
+    const legacyKey = legacyToolkitGratitudeKey(String(registrationNumber));
     const offer = async () => {
       try {
         if (parseGratitudeEntries(await AsyncStorage.getItem(scopedKey)).length > 0) return;
@@ -203,6 +227,7 @@ export default function ThreeMinuteGratitude() {
                   // Only delete legacy copy after successful scoped write.
                   await AsyncStorage.removeItem(legacyKey);
                   if (mounted && activeUserRef.current === userId) {
+                    gratitudeEntriesRef.current = validated;
                     setGratitudeEntries(validated);
                     prefillTodaysEntry(validated);
                   }
@@ -220,20 +245,16 @@ export default function ThreeMinuteGratitude() {
     };
     void offer();
     return () => { mounted = false; };
-  }, [userId, loadedUserId, gratitudeEntries.length, profile?.id, profile?.registration_number, prefillTodaysEntry]);
+  }, [userId, loadedUserId, gratitudeEntries.length, profileId, registrationNumber, prefillTodaysEntry]);
 
+  const timerRunning = isTimerRunning && timeRemaining > 0;
   useEffect(() => {
-    if (!isScreenFocused || !isAppActive) return;
-    if (isTimerRunning && timeRemaining > 0) {
-      const timer = setTimeout(() => {
-        setTimeRemaining(prev => Math.max(0, prev - 1));
-      }, 1000);
-      return () => clearTimeout(timer);
-    }
-    if (isTimerRunning && timeRemaining === 0) {
-      setIsTimerRunning(false);
-    }
-  }, [isTimerRunning, timeRemaining, isScreenFocused, isAppActive]);
+    if (!isScreenFocused || !isAppActive || !timerRunning) return;
+    const timer = setTimeout(() => {
+      setTimeRemaining(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [timerRunning, timeRemaining, isScreenFocused, isAppActive]);
 
 
 
@@ -250,14 +271,20 @@ export default function ThreeMinuteGratitude() {
       if (!check.ok) { Alert.alert('Unable to save', check.error); return; }
     }
 
+    // Busy from the very start: the server re-check below can take
+    // seconds, and the button must show it (and block double taps).
+    saveInFlight.current = true;
+    setIsSaving(true);
+    try {
     // If the server copy was never fetched, check it now; saving
     // blind could overwrite a newer entry from another device.
     let baseEntries = gratitudeEntries;
     if (remoteUnknownRef.current) {
       try {
-        const remote = await fetchRemoteJournal(userId);
+        const remote = await withNetworkTimeout(fetchRemoteJournal(userId), 10_000, 'Checking saved entries');
         if (activeUserRef.current !== userId) return;
         baseEntries = mergeGratitudeEntries(gratitudeEntries, remote.gratitude);
+        gratitudeEntriesRef.current = baseEntries;
         setGratitudeEntries(baseEntries);
         remoteUnknownRef.current = false;
       } catch {
@@ -288,10 +315,16 @@ export default function ThreeMinuteGratitude() {
       return;
     }
     await writeGratitudeEntry(today, baseEntries);
+    } finally {
+      saveInFlight.current = false;
+      setIsSaving(false);
+    }
   };
 
   const writeGratitudeEntry = async (today: string, baseEntries: GratitudeEntry[] = gratitudeEntries) => {
-    if (saveInFlight.current || gratitudeSaved) return;
+    // saveInFlight is already set by saveGratitudeEntry (busy from
+    // the start); the Replace path sets it here instead.
+    if (gratitudeSaved) return;
     if (!userId || loadedUserId !== userId || activeUserRef.current !== userId) return;
     if (!gratitudeInputs.some(item => item.trim())) return; // blank save never wipes today's entry
     saveInFlight.current = true;
@@ -314,6 +347,7 @@ export default function ThreeMinuteGratitude() {
       await AsyncStorage.setItem(unifiedGratitudeKey(userId), JSON.stringify(updated));
       await syncGratitudeDay(userId, newEntry);
       if (activeUserRef.current !== userId) return;
+      gratitudeEntriesRef.current = updated;
       setGratitudeEntries(updated);
       setGratitudeSaved(true);
       setIsTimerRunning(false);
@@ -350,14 +384,7 @@ export default function ThreeMinuteGratitude() {
         <Text style={{ textAlign: 'center', marginBottom: 16 }}>
           Unable to load your gratitude entries safely. Please try again.
         </Text>
-        <TouchableOpacity
-          onPress={() => setLoadRetryNonce((nonce) => nonce + 1)}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading gratitude entries"
-          style={{ backgroundColor: '#C3A6E8', paddingVertical: 12, paddingHorizontal: 28, borderRadius: 25, minHeight: 44, justifyContent: 'center' }}
-        >
-          <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>Retry</Text>
-        </TouchableOpacity>
+        <AutoRetry onRetry={() => setLoadRetryNonce((nonce) => nonce + 1)} />
       </View>
     );
   }
@@ -365,20 +392,19 @@ export default function ThreeMinuteGratitude() {
   if (authLoading || !userId || loadedUserId !== userId) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Text>{authLoading || userId ? 'Loading gratitude...' : 'Sign in to view your gratitude entries.'}</Text>
+        {authLoading || userId
+          ? null
+          : <Text>Sign in to view your gratitude entries.</Text>}
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.gradientBackground} />
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.gradientBackground} />
 
       {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>3-Minute Gratitude</Text>
-      </View>
+      <ScreenHeader title="3-Minute Gratitude" icon="heart-outline" left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       {/* Edge-to-edge Android: window resize nahi hoti, isliye chat wala
           manual keyboard inset — poora scroll area keyboard ke upar. */}
@@ -386,32 +412,41 @@ export default function ThreeMinuteGratitude() {
       <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} style={styles.content} contentContainerStyle={[styles.contentContainer, { paddingBottom: scrollPaddingAboveKeyboard(32, keyboardInset) }]} keyboardShouldPersistTaps="handled">
         {/* Timer */}
         <View style={styles.timerCard}>
-          <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit>{formatTime(timeRemaining)}</Text>
-          <Text style={styles.timerLabel}>Take 3 minutes to reflect</Text>
-          {!isTimerRunning && timeRemaining === 180 && (
+          <Text style={styles.timerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{formatTime(timeRemaining)}</Text>
+          <Text style={[styles.timerLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Take 3 minutes to reflect</Text>
+          {!timerRunning && (timeRemaining === 180 || timeRemaining === 0) && (
             <TouchableOpacity onPress={startTimer} style={styles.startTimerButton} accessibilityRole="button" accessibilityLabel="Start 3 minute timer">
-              <Text style={styles.startTimerText}>Start Timer</Text>
+              <Text style={[styles.startTimerText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Timer</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {/* Gratitude Input */}
         <View style={styles.inputCard}>
-          <Text style={styles.inputTitle}>What are you grateful for today?</Text>
-          <Text style={styles.inputSubtitle}>Write down 3 things that bring you joy or peace</Text>
+          <Text style={[styles.inputTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>What are you grateful for today?</Text>
+          <Text style={styles.inputSubtitle}>Write things that bring you joy or peace — even one counts</Text>
 
           {gratitudeInputs.map((value, index) => (
             <View key={index} style={styles.inputContainer}>
-              <Text style={styles.inputNumber}>{index + 1}.</Text>
+              <Text style={[styles.inputNumber, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{index + 1}.</Text>
               <TextInput
                 value={value}
                 onChangeText={(text) => {
                   const newInputs = [...gratitudeInputs];
                   newInputs[index] = stripControlChars(text);
                   setGratitudeInputs(newInputs);
+                  // Editing after a save cancels the auto-back: the
+                  // user is clearly not done yet.
+                  if (navigationTimeoutRef.current) {
+                    clearTimeout(navigationTimeoutRef.current);
+                    navigationTimeoutRef.current = null;
+                  }
+                  // Save ke baad edit kare to Save phir chal sake,
+                  // warna button hamesha band rehta tha.
+                  if (gratitudeSaved) setGratitudeSaved(false);
                 }}
                 placeholder={`Something you're grateful for...`}
-                placeholderTextColor="#EFE6FA"
+                placeholderTextColor="#4B4560"
                 style={styles.textInput}
                 onFocus={scrollFocusedIntoView}
                 multiline
@@ -429,7 +464,7 @@ export default function ThreeMinuteGratitude() {
             accessibilityState={{ disabled: !canSave, busy: isSaving }}
           >
             <Text style={[styles.saveButtonText, !canSave && styles.disabledButtonText]}>
-              {gratitudeSaved ? '✅ Saved!' : isSaving ? 'Saving...' : 'Save Entry'}
+              <Ionicons name={gratitudeSaved ? 'checkmark-circle-outline' : 'save-outline'} size={16} color={canSave ? '#FFFFFF' : '#171233'} /> {gratitudeSaved ? 'Saved!' : isSaving ? 'Saving...' : 'Save Entry'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -437,10 +472,10 @@ export default function ThreeMinuteGratitude() {
         {/* Previous Entries */}
         {gratitudeEntries.length > 0 && (
           <View style={styles.historyCard}>
-            <Text style={styles.historyTitle}>📖 Your Gratitude Journey</Text>
-            {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry, index) => (
+            <Text style={[styles.historyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="book-outline" size={18} color="#171233" /> Your Gratitude Journey</Text>
+            {[...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, visibleHistoryCount).map((entry, index) => (
               <View key={entry.id} style={styles.historyEntry}>
-                <Text style={styles.historyDate}>
+                <Text style={[styles.historyDate, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {(() => {
                     const [y, m, d] = entry.date.split('-').map(Number);
                     const localDate = y && m && d ? new Date(y, m - 1, d) : new Date(entry.date);
@@ -456,13 +491,23 @@ export default function ThreeMinuteGratitude() {
                 ))}
               </View>
             ))}
+            {gratitudeEntries.length > visibleHistoryCount && (
+              <TouchableOpacity
+                onPress={() => setVisibleHistoryCount((count) => count + 30)}
+                style={{ minHeight: 48, borderRadius: 24, backgroundColor: '#E7E4FB', alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel="Load more gratitude entries"
+              >
+                <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 15 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load more</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
         {/* Tips */}
         <View style={styles.tipsCard}>
-          <Text style={styles.tipsTitle}>💡 Gratitude Tips</Text>
-          <Text style={styles.tipText}>• Be specific about what you're grateful for</Text>
+          <Text style={[styles.tipsTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="bulb-outline" size={17} color="#C99536" /> Gratitude Tips</Text>
+          <Text style={styles.tipText}>• Be specific about what you&apos;re grateful for</Text>
           <Text style={styles.tipText}>• Focus on people, experiences, or small moments</Text>
           <Text style={styles.tipText}>• Try to feel the emotion, not just list items</Text>
           <Text style={styles.tipText}>• Practice daily for maximum benefit</Text>
@@ -483,8 +528,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#C3A6E8',
-  },
+      },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -495,19 +539,18 @@ const styles = StyleSheet.create({
   backButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#F7F0FE',
     paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: 20,
-    marginRight: 15,
+    borderRadius: 24,
   },
   backButtonText: {
-    color: 'white',
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: 'white',
+    color: '#171233',
     fontSize: 24,
     fontWeight: 'bold',
     flex: 1,
@@ -525,35 +568,35 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   timerCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
+    borderRadius: 24,
     padding: 25,
     marginBottom: 20,
     alignItems: 'center',
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
   },
   timerText: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#C3A6E8',
+    color: '#171233',
     marginBottom: 10,
   },
   timerLabel: {
     fontSize: 16,
-    color: '#7452C2',
+    color: '#171233',
     marginBottom: 15,
   },
   startTimerButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#C3A6E8',
+    backgroundColor: '#5B4BC4',
     paddingHorizontal: 25,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: 24,
   },
   startTimerText: {
     color: 'white',
@@ -561,26 +604,26 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   inputCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
+    borderRadius: 24,
     padding: 25,
     marginBottom: 20,
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
   },
   inputTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 8,
   },
   inputSubtitle: {
     fontSize: 16,
-    color: '#7452C2',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
@@ -594,26 +637,26 @@ const styles = StyleSheet.create({
     minWidth: 24,
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#C3A6E8',
+    color: '#171233',
     marginRight: 10,
     marginTop: 10,
   },
   textInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#F7F2FC',
-    borderRadius: 10,
+    borderColor: '#FDF7FF',
+    borderRadius: 16,
     padding: 12,
     fontSize: 16,
-    color: '#35215E',
-    backgroundColor: '#FBF8FE',
+    color: '#171233',
+    backgroundColor: '#F7F0FE',
     minHeight: 50,
     textAlignVertical: 'top',
   },
   saveButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#C3A6E8',
+    backgroundColor: '#5B4BC4',
     paddingVertical: 15,
     paddingHorizontal: 25,
     borderRadius: 25,
@@ -621,7 +664,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   disabledButton: {
-    backgroundColor: '#EFE6FA',
+    backgroundColor: '#EFE9FB',
   },
   saveButtonText: {
     color: 'white',
@@ -629,66 +672,66 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   disabledButtonText: {
-    color: '#7452C2',
+    color: '#171233',
   },
   historyCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
+    borderRadius: 24,
     padding: 25,
     marginBottom: 20,
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
   },
   historyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 20,
   },
   historyEntry: {
-    backgroundColor: '#FBF8FE',
-    borderRadius: 10,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 16,
     padding: 15,
     marginBottom: 15,
     borderLeftWidth: 4,
-    borderLeftColor: '#C3A6E8',
+    borderLeftColor: '#D9CFF5',
   },
   historyDate: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#C3A6E8',
+    color: '#171233',
     marginBottom: 8,
   },
   historyItem: {
     fontSize: 14,
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 4,
     lineHeight: 20,
   },
   tipsCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
+    borderRadius: 24,
     padding: 25,
-    elevation: 8,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 4.65,
   },
   tipsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 15,
   },
   tipText: {
     fontSize: 14,
-    color: '#7452C2',
+    color: '#171233',
     marginBottom: 8,
     lineHeight: 20,
   },

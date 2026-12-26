@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Modal, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -8,16 +8,23 @@ import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
 import { useAuth } from '@/providers/AuthProvider';
-import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import {
   AdminBooking, BOOKING_STATUS_FILTERS, bookingStatusCounts,
-  filterAdminBookings, isCancellableBooking, normalizeAdminBooking, todayIsoDate,
+  filterAdminBookings, isCancellableBooking, normalizeAdminBooking,
 } from '@/lib/adminOverview';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
+import { applyActiveSosFilter } from '@/lib/sosCount';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { bookingStatusLabel } from '@/lib/bookingStatus';
 
 interface Props {
   onOpenSos: () => void;
-  onOpenReports: () => void;
-  onOpenLearning?: () => void;
+  // Home se seedha saari community posts; badge = bina dekhi nayi posts.
+  onOpenCommunityPosts: () => void;
+  communityBadge: number;
+  // Learning Support first row ke neeche, SOS card se upar.
+  onOpenLearningSupport: () => void;
   // Send Announcement yahin Overview mein, Recent Bookings ke upar.
   announcementSender?: React.ReactNode;
 }
@@ -40,65 +47,151 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announcementSender }: Props) {
+export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge, onOpenLearningSupport, announcementSender }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
-  const [counts, setCounts] = useState<Record<string, Count>>({});
-  const [bookings, setBookings] = useState<AdminBooking[]>([]);
+  // Aakhri copy pehle render se hi dikhao, taaza peeche se aayegi.
+  const cachedOverview = useCallback(() => (accountId
+    ? peekScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(
+        accountId, 'admin-overview')
+    : null), [accountId]);
+  const [counts, setCounts] = useState<Record<string, Count>>(
+    () => cachedOverview()?.counts ?? {});
+  const [bookings, setBookings] = useState<AdminBooking[]>(
+    () => cachedOverview()?.bookings ?? []);
   const [bookingsUnavailable, setBookingsUnavailable] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedOverview());
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [query, setQuery] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [bookingsExpanded, setBookingsExpanded] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
+  // SOS may only say "all clear" after a fresh successful check
+  // in this visit: a saved copy or a failed check never counts.
+  const [sosFresh, setSosFresh] = useState(false);
+  const loadSeq = useRef(0);
 
-  const load = useCallback(async () => {
-    // Aakhri copy turant dikhao, taaza peeche se aayegi.
-    if (accountId) {
-      const cached = peekScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(
-        accountId, 'admin-overview');
-      if (cached) {
-        setCounts(cached.counts);
-        setBookings(cached.bookings);
-        setLoading(false);
-      }
+  // Account badle to uski aakhri copy turant dikhao aur SOS ko
+  // phir se taaza check ke bina "all clear" mat kaho.
+  const [prevAccountId, setPrevAccountId] = useState(accountId);
+  if (prevAccountId !== accountId) {
+    setPrevAccountId(accountId);
+    setRefreshing(true);
+    setSosFresh(false);
+    const cached = cachedOverview();
+    if (cached) {
+      setCounts(cached.counts);
+      setBookings(cached.bookings);
+      setLoading(false);
     }
-    const today = todayIsoDate();
-    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  }
+
+  // Taaza ginti + booking laakar lagao. State sirf jawab aane
+  // ke baad badalta hai; shuru wala refreshing/cache upar
+  // render me ya load() ke event hisse me hota hai.
+  const fetchOverview = useCallback(async (requestSeq: number) => {
     // Ginti aur booking list ek saath — pehle ginti khatm hone ka
     // wait karke phir booking aati thi, dugna time lagta tha.
-    const [pending, todays, sos, help, reports, bookingResult] =
+    const [pending, sos, bookingResult] =
       await Promise.all([
         headCount('book_request', (q) => q.eq('status', 'pending')),
-        headCount('book_request', (q) => q.eq('session_date', today).in('status', ['pending', 'approved'])),
-        headCount('student_locations', (q) => q.gte('created_at', dayAgo)),
-        headCount('help'),
-        headCount('content_reports', (q) => q.eq('status', 'pending')),
+        // Active SOS ki ek hi definition (badge wali hi): lib/sosCount.
+        headCount('student_locations', (q) => applyActiveSosFilter(q)),
         supabase
           .from('book_request')
-          .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, notes, reason, created_at')
+          .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, created_at')
           .order('created_at', { ascending: false })
           .limit(50)
           .then((r) => r, () => ({ data: null, error: new Error('unavailable') })),
       ]);
-    const nextCounts = { pending, todays, sos, help, reports };
+    // A slower older refresh must not overwrite a newer one.
+    if (loadSeq.current !== requestSeq) return;
+    const nextCounts = { pending, sos };
     setCounts(nextCounts);
+    setSosFresh(sos !== null);
     let nextBookings: AdminBooking[] = [];
     if (bookingResult.error) {
       setBookingsUnavailable(true);
     } else {
+      // Booking reason private hai: query mein manga hi nahi, isliye
+      // admin screen par kabhi dikh bhi nahi sakta.
       nextBookings = (bookingResult.data ?? []).map((row: any) => normalizeAdminBooking(row));
       setBookings(nextBookings);
       setBookingsUnavailable(false);
       if (accountId) {
         saveScreenCache(accountId, 'admin-overview',
-          { counts: nextCounts, bookings: nextBookings });
+          { counts: nextCounts, bookings: nextBookings }, { persist: true });
       }
     }
-    setLoading(false);
+    if (loadSeq.current === requestSeq) {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [accountId]);
 
-  useEffect(() => { void load(); }, [load]);
+  const load = useCallback(async () => {
+    const requestSeq = ++loadSeq.current;
+    setRefreshing(true);
+    setSosFresh(false);
+    const cached = cachedOverview();
+    if (cached) {
+      setCounts(cached.counts);
+      setBookings(cached.bookings);
+      setLoading(false);
+    }
+    await fetchOverview(requestSeq);
+  }, [cachedOverview, fetchOverview]);
+
+  useEffect(() => {
+    const requestSeq = ++loadSeq.current;
+    void (async () => {
+      if (accountId && !cachedOverview()) {
+        const cached = await loadScreenCache<{ counts: Record<string, Count>; bookings: AdminBooking[] }>(accountId, 'admin-overview');
+        if (cached && loadSeq.current === requestSeq) {
+          setCounts(cached.counts); setBookings(cached.bookings); setLoading(false);
+        }
+      }
+      await fetchOverview(requestSeq);
+    })();
+  }, [fetchOverview, accountId, cachedOverview]);
+
+  // SOS ginti badge ke saath-saath taaza rahe: location badle
+  // to realtime par, warna 60s poll par sirf SOS dobara gino
+  // (poori Overview/booking list dobara nahi aati). Channel
+  // band ho to khud resubscribe hota hai.
+  useEffect(() => {
+    if (!accountId) return;
+    let active = true;
+    const recountSos = async () => {
+      const sos = await headCount(
+        'student_locations', (q) => applyActiveSosFilter(q));
+      if (!active) return;
+      if (sos === null) {
+        setSosFresh(false);
+        return;
+      }
+      setCounts((prev) => ({ ...prev, sos }));
+      setSosFresh(true);
+    };
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName(`admin_overview_sos_${accountId}`))
+        .on('postgres_changes',
+          { event: '*', schema: 'public', table: 'student_locations' },
+          () => { void recountSos(); }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') void recountSos();
+      },
+    );
+    const timer = setInterval(() => { void recountSos(); }, 60_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      stopRealtime();
+    };
+  }, [accountId]);
 
   const visible = useMemo(
     () => filterAdminBookings(bookings, statusFilter, query),
@@ -116,21 +209,26 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announ
         .from('book_request')
         .update({ status: 'cancelled' })
         .eq('id', booking.id)
-        .eq('status', booking.status)
+        .eq('status', booking.rawStatus ?? booking.status)
         .select('id, status')
         .maybeSingle();
       if (error || data?.status !== 'cancelled') throw new Error('not confirmed');
       // Slot wapas khaali karo taaki koi aur book kar sake.
+      // Freeing the slot must be confirmed, not assumed: if the
+      // update errors or changes no row, tell the admin plainly.
       const isPeer = booking.sessionType === 'peer_listener';
       const table = isPeer ? 'student_schedule' : 'expert_schedule';
       const ownerCol = isPeer ? 'peer_id' : 'expert_id';
+      let slotFreed = false;
       if (booking.expertId && booking.studentId) {
-        await supabase.from(table)
+        const { data: slotRows, error: slotError } = await supabase.from(table)
           .update({ is_available: true, is_booked: false, booked_by: null })
           .eq(ownerCol, booking.expertId)
           .eq('date', booking.sessionDate)
           .eq('start_time', normalizeSessionTime(booking.sessionTime) ?? booking.sessionTime)
-          .eq('booked_by', booking.studentId);
+          .eq('booked_by', booking.studentId)
+          .select('id');
+        slotFreed = !slotError && Boolean(slotRows && slotRows.length > 0);
       }
       setBookings((prev) => {
         const next = prev.map((b) =>
@@ -140,6 +238,13 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announ
         }
         return next;
       });
+      // Pending/today counts changed too: refresh them from the
+      // server instead of leaving the old numbers on screen.
+      void load();
+      if (!slotFreed) {
+        Alert.alert('Booking cancelled, slot not confirmed',
+          'The booking is cancelled, but freeing its slot could not be confirmed. Please check the schedule for that time before anyone books it again.');
+      }
     } catch {
       Alert.alert('Booking not cancelled', 'Please refresh and try again.');
     } finally {
@@ -158,117 +263,225 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announ
     );
   };
 
-  const cards: { key: string; label: string; icon: string; onPress?: () => void }[] = [
-    { key: 'pending', label: 'Pending bookings', icon: 'time-outline', onPress: () => setStatusFilter('pending') },
-    { key: 'todays', label: "Today's sessions", icon: 'calendar-outline' },
-    { key: 'sos', label: 'SOS (24 hours)', icon: 'alert-circle-outline', onPress: onOpenSos },
-    { key: 'help', label: 'Help messages', icon: 'help-circle-outline', onPress: onOpenReports },
-    { key: 'reports', label: 'Pending reports', icon: 'flag-outline', onPress: onOpenReports },
-  ];
+  const weekBars = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (6 - i));
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { label: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()],
+      count: bookings.filter((b) => String(b.createdAt ?? '').slice(0, 10) === key).length };
+  });
+  const maxBar = Math.max(1, ...weekBars.map((b) => b.count));
+  const val = (k: string) => loading && counts[k] === undefined ? '…' : counts[k] ?? '—';
+  const sosActive = typeof counts.sos === 'number' && counts.sos > 0;
+  const sosAllClear = sosFresh && counts.sos === 0;
+  const sosChecking = !sosActive && !sosAllClear && (loading || refreshing);
+  // All/Pending wali chips row hata kar saare status filter ek
+  // Filter button ke menu mein hain (Varun 26 Dec), Peer jaisa hi.
+  const filterOptions = BOOKING_STATUS_FILTERS.map((status) => ({
+    value: status,
+    label: status === 'all' ? 'All' : bookingStatusLabel(status),
+  }));
+  const selectedFilterLabel = filterOptions.find(
+    (option) => option.value === statusFilter)?.label ?? 'All';
 
   return (
     <View>
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>Overview</Text>
-        <TouchableOpacity
-          onPress={() => { void load(); }}
-          style={styles.refreshBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh overview"
-        >
-          <Ionicons name="refresh" size={18} color="#5C389E" />
-          <Text style={styles.refreshText}>Refresh</Text>
+        <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>System Health</Text>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }}
+          style={[styles.refreshBtn, refreshing && { opacity: 0.5 }]}
+          disabled={refreshing}
+          accessibilityRole="button" accessibilityLabel="Refresh overview"
+          accessibilityState={{ disabled: refreshing, busy: refreshing }}>
+          <Ionicons name="refresh" size={18} color="#5B4BC4" />
+          <Text style={styles.refreshText}>{'Refresh'}</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.cardGrid}>
-        {cards.map((card) => (
-          <TouchableOpacity
-            key={card.key}
-            style={styles.countCard}
-            disabled={!card.onPress}
-            onPress={card.onPress}
-            accessibilityRole={card.onPress ? 'button' : undefined}
-            accessibilityLabel={`${card.label}: ${counts[card.key] ?? 'not available'}`}
-          >
-            <Ionicons name={card.icon as never} size={20} color="#7452C2" />
-            <Text style={styles.countValue}>
-              {loading && counts[card.key] === undefined ? '…' : counts[card.key] ?? '—'}
-            </Text>
-            <Text style={styles.countLabel} numberOfLines={2}>{card.label}</Text>
-          </TouchableOpacity>
-        ))}
-        {onOpenLearning && (
-          <TouchableOpacity
-            style={styles.countCard}
-            onPress={onOpenLearning}
-            accessibilityRole="button"
-            accessibilityLabel="Open learning support and resource upload"
-          >
-            <Ionicons name="book-outline" size={20} color="#7452C2" />
-            <Text style={styles.countValue}>›</Text>
-            <Text style={styles.countLabel} numberOfLines={2}>Learning Support</Text>
-          </TouchableOpacity>
-        )}
+      <View style={styles.darkRow}>
+        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={() => setStatusFilter('pending')}
+          accessibilityRole="button" accessibilityLabel={`Pending bookings: ${counts.pending ?? 'not available'}`}>
+          <Text style={[styles.darkLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Pending Bookings</Text>
+          <Text style={[styles.darkVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{val('pending')}</Text>
+          <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Tap to filter below</Text>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={onOpenCommunityPosts}
+          accessibilityRole="button"
+          accessibilityLabel={communityBadge > 0
+            ? `Community Posts, ${communityBadge} new posts`
+            : 'Community Posts'}>
+          <UnreadBadge count={communityBadge} />
+          <Text style={[styles.darkLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Community Posts</Text>
+          <Text style={[styles.darkVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{communityBadge}</Text>
+          <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New posts • Tap to view all</Text>
+        </TouchableOpacity>
+      </View>
+
+      <TouchableOpacity activeOpacity={0.85} style={styles.learningCard}
+        onPress={onOpenLearningSupport}
+        accessibilityRole="button"
+        accessibilityLabel="Open learning support and resource upload">
+        <View style={styles.learningIcon}>
+          <Ionicons name="book-outline" size={28} color="#5B4BC4" />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.learningTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Learning Support</Text>
+          <Text style={styles.learningSub}>Add, edit or delete resources</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
+      </TouchableOpacity>
+
+      <View style={[styles.emergencyCard,
+        sosAllClear && styles.emergencyCardCalm,
+        !sosActive && !sosAllClear && styles.emergencyCardWarn]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.emergencyLab,
+            sosAllClear && styles.emergencyTextCalm,
+            !sosActive && !sosAllClear && styles.emergencyTextWarn]}>
+            Emergency Alerts</Text>
+          <Text style={[styles.emergencyVal,
+            sosAllClear && styles.emergencyTextCalm,
+            !sosActive && !sosAllClear && styles.emergencyTextWarn]}>
+            {sosActive
+              ? `${counts.sos} Active`
+              : sosAllClear
+                ? 'No active SOS'
+                : sosChecking
+                  ? 'Checking SOS...'
+                  : 'SOS status unavailable'}</Text>
+          <Text style={styles.note}>
+            {sosActive
+              ? 'A student needs help right now'
+              : sosAllClear
+                ? 'All clear right now'
+                : sosChecking
+                  ? 'Checking for active SOS alerts'
+                  : 'SOS could not be checked. Tap Refresh above and try again.'}</Text>
+        </View>
+        <TouchableOpacity activeOpacity={0.85} onPress={onOpenSos} style={styles.reviewBtn}
+          accessibilityRole="button" accessibilityLabel="Review SOS locations">
+          <Text style={[styles.reviewText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Review</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={[styles.heading, { marginTop: 24 }]}>Key Metrics</Text>
+      <View style={styles.metricCard}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View>
+            <Text style={[styles.metricLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Bookings (7d)</Text>
+            <Text style={[styles.metricVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{weekBars.reduce((a, b) => a + b.count, 0)}</Text>
+          </View>
+          <Ionicons name="people-outline" size={22} color="#2E6BD8" />
+        </View>
+        <View style={styles.barRow}>
+          {weekBars.map((b, i) => (
+            <View key={i} style={styles.barCol}>
+              <Text style={[styles.barCount, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{b.count}</Text>
+              <View style={[styles.bar, { height: 14 + (b.count / maxBar) * 74 }]} />
+              <Text style={[styles.barLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{b.label}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
       {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
 
-      <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings</Text>
+      <View style={[styles.headerRow, { marginTop: 20, marginBottom: 14 }]}>
+        <Text style={[styles.heading, { marginBottom: 0, flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Recent bookings</Text>
+        <TouchableOpacity
+          style={[styles.filterButton, statusFilter !== 'all' && styles.filterButtonActive]}
+          onPress={() => setShowFilterMenu(true)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`Filter bookings, currently ${selectedFilterLabel}`}
+        >
+          <Ionicons name="funnel-outline" size={17} color={statusFilter !== 'all' ? '#FFFFFF' : '#5B4BC4'} />
+          <Text style={[styles.filterButtonText, statusFilter !== 'all' && styles.filterButtonTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+            Filter
+          </Text>
+          <Ionicons name="chevron-down" size={14} color={statusFilter !== 'all' ? '#FFFFFF' : '#5B4BC4'} />
+        </TouchableOpacity>
+      </View>
       <TextInput
         value={query}
         onChangeText={(t) => setQuery(t.replace(/[\u0000-\u001F\u007F]/g, ''))}
         placeholder="Search student or expert..."
-        placeholderTextColor="#8B7BB5"
+        placeholderTextColor="#6E6A85"
         style={styles.search}
         maxLength={INPUT_LIMITS.search}
         returnKeyType="search"
         accessibilityLabel="Search bookings"
       />
-      <View style={styles.chips}>
-        {BOOKING_STATUS_FILTERS.map((status) => (
+
+      {/* Filter menu: All/Pending/Approved/Rejected/Cancelled/Complete yahi hain */}
+      <Modal statusBarTranslucent navigationBarTranslucent
+        visible={showFilterMenu}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setShowFilterMenu(false)}
+      >
+        <View style={styles.filterMenuOverlay}>
           <TouchableOpacity
-            key={status}
-            onPress={() => setStatusFilter(status)}
-            style={[styles.chip, statusFilter === status && styles.chipActive]}
+            style={styles.filterMenuBackdrop}
+            activeOpacity={1}
+            onPress={() => setShowFilterMenu(false)}
             accessibilityRole="button"
-            accessibilityState={{ selected: statusFilter === status }}
-            accessibilityLabel={`Show ${status} bookings`}
-          >
-            <Text style={[styles.chipText, statusFilter === status && styles.chipTextActive]}>
-              {status} ({statusCounts[status] ?? 0})
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+            accessibilityLabel="Close filter"
+          />
+          <View style={styles.filterMenuCard}>
+            <Text style={styles.filterMenuTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Filter</Text>
+            {filterOptions.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                style={[styles.filterMenuOption, statusFilter === option.value && styles.filterMenuOptionActive]}
+                onPress={() => {
+                  setStatusFilter(option.value);
+                  setShowFilterMenu(false);
+                }}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ selected: statusFilter === option.value }}
+                accessibilityLabel={`Show ${option.label} bookings`}
+              >
+                <Text style={[styles.filterMenuOptionText, statusFilter === option.value && styles.filterMenuOptionTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                  {option.label} ({statusCounts[option.value] ?? 0})
+                </Text>
+                {statusFilter === option.value && (
+                  <Ionicons name="checkmark" size={20} color="#5B4BC4" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
 
       {loading ? (
-        <ActivityIndicator color="#7452C2" accessibilityLabel="Loading bookings" />
+        null
       ) : bookingsUnavailable ? (
         <Text style={styles.note}>Bookings are not available to admin yet.</Text>
       ) : visible.length === 0 ? (
-        <Text style={styles.note}>No bookings found.</Text>
+        <Text style={[styles.note, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No bookings found.</Text>
       ) : shownBookings.map((booking) => (
         <View key={booking.id} style={styles.bookingCard}>
-          <Text style={styles.bookingTitle} numberOfLines={2}>
+          <Text style={[styles.bookingTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {booking.studentName} → {booking.expertName}
           </Text>
           <Text style={styles.note}>
-            {booking.sessionDate} • {booking.sessionTime} • {booking.status}
+            {booking.sessionDate} • {booking.sessionTime} • {bookingStatusLabel(booking.status)}
             {booking.sessionType ? ` • ${booking.sessionType.replace(/_/g, ' ')}` : ''}
           </Text>
-          {booking.reason ? (
-            <Text style={styles.note} numberOfLines={3}>Reason: {booking.reason}</Text>
-          ) : null}
           {isCancellableBooking(booking) && (
-            <TouchableOpacity
-              style={styles.cancelBtn}
-              disabled={cancellingId === booking.id}
+            <TouchableOpacity activeOpacity={0.85}
+              style={[styles.cancelBtn, cancellingId && { opacity: 0.5 }]}
+              disabled={Boolean(cancellingId)}
               onPress={() => confirmCancel(booking)}
               accessibilityRole="button"
               accessibilityLabel={`Cancel booking of ${booking.studentName}`}
+              accessibilityState={{
+                disabled: Boolean(cancellingId),
+                busy: cancellingId === booking.id,
+              }}
             >
-              <Text style={styles.cancelText}>
+              <Text style={[styles.cancelText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {cancellingId === booking.id ? 'Cancelling...' : 'Cancel booking'}
               </Text>
             </TouchableOpacity>
@@ -276,17 +489,17 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announ
         </View>
       ))}
       {visible.length > 5 && (
-        <TouchableOpacity
+        <TouchableOpacity activeOpacity={0.85}
           style={styles.showMoreBtn}
           onPress={() => setBookingsExpanded((v) => !v)}
           accessibilityRole="button"
           accessibilityLabel={bookingsExpanded ? 'Show fewer bookings' : `Show all ${visible.length} bookings`}
           accessibilityState={{ expanded: bookingsExpanded }}
         >
-          <Text style={styles.showMoreText}>
+          <Text style={[styles.showMoreText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {bookingsExpanded ? 'Show less' : `Show more (${visible.length - 5} more)`}
           </Text>
-          <Ionicons name={bookingsExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5C389E" />
+          <Ionicons name={bookingsExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5B4BC4" />
         </TouchableOpacity>
       )}
     </View>
@@ -295,46 +508,98 @@ export function AdminOverview({ onOpenSos, onOpenReports, onOpenLearning, announ
 
 const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { fontSize: 20, fontWeight: '700', color: '#35215E', marginBottom: 12 },
+  heading: { fontSize: 21, fontWeight: '800', color: '#171233', marginBottom: 14 },
   refreshBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44,
-    paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#EFE6FA',
+    paddingHorizontal: 14, borderRadius: 26, backgroundColor: '#EFE9FB',
   },
-  refreshText: { color: '#5C389E', fontWeight: '600' },
+  refreshText: { color: '#5B4BC4', fontWeight: '600' },
   cardGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   countCard: {
-    width: '31%', minHeight: 96, backgroundColor: '#FFFFFF', borderRadius: 16,
-    borderWidth: 1, borderColor: '#E2D5F0', padding: 12, justifyContent: 'center',
+    width: '31%', minHeight: 96, backgroundColor: '#F7F0FE', borderRadius: 24,
+    borderWidth: 1, borderColor: '#D9CFF5', padding: 12, justifyContent: 'center',
   },
-  countValue: { fontSize: 24, fontWeight: '700', color: '#35215E', marginVertical: 4 },
-  countLabel: { fontSize: 12, color: '#5F4B8B' },
+  countValue: { fontSize: 24, fontWeight: '700', color: '#171233', marginVertical: 4 },
+  countLabel: { fontSize: 12, color: '#4B4560' },
   search: {
-    backgroundColor: '#FBF8FE', color: '#35215E', padding: 14, minHeight: 52,
-    borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E2D5F0', marginBottom: 10,
+    backgroundColor: '#F7F0FE', color: '#171233', paddingHorizontal: 20, minHeight: 54,
+    borderRadius: 999, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5', marginBottom: 10,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  chip: {
-    minHeight: 44, justifyContent: 'center', paddingHorizontal: 14,
-    borderRadius: 22, backgroundColor: '#EFE6FA',
+  filterButton: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44,
+    paddingHorizontal: 11, borderRadius: 22, borderWidth: 1,
+    backgroundColor: '#F7F0FE', borderColor: '#D9CFF5', flexShrink: 0,
   },
-  chipActive: { backgroundColor: '#7452C2' },
-  chipText: { color: '#5C389E', fontWeight: '600', textTransform: 'capitalize' },
-  chipTextActive: { color: '#FFFFFF' },
-  note: { fontSize: 14, color: '#5F4B8B', marginTop: 4 },
+  filterButtonActive: { backgroundColor: '#5B4BC4', borderColor: '#5B4BC4' },
+  filterButtonText: { fontSize: 13, fontWeight: '700', color: '#171233' },
+  filterButtonTextActive: { color: '#FFFFFF' },
+  filterMenuOverlay: {
+    flex: 1, backgroundColor: 'rgba(23, 18, 51, 0.35)',
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28,
+  },
+  filterMenuBackdrop: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+  },
+  filterMenuCard: {
+    width: '100%', maxWidth: 360, backgroundColor: '#FFFFFF',
+    borderRadius: 24, padding: 18, gap: 8,
+  },
+  filterMenuTitle: {
+    fontSize: 20, fontWeight: '800', color: '#171233', marginBottom: 4,
+  },
+  filterMenuOption: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: 48, paddingHorizontal: 14, borderRadius: 16,
+    backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#D9CFF5',
+  },
+  filterMenuOptionActive: { backgroundColor: '#EFE9FB', borderColor: '#5B4BC4' },
+  filterMenuOptionText: {
+    fontSize: 15, fontWeight: '600', color: '#171233', flexShrink: 1,
+  },
+  filterMenuOptionTextActive: { fontWeight: '800' },
+  note: { fontSize: 14, color: '#4B4560', marginTop: 4 },
   bookingCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, marginBottom: 12,
-    borderWidth: 1, borderColor: '#E2D5F0',
+    backgroundColor: '#F7F0FE', borderRadius: 24, padding: 16, marginBottom: 12,
+    shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
-  bookingTitle: { fontSize: 16, fontWeight: '700', color: '#35215E' },
+  bookingTitle: { fontSize: 16, fontWeight: '700', color: '#171233' },
   cancelBtn: {
     minHeight: 44, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 22, backgroundColor: '#FBE9EE', marginTop: 10,
+    borderRadius: 26, backgroundColor: '#FBDCE6', marginTop: 10,
   },
-  cancelText: { color: '#C94F6D', fontWeight: '700' },
+  cancelText: { color: '#9D174D', fontWeight: '700' },
   showMoreBtn: {
     minHeight: 48, flexDirection: 'row', gap: 6, justifyContent: 'center',
-    alignItems: 'center', borderRadius: 24, backgroundColor: '#EFE6FA',
-    borderWidth: 1, borderColor: '#E2D5F0', marginBottom: 12,
+    alignItems: 'center', borderRadius: 24, backgroundColor: '#EFE9FB',
+    borderWidth: 1, borderColor: '#D9CFF5', marginBottom: 12,
   },
-  showMoreText: { color: '#5C389E', fontWeight: '700', fontSize: 15 },
+  showMoreText: { color: '#5B4BC4', fontWeight: '700', fontSize: 15 },
+
+  darkRow: { flexDirection: 'row', gap: 14, marginBottom: 14 },
+  darkCard: { flex: 1, backgroundColor: '#F7F0FE', borderRadius: 26, padding: 20, minHeight: 118, justifyContent: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  darkLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
+  darkVal: { fontSize: 34, fontWeight: '800', color: '#171233', marginTop: 8 },
+  darkSub: { fontSize: 12, color: '#5B4BC4', marginTop: 6, fontWeight: '600' },
+  learningCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#E7E4FB', borderRadius: 26, padding: 20, marginBottom: 14, shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 5 },
+  learningIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' },
+  learningTitle: { fontSize: 16, fontWeight: 'bold', color: '#171233', marginBottom: 4 },
+  learningSub: { fontSize: 12, color: '#4B4560' },
+  emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#FBDCE6', borderRadius: 26, padding: 20, borderWidth: 1, borderColor: '#F0B8CC' },
+  emergencyCardCalm: { backgroundColor: '#EAF6EC', borderColor: '#BFE3C6' },
+  emergencyTextCalm: { color: '#1E6B34' },
+  emergencyCardWarn: { backgroundColor: '#FDEBD7', borderColor: '#F2C894' },
+  emergencyTextWarn: { color: '#8A4B00' },
+  emergencyLab: { fontSize: 15, fontWeight: '700', color: '#9D174D' },
+  emergencyVal: { fontSize: 26, fontWeight: '800', color: '#9D174D', marginTop: 4 },
+  reviewBtn: { backgroundColor: '#B3261E', borderRadius: 999, paddingHorizontal: 20, minHeight: 46, justifyContent: 'center' },
+  reviewText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  metricCard: { backgroundColor: '#EFE9FB', borderRadius: 26, padding: 22, marginBottom: 16, borderWidth: 1, borderColor: '#D9CFF5' },
+  metricLab: { fontSize: 14, color: '#4B4560', fontWeight: '600' },
+  metricVal: { fontSize: 32, fontWeight: '800', color: '#171233', marginTop: 6 },
+  metricBtn: { minHeight: 46, justifyContent: 'center', marginTop: 10 },
+  barRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 20 },
+  barCol: { flex: 1, alignItems: 'center', gap: 6 },
+  bar: { width: 26, borderRadius: 8, backgroundColor: '#2E6BD8' },
+  barCount: { fontSize: 12, fontWeight: '700', color: '#171233' },
+  barLab: { fontSize: 11, color: '#4B4560' },
 });

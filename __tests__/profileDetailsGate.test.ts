@@ -1,0 +1,66 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { profileDetailsComplete, profileDetailsState } from '@/lib/profileDetailsGate';
+
+const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
+
+describe('compulsory profile details gate', () => {
+  it('missing registration or phone means update is compulsory', () => {
+    expect(profileDetailsComplete({ registration_number: 241300001, phone_number: 9000000002, date_of_birth: '2004-01-15' })).toBe(true);
+    expect(profileDetailsComplete({ registration_number: null, phone_number: 9000000002, date_of_birth: '2004-01-15' })).toBe(false);
+    expect(profileDetailsComplete({ registration_number: 241300001, phone_number: null, date_of_birth: '2004-01-15' })).toBe(false);
+    expect(profileDetailsComplete({ registration_number: 241300001, phone_number: 9000000002 })).toBe(false);
+    expect(profileDetailsState({ registration_number: 241300001, phone_number: 9000000002 }).missingDateOfBirth).toBe(true);
+    expect(profileDetailsComplete({ registration_number: 0, phone_number: 0 })).toBe(false);
+    expect(profileDetailsState(null).missingRegistration).toBe(true);
+  });
+
+  it('registration number mein phone number pada ho to missing maana jata hai', () => {
+    const state = profileDetailsState({
+      registration_number: 9000000002, phone_number: 9000000002, date_of_birth: '2004-01-15',
+    });
+    expect(state.registrationIsPhone).toBe(true);
+    expect(state.missingRegistration).toBe(true);
+    expect(state.registrationNumber).toBe('');
+    expect(state.phoneNumber).toBe('9000000002');
+    expect(profileDetailsComplete({
+      registration_number: 9000000002, phone_number: 9000000002, date_of_birth: '2004-01-15',
+    })).toBe(false);
+    const gate = read('components/ProfileDetailsGate.tsx');
+    expect(gate).toContain('Date of Birth');
+    expect(gate).toContain('dateOfBirth: dobCheck.value');
+    expect(gate).toContain('Registration number cannot be your phone number');
+  });
+
+  it('order is Security PIN, then profile update, then home', () => {
+    const layout = read('app/_layout.tsx');
+    expect(layout.indexOf('<ProfileDetailsGate')).toBeLessThan(layout.indexOf('<RecoveryPinGate'));
+    const gate = read('components/ProfileDetailsGate.tsx');
+    expect(gate).toContain('zIndex: 80');
+    expect(read('components/RecoveryPinGate.tsx')).toContain('zIndex: 85');
+    expect(gate).not.toContain('>Sign out<');
+    expect(gate).toContain('checkRegistrationNumberExists');
+    expect(gate).toContain('checkPhoneExists');
+  });
+
+  it('restore skip par purana data delete kabhi nahi (26 Dec 2026)', () => {
+    const gate = read('components/RecoveryPinGate.tsx');
+    expect(gate).toContain('Skip restore');
+    expect(gate).toContain('will not be deleted');
+    expect(gate).toContain('Continue Without Restoring');
+    expect(gate).toContain('keepOldPrivateDataAfterSkip');
+    expect(gate).not.toContain('Delete My Old Data');
+    expect(gate).not.toContain('startFreshPrivateData');
+  });
+
+  it('notification text is English in the app and send-push', () => {
+    const local = read('lib/notificationService.ts');
+    const server = read('supabase/functions/send-push/index.ts');
+    expect(local).toContain("body: 'Sent you a message'");
+    expect(local).toContain("title: 'Mood check-in'");
+    expect(server).toContain("title: 'New message'");
+    expect(server).toContain("title = 'New announcement'");
+    expect(server).toContain("title = 'New community post'");
+    expect(/[\u0900-\u097F]/.test(local + server)).toBe(false);
+  });
+});

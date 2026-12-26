@@ -16,8 +16,21 @@ function verifyAndroidRelease({ app, pkg }) {
   if (!expo || expo.android?.package !== EXPECTED_ANDROID_PACKAGE) {
     errors.push('Android applicationId differs from the existing Play package: ' + EXPECTED_ANDROID_PACKAGE);
   }
-  if (expo?.updates?.enabled !== false) {
-    errors.push('Remote Expo Updates must be disabled for this Android Studio-only workflow.');
+  // OTA self-host hai: bundle/assets GitHub Pages se aate hain
+  // (ui-ux push par workflow publish karta hai), lekin manifest
+  // Supabase ota-manifest function se aata hai. Wajah: GitHub Pages
+  // static hai, expo-protocol-version response header de hi nahi
+  // sakta, aur expo-updates bina us header ke manifest ko legacy
+  // keh kar reject kar deta hai — 2.0.6 APK par isiliye update kabhi
+  // aaya hi nahi, toast bhi nahi. Function wahi Pages manifest
+  // header ke saath deta hai; signature kabhi nahi lagta (APK me certificate nahi hai). Seedha Pages URL ya aadha signing
+  // config wapas lag jaye to build rok do.
+  if (expo?.updates?.enabled !== true ||
+      expo?.updates?.url !== 'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest') {
+    errors.push('OTA manifest URL must stay the Supabase ota-manifest function with updates enabled.');
+  }
+  if (expo?.updates?.codeSigningCertificate || expo?.updates?.codeSigningMetadata) {
+    errors.push('OTA code signing config aadha laga hai; signed manifest route secret ke bina update rok dega.');
   }
   if (!pkg?.dependencies?.expo || !pkg?.dependencies?.['expo-router']) {
     errors.push('Expo SDK and Expo Router are required to build the current app; do not remove them.');
@@ -78,8 +91,8 @@ function verifyAndroidRelease({ app, pkg }) {
       !UUID.test(expo.extra.expoPushProjectId)) {
     warnings.push('Expo Push Service project ID is missing/invalid; remote push notifications may not work.');
   }
-  if (expo?.updates?.url) {
-    warnings.push('Expo Updates URL is still configured, even though remote updates are disabled.');
+  if (String(expo?.updates?.url || '').includes('u.expo.dev')) {
+    errors.push('Expo cloud OTA URL (u.expo.dev) must not ship; self-host manifest use karo.');
   }
   return { errors, warnings };
 }

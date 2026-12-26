@@ -11,6 +11,9 @@ export interface ChatMessage {
     is_read?: boolean;
     /** Quote-reply: asal message ki id, saada message par null. */
     reply_to?: string | null;
+    /** Sirf phone par: bheja ja raha / fail hua, retry ke liye.
+     *  Database mein ye kabhi nahi jaata. */
+    send_state?: 'sending' | 'failed';
 }
 
 export interface GroupedConversation {

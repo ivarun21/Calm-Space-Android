@@ -1,14 +1,34 @@
+import { topSafePadding } from '@/lib/topSafePadding';
+import { Ionicons } from '@expo/vector-icons';
 import { useScreenCaptureProtection } from '@/lib/useScreenCaptureProtection';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { logger } from '@/lib/logger';
+import { recordAudit } from '@/lib/integrity';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { presenceLabel, withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { usePresenceLabel } from '@/lib/usePresenceLabel';
 import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
 import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
-import { shouldCatchUp, shouldRetry } from '@/lib/realtimeChannel';
-import { FlatList, KeyboardAvoidingView, Platform, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { shouldCatchUp, shouldRetry, subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { validateChatMessage } from '@/lib/validation';
+import {
+    decryptMessageRows,
+    decryptWithUser,
+    encryptForUser,
+    migratePlainSentMessages,
+    onPrivateKeyUnlockSettled,
+    PrivateDataLockedError,
+} from '@/lib/privateData';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+    chatClearStorageKey,
+    isMessageVisibleAfterClear,
+    parseChatClearCutoff,
+} from '@/lib/chatClearStorage';
+import { FIELD_LIMITS, validateChatMessage } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { ChatMessage } from '@/types/Message';
@@ -19,6 +39,7 @@ import { Alert } from '@/lib/appAlert';
 import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { ProfileBioSheet } from '@/components/chat/ProfileBioSheet';
 import { cleanBio } from '@/lib/profileBio';
@@ -26,14 +47,88 @@ import { useComposerBottomPadding, useKeyboardComposerInset } from '@/lib/useCom
 import { peekCachedMessages, loadCachedMessages, saveCachedMessages } from '@/lib/chatMessageCache';
 import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { ChatFadeIn, ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
+import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
+import { AutoRetry } from '@/components/AutoRetry';
+import { applySendState, isFailedMessage } from '@/lib/chatSendState';
+import { isLockedText } from '@/lib/privateDataCrypto';
 
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
+
+function formatTimestamp(timestamp: string) {
+    const messageDate = new Date(timestamp);
+    if (Number.isNaN(messageDate.getTime())) return '';
+    const now = new Date();
+    const diffInHours = Math.max(0, (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60));
+
+    if (diffInHours < 1) {
+        const diffInMinutes = Math.floor(diffInHours * 60);
+        return diffInMinutes < 1 ? 'now' : `${diffInMinutes}m ago`;
+    } else if (diffInHours < 24) {
+        return `${Math.floor(diffInHours)}h ago`;
+    } else {
+        return messageDate.toLocaleDateString();
+    }
+}
+
+// Ek message row memo hai: composer me typing karne par screen
+// render hoti hai, par purani rows dobara nahi banti — pehle har
+// keystroke par poori list (aur har row ke liye messagesById map)
+// dobara banta tha, wahi typing lag tha.
+const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertName, expertPictureIndex, studentName, studentPictureIndex, onReply, onRetry }: {
+    item: ChatMessage;
+    fromExpert: boolean;
+    quote: ReplyTarget | null;
+    expertName: string | null | undefined;
+    expertPictureIndex: unknown;
+    studentName: string | null | undefined;
+    studentPictureIndex: unknown;
+    onReply: (item: ChatMessage) => void;
+    onRetry: (item: ChatMessage) => void;
+}) {
+    return (
+        <SwipeToReply onReply={() => onReply(item)}>
+        <View style={[
+            styles.messageItem,
+            fromExpert ? styles.expertMessage : styles.studentMessage
+        ]}>
+            <View style={styles.messageHeader}>
+                <ChatAvatar
+                    name={fromExpert ? (expertName || item.sender_name)
+                        : (studentName || item.sender_name)}
+                    pictureIndex={fromExpert ? expertPictureIndex
+                        : studentPictureIndex}
+                    size={28}
+                    style={styles.messageAvatar}
+                />
+                <Text style={[styles.senderName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                    {item.sender_name}
+                </Text>
+                <Text style={[styles.timestamp, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatTimestamp(item.created_at)}</Text>
+            </View>
+            {quote ? <QuotedBlock target={quote} onMine={false} /> : null}
+            <Text style={styles.messageText}>{item.message}</Text>
+            {fromExpert && isFailedMessage(item) ? (
+                <TouchableOpacity
+                    onPress={() => onRetry(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Message not sent. Tap to retry"
+                    activeOpacity={0.7}
+                    delayPressIn={0}
+                    style={{ paddingTop: 6, paddingBottom: 2 }}
+                >
+                    <Text style={{ color: '#000000', fontSize: 13, fontWeight: 'bold', textDecorationLine: 'underline', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Not sent. Tap to retry</Text>
+                </TouchableOpacity>
+            ) : null}
+        </View>
+        </SwipeToReply>
+    );
+});
 
 export default function ExpertChatPage() {
   useScreenCaptureProtection('expert-chat');
@@ -47,7 +142,31 @@ export default function ExpertChatPage() {
     const { session } = useAuth();
     const currentUserId = session?.user.id ?? null;
     const { data: profile } = useProfile(currentUserId);
-    const { data: studentProfile } = useProfile(requestedStudentId);
+    const [studentProfile, setStudentProfile] = useState<AuthorDetails | null>(null);
+    const [prevRequestedStudentId, setPrevRequestedStudentId] = useState(requestedStudentId);
+    if (requestedStudentId !== prevRequestedStudentId) {
+        setPrevRequestedStudentId(requestedStudentId);
+        setStudentProfile(null);
+    }
+    useEffect(() => {
+        let alive = true;
+        if (!requestedStudentId) return;
+        (async () => {
+            const kind = parseChatParticipantReference(requestedStudentId)?.kind;
+            let details: AuthorDetails | null = null;
+            if (kind === 'uuid') {
+                details = await fetchAuthorDetails(requestedStudentId);
+            } else {
+                const pub = await fetchPublicProfileByRegistration(requestedStudentId);
+                if (pub.data?.id) details = await fetchAuthorDetails(pub.data.id);
+                if (!details && pub.data) {
+                    details = { ...pub.data, email: null, phone_number: null } as AuthorDetails;
+                }
+            }
+            if (alive && details) setStudentProfile(details);
+        })().catch(() => { /* naam baad mein, chat rukti nahi */ });
+        return () => { alive = false; };
+    }, [requestedStudentId]);
     // Messages dono profile ke load hone ka wait nahi karte: session
     // aur route ka student id kaafi hai, naam/photo baad mein aate hain.
     // Profile aa jaye aur account se na mile to chat band rehti hai.
@@ -62,7 +181,7 @@ export default function ExpertChatPage() {
             currentUserId, currentUserId, studentId, studentId));
     const chatKey = chatReady ? `${expertId}:${studentId}` : null;
     const activeChatRef = useRef(chatKey);
-    activeChatRef.current = chatKey;
+    useLayoutEffect(() => { activeChatRef.current = chatKey; }, [chatKey]);
 
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
@@ -76,10 +195,14 @@ export default function ExpertChatPage() {
     const flatListRef = useRef<FlatList>(null);
     const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const sendInFlightRef = useRef(false);
+    const clearCutoffRef = useRef<number | null>(null);
     const isNearBottomRef = useRef(true);
 
     // Immediately mask the old conversation during sign-out or account switches.
-    const visibleMessages = chatKey !== null && displayedChatKey === chatKey ? messages : [];
+    const visibleMessages = useMemo(
+        () => chatKey !== null && displayedChatKey === chatKey ? messages : [],
+        [chatKey, displayedChatKey, messages],
+    );
     const visibleStudentProfile = chatKey ? studentProfile : null;
 
     const scrollToLatest = useCallback((animated: boolean) => {
@@ -99,14 +222,16 @@ export default function ExpertChatPage() {
         if (isOnline) setRetryCount(count => count + 1);
     }), []);
 
-    useEffect(() => {
+    const [prevChatKey, setPrevChatKey] = useState<string | null | undefined>(undefined);
+    if (chatKey !== prevChatKey) {
+        setPrevChatKey(chatKey);
         setMessages([]);
         setDisplayedChatKey(null);
         setNewMessage('');
         setReplyTarget(null);
         setLoadFailed(false);
         setLoading(Boolean(chatKey));
-    }, [chatKey]);
+    }
 
     // Load as soon as BOTH profiles resolve. Only poll and subscribe while
     // this chat is focused, and discard responses from the previous account.
@@ -139,8 +264,18 @@ export default function ExpertChatPage() {
 
         const loadMessages = async () => {
             const request = ++requestNumber;
+            // Local clear/hide cutoff (set from Consultations) applies
+            // here too: cleared history must not reappear in this chat.
+            let cutoff = clearCutoffRef.current;
+            try {
+                cutoff = parseChatClearCutoff(
+                    await AsyncStorage.getItem(chatClearStorageKey(expertId, studentId)));
+                clearCutoffRef.current = cutoff;
+            } catch { /* keep the last known cutoff */ }
+            if (!stillActive() || request !== requestNumber) return;
             // Cache turant dikhao, server peeche se taaza laata hai.
-            const cached = peekCachedMessages(expertId, studentId);
+            const cached = peekCachedMessages(expertId, studentId)
+                .filter(message => isMessageVisibleAfterClear(message, cutoff));
             if (cached.length > 0 && initialLoad) {
                 setMessages(cached);
                 setDisplayedChatKey(chatKey);
@@ -148,9 +283,11 @@ export default function ExpertChatPage() {
                 scrollToLatest(false);
             } else if (initialLoad) {
                 void loadCachedMessages(expertId, studentId).then(stored => {
-                    if (stillActive() && stored.length > 0) {
+                    const visibleStored = stored.filter(message =>
+                        isMessageVisibleAfterClear(message, cutoff));
+                    if (stillActive() && visibleStored.length > 0) {
                         setMessages(previous =>
-                            previous.length > 0 ? previous : stored);
+                            previous.length > 0 ? previous : visibleStored);
                         setDisplayedChatKey(chatKey);
                         setLoading(false);
                         scrollToLatest(false);
@@ -171,13 +308,18 @@ export default function ExpertChatPage() {
                     return;
                 }
 
-                const conversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((message: ChatMessage) =>
+                const rawConversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((message: ChatMessage) =>
                     isConversationMessage(message, expertId, studentId));
+                void migratePlainSentMessages(rawConversation, expertId);
+                const conversation = (await decryptMessageRows(rawConversation, expertId))
+                    .filter(message => isMessageVisibleAfterClear(message, cutoff));
+                if (!stillActive() || request !== requestNumber) return;
                 const firstLoad = initialLoad;
                 // Poll merge keeps realtime/just-sent messages; a failed
                 // poll above returns early and keeps the loaded history.
                 setMessages(previous => {
-                    const merged = mergeChatMessages(conversation, previous);
+                    const merged = mergeChatMessages(conversation, previous)
+                        .filter(message => isMessageVisibleAfterClear(message, cutoff));
                     saveCachedMessages(expertId, studentId, merged);
                     return merged;
                 });
@@ -201,15 +343,31 @@ export default function ExpertChatPage() {
             }
         };
 
-        const onMessageInserted = (payload: { new: Record<string, unknown> }) => {
+        const onMessageInserted = async (payload: { new: Record<string, unknown> }) => {
             if (!stillActive()) return;
-            const incoming = payload.new as unknown as ChatMessage;
+            const rawIncoming = payload.new as unknown as ChatMessage;
+            const incoming = {
+                ...rawIncoming,
+                message: await decryptWithUser(expertId, studentId, rawIncoming.message),
+            };
             // Realtime filters match one column; verify BOTH participants
             // before putting any payload in this conversation.
             if (!isConversationMessage(incoming, expertId, studentId)) return;
+            if (!isMessageVisibleAfterClear(incoming, clearCutoffRef.current)) return;
 
-            setMessages(previous => previous.some(item => item.id === incoming.id)
-                ? previous : [...previous, incoming]);
+            setMessages(previous => {
+                const existing = previous.find(item => item.id === incoming.id);
+                if (!existing) return [...previous, incoming];
+                // Wahi id server se aa gayi / dobara encrypt hokar
+                // khul gayi: bubble pakka, duplicate nahi. Asal
+                // text par "Private" kabhi na chadhao.
+                if (!isLockedText(incoming.message) &&
+                    (existing.send_state || isLockedText(existing.message))) {
+                    return previous.map(item =>
+                        item.id === incoming.id ? incoming : item);
+                }
+                return previous;
+            });
             setDisplayedChatKey(chatKey);
 
             // This chat is on screen: no local notification for it.
@@ -217,40 +375,149 @@ export default function ExpertChatPage() {
             if (isNearBottomRef.current) scrollToLatest(true);
         };
 
-        const channel = supabase
-            .channel(uniqueChannelName(`expert_chat_${expertId}_${studentId}`))
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'messages',
-                filter: `receiver_id=eq.${expertId}`,
-            }, onMessageInserted)
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'messages',
-                filter: `sender_id=eq.${expertId}`,
-            }, onMessageInserted)
-            .subscribe((status) => {
+        // Channel band/error ho to backoff ke saath khud dobara
+        // judta hai; 60s poll backup pehle jaisa hi hai.
+        const stopRealtime = subscribeWithResubscribe(
+            () => supabase
+                .channel(uniqueChannelName(`expert_chat_${expertId}_${studentId}_${retryCount}`))
+                .on('postgres_changes', {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `receiver_id=eq.${expertId}`,
+                }, onMessageInserted)
+                .on('postgres_changes', {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `sender_id=eq.${expertId}`,
+                }, onMessageInserted)
+                // Sender ne dobara encrypt kiya ho to "Private"
+                // khule chat mein hi asal text ban jata hai.
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `receiver_id=eq.${expertId}`,
+                }, onMessageInserted)
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `sender_id=eq.${expertId}`,
+                }, onMessageInserted),
+            (channel) => supabase.removeChannel(channel),
+            (status) => {
                 if (shouldCatchUp(status) || shouldRetry(status)) void loadMessages();
-            });
+            },
+        );
 
         setActiveChatSenderId(studentId);
+        // Login wala unlock khatm hote hi chat dobara load:
+        // "Private" message asal text ban jayega.
+        const unsubscribeUnlock = onPrivateKeyUnlockSettled((settledUserId) => {
+            if (settledUserId === expertId) void loadMessages();
+        });
         void loadMessages();
-        const refreshInterval = setInterval(() => { void loadMessages(); }, 30000);
+        // Realtime asal raasta hai; poll sirf fallback hai, isliye
+        // 60 second kaafi hai (pehle 30 tha).
+        const refreshInterval = setInterval(() => { void loadMessages(); }, 60_000);
         return () => {
             active = false;
+            unsubscribeUnlock();
             setActiveChatSenderId(null);
             clearInterval(refreshInterval);
             if (scrollTimeoutRef.current) {
                 clearTimeout(scrollTimeoutRef.current);
                 scrollTimeoutRef.current = null;
             }
-            void supabase.removeChannel(channel);
+            stopRealtime();
         };
     }, [chatKey, expertId, studentId, scrollToLatest, retryCount]));
 
-    const sendMessage = async () => {
+    const expertName = profile?.name;
+    const studentName = visibleStudentProfile?.name;
+    // Ek hi bhejne ka rasta: naya message aur fail hue ka retry
+    // dono yahin se jaate hain. Retry mein wahi id jaati hai,
+    // isliye server par pehle se ho to duplicate nahi banta.
+    const attemptSend = useCallback(async (
+        text: string,
+        tempId: string,
+        replySnapshot: ReplyTarget | null,
+    ) => {
+        if (!chatKey || !expertId || !studentId) return;
+        try {
+            // Auth check ka alag network roundtrip message late karta tha;
+            // session local hai aur RLS server par final rok hai.
+            const cipherText = await encryptForUser(expertId, studentId, text);
+            const { outcome, data, errorCode } = await sendChatMessage(
+                async (payload) => {
+                    const { data: saved, error } = await supabase
+                        .from('messages')
+                        .insert([payload])
+                        .select()
+                        .maybeSingle();
+                    return { data: saved, error };
+                },
+                {
+                    senderId: expertId,
+                    receiverId: studentId,
+                    senderName: expertName || 'Expert',
+                    senderType: 'EXPERT',
+                    message: cipherText,
+                    id: tempId,
+                    replyTo: replySnapshot?.id ?? null,
+                },
+            );
+            if (outcome === 'failed') {
+                logger.warn('Message insert failed', { code: errorCode });
+                throw new Error('Message could not be sent');
+            }
+            // Activity log: sirf kis se baat hui, message ka text kabhi nahi.
+            void recordAudit('message.send', 'profiles', studentId, { partner_name: studentName ?? null });
+            if (activeChatRef.current !== chatKey) return;
+
+            if (data) {
+                // Optimistic copy usi jagah pakki hoti hai, message hilta nahi.
+                setMessages(previous => {
+                    const displayRow = { ...data, message: text };
+                    const next = previous.map(item =>
+                        item.id === tempId || item.id === data.id ? displayRow : item);
+                    saveCachedMessages(expertId, studentId, next);
+                    return next;
+                });
+                // Push is best-effort; the message was already persisted.
+                void notifyNewMessage(studentId, expertId, data.id)
+                    .catch(() => logger.warn('Message push notification unavailable'));
+            } else {
+                // Row wapas nahi aayi par message ja chuka hai:
+                // fail wala nishan hata do, poll mila lega.
+                setMessages(previous => {
+                    const next = applySendState(previous, tempId, null);
+                    saveCachedMessages(expertId, studentId, next);
+                    return next;
+                });
+            }
+            setDisplayedChatKey(chatKey);
+            scrollToLatest(true);
+        } catch (error) {
+            if (activeChatRef.current === chatKey) {
+                // Fail hua message screen par hi rehta hai, "Not
+                // sent. Tap to retry" ke saath: text nahi khota,
+                // dusra draft bhi nahi mitta.
+                setMessages(previous => {
+                    const next = applySendState(previous, tempId, 'failed');
+                    saveCachedMessages(expertId, studentId, next);
+                    return next;
+                });
+                if (error instanceof PrivateDataLockedError) {
+                    Alert.alert('Message not sent', error.message);
+                }
+            }
+        }
+    }, [chatKey, expertId, studentId, expertName, studentName, scrollToLatest]);
+
+    const sendMessage = useCallback(async () => {
         if (!online) {
             Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
             return;
@@ -273,148 +540,126 @@ export default function ExpertChatPage() {
         const tempId = generateIdempotencyKey();
         setMessages(previous => [...previous, {
             id: tempId, sender_id: expertId, receiver_id: studentId,
-            sender_name: profile?.name || 'Expert', sender_type: 'EXPERT',
+            sender_name: expertName || 'Expert', sender_type: 'EXPERT',
             message: text, created_at: new Date().toISOString(), is_read: false,
             reply_to: replySnapshot?.id ?? null,
+            send_state: 'sending',
         } as ChatMessage]);
+        setNewMessage('');
         scrollToLatest(true);
-
         try {
-            // Auth check ka alag network roundtrip message late karta tha;
-            // session local hai aur RLS server par final rok hai.
-            const { outcome, data, errorCode } = await sendChatMessage(
-                async (payload) => {
-                    const { data: saved, error } = await supabase
-                        .from('messages')
-                        .insert([payload])
-                        .select()
-                        .maybeSingle();
-                    return { data: saved, error };
-                },
-                {
-                    senderId: expertId,
-                    receiverId: studentId,
-                    senderName: profile?.name || 'Expert',
-                    senderType: 'EXPERT',
-                    message: text,
-                    id: tempId,
-                    replyTo: replySnapshot?.id ?? null,
-                },
-            );
-            if (outcome === 'failed') {
-                logger.warn('Message insert failed', { code: errorCode });
-                setMessages(previous => previous.filter(item => item.id !== tempId));
-                if (replySnapshot) {
-                    setReplyTarget(current => current ?? replySnapshot);
-                }
-                if (activeChatRef.current === chatKey) {
-                    Alert.alert('Message not sent', 'Your message could not be sent. Please try again.');
-                }
-                return;
-            }
-            if (activeChatRef.current !== chatKey) return;
-
-            if (data) {
-                // Optimistic copy usi jagah pakki hoti hai, message hilta nahi.
-                setMessages(previous => {
-                    const next = previous.map(item =>
-                        item.id === tempId || item.id === data.id ? data : item);
-                    saveCachedMessages(expertId, studentId, next);
-                    return next;
-                });
-                // Push is best-effort; the message was already persisted.
-                void notifyNewMessage(studentId, expertId, data.id)
-                    .catch(() => logger.warn('Message push notification unavailable'));
-            }
-            setDisplayedChatKey(chatKey);
-            scrollToLatest(true);
-            setNewMessage(current => current === text ? '' : current);
-        } catch {
-            setMessages(previous => previous.filter(item => item.id !== tempId));
-            if (replySnapshot) {
-                setReplyTarget(current => current ?? replySnapshot);
-            }
-            if (activeChatRef.current === chatKey) {
-                Alert.alert('Error', 'Failed to send message. Please try again.');
-            }
+            await attemptSend(text, tempId, replySnapshot);
         } finally {
             sendInFlightRef.current = false;
             setIsSending(false);
         }
-    };
+    }, [online, newMessage, chatKey, expertId, studentId, chatReady,
+        replyTarget, expertName, scrollToLatest, attemptSend]);
 
-    const formatTimestamp = (timestamp: string) => {
-        const messageDate = new Date(timestamp);
-        const now = new Date();
-        const diffInHours = (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60);
-
-        if (diffInHours < 1) {
-            const diffInMinutes = Math.floor(diffInHours * 60);
-            return `${diffInMinutes}m ago`;
-        } else if (diffInHours < 24) {
-            return `${Math.floor(diffInHours)}h ago`;
-        } else {
-            return messageDate.toLocaleDateString();
+    // Fail hue bubble par tap: wahi text, wahi id, wahi quote.
+    const retryInFlightRef = useRef(new Set<string>());
+    const retryMessage = useCallback((item: ChatMessage) => {
+        if (!isFailedMessage(item) || retryInFlightRef.current.has(item.id)) return;
+        if (!online) {
+            Alert.alert('No internet', 'You are offline. Your message is kept here; retry when internet is back.');
+            return;
         }
-    };
+        if (!chatKey || !expertId || !studentId || !chatReady) return;
+        retryInFlightRef.current.add(item.id);
+        setMessages(previous => applySendState(previous, item.id, 'sending'));
+        const replySnapshot = item.reply_to
+            ? quoteFor(item, messagesById(visibleMessages), expertId, expertName, studentName)
+                ?? { id: item.reply_to, senderId: studentId,
+                     senderName: studentName || 'Student', text: '' }
+            : null;
+        void (async () => {
+            try {
+                await attemptSend(item.message, item.id, replySnapshot);
+            } finally {
+                retryInFlightRef.current.delete(item.id);
+            }
+        })();
+    }, [online, chatKey, expertId, studentId, chatReady, visibleMessages,
+        expertName, studentName, attemptSend]);
 
-    const renderMessageItem = ({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
+    const listItems = useMemo(
+        () => withDateSeparators(visibleMessages), [visibleMessages]);
+    const byId = useMemo(() => messagesById(visibleMessages), [visibleMessages]);
+    const expertPictureIndex = profile?.profile_picture_index;
+    const studentPictureIndex = visibleStudentProfile?.profile_picture_index;
+
+    const handleReply = useCallback((item: ChatMessage) => {
+        const target = toReplyTarget(item, expertId, expertName, studentName);
+        if (target) setReplyTarget(target);
+    }, [expertId, expertName, studentName]);
+
+    const renderMessageItem = useCallback(({ item: listItem }: { item: ChatListItem<ChatMessage> }) => {
         if (listItem.kind === 'separator') {
             return (
-                <View style={{ alignSelf: 'center', backgroundColor: '#E2D5F0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
-                    <Text style={{ color: '#7452C2', fontSize: 12, fontWeight: 'bold' }}>{listItem.label}</Text>
+                <View style={{ alignSelf: 'center', backgroundColor: '#E7E4FB', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4, marginVertical: 8 }}>
+                    <Text style={{ color: '#5B4BC4', fontSize: 12, fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{listItem.label}</Text>
                 </View>
             );
         }
         const item = listItem.message;
-        const fromExpert = item.sender_id === expertId;
-        const quote = quoteFor(item, messagesById(visibleMessages), expertId,
-            profile?.name, visibleStudentProfile?.name);
         return (
-        <SwipeToReply onReply={() => {
-            const target = toReplyTarget(item, expertId, profile?.name,
-                visibleStudentProfile?.name);
-            if (target) setReplyTarget(target);
-        }}>
-        <View style={[
-            styles.messageItem,
-            fromExpert ? styles.expertMessage : styles.studentMessage
-        ]}>
-            <View style={styles.messageHeader}>
-                <ChatAvatar
-                    name={fromExpert ? (profile?.name || item.sender_name)
-                        : (visibleStudentProfile?.name || item.sender_name)}
-                    pictureIndex={fromExpert ? profile?.profile_picture_index
-                        : visibleStudentProfile?.profile_picture_index}
-                    size={28}
-                    style={styles.messageAvatar}
-                />
-                <Text style={styles.senderName} numberOfLines={1}>
-                    {item.sender_name}
-                </Text>
-                <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
-            </View>
-            {quote ? <QuotedBlock target={quote} onMine={false} /> : null}
-            <Text style={styles.messageText}>{item.message}</Text>
-        </View>
-        </SwipeToReply>
+            <MessageRow
+                item={item}
+                fromExpert={item.sender_id === expertId}
+                quote={quoteFor(item, byId, expertId, expertName, studentName)}
+                expertName={expertName}
+                expertPictureIndex={expertPictureIndex}
+                studentName={studentName}
+                studentPictureIndex={studentPictureIndex}
+                onReply={handleReply}
+                onRetry={retryMessage}
+            />
         );
-    };
+    }, [byId, expertId, expertName, expertPictureIndex, studentName,
+        studentPictureIndex, handleReply, retryMessage]);
 
-    // Student ka aakhri message 5 minute ke andar aaya ho to Online.
-    const lastStudentMessageAt = [...visibleMessages].reverse()
-        .find(message => message.sender_id === studentId)?.created_at ?? null;
-    const studentPresence = presenceLabel(lastStudentMessageAt);
+    const keyExtractor = useCallback(
+        (item: ChatListItem<ChatMessage>) => item.id, []);
+    const handleScroll = useCallback((event: {
+        nativeEvent: {
+            contentOffset: { y: number };
+            layoutMeasurement: { height: number };
+            contentSize: { height: number };
+        };
+    }) => {
+        const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+        isNearBottomRef.current = isNearChatBottom({
+            contentOffsetY: contentOffset.y,
+            layoutHeight: layoutMeasurement.height,
+            contentHeight: contentSize.height,
+        });
+    }, []);
+
+    // Online/Last seen ek hi shared rule se (Student chat jaisa
+    // hi 150s window), timer ke saath: window khatm hote hi
+    // label khud Last seen ho jata hai, stale Online nahi rehta.
+    const lastStudentMessageAt = useMemo(() => [...visibleMessages].reverse()
+        .find(message => message.sender_id === studentId)?.created_at ?? null,
+    [visibleMessages, studentId]);
+    const studentPresence = usePresenceLabel(lastStudentMessageAt);
+    const chatBodyState = resolveChatBodyState({
+        messageCount: visibleMessages.length,
+        initialLoadDone: !loading && chatKey !== null &&
+            (displayedChatKey === chatKey || loadFailed),
+        loadFailed,
+    });
+    const headerBio = cleanBio(visibleStudentProfile?.bio);
 
     return (
         <KeyboardAvoidingView
-            style={[styles.container, { paddingBottom: keyboardInset }]}
+            style={[styles.container, { paddingBottom: keyboardInset, backgroundColor: '#F7F0FE' }]}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={0}
         >
-            {/* Header */}
-            <View style={styles.header}>
-                <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+            <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+            <ScreenHeader compact>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <BackButton onPress={() => router.back()} style={[styles.backButton, { marginBottom: 0 }]} accessibilityLabel="Go back" />
                 <TouchableOpacity
                     style={styles.headerRow}
                     onPress={() => setBioSheetOpen(true)}
@@ -423,19 +668,16 @@ export default function ExpertChatPage() {
                     activeOpacity={0.7}
                 >
                     <ChatAvatar
-                        name={visibleStudentProfile?.name}
+                        name={visibleStudentProfile?.name || 'Student'}
                         pictureIndex={visibleStudentProfile?.profile_picture_index}
-                        size={40}
+                        size={44}
                         style={styles.headerAvatar}
                     />
                     <View style={styles.headerText}>
-                        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Chat</Text>
-                        <Text style={styles.headerSubtitle} numberOfLines={1}>
-                            {visibleStudentProfile?.name} ({visibleStudentProfile?.registration_number})
-                        </Text>
-                        {!!cleanBio(visibleStudentProfile?.bio) && (
-                            <Text style={styles.headerBio} numberOfLines={1}>
-                                {cleanBio(visibleStudentProfile?.bio)}
+                        <Text style={[styles.headerTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleStudentProfile?.name || 'Student'}</Text>
+                        {!!headerBio && (
+                            <Text style={[styles.headerBio, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                                {headerBio}
                             </Text>
                         )}
                         {studentPresence ? (
@@ -443,7 +685,7 @@ export default function ExpertChatPage() {
                                 {studentPresence === 'Online' ? (
                                     <View style={styles.onlineDot} />
                                 ) : null}
-                                <Text style={styles.presenceText} numberOfLines={1}>
+                                <Text style={[styles.presenceText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                                     {studentPresence}
                                 </Text>
                             </View>
@@ -458,64 +700,48 @@ export default function ExpertChatPage() {
                     pictureIndex={visibleStudentProfile?.profile_picture_index}
                     onClose={() => setBioSheetOpen(false)}
                 />
-            </View>
+                </View>
+            </ScreenHeader>
 
             {/* Student Info Card */}
             <View style={styles.studentInfoCard}>
-                <Text style={styles.studentInfoTitle}>Student Information</Text>
+                <Text style={[styles.studentInfoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Student Information</Text>
                 <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Name:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.name}</Text>
+                    <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Name:</Text>
+                    <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleStudentProfile?.name || 'Not specified'}</Text>
                 </View>
                 <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Registration:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.registration_number}</Text>
+                    <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration:</Text>
+                    <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleStudentProfile?.registration_number ?? 'Not specified'}</Text>
                 </View>
                 <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Email:</Text>
-                    <Text style={styles.infoValue} numberOfLines={1}>{visibleStudentProfile?.email}</Text>
+                    <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email:</Text>
+                    <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleStudentProfile?.email || 'Not specified'}</Text>
                 </View>
             </View>
 
             {/* Messages Area */}
             <View style={styles.messagesArea}>
-                {resolveChatBodyState({
-                    messageCount: visibleMessages.length,
-                    initialLoadDone: !loading && chatKey !== null &&
-                        (displayedChatKey === chatKey || loadFailed),
-                    loadFailed,
-                }) === 'skeleton' ? (
-                    <ChatLoadingSkeleton />
-                ) : resolveChatBodyState({
-                    messageCount: visibleMessages.length,
-                    initialLoadDone: !loading && chatKey !== null &&
-                        (displayedChatKey === chatKey || loadFailed),
-                    loadFailed,
-                }) === 'error' ? (
+                {chatBodyState === 'loading' ? (
+                    <ChatLoading />
+                ) : chatBodyState === 'error' ? (
                     <View style={styles.emptyContainer}>
-                        <Text style={styles.emptyTitle}>Could Not Load Messages</Text>
+                        <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Messages</Text>
                         <Text style={styles.emptyText}>
                             Check your connection and try again.
                         </Text>
-                        <TouchableOpacity
-                            style={styles.sendButton}
-                            onPress={() => {
+                        <AutoRetry onRetry={() => {
                                 setLoadFailed(false);
                                 setLoading(true);
                                 setRetryCount(count => count + 1);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel="Retry loading messages"
-                        >
-                            <Text style={styles.sendButtonText}>Retry</Text>
-                        </TouchableOpacity>
+                            }} />
                     </View>
                 ) : visibleMessages.length === 0 ? (
                     <View style={styles.emptyContainer}>
-                        <Text style={styles.emptyIcon}>💬</Text>
-                        <Text style={styles.emptyTitle}>Start Conversation</Text>
+                        <Ionicons name="chatbubbles-outline" size={44} color="#8B7AC8" />
+                        <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Conversation</Text>
                         <Text style={styles.emptyText}>
-                            No messages yet with {visibleStudentProfile?.name}.
+                            No messages yet{visibleStudentProfile?.name ? ` with ${visibleStudentProfile.name}` : ''}.
                             Send the first message to start the conversation!
                         </Text>
                     </View>
@@ -523,9 +749,9 @@ export default function ExpertChatPage() {
                     <ChatFadeIn key={chatKey ?? 'chat'}>
                     <FlatList
                         ref={flatListRef}
-                        data={withDateSeparators(visibleMessages)}
+                        data={listItems}
                         renderItem={renderMessageItem}
-                        keyExtractor={(item) => item.id}
+                        keyExtractor={keyExtractor}
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
                         initialNumToRender={15}
@@ -534,14 +760,7 @@ export default function ExpertChatPage() {
                         removeClippedSubviews
                         style={styles.messagesList}
                         contentContainerStyle={styles.messagesContainer}
-                        onScroll={(event) => {
-                            const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-                            isNearBottomRef.current = isNearChatBottom({
-                                contentOffsetY: contentOffset.y,
-                                layoutHeight: layoutMeasurement.height,
-                                contentHeight: contentSize.height,
-                            });
-                        }}
+                        onScroll={handleScroll}
                         scrollEventThrottle={100}
                     />
                     </ChatFadeIn>
@@ -553,24 +772,24 @@ export default function ExpertChatPage() {
             ) : null}
 
             {/* Message Input */}
-            <View style={[styles.inputContainer, { paddingBottom: composerPaddingBottom }]}>
+            <View style={[styles.inputContainer, { marginBottom: composerPaddingBottom }]}>
                 <TextInput
                     style={styles.messageInput}
                     placeholder="Type your message..."
-                    placeholderTextColor="#8B7BB5"
+                    placeholderTextColor="#6E6A85"
                     value={newMessage}
                     onChangeText={setNewMessage}
                     multiline
-                    maxLength={500}
+                    maxLength={FIELD_LIMITS.chatMessage}
                     accessibilityLabel="Type your message"
                 />
                 <TouchableOpacity
-                    style={[styles.sendButton, isSending && { opacity: 0.6 }]}
+                    style={[styles.sendButton, (isSending || newMessage.trim() === '') && { opacity: 0.6 }]}
                     onPress={sendMessage}
-                    disabled={isSending}
-                    accessibilityState={{ disabled: isSending, busy: isSending }}
+                    disabled={isSending || newMessage.trim() === ''}
+                    accessibilityState={{ disabled: isSending || newMessage.trim() === '', busy: isSending }}
                 >
-                    <Text style={styles.sendButtonText} numberOfLines={1}>{isSending ? 'Sending...' : 'Send'}</Text>
+                    <Text style={[styles.sendButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSending ? 'Sending...' : 'Send'}</Text>
                 </TouchableOpacity>
             </View>
 
@@ -581,39 +800,31 @@ export default function ExpertChatPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
     },
     header: {
-        backgroundColor: '#8A72D6',
+        backgroundColor: 'transparent',
         paddingTop: HEADER_TOP_PADDING,
         paddingBottom: 20,
         paddingHorizontal: 20,
-        elevation: 4,
-        shadowColor: '#C3A6E8',
+        elevation: 0,
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
+        shadowOpacity: 0,
         shadowRadius: 4,
     },
+    // Sirf jagah: arrow ka look shared BackButton ka hai. Purana pill
+    // padding yahan raha to circle ke andar arrow dab jata tha.
     backButton: {
-        minWidth: 44,
-        minHeight: 44,
-        justifyContent: 'center',
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-        paddingVertical: 8,
-        paddingHorizontal: 20,
-        borderRadius: 25,
         alignSelf: 'flex-start',
         marginBottom: 15,
     },
-    backButtonText: {
-        color: '#FBF8FE',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
     headerRow: {
+        flex: 1,
+        minWidth: 0,
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 8,
+        marginLeft: 12,
     },
     headerAvatar: {
         marginRight: 10,
@@ -626,28 +837,19 @@ const styles = StyleSheet.create({
         marginRight: 8,
     },
     headerTitle: {
-        color: '#FBF8FE',
-        fontSize: 24,
+        color: '#171233',
+        fontSize: 18,
         fontWeight: 'bold',
-        textAlign: 'center',
-        marginBottom: 5,
-    },
-    headerSubtitle: {
-        color: '#E2D5F0',
-        fontSize: 16,
-        textAlign: 'center',
     },
     headerBio: {
-        color: '#E2D5F0',
-        fontSize: 13,
-        textAlign: 'center',
-        marginTop: 2,
+        color: '#5B4BC4',
+        fontSize: 12,
+        marginTop: 1,
     },
     presenceRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 2,
+        marginTop: 1,
     },
     onlineDot: {
         width: 8,
@@ -657,16 +859,16 @@ const styles = StyleSheet.create({
         marginRight: 6,
     },
     presenceText: {
-        color: '#E2D5F0',
-        fontSize: 13,
+        color: '#4B4560',
+        fontSize: 12,
     },
     studentInfoCard: {
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#F7F0FE',
         margin: 20,
         padding: 15,
-        borderRadius: 15,
+        borderRadius: 24,
         elevation: 2,
-        shadowColor: '#C3A6E8',
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
@@ -674,7 +876,7 @@ const styles = StyleSheet.create({
     studentInfoTitle: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#8A72D6',
+        color: '#4B4560',
         marginBottom: 10,
     },
     infoRow: {
@@ -685,7 +887,7 @@ const styles = StyleSheet.create({
     },
     infoLabel: {
         fontSize: 14,
-        color: '#5F4B8B',
+        color: '#4B4560',
         fontWeight: '500',
         flex: 1,
         minWidth: 0,
@@ -693,7 +895,7 @@ const styles = StyleSheet.create({
     },
     infoValue: {
         fontSize: 14,
-        color: '#35215E',
+        color: '#171233',
         fontWeight: 'bold',
         flex: 2,
         minWidth: 0,
@@ -701,14 +903,14 @@ const styles = StyleSheet.create({
     },
     messagesArea: {
         flex: 1,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: 'transparent',
         marginHorizontal: 20,
         marginBottom: 10,
-        borderRadius: 15,
-        elevation: 1,
-        shadowColor: '#C3A6E8',
+        borderRadius: 24,
+        elevation: 0,
+        shadowColor: '#8B7AC8',
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0,
         shadowRadius: 2,
     },
     loadingContainer: {
@@ -719,7 +921,7 @@ const styles = StyleSheet.create({
     },
     loadingText: {
         fontSize: 16,
-        color: '#5F4B8B',
+        color: '#4B4560',
         fontStyle: 'italic',
     },
     emptyContainer: {
@@ -735,13 +937,13 @@ const styles = StyleSheet.create({
     emptyTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
         marginBottom: 10,
         textAlign: 'center',
     },
     emptyText: {
         fontSize: 16,
-        color: '#5F4B8B',
+        color: '#4B4560',
         textAlign: 'center',
         lineHeight: 24,
     },
@@ -754,16 +956,16 @@ const styles = StyleSheet.create({
     messageItem: {
         marginVertical: 8,
         padding: 15,
-        borderRadius: 15,
+        borderRadius: 24,
         maxWidth: '80%',
     },
     expertMessage: {
-        backgroundColor: '#F3ECFB',
+        backgroundColor: '#EFE9FB',
         alignSelf: 'flex-end',
         borderBottomRightRadius: 5,
     },
     studentMessage: {
-        backgroundColor: '#F5FAF0',
+        backgroundColor: '#F7F0FE',
         alignSelf: 'flex-start',
         borderBottomLeftRadius: 5,
     },
@@ -779,50 +981,58 @@ const styles = StyleSheet.create({
         marginRight: 8,
         fontSize: 14,
         fontWeight: 'bold',
-        color: '#35215E',
+        color: '#171233',
     },
     timestamp: {
         fontSize: 12,
-        color: '#8B7BB5',
+        color: '#4B4560',
     },
     messageText: {
         fontSize: 16,
-        color: '#35215E',
+        color: '#171233',
         lineHeight: 22,
     },
     inputContainer: {
         flexDirection: 'row',
-        backgroundColor: '#FBF8FE',
-        paddingHorizontal: 16,
-        paddingTop: 10,
-        borderTopWidth: 1,
-        borderTopColor: '#E6DEF2',
+        backgroundColor: '#F7F0FE',
+        marginHorizontal: 18,
+        paddingHorizontal: 8,
+        paddingTop: 8,
+        paddingBottom: 8,
+        borderWidth: 1,
+        borderColor: '#EFE9FB',
+        borderRadius: 32,
         alignItems: 'flex-end',
+        elevation: 2,
+        shadowColor: '#8B7AC8',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.12,
+        shadowRadius: 4,
     },
     messageInput: {
         flex: 1,
         minWidth: 0,
         minHeight: 48,
         borderWidth: 1,
-        borderColor: '#E6DEF2',
-        borderRadius: 20,
+        borderColor: '#EFE9FB',
+        borderRadius: 24,
         paddingHorizontal: 15,
         paddingVertical: 10,
         fontSize: 16,
         maxHeight: 100,
-        backgroundColor: '#FBF8FE',
+        backgroundColor: '#F7F0FE',
     },
     sendButton: {
         minHeight: 48,
         justifyContent: 'center',
-        backgroundColor: '#8A72D6',
+        backgroundColor: '#7A68C8',
         paddingHorizontal: 20,
         paddingVertical: 12,
-        borderRadius: 20,
+        borderRadius: 24,
         marginLeft: 10,
     },
     sendButtonText: {
-        color: '#FBF8FE',
+        color: '#FDF7FF',
         fontSize: 16,
         fontWeight: 'bold',
     },

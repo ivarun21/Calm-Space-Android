@@ -1,18 +1,16 @@
-import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Text, TextInput, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
-import { Colors } from '@/constants/Colors';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Text, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { MoodGrid } from '@/components/student/MoodGrid';
-import { FIELD_LIMITS } from '@/lib/validation';
 
-// Pasted control characters never belong in a stored note (newlines/tabs ok).
-const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 import { Alert } from '@/lib/appAlert';
 
 interface MoodCheckInModalProps {
   visible: boolean;
   onClose: () => void;
-  // Closing without choosing skips this slot for good (not re-asked).
+  // Sirf "Skip for now" button hi slot ko skipped mark karta
+  // hai. Backdrop/back se band karna sirf band karna hai —
+  // slot handled nahi hota, isliye wohi slot dobara poochha
+  // jayega (Varun, Batch 4, 26 Dec 2026).
   onSkip?: () => void;
   onSelectMood: (mood: string, note?: string) => void | Promise<string | boolean | void>;
   // Kept in the props contract for existing callers; the one-tap flow
@@ -37,15 +35,12 @@ export const MoodCheckInModal = ({
   todayMoodProgress,
   missedPromptsQueue,
 }: MoodCheckInModalProps) => {
-  const reducedMotion = useReducedMotion();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selected, setSelected] = useState<{ emoji: string; label: string } | null>(null);
-  const [note, setNote] = useState('');
-  const submissionInFlight = useRef(false);
+    const submissionInFlight = useRef(false);
 
   const resetAndClose = () => {
     setSelected(null);
-    setNote('');
     onClose();
   };
 
@@ -64,7 +59,7 @@ export const MoodCheckInModal = ({
     submissionInFlight.current = true;
     setIsSubmitting(true);
     try {
-      const result = await onSelectMood(mood.emoji, note.trim());
+      const result = await onSelectMood(mood.emoji, '');
       if (result === false) { setSelected(null); return; }
       resetAndClose();
     } catch {
@@ -77,31 +72,34 @@ export const MoodCheckInModal = ({
   };
 
   return (
-    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'fade'} transparent onRequestClose={() => { if (!isSubmitting) skipAndClose(); }}>
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay }}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="none" transparent onRequestClose={resetAndClose}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', }}>
+        {/* Backdrop / back only close the popup, even while saving:
+            they never mark the slot skipped. Skipping is the explicit
+            "Skip for now" button below. */}
         <Pressable
-          style={StyleSheet.absoluteFillObject}
-          onPress={() => { if (!isSubmitting) skipAndClose(); }}
+          style={StyleSheet.absoluteFill}
+          onPress={resetAndClose}
           accessibilityRole="button"
           accessibilityLabel="Close mood check-in"
         />
         <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={{
-              backgroundColor: Colors.white,
-              borderRadius: 25,
-              padding: 16,
+              backgroundColor: '#F7F0FE',
+              borderRadius: 28,
+              padding: 14,
               alignItems: 'center',
               width: '90%',
               maxWidth: 360,
               maxHeight: '85%',
-              shadowColor: Colors.shadow,
+              shadowColor: '#8B7AC8',
               shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.3,
+              shadowOpacity: 0.12,
               shadowRadius: 8,
-              elevation: 10,
-              borderWidth: 2,
-              borderColor: Colors.accent
+              elevation: 4,
+              borderWidth: 1,
+              borderColor: '#E7E4FB'
             }}
           >
             <ScrollView
@@ -110,75 +108,71 @@ export const MoodCheckInModal = ({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <Text style={{ fontSize: 24, marginBottom: 6, color: Colors.text, fontWeight: 'bold', textAlign: 'center', maxWidth: '100%' }} numberOfLines={2}>
-              🌟 Mood Check-In
+            <Text style={{ fontSize: 22, lineHeight: 27, marginBottom: 2, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%', flexShrink: 1 }} numberOfLines={2}>
+              Mood Check-In
             </Text>
 
             {currentPromptInfo && (
-              <View style={{ width: '100%', marginBottom: 10 }}>
-                <Text style={{ fontSize: 14, color: Colors.primary, textAlign: 'center', fontWeight: 'bold', marginBottom: 8 }}>
+              <View style={{ width: '100%', marginBottom: 4 }}>
+                <Text style={{ fontSize: 16, lineHeight: 21, color: '#5B4BC4', textAlign: 'center', fontWeight: 'bold', marginBottom: 4, flexShrink: 1 }} numberOfLines={2}>
                   {currentPromptInfo.timeLabel}
                 </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', marginBottom: 5 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', marginBottom: 2 }}>
                   {[1, 2, 3, 4, 5, 6].map((num) => (
                     <View
                       key={num}
                       style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: 15,
-                        backgroundColor: todayMoodProgress.completed >= num ? Colors.primary : Colors.backgroundLight,
+                        width: 26,
+                        height: 26,
+                        borderRadius: 20,
+                        backgroundColor: todayMoodProgress.completed >= num ? '#5B4BC4' : '#FFFFFF',
                         marginHorizontal: 3,
                         justifyContent: 'center',
                         alignItems: 'center',
                         borderWidth: 2,
-                        borderColor: currentPromptInfo.scheduleKey === `slot_${num}` ? Colors.accent : 'transparent'
+                        borderColor: currentPromptInfo.scheduleKey === `slot_${num}` ? '#B3A6E6' : 'transparent'
                       }}
                     >
-                      <Text style={{ color: todayMoodProgress.completed >= num ? Colors.white : Colors.textSecondary, fontSize: 12, fontWeight: 'bold' }}>
+                      <Text style={{ color: todayMoodProgress.completed >= num ? '#FFFFFF' : '#4B4560', fontSize: 13, fontWeight: 'bold' }}>
                         {num}
                       </Text>
                     </View>
                   ))}
                 </View>
-                <Text style={{ fontSize: 12, color: Colors.textSecondary, textAlign: 'center' }}>
+                <Text style={{ fontSize: 14, lineHeight: 19, color: '#4B4560', textAlign: 'center' }} numberOfLines={2}>
                   Check-in {todayMoodProgress.completed + 1} of 6 today
                 </Text>
                 {missedPromptsQueue.length > 1 && (
-                  <Text style={{ fontSize: 11, color: '#C98E36', textAlign: 'center', marginTop: 5 }}>
-                    ⏰ {missedPromptsQueue.length} pending check-ins
+                  <Text style={{ fontSize: 14, lineHeight: 19, color: '#9A6A1F', fontWeight: '600', textAlign: 'center', marginTop: 2 }} numberOfLines={2}>
+                    {missedPromptsQueue.length} pending check-ins
                   </Text>
                 )}
               </View>
             )}
 
-            <Text style={{ fontSize: 16, color: Colors.textSecondary, textAlign: 'center', marginBottom: 10 }} numberOfLines={3}>
+            <Text style={{ fontSize: 17, lineHeight: 24, color: '#4B4560', textAlign: 'center', marginBottom: 6 }} numberOfLines={2}>
               Hi {studentName}! How are you feeling right now?
             </Text>
 
-            <View style={{ width: '100%', marginBottom: 14 }}>
+            <View style={{ width: '100%', marginBottom: 8 }}>
               <MoodGrid
                 selectedEmoji={selected?.emoji}
                 disabled={isSubmitting}
                 onSelect={(mood) => { void submitMood(mood); }}
               />
             </View>
-            <View style={{ width: '100%' }}>
-              <TextInput
-                value={note}
-                onChangeText={(text) => { setNote(stripControlChars(text)); }}
-                placeholder="Add a note first (optional)"
-                placeholderTextColor={Colors.textLight}
-                maxLength={FIELD_LIMITS.moodNote}
-                multiline
-                accessibilityLabel="Mood note"
-                style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 12, padding: 12, minHeight: 48, color: Colors.text, marginBottom: 12 }}
-              />
-              <Text style={{ color: Colors.textSecondary, textAlign: 'center', marginBottom: 8 }}>
-                Tap a mood — it saves and closes by itself.
-              </Text>
-            </View>
-            {isSubmitting && <ActivityIndicator size="small" color={Colors.primary} accessibilityLabel="Saving mood" />}
+            <Text style={{ fontSize: 15, lineHeight: 21, color: '#4B4560', textAlign: 'center', marginBottom: 4 }} numberOfLines={2}>
+              Tap a mood — it saves and closes by itself.
+            </Text>
+            {isSubmitting && <ActivityIndicator size="small" color={'#5B4BC4'} accessibilityLabel="Saving mood" />}
+            <Pressable
+              onPress={skipAndClose}
+              accessibilityRole="button"
+              accessibilityLabel="Skip for now"
+              style={{ minHeight: 48, minWidth: 160, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: '#D9CFF5', backgroundColor: '#EFE9FB', marginTop: 6 }}
+            >
+              <Text style={{ color: '#5B4BC4', fontSize: 16, lineHeight: 21, fontWeight: '700' }} numberOfLines={2}>Skip for now</Text>
+            </Pressable>
             </ScrollView>
         </KeyboardAvoidingView>
       </View>

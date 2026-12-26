@@ -1,21 +1,43 @@
+import { topSafePadding } from '@/lib/topSafePadding';
+import { recordAudit } from '@/lib/integrity';
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
 import { starBreathingPhase } from '@/lib/toolkitLogic';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
+import { Asset } from 'expo-asset';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Animated, AppState, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Polygon } from 'react-native-svg';
+
+// Wind lines in the centre of the design's pale breathing circle.
+const WindIcon: React.FC = () => (
+  <Svg width={52} height={40} viewBox="0 0 52 40">
+    <Path d="M5 14h24a6 6 0 1 0-6-6" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+    <Path d="M5 24h32a6 6 0 1 1-6 6" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+    <Path d="M5 34h15" fill="none" stroke="#171233" strokeWidth="3" strokeLinecap="round" />
+  </Svg>
+);
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 // Box Breathing Visual Guide component (imported from home page)
 function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: number; isActive?: boolean }) {
   // Scale a fixed-size square instead of animating width/height on the JS thread.
-  const scale = React.useRef(new Animated.Value(1)).current;
-  const [phase, setPhase] = useState('Inhale');
-  const [count, setCount] = useState(0);
+  const [scale] = useState(() => new Animated.Value(1));
+  const [step, setStep] = useState(0);
+  const phase = ['Inhale', 'Hold', 'Exhale', 'Hold'][step % 4];
+  const [prevGuideKey, setPrevGuideKey] = useState(`${duration}|${isActive}`);
+  if (`${duration}|${isActive}` !== prevGuideKey) {
+    setPrevGuideKey(`${duration}|${isActive}`);
+    if (isActive) setStep(0);
+  }
   const animationRef = React.useRef<Animated.CompositeAnimation | null>(null);
 
   React.useEffect(() => {
@@ -23,8 +45,6 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
     // Restart from a known state on resume: the previous run may have
     // been stopped mid-phase with the square partly/fully expanded.
     scale.setValue(1);
-    setPhase('Inhale');
-    setCount(0);
     let isMounted = true;
     const phases = ['Inhale', 'Hold', 'Exhale', 'Hold'];
     let i = 0;
@@ -32,8 +52,6 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
 
     function animatePhase() {
       if (!isMounted) return;
-
-      setPhase(phases[i % 4]);
 
       // Stop any existing animation
       if (animationRef.current) {
@@ -51,7 +69,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
         animationRef.current.start(({ finished }) => {
           if (finished && isMounted) {
             i++;
-            setCount(i);
+            setStep(i);
             animatePhase();
           }
         });
@@ -66,7 +84,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
         animationRef.current.start(({ finished }) => {
           if (finished && isMounted) {
             i++;
-            setCount(i);
+            setStep(i);
             animatePhase();
           }
         });
@@ -79,7 +97,7 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
         phaseTimeout = setTimeout(() => {
           if (isMounted) {
             i++;
-            setCount(i);
+            setStep(i);
             animatePhase();
           }
         }, duration);
@@ -104,18 +122,28 @@ function BoxBreathingGuide({ duration = 4000, isActive = true }: { duration?: nu
   }, [duration, scale, isActive]);
 
   return (
-    <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Animated.View style={{ width: 100, height: 100, transform: [{ scale }], borderRadius: 20, borderWidth: 4, borderColor: '#7452C2', backgroundColor: '#F7F2FC', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ color: '#35215E', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit>{phase}</Text>
-      </Animated.View>
-      <Text style={{ color: '#35215E', marginTop: 10, fontSize: 16 }}>Box Breathing: 4-4-4-4</Text>
+    <View style={{ alignItems: 'center', marginVertical: 8 }}>
+      {/* Square 1.8 guna bada hota hai, isliye uski poori jagah
+          pehle se rakhi hai: bada hokar text par nahi chadhta. */}
+      <View style={{ width: 196, height: 196, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View style={{ position: 'absolute', width: 100, height: 100, transform: [{ scale }], borderRadius: 24, borderWidth: 4, borderColor: '#5B4BC4', backgroundColor: '#F7F0FE' }} />
+        <Text style={{ color: '#171233', fontSize: 22, fontWeight: 'bold' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{phase}</Text>
+      </View>
+      <Text style={{ color: '#171233', marginTop: 4, fontSize: 16 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Box Breathing: 4-4-4-4</Text>
     </View>
   );
 }
 
 // Breath Pacers with Audio (imported from home page)
 function BreathPacerWithAudio() {
-  const [audioFiles, setAudioFiles] = useState<{ uri: string, name: string }[]>([]);
+  const [audioFiles, setAudioFiles] = useState<{ uri: string, name: string }[]>(() => {
+    try {
+      const uri = Asset.fromModule(require('@/assets/sounds/lofi.mp3')).uri;
+      return uri ? [{ uri, name: 'Calm Lofi' }] : [];
+    } catch {
+      return [];
+    }
+  });
   const [currentTrack, setCurrentTrack] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [showList, setShowList] = useState(false);
@@ -188,38 +216,40 @@ function BreathPacerWithAudio() {
     pausePlayback();
   };
 
-  React.useEffect(() => {
+  const [prevDidJustFinish, setPrevDidJustFinish] = useState(status.didJustFinish);
+  if (status.didJustFinish !== prevDidJustFinish) {
+    setPrevDidJustFinish(status.didJustFinish);
     if (status.didJustFinish) {
       setIsPlaying(false);
       setCurrentTrack(null);
     }
-  }, [status.didJustFinish]);
+  }
 
   return (
     <View style={{ alignItems: 'center', marginVertical: 20 }}>
-      <Text style={{ color: '#7452C2', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
+      <Text style={{ color: '#5B4BC4', fontSize: 16, marginTop: 8 }}>Upload and play your own soundtracks</Text>
       <View style={{ flexDirection: 'row', marginTop: 16 }}>
-        <TouchableOpacity onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#7452C2', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
-          <Text style={{ color: '#FBF8FE', fontSize: 18 }}>+</Text>
+        <TouchableOpacity activeOpacity={0.85} onPress={pickAudio} style={{ marginHorizontal: 10, backgroundColor: '#5B4BC4', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Add a soundtrack">
+          <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#F7F2FC', borderRadius: 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
-          <Text style={{ color: '#35215E', fontSize: 18 }}>▼</Text>
+        <TouchableOpacity onPress={() => setShowList(!showList)} style={{ marginHorizontal: 10, backgroundColor: '#F7F0FE', borderRadius: 26, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={showList ? 'Hide soundtracks' : 'Show soundtracks'} accessibilityState={{ expanded: showList }}>
+          <Ionicons name={showList ? 'chevron-up' : 'chevron-down'} size={20} color="#171233" />
         </TouchableOpacity>
       </View>
       {showList && (
-        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#FBF8FE', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#7452C2' }}>
+        <View style={{ marginTop: 10, width: '100%', maxWidth: 320, backgroundColor: '#F7F0FE', borderRadius: 16, padding: 10, borderWidth: 1, borderColor: '#5B4BC4' }}>
           {audioFiles.length === 0 ? (
-            <Text style={{ color: '#7452C2', textAlign: 'center' }}>No sounds added</Text>
+            <Text style={{ color: '#5B4BC4', textAlign: 'center' }}>No sounds added</Text>
           ) : (
             audioFiles.map((file, idx) => (
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ color: '#35215E', flex: 1, minWidth: 0, marginRight: 8 }} numberOfLines={1}>{file.name}</Text>
+                <Text style={{ color: '#171233', flex: 1, minWidth: 0, marginRight: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{file.name}</Text>
                 {isPlaying && currentTrack === idx ? (
-                  <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#C94F6D', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
+                  <TouchableOpacity onPress={stopAudio} style={{ backgroundColor: '#C2436B', borderRadius: 16, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Stop ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Stop</Text>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity onPress={() => startAudio(idx)} style={{ backgroundColor: '#8A72D6', borderRadius: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Play ${file.name}`}>
+                  <TouchableOpacity onPress={() => startAudio(idx)} style={{ backgroundColor: '#8B7AC8', borderRadius: 16, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Play ${file.name}`}>
                     <Text style={{ color: '#fff' }}>Play</Text>
                   </TouchableOpacity>
                 )}
@@ -230,12 +260,47 @@ function BreathPacerWithAudio() {
       )}
     </View>
   );
-}// Customizable Breath Timer (imported from home page)
+}const BREATHING_EXERCISES = [
+  {
+    id: 'box',
+    title: ' Box Breathing',
+    description: 'Inhale for 4, hold for 4, exhale for 4, hold for 4 (perfect for focus)',
+    pattern: [
+      { label: 'Inhale', duration: 4000 },
+      { label: 'Hold', duration: 4000 },
+      { label: 'Exhale', duration: 4000 },
+      { label: 'Hold', duration: 4000 },
+    ]
+  },
+  {
+    id: '478',
+    title: ' 4-7-8 Breathing',
+    description: 'Inhale for 4, hold for 7, exhale for 8 (great for sleep and relaxation)',
+    pattern: [
+      { label: 'Inhale', duration: 4000 },
+      { label: 'Hold', duration: 7000 },
+      { label: 'Exhale', duration: 8000 },
+    ]
+  },
+  {
+    id: 'equal',
+    title: ' Star Breathing',
+    description: 'Inhale for 6, exhale for 6 (calming and balancing)',
+    pattern: [
+      { label: 'Inhale', duration: 6000 },
+      { label: 'Exhale', duration: 6000 },
+    ]
+  }
+];
+
+
+// Customizable Breath Timer (imported from home page)
 export default function ToolkitBreathing() {
   const router = useRouter();
   const [activeExercise, setActiveExercise] = useState<string | null>(null);
   const [phase, setPhase] = useState('Inhale');
   const [isRunning, setIsRunning] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
 
   useFocusEffect(useCallback(() => {
@@ -251,42 +316,17 @@ export default function ToolkitBreathing() {
   }, []);
   const isActive = isScreenFocused && isAppActive;
 
-  const size = useRef(new Animated.Value(100)).current;
-  const ballX = useRef(new Animated.Value(0)).current;
-  const ballY = useRef(new Animated.Value(0)).current;
+  // Elapsed counts only while running in the foreground: background
+  // time must not inflate the session timer.
+  useEffect(() => {
+    if (!isRunning || !isActive) return;
+    const t = setInterval(() => setElapsed((e) => e + 1), 1000);
+    return () => clearInterval(t);
+  }, [isRunning, isActive]);
 
-  const breathingExercises = [
-    {
-      id: 'box',
-      title: ' Box Breathing',
-      description: 'Inhale for 4, hold for 4, exhale for 4, hold for 4 (perfect for focus)',
-      pattern: [
-        { label: 'Inhale', duration: 4000 },
-        { label: 'Hold', duration: 4000 },
-        { label: 'Exhale', duration: 4000 },
-        { label: 'Hold', duration: 4000 },
-      ]
-    },
-    {
-      id: '478',
-      title: ' 4-7-8 Breathing',
-      description: 'Inhale for 4, hold for 7, exhale for 8 (great for sleep and relaxation)',
-      pattern: [
-        { label: 'Inhale', duration: 4000 },
-        { label: 'Hold', duration: 7000 },
-        { label: 'Exhale', duration: 8000 },
-      ]
-    },
-    {
-      id: 'equal',
-      title: ' Star Breathing',
-      description: 'Inhale for 6, exhale for 6 (calming and balancing)',
-      pattern: [
-        { label: 'Inhale', duration: 6000 },
-        { label: 'Exhale', duration: 6000 },
-      ]
-    }
-  ];
+  const [size] = useState(() => new Animated.Value(100));
+  const [ballX] = useState(() => new Animated.Value(0));
+  const [ballY] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     let isMounted = true;
@@ -296,7 +336,7 @@ export default function ToolkitBreathing() {
     let currentAnimation: Animated.CompositeAnimation | null = null;
 
     if (isRunning && activeExercise && isActive) {
-      const exercise = breathingExercises.find(ex => ex.id === activeExercise);
+      const exercise = BREATHING_EXERCISES.find(ex => ex.id === activeExercise);
       if (!exercise) return;
 
       const animateBreathing = () => {
@@ -368,23 +408,29 @@ export default function ToolkitBreathing() {
 
         // Star breathing - ball moves around 5-pointed star
         if (activeExercise === 'equal') {
-          // 5-pointed star coordinates (5 peaks)
-          // Starting from top, going clockwise
+          // Star ke saare kone: 5 bahar wale peak aur unke beech ke
+          // 5 andar wale kone, upar se clockwise. Ball kinaare par
+          // chalti hai aur har kone par mudti hai, hawa me nahi.
+          // Neeche bane star ki aakriti bhi inhi points se hai.
           const starPoints = [
-            { x: 0, y: -80 },       // Top peak (Point 1)
-            { x: 76, y: -25 },      // Right upper peak (Point 2)
-            { x: 47, y: 65 },       // Right lower peak (Point 3)
-            { x: -47, y: 65 },      // Left lower peak (Point 4)
-            { x: -76, y: -25 },     // Left upper peak (Point 5)
+            { x: 0, y: -80 },       // Top peak
+            { x: 19, y: -27 },      // Andar wala kona
+            { x: 76, y: -25 },      // Right upper peak
+            { x: 31, y: 10 },       // Andar wala kona
+            { x: 47, y: 65 },       // Right lower peak
+            { x: 0, y: 33 },        // Andar wala kona
+            { x: -47, y: 65 },      // Left lower peak
+            { x: -31, y: 10 },      // Andar wala kona
+            { x: -76, y: -25 },     // Left upper peak
+            { x: -19, y: -27 },     // Andar wala kona
           ];
 
           const nextPointIndex = (currentPhaseIndex + 1) % starPoints.length;
           const targetPoint = starPoints[nextPointIndex];
 
-          // Phase alternates strictly by step: with 5 points, labelling
-          // points gave Inhale at both point 5 and point 1, i.e. two
-          // inhales in a row on the wrap.
-          setPhase(starBreathingPhase(starStepCount));
+          // Phase har peak par badalta hai (do kadam = ek peak se
+          // agla peak), pehle jaisa hi pattern.
+          setPhase(starBreathingPhase(Math.floor(starStepCount / 2)));
 
           // Start ball at first position if this is the first animation
           if (starStepCount === 0) {
@@ -397,8 +443,9 @@ export default function ToolkitBreathing() {
             currentAnimation.stop();
           }
 
-          // Use 6 seconds for each movement (matching the pattern duration)
-          const movementDuration = 6000;
+          // Peak se peak 6 second hi hai: aadha raasta andar wale
+          // kone tak, aadha wahan se agle peak tak.
+          const movementDuration = 3000;
 
           // Animate ball to next peak point
           currentAnimation = Animated.parallel([
@@ -453,17 +500,24 @@ export default function ToolkitBreathing() {
     };
   }, [isRunning, activeExercise, isActive, size, ballX, ballY]);
 
-  const startExercise = (exerciseId: string) => {
-    if (isRunning) return;
+  const startExercise = (exerciseId: string, restart = false) => {
+    if (isRunning && !restart) return;
+    if (restart) setElapsed(0);
+    if (activeExercise !== exerciseId) setElapsed(0);
     // No delayed writes that could reactivate this screen after navigating away.
     size.setValue(100);
     ballX.setValue(-60);
     ballY.setValue(40);
     setActiveExercise(exerciseId);
     setIsRunning(true);
+    const chosen = BREATHING_EXERCISES.find((ex) => ex.id === exerciseId);
+    void recordAudit('breathing.select', 'toolkit', exerciseId, {
+      exercise: chosen ? chosen.title.trim() : exerciseId,
+    });
   };
 
   const stopExercise = () => {
+    setElapsed(0);
     setIsRunning(false);
     setActiveExercise(null);
     setPhase('Ready');
@@ -474,15 +528,66 @@ export default function ToolkitBreathing() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.gradientBackground} />
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.gradientBackground} />
 
       {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-  <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>Breathing Exercises</Text>
-      </View>
+      <ScreenHeader title="Breathing Exercise" icon="leaf-outline" left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <View style={styles.heroWrap}>
+          <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.heroCircle}>
+            <WindIcon />
+            {!!activeExercise && <Text style={[styles.heroPhase, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{phase}</Text>}
+          </LinearGradient>
+          <View style={styles.timerRow}>
+            <View style={styles.timerCol}>
+              <Text style={[styles.timerNum, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{String(Math.floor(elapsed / 60)).padStart(2, '0')}</Text>
+              <Text style={[styles.timerLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>MIN</Text>
+            </View>
+            <Text style={[styles.timerColon, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>:</Text>
+            <View style={styles.timerCol}>
+              <Text style={[styles.timerNum, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{String(elapsed % 60).padStart(2, '0')}</Text>
+              <Text style={[styles.timerLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SEC</Text>
+            </View>
+          </View>
+          <View style={styles.chipRow}>
+            {BREATHING_EXERCISES.map((ex) => (
+              <TouchableOpacity key={ex.id} disabled={isRunning}
+                onPress={() => startExercise(ex.id)}
+                style={[styles.exChip, activeExercise === ex.id && styles.exChipActive]}
+                accessibilityRole="button" accessibilityLabel={`Start ${ex.title.trim()}`}
+                accessibilityState={{ selected: activeExercise === ex.id, disabled: isRunning }}>
+                <Text style={[styles.exChipText, activeExercise === ex.id && styles.exChipTextActive]}>
+                  {ex.id === 'box' ? 'Box Breathing' : ex.id === '478' ? '4-7-8 Relax' : 'Star Breathing'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={styles.controlsRow}>
+            <TouchableOpacity onPress={() => { if (activeExercise) { setElapsed(0); setIsRunning(false); setTimeout(() => startExercise(activeExercise, true), 50); } }} disabled={!activeExercise} style={styles.controlBtn}
+              accessibilityRole="button" accessibilityLabel="Restart exercise" accessibilityState={{ disabled: !activeExercise }}>
+              <Ionicons name="play-skip-back-outline" size={24} color="#171233" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => { if (isRunning) setIsRunning(false); else if (activeExercise) setIsRunning(true); else startExercise('box'); }}
+              style={styles.controlBtn}
+              accessibilityRole="button" accessibilityLabel={isRunning ? 'Pause exercise' : activeExercise ? 'Restart exercise from the beginning' : 'Start exercise'}>
+              {/* Paused play does not resume mid-phase: the phase
+                  restarts from Inhale, so it is labelled Restart. */}
+              <Ionicons name={isRunning ? 'pause-outline' : activeExercise ? 'refresh-outline' : 'play-outline'} size={28} color="#171233" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={stopExercise} disabled={!activeExercise} style={styles.controlBtn}
+              accessibilityRole="button" accessibilityLabel="Stop exercise" accessibilityState={{ disabled: !activeExercise }}>
+              <Ionicons name="stop-outline" size={24} color="#171233" />
+            </TouchableOpacity>
+          </View>
+          {!!activeExercise && !isRunning && (
+            <Text style={{ color: '#4B4560', fontSize: 13, fontWeight: '600', marginTop: 8, textAlign: 'center' }}>
+              Paused — Restart begins again from Inhale.
+            </Text>
+          )}
+        </View>
+
         <Text style={styles.description}>
           Deep breathing exercises help reduce stress, anxiety, and promote relaxation. Choose an exercise below to begin.
         </Text>
@@ -493,17 +598,17 @@ export default function ToolkitBreathing() {
             {/* Enhanced Box Breathing Components when Box Breathing is active */}
             {activeExercise === 'box' && (
               <View style={styles.enhancedBoxBreathingContainer}>
-                <Text style={styles.activeExerciseTitle}>Box Breathing</Text>
+                <Text style={[styles.activeExerciseTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Box Breathing</Text>
 
                 {/* Box Breathing Guide */}
                 <View style={styles.breathingComponentCard}>
-                  <Text style={styles.componentTitle}>Box Breathing Guide</Text>
-                  <BoxBreathingGuide isActive={isActive} />
+                  <Text style={[styles.componentTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Box Breathing Guide</Text>
+                  <BoxBreathingGuide isActive={isActive && isRunning} />
                 </View>
 
                 {/* Breath Pacer with Audio */}
                 <View style={styles.breathingComponentCard}>
-                  <Text style={styles.componentTitle}>Audio-Enhanced Breathing</Text>
+                  <Text style={[styles.componentTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Audio-Enhanced Breathing</Text>
                   <BreathPacerWithAudio />
                 </View>
               </View>
@@ -535,7 +640,7 @@ export default function ToolkitBreathing() {
 
                 {/* Current phase display */}
                 <View style={styles.phaseDisplayContainer}>
-                  <Text style={styles.currentPhaseText}>{phase}</Text>
+                  <Text style={[styles.currentPhaseText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{phase}</Text>
                   <Text style={styles.triangleInstructions}>Follow the breathing pattern around the triangle</Text>
                 </View>
               </View>
@@ -546,7 +651,17 @@ export default function ToolkitBreathing() {
               <View style={styles.starContainer}>
                 {/* Static star background */}
                 <View style={styles.starWrapper}>
-                  <Text style={styles.staticStar}>⭐</Text>
+                  {/* Star ball wale points se hi bana hai, isliye ball
+                      bilkul uske kinaare par chalti hai. */}
+                  <Svg width={220} height={220} viewBox="0 0 220 220" style={{ position: 'absolute' }}>
+                    <Polygon
+                      points="110,30 129,83 186,85 141,120 157,175 110,143 63,175 79,120 34,85 91,83"
+                      fill="#E7E4FB"
+                      stroke="#C99536"
+                      strokeWidth={3}
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
 
                   {/* Animated ball moving around star peaks */}
                   <Animated.View style={[
@@ -563,21 +678,21 @@ export default function ToolkitBreathing() {
                 {/* Phase display */}
                 <View style={styles.starPhaseContainer}>
                   <Text style={styles.starPhaseText}>{phase}</Text>
-                  <Text style={styles.starSubText}>Follow the ball around the star</Text>
+                  <Text style={[styles.starSubText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Follow the ball around the star</Text>
                 </View>
               </View>
             )}
 
             <TouchableOpacity onPress={stopExercise} style={styles.stopButton} accessibilityRole="button" accessibilityLabel="Stop exercise">
-              <Text style={styles.stopButtonText}>Stop</Text>
+              <Text style={[styles.stopButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Stop</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {/* Exercise Cards */}
-        {breathingExercises.map((exercise) => (
+        {BREATHING_EXERCISES.map((exercise) => (
           <View key={exercise.id} style={styles.exerciseCard}>
-            <Text style={styles.exerciseTitle} numberOfLines={1} adjustsFontSizeToFit>{exercise.title}</Text>
+            <Text style={styles.exerciseTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{exercise.title}</Text>
             <Text style={styles.exerciseDescription}>{exercise.description}</Text>
 
             <TouchableOpacity
@@ -603,7 +718,7 @@ export default function ToolkitBreathing() {
 
         {/* Tips */}
         <View style={styles.tipsCard}>
-          <Text style={styles.tipsTitle}>Breathing Tips</Text>
+          <Text style={[styles.tipsTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Breathing Tips</Text>
           <Text style={styles.tipText}>• Find a comfortable, quiet place</Text>
           <Text style={styles.tipText}>• Breathe through your nose when possible</Text>
           <Text style={styles.tipText}>• Focus on your breath, not distractions</Text>
@@ -625,8 +740,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#7452C2',
-  },
+      },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -637,20 +751,19 @@ const styles = StyleSheet.create({
   backButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#F7F0FE',
     paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: 20,
-    marginRight: 15,
+    borderRadius: 24,
   },
   backButtonText: {
-    color: 'white',
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: 'white',
-    fontSize: 24,
+    color: '#171233',
+    fontSize: 17,
     fontWeight: 'bold',
     flex: 1,
     minWidth: 0,
@@ -667,25 +780,25 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   description: {
-    color: 'white',
+    color: '#4B4560',
     fontSize: 16,
     textAlign: 'center',
     marginBottom: 25,
     fontStyle: 'italic',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
     padding: 15,
-    borderRadius: 10,
+    borderRadius: 16,
   },
   animationContainer: {
     width: '100%',
     alignItems: 'center',
     marginBottom: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    borderRadius: 24,
     paddingVertical: 30,
   },
   breathingCircle: {
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: 'rgba(247, 240, 254, 0.8)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
@@ -693,15 +806,15 @@ const styles = StyleSheet.create({
   phaseText: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#7452C2',
+    color: '#5B4BC4',
   },
   stopButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#C94F6D',
+    backgroundColor: '#C2436B',
     paddingHorizontal: 25,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: 24,
   },
   stopButtonText: {
     color: 'white',
@@ -709,12 +822,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   exerciseCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 15,
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
+    borderRadius: 20,
     padding: 20,
     marginBottom: 15,
-    elevation: 5,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -722,26 +835,26 @@ const styles = StyleSheet.create({
   exerciseTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 8,
   },
   exerciseDescription: {
     fontSize: 16,
-    color: '#7452C2',
+    color: '#5B4BC4',
     marginBottom: 15,
     lineHeight: 22,
   },
   startButton: {
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#7452C2',
+    backgroundColor: '#5B4BC4',
     paddingVertical: 12,
     paddingHorizontal: 25,
     borderRadius: 25,
     alignItems: 'center',
   },
   activeButton: {
-    backgroundColor: '#C3A6E8',
+    backgroundColor: '#171233',
   },
   startButtonText: {
     color: 'white',
@@ -752,21 +865,21 @@ const styles = StyleSheet.create({
     color: 'white',
   },
   tipsCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 15,
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
+    borderRadius: 20,
     padding: 20,
     marginTop: 10,
   },
   tipsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 15,
     textAlign: 'center',
   },
   tipText: {
     fontSize: 14,
-    color: '#7452C2',
+    color: '#5B4BC4',
     marginBottom: 8,
     lineHeight: 20,
   },
@@ -779,12 +892,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 24,
     height: 24,
-    borderRadius: 12,
-    backgroundColor: '#E2D5F0',
+    borderRadius: 16,
+    backgroundColor: '#E7E4FB',
     borderWidth: 2,
-    borderColor: '#8A72D6',
-    elevation: 8,
-    shadowColor: '#E2D5F0',
+    borderColor: '#8B7AC8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.6,
     shadowRadius: 6,
@@ -801,7 +914,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 4,
     height: 120,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: 'rgba(247, 240, 254, 0.8)',
     borderRadius: 2,
   },
   phaseLabel: {
@@ -809,10 +922,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: 'bold',
     color: 'rgba(255, 255, 255, 0.9)',
-    backgroundColor: 'rgba(53,33,94,0.25)',
+    backgroundColor: 'rgba(23,18,51,0.25)',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 12,
     textAlign: 'center',
   },
   topPhaseLabel: {
@@ -832,24 +945,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 15,
+    borderRadius: 20,
   },
   currentPhaseText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
     textAlign: 'center',
   },
   enhancedBreathingSection: {
     marginVertical: 20,
     padding: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    borderRadius: 24,
   },
   sectionTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 20,
     textShadowColor: 'rgba(0,0,0,0.3)',
@@ -857,12 +970,12 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
   },
   breathingComponentCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 16,
+    backgroundColor: 'rgba(247, 240, 254, 0.95)',
+    borderRadius: 20,
     padding: 20,
     marginBottom: 16,
-    elevation: 5,
-    shadowColor: '#C3A6E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -870,7 +983,7 @@ const styles = StyleSheet.create({
   componentTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 10,
   },
@@ -881,7 +994,7 @@ const styles = StyleSheet.create({
   activeExerciseTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#171233',
     textAlign: 'center',
     marginBottom: 20,
     textShadowColor: 'rgba(0,0,0,0.3)',
@@ -914,11 +1027,8 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.9)',
     borderStyle: 'solid',
     top: 10,
-    shadowColor: '#C3A6E8',
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
+    // Shadow/elevation nahi: border wale triangle par woh peeche
+    // ek square dabba bana deta tha.
   },
   topLabel: {
     position: 'absolute',
@@ -929,7 +1039,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: 'white',
     textAlign: 'center',
-    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -939,9 +1048,8 @@ const styles = StyleSheet.create({
     right: 10,
     fontSize: 14,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#4B4560',
     textAlign: 'center',
-    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -951,9 +1059,8 @@ const styles = StyleSheet.create({
     left: 10,
     fontSize: 14,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#4B4560',
     textAlign: 'center',
-    textShadowColor: 'rgba(53,33,94,0.35)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
@@ -969,14 +1076,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    borderRadius: 24,
     paddingVertical: 40,
     paddingHorizontal: 20,
   },
   starWrapper: {
-    width: 200,
-    height: 200,
+    width: 220,
+    height: 220,
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -984,7 +1091,7 @@ const styles = StyleSheet.create({
   staticStar: {
     fontSize: 160,
     textAlign: 'center',
-    color: '#E2D5F0',
+    color: '#E7E4FB',
     textShadowColor: 'rgba(255, 215, 0, 0.5)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 15,
@@ -993,12 +1100,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 20,
     height: 20,
-    borderRadius: 10,
-    backgroundColor: '#A589E8',
+    borderRadius: 16,
+    backgroundColor: '#B3A6E6',
     borderWidth: 2,
     borderColor: '#FFF',
-    elevation: 8,
-    shadowColor: '#A589E8',
+    elevation: 4,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.8,
     shadowRadius: 6,
@@ -1017,8 +1124,7 @@ const styles = StyleSheet.create({
   starPhaseText: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: 'white',
-    textShadowColor: 'rgba(53,33,94,0.35)',
+    color: '#171233',
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 4,
   },
@@ -1028,4 +1134,20 @@ const styles = StyleSheet.create({
     marginTop: 5,
     fontStyle: 'italic',
   },
+
+  heroWrap: { alignItems: 'center', marginBottom: 24 },
+  heroCircle: { width: 280, height: 280, borderRadius: 140, alignItems: 'center', justifyContent: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 10 }, elevation: 4 },
+  heroPhase: { fontSize: 20, fontWeight: '800', color: '#171233', marginTop: 12 },
+  timerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginTop: 34 },
+  timerCol: { alignItems: 'center', minWidth: 64 },
+  timerNum: { fontSize: 34, fontWeight: '800', color: '#171233' },
+  timerLab: { fontSize: 11, letterSpacing: 1.2, color: '#4B4560', fontWeight: '700', marginTop: 2 },
+  timerColon: { fontSize: 30, fontWeight: '800', color: '#171233' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 24 },
+  exChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB' },
+  exChipActive: { backgroundColor: '#171233', borderColor: '#171233' },
+  exChipText: { fontSize: 13, fontWeight: '700', color: '#4B4560' },
+  exChipTextActive: { color: '#FFFFFF' },
+  controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 34, marginTop: 26 },
+  controlBtn: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
 });

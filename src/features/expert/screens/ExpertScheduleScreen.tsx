@@ -1,18 +1,24 @@
+import { topSafePadding } from '@/lib/topSafePadding';
+import { recordAudit } from '@/lib/integrity';
 import { logger } from '@/lib/logger';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState, useRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
-import { formatSlotTime, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
+import { formatSlotTime, isBookableDate, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
 import { validateTimeOfDay } from '@/lib/validation';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { AutoRetry } from '@/components/AutoRetry';
 
 interface TimeSlot {
   id?: string;
@@ -28,11 +34,11 @@ interface TimeSlot {
   created_at?: string;
 }
 
-// Generate default time slots from 8:00 AM to 3:50 PM (50-minute sessions)
+// Generate default time slots from 9:00 AM to 3:50 PM (50-minute sessions)
 const generateDefaultSlots = (): { start: string; end: string }[] => {
   const slots: { start: string; end: string }[] = [];
   // 9:00-9:50, 10:00-10:50, 11:00-11:50, 12:00-12:50, 2:00-2:50, 3:00-3:50
-  const hours = [8, 9, 10, 11, 12, 14, 15]; // Skip 13 (1:00 PM)
+  const hours = [9, 10, 11, 12, 14, 15]; // Skip 13 (1:00 PM)
 
   hours.forEach(hour => {
     slots.push({
@@ -51,21 +57,39 @@ const formatDateToLocalString = localDateString;
 
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
+
+const isPastSlotTime = (date: Date, hour: number, minute: number): boolean =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute).getTime() <= Date.now();
 
 export default function ExpertSchedulePage() {
+  const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
   const {session} = useAuth();
-  const {data: profile} = useProfile(session?.user.id);
+  const {data: profile, isLoading: profileLoading} = useProfile(session?.user.id);
+  const profileId = profile?.id;
+  const profileName = profile?.name;
+  const profileType = profile?.type;
+  const registrationNumber = profile?.registration_number;
+  const [loadError, setLoadError] = useState(false);
+  const selectedDateRef = useRef<Date | null>(null);
+  const ensuredForRef = useRef<string | null>(null);
 
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [customSlotModalVisible, setCustomSlotModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   // A ref locks writes synchronously, before React can commit loading state.
   const slotMutationInFlight = useRef(false);
+  // Only the latest month/date load may publish (peer pattern): a
+  // slow response for a previously viewed month/date must not
+  // overwrite the current one.
+  const scheduleLoadSeq = useRef(0);
+  const slotLoadSeq = useRef(0);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
-  const [allSchedules, setAllSchedules] = useState<Map<string, TimeSlot[]>>(new Map());
+  const [allSchedules, setAllSchedules] = useState<Map<string, TimeSlot[]>>(() => new Map());
+  const allSchedulesRef = useRef(allSchedules);
+  allSchedulesRef.current = allSchedules;
 
   // Custom slot form
   const [customSlot, setCustomSlot] = useState({
@@ -75,90 +99,165 @@ export default function ExpertSchedulePage() {
     endMinute: '50'
   });
 
-  useEffect(() => {
-    if (profile && currentMonth) {
-      // Default slots for the next 30 days; deleted dates stay deleted.
-      void ensureAutoSlots(profile).then(() => loadAllSchedules());
-      loadAllSchedules();
-
-      const channel = supabase
-        .channel(uniqueChannelName(`expert_schedule_${profile.id}`))
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'expert_schedule',
-            filter: `expert_id=eq.${profile.id}`,
-          },
-          () => {
-            loadAllSchedules();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
+  // Legacy rows may carry only the registration number (student
+  // booking matches both), so every own-slot read merges id + reg
+  // rows and dedupes by id. Warna purana slot expert ko dikhta hi
+  // nahi tha aur student use book kar sakta tha.
+  const fetchOwnSlots = useCallback(async (
+    expertId: string | undefined,
+    expertReg: string | number | null | undefined,
+    fromDate: string, toDate: string,
+  ): Promise<TimeSlot[]> => {
+    if (!expertId) return [];
+    const queries = [
+      supabase.from('expert_schedule').select('*')
+        .eq('expert_id', expertId).gte('date', fromDate).lte('date', toDate),
+    ];
+    if (expertReg) {
+      queries.push(
+        supabase.from('expert_schedule').select('*')
+          .eq('expert_registration_number', expertReg)
+          .gte('date', fromDate).lte('date', toDate),
+      );
     }
-  }, [profile, currentMonth]);
+    const results = await Promise.all(queries);
+    const failed = results.find((r) => r.error);
+    if (failed?.error && results.every((r) => r.error)) throw failed.error;
+    const byId = new Map<string, TimeSlot>();
+    for (const result of results) {
+      for (const row of (result.data ?? []) as TimeSlot[]) {
+        byId.set(String(row.id ?? `${row.date}-${row.start_time}-${row.end_time}`), row);
+      }
+    }
+    return [...byId.values()].sort((a, b) =>
+      `${a.date}${a.start_time}`.localeCompare(`${b.date}${b.start_time}`));
+  }, []);
 
-  const loadAllSchedules = async () => {
+  const loadAllSchedulesData = useCallback(async () => {
+    const requestSeq = ++scheduleLoadSeq.current;
     try {
       const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
       const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
 
-      const { data, error } = await supabase
-        .from('expert_schedule')
-        .select('*')
-        .eq('expert_id', profile?.id)
-        .gte('date', formatDateToLocalString(startOfMonth))
-        .lte('date', formatDateToLocalString(endOfMonth));
+      const data = await fetchOwnSlots(
+        profileId, registrationNumber,
+        formatDateToLocalString(startOfMonth), formatDateToLocalString(endOfMonth));
 
-      if (error) {
-        logger.error('Error loading schedules:', error);
-      } else if (data) {
-        const scheduleMap = new Map<string, TimeSlot[]>();
-        data.forEach((slot: TimeSlot) => {
-          const dateKey = slot.date;
-          if (!scheduleMap.has(dateKey)) {
-            scheduleMap.set(dateKey, []);
-          }
-          scheduleMap.get(dateKey)?.push(slot);
-        });
-        setAllSchedules(scheduleMap);
-      }
+      if (scheduleLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
+      const scheduleMap = new Map<string, TimeSlot[]>();
+      data.forEach((slot: TimeSlot) => {
+        const dateKey = slot.date;
+        if (!scheduleMap.has(dateKey)) {
+          scheduleMap.set(dateKey, []);
+        }
+        scheduleMap.get(dateKey)?.push(slot);
+      });
+      return { kind: 'ok' as const, requestSeq, scheduleMap };
     } catch (error) {
+      if (scheduleLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
       logger.error('Error loading schedules:', error);
+      return { kind: 'error' as const, requestSeq };
     }
-  };
+  }, [currentMonth, profileId, registrationNumber, fetchOwnSlots]);
 
-  const loadSlotsForDate = async (date: Date) => {
-    setLoading(true);
+  const applyAllSchedules = useCallback(
+    (result: Awaited<ReturnType<typeof loadAllSchedulesData>>) => {
+      if (result.kind === 'stale' || scheduleLoadSeq.current !== result.requestSeq) return;
+      if (result.kind === 'ok') {
+        setLoadError(false);
+        setAllSchedules(result.scheduleMap);
+      } else {
+        setLoadError(true);
+      }
+    }, []);
+
+  const loadAllSchedules = useCallback(async () => {
+    applyAllSchedules(await loadAllSchedulesData());
+  }, [loadAllSchedulesData, applyAllSchedules]);
+
+  const loadSlotsData = useCallback(async (date: Date) => {
+    const requestSeq = ++slotLoadSeq.current;
     try {
       const dateString = formatDateToLocalString(date);
-      const { data, error } = await supabase
-        .from('expert_schedule')
-        .select('*')
-        .eq('expert_id', profile?.id)
-        .eq('date', dateString)
-        .order('start_time', { ascending: true });
+      const data = await fetchOwnSlots(profileId, registrationNumber, dateString, dateString);
 
-      if (error) {
-        logger.error('Error loading slots:', error);
-        setSlots([]);
-      } else {
-        setSlots(data || []);
-      }
+      if (slotLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
+      return { kind: 'ok' as const, requestSeq, data };
     } catch (error) {
+      if (slotLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
       logger.error('Error loading slots:', error);
-      setSlots([]);
-    } finally {
-      setLoading(false);
+      return { kind: 'error' as const, requestSeq };
     }
-  };
+  }, [profileId, registrationNumber, fetchOwnSlots]);
+
+  const applySlots = useCallback((result: Awaited<ReturnType<typeof loadSlotsData>>) => {
+    if (result.kind === 'stale' || slotLoadSeq.current !== result.requestSeq) return;
+    if (result.kind === 'ok') {
+      setLoadError(false);
+      setSlots(result.data);
+    } else {
+      setLoadError(true);
+    }
+    setLoading(false);
+  }, []);
+
+  const loadSlotsForDate = useCallback(async (date: Date) => {
+    // Mahine ka data pehle se hai to wahi turant dikhao, spinner
+    // nahi; peeche fresh data aakar badal dega.
+    const cached = allSchedulesRef.current.get(formatDateToLocalString(date));
+    if (cached) { setSlots(cached); setLoading(false); }
+    else setLoading(true);
+    applySlots(await loadSlotsData(date));
+  }, [loadSlotsData, applySlots]);
+
+
+  useEffect(() => {
+    if (!profileId) return;
+    // Default slots for the next 30 days, ek baar per account;
+    // deleted dates stay deleted. Month badalne par ensure dobara
+    // nahi chalta, warna purana closure purana month likh deta tha.
+    if (ensuredForRef.current !== profileId) {
+      ensuredForRef.current = profileId;
+      void ensureAutoSlots({
+        id: profileId, name: profileName,
+        registration_number: registrationNumber, type: profileType,
+      }).then(() => loadAllSchedules());
+    }
+    void loadAllSchedulesData().then(applyAllSchedules);
+
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+      .channel(uniqueChannelName(`expert_schedule_${profileId}`))
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'expert_schedule',
+          filter: `expert_id=eq.${profileId}`,
+        },
+        () => {
+          void loadAllSchedules();
+          if (selectedDateRef.current) void loadSlotsForDate(selectedDateRef.current);
+        }
+      ),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') {
+          void loadAllSchedules();
+          if (selectedDateRef.current) void loadSlotsForDate(selectedDateRef.current);
+        }
+      },
+    );
+
+    return () => {
+      stopRealtime();
+    };
+  }, [profileId, profileName, profileType, registrationNumber, currentMonth,
+    loadAllSchedules, loadAllSchedulesData, applyAllSchedules, loadSlotsForDate]);
 
   const handleDatePress = async (date: Date) => {
+    selectedDateRef.current = date;
     setSelectedDate(date);
     await loadSlotsForDate(date);
   };
@@ -182,10 +281,16 @@ export default function ExpertSchedulePage() {
     const startTime = `${pad(startCheck.hour)}:${pad(startCheck.minute)}:00`;
     const endTime = `${pad(endCheck.hour)}:${pad(endCheck.minute)}:00`;
 
-    const startsAt = new Date(selectedDate.getFullYear(), selectedDate.getMonth(),
-      selectedDate.getDate(), startCheck.hour, startCheck.minute);
-    if (startsAt.getTime() <= Date.now()) {
+    if (isPastSlotTime(selectedDate, startCheck.hour, startCheck.minute)) {
       Alert.alert('Invalid Time', 'This time has already passed. Choose a future time.');
+      return;
+    }
+    if (selectedDate.getDay() === 0) {
+      Alert.alert('Invalid Date', 'Sunday slots are not available. Choose another day.');
+      return;
+    }
+    if (startTime < '09:00:00') {
+      Alert.alert('Invalid Time', 'Slots start from 9:00 AM. Choose 9:00 AM or later.');
       return;
     }
 
@@ -232,6 +337,14 @@ export default function ExpertSchedulePage() {
             slotMutationInFlight.current = true;
             setLoading(true);
             try {
+              // Confirm ke samay fresh read: dusri device/booking se
+              // slot badla ho to overlap wala custom slot na bane.
+              const fresh = await fetchOwnSlots(profileId, registrationNumber, dateString, dateString);
+              if (fresh.some(slot => startTime < slot.end_time && endTime > slot.start_time)) {
+                Alert.alert('Overlapping Slot', 'This time now overlaps an existing slot. Please choose another time.');
+                await loadSlotsForDate(selectedDate);
+                return;
+              }
               const slotToAdd = {
                 expert_registration_number: profile?.registration_number,
                 expert_name: profile?.name,
@@ -250,10 +363,9 @@ export default function ExpertSchedulePage() {
                 logger.error('Error adding custom slot:', error);
                 Alert.alert('Error', 'Failed to add slot.');
               } else {
-                Alert.alert('Success', 'Custom slot added successfully!');
+                Alert.alert('Success', 'Custom slot added successfully!'); void recordAudit('calendar.update', 'schedule', null, {});
                 setCustomSlotModalVisible(false);
-                await loadSlotsForDate(selectedDate);
-                await loadAllSchedules();
+                await Promise.all([loadSlotsForDate(selectedDate), loadAllSchedules()]);
                 // Reset form
                 setCustomSlot({
                   startHour: '09',
@@ -277,10 +389,14 @@ export default function ExpertSchedulePage() {
 
   const handleAddDefaultSlots = async () => {
     if (!selectedDate) return;
+    if (!isBookableDate(formatDateToLocalString(selectedDate))) {
+      Alert.alert('Invalid Date', 'Slots cannot be added on a past date or a Sunday.');
+      return;
+    }
 
     Alert.alert(
       'Add Default Slots',
-      'Add all default time slots (8:00 AM - 3:50 PM) for this date?',
+      'Add all default time slots (9:00 AM - 3:50 PM) for this date?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -295,14 +411,17 @@ export default function ExpertSchedulePage() {
               // Re-read existing slots: local state may be stale, and a
               // custom slot (e.g. 9:30-10:20) must block overlapping
               // defaults, not only exact duplicates.
-              const { data: existingSlots, error: fetchError } = await supabase
-                .from('expert_schedule')
-                .select('start_time, end_time')
-                .eq('expert_id', profile?.id)
-                .eq('date', dateString);
-              if (fetchError) throw fetchError;
+              const existingSlots = await fetchOwnSlots(profileId, registrationNumber, dateString, dateString);
 
+              const now = Date.now();
               const slotsToAdd = DEFAULT_SLOTS
+                // Past date, or a time today that has already
+                // passed, never gets a default slot.
+                .filter(defaultSlot => {
+                  const [hour, minute] = defaultSlot.start.split(':').map(Number);
+                  return new Date(selectedDate.getFullYear(), selectedDate.getMonth(),
+                    selectedDate.getDate(), hour ?? 0, minute ?? 0).getTime() > now;
+                })
                 .filter(defaultSlot => !overlapsExistingSlot(
                   defaultSlot.start, defaultSlot.end, existingSlots || []))
                 .map(slot => ({
@@ -316,7 +435,7 @@ export default function ExpertSchedulePage() {
                 }));
 
               if (slotsToAdd.length === 0) {
-                Alert.alert('Info', 'All default slots already exist or overlap existing slots for this date.');
+                Alert.alert('Info', 'No default slots can be added for this date. They may already exist, overlap existing slots, or the time may have passed.');
                 return;
               }
 
@@ -332,11 +451,10 @@ export default function ExpertSchedulePage() {
                 const skippedCount = DEFAULT_SLOTS.length - addedCount;
                 let message = `${addedCount} slot${addedCount !== 1 ? 's' : ''} added successfully!`;
                 if (skippedCount > 0) {
-                  message += ` (${skippedCount} duplicate/overlapping slot${skippedCount !== 1 ? 's' : ''} skipped)`;
+                  message += ` (${skippedCount} slot${skippedCount !== 1 ? 's' : ''} skipped: already there, overlapping, or time passed)`;
                 }
-                Alert.alert('Success', message);
-                await loadSlotsForDate(selectedDate);
-                await loadAllSchedules();
+                Alert.alert('Success', message); void recordAudit('calendar.update', 'schedule', null, {});
+                await Promise.all([loadSlotsForDate(selectedDate), loadAllSchedules()]);
               }
             } catch (error) {
               logger.error('Error:', error);
@@ -379,7 +497,7 @@ export default function ExpertSchedulePage() {
                 .from('expert_schedule')
                 .delete()
                 .eq('id', slotId)
-                .eq('is_booked', false)
+                .not('is_booked', 'is', true)
                 .is('booked_by', null)
                 .select('id');
 
@@ -388,7 +506,7 @@ export default function ExpertSchedulePage() {
                 Alert.alert('Error', 'Failed to delete slot.');
               } else if (!deleted?.length) {
                 Alert.alert('Slot not deleted', 'This slot may have just been booked. Refresh and try again.');
-                if (selectedDate) await loadSlotsForDate(selectedDate);
+                if (selectedDate) void loadSlotsForDate(selectedDate);
               } else {
                 // Tombstone the whole date on ANY single delete (same
                 // as the peer schedule): otherwise ensureAutoSlots
@@ -396,7 +514,7 @@ export default function ExpertSchedulePage() {
                 if (profile?.id) {
                   await markAutoSlotDateCleared(profile.id, slot.date);
                 }
-                Alert.alert('Success', 'Slot deleted successfully!');
+                Alert.alert('Success', 'Slot deleted successfully!'); void recordAudit('calendar.update', 'schedule', null, {});
                 if (selectedDate) {
                   await loadSlotsForDate(selectedDate);
                   await loadAllSchedules();
@@ -441,28 +559,36 @@ export default function ExpertSchedulePage() {
             try {
               const dateString = formatDateToLocalString(selectedDate);
               // Only unbooked slots are deleted; booked ones stay.
-              const { data: deleted, error } = await supabase
-                .from('expert_schedule')
-                .delete()
-                .eq('expert_id', profile?.id)
-                .eq('date', dateString)
-                .eq('is_booked', false)
-                .is('booked_by', null)
-                .select('id');
+              // Loaded ids se delete: legacy reg-only rows bhi aati
+              // hain, aur count sachha rehta hai.
+              const unbookedIds = slots
+                .filter(slot => !isBookedSlot(slot) && slot.id)
+                .map(slot => slot.id as string);
+              const { data: deleted, error } = unbookedIds.length === 0
+                ? { data: [] as { id: string }[], error: null }
+                : await supabase
+                  .from('expert_schedule')
+                  .delete()
+                  .in('id', unbookedIds)
+                  .not('is_booked', 'is', true)
+                  .is('booked_by', null)
+                  .select('id');
 
               if (error) {
                 logger.error('Error deleting slots:', error);
                 Alert.alert('Error', 'Failed to delete slots.');
+              } else if (!deleted?.length) {
+                Alert.alert('Slots not deleted', 'These slots may have just been booked. Refresh and try again.');
+                await Promise.all([loadSlotsForDate(selectedDate), loadAllSchedules()]);
               } else {
                 if (profile?.id) await markAutoSlotDateCleared(profile.id, dateString);
                 Alert.alert(
                   'Success',
                   bookedCount > 0
-                    ? `${deleted?.length ?? 0} unbooked slot(s) deleted. Booked slots were kept.`
+                    ? `${deleted.length} unbooked slot(s) deleted. Booked slots were kept.`
                     : 'All slots deleted successfully!',
                 );
-                await loadSlotsForDate(selectedDate);
-                await loadAllSchedules();
+                await Promise.all([loadSlotsForDate(selectedDate), loadAllSchedules()]);
               }
             } catch (error) {
               logger.error('Error:', error);
@@ -523,23 +649,23 @@ export default function ExpertSchedulePage() {
         {/* Month Header */}
         <View style={styles.monthHeader}>
           <TouchableOpacity
-            onPress={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}
+            onPress={() => { selectedDateRef.current = null; setSelectedDate(null); setSlots([]); setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1)); }}
             style={styles.monthButton}
             accessibilityRole="button"
             accessibilityLabel="Previous month"
           >
-            <Ionicons name="chevron-back" size={24} color={Colors.primary} />
+            <Ionicons name="chevron-back" size={24} color={'#5B4BC4'} />
           </TouchableOpacity>
-          <Text style={styles.monthText} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={styles.monthText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </Text>
           <TouchableOpacity
-            onPress={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}
+            onPress={() => { selectedDateRef.current = null; setSelectedDate(null); setSlots([]); setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1)); }}
             style={styles.monthButton}
             accessibilityRole="button"
             accessibilityLabel="Next month"
           >
-            <Ionicons name="chevron-forward" size={24} color={Colors.primary} />
+            <Ionicons name="chevron-forward" size={24} color={'#5B4BC4'} />
           </TouchableOpacity>
         </View>
 
@@ -547,66 +673,73 @@ export default function ExpertSchedulePage() {
         <View style={styles.weekDays}>
           {weekDays.map(day => (
             <View key={day} style={styles.weekDayCell}>
-              <Text style={styles.weekDayText}>{day}</Text>
+              <Text style={[styles.weekDayText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{day}</Text>
             </View>
           ))}
         </View>
 
         {/* Calendar Days */}
         <View style={styles.daysGrid}>
-          {days.map((day, index) => (
+          {days.map((day, index) => {
+            // Pichhli date aur Sunday select hi nahi hoti.
+            const blocked = !!day && !isBookableDate(formatDateToLocalString(day));
+            return (
             <TouchableOpacity
               key={index}
               style={[
                 styles.dayCell,
                 !day && styles.emptyCell,
-                day && isToday(day) && styles.todayCell,
-                day && hasSchedule(day) && styles.scheduledCell
+                blocked && styles.blockedCell,
+                day && !blocked && isToday(day) && styles.todayCell,
+                day && !blocked && hasSchedule(day) && styles.scheduledCell,
+                day && selectedDate && day.toDateString() === selectedDate.toDateString() && styles.selectedCell
               ]}
-              onPress={() => day && handleDatePress(day)}
-              disabled={!day}
+              onPress={() => day && !blocked && handleDatePress(day)}
+              disabled={!day || blocked}
               accessibilityRole="button"
               accessibilityLabel={day ? day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : undefined}
-              accessibilityState={{ disabled: !day, selected: !!day && !!selectedDate && day.toDateString() === selectedDate.toDateString() }}
+              accessibilityState={{ disabled: !day || blocked, selected: !!day && !!selectedDate && day.toDateString() === selectedDate.toDateString() }}
             >
               {day && (
                 <>
                   <Text style={[
                     styles.dayText,
+                    blocked && styles.blockedText,
                     isToday(day) && styles.todayText,
-                    hasSchedule(day) && styles.scheduledText
-                  ]}>
+                    !blocked && hasSchedule(day) && styles.scheduledText
+                  , { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     {day.getDate()}
                   </Text>
-                  {hasSchedule(day) && <View style={styles.scheduleDot} />}
+                  {!blocked && hasSchedule(day) && <View style={styles.scheduleDot} />}
                 </>
               )}
             </TouchableOpacity>
-          ))}
+            );
+          })}
         </View>
       </View>
     );
   };
 
   const renderCustomSlotModal = () => (
-    <Modal
+    <Modal statusBarTranslucent navigationBarTranslucent
       visible={customSlotModalVisible}
       animationType="slide"
       transparent={true}
       onRequestClose={() => setCustomSlotModalVisible(false)}
     >
-      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.customSlotModal}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>Add Custom Time Slot</Text>
+            <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Add Custom Time Slot</Text>
             <TouchableOpacity onPress={() => setCustomSlotModalVisible(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={28} color="#35215E" />
+              <Ionicons name="close" size={28} color="#171233" />
             </TouchableOpacity>
           </View>
 
           <ScrollView style={styles.customSlotForm} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
             {/* Start Time */}
-            <Text style={styles.formLabel}>Start Time</Text>
+            <Text style={[styles.formLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Start Time (24-hour)</Text>
             <View style={styles.timeInputRow}>
               <TextInput
                 style={styles.timeInput}
@@ -624,7 +757,7 @@ export default function ExpertSchedulePage() {
                 maxLength={2}
                 placeholder="HH"
               />
-              <Text style={styles.timeSeparator}>:</Text>
+              <Text style={[styles.timeSeparator, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>:</Text>
               <TextInput
                 style={styles.timeInput}
                 value={customSlot.startMinute}
@@ -644,7 +777,7 @@ export default function ExpertSchedulePage() {
             </View>
 
             {/* End Time */}
-            <Text style={styles.formLabel}>End Time</Text>
+            <Text style={[styles.formLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>End Time (24-hour)</Text>
             <View style={styles.timeInputRow}>
               <TextInput
                 style={styles.timeInput}
@@ -662,7 +795,7 @@ export default function ExpertSchedulePage() {
                 maxLength={2}
                 placeholder="HH"
               />
-              <Text style={styles.timeSeparator}>:</Text>
+              <Text style={[styles.timeSeparator, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>:</Text>
               <TextInput
                 style={styles.timeInput}
                 value={customSlot.endMinute}
@@ -682,7 +815,7 @@ export default function ExpertSchedulePage() {
             </View>
 
             <Text style={styles.timePreview}>
-              Slot: {customSlot.startHour.padStart(2, '0')}:{customSlot.startMinute.padStart(2, '0')} - {customSlot.endHour.padStart(2, '0')}:{customSlot.endMinute.padStart(2, '0')}
+              Slot: {formatTime(`${customSlot.startHour.padStart(2, '0')}:${customSlot.startMinute.padStart(2, '0')}:00`)} - {formatTime(`${customSlot.endHour.padStart(2, '0')}:${customSlot.endMinute.padStart(2, '0')}:00`)}
             </Text>
 
             <TouchableOpacity
@@ -695,7 +828,7 @@ export default function ExpertSchedulePage() {
               ) : (
                 <>
                   <Ionicons name="checkmark-circle" size={20} color="#fff" />
-                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Add Slot</Text>
+                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Add Slot</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -707,27 +840,48 @@ export default function ExpertSchedulePage() {
 
   return (
     <View style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <View style={styles.headerContent}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Schedule</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>{profile?.name}</Text>
-        </View>
-      </View>
+      <ScreenHeader title="My Schedule" icon="calendar-outline" subtitle={profile?.name} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={loading} />} />
 
       {/* Content */}
       <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         {/* Info Card */}
         <View style={styles.infoCard}>
-          <Ionicons name="information-circle" size={24} color={Colors.primary} />
+          <Ionicons name="information-circle" size={24} color={'#5B4BC4'} />
           <View style={styles.infoTextContainer}>
-            <Text style={styles.infoTitle}>Schedule Management</Text>
+            <Text style={[styles.infoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap a date to manage its slots. Default slots are added for the next 30 days; deleted slots stay deleted.
+              Tap a date to manage its slots. Slots start from 9:00 AM, with no Sunday slots. Default slots are added for the next 30 days; deleted slots stay deleted.
             </Text>
           </View>
         </View>
+
+        {!profile && (
+          <View style={styles.infoCard}>
+            <Ionicons name="person-outline" size={24} color={'#5B4BC4'} />
+            <View style={styles.infoTextContainer}>
+              {profileLoading ? (
+                null
+              ) : (
+                <>
+                  <Text style={[styles.infoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule unavailable</Text>
+                  <Text style={styles.infoText}>Please sign in again and reopen My Schedule.</Text>
+                </>
+              )}
+            </View>
+          </View>
+        )}
+        {loadError && (
+          <View style={styles.infoCard}>
+            <Ionicons name="cloud-offline-outline" size={24} color={'#C2436B'} />
+            <View style={styles.infoTextContainer}>
+              <Text style={[styles.infoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Slots could not be loaded</Text>
+              <Text style={styles.infoText}>Check your connection, then tap Retry. Your slots are not deleted.</Text>
+              <AutoRetry onRetry={() => { void loadAllSchedules(); if (selectedDate) void loadSlotsForDate(selectedDate); }} />
+            </View>
+          </View>
+        )}
 
         {/* Calendar */}
         {renderCalendar()}
@@ -736,12 +890,12 @@ export default function ExpertSchedulePage() {
         <View style={styles.legend}>
           <View style={styles.legendItems}>
             <View style={styles.legendItem}>
-              <View style={[styles.legendBox, { backgroundColor: Colors.primary + '20' }]} />
-              <Text style={styles.legendText}>Today</Text>
+              <View style={[styles.legendBox, { backgroundColor: '#5B4BC4' + '20' }]} />
+              <Text style={[styles.legendText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Today</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendBox, { backgroundColor: '#D4ECD5' }]} />
-              <Text style={styles.legendText}>Has Schedule</Text>
+              <Text style={[styles.legendText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Has Schedule</Text>
             </View>
           </View>
         </View>
@@ -751,14 +905,14 @@ export default function ExpertSchedulePage() {
           <View style={styles.scheduleSection}>
             <View style={styles.scheduleSectionHeader}>
               <View>
-                <Text style={styles.scheduleSectionTitle} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={styles.scheduleSectionTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
                   {selectedDate.toLocaleDateString('en-US', {
                     weekday: 'long',
                     month: 'long',
                     day: 'numeric'
                   })}
                 </Text>
-                <Text style={styles.scheduleSectionSubtitle}>
+                <Text style={[styles.scheduleSectionSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                   {slots.length} slot{slots.length !== 1 ? 's' : ''} scheduled
                 </Text>
               </View>
@@ -772,7 +926,7 @@ export default function ExpertSchedulePage() {
                 disabled={loading}
               >
                 <Ionicons name="calendar" size={18} color="#fff" />
-                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Add Default</Text>
+                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Add Default</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -781,7 +935,7 @@ export default function ExpertSchedulePage() {
                 disabled={loading}
               >
                 <Ionicons name="add-circle" size={18} color="#fff" />
-                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Custom Slot</Text>
+                <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Custom Slot</Text>
               </TouchableOpacity>
 
               {slots.length > 0 && (
@@ -791,21 +945,18 @@ export default function ExpertSchedulePage() {
                   disabled={loading}
                 >
                   <Ionicons name="trash" size={18} color="#fff" />
-                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit>Delete All</Text>
+                  <Text style={styles.actionBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Delete All</Text>
                 </TouchableOpacity>
               )}
             </View>
 
             {/* Slots List */}
             {loading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={Colors.primary} />
-                <Text style={styles.loadingText}>Loading slots...</Text>
-              </View>
+              null
             ) : slots.length === 0 ? (
               <View style={styles.emptySlots}>
-                <Ionicons name="calendar-outline" size={50} color="#C3A6E8" />
-                <Text style={styles.emptySlotsText}>No time slots scheduled</Text>
+                <Ionicons name="calendar-outline" size={50} color="#D9CFF5" />
+                <Text style={[styles.emptySlotsText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No time slots scheduled</Text>
                 <Text style={styles.emptySlotsHint}>Add default slots or create a custom time slot</Text>
               </View>
             ) : (
@@ -814,22 +965,28 @@ export default function ExpertSchedulePage() {
                   <View key={slot.id || index} style={styles.slotCard}>
                     <View style={styles.slotInfo}>
                       <View style={styles.slotTimeContainer}>
-                        <Ionicons name="time-outline" size={20} color={Colors.primary} />
-                        <Text style={styles.slotTime} numberOfLines={1}>
+                        <Ionicons name="time-outline" size={20} color={'#5B4BC4'} />
+                        <Text style={[styles.slotTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                           {formatTime(slot.start_time)} - {formatTime(slot.end_time)}
                         </Text>
                       </View>
+                      {(() => {
+                        const booked = isBookedSlot(slot);
+                        const unavailable = !booked && slot.is_available === false;
+                        return (
                       <View style={[
                         styles.slotStatus,
-                        { backgroundColor: slot.is_available ? '#D4ECD5' : '#F7F2FC' }
+                        { backgroundColor: booked || unavailable ? '#F1E7FA' : '#D4ECD5' }
                       ]}>
                         <Text style={[
                           styles.slotStatusText,
-                          { color: slot.is_available ? '#7FB894' : '#8A72D6' }
+                          { color: booked || unavailable ? '#5B4BC4' : '#2F6B45' }
                         ]}>
-                          {slot.is_available ? '✓ Available' : '✗ Booked'}
+                          <Ionicons name={booked || unavailable ? 'close' : 'checkmark'} size={13} color={booked || unavailable ? '#C2436B' : '#2F6B45'} /> {booked ? 'Booked' : unavailable ? 'Unavailable' : 'Available'}
                         </Text>
                       </View>
+                        );
+                      })()}
                     </View>
                     <TouchableOpacity
                       style={styles.deleteSlotBtn}
@@ -839,7 +996,7 @@ export default function ExpertSchedulePage() {
                       accessibilityLabel={`Delete slot ${formatTime(slot.start_time)} to ${formatTime(slot.end_time)}`}
                       accessibilityState={{ disabled: loading }}
                     >
-                      <Ionicons name="trash-outline" size={22} color="#8A72D6" />
+                      <Ionicons name="trash-outline" size={22} color="#7A68C8" />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -858,19 +1015,19 @@ export default function ExpertSchedulePage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: 'transparent',
   },
   header: {
-    backgroundColor: Colors.primary,
+    backgroundColor: 'transparent',
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    elevation: 4,
-    shadowColor: '#C3A6E8',
+    elevation: 0,
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0,
     shadowRadius: 3.84,
   },
   backButton: {
@@ -879,6 +1036,8 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: '#F7F0FE',
   },
   closeButton: {
     width: 44,
@@ -894,12 +1053,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#fff',
+    color: '#171233',
     marginBottom: 2,
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#fff',
+    color: '#4B4560',
     opacity: 0.9,
   },
   content: {
@@ -907,14 +1066,14 @@ const styles = StyleSheet.create({
     padding: 15,
   },
   infoCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 20,
     padding: 15,
     marginBottom: 20,
     flexDirection: 'row',
     alignItems: 'flex-start',
     elevation: 2,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -926,21 +1085,21 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 4,
   },
   infoText: {
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
     lineHeight: 20,
   },
   calendar: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 20,
     padding: 15,
     marginBottom: 20,
     elevation: 2,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -963,7 +1122,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
   },
   weekDays: {
     flexDirection: 'row',
@@ -977,7 +1136,7 @@ const styles = StyleSheet.create({
   weekDayText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   daysGrid: {
     flexDirection: 'row',
@@ -995,24 +1154,35 @@ const styles = StyleSheet.create({
   emptyCell: {
     opacity: 0,
   },
+  blockedCell: {
+    opacity: 0.35,
+  },
+  blockedText: {
+    color: '#8A84A3',
+  },
   todayCell: {
-    backgroundColor: Colors.primary + '20',
-    borderRadius: 8,
+    backgroundColor: '#5B4BC4' + '20',
+    borderRadius: 16,
   },
   scheduledCell: {
     backgroundColor: '#D4ECD5',
-    borderRadius: 8,
+    borderRadius: 16,
   },
   dayText: {
     fontSize: 16,
-    color: '#35215E',
+    color: '#171233',
   },
   todayText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontWeight: 'bold',
   },
+  selectedCell: {
+    borderWidth: 2,
+    borderColor: '#5B4BC4',
+    borderRadius: 16,
+  },
   scheduledText: {
-    color: '#7FB894',
+    color: '#2F6B45',
     fontWeight: '600',
   },
   scheduleDot: {
@@ -1024,15 +1194,15 @@ const styles = StyleSheet.create({
     bottom: 5,
   },
   legend: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 20,
     padding: 15,
     marginBottom: 20,
   },
   legendTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 10,
   },
   legendItems: {
@@ -1048,21 +1218,21 @@ const styles = StyleSheet.create({
   legendBox: {
     width: 24,
     height: 24,
-    borderRadius: 6,
+    borderRadius: 10,
   },
   legendText: {
     fontSize: 13,
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(23,18,51,0.45)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: '#F7F0FE',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
@@ -1075,12 +1245,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#FBF8FE',
+    borderBottomColor: '#E7E4FB',
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     flex: 1,
   },
   modalActions: {
@@ -1097,14 +1267,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 20,
     gap: 8,
   },
   addBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
   },
   deleteAllBtn: {
-    backgroundColor: '#8A72D6',
+    backgroundColor: '#7A68C8',
   },
   actionBtnText: {
     flexShrink: 1,
@@ -1127,18 +1297,18 @@ const styles = StyleSheet.create({
   emptySlotsText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#8B7BB5',
+    color: '#4B4560',
     marginTop: 15,
   },
   emptySlotsHint: {
     fontSize: 14,
-    color: '#8B7BB5',
+    color: '#4B4560',
     marginTop: 5,
     textAlign: 'center',
   },
   slotCard: {
-    backgroundColor: '#FBF8FE',
-    borderRadius: 12,
+    backgroundColor: '#EFE9FB',
+    borderRadius: 20,
     padding: 15,
     marginBottom: 10,
     flexDirection: 'row',
@@ -1159,13 +1329,13 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 16,
     fontWeight: '600',
-    color: '#35215E',
+    color: '#171233',
   },
   slotStatus: {
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 20,
   },
   slotStatusText: {
     fontSize: 12,
@@ -1180,8 +1350,8 @@ const styles = StyleSheet.create({
   },
   // Schedule section styles (inline slot display)
   scheduleSection: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 20,
     padding: 15,
     marginTop: 20,
   },
@@ -1191,12 +1361,12 @@ const styles = StyleSheet.create({
   scheduleSectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 4,
   },
   scheduleSectionSubtitle: {
     fontSize: 14,
-    color: '#5F4B8B',
+    color: '#4B4560',
   },
   actionButtonsRow: {
     flexDirection: 'row',
@@ -1205,22 +1375,22 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   addDefaultBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#5B4BC4',
   },
   addCustomBtn: {
-    backgroundColor: '#A589E8',
+    backgroundColor: '#8B7AC8',
   },
   loadingText: {
     textAlign: 'center',
-    color: '#5F4B8B',
+    color: '#4B4560',
     fontSize: 14,
     padding: 20,
   },
   // Custom slot modal styles
   customSlotModal: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: '#F7F0FE',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     maxHeight: '85%',
     width: '100%',
     maxWidth: 560,
@@ -1232,7 +1402,7 @@ const styles = StyleSheet.create({
   formLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 10,
     marginTop: 15,
   },
@@ -1247,8 +1417,8 @@ const styles = StyleSheet.create({
   },
   timeInput: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
-    borderRadius: 10,
+    backgroundColor: '#EFE9FB',
+    borderRadius: 20,
     paddingVertical: 12,
     paddingHorizontal: 12,
     fontSize: 20,
@@ -1258,25 +1428,25 @@ const styles = StyleSheet.create({
     maxWidth: 110,
     minHeight: 52,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#D9CFF5',
   },
   timeSeparator: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
   },
   timePreview: {
     textAlign: 'center',
     fontSize: 16,
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontWeight: '600',
     marginTop: 20,
     marginBottom: 10,
   },
   addCustomSlotButton: {
     minHeight: 44,
-    backgroundColor: Colors.primary,
-    borderRadius: 10,
+    backgroundColor: '#5B4BC4',
+    borderRadius: 20,
     padding: 15,
     flexDirection: 'row',
     alignItems: 'center',

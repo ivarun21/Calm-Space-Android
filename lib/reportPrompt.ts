@@ -60,10 +60,13 @@ export async function resolveReportPrompt(reason: ReportReason | null): Promise<
 export function promptBlock(
   displayName: string,
   onConfirm: () => void,
+  accountBlock = false,
 ): void {
   Alert.alert(
     'Block user',
-    `Block ${displayName}? Their old messages will stay visible, but you will not be able to send them new messages until you unblock them from the same menu.`,
+    accountBlock
+      ? `Block ${displayName}? They will be signed out and will not be able to sign in until you unblock them. Their old messages will stay visible.`
+      : `Block ${displayName}? Their old messages will stay visible, but you will not be able to send them new messages until you unblock them from the same menu.`,
     [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Block', style: 'destructive', onPress: onConfirm },

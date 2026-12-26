@@ -81,7 +81,11 @@ describe('auto-generate resurrection guard', () => {
   });
 
   it('booked slots are recognized for delete blocking', () => {
-    expect(isBookedSlot({ is_available: false })).toBe(true);
+    expect(isBookedSlot({ is_booked: true })).toBe(true);
+    expect(isBookedSlot({ booked_by: 'student-1' })).toBe(true);
+    // Sirf unavailable (is_available=false) booked nahi hai:
+    // student booking jaisi pehchan, aisa slot delete ho sakta hai.
+    expect(isBookedSlot({ is_available: false })).toBe(false);
     expect(isBookedSlot({ is_available: true })).toBe(false);
     expect(isBookedSlot({})).toBe(false);
   });

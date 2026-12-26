@@ -8,7 +8,7 @@
  * taaza ho jaate hain, warna banner/button purani haalat dikhata
  * rehta tha.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { blockUser, loadBlockedIds, unblockUser } from '@/lib/userSafety';
 import { setBlockedSenderIds } from '@/lib/notificationNavigation';
 
@@ -21,27 +21,38 @@ function notifyBlockedChanged(viewerId: string, except?: ReloadListener): void {
   });
 }
 
-export function useBlockedUsers(viewerId: string | null) {
-  const [blockedIds, setBlockedIds] = useState<ReadonlySet<string>>(new Set());
-  const activeViewer = useRef(viewerId);
-  activeViewer.current = viewerId;
+const EMPTY_IDS: ReadonlySet<string> = new Set();
 
-  const reload = useCallback(async () => {
+export function useBlockedUsers(viewerId: string | null) {
+  // Kis viewer ke ids hain woh saath rakho: account badalte hi purane
+  // ids apne aap dikhna band, effect mein khaali set nahi karna padta.
+  const [entry, setEntry] = useState<{
+    viewerId: string;
+    ids: ReadonlySet<string>;
+  } | null>(null);
+  const blockedIds = entry?.viewerId === viewerId ? entry.ids : EMPTY_IDS;
+  const activeViewer = useRef(viewerId);
+  // Latest viewer ref render ke baad, paint se pehle taaza karo taaki
+  // beech mein resolve hua purana reload naye account par na lage.
+  useLayoutEffect(() => {
+    activeViewer.current = viewerId;
+  });
+
+  const reload = useCallback((): Promise<void> => {
     if (!viewerId) {
-      setBlockedIds(new Set());
       setBlockedSenderIds(new Set());
-      return;
+      return Promise.resolve();
     }
-    const ids = await loadBlockedIds(viewerId);
-    if (activeViewer.current === viewerId) {
-      setBlockedIds(ids);
-      // Foreground message notifications from blocked senders stay silent.
-      setBlockedSenderIds(ids);
-    }
+    return loadBlockedIds(viewerId).then((ids) => {
+      setEntry({ viewerId, ids });
+      if (activeViewer.current === viewerId) {
+        // Foreground message notifications from blocked senders stay silent.
+        setBlockedSenderIds(ids);
+      }
+    });
   }, [viewerId]);
 
   useEffect(() => {
-    setBlockedIds(new Set());
     void reload();
     if (!viewerId) return;
     const listener: ReloadListener = () => { void reload(); };

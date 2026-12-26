@@ -1,14 +1,14 @@
 // Terms of service screen.
 import { useFonts } from 'expo-font';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, ScrollView, StatusBar, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/Colors';
 import { globalStyles } from '@/constants/GlobalStyles';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 
-// Keep the back button clear of taller status bars/notches.
-const BACK_TOP = Math.max(12, (StatusBar.currentHeight ?? 0) + 12);
 
 export default function TermsPage() {
   const router = useRouter();
@@ -16,28 +16,15 @@ export default function TermsPage() {
     Tinos: require('@/assets/fonts/Tinos-Regular.ttf'),
   });
 
-  // Never leave a permanent blank screen: show progress while loading,
-  // and fall back to the default font if the bundled font fails.
-  if (!fontsLoaded && !fontError) {
-    return (
-      <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={{ marginTop: 12, color: Colors.text }}>Loading terms...</Text>
-      </View>
-    );
-  }
+  // Font peeche load hota hai; screen fallback font se turant
+  // khulti hai, spinner par nahi rukti.
+  void fontsLoaded;
+  void fontError;
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.background }}>
-      {/* Back Button - Top Left */}
-      <View style={{ position: 'absolute', top: BACK_TOP, left: 16, zIndex: 100 }}>
-        <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: BACK_TOP + 58, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={[globalStyles.title, { fontSize: 32, textAlign: 'center', marginBottom: 16 }]} numberOfLines={2} adjustsFontSizeToFit>
-          Terms and Conditions
-        </Text>
+    <View style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <ScreenHeader title="Terms and Conditions" icon="document-text-outline" left={<BackButton onPress={() => router.back()} accessibilityLabel="Go back" />} />
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
         <View
           style={{
             backgroundColor: Colors.surface,
@@ -65,17 +52,22 @@ export default function TermsPage() {
             {"\n\n"}
             4. Calm Space supports mental wellness but is not an emergency service and does not replace professional medical care. In an emergency, contact local emergency services or the helplines listed in the app.
             {"\n\n"}
-            5. Your personal data will be handled according to our privacy policy. You can delete your account and data from Settings, or by emailing helpdesk.calmspaces@sgtuniversity.org.
+            5. Your password is never kept anywhere in a way anyone can read it. Only a locked code of it is kept, so no one can find your real password from it, not even us.
             {"\n\n"}
-            6. The app is provided "as is" without warranties of any kind.
+            6. Your messages, journal, gratitude notes, and booking reasons stay locked with your own password. No one else can read them, not even our support team. Your data is only yours, and the whole system is made to keep it safe.
             {"\n\n"}
-            7. We may update these terms at any time. Continued use means you accept the new terms.
+            7. Your personal details will be handled according to our privacy policy. You can delete your account and data from Settings, or by emailing helpdesk.calmspaces@sgtuniversity.org.
             {"\n\n"}
-            8. For questions, contact helpdesk.calmspaces@sgtuniversity.org.
+            8. The app is provided &quot;as is&quot; without warranties of any kind.
+            {"\n\n"}
+            9. We may update these terms at any time. Continued use means you accept the new terms.
+            {"\n\n"}
+            10. For questions, contact helpdesk.calmspaces@sgtuniversity.org.
             {"\n\n"}
             Thank you for using our app!
           </Text>
         </View>
+        <MedicalDisclaimer />
       </ScrollView>
     </View>
   );

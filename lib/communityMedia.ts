@@ -113,15 +113,15 @@ export function validateCommunityMedia(
       return {
         ok: false,
         message: selection.type === 'image'
-          ? `This photo is ${formatMediaSize(size)}. Photos up to 10 MB can be posted — please choose a smaller photo.`
-          : `This video is ${formatMediaSize(size)}. Videos up to 50 MB can be posted — please choose a smaller or shorter video.`,
+          ? `This photo is ${formatMediaSize(size)}. Please choose a smaller photo.`
+          : `This video is ${formatMediaSize(size)}. Please choose a smaller or shorter video.`,
       };
     }
   }
   if (selection.type === 'video' &&
       typeof selection.durationMs === 'number' &&
       selection.durationMs > COMMUNITY_VIDEO_MAX_DURATION_MS) {
-    return { ok: false, message: 'Videos up to 3 minutes can be posted — please choose a shorter video.' };
+    return { ok: false, message: 'Please choose a shorter video.' };
   }
   return { ok: true };
 }
@@ -134,7 +134,7 @@ export function friendlyCommunityMediaError(error: unknown): string {
   ).toLowerCase();
   if (raw.includes('payload too large') || raw.includes('entity too large') ||
       raw.includes('file size') || raw.includes('exceeded')) {
-    return 'This file is too large to post. Photos up to 10 MB and videos up to 50 MB are allowed.';
+    return 'This file is too large to post. Please choose a smaller file.';
   }
   if (raw.includes('mime') || raw.includes('invalid_mime') || raw.includes('not supported') ||
       raw.includes('invalid content-type') || raw.includes('415')) {
@@ -174,6 +174,72 @@ export async function pickCommunityMedia(): Promise<CommunityMediaSelection | nu
     });
   } catch {
     throw new CommunityMediaError('Could not open your gallery. Please try again.');
+  }
+  if (result.canceled || !result.assets?.length) return null;
+  const asset = result.assets[0];
+  const selection: CommunityMediaSelection = {
+    uri: asset.uri,
+    type: asset.type === 'video' ? 'video' : 'image',
+    fileName: asset.fileName ?? null,
+    mimeType: asset.mimeType ?? null,
+    fileSize: asset.fileSize ?? null,
+    durationMs: asset.duration ?? null,
+  };
+  const check = validateCommunityMedia(selection);
+  if (!check.ok) throw new CommunityMediaError(check.message);
+  return selection;
+}
+
+export type CommunityCameraKind = 'photo' | 'video';
+
+/**
+ * Take a photo or record a video with the camera for a community
+ * post (Varun, 20 Dec 2026). Same limits and clear messages as the
+ * gallery picker; returns null when the user backs out of the camera.
+ */
+export async function captureCommunityMedia(
+  kind: CommunityCameraKind,
+): Promise<CommunityMediaSelection | null> {
+  let result;
+  try {
+    const ImagePicker = await import('expo-image-picker');
+    // Ask only when the system can still show its dialog. After a
+    // permanent denial (canAskAgain false) request* returns denied
+    // instantly with no dialog, which looked like the button was
+    // broken — send the user to the exact Settings switch instead.
+    let permission = await ImagePicker.getCameraPermissionsAsync();
+    if (!permission.granted && permission.canAskAgain) {
+      permission = await ImagePicker.requestCameraPermissionsAsync();
+    }
+    if (!permission.granted) {
+      throw new CommunityMediaError(
+        permission.canAskAgain
+          ? 'Camera permission is off. Please allow camera access, or choose from your gallery.'
+          : 'Camera permission is off for Calm Space. Please open phone Settings, Apps, Calm Space, Permissions and allow Camera, or choose from your gallery.',
+      );
+    }
+    if (kind === 'video') {
+      // Sound for the video; never block recording on the mic alone.
+      try {
+        const Audio = await import('expo-audio');
+        const mic = await Audio.getRecordingPermissionsAsync();
+        if (!mic.granted && mic.canAskAgain) {
+          await Audio.requestRecordingPermissionsAsync();
+        }
+      } catch {
+        // Camera still opens; the video simply records without sound.
+      }
+    }
+    result = await ImagePicker.launchCameraAsync({
+      mediaTypes: kind === 'video' ? ['videos'] : ['images'],
+      allowsEditing: false,
+      quality: 0.85,
+      videoMaxDuration: COMMUNITY_VIDEO_MAX_DURATION_MS / 1000,
+      exif: false,
+    });
+  } catch (error) {
+    if (error instanceof CommunityMediaError) throw error;
+    throw new CommunityMediaError('Could not open your camera. Please try again, or choose from your gallery.');
   }
   if (result.canceled || !result.assets?.length) return null;
   const asset = result.assets[0];

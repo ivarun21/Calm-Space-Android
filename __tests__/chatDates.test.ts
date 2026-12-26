@@ -1,4 +1,4 @@
-import { chatDateLabel, presenceLabel, withDateSeparators } from '@/lib/chatDates';
+import { chatDateLabel, lastSeenLabel, presenceLabel, withDateSeparators } from '@/lib/chatDates';
 
 describe('chat dates', () => {
   const today = new Date(2026, 11, 14, 12);
@@ -19,7 +19,17 @@ describe('chat dates', () => {
   it('shows Online when recently active', () => {
     const now = Date.now();
     expect(presenceLabel(new Date(now - 60000).toISOString(), now)).toBe('Online');
-    expect(presenceLabel(new Date(now - 3600000).toISOString(), now)).toMatch(/^Last message/);
+    expect(presenceLabel(new Date(now - 3600000).toISOString(), now)).toMatch(/^Last seen/);
     expect(presenceLabel(null)).toBe('');
+  });
+  it('labels last seen with the day', () => {
+    const now = new Date(2026, 11, 14, 12).getTime();
+    expect(lastSeenLabel(new Date(2026, 11, 14, 9).toISOString(), now))
+      .toMatch(/^Last seen today at /);
+    expect(lastSeenLabel(new Date(2026, 11, 13, 9).toISOString(), now))
+      .toMatch(/^Last seen yesterday at /);
+    expect(lastSeenLabel(new Date(2026, 11, 10, 9).toISOString(), now))
+      .toMatch(/^Last seen on /);
+    expect(lastSeenLabel(null, now)).toBe('');
   });
 });

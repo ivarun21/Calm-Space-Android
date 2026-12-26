@@ -2,6 +2,13 @@
  * Report reason picker flow: promptReport publishes a pending request for
  * the custom modal host instead of a 7-button Android Alert.
  */
+import {
+  getPendingReport,
+  promptReport,
+  resolveReportPrompt,
+  subscribeReportPrompt,
+} from '@/lib/reportPrompt';
+
 const mockSubmitReport = jest.fn();
 const mockAlert = jest.fn();
 
@@ -13,13 +20,6 @@ jest.mock('@/lib/userSafety', () => ({
   REPORT_REASONS: ['Spam or scam', 'Other'],
   submitReport: (...args: unknown[]) => mockSubmitReport(...args),
 }));
-
-import {
-  getPendingReport,
-  promptReport,
-  resolveReportPrompt,
-  subscribeReportPrompt,
-} from '@/lib/reportPrompt';
 
 const INPUT = {
   reporterId: '11111111-1111-4111-8111-111111111111',

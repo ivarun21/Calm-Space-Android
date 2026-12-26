@@ -68,7 +68,7 @@ function cleanSearchTerm(searchTerm: string): string {
   // Strip PostgREST filter syntax so a search term cannot alter the query.
   return (typeof searchTerm === 'string' ? searchTerm : '')
     .trim()
-    .replace(/[,()*%\\]/g, '');
+    .replace(/[,()*%\\_]/g, '');
 }
 
 export async function searchPublicProfiles(

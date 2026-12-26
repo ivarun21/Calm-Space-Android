@@ -67,8 +67,6 @@ export function messagesById(
 }
 
 /** Quote ek-do line mein simta rahe, poora lamba message nahi. */
-export function quotePreview(text: string, maxLength = 120): string {
-  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
-  if (clean.length <= maxLength) return clean;
-  return `${clean.slice(0, maxLength - 1).trimEnd()}…`;
+export function quotePreview(text: string): string {
+  return (text ?? '').replace(/\s+/g, ' ').trim();
 }

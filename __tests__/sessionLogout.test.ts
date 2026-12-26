@@ -1,4 +1,8 @@
-import { signOutCurrentSession } from '@/lib/sessionLogout';
+import { clearLocalAccountData, signOutCurrentSession } from '@/lib/sessionLogout';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearChatCacheForUser } from '@/lib/chatMessageCache';
+import { clearScreenCacheForUser } from '@/lib/screenDataCache';
+import { clearPrivateDataKeys } from '@/lib/privateData';
 import { supabase } from '@/lib/supabase';
 import {
   beginPushLogout,
@@ -15,6 +19,18 @@ jest.mock('@/lib/chatMessageCache', () => ({
 
 jest.mock('@/lib/screenDataCache', () => ({
   clearScreenCacheForUser: jest.fn(async () => undefined),
+}));
+
+jest.mock('@/lib/privateData', () => ({
+  clearPrivateDataKeys: jest.fn(async () => undefined),
+}));
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: {
+    getAllKeys: jest.fn(async () => []),
+    multiRemove: jest.fn(async () => undefined),
+  },
 }));
 
 jest.mock('@/lib/supabase', () => ({
@@ -80,11 +96,63 @@ describe('account-safe logout', () => {
     (supabase.auth.signOut as jest.Mock).mockResolvedValue({ error: { message: 'Network' } });
     await expect(signOutCurrentSession()).rejects.toThrow('Sign-out');
     expect(clearLocalNotificationsAfterLogout).not.toHaveBeenCalled();
+    // SignOut fail par local data (private key/cache) saaf nahi hoga.
+    expect(clearPrivateDataKeys).not.toHaveBeenCalled();
+    expect(clearChatCacheForUser).not.toHaveBeenCalled();
     expect(registerForPushNotificationsAsync).toHaveBeenCalledWith('account-a');
   });
 
   it('clears local notifications after a successful signout', async () => {
     await signOutCurrentSession();
     expect(clearLocalNotificationsAfterLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('do baar ek saath logout ek hi kaam share karta hai', async () => {
+    let release: (value: { error: null }) => void = () => undefined;
+    (supabase.auth.signOut as jest.Mock).mockImplementation(
+      () => new Promise((resolve) => { release = resolve; }),
+    );
+    const first = signOutCurrentSession();
+    const second = signOutCurrentSession();
+    expect(second).toBe(first);
+    // signOut tak pahunchne do, phir chhodo.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    release({ error: null });
+    await expect(first).resolves.toEqual({
+      pushTokenRemoved: true, localNotificationsCleared: true,
+    });
+    expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('clearLocalAccountData removes journal, gratitude, prefs and keys', async () => {
+    (AsyncStorage.getAllKeys as jest.Mock).mockResolvedValue([
+      'chat.alias.v2.account-a.contact-1',
+      'chat.clear.v1.account-a.contact-1',
+      'settings.v1.account-a.notifications',
+      'focus_word-builder_123',
+      'journal.v2.other-account.journal_text',
+      'admin_blocked_notice',
+    ]);
+    await clearLocalAccountData('account-a');
+    expect(clearChatCacheForUser).toHaveBeenCalledWith('account-a');
+    expect(clearScreenCacheForUser).toHaveBeenCalledWith('account-a');
+    expect(clearPrivateDataKeys).toHaveBeenCalledWith('account-a');
+    const removed = (AsyncStorage.multiRemove as jest.Mock).mock.calls[0][0] as string[];
+    for (const key of [
+      'journal.v3.account-a.entries',
+      'journal.v2.account-a.gratitude_entries',
+      'gratitude.v2.account-a.entries',
+      'settings.v1.account-a.notifications',
+      'settings.v1.account-a.reminder_hour',
+      'chat.alias.v2.account-a.contact-1',
+      'chat.clear.v1.account-a.contact-1',
+      'blocked_users:account-a',
+      'profilePic_account-a',
+      'journal_text',
+      'focus_word-builder_123',
+    ]) expect(removed).toContain(key);
+    // Another account's data and the blocked notice survive.
+    expect(removed).not.toContain('journal.v2.other-account.journal_text');
+    expect(removed).not.toContain('admin_blocked_notice');
   });
 });

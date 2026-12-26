@@ -1,12 +1,32 @@
 import { supabase } from '@/lib/supabase';
+import { isAdminAccountEmail } from '@/lib/adminAccount';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
+
+export { isAdminAccount } from '@/lib/adminAccount';
 
 export function isVerifiedAdminAccount(
   requestedId: string | null | undefined,
   authenticatedId: string | null | undefined,
-  profile: { id?: unknown; type?: unknown } | null | undefined,
+  profile: { id?: unknown; type?: unknown; email?: unknown } | null | undefined,
+  authenticatedEmail?: string | null,
 ): boolean {
-  return Boolean(requestedId && requestedId === authenticatedId &&
-    profile?.id === requestedId && profile?.type === 'ADMIN');
+  if (!requestedId || requestedId !== authenticatedId ||
+      profile?.id !== requestedId) {
+    return false;
+  }
+  // Sirf type ADMIN hona kaafi nahi: wahi ek Admin account chahiye,
+  // isliye profile email Admin account ka hona hi chahiye, aur auth
+  // email mila ho to woh bhi wahi hona chahiye. Normal Admin login
+  // (type ADMIN, dono email wahi) isse pass hota hai, aur panel
+  // check ke liye role Student/Peer/Expert karne ke baad bhi wahi
+  // account verify hota hai — type yahan jaan-boojh kar nahi dekha
+  // jata. Dusra koi account, type ADMIN ho tab bhi, isse Admin
+  // nahi banta.
+  if (!isAdminAccountEmail(profile?.email)) return false;
+  const authEmail = typeof authenticatedEmail === 'string'
+    ? authenticatedEmail.trim()
+    : '';
+  return authEmail === '' || isAdminAccountEmail(authEmail);
 }
 
 export function isAllowedAdminRoleChange(
@@ -43,12 +63,21 @@ export function verifyActiveAdminAccount(expectedId: string | null | undefined):
   if (inFlight?.id === expectedId) return inFlight.promise;
   const promise = (async (): Promise<boolean> => {
     try {
+      // Timeout pakka: ye jaanch latke to role change ka button
+      // hamesha band rehta tha, dobara try bhi nahi hota tha.
       const [identity, profile] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase.from('profiles').select('id, type').eq('id', expectedId).maybeSingle(),
+        withNetworkTimeout(supabase.auth.getUser(), AUTH_TIMEOUTS.guardMs, 'Admin check'),
+        withNetworkTimeout(
+          supabase.from('profiles').select('id, type, email').eq('id', expectedId).maybeSingle(),
+          AUTH_TIMEOUTS.guardMs,
+          'Admin check',
+        ),
       ]);
       const ok = !identity.error && !profile.error &&
-        isVerifiedAdminAccount(expectedId, identity.data.user?.id, profile.data);
+        isVerifiedAdminAccount(
+          expectedId, identity.data.user?.id, profile.data,
+          identity.data.user?.email,
+        );
       if (ok) verified = { id: expectedId, at: Date.now() };
       else if (verified?.id === expectedId) verified = null;
       return ok;

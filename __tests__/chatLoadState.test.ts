@@ -6,9 +6,9 @@ const root = path.join(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 describe('chat load state (no "No messages" flash)', () => {
-  it('load pura hone se pehle skeleton, empty kabhi nahi', () => {
+  it('load pura hone se pehle loading, empty kabhi nahi', () => {
     expect(resolveChatBodyState({ messageCount: 0, initialLoadDone: false }))
-      .toBe('skeleton');
+      .toBe('loading');
   });
 
   it('cache se messages hon to turant messages, load baaki ho tab bhi', () => {
@@ -34,7 +34,7 @@ describe('chat load state (no "No messages" flash)', () => {
   });
 });
 
-describe('screens par skeleton guard laga hai', () => {
+describe('screens par loading guard laga hai', () => {
   const screens = [
     'src/features/student/screens/ChatScreen.tsx',
     'src/features/expert/screens/ExpertChatScreen.tsx',
@@ -42,18 +42,19 @@ describe('screens par skeleton guard laga hai', () => {
     'src/features/expert/screens/ConsultationScreen.tsx',
   ];
 
-  it.each(screens)('%s empty se pehle skeleton jaanchta hai', (rel) => {
+  it.each(screens)('%s empty se pehle loading jaanchta hai', (rel) => {
     const src = read(rel);
     expect(src).toContain('resolveChatBodyState');
-    expect(src).toContain('ChatLoadingSkeleton');
-    // Skeleton ki jaanch empty text se pehle aati hai.
-    const skeletonAt = src.indexOf('ChatLoadingSkeleton');
+    expect(src).toContain('ChatLoading');
+    expect(src).not.toContain('ChatLoadingSkeleton');
+    // Loading ki jaanch empty text se pehle aati hai.
+    const loadingAt = src.indexOf('<ChatLoading');
     const emptyAt = Math.min(
       ...['No messages yet', 'No Conversations Yet', 'No Messages']
         .map((text) => src.indexOf(text))
         .filter((at) => at >= 0),
     );
-    expect(skeletonAt).toBeLessThan(emptyAt);
+    expect(loadingAt).toBeLessThan(emptyAt);
   });
 
   it('dono chat screens par messages fade se aate hain', () => {

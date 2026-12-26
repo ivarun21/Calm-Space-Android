@@ -86,7 +86,7 @@ export const useInsertNotification = () => {
 
       const announcement: Omit<Notification, 'id'> = {
         sender_id: senderId!,
-        sender_name: (profile.name as string).trim(),
+        sender_name: (typeof profile.name === 'string' ? profile.name?.trim() : '') || 'Calm Space',
         sender_type: newNotification.sender_type,
         receiver_type: newNotification.receiver_type,
         title: newNotification.title.trim(),
@@ -202,7 +202,10 @@ export const useAnnouncements = (profileType: string | null | undefined) => {
         .select("id, sender_id, sender_name, sender_type, receiver_type, title, message, priority, is_read, created_at")
         .in("receiver_type", audiences)
         .order("created_at", { ascending: false })
-        .limit(20);
+        // Fetch wider than the display cap: audience/consultation
+        // filtering below runs after this limit, so a tight limit
+        // let filtered-out rows crowd real announcements out.
+        .limit(50);
       if (error) {
         // Keep the real cause in logs (missing table/policy shows up
         // here as a PostgREST code) instead of hiding it entirely.

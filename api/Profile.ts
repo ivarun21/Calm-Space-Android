@@ -1,13 +1,20 @@
 import { supabase } from "@/lib/supabase";
+import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout } from "@/lib/networkTimeout";
 import { Profile } from "@/types/Profile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Toast from "react-native-toast-message";
 import { logger } from "@/lib/logger";
 import { storageService } from "@/lib/storageService";
 import { isConfirmedProfilePhotoUpdate } from "@/lib/profilePhotoStorage";
-import { isAuthenticatedProfileOwner, isConfirmedProfileDetailsUpdate } from "@/lib/profileSafety";
+import { isAuthenticatedProfileOwner } from "@/lib/profileSafety";
 import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
+import { duplicateMessage } from "@/lib/accountSettings";
 import { deletionFailureMessage, isAccountGoneAfterDelete, isDeletionServiceMissing } from "@/lib/accountDeletion";
+
+// Hardening ke baad profiles ke gupt column (PIN hash, band key)
+// API se nahi milenge: select("*") chalega hi nahi. Hamesha ye
+// saaf column list mango.
+export const OWN_PROFILE_COLUMNS =
+  "id, name, username, type, registration_number, course, phone_number, date_of_birth, email, profile_picture_index, bio";
 
 export const useGetProfileList = (user_type: string) => {
   return useQuery({
@@ -44,6 +51,11 @@ export const useProfile = (userId: string | null | undefined) => {
     queryKey: ["profile", userId],
     queryFn: async () => {
       if (!userId) return null;
+      // Session gaya ho (logout/account delete) to RPC/table ko
+      // haath hi mat lagao: anon call database log me
+      // "permission denied" deti hai aur profile milta bhi nahi.
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session?.user?.id !== userId) return null;
 
       // Own full profile via RPC once the migration is applied;
       // fall back to the direct own-row read until then.
@@ -54,58 +66,20 @@ export const useProfile = (userId: string | null | undefined) => {
       }
       const { data, error } = await supabase
         .from("profiles")
-        .select("*")
+        .select(OWN_PROFILE_COLUMNS)
         .eq("id", userId)
         .maybeSingle();
 
       if (error) {
         logger.error('Error fetching profile', error);
-        throw new Error(error.message);
+        throw new Error('Profile could not be loaded. Please try again.');
       }
       return data as Profile;
     },
     enabled: !!userId,
-  });
-};
-
-export const useSaveProfileChanges = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (data: { id: string; username: string; name: string }) => {
-      const { data: identity, error: identityError } = await supabase.auth.getUser();
-      if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
-        throw new Error('Cannot update another account');
-      }
-
-      const { error, data: updatedProfile } = await supabase
-        .from("profiles")
-        .update({
-          username: data.username,
-          name: data.name,
-        })
-        .eq("id", data.id)
-        .select()
-        .maybeSingle();
-
-      if (error) throw new Error('Profile changes could not be saved');
-      if (!isConfirmedProfileDetailsUpdate(updatedProfile, data)) {
-        throw new Error('Profile changes were not confirmed');
-      }
-      return updatedProfile;
-    },
-
-    onSuccess: async (_, variables) => {
-      await queryClient.invalidateQueries({
-        queryKey: ['profile', variables.id],
-      });
-      Toast.show({
-        type: 'success',
-        text1: 'Changes saved',
-        text2: 'Your profile was updated successfully.',
-        position: 'bottom',
-      });
-    },
+    // Profile cache se turant: dobara kholne par network ka
+    // wait nahi, peeche fresh data aa jata hai.
+    staleTime: 5 * 60 * 1000,
   });
 };
 
@@ -128,7 +102,7 @@ export const useUpdateProfilePicture = () => {
           profile_picture_index: data.profilePictureIndex,
         })
         .eq("id", data.id)
-        .select()
+        .select(OWN_PROFILE_COLUMNS)
         .maybeSingle();
 
       if (error) throw new Error('Profile photo update failed');
@@ -245,93 +219,141 @@ export const useDeleteAccount = () => {
 };
 
 /**
- * checkUsernameExists - Securely check if a username is taken
+ * Thrown when an existence check itself fails (network/RPC error).
+ * Callers must ask the user to retry: a failed check is neither
+ * "taken" nor "available", and claiming either would be a lie.
+ */
+export class ExistenceCheckError extends Error {
+  constructor(label: string) {
+    super(`${label} could not be verified. Please check your connection and try again.`);
+    this.name = 'ExistenceCheckError';
+  }
+}
+
+const isMissingFunction = (error: { code?: string } | null): boolean =>
+  error?.code === 'PGRST202' || error?.code === '42883';
+
+/**
+ * checkUsernameExists - Securely check if a username is taken.
+ * Throws ExistenceCheckError when the check cannot be completed.
  */
 export const checkUsernameExists = async (username: string): Promise<boolean> => {
+  let data: unknown;
+  let error: { code?: string } | null;
   try {
-    const { data, error } = await supabase.rpc('check_username_exists', {
+    ({ data, error } = await supabase.rpc('check_username_exists', {
       username_to_check: username
-    });
-
-    if (error) {
-      // No direct-table fallback: anonymous profile reads are an
-      // enumeration hole. Fail closed until the RPC is reachable.
-      logger.error('Error checking username', error);
-      return true;
-    }
-
-    return !!data;
+    }));
   } catch (err) {
     logger.error('Exception checking username', err);
-    return true; // Safe fallback: assume taken
+    throw new ExistenceCheckError('Username');
   }
+  if (error) {
+    // No direct-table fallback: anonymous profile reads are an
+    // enumeration hole.
+    logger.error('Error checking username', error);
+    throw new ExistenceCheckError('Username');
+  }
+  return !!data;
 };
 
 /**
- * checkRegistrationNumberExists - Securely check if a registration number is taken
+ * checkRegistrationNumberExists - Securely check if a registration
+ * number is taken. Throws ExistenceCheckError when the check
+ * cannot be completed.
  */
 export const checkRegistrationNumberExists = async (regNo: string): Promise<boolean> => {
+  // Reject malformed/overflowing registration numbers before any lookup.
+  if (!/^\d+$/.test(regNo)) return true;
+  const regNum = Number(regNo);
+  if (!Number.isSafeInteger(regNum)) return true;
+
+  let data: unknown;
+  let error: { code?: string } | null;
   try {
-    // Reject malformed/overflowing registration numbers before any lookup.
-    if (!/^\d+$/.test(regNo)) return true;
-    const regNum = Number(regNo);
-    if (!Number.isSafeInteger(regNum)) return true;
-
-    const { data, error } = await supabase.rpc('check_registration_exists', {
-      reg_to_check: regNum
-    });
-
-    if (error) {
-      logger.error('Error checking registration number', error);
-      return true; // Fail closed; no anonymous direct-table fallback.
-    }
-
-    return !!data;
+    ({ data, error } = await withNetworkTimeout(
+      supabase.rpc('check_registration_exists', { reg_to_check: regNum }),
+      AUTH_TIMEOUTS.lookupMs,
+      'Registration number check',
+    ));
   } catch (err) {
     logger.error('Exception checking registration number', err);
-    return true; // Safe fallback
+    // Timeout stays distinguishable so signup can say "taking too
+    // long, try again" instead of a generic failure.
+    if (isNetworkTimeoutError(err)) throw err;
+    throw new ExistenceCheckError('Registration number');
   }
+  if (error) {
+    logger.error('Error checking registration number', error);
+    throw new ExistenceCheckError('Registration number');
+  }
+  return !!data;
 };
 
 
-/** Edit own phone with owner check and confirmed write. Course is not editable. */
+/** Edit own profile details (username/phone/faculty/DOB from Settings). */
 export const useUpdateProfileDetails = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { id: string; phoneNumber: string }) => {
+    mutationFn: async (data: {
+      id: string;
+      registrationNumber?: string;
+      phoneNumber?: string;
+      username?: string;
+      course?: string;
+      dateOfBirth?: string;
+    }) => {
       const { data: identity, error: identityError } = await supabase.auth.getUser();
       if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
         throw new Error('Cannot update another account');
       }
+      const patch: Record<string, unknown> = {};
+      if (data.registrationNumber !== undefined) patch.registration_number = Number(data.registrationNumber);
+      if (data.phoneNumber !== undefined) patch.phone_number = Number(data.phoneNumber);
+      if (data.username !== undefined) patch.username = data.username;
+      if (data.course !== undefined) patch.course = data.course;
+      if (data.dateOfBirth !== undefined) patch.date_of_birth = data.dateOfBirth;
+      if (!Object.keys(patch).length) throw new Error('Nothing to save');
       const { data: updated, error } = await supabase
-        .from("profiles")
-        .update({ phone_number: Number(data.phoneNumber) })
-        .eq("id", data.id)
-        .select()
-        .maybeSingle();
-      if (error || !updated || String(updated.phone_number) !== data.phoneNumber) {
-        throw new Error('Profile details could not be saved');
-      }
+        .from("profiles").update(patch).eq("id", data.id).select(OWN_PROFILE_COLUMNS).maybeSingle();
+      if (error || !updated) throw new Error(duplicateMessage(error) ?? 'Your details could not be saved. Please try again.');
+      if (data.registrationNumber !== undefined && String(updated.registration_number) !== data.registrationNumber) throw new Error('Profile details could not be saved');
+      if (data.phoneNumber !== undefined && String(updated.phone_number) !== data.phoneNumber) throw new Error('Profile details could not be saved');
+      if (data.username !== undefined && updated.username !== data.username) throw new Error('Profile details could not be saved');
+      if (data.dateOfBirth !== undefined && String(updated.date_of_birth).slice(0, 10) !== data.dateOfBirth) throw new Error('Profile details could not be saved');
       return updated;
     },
-    onSuccess: async (_, variables) => {
+    onSuccess: async (updated, variables) => {
+      queryClient.setQueryData(['profile', variables.id], updated);
       await queryClient.invalidateQueries({ queryKey: ['profile', variables.id] });
     },
   });
 };
 
-/** Phone duplicate check; best-effort until the RPC migration is applied. */
+/**
+ * Phone duplicate check. Until the RPC migration is applied the
+ * missing-function error alone returns false (do not block saving);
+ * any other failure throws ExistenceCheckError so the caller can
+ * ask for a retry instead of guessing.
+ */
 export const checkPhoneExists = async (phone: string): Promise<boolean> => {
+  if (!/^\d{10}$/.test(phone)) return true;
+  let data: unknown;
+  let error: { code?: string } | null;
   try {
-    if (!/^\d{10}$/.test(phone)) return true;
-    const { data, error } = await supabase.rpc('check_phone_exists', {
+    ({ data, error } = await supabase.rpc('check_phone_exists', {
       phone_to_check: Number(phone),
-    });
-    if (error) return false; // migration pending: do not block registration
-    return !!data;
-  } catch {
-    return false;
+    }));
+  } catch (err) {
+    logger.error('Exception checking phone number', err);
+    throw new ExistenceCheckError('Phone number');
   }
+  if (error) {
+    if (isMissingFunction(error)) return false;
+    logger.error('Error checking phone number', error);
+    throw new ExistenceCheckError('Phone number');
+  }
+  return !!data;
 };
 
 /** Edit own bio (max 300 chars) with owner check and confirmed write. */
@@ -348,14 +370,15 @@ export const useUpdateBio = () => {
         .from("profiles")
         .update({ bio: bio || null })
         .eq("id", data.id)
-        .select()
+        .select(OWN_PROFILE_COLUMNS)
         .maybeSingle();
       if (error || !updated || (updated.bio ?? '') !== bio) {
         throw new Error('Bio could not be saved');
       }
       return updated;
     },
-    onSuccess: async (_, variables) => {
+    onSuccess: async (updated, variables) => {
+      queryClient.setQueryData(['profile', variables.id], updated);
       await queryClient.invalidateQueries({ queryKey: ['profile', variables.id] });
     },
   });

@@ -40,8 +40,9 @@ export function crisisHelplineTelUrl(helpline: CrisisHelpline): string {
 }
 
 /**
- * Short medical disclaimer shown where support is offered (expert
- * booking, peer support, learning resources, sign-in/registration).
+ * Short medical disclaimer, shown only on Login, Terms and Help
+ * (Varun, 20 Dec 2026: baaki screens se hatao; Play health
+ * declaration ke liye in teen jagah rakho).
  * Calm Space supports wellbeing; it does not diagnose or treat.
  */
 export const MEDICAL_DISCLAIMER_TEXT =

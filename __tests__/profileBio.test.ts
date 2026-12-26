@@ -18,7 +18,8 @@ describe('profile bio helpers', () => {
     expect(roleLabel('STUDENT')).toBe('Student');
     expect(roleLabel('peer')).toBe('Peer Listener');
     expect(roleLabel('EXPERT')).toBe('Expert');
-    expect(roleLabel('ADMIN')).toBe('Admin');
+    // Admin normal user ko Support Team dikhta hai, har jagah ek jaisa.
+    expect(roleLabel('ADMIN')).toBe('Support Team');
     expect(roleLabel('')).toBe('');
     expect(roleLabel(null)).toBe('');
   });
@@ -37,14 +38,18 @@ describe('bio visible in settings and chat', () => {
     expect(section).toContain('setBio(profile.bio ?? \'\')');
   });
 
-  it('all settings screens show the saved bio row', () => {
+  it('all settings screens show the saved bio', () => {
     for (const file of [
       'src/features/student/screens/StudentSettingsScreen.tsx',
-      'src/features/expert/screens/ExpertSettingsScreen.tsx',
-      'src/features/admin/screens/AdminSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertPersonalSettingsScreen.tsx',
     ]) {
       expect(read(file)).toContain('No bio yet');
     }
+    // Admin settings mein profile info card nahi hai; saved bio
+    // Account section ke bio input mein dikhta/edit hota hai.
+    const admin = read('src/features/admin/screens/AdminSettingsScreen.tsx');
+    expect(admin).toContain('<AccountSettingsSection');
+    expect(admin).toContain('profile={adminProfile?.id === adminId ? adminProfile : null}');
   });
 
   it('both chat headers show bio and open the profile popup', () => {

@@ -1,20 +1,26 @@
+import { topSafePadding } from '@/lib/topSafePadding';
 import React, { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, StatusBar, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { Colors } from '@/constants/Colors';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import {
+  captureCommunityMedia,
   friendlyCommunityMediaError,
   pickCommunityMedia,
+  type CommunityCameraKind,
   type CommunityMediaSelection,
 } from '@/lib/communityMedia';
 import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
-import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
 import { AdminOverview } from '@/components/admin/AdminOverview';
+import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { AdminUserCard } from '@/components/admin/AdminUserCard';
+import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
 import { CommunityPostCard } from '@/components/admin/CommunityPostCard';
 import { UserTypeModal } from '@/components/admin/modals/UserTypeModal';
 import { PostModal } from '@/components/admin/modals/PostModal';
@@ -23,42 +29,79 @@ import { AdminUser } from '@/types/Admin';
 import { CommunityPost } from '@/types/Community';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { canRemoveAuthenticator, removeUserAuthenticator } from '@/lib/adminAuthenticatorReset';
+import {
+  canDeleteUser, deleteUserAsAdmin, isReviewerAccount,
+} from '@/lib/adminUserManage';
 import { filterAdminUsers } from '@/lib/adminUserSearch';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
-import { useNotificationsByExpertId } from '@/api/Notifications';
+import { useNotificationsByExpertId , useInsertNotification } from '@/api/Notifications';
 import { MoodCalendar } from '@/components/student/MoodCalendar';
 import { useMoodTracking } from '@/src/features/mood/hooks/useMoodTracking';
-
-const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { BlurTargetView } from 'expo-blur';
 import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
+import { AppUsageCard } from '@/components/admin/AppUsageCard';
+import { ContentReports } from '@/components/admin/ContentReports';
+import { AdminHelpMessages } from '@/components/admin/AdminHelpMessages';
+import { AdminLocationContent } from '@/src/features/admin/screens/AdminLocationScreen';
+import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { NotificationSender } from '@/components/expert/NotificationSender';
 import type { AnnouncementForm } from '@/components/expert/NotificationSender';
-import { useInsertNotification } from '@/api/Notifications';
 import Toast from 'react-native-toast-message';
 import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
+import { useAdminBadges } from '@/lib/useAdminBadges';
+import { setCommunityOpen, useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import SmoothFadeIn from '@/components/SmoothFadeIn';
+import { KeepAliveTab } from '@/components/KeepAliveTab';
+import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import { AutoRetry } from '@/components/AutoRetry';
+
+const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
-const HOME_TOP_PADDING = Math.max(16, (StatusBar.currentHeight ?? 0) + 20);
-const COMMUNITY_TOP_PADDING = Math.max(20, (StatusBar.currentHeight ?? 0) + 20);
+const COMMUNITY_TOP_PADDING = topSafePadding(20, 20);
 
 export default function AdminHome() {
-  const blurTargetRef = useRef<View>(null);
+  const keyboardInset = useKeyboardComposerInset();
+  const blurTargetRef = useRef<React.ElementRef<typeof View>>(null);
   const router = useRouter();
+  usePrefetchRoutes(['/admin/admin-setting', '/admin/message', '/admin/location']);
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
+  const { helpCount, locationCount, reportCount } = useAdminBadges(session?.user.id, true);
+  const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
-  const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile);
+  const hasAdminAccess = isVerifiedAdminAccount(session?.user.id, session?.user.id, adminProfile, session?.user.email);
+  const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
+  // SOS/Settings ke tab bar se aane par wahi tab khule, pehle
+  // render se hi (baad mein badalne se galat tab ek pal dikhta tha).
+  const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>(() =>
+    tabParam === 'logs' ? 'logs' : tabParam === 'community' ? 'BuddyConnect' : 'home');
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
+    if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
+    else if (tabParam === 'community') setActiveTab('BuddyConnect');
+  }
+  const [moderationTab, setModerationTab] = useState<'reports' | 'location' | 'help' | 'posts'>('reports');
+  // Community posts khule hon tabhi badge reset ho; Moderation
+  // (reports) khulne se bina dekhi posts seen nahi hoti.
+  useEffect(() => {
+    if (activeTab !== 'BuddyConnect' || moderationTab !== 'posts') return;
+    setCommunityOpen(session?.user.id, true);
+    markCommunitySeen();
+    return () => setCommunityOpen(session?.user.id, false);
+  }, [activeTab, moderationTab, session?.user.id, markCommunitySeen]);
   const { isRationaleVisible, confirmRationale, cancelRationale } =
     useHomeNotifications({
       userId: hasAdminAccess ? session?.user.id : null,
@@ -70,15 +113,11 @@ export default function AdminHome() {
         params: { participantId: senderId },
       } as never),
       onMoodTap: () => {},
-      onEventTap: () => setActiveTab('logs'),
+      onEventTap: (type) => {
+        if (type === 'community_post') { markCommunitySeen(); setModerationTab('posts'); setActiveTab('BuddyConnect'); }
+        else setActiveTab('logs');
+      },
     });
-  const [activeTab, setActiveTab] = useState<'home' | 'BuddyConnect' | 'logs'>('home');
-  const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
-  // SOS/Settings ke tab bar se aane par wahi tab khule.
-  useEffect(() => {
-    if (tabParam === 'home' || tabParam === 'logs') setActiveTab(tabParam);
-    else if (tabParam === 'community') setActiveTab('BuddyConnect');
-  }, [tabParam]);
   const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
@@ -90,13 +129,15 @@ export default function AdminHome() {
   const [authorPopup, setAuthorPopup] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
   const [authorDetails, setAuthorDetails] = useState<AuthorDetails | null>(null);
   const [authorLoading, setAuthorLoading] = useState(false);
+  // Only the latest author tap may fill the popup.
+  const authorSeq = useRef(0);
   const [sendingNotification, setSendingNotification] = useState(false);
   const notificationInFlight = useRef(false);
   const { mutateAsync: insertNotification } = useInsertNotification();
   const handleSendNotification = async (formData: AnnouncementForm): Promise<boolean> => {
     if (notificationInFlight.current) return false;
     if (!session?.user.id || !hasAdminAccess || adminProfile?.id !== session.user.id) {
-      Toast.show({ type: 'error', text1: 'Sign in as an admin to save an announcement' });
+      Toast.show({ type: 'error', text1: 'Sign in with the Support Team account to save an announcement' });
       return false;
     }
     notificationInFlight.current = true;
@@ -126,12 +167,59 @@ export default function AdminHome() {
   const [userTypeFilter, setUserTypeFilter] = useState<string | null>(null);
 
   // Hooks
-  const { users, loadingUsers, stats, changingType, handleChangeUserType, authenticatorIds, markAuthenticatorRemoved } = useAdminUsers(activeTab, homeSection === 'users');
+  const { users, loadingUsers, stats, changingType, fetchUsers, handleChangeUserType, authenticatorIds, markAuthenticatorRemoved, removeUserFromList, usersError } = useAdminUsers(activeTab, homeSection === 'users');
   const [visibleUserCount, setVisibleUserCount] = useState(30);
   const {
-    posts, loadingPosts, isPosting, comments,
+    posts, loadingPosts, postsError, isPosting, comments, loadingComments, commentsError,
     fetchPosts, loadMorePosts, createPost, deletePost, fetchComments, clearComments, addComment, deleteComment
   } = useAdminCommunity(activeTab);
+  // The users hook has no error field: the admin's own account is
+  // always in the list, so an empty list after a finished load
+  // means the load failed, not "no users" or zero counts.
+  const [usersLoadingSeen, setUsersLoadingSeen] = useState(false);
+  const [usersFetchSettled, setUsersFetchSettled] = useState(false);
+  const [prevSessionId, setPrevSessionId] = useState(session?.user.id);
+  const sessionChanged = session?.user.id !== prevSessionId;
+  if (sessionChanged) {
+    setPrevSessionId(session?.user.id);
+    setUsersLoadingSeen(false);
+    setUsersFetchSettled(false);
+  }
+  const [prevLoadingUsers, setPrevLoadingUsers] = useState(loadingUsers);
+  if (loadingUsers !== prevLoadingUsers) {
+    setPrevLoadingUsers(loadingUsers);
+    if (loadingUsers) {
+      setUsersLoadingSeen(true);
+      setUsersFetchSettled(false);
+    } else if (usersLoadingSeen && !sessionChanged) {
+      setUsersFetchSettled(true);
+    }
+  }
+  const usersLoadFailed = !loadingUsers && users.length === 0 && (usersFetchSettled || !!usersError);
+  const retryUsers = async () => {
+    setUsersLoadingSeen(true);
+    await fetchUsers();
+    setUsersFetchSettled(true);
+  };
+  // Authenticator status arrives after the user list and the hook
+  // gives no "still checking" flag, so the warning waits a short
+  // grace period after the load settles instead of flashing while
+  // the check is still running.
+  const warningPending = usersFetchSettled && !loadingUsers && authenticatorIds === null;
+  const [warningGen, setWarningGen] = useState(0);
+  const [prevWarningPending, setPrevWarningPending] = useState(false);
+  if (warningPending !== prevWarningPending) {
+    setPrevWarningPending(warningPending);
+    if (warningPending) setWarningGen((gen) => gen + 1);
+  }
+  const [readyGen, setReadyGen] = useState(0);
+  useEffect(() => {
+    if (!warningPending) return;
+    const gen = warningGen;
+    const timer = setTimeout(() => setReadyGen(gen), 2500);
+    return () => clearTimeout(timer);
+  }, [warningPending, warningGen]);
+  const authenticatorWarningReady = warningPending && warningGen > 0 && readyGen === warningGen;
 
   // Modal States
   const [userTypeModalVisible, setUserTypeModalVisible] = useState(false);
@@ -149,6 +237,15 @@ export default function AdminHome() {
     try {
       const result = await pickCommunityMedia();
       if (result) setSelectedMedia(result);
+    } catch (error) {
+      Alert.alert('Media not added', friendlyCommunityMediaError(error));
+    }
+  };
+
+  const handleCaptureMedia = async (kind: CommunityCameraKind) => {
+    try {
+      const media = await captureCommunityMedia(kind);
+      if (media) setSelectedMedia(media);
     } catch (error) {
       Alert.alert('Media not added', friendlyCommunityMediaError(error));
     }
@@ -180,29 +277,14 @@ export default function AdminHome() {
     }
   };
 
-  // Role changes are privileged: always confirm. ADMIN is never an
-  // option here — only Student, Peer or Expert.
+  // Role changes are privileged: UserTypeModal already shows the
+  // confirm step naming the person and consequence, so no second
+  // confirm here. ADMIN is never an option — Student, Peer or Expert.
   const handleRoleChangeRequest = (type: string) => {
     if (!selectedUser || selectedUser.type === type) return;
     const user = selectedUser;
-    const warning = user.type === 'ADMIN'
-      ? `\n\n⚠️ ${user.name} will lose full admin access.`
-      : '';
-    Alert.alert(
-      'Change user type?',
-      `Change ${user.name} from ${user.type} to ${type}?${warning}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Change type',
-          style: user.type === 'ADMIN' ? 'destructive' : 'default',
-          onPress: () => {
-            void handleChangeUserType(user.id, user.name, type)
-              .then((confirmed) => { if (confirmed) setUserTypeModalVisible(false); });
-          },
-        },
-      ],
-    );
+    void handleChangeUserType(user.id, user.name, type)
+      .then((confirmed) => { if (confirmed) setUserTypeModalVisible(false); });
   };
 
   // Authenticator reset: confirm first so a stray tap never strips a
@@ -244,12 +326,71 @@ export default function AdminHome() {
     );
   };
 
+
+  // Admin panel se password change/reset nahi hota (20 Dec 2026).
+
+  // Delete user: sabse khatarnak action — do baar confirm, reviewer
+  // account par extra warning. Khud ko aur ADMIN ko delete kabhi
+  // nahi (button hi nahi dikhta, server bhi mana karta hai).
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
+  const handleDeleteUser = (user: AdminUser) => {
+    const adminId = session?.user.id;
+    if (!hasAdminAccess || !adminId || deletingUserId) return;
+    if (!canDeleteUser(adminId, user)) {
+      Alert.alert('Not allowed', 'This user cannot be deleted from here.');
+      return;
+    }
+    const reviewerWarning = isReviewerAccount(user)
+      ? '\n\nWARNING: This is the Play reviewer account (Test One). Deleting it will break Play review sign-in. Delete only if you are fully sure.'
+      : '';
+    Alert.alert(
+      'Delete this user?',
+      `${user.name} (${user.email}, Reg. No. ${user.reg_no || '—'}, ${user.type}) and all their data will be permanently deleted. This cannot be undone.${reviewerWarning}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Are you fully sure?',
+              `Permanently delete ${user.name}? Their account, posts, bookings and all saved data will be removed forever.${reviewerWarning}`,
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete permanently',
+                  style: 'destructive',
+                  onPress: async () => {
+                    setDeletingUserId(user.id);
+                    try {
+                      const result = await deleteUserAsAdmin(adminId, user);
+                      if (!result.ok) {
+                        Alert.alert('Could not delete', result.error);
+                      } else {
+                        removeUserFromList(user.id);
+                        Alert.alert('Done', `${user.name} has been deleted.`);
+                      }
+                    } finally {
+                      setDeletingUserId(null);
+                    }
+                  },
+                },
+              ],
+            );
+          },
+        },
+      ],
+    );
+  };
+
   const openAuthorPopup = (post: CommunityPost) => {
     if (!post.author_id) return;
+    const requestSeq = ++authorSeq.current;
     setAuthorPopup({ id: post.author_id, name: post.author_name || post.author_username, type: post.author_type || 'STUDENT', pic: post.author_profile_pic ?? 0 });
     setAuthorDetails(null);
     setAuthorLoading(true);
     void fetchAuthorDetails(post.author_id).then((details) => {
+      if (authorSeq.current !== requestSeq) return;
       setAuthorDetails(details);
       setAuthorLoading(false);
     });
@@ -281,14 +422,21 @@ export default function AdminHome() {
     void fetchComments(post.id);
   };
 
+  const commentSending = useRef(false);
   const handleAddComment = async () => {
+    if (commentSending.current) return;
     if (!hasAdminAccess || !selectedPost || !session?.user.id) return;
-    const commentText = newComment;
-    const saved = await addComment(selectedPost.id, commentText, session.user.id);
-    if (saved) {
-      setNewComment(current => current === commentText ? '' : current);
-    } else {
-      Alert.alert('Comment not saved', 'Please try again. Your draft is still available.');
+    commentSending.current = true;
+    try {
+      const commentText = newComment;
+      const saved = await addComment(selectedPost.id, commentText, session.user.id);
+      if (saved) {
+        setNewComment(current => current === commentText ? '' : current);
+      } else {
+        Alert.alert('Comment not saved', 'Please try again. Your draft is still available.');
+      }
+    } finally {
+      commentSending.current = false;
     }
   };
 
@@ -308,29 +456,40 @@ export default function AdminHome() {
   const filteredUsers = filterAdminUsers(users, searchQuery, userTypeFilter);
 
   const renderHomeContent = () => (
-    <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-      <View style={styles.titleRow}>
-        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>Admin Home</Text>
-        <TouchableOpacity
-          onPress={() => setAnnouncementsOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={myAnnouncements.length ? `Announcements, ${myAnnouncements.length}` : 'Announcements'}
-          style={styles.bellBtn}
-        >
-          <Ionicons name="notifications-outline" size={24} color="#7452C2" />
-          {myAnnouncements.length > 0 && (
-            <View style={styles.bellBadge}>
-              <Text style={styles.bellBadgeText}>{myAnnouncements.length > 99 ? '99+' : myAnnouncements.length}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      </View>
+    <>
+      <ScreenHeader
+        title={homeSection === 'users' ? 'Users' : 'C.A.L.M Support Team'}
+        icon={homeSection === 'users' ? 'people-outline' : 'heart-outline'}
+        right={(
+          <TouchableOpacity activeOpacity={0.85}
+            onPress={() => setAnnouncementsOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={myAnnouncements.length ? `Announcements, ${myAnnouncements.length}` : 'Announcements'}
+            style={styles.bellBtn}
+          >
+            <Ionicons name="notifications-outline" size={24} color="#5B4BC4" />
+            {myAnnouncements.length > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={[styles.bellBadgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{myAnnouncements.length > 99 ? '99+' : myAnnouncements.length}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        )}
+      />
+      <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+
+      {/* App usage daily wise, Home ke sabse upar. */}
+      <AppUsageCard />
 
       <View style={styles.sectionSwitch}>
         {(['overview', 'users', 'mood'] as const).map((section) => (
-          <TouchableOpacity
+          <TouchableOpacity activeOpacity={0.85}
             key={section}
-            onPress={() => setHomeSection(section)}
+            onPress={() => {
+              // Users khulte hi saare users: purana type filter saaf.
+              if (section === 'users') { setUserTypeFilter(null); setVisibleUserCount(30); }
+              setHomeSection(section);
+            }}
             style={[styles.sectionBtn, homeSection === section && styles.sectionBtnActive]}
             accessibilityRole="button"
             accessibilityState={{ selected: homeSection === section }}
@@ -356,43 +515,52 @@ export default function AdminHome() {
       ) : homeSection === 'overview' ? (
         <AdminOverview
           onOpenSos={() => router.push('/admin/location')}
-          onOpenReports={() => router.push('/admin/admin-setting')}
-          onOpenLearning={() => router.push('/admin/learning' as never)}
+          communityBadge={communityBadge}
+          onOpenCommunityPosts={() => {
+            markCommunitySeen();
+            setModerationTab('posts');
+            setActiveTab('BuddyConnect');
+          }}
+          onOpenLearningSupport={() => router.push('/admin/learning' as never)}
           announcementSender={(
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
           )}
         />
       ) : (
       <>
+      {/* Saare users ki ginti: Student, Expert, Peer, Admin aur total. */}
+      <AdminStatsRow stats={stats} userTypeFilter={userTypeFilter} onFilterPress={(f) => { setUserTypeFilter(f); setVisibleUserCount(30); }} />
       <View style={styles.searchContainer}>
         <TextInput
           value={searchQuery}
           onChangeText={(text) => setSearchQuery(stripSearchControlChars(text))}
-          placeholder="Search users..."
-          placeholderTextColor="#8B7BB5"
+          placeholder="Search users or ID"
+          placeholderTextColor="#6E6A85"
           style={[styles.searchInput, searchQuery.length > 0 && { paddingRight: 88 }]}
           maxLength={INPUT_LIMITS.search}
           returnKeyType="search"
           accessibilityLabel="Search users"
         />
         {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear search">
-            <Text style={styles.clearBtnText} numberOfLines={1}>Clear</Text>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setSearchQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Text style={[styles.clearBtnText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Clear</Text>
           </TouchableOpacity>
         )}
       </View>
 
-      <AdminStatsRow
-        stats={stats}
-        userTypeFilter={userTypeFilter}
-        onFilterPress={setUserTypeFilter}
-      />
+      {usersLoadFailed ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText}>Users could not be loaded. Please check your connection and try again.</Text>
+          <AutoRetry onRetry={() => { void retryUsers(); }} />
+        </View>
+      ) : (
+      <>
 
-      {authenticatorIds === null && !loadingUsers && filteredUsers.length > 0 ? (
+      {authenticatorIds === null && authenticatorWarningReady && filteredUsers.length > 0 ? (
         <Text style={styles.infoText}>Authenticator status is unavailable right now, so the Remove Authenticator button is hidden.</Text>
       ) : null}
-      {loadingUsers ? (
-        <Text style={styles.infoText}>Loading users...</Text>
+      {loadingUsers || (!usersFetchSettled && users.length === 0) ? (
+        null
       ) : filteredUsers.length === 0 ? (
         <Text style={styles.infoText}>No users found</Text>
       ) : (
@@ -400,58 +568,132 @@ export default function AdminHome() {
           <AdminUserCard
             key={user.id}
             user={user}
+            currentUserId={session?.user.id}
             onChangeTypePress={(u) => { setSelectedUser(u); setUserTypeModalVisible(true); }}
             blocked={blockedIds.has(user.id)}
             onToggleBlockPress={(u) => toggleBlock(u.id, u.name)}
             onRemoveAuthenticatorPress={handleRemoveAuthenticator}
             removingAuthenticator={removingAuthenticatorId === user.id}
-            hasAuthenticator={authenticatorIds?.has(user.id) ?? false}
+            onDeleteUserPress={handleDeleteUser}
+            deletingUser={deletingUserId === user.id}
+            hasAuthenticator={authenticatorIds ? authenticatorIds.has(user.id) : null}
           />
         ))
       )}
       {filteredUsers.length > visibleUserCount && (
-        <TouchableOpacity onPress={() => setVisibleUserCount((c) => c + 30)} accessibilityRole="button" accessibilityLabel="Load more users" style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => setVisibleUserCount((c) => c + 30)} accessibilityRole="button" accessibilityLabel="Load more users" style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={styles.infoText}>Load more users ({filteredUsers.length - visibleUserCount} remaining)</Text>
         </TouchableOpacity>
       )}
       </>
       )}
-    </ScrollView>
+      </>
+      )}
+      </ScrollView>
+    </>
   );
 
   const renderCommunityContent = () => (
     <View style={{ flex: 1 }}>
-      <View style={styles.communityHeader}>
-        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit>Community</Text>
-        <TouchableOpacity onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
-          <Ionicons name="add" size={28} color="#7452C2" />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title={moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}
+        icon={moderationTab === 'posts' ? 'people-outline' : 'shield-checkmark-outline'}
+        left={<BackButton onPress={() => setActiveTab('home')} accessibilityLabel="Back to Support Team dashboard" />}
+        right={moderationTab === 'posts' ? (
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
+            <Ionicons name="add" size={28} color="#5B4BC4" />
+          </TouchableOpacity>
+        ) : undefined}
+      />
 
+      {/* Moderation ke teeno upper button: har ek par apna
+          red-dot number — pending reports, active location,
+          help messages. */}
+      {moderationTab !== 'posts' ? (
+        <View style={styles.modTabRow}>
+          {([
+            { key: 'reports', label: 'Reports', count: reportCount },
+            { key: 'location', label: 'Location', count: locationCount },
+            { key: 'help', label: 'Help', count: helpCount },
+          ] as const).map((tab) => (
+            <TouchableOpacity activeOpacity={0.85}
+              key={tab.key}
+              onPress={() => setModerationTab(tab.key)}
+              style={[styles.modTabBtn, moderationTab === tab.key && styles.modTabBtnActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: moderationTab === tab.key }}
+              accessibilityLabel={tab.count > 0 ? `${tab.label}, ${tab.count}` : tab.label}
+            >
+              <Text style={[styles.modTabText, moderationTab === tab.key && styles.modTabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
+                {tab.label}
+              </Text>
+              <UnreadBadge count={tab.count} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={{ flex: 1, position: 'relative' }}>
+      <KeepAliveTab active={moderationTab === 'reports'}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+          <Text style={[styles.modHeading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>High Priority Reports</Text>
+          <ContentReports />
+        </ScrollView>
+      </KeepAliveTab>
+      <KeepAliveTab active={moderationTab === 'location'}>
+        <AdminLocationContent embedded />
+      </KeepAliveTab>
+      <KeepAliveTab active={moderationTab === 'help'}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+          <AdminHelpMessages adminId={hasAdminAccess ? (session?.user.id ?? null) : null} />
+        </ScrollView>
+      </KeepAliveTab>
+      <KeepAliveTab active={moderationTab === 'posts'}>
       <FlatList
+        style={{ flex: 1 }}
         data={posts}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
           <CommunityPostCard
             post={item}
+            currentUserId={session?.user.id}
             onCommentsPress={handleOpenComments}
             onDeletePress={handleDeletePost}
             onAuthorPress={openAuthorPopup}
-            onMessagePress={(post) => messageUser(post.author_id, post.author_name || post.author_username, post.author_type || 'STUDENT', post.author_profile_pic ?? 0)}
+            onMessagePress={item.author_id === session?.user.id ? undefined
+              : (post) => messageUser(post.author_id, post.author_name || post.author_username, post.author_type || 'STUDENT', post.author_profile_pic ?? 0)}
             blocked={blockedIds.has(item.author_id)}
-            onToggleBlockPress={(post) => toggleBlock(post.author_id, post.author_name || post.author_username)}
+            onToggleBlockPress={item.author_id === session?.user.id ? undefined
+              : (post) => toggleBlock(post.author_id, post.author_name || post.author_username)}
           />
         )}
-        refreshing={loadingPosts}
-        onRefresh={() => { void fetchPosts(); }}
         onEndReached={loadMorePosts}
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        removeClippedSubviews
         contentContainerStyle={{ flexGrow: 1, paddingBottom: GLASS_TAB_BAR_SPACE }}
-        ListEmptyComponent={(
-          <Text style={styles.infoText}>{loadingPosts ? 'Loading posts...' : 'No posts yet'}</Text>
+        ListHeaderComponent={postsError && posts.length > 0 ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>{postsError}</Text>
+            <AutoRetry onRetry={() => { void fetchPosts(); }} />
+          </View>
+        ) : undefined}
+        ListEmptyComponent={loadingPosts ? (
+          <View />
+        ) : postsError ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>{postsError}</Text>
+            <AutoRetry onRetry={() => { void fetchPosts(); }} />
+          </View>
+        ) : (
+          <Text style={styles.infoText}>No posts yet</Text>
         )}
       />
+      </KeepAliveTab>
+      </View>
     </View>
   );
 
@@ -459,7 +701,7 @@ export default function AdminHome() {
     return (
       <SafeAreaView style={styles.container}>
         <Text style={styles.infoText}>
-          {session?.user.id && checkingAdmin ? 'Checking admin access...' : 'Admin access required.'}
+          {session?.user.id && checkingAdmin ? '' : 'Support Team access required.'}
         </Text>
       </SafeAreaView>
     );
@@ -467,25 +709,27 @@ export default function AdminHome() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <BlurTargetView ref={blurTargetRef} style={styles.content}>
-        <SmoothFadeIn key={activeTab} style={{ width: '100%' }}>
-        {activeTab === 'home' && renderHomeContent()}
-        {activeTab === 'BuddyConnect' && renderCommunityContent()}
-        {activeTab === 'logs' && (
-          <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+        <SmoothFadeIn style={{ width: '100%' }}>
+        <KeepAliveTab active={activeTab === 'home'}>{renderHomeContent()}</KeepAliveTab>
+        <KeepAliveTab active={activeTab === 'BuddyConnect'}>{renderCommunityContent()}</KeepAliveTab>
+        <KeepAliveTab active={activeTab === 'logs'}>
+          <ScreenHeader title="Activity Logs" icon="list-outline" />
+          <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
             <ActivityLogs />
           </ScrollView>
-        )}
+        </KeepAliveTab>
         </SmoothFadeIn>
       </BlurTargetView>
 
       <GlassTabBar
         blurTarget={blurTargetRef}
         items={[
-          { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
-          { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'BuddyConnect', onPress: () => setActiveTab('BuddyConnect') },
-          { key: 'logs', label: 'Logs', icon: 'list', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
+          { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => { setHomeSection('overview'); setActiveTab('home'); } },
+          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', badge: helpCount + reportCount, onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
+          { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
           { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
           { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
         ]}
@@ -500,6 +744,7 @@ export default function AdminHome() {
         buttonText="Enable"
       />
       </KeyboardAvoidingView>
+      </LinearGradient>
 
       <UserTypeModal
         visible={userTypeModalVisible}
@@ -516,9 +761,9 @@ export default function AdminHome() {
         fallbackPic={authorPopup?.pic ?? 0}
         details={authorDetails}
         loading={authorLoading}
-        onClose={() => setAuthorPopup(null)}
+        onClose={() => { authorSeq.current += 1; setAuthorPopup(null); }}
         onMessage={() => {
-          if (!authorPopup) return;
+          if (!authorPopup || authorPopup.id === session?.user.id) return;
           const author = authorPopup;
           setAuthorPopup(null);
           messageUser(author.id, authorDetails?.name || author.name, authorDetails?.type || author.type, authorDetails?.profile_picture_index ?? author.pic);
@@ -529,13 +774,13 @@ export default function AdminHome() {
           : undefined}
       />
 
-      <Modal visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
-        <View style={styles.sheetOverlay}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
+        <View style={[styles.sheetOverlay, { paddingBottom: keyboardInset }]}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Announcements</Text>
-              <TouchableOpacity onPress={() => setAnnouncementsOpen(false)} accessibilityRole="button" accessibilityLabel="Close announcements" style={styles.sheetClose}>
-                <Ionicons name="close" size={24} color="#7452C2" />
+              <Text style={[styles.sheetTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Announcements</Text>
+              <TouchableOpacity activeOpacity={0.85} onPress={() => setAnnouncementsOpen(false)} accessibilityRole="button" accessibilityLabel="Close announcements" style={styles.sheetClose}>
+                <Ionicons name="close" size={24} color="#5B4BC4" />
               </TouchableOpacity>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled">
@@ -553,6 +798,7 @@ export default function AdminHome() {
         onClose={() => setPostModalVisible(false)}
         onPostTextChange={setPostText}
         onPickMedia={handlePickMedia}
+        onCaptureMedia={handleCaptureMedia}
         onRemoveMedia={() => setSelectedMedia(null)}
         onSubmit={handleCreatePost}
       />
@@ -561,6 +807,9 @@ export default function AdminHome() {
         visible={commentsModalVisible}
         post={selectedPost}
         comments={comments}
+        loading={loadingComments}
+        error={commentsError}
+        onRetry={() => { if (selectedPost) void fetchComments(selectedPost.id); }}
         newComment={newComment}
         onClose={() => {
           setCommentsModalVisible(false);
@@ -577,30 +826,41 @@ export default function AdminHome() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F2FC' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: { flex: 1 },
   scrollContent: { flex: 1, padding: 16 },
-  title: { color: '#7452C2', fontSize: 28, fontWeight: 'bold', textAlign: 'center' },
+  title: { color: '#171233', fontSize: 19, fontWeight: '800', textAlign: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  bellBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#E2D5F0' },
+  bellBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#D9CFF5' },
   bellBadge: { position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545' },
   bellBadgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
-  sheetOverlay: { flex: 1, backgroundColor: 'rgba(53,33,94,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#F7F2FC', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, maxHeight: '88%' },
+  sheetOverlay: { flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: '#F7F0FE', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, maxHeight: '88%' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  sheetTitle: { fontSize: 18, fontWeight: 'bold', color: '#7452C2' },
+  sheetTitle: { fontSize: 18, fontWeight: '800', color: '#171233' },
   sheetClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   sectionSwitch: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  sectionBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE6FA' },
-  sectionBtnActive: { backgroundColor: '#7452C2' },
-  sectionText: { color: '#5C389E', fontWeight: '700', fontSize: 16 },
+  sectionBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE9FB' },
+  sectionBtnActive: { backgroundColor: '#2E6BD8' },
+  sectionText: { color: '#5B4BC4', fontWeight: '700', fontSize: 16 },
   sectionTextActive: { color: '#FFFFFF' },
   searchContainer: { marginBottom: 16 },
-  searchInput: { backgroundColor: '#FFFFFF', color: '#35215E', padding: 14, minHeight: 52, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: '#E2D5F0' },
-  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#C94F6D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  clearBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
-  infoText: { color: '#8B7BB5', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  searchInput: { backgroundColor: '#F7F0FE', color: '#171233', paddingHorizontal: 20, minHeight: 56, borderRadius: 28, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5' },
+  clearBtn: { position: 'absolute', right: 8, top: 4, minHeight: 44, justifyContent: 'center', backgroundColor: '#FBDCE6', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
+  clearBtnText: { color: '#9D174D', fontSize: 12, fontWeight: 'bold' },
+  infoText: { color: '#171233', textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  errorBox: { alignItems: 'center', paddingHorizontal: 20, paddingVertical: 24 },
+  errorText: { color: '#171233', textAlign: 'center', lineHeight: 20 },
+  retryBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, backgroundColor: '#E7E4FB', marginTop: 12 },
+  retryBtnText: { color: '#171233', fontWeight: '700' },
   communityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: COMMUNITY_TOP_PADDING, paddingBottom: 15 },
-  addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  communityTitle: { flex: 1, minWidth: 0, fontSize: 24, fontWeight: 'bold', color: '#7452C2' },
+  addPostBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
+
+  modHeading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
+  modTabRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 14, marginBottom: 12 },
+  modTabBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE9FB', paddingHorizontal: 8 },
+  modTabBtnActive: { backgroundColor: '#2E6BD8' },
+  modTabText: { color: '#5B4BC4', fontWeight: '700', fontSize: 15 },
+  modTabTextActive: { color: '#FFFFFF' },
 });

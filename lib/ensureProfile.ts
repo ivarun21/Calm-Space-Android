@@ -6,8 +6,12 @@
 // the signed-in user's own row (RLS also enforces id = auth.uid()).
 
 import { supabase } from '@/lib/supabase';
+import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 import { normalizeRole, type Role } from '@/lib/rbac';
 import { facultyProfilePictureIndex, randomProfilePictureIndex } from '@/lib/profilePhotoStorage';
+import { isAccountNotFoundError } from '@/lib/userError';
+import { courseValueFromList } from '@/constants/courses';
+import { validateDateOfBirth } from '@/lib/validation';
 
 export type ProfileSeed = {
   id: string;
@@ -34,8 +38,9 @@ function isoDob(value: unknown): string | undefined {
   const raw = text(value);
   if (!raw) return undefined;
   const dmy = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
-  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined;
+  const iso = dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : raw;
+  // Sirf asal calendar date aur sahi umar wali DOB hi save ho.
+  return validateDateOfBirth(iso).ok ? iso : undefined;
 }
 
 /** Build the profile row for a signed-in user from signup metadata. */
@@ -51,15 +56,24 @@ export function profileSeedFromUser(user: {
     id: user.id,
     email: email.toLowerCase(),
     name: text(meta.name) ?? 'User',
-    username: text(meta.username) ?? `u_${user.id.slice(0, 8)}`,
+    username: (() => {
+      const wanted = (text(meta.username) ?? '').toLowerCase().replace(/\s/g, '');
+      return /^[a-z0-9][a-z0-9._]{2,49}$/.test(wanted) ? wanted : `u_${user.id.slice(0, 8)}`;
+    })(),
     // Naya account hamesha STUDENT; peer/expert admin banata hai.
     type: 'STUDENT',
   };
   const reg = digits(meta.registration_number);
-  if (reg !== undefined) seed.registration_number = reg;
+  // Registration number register page par nahi manga jata
+  // (Varun, 25 Dec 2026); login ke baad Update Your Profile
+  // page par bharna compulsory hai. Metadata me ho to seed karo.
+  if (reg !== undefined && reg > 0 && Number.isSafeInteger(reg)) {
+    seed.registration_number = reg;
+  }
   const phone = digits(meta.phone_number);
-  if (phone !== undefined) seed.phone_number = phone;
-  const course = text(meta.course);
+  if (phone !== undefined && /^[6-9]\d{9}$/.test(String(phone))) seed.phone_number = phone;
+  // Course list me se hi ho, list ke bahar wala save nahi hoga.
+  const course = courseValueFromList(text(meta.course));
   if (course) seed.course = course;
   const dob = isoDob(meta.date_of_birth);
   if (dob) seed.date_of_birth = dob;
@@ -75,34 +89,87 @@ export async function ensureOwnProfile(user: {
   id: string;
   email?: string | null;
   user_metadata?: Record<string, unknown> | null;
-}): Promise<Role | null> {
-  const { data: existing, error } = await supabase
-    .from('profiles')
-    .select('type')
-    .eq('id', user.id)
-    .maybeSingle();
-  if (!error && existing) return normalizeRole(existing.type);
+}): Promise<Role | 'ACCOUNT_NOT_FOUND' | null> {
+  // Every step is time-bounded: a hung request used to leave login on
+  // a spinner forever. Any timeout/failure returns null and the
+  // caller shows its Retry screen instead of guessing a destination.
+  // Session hi na ho ya dusre user ka ho to profiles ko haath
+  // mat lagao: anon call log me "permission denied" deti hai aur
+  // purani id se upsert foreign key todta hai.
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session?.user?.id !== user.id) return null;
+  } catch {
+    return null;
+  }
+  let existing: { type?: unknown } | null;
+  let error: unknown;
+  try {
+    ({ data: existing, error } = await withNetworkTimeout(
+      supabase.from('profiles').select('type').eq('id', user.id).maybeSingle(),
+      AUTH_TIMEOUTS.profileMs,
+      'Profile lookup',
+    ));
+  } catch {
+    return null;
+  }
+  if (!error && existing) return normalizeRole(existing.type as string);
+  if (isAccountNotFoundError(error)) return 'ACCOUNT_NOT_FOUND';
   if (error) return null; // fetch failed: do not guess, caller retries
+
+  // Profile row nahi hai. Admin/database se account hi delete ho
+  // gaya ho to profile dobara banana galat hoga: pehle server se
+  // pakka karo ki auth account ab bhi hai. Network fail par null
+  // (retry screen), pakka delete par ACCOUNT_NOT_FOUND.
+  try {
+    const { data, error: userError } = await withNetworkTimeout(
+      supabase.auth.getUser(),
+      AUTH_TIMEOUTS.profileMs,
+      'Account check',
+    );
+    if (isAccountNotFoundError(userError)) return 'ACCOUNT_NOT_FOUND';
+    if (userError || !data.user || data.user.id !== user.id) return null;
+  } catch (err) {
+    return isAccountNotFoundError(err) ? 'ACCOUNT_NOT_FOUND' : null;
+  }
 
   const seed = profileSeedFromUser(user);
   if (!seed) return null;
+  // Registration number na ho tab bhi profile row banti hai;
+  // Update Your Profile gate use bharne par majboor karega.
   // Full seed first; on a clash (username/reg/phone taken by an old
   // row) fall back to the minimal row so login is never blocked.
-  const full = await supabase
-    .from('profiles')
-    .upsert({ ...seed, profile_picture_index: facultyProfilePictureIndex(seed.course) }, { onConflict: 'id' })
-    .select('type')
-    .maybeSingle();
-  if (!full.error && full.data) return normalizeRole(full.data.type) ?? seed.type;
+  try {
+    const full = await withNetworkTimeout(
+      supabase
+        .from('profiles')
+        .upsert({ ...seed, profile_picture_index: facultyProfilePictureIndex(seed.course) }, { onConflict: 'id' })
+        .select('type')
+        .maybeSingle(),
+      AUTH_TIMEOUTS.profileMs,
+      'Profile creation',
+    );
+    if (!full.error && full.data) return normalizeRole(full.data.type) ?? seed.type;
+  } catch {
+    return null;
+  }
 
-  const minimal = await supabase
-    .from('profiles')
-    .upsert(
-      { id: seed.id, email: seed.email, name: seed.name, username: `u_${seed.id.slice(0, 12)}`, type: seed.type, profile_picture_index: randomProfilePictureIndex() },
-      { onConflict: 'id' },
-    )
-    .select('type')
-    .maybeSingle();
-  if (!minimal.error && minimal.data) return normalizeRole(minimal.data.type) ?? seed.type;
+  try {
+    const minimal = await withNetworkTimeout(
+      supabase
+        .from('profiles')
+        .upsert(
+          { id: seed.id, email: seed.email, name: seed.name, username: `u_${seed.id.slice(0, 12)}`, type: seed.type, registration_number: seed.registration_number ?? null, profile_picture_index: randomProfilePictureIndex() },
+          { onConflict: 'id' },
+        )
+        .select('type')
+        .maybeSingle(),
+      AUTH_TIMEOUTS.profileMs,
+      'Profile creation',
+    );
+    if (!minimal.error && minimal.data) return normalizeRole(minimal.data.type) ?? seed.type;
+  } catch {
+    return null;
+  }
   return null;
 }

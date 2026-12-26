@@ -13,7 +13,7 @@ function fixture() {
           './plugins/withProguardRules',
           ['expo-location', { locationWhenInUsePermission: 'SOS only' }],
         ],
-        updates: { enabled: false },
+        updates: { enabled: true, url: 'https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest' },
         extra: { expoPushProjectId: '346bfa06-6746-4ad2-8bd2-54bfed189daa' },
       },
     },
@@ -34,10 +34,10 @@ describe('local Android Studio release preflight', () => {
     expect(verifyAndroidRelease(config).errors.join(' ')).toContain('applicationId');
   });
 
-  it('blocks re-enabling cloud OTA updates accidentally', () => {
+  it('blocks Expo cloud OTA URL, self-host manifest hi chalega', () => {
     const config = fixture();
-    config.app.expo.updates.enabled = true;
-    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('Remote Expo Updates');
+    config.app.expo.updates.url = 'https://u.expo.dev/some-project';
+    expect(verifyAndroidRelease(config).errors.join(' ')).toContain('OTA manifest URL');
   });
 
   it('blocks removal of Expo SDK or Router required by the current app', () => {

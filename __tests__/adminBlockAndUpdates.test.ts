@@ -3,6 +3,7 @@ import { join } from 'path';
 import {
   changeUserRole, setAdminBlock, fetchAuthenticatorUserIds,
   fetchAdminBlockedStatus, updateAnnouncement, isMissingRpcError,
+  roleChangeErrorMessage, ADMIN_BLOCKED_MESSAGE,
 } from '@/lib/adminUpdates';
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
@@ -31,49 +32,18 @@ describe('admin role change (point 9)', () => {
       .resolves.toMatchObject({ ok: false });
   });
 
-  it('migration baaki ho to seedha update, purane type ki eq shart ke bina', async () => {
-    const eqCalls: unknown[] = [];
+  it('RPC na mile to seedha profiles update kabhi nahi, saaf fail', async () => {
+    let directTried = false;
     const client = {
       rpc: async () => ({
         data: null,
         error: { code: 'PGRST202', message: 'Could not find the function' },
       }),
-      from: () => ({
-        update: () => ({
-          eq: (col: string, val: string) => {
-            eqCalls.push([col, val]);
-            return {
-              select: () => ({
-                maybeSingle: async () => ({ data: { id: USER, type: 'EXPERT' }, error: null }),
-              }),
-            };
-          },
-        }),
-      }),
+      from: () => { directTried = true; throw new Error('no'); },
     };
-    await expect(changeUserRole(ADMIN, USER, 'EXPERT', client))
-      .resolves.toEqual({ ok: true, via: 'direct' });
-    // Sirf id par eq — purana type list mein galat ho tab bhi chalega.
-    expect(eqCalls).toEqual([['id', USER]]);
-  });
-
-  it('0 row par dobara padhta hai: role pehle se wahi ho to safal, warna saaf fail', async () => {
-    const makeClient = (savedType: string) => ({
-      rpc: async () => ({ data: null, error: { code: '42883', message: 'function does not exist' } }),
-      from: () => ({
-        update: () => ({
-          eq: () => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
-        }),
-        select: () => ({
-          eq: () => ({ maybeSingle: async () => ({ data: { id: USER, type: savedType }, error: null }) }),
-        }),
-      }),
-    });
-    await expect(changeUserRole(ADMIN, USER, 'PEER', makeClient('PEER')))
-      .resolves.toEqual({ ok: true, via: 'direct' });
-    const failed = await changeUserRole(ADMIN, USER, 'PEER', makeClient('STUDENT'));
-    expect(failed.ok).toBe(false);
-    if (!failed.ok) expect(failed.error).not.toMatch(/PGRST|42883|rpc|function/i);
+    const result = await changeUserRole(ADMIN, USER, 'EXPERT', client);
+    expect(result.ok).toBe(false);
+    expect(directTried).toBe(false);
   });
 
   it('asli RPC error par fallback nahi chalta aur raw error nahi dikhta', async () => {
@@ -86,6 +56,35 @@ describe('admin role change (point 9)', () => {
     expect(result.ok).toBe(false);
     expect(directTried).toBe(false);
     if (!result.ok) expect(result.error).not.toMatch(/42501|permission denied raw/i);
+  });
+
+  it('server ki rok saaf English wajah ban kar aati hai (20 Dec deep scan)', async () => {
+    const client = {
+      rpc: async () => ({
+        data: null,
+        error: { code: 'P0001', message: 'Only admin can change user roles' },
+      }),
+    };
+    const result = await changeUserRole(ADMIN, USER, 'PEER', client);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/does not have permission/i);
+    expect(roleChangeErrorMessage({ message: 'User not found' }))
+      .toMatch(/not found/i);
+    expect(roleChangeErrorMessage({ message: 'Role change timed out after 15 seconds' }))
+      .toMatch(/internet/i);
+    expect(roleChangeErrorMessage(null)).toMatch(/try again/i);
+  });
+
+  it('role change request latke nahi, timeout hai aur panel chup nahi rukta', () => {
+    const updates = read('lib/adminUpdates.ts');
+    expect(updates).toContain("client.rpc('admin_set_user_role'");
+    expect(updates).toContain('withNetworkTimeout');
+    const safety = read('lib/adminAccountSafety.ts');
+    expect(safety).toContain('withNetworkTimeout(supabase.auth.getUser()');
+    const hook = read('src/features/admin/hooks/useAdminUsers.ts');
+    expect(hook).toContain('One role change is already in progress.');
+    expect(hook).toContain('This user was not found. Refresh the list and try again.');
+    expect(hook).not.toContain("text2: 'Refresh and try again.' });\n      return false;\n    } finally");
   });
 });
 
@@ -108,18 +107,43 @@ describe('admin block = login band (point 11+13)', () => {
     ]);
   });
 
-  it('migration baaki ho to user_blocks row fallback hai, duplicate bhi safal', async () => {
+  it('migration baaki ho to fallback jhoothi safalta nahi, duplicate par bhi notSwitchedOn', async () => {
+    const inserts: unknown[] = [];
     const client = {
       rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }),
-      from: () => ({
-        insert: async () => ({ error: { code: '23505', message: 'duplicate' } }),
-        delete: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
-      }),
+      from: (table: string) => table === 'profiles'
+        ? {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { id: USER, type: 'STUDENT', email: 'student@sgtuniversity.org' },
+                  error: null,
+                }),
+              }),
+            }),
+          }
+        : {
+            insert: async (rows: unknown) => {
+              inserts.push(rows);
+              return { error: { code: '23505', message: 'duplicate' } };
+            },
+            delete: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
+          },
     };
-    await expect(setAdminBlock(ADMIN, USER, true, client))
-      .resolves.toEqual({ ok: true, via: 'direct' });
-    await expect(setAdminBlock(ADMIN, USER, false, client))
-      .resolves.toEqual({ ok: true, via: 'direct' });
+    // Sirf user_blocks row se login band nahi hota, isliye Admin ko
+    // "blocked ho gaya" kabhi nahi dikhna chahiye; row phir bhi
+    // rakhi jaati hai taaki migration par backfill ho jaaye.
+    await expect(setAdminBlock(ADMIN, USER, true, client)).resolves.toEqual({
+      ok: false,
+      notSwitchedOn: true,
+      error: expect.stringContaining('not switched on'),
+    });
+    expect(inserts).toEqual([[{ blocker_id: ADMIN, blocked_id: USER }]]);
+    await expect(setAdminBlock(ADMIN, USER, false, client)).resolves.toEqual({
+      ok: false,
+      notSwitchedOn: true,
+      error: expect.stringContaining('not switched on'),
+    });
   });
 
   it('admin khud ko block nahi kar sakta', async () => {
@@ -153,16 +177,16 @@ describe('admin block = login band (point 11+13)', () => {
   it('login aur chalu session dono par blocked jaanch hai', () => {
     const login = read('src/features/auth/screens/LoginScreen.tsx');
     expect(login).toContain('fetchAdminBlockedStatus(signInData.user.id)');
-    expect(login).toContain('fetchAdminBlockedStatus(session.user.id)');
+    expect(login).toContain('fetchAdminBlockedStatus(sessionUserId)');
     expect(login).toContain('ADMIN_BLOCKED_MESSAGE');
     const provider = read('src/providers/AuthProvider.tsx');
     expect(provider).toContain('fetchAdminBlockedStatus(sessionUserId)');
     expect(provider).toContain('admin_block_watch_');
-    expect(provider).toContain('30_000');
+    expect(provider).toContain('180_000');
     expect(provider).toContain("signOut({ scope: 'local' })");
   });
 
-  it('peer/expert personal block alag hai, usse login band nahi', () => {
+  it('student/peer personal block alag hai, usse login band nahi', () => {
     const safety = read('lib/userSafety.ts');
     expect(safety).toContain('export async function blockUser');
     expect(safety).not.toContain('is_admin_blocked');
@@ -177,14 +201,16 @@ describe('block ke baad messages hide nahi (point 11+13)', () => {
   it('inbox, chat aur expert consultations mein blocked filter nahi hai', () => {
     const inbox = read('src/features/student/screens/MessagesScreen.tsx');
     expect(inbox).not.toContain('blockedIds.has(message.sender_id)');
-    expect(inbox).not.toContain('useBlockedUsers');
+    expect(inbox).not.toContain('filter(msg => !blockedIds.has(msg.sender_id))');
+    // Three dots me Block/Unblock hai, lekin conversation chhupti nahi
+    expect(inbox).toContain("'Unblock User' : 'Block User'");
     const chat = read('src/features/student/screens/ChatScreen.tsx');
     expect(chat).not.toContain('isContactBlocked && message.sender_id');
     expect(chat).toContain('Their old messages stay visible');
     const expert = read('src/features/expert/screens/ConsultationScreen.tsx');
     expect(expert).not.toContain('filter(c => !blockedIds.has(c.sender_id))');
     expect(expert).not.toContain('!blockedIdsRef.current.has(partnerId)');
-    const search = read('components/chat/PeopleSearchSection.tsx');
+    const search = read('src/features/shared/screens/NewChatScreen.tsx');
     expect(search).not.toContain('blockedIds');
   });
 
@@ -206,12 +232,12 @@ describe('admin messages proper (point 8)', () => {
     const inbox = read('src/features/student/screens/MessagesScreen.tsx');
     expect(inbox).not.toContain('loadConversations');
     expect(inbox).toContain('aliases[item.sender_id] || item.sender_name');
-    expect(inbox).toContain('void loadAliases(Array.from(participantIds))');
+    expect(inbox).toContain('void loadAliases(Array.from(participantIds), sequence)');
   });
 
   it('chat header naam profile se bhi aata hai, admin block chat se bhi admin-block hai', () => {
     const chat = read('src/features/student/screens/ChatScreen.tsx');
-    expect(chat).toContain('participantPublic?.name');
+    expect(chat).toContain('participantPublicName');
     expect(chat).toContain('toggleAdminBlock(');
     expect(chat).toContain("=== 'ADMIN'");
   });
@@ -232,9 +258,9 @@ describe('authenticator button sirf setup walon par (point 10)', () => {
 
   it('card par button hasAuthenticator se bandha hai, fallback note hai', () => {
     const card = read('components/admin/AdminUserCard.tsx');
-    expect(card).toContain('hasAuthenticator && user.type');
+    expect(card).toContain('hasAuthenticator && !isSelf && !isAdmin');
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
-    expect(home).toContain('hasAuthenticator={authenticatorIds?.has(user.id) ?? false}');
+    expect(home).toContain('hasAuthenticator={authenticatorIds ? authenticatorIds.has(user.id) : null}');
     expect(home).toContain('Remove Authenticator button is hidden');
     expect(home).toContain('markAuthenticatorRemoved(user.id)');
   });
@@ -315,5 +341,66 @@ describe('migration: admin block + updates', () => {
     expect(isMissingRpcError({ code: 'PGRST202' })).toBe(true);
     expect(isMissingRpcError({ code: '42501', message: 'permission denied' })).toBe(false);
     expect(isMissingRpcError(null)).toBe(false);
+  });
+});
+
+describe('admin role/block privacy fix (21 Dec)', () => {
+  const fixSql = read('supabase/migrations/20261221_admin_role_block_privacy_fix.sql');
+  it('sirf type/block column khulte hain, Admin row safe', () => {
+    expect(fixSql).toContain('profiles_update_admin_role_block');
+    expect(fixSql).toContain("'type', 'is_admin_blocked', 'admin_blocked_at'");
+    expect(fixSql).toContain('PROFILE_DETAILS_ONLY_OWNER_CAN_CHANGE');
+    expect(fixSql).toContain('The Calm Space admin account cannot be blocked');
+    expect(fixSql).toContain("new_type not in ('STUDENT', 'PEER', 'EXPERT')");
+  });
+  it('block rok ki wajah saaf dikhti hai, generic nahi', async () => {
+    const client = {
+      rpc: async () => ({
+        data: null,
+        error: { code: 'P0001', message: 'Only admin can block a user this way' },
+      }),
+    };
+    await expect(setAdminBlock(ADMIN, USER, true, client)).resolves.toEqual({
+      ok: false,
+      error: 'This account does not have permission to block users. Sign in with the Support Team account and try again.',
+    });
+  });
+});
+
+describe('expert block = account block (23 Dec)', () => {
+  const sql = read('supabase/migrations/20261223_expert_block_logout.sql');
+
+  it('blocked login message Support Team ke saath hai, Admin shabd nahi', () => {
+    expect(ADMIN_BLOCKED_MESSAGE).toBe(
+      'Your account is blocked. Please contact the Support Team.');
+    const login = read('src/features/auth/screens/LoginScreen.tsx');
+    // Server session-guard login roke to bhi wahi message.
+    expect(login).toContain("lowerMessage.includes('account blocked')");
+    expect(login).toContain('message: ADMIN_BLOCKED_MESSAGE');
+  });
+
+  it('expert ke dono block button account block ki chetaavni dete hain', () => {
+    const prompt = read('lib/reportPrompt.ts');
+    expect(prompt).toContain('They will be signed out and will not be able to sign in');
+    const consultations = read('src/features/expert/screens/ConsultationScreen.tsx');
+    expect(consultations).toContain("['STUDENT', 'PEER'].includes(partnerType.toUpperCase())");
+    expect(consultations).toContain('menuTarget.sender_type');
+    const expertHome = read('src/features/expert/screens/ExpertHomeScreen.tsx');
+    expect(expertHome).toContain("(menuPost.author_type ?? '').toUpperCase()");
+    expect(expertHome).toContain('They have been signed out and cannot sign in');
+  });
+
+  it('SQL: expert sirf student/peer ko account-block kare, session khatm', () => {
+    expect(sql).toContain('Varun ki haan ke bina live par mat lagao');
+    expect(sql).toContain("v_blocker_type = 'EXPERT'");
+    expect(sql).toContain("in ('STUDENT', 'PEER')");
+    expect(sql).toContain('kill_user_sessions(new.blocked_id)');
+    expect(sql).toContain('sync_admin_block_from_user_blocks');
+    expect(sql).toContain('admin_set_user_block');
+    // Guard expert ko type/personal details kabhi nahi deta.
+    expect(sql).toContain('PROFILE_DETAILS_ONLY_OWNER_CAN_CHANGE');
+    expect(sql).toContain('The Calm Space admin account cannot be blocked');
+    // Purane expert block backfill nahi hote.
+    expect(sql).toContain('Purane Expert block backfill nahi hote');
   });
 });

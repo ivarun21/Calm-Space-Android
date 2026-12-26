@@ -1,6 +1,8 @@
-import { useEffect, useState, FC } from "react";
+import { Ionicons } from '@expo/vector-icons';
+import { useState, FC } from "react";
 import { Modal, View, Text, TouchableOpacity, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import Slider from "@react-native-community/slider";
+import { useKeyboardComposerInset } from "@/lib/useComposerPadding";
 
 // Type definitions for props
 interface ColorPickerProps {
@@ -17,21 +19,25 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
     onClose,
 }) => {
     // Internal state
+    const keyboardInset = useKeyboardComposerInset();
     const [customColor, setCustomColor] = useState(initialColor);
     const [hue, setHue] = useState(0);
     const [saturation, setSaturation] = useState(100);
     const [lightness, setLightness] = useState(50);
 
     // Reopening must start from the caller's current color, not a stale pick.
-    useEffect(() => {
-        if (visible && /^#[0-9A-F]{6}$/i.test(initialColor)) {
-            setCustomColor(initialColor.toUpperCase());
-            const [h, s, l] = hexToHsl(initialColor);
+    const openedFor = visible ? initialColor : null;
+    const [prevOpenedFor, setPrevOpenedFor] = useState<string | null>(null);
+    if (openedFor !== prevOpenedFor) {
+        setPrevOpenedFor(openedFor);
+        if (openedFor && /^#[0-9A-F]{6}$/i.test(openedFor)) {
+            setCustomColor(openedFor.toUpperCase());
+            const [h, s, l] = hexToHsl(openedFor);
             setHue(h);
             setSaturation(s);
             setLightness(l);
         }
-    }, [visible, initialColor]);
+    }
 
     const isValidHex = /^#[0-9A-F]{6}$/i.test(customColor);
 
@@ -42,14 +48,14 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
     };
 
     return (
-        <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+        <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={onClose}>
             <KeyboardAvoidingView
-                style={styles.overlay}
-                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={[styles.overlay, { paddingBottom: 16 + keyboardInset }]}
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
             >
                 <View style={styles.modalContainer}>
                   <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                    <Text style={styles.title} numberOfLines={2}>🎨 Custom Color Picker</Text>
+                    <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}><Ionicons name="color-palette-outline" size={18} color="#171233" /> Custom Color Picker</Text>
 
                     {/* Color Preview */}
                     <View style={styles.previewContainer}>
@@ -62,7 +68,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
 
                     {/* Hue Slider */}
                     <View style={styles.sliderContainer}>
-                        <Text style={styles.sliderLabel}>Hue: {hue}°</Text>
+                        <Text style={[styles.sliderLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Hue: {hue}°</Text>
                         <Slider
                             style={styles.slider}
                             minimumValue={0}
@@ -83,7 +89,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
 
                     {/* Saturation Slider */}
                     <View style={styles.sliderContainer}>
-                        <Text style={styles.sliderLabel}>Saturation: {saturation}%</Text>
+                        <Text style={[styles.sliderLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Saturation: {saturation}%</Text>
                         <Slider
                             style={styles.slider}
                             minimumValue={0}
@@ -125,7 +131,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
 
                     {/* Hex Input */}
                     <View style={{ marginBottom: 20 }}>
-                        <Text style={styles.sliderLabel}>Hex Code:</Text>
+                        <Text style={[styles.sliderLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Hex Code:</Text>
                         <TextInput
                             style={styles.hexInput}
                             value={customColor}
@@ -142,7 +148,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                                 }
                             }}
                             placeholder="#FF0000"
-                            placeholderTextColor="#888888"
+                            placeholderTextColor="#4B4560"
                             maxLength={7}
                             autoCapitalize="characters"
                             autoCorrect={false}
@@ -161,7 +167,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             accessibilityRole="button"
                             accessibilityLabel="Cancel"
                         >
-                            <Text style={{ color: "#C94F6D", fontSize: 16, fontWeight: "bold" }}>Cancel</Text>
+                            <Text style={{ color: "#C94F6D", fontSize: 16, fontWeight: "bold" , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                             onPress={applyCustomColor}
@@ -171,7 +177,7 @@ const ColorPickerModal: FC<ColorPickerProps> = ({
                             accessibilityLabel="Apply color"
                             accessibilityState={{ disabled: !isValidHex }}
                         >
-                            <Text style={{ color: "#059669", fontSize: 16, fontWeight: "bold" }}>Apply</Text>
+                            <Text style={{ color: "#059669", fontSize: 16, fontWeight: "bold" , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Apply</Text>
                         </TouchableOpacity>
                     </View>
                   </ScrollView>
@@ -192,7 +198,7 @@ const styles = StyleSheet.create({
         paddingVertical: 16,
     },
     modalContainer: {
-        backgroundColor: "#fff",
+        backgroundColor: '#F7F0FE',
         borderRadius: 16,
         padding: 24,
         width: "100%",
@@ -259,7 +265,7 @@ const styles = StyleSheet.create({
         padding: 12,
         fontSize: 16,
         color: "#35215E",
-        backgroundColor: "#FFFFFF",
+        backgroundColor: '#F7F0FE',
     },
     buttonContainer: {
         flexDirection: "row",

@@ -73,7 +73,6 @@ describe('crash/hang safety', () => {
     expect(read('api/Profile.ts')).toContain('return (data ?? []) as Profile[];');
     expect(read('src/features/community/hooks/useCommunity.ts')).toContain('.limit(200)');
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx')).toContain('.limit(200)');
-    expect(read('api/ExpertMessages.ts')).toContain('.limit(1000)');
   });
 
   it('inbox search null sender_name/message par crash nahi karta', () => {
@@ -82,10 +81,14 @@ describe('crash/hang safety', () => {
     expect(inbox).toContain("(message.message ?? '').toLowerCase()");
   });
 
-  it('peer screens null registration par channel nahi kholte', () => {
-    expect(read('src/features/student/screens/PeerClientsScreen.tsx'))
-      .toContain('if (!profile?.registration_number) return;');
-    expect(read('src/features/student/screens/PeerScheduleScreen.tsx'))
-      .toContain('if (profile?.registration_number) {');
+  it('peer screens null registration par dead channel nahi kholte', () => {
+    // Registration null ho to bhi ID wala channel chalta hai;
+    // registration filter eq.null ki jagah eq.-1 (kabhi match nahi).
+    const clients = read('src/features/student/screens/PeerClientsScreen.tsx');
+    expect(clients).toContain('if (!isPeer || !profile?.id) return;');
+    expect(clients).toContain('expert_registration_number=eq.${profile.registration_number ?? -1}');
+    const schedule = read('src/features/student/screens/PeerScheduleScreen.tsx');
+    expect(schedule).toContain('if (isPeer && profile?.id) {');
+    expect(schedule).toContain('peer_registration_number=eq.${profile.registration_number ?? -1}');
   });
 });

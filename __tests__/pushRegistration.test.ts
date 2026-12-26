@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
+import { REMINDER_HOURS } from '../lib/accountSettings';
 import {
   cancelDailyMoodReminder, ensureDailyMoodReminder, registerForPushNotificationsAsync,
 } from '@/lib/notificationService';
@@ -94,30 +94,31 @@ describe('push token registration', () => {
     expect(upsert).not.toHaveBeenCalled();
   });
 
-  it('does not register when the notifications toggle is off', async () => {
+  it('purani off setting par bhi register karta hai, toggle hat gaya', async () => {
+    // Varun (22 Dec 2026): app ke andar notification on/off nahi hai,
+    // band karna ho to phone ki app settings se hoga.
     storageGet.mockImplementation(async (key: string) =>
       key.endsWith('.notifications') ? 'false' : null);
-    expect(await registerForPushNotificationsAsync('user-one')).toBeNull();
-    expect(getToken).not.toHaveBeenCalled();
-    expect(upsert).not.toHaveBeenCalled();
+    expect(await registerForPushNotificationsAsync('user-one')).not.toBeNull();
+    expect(getToken).toHaveBeenCalled();
   });
 
-  it('defaults the daily mood reminder to 18:00 when no hour is stored', async () => {
+  it('mood reminder ke 6 slots subah 8 se raat 9 se pehle hain', async () => {
+    expect([...REMINDER_HOURS]).toEqual([8, 11, 14, 16, 18, 20]);
+  });
+
+
+  it('mood reminder by-default saare 6 slots par schedule hota hai', async () => {
     await ensureDailyMoodReminder('user-one');
-    expect(schedule).toHaveBeenCalledWith(expect.objectContaining({
-      trigger: expect.objectContaining({ hour: 18, minute: 0, channelId: 'reminders' }),
-    }));
+    expect(schedule).toHaveBeenCalledTimes(6);
+    for (const hour of [8, 11, 14, 16, 18, 20]) {
+      expect(schedule).toHaveBeenCalledWith(expect.objectContaining({
+        trigger: expect.objectContaining({ hour, minute: 0, channelId: 'reminders' }),
+      }));
+    }
     expect(storageSet).toHaveBeenCalledWith(
-      'settings.v1.user-one.reminder_id', 'reminder-id');
-  });
-
-  it('uses the stored reminder hour when one is set', async () => {
-    storageGet.mockImplementation(async (key: string) =>
-      key.endsWith('.reminder_hour') ? '8' : null);
-    await ensureDailyMoodReminder('user-one');
-    expect(schedule).toHaveBeenCalledWith(expect.objectContaining({
-      trigger: expect.objectContaining({ hour: 8 }),
-    }));
+      'settings.v1.user-one.reminder_id',
+      JSON.stringify(Array(6).fill('reminder-id')));
   });
 
   it('reschedules when the stored reminder ID is stale', async () => {
@@ -125,14 +126,14 @@ describe('push token registration', () => {
       key.endsWith('.reminder_id') ? 'stale-id' : null);
     getAllScheduled.mockResolvedValue([]);
     await ensureDailyMoodReminder('user-one');
-    expect(storageRemove).toHaveBeenCalledWith('settings.v1.user-one.reminder_id');
-    expect(schedule).toHaveBeenCalled();
+    expect(schedule).toHaveBeenCalledTimes(6);
   });
 
-  it('keeps an already scheduled reminder instead of duplicating it', async () => {
+  it('keeps already scheduled 6 slots instead of duplicating them', async () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
     storageGet.mockImplementation(async (key: string) =>
-      key.endsWith('.reminder_id') ? 'existing-id' : null);
-    getAllScheduled.mockResolvedValue([{ identifier: 'existing-id' }]);
+      key.endsWith('.reminder_id') ? JSON.stringify(ids) : null);
+    getAllScheduled.mockResolvedValue(ids.map((identifier) => ({ identifier })));
     await ensureDailyMoodReminder('user-one');
     expect(schedule).not.toHaveBeenCalled();
     expect(storageRemove).not.toHaveBeenCalled();

@@ -1,4 +1,7 @@
-import { friendlyErrorMessage, isInternalErrorText } from '../lib/userError';
+import {
+  ACCOUNT_NOT_FOUND_MESSAGE, friendlyErrorMessage,
+  isAccountNotFoundError, isInternalErrorText,
+} from '../lib/userError';
 
 describe('friendlyErrorMessage', () => {
   it('never shows the registration database error', () => {
@@ -28,6 +31,21 @@ describe('friendlyErrorMessage', () => {
     expect(friendlyErrorMessage({ message: 'Failed to fetch' })).toContain('internet connection');
     expect(friendlyErrorMessage({ message: 'captcha verification required' })).toContain('security check');
     expect(friendlyErrorMessage({ status: 429, message: 'rate limit' })).toContain('Too many attempts');
+  });
+
+  it('deleted account par sirf saaf message, purane error nahi', () => {
+    for (const raw of [
+      { message: 'User does not exist' },
+      { message: 'We cannot identify your authentication' },
+      { code: 'user_not_found', message: 'whatever' },
+      { message: 'User from sub claim in JWT does not exist' },
+    ]) {
+      expect(isAccountNotFoundError(raw)).toBe(true);
+      expect(friendlyErrorMessage(raw)).toBe('Your account does not exist');
+    }
+    expect(ACCOUNT_NOT_FOUND_MESSAGE).toBe('Your account does not exist');
+    expect(isAccountNotFoundError({ message: 'Failed to fetch' })).toBe(false);
+    expect(isAccountNotFoundError({ message: 'Invalid login credentials' })).toBe(false);
   });
 
   it('uses the fallback for unknown and empty errors', () => {

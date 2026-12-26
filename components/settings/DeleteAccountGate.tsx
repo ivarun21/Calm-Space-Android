@@ -1,12 +1,12 @@
 // Deletion gate: export first, then password re-auth + typed DELETE.
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { deletionGateReady } from '@/lib/accountSettings';
 import { reauthFailureMessage } from '@/lib/accountDeletion';
 import { Alert } from '@/lib/appAlert';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 interface Props {
   visible: boolean;
@@ -17,6 +17,7 @@ interface Props {
 }
 
 export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirmed }: Props) {
+  const keyboardInset = useKeyboardComposerInset();
   const [typed, setTyped] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,15 +27,17 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
   const ready = deletionGateReady(typed, password) && password.trim().length > 0 && !!email && !busy && !exporting;
 
   const clearAndClose = () => {
+    // While a delete/export is running, Cancel (and the Android
+    // back button via onRequestClose) must not close the gate: the
+    // operation would keep going behind a closed dialog.
+    if (busy || exporting) return;
     setTyped(''); setPassword('');
     onClose();
   };
 
   // Also clear if the parent closes the gate some other way, so a typed
   // DELETE/password never survives into the next time it opens.
-  useEffect(() => {
-    if (!visible) { setTyped(''); setPassword(''); }
-  }, [visible]);
+  if (!visible && (typed || password)) { setTyped(''); setPassword(''); }
 
   const exportFirst = async () => {
     if (exporting || busy) return;
@@ -61,39 +64,41 @@ export function DeleteAccountGate({ visible, email, onClose, onExport, onConfirm
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={clearAndClose}>
-      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryOverlay, padding: 16 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={{ backgroundColor: Colors.white, borderRadius: 20, padding: 20, width: '100%', maxWidth: 420, maxHeight: '90%' }}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={clearAndClose}>
+      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.55)', padding: 16, paddingBottom: 16 + keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ backgroundColor: '#F7F0FE', borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, maxHeight: '90%' }}>
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.error, marginBottom: 8 }}>Delete account & data?</Text>
-          <Text style={{ color: Colors.textSecondary, marginBottom: 14 }}>
+          <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#B3261E', marginBottom: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete account & data?</Text>
+          <Text style={{ color: '#4B4560', marginBottom: 14 }}>
             This permanently deletes your account and associated data. Export your data first if you want a copy.
           </Text>
           <TouchableOpacity onPress={() => { void exportFirst(); }} disabled={exporting || busy}
             accessibilityRole="button" accessibilityLabel="Export my data before deleting"
             accessibilityState={{ disabled: exporting || busy, busy: exporting }}
-            style={{ borderWidth: 2, borderColor: Colors.primary, borderRadius: 14, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 14, opacity: exporting || busy ? 0.6 : 1 }}>
-            <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>{exporting ? 'Exporting...' : 'Export my data first'}</Text>
+            style={{ borderWidth: 2, borderColor: '#5B4BC4', borderRadius: 28, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 14, opacity: exporting || busy ? 0.6 : 1 }}>
+            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' }}>{exporting ? 'Exporting...' : 'Export my data first'}</Text>
           </TouchableOpacity>
           {!email && (
-            <Text style={{ color: Colors.error, marginBottom: 14 }}>
-              We could not find the email for this account, so your password cannot be verified here. Sign out and back in, then try deleting again.
+            <Text style={{ color: '#B3261E', marginBottom: 14 }}>
+              We could not find the email for this account, so your password cannot be verified here. Log out and back in, then try deleting again.
             </Text>
           )}
           <TextInput value={password} onChangeText={setPassword} secureTextEntry maxLength={INPUT_LIMITS.existingPassword}
-            placeholder="Your password" placeholderTextColor={Colors.textLight} accessibilityLabel="Account password"
-            style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, color: Colors.text, marginBottom: 10 }} />
+            placeholder="Your password" placeholderTextColor={'#8A84A3'} accessibilityLabel="Account password"
+            style={{ borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 24, paddingHorizontal: 12, minHeight: 48, color: '#171233', marginBottom: 10 }} />
           <TextInput value={typed} onChangeText={(t) => setTyped(t.toUpperCase().replace(/\s/g, ''))} autoCapitalize="characters" autoCorrect={false} maxLength={10}
-            placeholder="Type DELETE to confirm" placeholderTextColor={Colors.textLight} accessibilityLabel="Type DELETE to confirm"
-            style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, color: Colors.text, marginBottom: 14 }} />
+            placeholder="Type DELETE to confirm" placeholderTextColor={'#8A84A3'} accessibilityLabel="Type DELETE to confirm"
+            style={{ borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 24, paddingHorizontal: 12, minHeight: 48, color: '#171233', marginBottom: 14 }} />
           <TouchableOpacity onPress={() => { void confirm(); }} disabled={!ready}
             accessibilityRole="button" accessibilityLabel="Delete everything" accessibilityState={{ disabled: !ready, busy }}
-            style={{ backgroundColor: ready ? Colors.error : Colors.buttonDisabled, borderRadius: 14, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-            <Text style={{ color: ready ? Colors.white : Colors.textSecondary, fontWeight: 'bold' }}>Delete everything</Text>
+            style={{ backgroundColor: ready ? '#B3261E' : '#E7E4FB', borderRadius: 28, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+            <Text style={{ color: ready ? '#FFFFFF' : '#4B4560', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete everything</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={clearAndClose} accessibilityRole="button" accessibilityLabel="Cancel deletion"
-            style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>Cancel</Text>
+          <TouchableOpacity onPress={clearAndClose} disabled={busy || exporting}
+            accessibilityRole="button" accessibilityLabel="Cancel deletion"
+            accessibilityState={{ disabled: busy || exporting }}
+            style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: busy || exporting ? 0.5 : 1 }}>
+            <Text style={{ color: '#5B4BC4', fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
           </ScrollView>
         </View>

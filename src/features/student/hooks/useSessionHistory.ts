@@ -1,9 +1,11 @@
 import { requestEventPush } from '@/lib/notificationService';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { decryptBookingRows } from '@/lib/privateData';
 import { logger } from '@/lib/logger';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { Alert } from '@/lib/appAlert';
 import {
   isMissingDeleteRpc,
   planBookingRemoval,
@@ -12,13 +14,26 @@ import {
 
 export const useSessionHistory = (profileId: string | undefined) => {
   const [sessionHistory, setSessionHistory] = useState<any[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
+  // Profile abhi na aaya ho to loading hi dikhega — khaali list ka
+  // jhooth nahi ("No sessions yet" jab asal mein pata hi nahi).
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
   const deleting = useRef(new Set<string>());
 
-  const loadSessionHistory = useCallback(async () => {
-    if (!profileId) return;
+  // Account badalte hi loading render me hi dikhe, purani list ke
+  // upar "No sessions yet" ka jhooth nahi.
+  const [prevProfileId, setPrevProfileId] = useState(profileId);
+  if (prevProfileId !== profileId) {
+    setPrevProfileId(profileId);
+    setLoadingHistory(true);
+    setHistoryError(false);
+  }
+
+  // Sirf data laao, state yahan mat badlo: effect apne async hisse
+  // me result lagata hai, manual refresh neeche wale wrapper se.
+  const fetchSessionRows = useCallback(async (): Promise<any[]> => {
+    if (!profileId) return [];
     try {
-      setLoadingHistory(true);
       const { data, error } = await supabase
         .from('book_request')
         .select('*')
@@ -32,14 +47,47 @@ export const useSessionHistory = (profileId: string | undefined) => {
         .limit(100);
 
       if (error) throw error;
-      setSessionHistory(visibleSessionHistory(data || []));
+      const rows = visibleSessionHistory(await decryptBookingRows(data || [], profileId));
+      // Aane wale sessions pehle (date/time badhte kram mein), phir
+      // purane sessions naye-se-purane kram mein.
+      const today = new Date();
+      const todayValue = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+        .map((part) => String(part).padStart(2, '0')).join('-');
+      const stamp = (row: any) =>
+        `${String(row?.session_date ?? '')} ${normalizeSessionTime(row?.session_time) ?? ''}`;
+      rows.sort((a: any, b: any) => {
+        const aUpcoming = String(a?.session_date ?? '') >= todayValue;
+        const bUpcoming = String(b?.session_date ?? '') >= todayValue;
+        if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1;
+        return aUpcoming
+          ? stamp(a).localeCompare(stamp(b))
+          : stamp(b).localeCompare(stamp(a));
+      });
+      return rows;
     } catch (error) {
       logger.error('Error loading session history', error);
-      setSessionHistory([]);
+      throw error;
+    }
+  }, [profileId]);
+
+  const loadSessionHistory = useCallback(async () => {
+    if (!profileId) {
+      setLoadingHistory(true);
+      return;
+    }
+    setLoadingHistory(true);
+    setHistoryError(false);
+    try {
+      setSessionHistory(await fetchSessionRows());
+      setHistoryError(false);
+    } catch {
+      // Error ko khaali list mat bano: screen Retry dikhayegi.
+      // Purani list ho to woh rehti hai, uske upar Retry note aayega.
+      setHistoryError(true);
     } finally {
       setLoadingHistory(false);
     }
-  }, [profileId]);
+  }, [profileId, fetchSessionRows]);
 
   /**
    * Delete (not just cancel) the student's own session:
@@ -105,13 +153,23 @@ export const useSessionHistory = (profileId: string | undefined) => {
       if (plan.freeSlot) {
         const table = plan.isPeer ? 'student_schedule' : 'expert_schedule';
         const ownerCol = plan.isPeer ? 'peer_id' : 'expert_id';
-        await supabase.from(table)
+        const { data: freed, error: slotError } = await supabase.from(table)
           .update({ is_available: true, is_booked: false, booked_by: null })
           .eq(ownerCol, sessionData.expert_id)
           .eq('date', sessionData.session_date)
           .eq('start_time', normalizeSessionTime(sessionData.session_time) ?? sessionData.session_time)
-          .eq('booked_by', sessionData.student_id);
+          .eq('booked_by', sessionData.student_id)
+          .select('id');
         void requestEventPush('booking', sessionId);
+        if (slotError || !freed?.length) {
+          // The session is deleted, but say plainly that freeing its
+          // slot could not be confirmed instead of implying it was.
+          if (slotError) logger.error('Error freeing slot after delete:', slotError);
+          Alert.alert(
+            'Session deleted',
+            'Your session was deleted, but its slot could not be confirmed as freed. The other person may still see that time as booked.',
+          );
+        }
       }
       return true;
     } catch (error) {
@@ -125,11 +183,24 @@ export const useSessionHistory = (profileId: string | undefined) => {
   };
 
   useEffect(() => {
-    loadSessionHistory();
     if (!profileId) return undefined;
+    let active = true;
+    void (async () => {
+      try {
+        const rows = await fetchSessionRows();
+        if (!active) return;
+        setSessionHistory(rows);
+        setHistoryError(false);
+      } catch {
+        if (active) setHistoryError(true);
+      } finally {
+        if (active) setLoadingHistory(false);
+      }
+    })();
     // Channel scoped to this student (a shared name collides across
     // mounts/accounts) and filtered to their own rows only.
-    const channel = supabase
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
       .channel(uniqueChannelName(`session_history_${profileId}`))
       .on(
         'postgres_changes',
@@ -140,10 +211,14 @@ export const useSessionHistory = (profileId: string | undefined) => {
           filter: `student_id=eq.${profileId}`,
         },
         () => loadSessionHistory(),
-      )
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [loadSessionHistory, profileId]);
+      ),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') loadSessionHistory();
+      },
+    );
+    return () => { active = false; stopRealtime(); };
+  }, [fetchSessionRows, loadSessionHistory, profileId]);
 
-  return { sessionHistory, loadingHistory, refreshHistory: loadSessionHistory, deleteSession };
+  return { sessionHistory, loadingHistory, historyError, refreshHistory: loadSessionHistory, deleteSession };
 };

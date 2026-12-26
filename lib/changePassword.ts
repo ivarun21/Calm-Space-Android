@@ -43,3 +43,13 @@ export async function changePasswordWithCurrent(
   });
   return { error: error ?? null };
 }
+
+/**
+ * Shown when the password changed but moving older private data to
+ * the new password-key failed. The password itself is already
+ * changed, so the wording must not claim the change failed.
+ */
+export const REENCRYPT_FAILURE_WARNING =
+  'Your password has been changed, but some of your older private data ' +
+  '(such as journal entries or private messages) could not be moved to ' +
+  'the new password and may no longer open. Please contact support for help.';

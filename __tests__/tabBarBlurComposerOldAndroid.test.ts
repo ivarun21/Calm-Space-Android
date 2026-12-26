@@ -23,21 +23,30 @@ describe('glass tab bar blur overlay', () => {
   });
 
 
-  it('stays bright white-lavender glass, never grey or dark', () => {
+  it('stays light pastel glass, never grey or dark', () => {
     expect(bar).toContain("tint=\"light\"");
-    expect(bar).toContain('rgba(255,255,255,0.94)');
-    expect(bar).toContain('rgba(226,213,240,0.88)');
+    // Evening Calm glass: #F6F4FD at ~0.88 alpha so the real blur
+    // shows on Android 12+ and old phones keep a light translucent
+    // fallback; blue active tab, soft shadow (elevation 8).
+    expect(bar).toContain('rgba(246,244,253,0.55)');
+    expect(bar).toContain('rgba(233,223,248,0.45)');
+    expect(bar).toContain("'#2E6BD8'");
+    expect(bar).toContain('elevation: 8');
+    expect(bar).not.toContain('elevation: 50');
     expect(bar).not.toContain('rgba(255,255,255,0.62)');
   });
 
   it('hides while the keyboard is open so it never covers an input', () => {
     expect(bar).toContain('keyboardVisible');
-    expect(bar).toContain('if (keyboardVisible) return null;');
+    expect(bar).toContain('if (keyboardVisible || !screenFocused) return null;');
+    // Double tab bar band: sirf khuli screen ka bar dikhe, stack me
+    // neeche padi screen ka bar Community ke neeche na dikhe.
+    expect(bar).toContain('setScreenFocused(true)');
+    expect(bar).toContain('return () => setScreenFocused(false)');
   });
 
   it('every home screen wraps content in a blur target and leaves scroll room', () => {
     for (const rel of [
-      'src/features/student/screens/StudentHomeScreen.tsx',
       'src/features/expert/screens/ExpertHomeScreen.tsx',
       'src/features/admin/screens/AdminHomeScreen.tsx',
     ]) {
@@ -46,26 +55,30 @@ describe('glass tab bar blur overlay', () => {
       expect(text).toContain('blurTarget={blurTargetRef}');
       expect(text).toContain('GLASS_TAB_BAR_SPACE');
     }
+    // Student home uses the dark pill tab bar from the 18 Dec design.
+    const student = read('src/features/student/screens/StudentHomeScreen.tsx');
+    expect(student).toContain("tabBar: '#F6F4FD'");
+    expect(student).toContain('TAB_SPACE');
   });
 });
 
-describe('chat composer touches the bottom', () => {
+describe('chat composer floats above the bottom', () => {
   it('padding follows the bottom inset, and shrinks with the keyboard open', () => {
     // 16 Dec baad wala fix: composer thoda upar (14) taaki har phone
     // par poora dikhe; keyboard khula ho to safe-area ka hissa (cap
     // 20) bhi rehta hai, poora 3-button-nav inset nahi.
     expect(composerBottomPadding(0, false)).toBe(14);
     expect(composerBottomPadding(24, false)).toBe(24);
-    expect(composerBottomPadding(24, true)).toBe(20);
-    expect(composerBottomPadding(16, true)).toBe(16);
-    expect(composerBottomPadding(0, true)).toBe(14);
+    expect(composerBottomPadding(24, true)).toBe(24);
+    expect(composerBottomPadding(16, true)).toBe(18);
+    expect(composerBottomPadding(0, true)).toBe(18);
   });
 
   it('student/admin and expert composers use it, with no strip under the input', () => {
     const student = read('src/features/student/screens/ChatScreen.tsx');
     const expert = read('src/features/expert/screens/ExpertChatScreen.tsx');
-    expect(student).toContain('paddingBottom: composerPaddingBottom');
-    expect(expert).toContain('paddingBottom: composerPaddingBottom');
+    expect(student).toContain('marginBottom: composerPaddingBottom');
+    expect(expert).toContain('marginBottom: composerPaddingBottom');
     // Android resize mode already shrinks the window; KAV 'height'
     // double-counts and floats the composer off the bottom.
     expect(student).not.toContain("behavior={Platform.OS === 'ios' ? 'padding' : 'height'}");

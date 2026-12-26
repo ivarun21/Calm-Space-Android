@@ -2,6 +2,19 @@
  * Mood asked-once tests.
  * Supabase and AsyncStorage are mocked: no live data is touched.
  */
+import * as fs from 'fs';
+import * as path from 'path';
+
+import {
+  completedMoodScheduleKeys,
+  moodSlotForEntryTime,
+  promptableMoodSlot,
+} from '@/lib/moodSafety';
+import {
+  moodPromptMarkerStorageKey,
+  parseMoodPromptMarkers,
+} from '@/lib/moodPromptState';
+
 const mockStore = new Map<string, string>();
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -15,19 +28,6 @@ jest.mock('@/lib/supabase', () => ({
   supabase: { from: jest.fn() },
   SUPABASE_URL: 'https://example.supabase.co',
 }));
-
-import * as fs from 'fs';
-import * as path from 'path';
-
-import {
-  completedMoodScheduleKeys,
-  moodSlotForEntryTime,
-  promptableMoodSlot,
-} from '@/lib/moodSafety';
-import {
-  moodPromptMarkerStorageKey,
-  parseMoodPromptMarkers,
-} from '@/lib/moodPromptState';
 
 const read = (rel: string) =>
   fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
@@ -88,6 +88,86 @@ describe('mood asked once per slot', () => {
     ]) {
       expect(read(screen)).toContain('dismissMoodPrompt');
     }
+  });
+
+  it('mood compulsory hai: net band par bhi, app khula rahe to agle slot par bhi', () => {
+    const hook = read('src/features/mood/hooks/useMoodTracking.ts');
+    expect(hook).toContain('readLocalMoodMarkers(userId, today)');
+    expect(hook).not.toContain('Mood prompt check skipped');
+    for (const screen of [
+      'src/features/student/screens/StudentHomeScreen.tsx',
+      'src/features/expert/screens/ExpertHomeScreen.tsx',
+    ]) {
+      const src = read(screen);
+      expect(src).toContain('setInterval');
+      expect(src).toContain('checkForMoodPrompt()');
+    }
+    // Slot ke beech login: 9 baje bhi, 10:59 par bhi poochha jayega.
+    expect(promptableMoodSlot(new Date(2026, 11, 22, 9, 0), new Set())?.scheduleKey)
+      .toBe('slot_1');
+    expect(promptableMoodSlot(new Date(2026, 11, 22, 10, 59), new Set())?.scheduleKey)
+      .toBe('slot_1');
+    // Entry ho chuki ho to dobara kabhi nahi.
+    expect(promptableMoodSlot(new Date(2026, 11, 22, 10, 59), new Set(['slot_1'])))
+      .toBeNull();
+  });
+
+  it('message aur announcement notification app band par bhi jaate hain', () => {
+    // Har chat raaste se message push jaata hai.
+    expect(read('src/features/student/screens/ChatScreen.tsx'))
+      .toContain('notifyNewMessage(contact, owner, data.id)');
+    expect(read('src/features/expert/screens/ExpertChatScreen.tsx'))
+      .toContain('notifyNewMessage(studentId, expertId, data.id)');
+    // Announcement bante hi push jaata hai.
+    expect(read('api/Notifications.ts'))
+      .toContain("requestEventPush('announcement', String(data.id))");
+    // Login par permission popup aur push token register hota hai.
+    const home = read('lib/useHomeNotifications.ts');
+    expect(home).toContain("requestPermission('notifications')");
+    expect(home).toContain('registerForPushNotificationsAsync(userId)');
+    // Server dono ke liye channel ke saath push bhejta hai.
+    const fn = read('supabase/functions/send-push/index.ts');
+    expect(fn).toContain("channelId = 'announcements'");
+    expect(fn).toContain("channelId: 'messages'");
+    expect(fn).toContain("priority: 'high'");
+  });
+
+  it('mood notification har slot par, app band ho tab bhi', () => {
+    const service = read('lib/notificationService.ts');
+    expect(service).toContain('ensureDailyMoodReminder');
+    expect(service).toContain('SchedulableTriggerInputTypes.DAILY');
+    const settings = read('lib/accountSettings.ts');
+    expect(settings).toContain('REMINDER_HOURS = [8, 11, 14, 16, 18, 20]');
+    // Login par schedule ho jata hai, har panel ke liye.
+    expect(read('src/providers/AuthProvider.tsx')).toContain('ensureDailyMoodReminder(session.user.id)');
+  });
+
+  it('community nayi post notification aur tab badge number', () => {
+    for (const file of [
+      'src/features/community/hooks/useCommunity.ts',
+      'src/features/student/screens/BuddyConnectScreen.tsx',
+      'src/features/admin/hooks/useAdminCommunity.ts',
+    ]) {
+      expect(read(file)).toContain("requestEventPush('community_post', String(data.id))");
+    }
+    const fn = read('supabase/functions/send-push/index.ts');
+    expect(fn).toContain("event.type === 'community_post'");
+    expect(fn).toContain("channelId = 'community'");
+    expect(fn).toContain("title = 'New community post'");
+    const badge = read('lib/useCommunityBadge.ts');
+    expect(badge).toContain("from('community_post')");
+    expect(badge).toContain('markCommunitySeen');
+    for (const screen of [
+      'src/features/student/screens/StudentHomeScreen.tsx',
+      'src/features/expert/screens/ExpertHomeScreen.tsx',
+    ]) {
+      expect(read(screen)).toContain('badge: communityBadge');
+    }
+    // Admin me badge home ke Community Posts button par hai.
+    expect(read('src/features/admin/screens/AdminHomeScreen.tsx'))
+      .toContain('communityBadge={communityBadge}');
+    expect(read('components/admin/AdminOverview.tsx'))
+      .toContain('<UnreadBadge count={communityBadge} />');
   });
 
   it('migration enforces one entry per slot and server handled marks', () => {

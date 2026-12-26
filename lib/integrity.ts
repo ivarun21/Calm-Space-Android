@@ -17,8 +17,12 @@
 import { logger } from './logger';
 import { supabase } from './supabase';
 import { can, canReadSensitive, normalizeRole } from './rbac';
+import {
+  normalizeBookingStatus,
+  type BookingStatus,
+} from './bookingStatus';
 
-export type BookingStatus = 'pending' | 'approved' | 'rejected' | 'complete' | 'cancelled';
+export { normalizeBookingStatus, type BookingStatus };
 
 const BOOKING_TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
   pending: ['approved', 'rejected', 'cancelled'],
@@ -27,13 +31,6 @@ const BOOKING_TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
   complete: [],
   cancelled: [],
 };
-
-export function normalizeBookingStatus(status: string | null | undefined): BookingStatus | null {
-  const lower = (status ?? '').toLowerCase();
-  return (Object.keys(BOOKING_TRANSITIONS) as BookingStatus[]).includes(lower as BookingStatus)
-    ? (lower as BookingStatus)
-    : null;
-}
 
 /** Clark-Wilson: only the listed transitions are well-formed. */
 export function isValidBookingTransition(
@@ -88,7 +85,7 @@ export function canChangeUserRole(input: {
 }): { ok: true } | { ok: false; error: string } {
   if (!input.actorId || !input.targetId) return { ok: false, error: 'User not found.' };
   if (!can(input.actorRole, 'users:manage-roles')) {
-    return { ok: false, error: 'Only an admin can change roles.' };
+    return { ok: false, error: 'Only the support team can change roles.' };
   }
   if (input.actorId === input.targetId) {
     return { ok: false, error: 'You cannot change your own role.' };
@@ -110,7 +107,23 @@ export type AuditAction =
   | 'user.block'
   | 'user.unblock'
   | 'mfa.enroll'
-  | 'mfa.unenroll';
+  | 'mfa.unenroll'
+  | 'message.send'
+  | 'booking.create'
+  | 'community.post'
+  | 'mood.save'
+  | 'journal.save'
+  | 'screen.open'
+  | 'breathing.select'
+  | 'settings.update'
+  | 'calendar.update'
+  | 'community.comment'
+  | 'community.reaction'
+  | 'gratitude.save'
+  | 'booking.cancel'
+  | 'booking.complete'
+  | 'auth.logout'
+  | 'sos.use';
 
 /** Plain label for the admin activity-log page. */
 export function activityLabel(action: string): string {
@@ -128,6 +141,22 @@ export function activityLabel(action: string): string {
     'user.unblock': 'User unblocked',
     'mfa.enroll': 'Authenticator switched on',
     'mfa.unenroll': 'Authenticator switched off',
+    'message.send': 'Message sent',
+    'booking.create': 'Session booked',
+    'community.post': 'Community post shared',
+    'mood.save': 'Mood saved',
+    'journal.save': 'Journal entry saved',
+    'screen.open': 'Opened',
+    'breathing.select': 'Breathing selected',
+    'settings.update': 'Settings updated',
+    'calendar.update': 'Calendar updated',
+    'community.comment': 'Community comment added',
+    'community.reaction': 'Community post reacted to',
+    'gratitude.save': 'Gratitude saved',
+    'booking.cancel': 'Session cancelled',
+    'booking.complete': 'Session completed',
+    'auth.logout': 'Signed out',
+    'sos.use': 'SOS used',
   };
   return labels[action] ?? action;
 }
@@ -138,6 +167,8 @@ export function activityLabel(action: string): string {
  * authoritative record for role/booking changes. Never put message
  * bodies, journal text or secrets in `details`.
  */
+let cachedActor: { id: string; name: string | null; role: string | null } | null = null;
+
 export async function recordAudit(
   action: AuditAction,
   targetType: string,
@@ -151,8 +182,12 @@ export async function recordAudit(
     // Stamp name/role so the admin log stays readable even after the
     // actor's account is gone. Pre-migration tables lack the columns,
     // so fall back to the plain row instead of losing the log.
-    const { data: profile } = await supabase
-      .from('profiles').select('name, type').eq('id', actorId).maybeSingle();
+    if (!cachedActor || cachedActor.id !== actorId) {
+      const { data: profile } = await supabase
+        .from('profiles').select('name, type').eq('id', actorId).maybeSingle();
+      cachedActor = { id: actorId, name: profile?.name ?? null, role: profile?.type ?? null };
+    }
+    const profile = { name: cachedActor.name, type: cachedActor.role };
     const { error } = await supabase.from('audit_log').insert([{
       actor_id: actorId,
       actor_name: profile?.name ?? null,

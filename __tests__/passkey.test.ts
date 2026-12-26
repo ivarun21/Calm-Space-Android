@@ -4,7 +4,10 @@ jest.mock('@/lib/supabase', () => ({
   supabase: { auth: {} }, // current supabase-js: no passkey API yet
 }));
 
-const fullApi = { registerPasskey: jest.fn(), signInWithPasskey: jest.fn() };
+const fullApi = { passkey: {
+  startRegistration: jest.fn(), verifyRegistration: jest.fn(),
+  startAuthentication: jest.fn(), verifyAuthentication: jest.fn(),
+} };
 
 describe('passkey readiness', () => {
   it('is unavailable with the current client, no native module, no domain', () => {

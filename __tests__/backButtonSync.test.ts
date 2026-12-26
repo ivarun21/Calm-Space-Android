@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 // One back button everywhere: screens use the shared BackButton
-// (arrow + "Back") instead of their own '<', '← Back' or icon-only
+// (sirf arrow) instead of their own '<', '← Back' or icon-only
 // variants. The mandala editor is excluded on purpose (artwork area
 // is never touched without separate approval).
 const root = path.join(__dirname, '..');
@@ -33,6 +33,38 @@ describe('back button sync', () => {
       if (f.endsWith('components/BackButton.tsx')) return false;
       const text = fs.readFileSync(f, 'utf8');
       return text.includes('accessibilityLabel="Go back"') && !text.includes('<BackButton');
+    });
+    expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
+  });
+
+  it('back circle ek hi size hai, squeeze nahi hota', () => {
+    const btn = fs.readFileSync(path.join(root, 'components/BackButton.tsx'), 'utf8');
+    expect(btn).toContain('width: 48');
+    expect(btn).toContain('height: 48');
+    expect(btn).toContain('hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}');
+    expect(btn).not.toContain('>Back</Text>');
+    expect(btn).toContain('flexShrink: 0');
+  });
+
+  it('purana pill padding arrow ko nahi dabata (Expert chat)', () => {
+    const btn = fs.readFileSync(path.join(root, 'components/BackButton.tsx'), 'utf8');
+    // padding: 0 akela kaafi nahi: screen ka paddingHorizontal usse
+    // jeet jata hai, isliye specific padding bhi zero hona chahiye.
+    expect(btn).toContain('paddingHorizontal: 0');
+    expect(btn).toContain('paddingVertical: 0');
+    const expertChat = fs.readFileSync(
+      path.join(root, 'src/features/expert/screens/ExpertChatScreen.tsx'), 'utf8');
+    const style = expertChat.match(/backButton: \{([^}]*)\}/)?.[1] ?? '';
+    expect(style).not.toContain('padding');
+    expect(style).toContain('marginBottom: 15');
+  });
+
+  it('koi screen apna icon-only back nahi banati', () => {
+    const offenders = files.filter((f) => {
+      if (f.endsWith('components/BackButton.tsx')) return false;
+      const text = fs.readFileSync(f, 'utf8');
+      return text.includes('accessibilityLabel="Back"')
+        || text.includes('‹ Activity Logs');
     });
     expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
   });

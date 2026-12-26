@@ -1,13 +1,20 @@
-import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
+import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { Ionicons } from '@expo/vector-icons';
+import { shouldCatchUp, shouldRetry, subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { Colors } from '@/constants/Colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { decryptMessageRows, migratePlainSentMessages, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { useChatPins } from '@/lib/useChatPins';
+import { isLockedText } from '@/lib/privateDataCrypto';
 import { ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
-import { RefreshConfig } from '@/constants/RefreshConfig';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { seedChatCacheFromInbox } from '@/lib/chatMessageCache';
 import { logger } from '@/lib/logger';
@@ -22,148 +29,92 @@ import {
   parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { Alert } from '@/lib/appAlert';
-import { PeopleSearchSection } from '@/components/chat/PeopleSearchSection';
-import type { PeopleSearchProfile } from '@/lib/publicProfiles';
-import { BackButton } from '@/components/BackButton';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
+import { PostMenuSheet } from '@/components/PostMenuSheet';
+import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
+import { promptBlock, promptReport } from '@/lib/reportPrompt';
+import { useBlockedUsers } from '@/lib/useBlockedUsers';
+import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
+import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
+import { AutoRetry } from '@/components/AutoRetry';
+import { PanelTabBar } from '@/components/PanelTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
+import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = Math.max(50, (StatusBar.currentHeight ?? 0) + 20);
+const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
-export default function MessagesPage({ chatPathname = '/student/chat' }: { chatPathname?: string } = {}) {
+export default function MessagesPage({ chatPathname = '/student/chat', newChatPathname = '/student/new-chat', panel = 'student' }: { chatPathname?: string; newChatPathname?: string; panel?: 'student' | 'admin' } = {}) {
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const signedInUserId = session?.user.id ?? null;
   const activeAccountRef = useRef(signedInUserId);
-  activeAccountRef.current = signedInUserId;
-  const { data: profile } = useProfile(signedInUserId);
+  useLayoutEffect(() => {
+    activeAccountRef.current = signedInUserId;
+  }, [signedInUserId]);
+  const { data: profile, isError: profileError, isSuccess: profileFetched, refetch: refetchProfile } = useProfile(signedInUserId);
+  const profileId = profile?.id;
+  const { blockedIds, block, unblock } = useBlockedUsers(signedInUserId);
+  // Admin yahan se block kare to wo admin-block hai, chat ke andar jaisa hi.
+  const isAdminViewer = String(profile?.type ?? '').toUpperCase() === 'ADMIN';
+  const { toggleBlock: toggleAdminBlock } = useAdminBlockToggle(
+    isAdminViewer ? signedInUserId : null);
+  // Sequence guard: only the newest inbox load may write state, so a
+  // slow older snapshot cannot overwrite a fresher one.
+  const loadSequenceRef = useRef(0);
+  // Realtime par pehla message turant dikhe (hand-to-hand); uske
+  // peeche aane wala burst ek hi reload me sama jaye.
+  const realtimeReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [searchText, setSearchText] = useState('');
-  const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>([]);
-  const [filteredMessages, setFilteredMessages] = useState<ReceivedMessage[]>([]);
+  const [sentMessages, setSentMessages] = useState<ReceivedMessage[]>(() => signedInUserId ? peekScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox') ?? [] : []);
   const [isSelectMode, setIsSelectMode] = useState(false);
   // Selection holds partner ids, not latest-message ids: a poll that
   // brings a newer message must not silently drop the selection.
   const [selectedMessages, setSelectedMessages] = useState<string[]>([]);
-  const [isChatDeleteMode, setIsChatDeleteMode] = useState(false);
+  const [menuTarget, setMenuTarget] = useState<ReceivedMessage | null>(null);
+  // Pin ki hui chat sabse upar rehti hai, isi device par yaad rehta hai.
+  const { pinnedIds, togglePin } = useChatPins(signedInUserId);
+  const [nicknameTarget, setNicknameTarget] = useState<ReceivedMessage | null>(null);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
-  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  // Pehla load pura hone tak "No Conversations" nahi: skeleton.
-  const [settledAccountId, setSettledAccountId] = useState<string | null>(null);
+  // Pehla load pura hone tak "No Conversations" nahi: loading.
+  const [settledAccountId, setSettledAccountId] = useState<string | null>(() => signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
 
-  // A screen may stay mounted through account switching.
-  useEffect(() => {
+  // A screen may stay mounted through account switching: account
+  // badalte hi purana inbox render me hi saaf.
+  const [prevAccountId, setPrevAccountId] = useState(signedInUserId);
+  if (prevAccountId !== signedInUserId) {
+    setPrevAccountId(signedInUserId);
     setAliases({});
-    setSentMessages([]);
-    setFilteredMessages([]);
+    setSentMessages(signedInUserId ? peekScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox') ?? [] : []);
     setSelectedMessages([]);
-    setSettledAccountId(null);
-  }, [signedInUserId]);
+    setIsSelectMode(false);
+    setSettledAccountId(signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
+  }
 
-  // Load once on focus, then poll only while the message inbox is visible.
-  // Avoid three simultaneous initial fetches on a fresh inbox mount.
-  useFocusEffect(
-    useCallback(() => {
-      if (!profile?.id) return;
-
-      void loadSentMessages();
-
-      const refreshInterval = setInterval(() => {
-        void loadSentMessages();
-      }, RefreshConfig.MESSAGES_REFRESH_INTERVAL);
-
-      return () => clearInterval(refreshInterval);
-    }, [profile?.id])
-  );
-
-  // Group messages by contact for chat delete mode
-  const getUniqueContacts = (messages: ReceivedMessage[]) => {
-    const contactMap = new Map<string, ReceivedMessage>();
-
-    messages.forEach(message => {
-      const contactKey = message.sender_id; // This is now the conversation partner
-      if (!contactMap.has(contactKey)) {
-        contactMap.set(contactKey, message);
-      } else {
-        // Keep the most recent message for each contact
-        const existing = contactMap.get(contactKey)!;
-        if (new Date(message.created_at) > new Date(existing.created_at)) {
-          contactMap.set(contactKey, message);
-        }
-      }
-    });
-
-    return Array.from(contactMap.values());
-  };  // Set up real-time subscription for new messages
-  useFocusEffect(
-    useCallback(() => {
-    if (!profile?.id) return;
-
-    // Postgres Changes supports a single-column filter per binding; an
-    // or(...) filter never matches. Subscribe to each direction separately.
-    const onInsert = () => {
-      loadSentMessages();
-    };
-    const onUpdate = () => {
-      loadSentMessages();
-    };
-    const channel = supabase
-      .channel(uniqueChannelName(`conversations_${profile.id}`))
-      .on('postgres_changes', {
-        event: 'INSERT', schema: 'public', table: 'messages',
-        filter: `receiver_id=eq.${profile.id}`,
-      }, onInsert)
-      .on('postgres_changes', {
-        event: 'INSERT', schema: 'public', table: 'messages',
-        filter: `sender_id=eq.${profile.id}`,
-      }, onInsert)
-      .on('postgres_changes', {
-        event: 'UPDATE', schema: 'public', table: 'messages',
-        filter: `receiver_id=eq.${profile.id}`,
-      }, onUpdate)
-      .on('postgres_changes', {
-        event: 'UPDATE', schema: 'public', table: 'messages',
-        filter: `sender_id=eq.${profile.id}`,
-      }, onUpdate)
-      .subscribe((status) => {
-        if (shouldCatchUp(status) || shouldRetry(status)) onInsert();
-      });
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-    }, [profile?.id])
-  );
-
-  // Filter messages based on search text
-  useEffect(() => {
-    // Block ke baad bhi purani conversations dikhti rehti hain —
-    // kisi panel mein message hide nahi hota, admin ko to bilkul nahi.
-    const term = searchText.trim().toLowerCase();
-    if (term === '') {
-      setFilteredMessages(sentMessages);
-    } else {
-      const filteredMsgs = sentMessages.filter(message =>
-        // Legacy rows can carry a null sender_name/message; searching
-        // must not crash the inbox on one. Nickname se bhi dhoondho.
-        (message.sender_name ?? '').toLowerCase().includes(term) ||
-        (aliases[message.sender_id] ?? '').toLowerCase().includes(term) ||
-        (message.message ?? '').toLowerCase().includes(term)
-      );
-      setFilteredMessages(filteredMsgs);
+  // Profile load fail ya profile row missing (fetch succeeded, no
+  // row): inbox kabhi load nahi hoga, endless loading ki jagah
+  // retry state me settle karo.
+  const profileRowMissing = Boolean(signedInUserId && profileFetched && !profile);
+  const profileLoadFailedFor =
+    signedInUserId && (profileError || profileRowMissing) ? signedInUserId : null;
+  const [prevProfileLoadFailedFor, setPrevProfileLoadFailedFor] =
+    useState<string | null>(null);
+  if (prevProfileLoadFailedFor !== profileLoadFailedFor) {
+    setPrevProfileLoadFailedFor(profileLoadFailedFor);
+    if (profileLoadFailedFor) {
+      setLoadError(true);
+      setSettledAccountId(profileLoadFailedFor);
     }
-    // Selection is intentionally kept across polls and filtering; it is
-    // cleared only by the user's own actions (toggle/delete).
-  }, [searchText, sentMessages, aliases]);
-
+  }
 
   // Local-hide cutoffs (delete-chat / clear-chat) for this account.
-  const loadClearCutoffs = async (ownerId: string): Promise<Map<string, number>> => {
+  const loadClearCutoffs = useCallback(async (ownerId: string): Promise<Map<string, number>> => {
     try {
       const keys = (await AsyncStorage.getAllKeys())
         .filter(key => key.startsWith(chatClearPrefix(ownerId)));
@@ -173,34 +124,63 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     } catch {
       return new Map();
     }
-  };
+    }, []);
 
-  const loadSentMessages = async () => {
+  // Load aliases for all participants
+  const loadAliases = useCallback(async (participantIds: string[], sequence?: number) => {
+    const owner = profileId;
+    if (!owner || owner !== activeAccountRef.current) return;
     try {
-      if (!profile || profile.id !== activeAccountRef.current) return;
+      const aliasMap: { [key: string]: string } = {};
+      const keys = participantIds.map(contact => chatAliasStorageKey(owner, contact));
+      const entries = await AsyncStorage.multiGet(keys);
+      if (owner !== activeAccountRef.current) return;
+      if (sequence !== undefined && sequence !== loadSequenceRef.current) return;
+      entries.forEach((entry, index) => {
+        if (entry[1]) aliasMap[participantIds[index]] = entry[1];
+      });
+      setAliases(aliasMap);
+    } catch {
+      logger.warn('Unable to load chat nicknames');
+    }
+    }, [profileId]);
+
+  const loadSentMessages = useCallback(async () => {
+    const sequence = ++loadSequenceRef.current;
+    const isLatest = () => sequence === loadSequenceRef.current;
+    try {
+      if (!profileId || profileId !== activeAccountRef.current) return;
 
       // Fetch ALL messages where current student is either sender OR receiver (private conversations)
       const { data: messages, error } = await supabase
         .from('messages')
         .select('id,sender_id,receiver_id,sender_name,sender_type,message,created_at,is_read,reply_to')
-        .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
+        .or(`sender_id.eq.${profileId},receiver_id.eq.${profileId}`)
         .order('created_at', { ascending: false }).limit(1000);
 
+      if (!isLatest()) return;
       if (error) {
         logger.error('Error fetching messages:', error);
-        if (profile.id === activeAccountRef.current) {
+        if (profileId === activeAccountRef.current) {
           setLoadError(true);
-          setSettledAccountId(profile.id);
+          setSettledAccountId(profileId);
         }
         return;
       }
 
       if (messages) {
-        const cutoffs = await loadClearCutoffs(profile.id);
-        if (profile.id !== activeAccountRef.current) return;
-        // Locally hidden conversations stay hidden until a newer message.
-        const visibleMessages = messages.filter(msg => {
-          const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
+        // Cutoffs, decrypt aur partner profiles saath-saath: ek ke
+        // baad ek wait karne se loading seconds tak atka rehta tha.
+        const rawPartnerIds = Array.from(new Set(messages.map(msg =>
+          msg.sender_id === profileId ? msg.receiver_id : msg.sender_id)));
+        const [cutoffs, decryptedMessages, profilesResult] = await Promise.all([
+          loadClearCutoffs(profileId),
+          decryptMessageRows(messages, profileId),
+          fetchPublicProfilesByIds(rawPartnerIds),
+        ]);
+        if (!isLatest() || profileId !== activeAccountRef.current) return;
+        const visibleMessages = decryptedMessages.filter(msg => {
+          const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
           return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
         });
         // Group messages by conversation partner
@@ -209,13 +189,11 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
         // First, collect all unique participant IDs
         visibleMessages.forEach(msg => {
-          const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
+          const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
           participantIds.add(partnerId);
         });
 
-        // Fetch names for all participants from profiles table
-        const { data: profilesData, error: profilesError } =
-          await fetchPublicProfilesByIds(Array.from(participantIds));
+        const { data: profilesData, error: profilesError } = profilesResult;
 
         if (profilesError) {
           logger.error('Error fetching participant profiles:', profilesError);
@@ -231,7 +209,7 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
         visibleMessages.forEach(msg => {
           // Determine who the conversation partner is
-          const partnerId = msg.sender_id === profile.id ? msg.receiver_id : msg.sender_id;
+          const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
 
           // Only keep the most recent message for each conversation
           if (!conversationMap.has(partnerId) ||
@@ -250,10 +228,10 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
             conversationMap.set(partnerId, {
               id: msg.id,
               sender_id: partnerId, // Show partner as sender for consistency
-              receiver_id: profile.id,
+              receiver_id: profileId,
               sender_name: partnerName,
               sender_type: partnerType,
-              message: msg.sender_id === profile.id ?
+              message: msg.sender_id === profileId ?
                 `You: ${msg.message ?? ''}` : (msg.message ?? ''), // Prefix with "You:" if student sent it
               created_at: msg.created_at,
               is_read: msg.is_read,
@@ -263,37 +241,178 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           }
         });
 
-        if (profile.id !== activeAccountRef.current) return;
+        if (!isLatest() || profileId !== activeAccountRef.current) return;
         // Inbox ke messages se har chat ka cache bhar do: chat khulte
         // hi turant dikhega, server copy peeche se mil jaayegi.
-        seedChatCacheFromInbox(profile.id, visibleMessages);
+        seedChatCacheFromInbox(profileId, visibleMessages);
+        // Mere bheje message dusre ki key na hone par meri key
+        // se band hue the to inbox khulte hi unhe dusre ki key
+        // se dobara band karo: sirf wahi chat khulne ka intezaar
+        // karne se dusre ko "Private" dikhta rehta tha.
+        void migratePlainSentMessages(
+          messages.filter(msg => msg.sender_id === profileId).slice(0, 200),
+          profileId,
+        );
         setLoadError(false);
-        setSettledAccountId(profile.id);
+        setSettledAccountId(profileId);
         const transformedMessages = Array.from(conversationMap.values())
           .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
         setSentMessages(transformedMessages);
-        void loadAliases(Array.from(participantIds));
+        // "Private" preview cache me mat rakho: key khulte hi
+        // asal preview aana chahiye, purana placeholder nahi.
+        const hasPrivatePreview = transformedMessages.some((item: any) =>
+          isLockedText(String(item.message ?? '').replace(/^You: /, '')));
+        if (!hasPrivatePreview) {
+          saveScreenCache(profileId, 'inbox', transformedMessages, { persist: true });
+        }
+        void loadAliases(Array.from(participantIds), sequence);
       }
     } catch (error) {
+      if (!isLatest()) return;
       logger.error('Error loading messages:', error);
       if (error instanceof Error && (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('Failed to fetch'))) {
         logger.debug('Network error while loading messages');
       }
       // Keep the inbox already on screen; only flag the error.
       setLoadError(true);
-      if (profile?.id && profile.id === activeAccountRef.current) {
-        setSettledAccountId(profile.id);
+      if (profileId && profileId === activeAccountRef.current) {
+        setSettledAccountId(profileId);
       }
     }
+    }, [profileId, loadAliases, loadClearCutoffs]);
+
+  // App restart ke baad bhi cache se chats turant: disk copy
+  // memory me lao, loading sirf tab jab cache bhi na ho.
+  useEffect(() => {
+    if (!signedInUserId || peekScreenCache(signedInUserId, 'inbox')) return;
+    let live = true;
+    void loadScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox').then((cached) => {
+      if (!live || !cached || signedInUserId !== activeAccountRef.current) return;
+      setSentMessages((prev) => prev.length > 0 ? prev : cached);
+      setSettledAccountId(signedInUserId);
+    });
+    return () => { live = false; };
+  }, [signedInUserId]);
+
+  // Login wala unlock khatm hote hi inbox dobara load: pehle load
+  // me jo preview "Private" tha woh asal text ban jayega.
+  useEffect(() => onPrivateKeyUnlockSettled((settledUserId) => {
+    if (settledUserId === profileId) void loadSentMessages();
+  }), [profileId, loadSentMessages]);
+
+  // Load once on focus, then poll only while the message inbox is visible.
+  // Realtime primary hai; poll sirf 60s fallback hai agar socket miss ho jaye.
+  // Avoid three simultaneous initial fetches on a fresh inbox mount.
+  useFocusEffect(
+    useCallback(() => {
+      if (!profileId) return;
+
+      void loadSentMessages();
+
+      const refreshInterval = setInterval(() => {
+        void loadSentMessages();
+      }, 60000);
+
+      return () => clearInterval(refreshInterval);
+    }, [profileId, loadSentMessages])
+  );
+
+  // Set up real-time subscription for new messages
+  useFocusEffect(
+    useCallback(() => {
+    if (!profileId) return;
+
+    // Postgres Changes supports a single-column filter per binding; an
+    // or(...) filter never matches. Subscribe to each direction separately.
+    // Pehla event bina rukawat turant reload; 300ms ke andar aane
+    // wale baaki events ek trailing reload me mil jate hain, taaki
+    // burst par baar-baar full reload na ho aur der bhi na lage.
+    let trailingReload = false;
+    const scheduleReload = () => {
+      if (realtimeReloadTimerRef.current) {
+        trailingReload = true;
+        return;
+      }
+      loadSentMessages();
+      realtimeReloadTimerRef.current = setTimeout(() => {
+        realtimeReloadTimerRef.current = null;
+        if (trailingReload) {
+          trailingReload = false;
+          scheduleReload();
+        }
+      }, 300);
+    };
+    const onInsert = scheduleReload;
+    const onUpdate = scheduleReload;
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+      .channel(uniqueChannelName(`conversations_${profileId}`))
+      .on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'messages',
+        filter: `receiver_id=eq.${profileId}`,
+      }, onInsert)
+      .on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'messages',
+        filter: `sender_id=eq.${profileId}`,
+      }, onInsert)
+      .on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'messages',
+        filter: `receiver_id=eq.${profileId}`,
+      }, onUpdate)
+      .on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'messages',
+        filter: `sender_id=eq.${profileId}`,
+      }, onUpdate),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        // Reconnect catch-up turant, debounce ke bina.
+        if (shouldCatchUp(status) || shouldRetry(status)) loadSentMessages();
+      },
+    );
+
+    return () => {
+      if (realtimeReloadTimerRef.current) {
+        clearTimeout(realtimeReloadTimerRef.current);
+        realtimeReloadTimerRef.current = null;
+      }
+      stopRealtime();
+    };
+    }, [profileId, loadSentMessages])
+  );
+
+  // Filter messages based on search text: render me hi derive,
+  // alag state/effect se ek frame purani list dikhti thi.
+  const filteredMessages = useMemo(() => {
+    // Block ke baad bhi purani conversations dikhti rehti hain —
+    // kisi panel mein message hide nahi hota, admin ko to bilkul nahi.
+    const term = searchText.trim().toLowerCase();
+    // Pin ki hui chat hamesha upar, baaki naye message ke hisaab se.
+    const pinnedFirst = [...sentMessages].sort((a, b) =>
+      Number(pinnedIds.includes(b.sender_id)) - Number(pinnedIds.includes(a.sender_id)));
+    if (term === '') return pinnedFirst;
+    return pinnedFirst.filter(message =>
+      // Legacy rows can carry a null sender_name/message; searching
+      // must not crash the inbox on one. Nickname se bhi dhoondho.
+      (message.sender_name ?? '').toLowerCase().includes(term) ||
+      (aliases[message.sender_id] ?? '').toLowerCase().includes(term) ||
+      (message.message ?? '').toLowerCase().includes(term)
+    );
+    // Selection is intentionally kept across polls and filtering; it is
+    // cleared only by the user's own actions (toggle/delete).
+  }, [searchText, sentMessages, aliases, pinnedIds]);
+
+
+  // Koi Select/Delete button nahi dikhta: chat ko daba kar rakho
+  // (long press) to wahi chat select ho jati hai aur upar Select
+  // All + Delete wala box ban jata hai.
+  const startSelecting = (partnerId: string) => {
+    setIsSelectMode(true);
+    setSelectedMessages(prev => prev.includes(partnerId) ? prev : [...prev, partnerId]);
   };
 
-  const toggleSelectMode = () => {
-    setIsSelectMode(!isSelectMode);
+  const stopSelecting = () => {
+    setIsSelectMode(false);
     setSelectedMessages([]);
-    // Exit chat delete mode when entering message selection mode
-    if (!isSelectMode) {
-      setIsChatDeleteMode(false);
-    }
   };
 
   const toggleMessageSelection = (partnerId: string) => {
@@ -304,18 +423,17 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     );
   };
 
+  const allPartnerIds = [...new Set(filteredMessages.map(msg => msg.sender_id))];
+  const allSelected = allPartnerIds.length > 0 && selectedMessages.length === allPartnerIds.length;
   const selectAllMessages = () => {
-    if (selectedMessages.length === filteredMessages.length) {
-      setSelectedMessages([]);
-    } else {
-      setSelectedMessages(filteredMessages.map(msg => msg.sender_id));
-    }
+    setSelectedMessages(allSelected ? [] : allPartnerIds);
   };
 
-  // Delete in the inbox is a local hide on this device (the existing
-  // clear-chat cutoff). Server rows belong to both participants and are
-  // never deleted from here; the other person keeps their copy.
-  const hideConversationsLocally = async (
+  // Delete in the inbox removes the conversation from this device
+  // (the existing clear-chat cutoff). Server rows belong to both
+  // participants and are never deleted from here; the other person
+  // keeps their copy, and a new message shows the chat again.
+  const deleteConversationsLocally = async (
     partners: { partnerId: string; latestAt: string }[],
   ): Promise<boolean> => {
     const owner = profile?.id;
@@ -330,9 +448,8 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         await AsyncStorage.setItem(key, String(cutoff));
       }
       if (owner !== activeAccountRef.current) return false;
-      const hiddenIds = new Set(partners.map(partner => partner.partnerId));
-      setSentMessages(prev => prev.filter(msg => !hiddenIds.has(msg.sender_id)));
-      setFilteredMessages(prev => prev.filter(msg => !hiddenIds.has(msg.sender_id)));
+      const deletedIds = new Set(partners.map(partner => partner.partnerId));
+      setSentMessages(prev => prev.filter(msg => !deletedIds.has(msg.sender_id)));
       return true;
     } catch {
       return false;
@@ -343,23 +460,23 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     if (selectedMessages.length === 0) return;
     const selected = sentMessages.filter(msg => selectedMessages.includes(msg.sender_id));
     Alert.alert(
-      'Hide Conversations',
-      `Hide ${selected.length} conversation(s) on this device? The other person keeps their messages. A new message will show the conversation again.`,
+      allSelected ? 'Delete All Chats' : 'Delete Chats',
+      `Delete ${selected.length} conversation(s) from this device? The other person keeps their messages. A new message will show the conversation again.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Hide',
+          text: allSelected ? 'Delete All' : 'Delete',
           style: 'destructive',
           onPress: async () => {
-            const ok = await hideConversationsLocally(
+            const ok = await deleteConversationsLocally(
               selected.map(msg => ({ partnerId: msg.sender_id, latestAt: msg.created_at })),
             );
             if (ok) {
               setSelectedMessages([]);
               setIsSelectMode(false);
-              Alert.alert('Hidden', 'Conversation(s) hidden on this device.');
+              Alert.alert('Deleted', 'Conversation(s) deleted from this device.');
             } else {
-              Alert.alert('Error', 'Could not hide the conversation(s). Please try again.');
+              Alert.alert('Error', 'Could not delete the conversation(s). Please try again.');
             }
           },
         },
@@ -367,25 +484,26 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     );
   };
 
-  const deleteChatWithContact = async (partnerId: string, partnerName: string) => {
+  // Chat ke andar wala Clear Chat hi hai: is device par purane
+  // messages chhup jate hain, dusre ke paas rehte hain.
+  const clearChatWithContact = async (partnerId: string, partnerName: string) => {
     const latest = sentMessages.find(msg => msg.sender_id === partnerId);
     Alert.alert(
-      'Hide Conversation',
-      `Hide your conversation with ${partnerName} on this device? ${partnerName} keeps their messages. A new message will show the conversation again.`,
+      'Clear Chat',
+      'Hide existing messages on this device? The other person keeps their messages. History may return on other devices or after reinstalling.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Hide Conversation',
+          text: 'Clear on this device',
           style: 'destructive',
           onPress: async () => {
-            const ok = await hideConversationsLocally([
+            const ok = await deleteConversationsLocally([
               { partnerId, latestAt: latest?.created_at ?? new Date().toISOString() },
             ]);
             if (ok) {
-              setIsChatDeleteMode(false);
-              Alert.alert('Hidden', `Conversation with ${partnerName} hidden on this device.`);
+              Alert.alert('Chat cleared', 'Previous messages are hidden on this device only.');
             } else {
-              Alert.alert('Error', 'Could not hide the conversation. Please try again.');
+              Alert.alert('Unable to clear chat', 'Please try again.');
             }
           },
         },
@@ -393,41 +511,58 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     );
   };
 
-  const toggleChatDeleteMode = () => {
-    setIsChatDeleteMode(!isChatDeleteMode);
-    // Exit message selection mode when entering chat delete mode
-    if (!isChatDeleteMode) {
-      setIsSelectMode(false);
-      setSelectedMessages([]);
+  // Block/Unblock bhi chat ke andar wala hi hai.
+  const toggleBlockContact = (partnerId: string, partnerName: string) => {
+    if (isAdminViewer) {
+      toggleAdminBlock(partnerId, partnerName);
+    } else if (blockedIds.has(partnerId)) {
+      void unblock(partnerId).then((ok) => Alert.alert(
+        ok ? 'User unblocked' : 'Unblock not fully saved',
+        ok
+          ? 'You can send them messages again.'
+          : 'The unblock could not be saved to your account. It may only apply on this device; please try again later.',
+      ));
+    } else {
+      promptBlock(partnerName, () => {
+        void block(partnerId).then((ok) => Alert.alert(
+          ok ? 'User blocked' : 'Block not fully saved',
+          ok
+            ? 'You will not be able to send them new messages until you unblock them.'
+            : 'The block could not be saved to your account. It may only apply on this device; please try again later.',
+        ));
+      });
     }
   };
 
-  // Load aliases for all participants
-  const loadAliases = async (participantIds: string[]) => {
+  // Nickname isi device par rehta hai, ChatScreen wala hi tareeka.
+  const saveNickname = async (partnerId: string, nickname: string) => {
     const owner = profile?.id;
     if (!owner || owner !== activeAccountRef.current) return;
     try {
-      const aliasMap: { [key: string]: string } = {};
-      const keys = participantIds.map(contact => chatAliasStorageKey(owner, contact));
-      const entries = await AsyncStorage.multiGet(keys);
+      const key = chatAliasStorageKey(owner, partnerId);
+      if (nickname) await AsyncStorage.setItem(key, nickname);
+      else await AsyncStorage.removeItem(key);
       if (owner !== activeAccountRef.current) return;
-      entries.forEach((entry, index) => {
-        if (entry[1]) aliasMap[participantIds[index]] = entry[1];
+      setAliases(prev => {
+        const next = { ...prev };
+        if (nickname) next[partnerId] = nickname;
+        else delete next[partnerId];
+        return next;
       });
-      setAliases(aliasMap);
     } catch {
-      logger.warn('Unable to load chat nicknames');
+      Alert.alert('Error', 'Could not save the nickname. Please try again.');
     }
   };
 
   const formatTimestamp = (timestamp: string) => {
     const messageDate = new Date(timestamp);
+    if (Number.isNaN(messageDate.getTime())) return '';
     const now = new Date();
-    const diffInHours = (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60);
+    const diffInHours = Math.max(0, (now.getTime() - messageDate.getTime()) / (1000 * 60 * 60));
 
     if (diffInHours < 1) {
       const diffInMinutes = Math.floor(diffInHours * 60);
-      return `${diffInMinutes}m ago`;
+      return diffInMinutes <= 0 ? 'Just now' : `${diffInMinutes}m ago`;
     } else if (diffInHours < 24) {
       return `${Math.floor(diffInHours)}h ago`;
     } else {
@@ -437,9 +572,9 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 
   const getSenderTypeIcon = (senderType: string) => {
     switch (normalizeSenderType(senderType)) {
-      case 'expert': return '🩺';
-      case 'peer': return '👥';
-      default: return '💬';
+      case 'expert': return 'medkit-outline' as const;
+      case 'peer': return 'people-outline' as const;
+      default: return 'chatbubbles-outline' as const;
     }
   };
 
@@ -458,18 +593,6 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     });
   };
 
-  const handleChatWithPerson = (person: PeopleSearchProfile) => {
-    router.push({
-      pathname: chatPathname as never,
-      params: {
-        participantId: person.id,
-        participantName: person.name || 'Calm Space member',
-        participantType: person.type || 'STUDENT',
-        participantPictureIndex: person.profile_picture_index ?? '',
-      },
-    } as never);
-  };
-
   const markConversationAsRead = async (partnerId: string) => {
     const owner = profile?.id;
     if (!owner || owner !== activeAccountRef.current) return;
@@ -483,21 +606,32 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
       if (error || owner !== activeAccountRef.current) return;
       setSentMessages(prev => prev.map(msg =>
         msg.sender_id === partnerId ? { ...msg, is_read: true } : msg));
-      setFilteredMessages(prev => prev.map(msg =>
-        msg.sender_id === partnerId ? { ...msg, is_read: true } : msg));
     } catch {
       logger.warn('Unable to mark conversation as read');
     }
   };
 
   const onRefresh = async () => {
-    setRefreshing(true);
     try {
+      // No profile row yet: retrying messages alone can never succeed,
+      // so refetch the profile first.
+      if (!profile && signedInUserId) {
+        const result = await refetchProfile();
+        if (!result.data) {
+          setLoadError(true);
+          setSettledAccountId(signedInUserId);
+          return;
+        }
+        // Profile is back; this closure still holds the old null, so
+        // clear the error and let the focus effect load the inbox
+        // when the new profile renders.
+        setLoadError(false);
+        setSettledAccountId(null);
+        return;
+      }
       await loadSentMessages();
     } catch (error) {
       logger.error('Error refreshing messages:', error);
-    } finally {
-      setRefreshing(false);
     }
   };
 
@@ -509,32 +643,27 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
         style={[
           styles.messageItem,
           isSelected && styles.selectedMessageItem,
-          isChatDeleteMode && styles.chatDeleteModeItem
         ]}
         onPress={() => {
           if (isSelectMode) {
             toggleMessageSelection(item.sender_id);
-          } else if (isChatDeleteMode) {
-            deleteChatWithContact(item.sender_id, item.sender_name);
           } else {
             handleChatWithSender(item);
           }
         }}
+        onLongPress={() => startSelecting(item.sender_id)}
+        delayLongPress={350}
         activeOpacity={0.7}
         accessibilityRole="button"
         accessibilityLabel={`Chat with ${aliases[item.sender_id] || item.sender_name}`}
+        accessibilityHint="Long press to select chats to delete"
+        accessibilityState={isSelectMode ? { selected: isSelected } : undefined}
       >
         {isSelectMode && (
           <View style={styles.selectionCheckbox}>
             <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
-              {isSelected && <Text style={styles.checkmark}>✓</Text>}
+              {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
             </View>
-          </View>
-        )}
-
-        {isChatDeleteMode && (
-          <View style={styles.deleteIndicator}>
-            <Text style={styles.deleteIcon}>🗑️</Text>
           </View>
         )}
 
@@ -542,33 +671,47 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           <View style={styles.profileContainer}>
             <ChatAvatar name={aliases[item.sender_id] || item.sender_name} pictureIndex={item.profilePic} size={50} />
             <View style={styles.senderTypeIndicator}>
-              <Text style={styles.senderTypeIcon}>{getSenderTypeIcon(item.sender_type)}</Text>
+              <Ionicons name={getSenderTypeIcon(item.sender_type)} size={13} color="#5B4BC4" />
             </View>
           </View>
 
           <View style={styles.messageContent}>
             <View style={styles.messageTop}>
-              <Text style={styles.senderName} numberOfLines={1}>
+              <Text style={[styles.senderName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 {aliases[item.sender_id] || item.sender_name}
               </Text>
-              <Text style={styles.timestamp}>{formatTimestamp(item.created_at)}</Text>
+              <Text style={[styles.timestamp, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{formatTimestamp(item.created_at)}</Text>
             </View>
 
-            <Text style={styles.lastMessage} numberOfLines={2}>
+            <Text style={styles.lastMessage}>
               {item.message}
             </Text>
 
-            <Text style={styles.senderTypeLabel}>
-              {isChatDeleteMode
-                ? 'Tap to delete all messages with this contact'
-                : normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
-                  normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
-                  normalizeSenderType(item.sender_type) === 'admin' ? 'Administrator' : 'Contact'}
+            {pinnedIds.includes(item.sender_id) && (
+              <Text style={[styles.senderTypeLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                <Ionicons name="pin" size={12} color="#5B4BC4" /> Pinned
+              </Text>
+            )}
+            <Text style={[styles.senderTypeLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+              {normalizeSenderType(item.sender_type) === 'expert' ? 'Mental Health Expert' :
+                normalizeSenderType(item.sender_type) === 'peer' ? 'Peer Listener' :
+                normalizeSenderType(item.sender_type) === 'admin' ? 'Support Team' : 'Contact'}
             </Text>
           </View>
 
           {isUnreadIncomingMessage(item, profile?.id) && (
             <View style={styles.unreadIndicator} />
+          )}
+          {!isSelectMode && (
+            <TouchableOpacity
+              style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityRole="button"
+              accessibilityLabel={`Chat options for ${aliases[item.sender_id] || item.sender_name}`}
+              onPress={() => setMenuTarget(item)}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="ellipsis-vertical" size={20} color="#4B4560" />
+            </TouchableOpacity>
           )}
         </View>
 
@@ -577,26 +720,36 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
     );
   };
 
+  // Loading sirf tab jab cache bhi na ho aur pehla load baki ho.
+  // Loading static hai aur area par remount key nahi hai — list
+  // aate hi loading usi jagah se hat jata hai, ghost nahi banta.
+  const inboxBodyState = sentMessages.length > 0
+    ? 'messages'
+    : searchText.length > 0
+      ? 'empty'
+      : resolveChatBodyState({
+          messageCount: 0,
+          initialLoadDone: settledAccountId !== null && settledAccountId === signedInUserId,
+          loadFailed: loadError,
+        });
+
   return (
     <View style={styles.container}>
+      <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>My Conversations</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
-        </View>
-        <View style={{ width: 40 }} />
-      </View>
+      <ScreenHeader
+        title="Messages"
+        icon="chatbubbles-outline"
+      />
 
-      {/* Search Box */}
+      {/* Search Box: sirf purani chats me dhoondhta hai; nayi chat neeche wale New Chat se */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBox}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <Ionicons name="search-outline" size={18} color="#8B7AC8" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search people or conversations..."
-            placeholderTextColor="#999"
+            placeholder="Search your chats..."
+            placeholderTextColor="#6E6A85"
             value={searchText}
             onChangeText={setSearchText}
             maxLength={INPUT_LIMITS.search}
@@ -611,114 +764,113 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
               accessibilityRole="button"
               accessibilityLabel="Clear search"
             >
-              <Text style={styles.clearButtonText}>✕</Text>
+              <Ionicons name="close" size={16} color="#4B4560" />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      <PeopleSearchSection
-        query={searchText}
-        currentUserId={signedInUserId}
-        onSelect={handleChatWithPerson}
-      />
-
-      {/* Select Mode Controls */}
-      <View style={styles.selectModeControls}>
+      {/* New Chat search box ke neeche hai, header mein nahi */}
+      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <TouchableOpacity
-          onPress={toggleSelectMode}
-          style={[styles.selectModeButton, isSelectMode && styles.selectModeButtonActive]}
-        >
-          <Text style={[styles.selectModeButtonText, isSelectMode && styles.selectModeButtonTextActive]}>
-            {isSelectMode ? 'Cancel' : 'Select'}
-          </Text>
+          onPress={() => router.push(newChatPathname as never)}
+          accessibilityRole="button"
+          accessibilityLabel="Start a new chat"
+          style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
+          <Ionicons name="create-outline" size={17} color="#FFFFFF" />
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
         </TouchableOpacity>
+      </View>
 
-        <TouchableOpacity
-          onPress={toggleChatDeleteMode}
-          style={[styles.chatDeleteButton, isChatDeleteMode && styles.chatDeleteButtonActive]}
-        >
-          <Text style={[styles.chatDeleteButtonText, isChatDeleteMode && styles.chatDeleteButtonTextActive]}>
-            {isChatDeleteMode ? 'Cancel' : 'Delete Chats'}
-          </Text>
-        </TouchableOpacity>
+      {/* Select box sirf long-press ke baad upar banta hai */}
+      {isSelectMode && (
+        <View style={styles.selectModeControls}>
+          <TouchableOpacity
+            onPress={selectAllMessages}
+            style={styles.selectAllBox}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: allSelected }}
+            accessibilityLabel={allSelected ? 'Deselect all chats' : 'Select all chats'}
+          >
+            <View style={[styles.checkbox, allSelected && styles.checkboxSelected]}>
+              {allSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+            </View>
+            <Text style={[styles.selectAllButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Select All</Text>
+          </TouchableOpacity>
 
-        {isSelectMode && (
-          <>
+          {selectedMessages.length > 0 && (
             <TouchableOpacity
-              onPress={selectAllMessages}
-              style={styles.selectAllButton}
+              onPress={deleteSelectedMessages}
+              style={styles.deleteButton}
+              accessibilityRole="button"
+              accessibilityLabel={allSelected ? 'Delete all chats' : `Delete ${selectedMessages.length} chats`}
             >
-              <Text style={styles.selectAllButtonText}>
-                {selectedMessages.length === filteredMessages.length ? 'Deselect All' : 'Select All'}
+              <Text style={[styles.deleteButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                {allSelected ? 'Delete All' : `Delete (${selectedMessages.length})`}
               </Text>
             </TouchableOpacity>
+          )}
 
-            {selectedMessages.length > 0 && (
-              <TouchableOpacity
-                onPress={deleteSelectedMessages}
-                style={styles.deleteButton}
-              >
-                <Text style={styles.deleteButtonText}>
-                  Delete ({selectedMessages.length})
-                </Text>
-              </TouchableOpacity>
-            )}
-          </>
-        )}
-      </View>
+          <TouchableOpacity
+            onPress={stopSelecting}
+            style={styles.selectCancelButton}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel selecting chats"
+          >
+            <Ionicons name="close" size={20} color="#4B4560" />
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Content Area */}
       <View style={styles.messagesArea}>
-        {isChatDeleteMode && filteredMessages.length > 0 && (
-          <View style={[styles.footer, { backgroundColor: '#FBEFC4' }]}>
+        {isSelectMode && filteredMessages.length > 0 && (
+          <View style={[styles.footer, { backgroundColor: '#FDEBD7' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
-              💡 Tap on any message to delete all conversations with that contact
+              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Tap more chats to select them, then Delete
             </Text>
           </View>
         )}
 
         {/* My Messages View */}
-        {(isChatDeleteMode ? getUniqueContacts(filteredMessages) : filteredMessages).length === 0 ? (
-          resolveChatBodyState({
-            messageCount: 0,
-            initialLoadDone: settledAccountId === signedInUserId,
-            loadFailed: loadError,
-          }) === 'skeleton' && searchText.length === 0 ? (
-            <ChatLoadingSkeleton variant="inbox" />
+        {filteredMessages.length === 0 ? (
+          (authLoading || Boolean(signedInUserId)) && inboxBodyState === 'loading' ? (
+            <ChatLoading variant="inbox" />
           ) : (
             <View style={styles.emptyContainer}>
-              {loadError && searchText.length === 0 ? (
+              {!authLoading && !signedInUserId ? (
                 <>
-                  <Text style={styles.emptyIcon}>📡</Text>
-                  <Text style={styles.emptyTitle}>Could Not Load Conversations</Text>
+                  <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
+                  <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Not Logged In</Text>
                   <Text style={styles.emptyText}>
-                    Check your connection and try again.
+                    You are not logged in. Please log in again to see your conversations.
                   </Text>
-                  <TouchableOpacity
-                    style={styles.chatButton}
-                    onPress={() => void onRefresh()}
-                    accessibilityRole="button"
-                    accessibilityLabel="Retry loading conversations"
-                  >
-                    <Text style={styles.chatButtonText}>Retry</Text>
-                  </TouchableOpacity>
+                </>
+              ) : loadError && searchText.length === 0 ? (
+                <>
+                  <Ionicons name="wifi-outline" size={44} color="#8B7AC8" />
+                  <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Conversations</Text>
+                  <Text style={styles.emptyText}>
+                    {profileRowMissing
+                      ? 'Your profile could not be found yet. Please try again in a moment.'
+                      : 'Check your connection and try again.'}
+                  </Text>
+                  <AutoRetry onRetry={() => void onRefresh()} />
                 </>
               ) : searchText.length > 0 ? (
                 <>
-                  <Text style={styles.emptyIcon}>🔍</Text>
-                  <Text style={styles.emptyTitle}>No Conversations Found</Text>
+                  <Ionicons name="search-outline" size={44} color="#8B7AC8" />
+                  <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No Conversations Found</Text>
                   <Text style={styles.emptyText}>
-                    No older conversations for "{searchText}". People matching your search appear above.
+                    No chats found for &quot;{searchText}&quot;. Tap New Chat to talk to someone new.
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text style={styles.emptyIcon}>📨</Text>
-                  <Text style={styles.emptyTitle}>No Conversations Yet</Text>
+                  <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
+                  <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No messages yet</Text>
                   <Text style={styles.emptyText}>
-                    You haven't started any conversations yet.
-                    When experts, peers, or admins message you, your conversations will appear here.
+Start a chat with New Chat. When someone messages you, it will appear here.
                   </Text>
                 </>
               )}
@@ -726,38 +878,71 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
           )
           ) : (
             <FlatList
-              data={isChatDeleteMode ? getUniqueContacts(filteredMessages) : filteredMessages}
+              data={filteredMessages}
               renderItem={renderReceivedMessage}
-              keyExtractor={(item) => isChatDeleteMode ? `chat_${item.sender_id}` : item.id}
+              keyExtractor={(item) => item.id}
               showsVerticalScrollIndicator={false}
               initialNumToRender={12}
               maxToRenderPerBatch={10}
               windowSize={9}
-              removeClippedSubviews
+                            keyboardShouldPersistTaps="handled"
+              removeClippedSubviews={false}
               style={styles.messagesList}
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                  tintColor="#7736C9"
-                  colors={['#7736C9']}
-                />
-              }
+              contentContainerStyle={{ paddingBottom: GLASS_TAB_BAR_SPACE }}
             />
           )
         }
       </View>
 
-      {/* Footer */}
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          {isChatDeleteMode
-            ? `${getUniqueContacts(filteredMessages).length} conversation${getUniqueContacts(filteredMessages).length === 1 ? '' : 's'}`
-            : searchText
-              ? `${filteredMessages.length} conversation${filteredMessages.length === 1 ? '' : 's'} found`
-              : `${sentMessages.length} active conversation${sentMessages.length === 1 ? '' : 's'}`}
-        </Text>
-      </View>
+
+      <PostMenuSheet
+        visible={!!menuTarget}
+        title={menuTarget ? (aliases[menuTarget.sender_id] || menuTarget.sender_name) : 'Chat options'}
+        onClose={() => setMenuTarget(null)}
+        actions={menuTarget ? [
+          {
+            key: 'pin',
+            label: pinnedIds.includes(menuTarget.sender_id) ? 'Unpin chat' : 'Pin chat',
+            icon: 'pin-outline',
+            onPress: () => void togglePin(menuTarget.sender_id),
+          },
+          {
+            key: 'nickname', label: 'Change Name', icon: 'create-outline',
+            onPress: () => setNicknameTarget(menuTarget),
+          },
+          {
+            key: 'clear', label: 'Clear Chat', icon: 'trash-outline', destructive: true,
+            onPress: () => clearChatWithContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name),
+          },
+          {
+            key: 'report', label: 'Report User', icon: 'flag-outline',
+            onPress: () => {
+              if (signedInUserId) {
+                promptReport({
+                  reporterId: signedInUserId, targetType: 'user',
+                  targetId: menuTarget.sender_id, reportedUserId: menuTarget.sender_id,
+                });
+              }
+            },
+          },
+          {
+            key: 'block',
+            label: blockedIds.has(menuTarget.sender_id) ? 'Unblock User' : 'Block User',
+            icon: 'ban-outline', destructive: !blockedIds.has(menuTarget.sender_id),
+            onPress: () => toggleBlockContact(menuTarget.sender_id, aliases[menuTarget.sender_id] || menuTarget.sender_name),
+          },
+        ] : []}
+      />
+      <ChatNicknameModal
+        visible={!!nicknameTarget}
+        initialNickname={nicknameTarget ? (aliases[nicknameTarget.sender_id] ?? '') : ''}
+        onClose={() => setNicknameTarget(null)}
+        onSave={(nickname) => {
+          if (nicknameTarget) void saveNickname(nicknameTarget.sender_id, nickname);
+        }}
+      />
+      <ReportReasonHost />
+      <PanelTabBar panel={panel} active="messages" isPeer={profile?.type === 'PEER'} registration={profile?.registration_number ? String(profile.registration_number) : undefined} />
     </View>
   );
 }
@@ -765,24 +950,23 @@ export default function MessagesPage({ chatPathname = '/student/chat' }: { chatP
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: 'transparent',
   },
   header: {
-    backgroundColor: '#8A72D6',
     paddingTop: HEADER_TOP_PADDING,
     paddingBottom: 20,
     paddingHorizontal: 20,
     elevation: 4,
-    shadowColor: '#C3A6E8',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   backButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#F7F0FE',
     minWidth: 44,
     minHeight: 44,
     alignItems: 'center',
@@ -795,62 +979,61 @@ const styles = StyleSheet.create({
   },
   headerTitleContainer: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   debugRefreshButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     padding: 10,
-    borderRadius: 20,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   debugRefreshIcon: {
     fontSize: 20,
-    color: '#FBF8FE',
+    color: '#FFFFFF',
   },
   backButtonText: {
-    color: '#FBF8FE',
+    color: '#171233',
     fontSize: 16,
     fontWeight: 'bold',
   },
   headerTitle: {
-    color: '#FBF8FE',
+    color: '#171233',
     fontSize: 24,
     fontWeight: 'bold',
-    textAlign: 'center',
+    textAlign: 'left',
     marginBottom: 5,
   },
   headerSubtitle: {
-    color: '#E2D5F0',
+    color: '#4B4560',
     fontSize: 16,
-    textAlign: 'center',
+    textAlign: 'left',
   },
   searchContainer: {
-    backgroundColor: '#FBF8FE',
     paddingHorizontal: 20,
     paddingVertical: 15,
     borderBottomWidth: 1,
-    borderBottomColor: '#FBF8FE',
+    borderBottomColor: '#EFE9FB',
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#F7F0FE',
     borderRadius: 25,
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: '#E6DEF2',
+    borderColor: '#EFE9FB',
   },
   searchIcon: {
     fontSize: 18,
     marginRight: 10,
-    color: '#666',
+    color: '#4B4560',
   },
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#35215E',
+    color: '#171233',
   },
   clearButton: {
     padding: 5,
@@ -862,22 +1045,28 @@ const styles = StyleSheet.create({
   },
   clearButtonText: {
     fontSize: 16,
-    color: '#999',
+    color: '#4B4560',
     fontWeight: 'bold',
   },
   messagesArea: {
     flex: 1,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: 'transparent',
   },
   messagesList: {
     flex: 1,
   },
   messageItem: {
-    backgroundColor: '#FBF8FE',
-    borderBottomWidth: 1,
-    borderBottomColor: '#FBF8FE',
+    backgroundColor: '#F7F0FE',
+    borderRadius: 24,
+    marginHorizontal: 16,
+    marginVertical: 6,
     paddingHorizontal: 20,
     paddingVertical: 15,
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 2,
   },
   messageHeader: {
     flexDirection: 'row',
@@ -896,7 +1085,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#7FB894',
     borderWidth: 2,
-    borderColor: '#FBF8FE',
+    borderColor: '#FFFFFF',
   },
   messageContent: {
     flex: 1,
@@ -911,22 +1100,22 @@ const styles = StyleSheet.create({
   senderName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     flex: 1,
     marginRight: 8,
   },
   timestamp: {
     fontSize: 12,
-    color: '#999',
+    color: '#4B4560',
   },
   lastMessage: {
     fontSize: 14,
-    color: '#666',
+    color: '#4B4560',
     lineHeight: 20,
   },
   unreadBadge: {
-    backgroundColor: '#8A72D6',
-    borderRadius: 12,
+    backgroundColor: '#6D5BD0',
+    borderRadius: 16,
     minWidth: 24,
     height: 24,
     alignItems: 'center',
@@ -934,7 +1123,7 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   unreadText: {
-    color: '#FBF8FE',
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: 'bold',
   },
@@ -951,38 +1140,39 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#35215E',
+    color: '#171233',
     marginBottom: 10,
     textAlign: 'center',
   },
   emptyText: {
     fontSize: 16,
-    color: '#666',
+    color: '#4B4560',
     textAlign: 'center',
     lineHeight: 24,
   },
   footer: {
-    backgroundColor: '#FBF8FE',
+    marginBottom: GLASS_TAB_BAR_SPACE,
+    backgroundColor: '#F7F0FE',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderTopWidth: 1,
-    borderTopColor: '#E6DEF2',
+    borderTopColor: '#EFE9FB',
   },
   footerText: {
     fontSize: 14,
-    color: '#999',
+    color: '#4B4560',
     textAlign: 'center',
   },
   openChatButton: {
-    backgroundColor: '#8A72D6',
+    backgroundColor: '#6D5BD0',
     paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: 15,
+    borderRadius: 20,
     marginTop: 10,
     alignSelf: 'flex-end',
   },
   openChatButtonText: {
-    color: '#FBF8FE',
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -990,18 +1180,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -2,
     right: -2,
-    backgroundColor: '#FBF8FE',
-    borderRadius: 10,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 16,
     padding: 2,
     borderWidth: 1,
-    borderColor: '#E6DEF2',
+    borderColor: '#EFE9FB',
   },
   senderTypeIcon: {
     fontSize: 12,
   },
   senderTypeLabel: {
     fontSize: 12,
-    color: '#8A72D6',
+    color: '#4B4560',
     fontWeight: '600',
     marginTop: 4,
   },
@@ -1018,106 +1208,97 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 44,
     justifyContent: 'center',
-    borderRadius: 20,
+    borderRadius: 24,
   },
   chatButtonText: {
-    color: '#FBF8FE',
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: 'bold',
     marginLeft: 5,
   },
   toggleContainer: {
     flexDirection: 'row',
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#F7F0FE',
     paddingHorizontal: 20,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#FBF8FE',
+    borderBottomColor: '#FFFFFF',
   },
   toggleButton: {
     flex: 1,
     paddingVertical: 10,
     paddingHorizontal: 15,
-    borderRadius: 20,
-    backgroundColor: '#FBF8FE',
+    borderRadius: 24,
+    backgroundColor: '#F7F0FE',
     marginHorizontal: 5,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E6DEF2',
+    borderColor: '#EFE9FB',
   },
   activeToggle: {
-    backgroundColor: '#8A72D6',
-    borderColor: '#8A72D6',
+    backgroundColor: '#6D5BD0',
+    borderColor: '#8B7AC8',
   },
   toggleText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    color: '#4B4560',
   },
   activeToggleText: {
-    color: '#FBF8FE',
+    color: '#FFFFFF',
   },
   selectModeControls: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#FBF8FE',
+    backgroundColor: '#F7F0FE',
     alignItems: 'center',
     gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E6DEF2',
+    borderBottomColor: '#EFE9FB',
   },
-  selectModeButton: {
+  selectAllBox: {
     minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#7FB894',
-  },
-  selectModeButtonActive: {
-    backgroundColor: '#7FB894',
-  },
-  selectModeButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#7FB894',
-  },
-  selectModeButtonTextActive: {
-    color: '#FBF8FE',
-  },
-  selectAllButton: {
-    minHeight: 44,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 15,
-    backgroundColor: '#FBF8FE',
+    borderRadius: 20,
+    backgroundColor: '#F7F0FE',
+    borderWidth: 1,
+    borderColor: '#E7E4FB',
+  },
+  selectCancelButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 'auto',
   },
   selectAllButtonText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#666',
+    color: '#4B4560',
   },
   deleteButton: {
     minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#8A72D6',
+    borderRadius: 24,
+    backgroundColor: '#6D5BD0',
   },
   deleteButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FBF8FE',
+    color: '#FFFFFF',
   },
   selectedMessageItem: {
-    backgroundColor: '#F3ECFB',
+    backgroundColor: '#F6F0FC',
     borderLeftWidth: 4,
-    borderLeftColor: '#A589E8',
+    borderLeftColor: '#B3A6E6',
   },
   selectionCheckbox: {
     position: 'absolute',
@@ -1128,10 +1309,10 @@ const styles = StyleSheet.create({
   checkbox: {
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 2,
-    borderColor: '#ccc',
-    backgroundColor: '#FBF8FE',
+    borderColor: '#E7E4FB',
+    backgroundColor: '#F7F0FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1140,45 +1321,8 @@ const styles = StyleSheet.create({
     borderColor: '#7FB894',
   },
   checkmark: {
-    color: '#FBF8FE',
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
-  },
-  chatDeleteButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#8A72D6',
-  },
-  chatDeleteButtonActive: {
-    backgroundColor: '#8A72D6',
-  },
-  chatDeleteButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#8A72D6',
-  },
-  chatDeleteButtonTextActive: {
-    color: '#FBF8FE',
-  },
-  deleteIndicator: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    zIndex: 1,
-    backgroundColor: '#8A72D6',
-    borderRadius: 12,
-    padding: 4,
-  },
-  deleteIcon: {
-    fontSize: 16,
-  },
-  chatDeleteModeItem: {
-    backgroundColor: '#F7F2FC',
-    borderLeftWidth: 4,
-    borderLeftColor: '#8A72D6',
   },
 });
