@@ -79,6 +79,18 @@ export interface PushNotificationToken {
   created_at?: string;
 }
 
+
+/** Push token save hua ya kahan ruka, Settings footer mein dikhta hai
+ * taaki band-app notification na aaye to wajah phone par hi saaf ho.
+ * Token khud kabhi save/dikhaya nahi jaata, sirf haalat. */
+export const PUSH_STATUS_KEY = 'push-token-status';
+async function recordPushStatus(status: string): Promise<void> {
+  try {
+    const { default: AsyncStorage } = await import('@react-native-async-storage/async-storage');
+    await AsyncStorage.setItem(PUSH_STATUS_KEY, status);
+  } catch { /* haalat na likhe to bhi app normal */ }
+}
+
 const pendingRegistrations = new Map<string, Promise<string | null>>();
 const loggingOutAccounts = new Set<string>();
 const savedTokens = new Map<string, string>();
@@ -185,6 +197,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
       };
     }
     if (!permissionStatus.granted) {
+      await recordPushStatus('Notifications off');
       logger.info('Push notification permission not granted. Skipping token registration.');
       return null;
     }
@@ -204,7 +217,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
         if (attempt < 2) await new Promise((r) => setTimeout(r, 2000));
       }
     }
-    if (!deviceToken) return null;
+    if (!deviceToken) { await recordPushStatus('Notifications setup pending'); return null; }
     if (Platform.OS === 'android' && deviceToken.type !== 'fcm') {
       logger.warn('Device push token is not an FCM token');
       return null;
@@ -231,12 +244,14 @@ async function registerPushToken(userId: string): Promise<string | null> {
       );
 
     if (dbError) {
+      await recordPushStatus('Notifications save failed');
       logger.warn('Failed to persist push token');
       return null;
     }
     savedTokens.set(userId, token);
     lastRegisteredUserId = userId;
     watchPushTokenChanges(Notifications);
+    await recordPushStatus('Notifications on');
     logger.info('Push token persisted to database');
 
   } catch {

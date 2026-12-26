@@ -184,7 +184,8 @@
         }
       ],
       "./plugins/withCameraPermission",
-      "./plugins/withOta"
+      "./plugins/withOta",
+      "./plugins/withGoogleServices"
     ],
     "experiments": {
       "typedRoutes": true
