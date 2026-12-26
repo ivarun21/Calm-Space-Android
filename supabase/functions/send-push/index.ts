@@ -1,11 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { acceptedPushTickets } from './tickets.ts'
+import { isFcmToken, parseServiceAccount, sendFcm } from './fcm.ts'
 import { bearerToken, createDedupe, createRateLimiter, JSON_HEADERS, readJsonBody } from '../_shared/guard.ts'
 
-const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const EXPO_TOKEN_PATTERN = /^(?:ExpoPushToken|ExponentPushToken)\[[A-Za-z0-9_-]+\]$/
 const MAX_MESSAGE_AGE_MS = 15 * 60 * 1000
 
 const json = (status: number, result: Record<string, unknown>) =>
@@ -24,6 +22,10 @@ serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (!url || !serviceKey) return json(503, { error: 'SERVICE_UNAVAILABLE' })
+  // Direct FCM V1: service account sirf Supabase secret mein.
+  // Secret na ho to pehle hi ruk jao, dedupe kharch na ho.
+  const fcmAccount = parseServiceAccount(Deno.env.get('FCM_SERVICE_ACCOUNT_JSON'))
+  if (!fcmAccount) return json(503, { error: 'PUSH_NOT_CONFIGURED' })
 
   try {
     const supabase = createClient(url, serviceKey)
@@ -296,34 +298,21 @@ serve(async (req) => {
       }
       if (!recipientIds.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
       const { data: tokenRows, error: dbError } = await supabase.from('push_tokens')
-        .select('push_token').in('user_id', recipientIds).limit(1000)
+        .select('push_token').in('user_id', recipientIds).eq('platform', 'android').limit(1000)
       if (dbError) return json(503, { error: 'SERVICE_UNAVAILABLE' })
-      const expoTokens = [...new Set((tokenRows ?? [])
+      const fcmTokens = [...new Set((tokenRows ?? [])
         .map((row: { push_token: unknown }) => row.push_token)
-        .filter((v): v is string => typeof v === 'string' && EXPO_TOKEN_PATTERN.test(v)))]
-      if (!expoTokens.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
-      let accepted = 0
-      for (let i = 0; i < expoTokens.length; i += 100) {
-        const chunk = expoTokens.slice(i, i + 100)
-        const response = await fetch(EXPO_PUSH_URL, {
-          method: 'POST',
-          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-          body: JSON.stringify(chunk.map(to => ({
-            to, sound: 'default', title, body, channelId, priority: 'high',
-            data: { type: event.type, id: eventId },
-          }))),
-        })
-        if (!response.ok) return json(502, { error: 'PUSH_PROVIDER_FAILED' })
-        let tickets: unknown
-        try { tickets = await response.json() } catch {
-          return json(502, { error: 'INVALID_PUSH_PROVIDER_RESPONSE' })
-        }
-        if (!acceptedPushTickets(tickets, chunk.length)) {
-          return json(502, { error: 'PUSH_PROVIDER_REJECTED' })
-        }
-        accepted += chunk.length
+        .filter(isFcmToken))]
+      if (!fcmTokens.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
+      const result = await sendFcm(fcmAccount, fcmTokens, {
+        title, body, channelId, data: { type: String(event.type), id: eventId },
+      })
+      if (!result) return json(502, { error: 'PUSH_PROVIDER_FAILED' })
+      if (result.deadTokens.length) {
+        await supabase.from('push_tokens').delete().in('push_token', result.deadTokens)
       }
-      return json(200, { success: true, status: 'accepted', ticketCount: accepted })
+      if (!result.accepted) return json(502, { error: 'PUSH_PROVIDER_REJECTED' })
+      return json(200, { success: true, status: 'accepted', ticketCount: result.accepted })
     }
 
     if (!Array.isArray(userIds) || userIds.length !== 1 ||
@@ -370,41 +359,28 @@ serve(async (req) => {
       .from('push_tokens')
       .select('push_token')
       .eq('user_id', userIds[0])
+      .eq('platform', 'android')
       .limit(20)
     if (dbError) return json(503, { error: 'SERVICE_UNAVAILABLE' })
 
-    const expoTokens = [...new Set((tokenRows ?? [])
+    const fcmTokens = [...new Set((tokenRows ?? [])
       .map((row: { push_token: unknown }) => row.push_token)
-      .filter((value): value is string => typeof value === 'string' && EXPO_TOKEN_PATTERN.test(value)))]
-    if (!expoTokens.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
+      .filter(isFcmToken))]
+    if (!fcmTokens.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
 
-    const response = await fetch(EXPO_PUSH_URL, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      // One message per token gives an independently checkable push ticket.
-      body: JSON.stringify(expoTokens.map(to => ({
-        to,
-        sound: 'default',
-        title: 'New message',
-        body: 'You have a new message',
-        channelId: 'messages', priority: 'high', data: { type: 'message', senderId: auth.user.id },
-      }))),
+    // Message ka content kabhi nahi, sirf naam-jaisa fixed text.
+    const result = await sendFcm(fcmAccount, fcmTokens, {
+      title: 'New message',
+      body: 'You have a new message',
+      channelId: 'messages',
+      data: { type: 'message', senderId: auth.user.id },
     })
-    if (!response.ok) return json(502, { error: 'PUSH_PROVIDER_FAILED' })
-    let tickets: unknown
-    try {
-      tickets = await response.json()
-    } catch {
-      return json(502, { error: 'INVALID_PUSH_PROVIDER_RESPONSE' })
+    if (!result) return json(502, { error: 'PUSH_PROVIDER_FAILED' })
+    if (result.deadTokens.length) {
+      await supabase.from('push_tokens').delete().in('push_token', result.deadTokens)
     }
-    if (!acceptedPushTickets(tickets, expoTokens.length)) {
-      return json(502, { error: 'PUSH_PROVIDER_REJECTED' })
-    }
-    // Expo acceptance is not delivery. Receipts must still be checked later.
-    return json(200, { success: true, status: 'accepted', ticketCount: expoTokens.length })
+    if (!result.accepted) return json(502, { error: 'PUSH_PROVIDER_REJECTED' })
+    return json(200, { success: true, status: 'accepted', ticketCount: result.accepted })
   } catch {
     console.error('send-push failed')
     return json(500, { error: 'INTERNAL_SERVER_ERROR' })

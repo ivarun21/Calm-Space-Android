@@ -21,7 +21,7 @@ jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
   getPermissionsAsync: jest.fn(),
-  getExpoPushTokenAsync: jest.fn(),
+  getDevicePushTokenAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(),
   getAllScheduledNotificationsAsync: jest.fn(),
@@ -45,7 +45,7 @@ jest.mock('@/lib/supabase', () => ({
 describe('push token registration', () => {
   const channel = Notifications.setNotificationChannelAsync as jest.Mock;
   const getPermissions = Notifications.getPermissionsAsync as jest.Mock;
-  const getToken = Notifications.getExpoPushTokenAsync as jest.Mock;
+  const getToken = Notifications.getDevicePushTokenAsync as jest.Mock;
   const authGetUser = supabase.auth.getUser as jest.Mock;
   const from = supabase.from as jest.Mock;
   const upsert = jest.fn();
@@ -60,7 +60,7 @@ describe('push token registration', () => {
     jest.clearAllMocks();
     channel.mockResolvedValue(undefined);
     getPermissions.mockResolvedValue({ granted: true });
-    getToken.mockResolvedValue({ data: 'ExpoPushToken[test-token]' });
+    getToken.mockResolvedValue({ type: 'fcm', data: 'fcm-device-token-1234567890' });
     authGetUser.mockResolvedValue({ data: { user: { id: 'user-one' } }, error: null });
     from.mockReturnValue({ upsert });
     upsert.mockResolvedValue({ error: null });
@@ -73,14 +73,14 @@ describe('push token registration', () => {
   });
 
   it('creates the Android channel before checking permission', async () => {
-    expect(await registerForPushNotificationsAsync('user-one')).toBe('ExpoPushToken[test-token]');
+    expect(await registerForPushNotificationsAsync('user-one')).toBe('fcm-device-token-1234567890');
     expect(channel.mock.invocationCallOrder[0]).toBeLessThan(getPermissions.mock.invocationCallOrder[0]);
     expect(getPermissions.mock.invocationCallOrder[0]).toBeLessThan(getToken.mock.invocationCallOrder[0]);
   });
 
-  it('passes the explicit Expo Push project ID without requiring an EAS build', async () => {
+  it('direct FCM device token leta hai, Expo project ID nahi chahiye', async () => {
     await registerForPushNotificationsAsync('user-one');
-    expect(getToken).toHaveBeenCalledWith({ projectId: 'test-project' });
+    expect(getToken).toHaveBeenCalledWith();
   });
 
   it('does not report a token as registered when database persistence fails', async () => {
