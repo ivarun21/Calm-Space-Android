@@ -11,20 +11,31 @@ import { subscribeWithResubscribe, uniqueChannelName } from "@/lib/realtimeChann
 import { clearLocalAccountData } from "@/lib/sessionLogout";
 import { runAppMaintenance } from "@/lib/appMaintenance";
 import { isAdminAccountEmail } from "@/lib/adminAccount";
+import { withNetworkTimeout } from "@/lib/networkTimeout";
 
 type AuthData = {
     session: Session | null;
     loading: boolean;
+    // Session check time par pakka jawab na de to true: loader
+    // hamesha nahi ghoomega, Try again wala saaf rasta dikhega.
+    // Ye logout nahi hai: khaali/der wala jawab session khatm
+    // nahi maanta, pakka jawab aate hi ye band ho jata hai.
+    sessionCheckFailed: boolean;
+    retrySessionCheck: () => void;
 };
 const AuthContext = createContext<AuthData>({
     session: null,
     loading: true,
+    sessionCheckFailed: false,
+    retrySessionCheck: () => undefined,
 });
 
 
 export default function AuthProvider({ children }: PropsWithChildren) {
     const [session, setSession] = useState<Session | null>(null);
     const [loading, setLoading] = useState(true);
+    const [sessionCheckFailed, setSessionCheckFailed] = useState(false);
+    const [sessionRetryNonce, setSessionRetryNonce] = useState(0);
     const sessionKeyRef = useRef<string | null>(null);
 
     // Supabase fires INITIAL_SESSION, getSession() and TOKEN_REFRESHED with
@@ -38,6 +49,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             setSession(nextSession);
         }
         setLoading(false);
+        setSessionCheckFailed(false);
     };
 
     useEffect(() => {
@@ -57,21 +69,24 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             applySession(nextSession);
         });
 
-        void supabase.auth.getSession()
+        // Bandha intezaar: getSession atak jaye to loading hamesha
+        // nahi ghoomega. Time khatm hona logout nahi hai: session
+        // khaali maan kar login par nahi bhejte, sirf Try again
+        // wala rasta dikhta hai aur pakka jawab (auth event ya
+        // retry) aate hi app wahi se aage badhta hai.
+        void withNetworkTimeout(
+            supabase.auth.getSession(), 10_000, 'Session check',
+        )
             .then(({ data, error }) => {
                 if (!mounted || authEventReceived) return;
                 if (error) logger.warn('Unable to restore auth session');
+                authEventReceived = true;
                 applySession(data.session);
             })
             .catch(() => {
-                if (mounted) logger.warn('Unable to restore auth session');
-            })
-            .finally(() => {
-                // getSession pakka jawab de chuka hai (session ho ya
-                // na ho), ab loading band karna surakshit hai.
                 if (mounted && !authEventReceived) {
-                    authEventReceived = true;
-                    setLoading(false);
+                    logger.warn('Unable to restore auth session');
+                    setSessionCheckFailed(true);
                 }
             });
 
@@ -82,13 +97,19 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         // jawab aate hi loading band hoti hai.
         const loadingFallback = setTimeout(() => {
             if (!mounted || authEventReceived) return;
-            void supabase.auth.getSession()
+            void withNetworkTimeout(
+                supabase.auth.getSession(), 10_000, 'Session check',
+            )
                 .then(({ data }) => {
                     if (!mounted || authEventReceived) return;
                     authEventReceived = true;
                     applySession(data.session);
                 })
-                .catch(() => undefined);
+                .catch(() => {
+                    if (mounted && !authEventReceived) {
+                        setSessionCheckFailed(true);
+                    }
+                });
         }, 2500);
 
         // Token refresh sirf app khula ho tab: background mein band,
@@ -107,7 +128,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             appStateSub.remove();
             authListener.subscription.unsubscribe();
         };
-    }, []);
+    }, [sessionRetryNonce]);
 
     // Only register once when the signed-in user changes, not on every
     // TOKEN_REFRESHED or repeated auth callback.
@@ -200,7 +221,18 @@ export default function AuthProvider({ children }: PropsWithChildren) {
 
     // Value memo: har render par naya object banta tha, isliye
     // useAuth wali har screen bina wajah dobara render hoti thi.
-    const value = useMemo(() => ({ session, loading }), [session, loading]);
+    const retrySessionCheck = () => {
+        setSessionCheckFailed(false);
+        setLoading(true);
+        setSessionRetryNonce((nonce) => nonce + 1);
+    };
+    const value = useMemo(
+        () => ({ session, loading, sessionCheckFailed, retrySessionCheck }),
+        // retrySessionCheck har render naya banta hai; asal badlav
+        // upar wale teen state se hi aata hai.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [session, loading, sessionCheckFailed, sessionRetryNonce],
+    );
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -43,12 +43,14 @@ describe('compulsory profile details gate', () => {
     expect(gate).toContain('checkPhoneExists');
   });
 
-  it('restore page is skippable only after a clear warning', () => {
+  it('restore skip par purana data delete kabhi nahi (26 Dec 2026)', () => {
     const gate = read('components/RecoveryPinGate.tsx');
     expect(gate).toContain('Skip restore');
-    expect(gate).toContain('your old private data will be deleted');
-    expect(gate).toContain('Yes, Delete My Old Data');
-    expect(gate).toContain('startFreshPrivateData');
+    expect(gate).toContain('will not be deleted');
+    expect(gate).toContain('Continue Without Restoring');
+    expect(gate).toContain('keepOldPrivateDataAfterSkip');
+    expect(gate).not.toContain('Delete My Old Data');
+    expect(gate).not.toContain('startFreshPrivateData');
   });
 
   it('notification text is English in the app and send-push', () => {

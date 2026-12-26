@@ -39,6 +39,7 @@ import { readCachedRole, saveCachedRole } from '@/lib/roleCache';
 import { useAppUsageTracking } from '@/lib/appUsage';
 import { useScreenActivityLogging } from '@/lib/screenActivity';
 import { startOtaUpdates } from '@/lib/ota';
+import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { topSafePadding } from '@/lib/topSafePadding';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
@@ -69,7 +70,7 @@ TextInputDefaults.defaultProps = {
  * instead of guessing an area.
  */
 function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
-  const { session, loading: sessionLoading } = useAuth();
+  const { session, loading: sessionLoading, sessionCheckFailed, retrySessionCheck } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const navigationState = useRootNavigationState();
@@ -94,6 +95,8 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   const roleCacheRef = useRef<{ userId: string; type: string | null } | null>(null);
   const loginRedirectRef = useRef<{ key: string; at: number } | null>(null);
   const [redirectRetryNonce, setRedirectRetryNonce] = useState(0);
+  const [roleCheckFailed, setRoleCheckFailed] = useState(false);
+  const [roleRetryNonce, setRoleRetryNonce] = useState(0);
   // Bumped when the app returns to the foreground so a role change or
   // a factor enrolled/removed elsewhere is picked up without restart.
   const [foregroundNonce, setForegroundNonce] = useState(0);
@@ -114,13 +117,15 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // app dikhta rehta hai (token refresh par loader flash nahi).
   const [mfa, setMfa] = useState<{
     checkKey: string | null;
-    status: 'checking' | 'clear' | 'challenge';
+    status: 'checking' | 'clear' | 'challenge' | 'error';
     factorId: string | null;
     clearedUserId: string | null;
   }>({ checkKey: null, status: 'checking', factorId: null, clearedUserId: null });
+  const [mfaRetryNonce, setMfaRetryNonce] = useState(0);
+  const [gateSignOutBusy, setGateSignOutBusy] = useState(false);
   const mfaCheckKey = userId
-    ? `${userId}:${accessToken ?? ''}:${foregroundNonce}` : null;
-  const mfaStatus: 'checking' | 'clear' | 'challenge' = !userId
+    ? `${userId}:${accessToken ?? ''}:${foregroundNonce}:${mfaRetryNonce}` : null;
+  const mfaStatus: 'checking' | 'clear' | 'challenge' | 'error' = !userId
     ? 'clear'
     : mfa.checkKey === mfaCheckKey
       ? mfa.status
@@ -151,6 +156,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     if (!userId) {
       setMfa({ checkKey: null, status: 'checking', factorId: null, clearedUserId: null });
       setRole(null);
+      setRoleCheckFailed(false);
     }
   }
 
@@ -158,13 +164,14 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     if (!userId) return;
     let cancelled = false;
     void (async () => {
-      // Slow network par check ka time kam pad jata tha aur error
-      // screen aa jati thi. Ab check apne aap dobara try karta hai,
-      // tab tak sirf loading circle dikhta hai. Gate fail-closed hi
-      // rehta hai: pakka jawab mile bina protected screen nahi
-      // khulti, lekin user ko Retry dabana bhi nahi padta.
-      const timeouts = [8000, 12000, 20000, 30000];
-      for (let attempt = 0; !cancelled; attempt++) {
+      // Slow network par check apne aap dobara try karta hai, lekin
+      // bandhi baar: pehle ye hamesha ke liye ghoomta rehta tha aur
+      // user loader par atka rehta tha, bahar nikalne ka rasta hi
+      // nahi tha. Ab kuch try ke baad saaf screen aati hai: Try
+      // again ya Sign out. Gate fail-closed hi rehta hai: pakka
+      // jawab mile bina protected screen kabhi nahi khulti.
+      const timeouts = [8000, 12000, 20000];
+      for (let attempt = 0; attempt < timeouts.length && !cancelled; attempt++) {
         const state = await withNetworkTimeout(
           getMfaState(),
           timeouts[Math.min(attempt, timeouts.length - 1)],
@@ -181,6 +188,13 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             status: gate.status,
             factorId: gate.status === 'challenge' ? gate.factorId : null,
             clearedUserId: gate.status === 'clear' ? userId : null,
+          });
+          return;
+        }
+        if (attempt === timeouts.length - 1) {
+          setMfa({
+            checkKey: mfaCheckKey, status: 'error',
+            factorId: null, clearedUserId: null,
           });
           return;
         }
@@ -207,17 +221,35 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     } finally { setMfaBusy(false); }
   };
 
+  // MFA page se bahar nikalne ka rasta hamesha milega (Varun,
+  // 26 Dec 2026): code bina andar nahi, lekin sign out kabhi
+  // band nahi. Server sign-out atak jaye to phone wala session
+  // bhi khatm karke login par bhejo, user atka na rahe.
+  const signOutFromGate = async () => {
+    if (gateSignOutBusy) return;
+    setGateSignOutBusy(true);
+    setMfaCode('');
+    setMfaError(null);
+    try {
+      await signOutCurrentSession();
+    } catch {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    } finally {
+      setGateSignOutBusy(false);
+    }
+  };
+
   const fetchRole = useCallback(async (forUserId: string, background: boolean) => {
     const seq = ++roleFetchSeqRef.current;
-    // Slow network par ek 4-second try haar maan kar error screen
-    // dikha deti thi aur app wahi atak jata tha. Ab check sahi time
-    // leta hai aur apne aap dobara try karta hai: peeche cache wala
-    // role ho to home khula rehta hai, na ho to sirf loading circle
-    // ghoomta hai. Error screen kabhi nahi aati.
+    // Slow network par check sahi time leta hai aur apne aap
+    // dobara try karta hai, lekin bandhi baar: pehle cache na ho
+    // to ye hamesha ghoomta rehta tha aur user loader par atka
+    // rehta tha. Cache wala role ho to home turant khula rehta
+    // hai (background refresh), cache na ho aur saari try fail
+    // ho jayein to Try again / Sign out wali saaf screen aati
+    // hai. Role guess karke koi panel kabhi nahi khulta.
     const timeouts = [8000, 12000, 20000, 30000];
-    // Background refresh (role pehle se pata hai) kuch try karke ruk
-    // jata hai, agli foreground/session change par phir try hoga.
-    const maxAttempts = background ? 4 : Number.POSITIVE_INFINITY;
+    const maxAttempts = background ? 4 : 3;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const { data, error } = await withNetworkTimeout(
         supabase.from('profiles').select('type').eq('id', forUserId).maybeSingle(),
@@ -230,10 +262,15 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         const type = typeof data?.type === 'string' ? data.type : null;
         roleCacheRef.current = { userId: forUserId, type };
         void saveCachedRole(forUserId, type);
+        setRoleCheckFailed(false);
         setRole({ userId: forUserId, type });
         return;
       }
       logger.warn('Navigation guard role fetch failed, retrying');
+      if (attempt === maxAttempts - 1) {
+        if (!background) setRoleCheckFailed(true);
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** attempt, 15000)));
       if (roleForUserRef.current !== forUserId || roleFetchSeqRef.current !== seq) return;
     }
@@ -270,7 +307,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, accessToken, foregroundNonce, fetchRole]);
+  }, [userId, accessToken, foregroundNonce, fetchRole, roleRetryNonce]);
 
   // Admin account apna role switch kare to guard ka cache usi pal
   // naya type le le. Warna purana type naye panel ko galat area
@@ -331,6 +368,53 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     router.replace('/');
   }, [decision.action, navigationState?.key, router, segments, userId, redirectRetryNonce]);
 
+  // Check fail wali saaf screen: loader hamesha nahi ghoomega.
+  // Try again wahi check dobara chalata hai; Sign out hamesha
+  // milega jahan session hai. Andar ka rasta check pakka hue
+  // bina kabhi nahi khulta (fail-closed).
+  const gateErrorOverlay = (
+    title: string, body: string, onRetry: () => void,
+    showSignOut: boolean, zIndex: number,
+  ) => (
+    <LinearGradient
+      colors={Colors.backgroundGradient}
+      locations={Colors.backgroundGradientLocations}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
+      accessibilityViewIsModal
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex, elevation: 28, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1E7FA', padding: 24, paddingTop: topSafePadding(24, 24) }}
+    >
+      <Text style={{ color: '#171233', fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 8, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+        {title}
+      </Text>
+      <Text style={{ color: '#4B4560', fontSize: 15, textAlign: 'center', marginBottom: 20, maxWidth: 340 }}>
+        {body}
+      </Text>
+      <TouchableOpacity
+        onPress={onRetry}
+        disabled={gateSignOutBusy}
+        accessibilityRole="button"
+        accessibilityLabel="Try again"
+        style={{ backgroundColor: '#5B4BC4', paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, minHeight: 48, justifyContent: 'center', opacity: gateSignOutBusy ? 0.6 : 1 }}
+      >
+        <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Try again</Text>
+      </TouchableOpacity>
+      {showSignOut ? (
+        <TouchableOpacity
+          onPress={() => void signOutFromGate()}
+          disabled={gateSignOutBusy}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          style={{ minHeight: 48, justifyContent: 'center', marginTop: 8, paddingHorizontal: 24 }}
+        >
+          <Text style={{ color: '#2E6BD8', fontSize: 15, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+            {gateSignOutBusy ? 'Signing out...' : 'Sign out'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+    </LinearGradient>
+  );
+
   // The Stack stays mounted under an opaque overlay while the guard
   // decides: unmounting it would lose the navigation state the redirect
   // depends on, and the overlay keeps protected screens from flashing.
@@ -363,6 +447,23 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
       </Stack>
       {decision.action !== 'allow' && (
         <AppLoadingScreen overlay />
+      )}
+      {!userId && sessionLoading && sessionCheckFailed && gateErrorOverlay(
+        'Session check failed',
+        'We could not confirm your saved session. You have not been signed out. Check your connection and try again.',
+        retrySessionCheck, false, 95,
+      )}
+      {userId && roleCheckFailed && profileType === undefined && gateErrorOverlay(
+        'Account check failed',
+        'We could not load your account type. Check your connection and try again, or sign out and sign in again.',
+        () => { setRoleCheckFailed(false); setRoleRetryNonce((nonce) => nonce + 1); },
+        true, 92,
+      )}
+      {userId && mfaStatus === 'error' && gateErrorOverlay(
+        'Authenticator check failed',
+        'We could not confirm your authenticator status, so the app stays locked. Check your connection and try again, or sign out.',
+        () => setMfaRetryNonce((nonce) => nonce + 1),
+        true, 94,
       )}
       {userId && mfaStatus === 'checking' && decision.action === 'allow' && (
         <AppLoadingScreen overlay zIndex={90} elevation={28} />
@@ -405,6 +506,17 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             style={{ backgroundColor: '#5B4BC4', paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, minHeight: 48, justifyContent: 'center', opacity: mfaBusy || mfaCode.length !== 6 ? 0.6 : 1 }}
           >
             <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{mfaBusy ? 'Checking...' : 'Verify'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => void signOutFromGate()}
+            disabled={gateSignOutBusy || mfaBusy}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel and sign out"
+            style={{ minHeight: 48, justifyContent: 'center', marginTop: 8, paddingHorizontal: 24 }}
+          >
+            <Text style={{ color: '#2E6BD8', fontSize: 15, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+              {gateSignOutBusy ? 'Signing out...' : 'Cancel and sign out'}
+            </Text>
           </TouchableOpacity>
           </>
         </LinearGradient>

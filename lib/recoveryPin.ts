@@ -13,6 +13,7 @@ import {
   deriveKeyPairAsync,
   getOwnKeyPair,
   storeRestoredKeyPair,
+  wouldOverwriteOldPrivateData,
 } from '@/lib/privateData';
 
 // 6-digit recovery PIN: a wrapped copy of the private key is kept in
@@ -67,6 +68,11 @@ export async function setRecoveryPin(
   if (session && session.data?.session?.user?.id !== userId) return false;
   const pair = await getOwnKeyPair(userId);
   if (!pair) return false;
+  // Restore skip ke baad set kiya naya PIN purani band copy ko
+  // galat key se overwrite kabhi nahi karega: purana data band
+  // hai to ye save rukta hai, PIN phone par pending rehta hai
+  // aur purana data khulte hi sahi key band ho jati hai.
+  if (await wouldOverwriteOldPrivateData(userId, pair)) return false;
   const wrapped = await wrapKeyPairWithPin(email, pin, pair);
   if (!wrapped) return false;
   const { data, error } = (await withNetworkTimeout(
@@ -258,6 +264,9 @@ export async function saveAccountRecoveryWrap(
   if (session && session.data?.session?.user?.id !== userId) return false;
   const pair = await getOwnKeyPair(userId);
   if (!pair) return false;
+  // Dusri band copy bhi purani asal key ki hi rahegi: band data
+  // ke upar galat key ki copy kabhi nahi likhi jayegi.
+  if (await wouldOverwriteOldPrivateData(userId, pair)) return false;
   try {
     const { data, error } = await client.rpc('set_account_recovery_wrap', {
       p_secret: bytesToBase64(pair.secretKey),

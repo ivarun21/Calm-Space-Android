@@ -10,13 +10,11 @@ import {
   bindRestoredKeyToPassword, bindRestoredKeyToPasswordWhenReady,
   clearKeyRecoveryNeeded, getKeyRecoveryNeeded, getOwnKeyPair,
   isPinBindPending, isPinVerified, isPrivateKeyUnlockInFlight,
-  markPinVerified,
+  isPinRestoreSkipped, keepOldPrivateDataAfterSkip, markPinVerified,
   onPrivateKeyUnlockSettled, ownKeyMatchesPublished,
-  resumePendingPasswordWrapSave, startFreshPrivateData,
+  resumePendingPasswordWrapSave,
 } from '@/lib/privateData';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { journalEntriesKey, journalStorageKeys, toolkitGratitudeKey } from '@/lib/journalStorage';
-import { clearChatCacheForUser } from '@/lib/chatMessageCache';
 import {
   ensureAccountRecoveryWrap, hasRecoveryPin, isRecoveryPinSavePending,
   isValidRecoveryPin, resumePendingRecoveryPinSave,
@@ -99,6 +97,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [skippedRestore, setSkippedRestore] = useState(false);
   const [busy, setBusy] = useState(false);
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const onClearChangeRef = useRef(onClearChange);
@@ -145,6 +144,17 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       }
       if (recoveryNeeded) {
         if (!alive) return;
+        // Restore pehle skip kar chuke hain aur naya PIN set hai:
+        // PIN page har login par wapas nahi aayega. Purana data
+        // band hi dikhega, delete/overwrite kabhi nahi hoga;
+        // naya Forgot aane par hi PIN page ek baar phir aayega.
+        if (await isPinRestoreSkipped(userId)) {
+          if (!alive) return;
+          setSkippedRestore(true);
+          saveClearCache();
+          setMode('clear');
+          return;
+        }
         // PIN pehle hi verify ho chuka hai (bind pending
         // nishan) aur asal key phone par khuli hai: PIN page
         // dobara mat dikhao, flag saaf karke seedha Home.
@@ -235,6 +245,12 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
             && (await getOwnKeyPair(userId)) !== null;
           if (!alive) return;
           if (!open) {
+            // Skip kar chuke hain: band data safe hai, PIN page
+            // har entry par wapas nahi aayega.
+            if (await isPinRestoreSkipped(userId)) {
+              setSkippedRestore(true);
+              return;
+            }
             void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
             if (modeRef.current === 'clear' && !pinRef.current) setMode('restore');
             return;
@@ -266,6 +282,9 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       // to page wapas kabhi nahi aayega.
       if (await getKeyRecoveryNeeded(userId)) {
         if (modeRef.current !== 'clear') return;
+        // Skip kar chuke hain to PIN page wapas mat lao: purana
+        // data band aur safe hai, page sirf naye Forgot par aayega.
+        if (await isPinRestoreSkipped(userId)) return;
         if ((isPinVerified(userId) || await isPinBindPending(userId))
           && (await getOwnKeyPair(userId)) !== null) {
           await clearKeyRecoveryNeeded(userId);
@@ -291,7 +310,8 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       if (hasPin !== true) return;
       const open = await ownKeyMatchesPublished(userId)
         && (await getOwnKeyPair(userId)) !== null;
-      if (!open && !isPinVerified(userId) && modeRef.current === 'clear') setMode('restore');
+      if (!open && !isPinVerified(userId) && modeRef.current === 'clear'
+        && !(await isPinRestoreSkipped(userId))) setMode('restore');
     })();
   }), [userId]);
 
@@ -379,21 +399,16 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     void bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
   });
 
-  // Restore compulsory nahi hai (Varun, 23 Dec 2026): cross
-  // dabane par pehle saaf warning, confirm karne par purana
-  // private data hamesha ke liye chala jata hai aur fresh
-  // start hota hai. Naya Security PIN phir bhi compulsory hai.
+  // Restore skip kar sakte hain (Varun, 26 Dec 2026), lekin
+  // purana private data delete kabhi nahi hoga: server rows,
+  // purani band copy aur published key, sab waise hi rehte
+  // hain. Purana data purana PIN ya details restore kiye bina
+  // nahi khulega. Naya Security PIN phir bhi compulsory hai;
+  // woh purani band copy ko tab tak overwrite nahi karega jab
+  // tak purana data khul na jaye.
   const submitSkipRestore = () => run(async () => {
-    const ok = await startFreshPrivateData(userId).catch(() => false);
-    if (!ok) {
-      setError('Your old data could not be removed right now. Please check your connection and try again.');
-      return;
-    }
-    await AsyncStorage.multiRemove([
-      journalEntriesKey(userId), toolkitGratitudeKey(userId),
-      ...journalStorageKeys(userId),
-    ]).catch(() => null);
-    await clearChatCacheForUser(userId).catch(() => null);
+    await keepOldPrivateDataAfterSkip(userId);
+    setSkippedRestore(true);
     setPin('');
     setConfirmPin('');
     setPinRow('pin');
@@ -550,8 +565,9 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                   {mode === 'set' ? 'Set Your Security PIN' : 'Set a New Security PIN'}
                 </Text>
                 <Text style={styles.subtitle}>
-                  This 6-digit PIN protects your private data.
-                  Keep it safe and do not share it.
+                  {skippedRestore
+                    ? 'Your old private data is safe and has not been deleted. It will not open until you restore it with your old PIN or your details. This new PIN will not replace your old PIN protection until your old data is opened.'
+                    : 'This 6-digit PIN protects your private data. Keep it safe and do not share it.'}
                 </Text>
                 <PinBoxes label="Security PIN" value={pin} autoFocus showDigits inputRef={pinInputRef}
                   active={pinRow === 'pin'}
@@ -598,13 +614,13 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
               <>
                 <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Skip Restore?</Text>
                 <Text style={styles.subtitle}>
-                  If you skip, your old private data will be deleted
-                  forever. Your old messages, journal and mood history
-                  will not come back. You will start fresh with a new
-                  Security PIN.
+                  If you skip, your old private data will stay saved
+                  and will not be deleted. It will not open until you
+                  restore it with your old Security PIN or your
+                  details. You will set a new Security PIN to continue.
                 </Text>
                 {!!error && <Text style={styles.error}>{error}</Text>}
-                {button('Yes, Delete My Old Data', submitSkipRestore)}
+                {button('Continue Without Restoring', submitSkipRestore)}
                 {link('Go Back', () => { setError(null); setMode('restore'); })}
               </>
             )}

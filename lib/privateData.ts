@@ -185,11 +185,43 @@ export async function markKeyRecoveryNeeded(userId: string): Promise<void> {
   pinVerifiedUsers.delete(userId);
   await SecureStore.deleteItemAsync(`calm.pinBindPending.${userId}`)
     .catch(() => undefined);
+  await clearPinRestoreSkipped(userId);
   await setKeyRecoveryNeeded(userId, true);
 }
 
 export async function clearKeyRecoveryNeeded(userId: string): Promise<void> {
   await setKeyRecoveryNeeded(userId, false);
+}
+
+// Restore skip karne ka nishan (Varun, 26 Dec 2026): user bina
+// purana data khole aage badh sakta hai, lekin purana encrypted
+// data delete/overwrite kabhi nahi hoga. Nishan rehne par PIN
+// page har login par wapas nahi aata; purana data band hi
+// dikhta hai jab tak purana PIN ya details se restore na ho.
+// Naya Forgot aaye to nishan hat jata hai aur PIN page ek baar
+// phir aata hai.
+const pinRestoreSkippedKey = (userId: string) =>
+  `calm.pinRestoreSkipped.${userId}`;
+
+export async function markPinRestoreSkipped(userId: string): Promise<void> {
+  try {
+    await SecureStore.setItemAsync(pinRestoreSkippedKey(userId), '1');
+  } catch {
+    logger.warn('PIN restore skip mark save failed');
+  }
+}
+
+export async function isPinRestoreSkipped(userId: string): Promise<boolean> {
+  try {
+    return (await SecureStore.getItemAsync(pinRestoreSkippedKey(userId))) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function clearPinRestoreSkipped(userId: string): Promise<void> {
+  await SecureStore.deleteItemAsync(pinRestoreSkippedKey(userId))
+    .catch(() => undefined);
 }
 
 async function setKeyRecoveryNeeded(userId: string, needed: boolean): Promise<void> {
@@ -350,10 +382,15 @@ async function savePasswordKeyWrap(
  * par data khule aur PIN har baar na maange.
  */
 export async function bindRestoredKeyToPassword(userId: string): Promise<boolean> {
-  markPinVerified(userId);
   const pending = pendingPasswordPair.get(userId);
   const own = await getOwnKeyPair(userId);
   if (!own) return false;
+  // Restore skip ke baad naya PIN set ho to ye bind galat key ko
+  // naye password se band karke purani band copy overwrite kar
+  // deta tha aur recovery flag bhi saaf kar deta tha. Band
+  // purana data khula na ho to bind bilkul nahi hoga.
+  if (await wouldOverwriteOldPrivateData(userId, own)) return false;
+  markPinVerified(userId);
   if (!pending) {
     // Password wali key is session mein bani hi nahi (unlock
     // chal raha hai ya session restore hai): nishan laga do,
@@ -708,7 +745,15 @@ async function unlockPrivateDataInner(
  * Logout / account deletion: forget this account's private key on
  * the device (SecureStore + memory) and every cached public key.
  */
-export async function clearPrivateDataKeys(userId: string): Promise<void> {
+export async function clearPrivateDataKeys(
+  userId: string,
+  // Skip ke baad set kiya naya PIN purani band copy ko overwrite
+  // kiye bina phone par intezaar karta hai: aam logout par woh
+  // rakho, warna naya PIN bhool jayega aur purana data khulne
+  // par woh PIN kabhi band hi nahi hoga. Delete/block par
+  // caller false bhejta hai aur PIN bhi saaf ho jata hai.
+  keepPendingPin = false,
+): Promise<void> {
   // PIN verify ho chuka ho lekin band copy database mein save
   // hona baki ho, to logout se pehle woh save pakka karo:
   // warna asal key phone se hat jati thi aur agle login par
@@ -751,7 +796,9 @@ export async function clearPrivateDataKeys(userId: string): Promise<void> {
     // Database mein save hone ka intezaar karta PIN bhi phone
     // se hatao (lib/recoveryPin.ts wali copy), warna logout ke
     // baad bhi woh is phone par pada rahega.
-    await SecureStore.deleteItemAsync(`calm.pinPendingSave.${userId}`);
+    if (!keepPendingPin) {
+      await SecureStore.deleteItemAsync(`calm.pinPendingSave.${userId}`);
+    }
   } catch {
     logger.warn('Private key delete failed');
   }
@@ -873,6 +920,26 @@ export class PrivateDataLockedError extends Error {
 }
 
 /**
+ * Ye key purane band data ki asal key hai ya nahi, pakka check.
+ * True matlab is key se band/overwrite karna purana encrypted
+ * data kho dega: PIN wrap, dusri band copy aur nayi private
+ * save, teeno is par rukte hain. Recovery flag laga ho to
+ * published key se pakka milna zaroori hai (network fail par
+ * bhi roko); flag na ho to sirf pakka alag published key rokti
+ * hai, taaki register par pehla PIN set na ruke.
+ */
+export async function wouldOverwriteOldPrivateData(
+  userId: string,
+  pair: KeyPair,
+): Promise<boolean> {
+  // Taaza published key: cache me apni hi key padi ho to galat
+  // key bhi sahi lag sakti thi, isliye cache chhod kar check.
+  const published = await fetchPublicKeyFresh(userId).catch(() => null);
+  if (published) return published !== bytesToBase64(pair.publicKey);
+  return getKeyRecoveryNeeded(userId);
+}
+
+/**
  * Dusre user ke liye encrypt (message, booking reason). Plain kabhi
  * nahi bhejte: apni key na ho ya dusre ki public key na mile to
  * error, taaki database mein plain text ja hi na sake.
@@ -886,6 +953,17 @@ export async function encryptForUser(
   if (!own) {
     throw new PrivateDataLockedError(
       'Please sign out and sign in again to unlock private messages.',
+    );
+  }
+  // Purana data band hai (restore skip / Forgot ke baad) aur is
+  // phone ki key purani published key se pakki nahi milti, to
+  // nayi private cheez galat key se band karke purani row par
+  // likhna purana data hamesha ke liye kho dega. Aisi haalat
+  // mein save roko, purana data waisa hi rakho: pehle purana
+  // PIN ya details se restore karo, phir naya save hoga.
+  if (await wouldOverwriteOldPrivateData(currentUserId, own)) {
+    throw new PrivateDataLockedError(
+      'Your old private data is locked and safe. Restore it with your Security PIN before saving new private data.',
     );
   }
   const otherPublic = otherUserId === currentUserId
@@ -1260,6 +1338,7 @@ export async function storeRestoredKeyPair(
   await Promise.all([
     storeKeyPair(userId, pair),
     setKeyRecoveryNeeded(userId, false),
+    clearPinRestoreSkipped(userId),
   ]);
   cachePublicKey(userId, bytesToBase64(pair.publicKey));
   // Public key publish peeche chalta rahega: key phone par aa
@@ -1270,30 +1349,28 @@ export async function storeRestoredKeyPair(
 }
 
 /**
- * Restore skip karne par fresh start (Varun, 23 Dec 2026):
- * apna journal, gratitude aur mood history server se delete,
- * phir nayi key. Purane messages ka cipher text nayi key se
- * kabhi nahi khulega, isliye woh bhi hamesha ke liye band ho
- * jata hai. Koi step fail ho to skip ruk jata hai, aadha
- * delete karke aage nahi badhta.
+ * Restore skip karne par purana data surakshit rakho (Varun,
+ * 26 Dec 2026): pehle yahan journal, gratitude aur mood server
+ * se delete hote the aur nayi key publish ho jati thi, purana
+ * data hamesha ke liye chala jata tha. Rule ab pakka hai: data
+ * delete kabhi nahi. Skip par kuch delete nahi hota, nayi key
+ * publish nahi hoti, purani band copy bhi waisi hi rehti hai.
+ * Purana data purana PIN ya details restore kiye bina nahi
+ * khulega, lekin safe rahega. Naya PIN set ho to woh purani
+ * band copy ko tab tak overwrite nahi karega jab tak purana
+ * data khul na jaye (wouldOverwriteOldPrivateData).
  */
-export async function startFreshPrivateData(userId: string): Promise<boolean> {
-  const tables = ['journal_entries', 'gratitude_entries', 'mood_entries'] as const;
-  for (const table of tables) {
-    const { error } = await withNetworkTimeout(
-      supabase.from(table).delete().eq('user_id', userId),
-      AUTH_TIMEOUTS.lookupMs, 'Old data delete',
-    ).then((r) => r, () => ({ error: new Error('network') }));
-    if (error) return false;
-  }
-  const pair = nacl.box.keyPair();
-  const fresh = { publicKey: pair.publicKey, secretKey: pair.secretKey };
-  await storeKeyPair(userId, fresh);
-  cachePublicKey(userId, bytesToBase64(fresh.publicKey));
-  const published = await publishPublicKey(userId, bytesToBase64(fresh.publicKey));
-  if (!published) return false;
-  await setKeyRecoveryNeeded(userId, false);
+export async function keepOldPrivateDataAfterSkip(
+  userId: string,
+): Promise<boolean> {
+  await markPinRestoreSkipped(userId);
   return true;
+}
+
+// Purana naam sirf purane caller/test ke liye hai; kaam ab
+// delete wala bilkul nahi hai, upar wala surakshit rasta hi hai.
+export async function startFreshPrivateData(userId: string): Promise<boolean> {
+  return keepOldPrivateDataAfterSkip(userId);
 }
 
 /** Is phone ki key published key se milti hai ya nahi (data khula hai?). */

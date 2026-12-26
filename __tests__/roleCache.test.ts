@@ -75,11 +75,13 @@ describe('verify-account error kabhi nahi dikhta', () => {
   });
 });
 
-describe('sign out sirf Settings me (Varun, 22 Dec)', () => {
-  it('loading/PIN/MFA screen par Back to login escape button nahi', () => {
-    expect(read('app/_layout.tsx')).not.toContain('Back to login');
+describe('sign out ke raste (Varun, 22 + 26 Dec)', () => {
+  it('PIN screen par escape nahi, MFA page par Cancel and sign out hai', () => {
     expect(read('components/RecoveryPinGate.tsx')).not.toContain('Back to login');
     expect(read('components/RecoveryPinGate.tsx')).toContain('Forgot PIN?');
+    // 26 Dec: authenticator page se exit hamesha milega, lekin
+    // code bina andar nahi (fail-closed waisa hi hai).
+    expect(read('app/_layout.tsx')).toContain('Cancel and sign out');
   });
 
   it('Logout button teeno Settings me hai', () => {

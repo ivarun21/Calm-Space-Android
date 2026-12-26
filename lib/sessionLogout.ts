@@ -55,7 +55,9 @@ export async function clearLocalAccountData(
     ...(keepLoginSpeedCache ? [] : [clearCachedRole()]),
     clearChatCacheForUser(userId),
     clearScreenCacheForUser(userId),
-    clearPrivateDataKeys(userId),
+    // Aam logout par skip-ke-baad wala pending naya PIN rakho;
+    // delete/block par woh bhi saaf (keepLoginSpeedCache false).
+    clearPrivateDataKeys(userId, keepLoginSpeedCache),
   ]);
   try {
     const savedKeys = await AsyncStorage.getAllKeys();
