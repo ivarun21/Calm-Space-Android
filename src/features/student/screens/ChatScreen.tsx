@@ -54,7 +54,7 @@ import {
   clearCachedConversation,
 } from '@/lib/chatMessageCache';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { ChatFadeIn, ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 import { AutoRetry } from '@/components/AutoRetry';
 
@@ -150,7 +150,7 @@ export default function Chat() {
     resolvedParticipantId !== signedInUserId ? signedInUserId + ':' + resolvedParticipantId : null;
   const activeChatKeyRef = useRef(chatKey);
   const [displayedChatKey, setDisplayedChatKey] = useState<string | null>(null);
-  // Pehla load pura hone tak empty state nahi: skeleton dikhega.
+  // Pehla load pura hone tak empty state nahi: loading dikhega.
   const [settledChatKey, setSettledChatKey] = useState<string | null>(null);
   const [failedChatKey, setFailedChatKey] = useState<string | null>(null);
   const displayedChatKeyRef = useRef<string | null>(null);
@@ -1145,8 +1145,8 @@ export default function Chat() {
           onScroll={handleScroll}
           scrollEventThrottle={100}
           ListEmptyComponent={
-            chatBodyState === 'skeleton' ? (
-              <ChatLoadingSkeleton />
+            chatBodyState === 'loading' ? (
+              <ChatLoading />
             ) : chatBodyState === 'error' ? (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
                 <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>Could not load messages. Check your connection and try again.</Text>

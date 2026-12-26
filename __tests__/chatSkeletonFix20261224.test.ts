@@ -4,7 +4,7 @@ import * as path from 'path';
 const root = path.join(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-describe('chat skeleton fix 2026-12-24', () => {
+describe('chat loading fix 2026-12-26', () => {
   it.each([
     'src/features/student/screens/MessagesScreen.tsx',
     'src/features/expert/screens/ConsultationScreen.tsx',
@@ -19,7 +19,7 @@ describe('chat skeleton fix 2026-12-24', () => {
     expect(src).not.toContain("backgroundColor: '#F0E7FA'");
   });
 
-  it('skeleton ke peeche home jaisa gradient dikhta hai', () => {
+  it('loading ke peeche home jaisa gradient dikhta hai', () => {
     expect(read('components/chat/ChatLoadingSkeleton.tsx'))
       .toContain("backgroundColor: 'transparent'");
   });

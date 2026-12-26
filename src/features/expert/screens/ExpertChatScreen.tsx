@@ -45,7 +45,7 @@ import { useComposerBottomPadding, useKeyboardComposerInset } from '@/lib/useCom
 import { peekCachedMessages, loadCachedMessages, saveCachedMessages } from '@/lib/chatMessageCache';
 import { parseChatParticipantReference } from '@/lib/chatParticipantSafety';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatFadeIn, ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { ChatFadeIn, ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
@@ -640,8 +640,8 @@ export default function ExpertChatPage() {
 
             {/* Messages Area */}
             <View style={styles.messagesArea}>
-                {chatBodyState === 'skeleton' ? (
-                    <ChatLoadingSkeleton />
+                {chatBodyState === 'loading' ? (
+                    <ChatLoading />
                 ) : chatBodyState === 'error' ? (
                     <View style={styles.emptyContainer}>
                         <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Messages</Text>

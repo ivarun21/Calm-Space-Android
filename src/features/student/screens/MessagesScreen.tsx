@@ -31,7 +31,7 @@ import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
@@ -80,7 +80,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   const [nicknameTarget, setNicknameTarget] = useState<ReceivedMessage | null>(null);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
   const [loadError, setLoadError] = useState(false);
-  // Pehla load pura hone tak "No Conversations" nahi: skeleton.
+  // Pehla load pura hone tak "No Conversations" nahi: loading.
   const [settledAccountId, setSettledAccountId] = useState<string | null>(() => signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
 
   // A screen may stay mounted through account switching: account
@@ -97,7 +97,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   }
 
   // Profile load fail ya profile row missing (fetch succeeded, no
-  // row): inbox kabhi load nahi hoga, endless skeleton ki jagah
+  // row): inbox kabhi load nahi hoga, endless loading ki jagah
   // retry state me settle karo.
   const profileRowMissing = Boolean(signedInUserId && profileFetched && !profile);
   const profileLoadFailedFor =
@@ -169,7 +169,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 
       if (messages) {
         // Cutoffs, decrypt aur partner profiles saath-saath: ek ke
-        // baad ek wait karne se skeleton seconds tak atka rehta tha.
+        // baad ek wait karne se loading seconds tak atka rehta tha.
         const rawPartnerIds = Array.from(new Set(messages.map(msg =>
           msg.sender_id === profileId ? msg.receiver_id : msg.sender_id)));
         const [cutoffs, decryptedMessages, profilesResult] = await Promise.all([
@@ -273,7 +273,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     }, [profileId, loadAliases, loadClearCutoffs]);
 
   // App restart ke baad bhi cache se chats turant: disk copy
-  // memory me lao, skeleton sirf tab jab cache bhi na ho.
+  // memory me lao, loading sirf tab jab cache bhi na ho.
   useEffect(() => {
     if (!signedInUserId || peekScreenCache(signedInUserId, 'inbox')) return;
     let live = true;
@@ -745,9 +745,9 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     );
   };
 
-  // Skeleton sirf tab jab cache bhi na ho aur pehla load baki ho.
-  // Skeleton static hai aur area par remount key nahi hai — list
-  // aate hi skeleton usi jagah se hat jata hai, ghost nahi banta.
+  // Loading sirf tab jab cache bhi na ho aur pehla load baki ho.
+  // Loading static hai aur area par remount key nahi hai — list
+  // aate hi loading usi jagah se hat jata hai, ghost nahi banta.
   const inboxBodyState = sentMessages.length > 0
     ? 'messages'
     : searchText.length > 0
@@ -857,8 +857,8 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
 
         {/* My Messages View */}
         {filteredMessages.length === 0 ? (
-          (authLoading || Boolean(signedInUserId)) && inboxBodyState === 'skeleton' ? (
-            <ChatLoadingSkeleton variant="inbox" />
+          (authLoading || Boolean(signedInUserId)) && inboxBodyState === 'loading' ? (
+            <ChatLoading variant="inbox" />
           ) : (
             <View style={styles.emptyContainer}>
               {!authLoading && !signedInUserId ? (

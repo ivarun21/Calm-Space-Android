@@ -26,7 +26,7 @@ import {
     parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatLoadingSkeleton } from '@/components/chat/ChatLoadingSkeleton';
+import { ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
@@ -62,7 +62,7 @@ export default function ConsultationPage() {
     const [aliases, setAliases] = useState<{ [participantId: string]: string }>({});
     const { blockedIds, block, unblock } = useBlockedUsers(session?.user.id ?? null);
     const [loadError, setLoadError] = useState(false);
-    // Pehla load pura hone tak "No Messages" nahi: skeleton.
+    // Pehla load pura hone tak "No Messages" nahi: loading.
     const [settledAccountId, setSettledAccountId] = useState<string | null>(() => session?.user.id && peekScreenCache(session.user.id, 'expert-inbox') ? session.user.id : null);
     // Hide cutoffs / partner profiles from the last load, so realtime
     // regrouping applies the same filters and names as loadMessages.
@@ -166,7 +166,7 @@ export default function ConsultationPage() {
 
             const partnerIds = Array.from(new Set(messagesData.map(msg =>
                 msg.sender_id === ownerId ? msg.receiver_id : msg.sender_id)));
-            // Cutoffs, profiles aur decrypt saath-saath, skeleton
+            // Cutoffs, profiles aur decrypt saath-saath, loading
             // seconds tak atka na rahe.
             const [clearCutoffs, profilesResult, decryptedMessages] = await Promise.all([
                 loadClearCutoffs(ownerId),
@@ -577,7 +577,7 @@ export default function ConsultationPage() {
             (c.latest_message ?? '').toLowerCase().includes(searchTerm))
         : pinnedFirst;
 
-    // Skeleton sirf bina cache, pehle load tak. Skeleton static hai
+    // Loading sirf bina cache, pehle load tak. Loading static hai
     // aur area par remount key nahi hai, isliye ghost nahi banta.
     const inboxBodyState = groupedConversations.length > 0
         ? 'messages'
@@ -691,8 +691,8 @@ export default function ConsultationPage() {
 
             <View style={styles.messagesArea}>
                 {visibleConversations.length === 0 ? (
-                    inboxBodyState === 'skeleton' ? (
-                        <ChatLoadingSkeleton variant="inbox" />
+                    inboxBodyState === 'loading' ? (
+                        <ChatLoading variant="inbox" />
                     ) : (
                         <View style={styles.emptyContainer}>
                             {loadError && !isSearchMode ? (

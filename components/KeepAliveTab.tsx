@@ -26,7 +26,7 @@ export function KeepAliveTab({
 
   return (
     <View
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: active ? 'flex' : 'none', opacity: active ? 1 : 0 }}
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: active ? 'flex' : 'none', opacity: active ? 1 : 0, zIndex: active ? 1 : 0, elevation: active ? 1 : 0 }}
       pointerEvents={active ? 'auto' : 'none'}
       accessibilityElementsHidden={!active}
       importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
