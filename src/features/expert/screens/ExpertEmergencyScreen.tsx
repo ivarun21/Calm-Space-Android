@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,7 +19,6 @@ import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
 // Keep the existing offsets, but grow them on devices with a taller status bar/notch.
 const BACK_TOP = topSafePadding(40, 20);
-const CONTENT_TOP_PADDING = topSafePadding(100, 76);
 
 export default function Emergency() {
   const { session } = useAuth();
@@ -125,10 +125,8 @@ export default function Emergency() {
   return (
     <View style={styles.container}>
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+    <ScreenHeader title="Emergency Support" icon="medkit-outline" subtitle="Help is just a tap away." />
     <ScrollView style={styles.scroll} contentContainerStyle={styles.contentContainer}>
-
-      {/* Title */}
-      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Emergency Support</Text>
 
       {/* Crisis numbers first: 112, Tele-MANAS, KIRAN */}
       <CrisisHelplines />
@@ -439,7 +437,7 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: 20,
     alignItems: 'center',
-    paddingTop: CONTENT_TOP_PADDING,
+    paddingTop: 20,
     paddingBottom: GLASS_TAB_BAR_SPACE,
   },
   backButton: {

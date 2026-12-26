@@ -18,6 +18,7 @@ import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
 import { AdminOverview } from '@/components/admin/AdminOverview';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { AdminUserCard } from '@/components/admin/AdminUserCard';
 import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
 import { CommunityPostCard } from '@/components/admin/CommunityPostCard';
@@ -68,7 +69,6 @@ const stripSearchControlChars = (text: string) => text.replace(/[\u0000-\u001F\u
 
 
 // SafeAreaView gives no top inset on Android; grow the existing offsets past the status bar.
-const HOME_TOP_PADDING = topSafePadding(16, 20);
 const COMMUNITY_TOP_PADDING = topSafePadding(20, 20);
 
 export default function AdminHome() {
@@ -456,26 +456,27 @@ export default function AdminHome() {
   const filteredUsers = filterAdminUsers(users, searchQuery, userTypeFilter);
 
   const renderHomeContent = () => (
-    <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-      <View style={styles.titleRow}>
-        <View style={{ width: 48 }} />
-        <Text style={[styles.title, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
-          {homeSection === 'users' ? 'Users' : 'C.A.L.M Support Team'}
-        </Text>
-        <TouchableOpacity activeOpacity={0.85}
-          onPress={() => setAnnouncementsOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={myAnnouncements.length ? `Announcements, ${myAnnouncements.length}` : 'Announcements'}
-          style={styles.bellBtn}
-        >
-          <Ionicons name="notifications-outline" size={24} color="#5B4BC4" />
-          {myAnnouncements.length > 0 && (
-            <View style={styles.bellBadge}>
-              <Text style={[styles.bellBadgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{myAnnouncements.length > 99 ? '99+' : myAnnouncements.length}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      </View>
+    <>
+      <ScreenHeader
+        title={homeSection === 'users' ? 'Users' : 'C.A.L.M Support Team'}
+        icon={homeSection === 'users' ? 'people-outline' : 'heart-outline'}
+        right={(
+          <TouchableOpacity activeOpacity={0.85}
+            onPress={() => setAnnouncementsOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={myAnnouncements.length ? `Announcements, ${myAnnouncements.length}` : 'Announcements'}
+            style={styles.bellBtn}
+          >
+            <Ionicons name="notifications-outline" size={24} color="#5B4BC4" />
+            {myAnnouncements.length > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={[styles.bellBadgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{myAnnouncements.length > 99 ? '99+' : myAnnouncements.length}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        )}
+      />
+      <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
 
       {/* App usage daily wise, Home ke sabse upar. */}
       <AppUsageCard />
@@ -588,20 +589,22 @@ export default function AdminHome() {
       )}
       </>
       )}
-    </ScrollView>
+      </ScrollView>
+    </>
   );
 
   const renderCommunityContent = () => (
     <View style={{ flex: 1 }}>
-      <View style={styles.communityHeader}>
-        <BackButton onPress={() => setActiveTab('home')} accessibilityLabel="Back to Support Team dashboard" />
-        <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
-        <View style={{ width: 48, alignItems: 'flex-end' }}>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
-          <Ionicons name="add" size={28} color="#5B4BC4" />
-        </TouchableOpacity>
-        </View>
-      </View>
+      <ScreenHeader
+        title={moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}
+        icon={moderationTab === 'posts' ? 'people-outline' : 'shield-checkmark-outline'}
+        left={<BackButton onPress={() => setActiveTab('home')} accessibilityLabel="Back to Support Team dashboard" />}
+        right={(
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
+            <Ionicons name="add" size={28} color="#5B4BC4" />
+          </TouchableOpacity>
+        )}
+      />
 
       {/* Moderation ke teeno upper button: har ek par apna
           red-dot number — pending reports, active location,
@@ -713,7 +716,8 @@ export default function AdminHome() {
         <KeepAliveTab active={activeTab === 'home'}>{renderHomeContent()}</KeepAliveTab>
         <KeepAliveTab active={activeTab === 'BuddyConnect'}>{renderCommunityContent()}</KeepAliveTab>
         <KeepAliveTab active={activeTab === 'logs'}>
-          <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: HOME_TOP_PADDING, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+          <ScreenHeader title="Activity Logs" icon="list-outline" />
+          <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingTop: 16, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
             <ActivityLogs />
           </ScrollView>
         </KeepAliveTab>

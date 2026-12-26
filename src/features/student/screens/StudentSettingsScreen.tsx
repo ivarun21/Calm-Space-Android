@@ -30,6 +30,7 @@ import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -284,21 +285,16 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
     // Root opaque gradient hai: neeche wali screen iske
     // through kabhi nahi dikhegi.
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
-      <View style={styles.designHeader}>
-        {view !== 'settings' ? (
-          <BackButton onPress={goBack} accessibilityLabel="Go back" />
-        ) : <View style={{ width: 48 }} />}
-        <Text style={[styles.designHeaderTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
-          {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : 'Edit Profile'}
-        </Text>
-        <View style={{ width: 48, alignItems: 'flex-end' }}>
-        {view === 'settings' ? (
+      <ScreenHeader
+        title={view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : 'Edit Profile'}
+        icon={view === 'settings' ? 'settings-outline' : 'person-outline'}
+        left={view !== 'settings' ? <BackButton onPress={goBack} accessibilityLabel="Go back" /> : undefined}
+        right={view === 'settings' ? (
           <TouchableOpacity onPress={() => router.push('/student/student-profile' as never)} accessibilityRole="button" accessibilityLabel="View profile">
             <Image source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />
           </TouchableOpacity>
-        ) : <View style={styles.headerBtn} />}
-        </View>
-      </View>
+        ) : undefined}
+      />
 
       {/* Har route ek hi view dikhata hai; clipped subviews
           band taaki elevated cards ghost na banein. */}

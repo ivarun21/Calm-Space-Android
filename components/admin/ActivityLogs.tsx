@@ -696,7 +696,6 @@ export function ActivityLogs() {
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Activity Logs</Text>
       <Text style={styles.note}>
         Search a user to see their log and when they last used the app.
       </Text>

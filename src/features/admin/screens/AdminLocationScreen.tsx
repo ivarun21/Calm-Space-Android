@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -45,7 +46,6 @@ const sortLocations = (rows: StudentLocation[]): StudentLocation[] =>
 
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
-const BACK_TOP_MARGIN = topSafePadding(40, 20);
 
 export default function AdminLocation() {
   return <AdminLocationContent />;
@@ -348,17 +348,14 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
 
   const body = (
     <>
-      {embedded ? null : <View style={{ marginTop: BACK_TOP_MARGIN }} />}
-
-      {/* Header */}
-      <View style={{ backgroundColor: '#EFE9FB', borderWidth: 1, borderColor: '#D9CFF5', padding: 18, borderRadius: 26, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={{ color: '#171233', fontSize: 24, fontWeight: '800', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
-          <Ionicons name="location-outline" size={20} color="#171233" /> Student Locations
-        </Text>
-        <Text style={{ color: '#4B4560', fontSize: 14, textAlign: 'center', marginTop: 4 }}>
-          Live location sharing from students
-        </Text>
-      </View>
+      <ScreenHeader
+        compact={embedded}
+        title="Student Locations"
+        icon="location-outline"
+        subtitle="Live location sharing from students"
+        topPadding={embedded ? 12 : undefined}
+        style={{ marginHorizontal: embedded ? -16 : -24, marginTop: embedded ? 0 : -24, marginBottom: 16 }}
+      />
 
       {/* Location Count */}
       <View style={{ backgroundColor: '#F7F0FE', padding: 14, borderRadius: 24, marginBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center', shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 }}>

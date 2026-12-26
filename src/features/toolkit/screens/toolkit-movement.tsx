@@ -7,9 +7,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { AppState, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = topSafePadding(60, 20);
 
 const SHAKE_STEPS = [
   { name: 'Shake Your Hands', duration: 10, instruction: 'Shake your hands vigorously! Let all the tension go!' },
@@ -122,12 +122,7 @@ export default function ToolkitMovement() {
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      {/* Header */}
-      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
-        <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-        <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Movement Exercise</Text>
-        <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Connect with your body through movement</Text>
-      </View>
+      <ScreenHeader title="Movement Exercise" icon="body-outline" subtitle="Connect with your body through movement" left={<BackButton onPress={() => router.back()} accessibilityLabel="Go back" />} />
 
       {/* Content */}
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center' }}>

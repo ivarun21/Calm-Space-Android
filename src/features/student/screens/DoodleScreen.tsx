@@ -12,6 +12,7 @@ import { BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, T
 import { captureRef } from 'react-native-view-shot';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import Svg, { Path as SvgPath } from 'react-native-svg';
 import { doodlePathForCommit } from '@/lib/toolkitLogic';
@@ -564,18 +565,15 @@ export default function EnhancedDoodle() {
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      {/* Compact header: back + title share one row, canvas keeps the space */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 12, marginBottom: 8 }}>
-        <View style={{ width: 48, alignItems: 'flex-start' }}>
-          <BackButton onPress={handleClose} accessibilityLabel="Go back" />
-        </View>
-        <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
-          Digital Doodle
-        </Text>
-        <View style={{ width: 48, alignItems: 'flex-end' }}>
-          <ZoomLabel onRegister={registerZoomLabel} />
-        </View>
-      </View>
+      {/* Compact header band: canvas keeps the space */}
+      <ScreenHeader
+        compact
+        title="Digital Doodle"
+        icon="brush-outline"
+        style={{ marginBottom: 8 }}
+        left={<BackButton onPress={handleClose} accessibilityLabel="Go back" />}
+        right={<ZoomLabel onRegister={registerZoomLabel} />}
+      />
 
       {/* Color Palette - Pastel Colors */}
       <View style={{ marginBottom: 8, marginHorizontal: 16, backgroundColor: Colors.cardLavender, borderRadius: 20, borderWidth: 1, borderColor: '#E2D5F0', paddingVertical: 8, paddingHorizontal: 6 }}>

@@ -1,13 +1,12 @@
 import { topSafePadding } from '@/lib/topSafePadding';
 import { useRouter } from 'expo-router';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
@@ -42,21 +41,7 @@ export default function AdminPersonalSettings() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
-      <LinearGradient
-        colors={['#E7E4FB', '#FBDCE6']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
-        <View style={styles.headerContent}>
-          <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
-          <View style={styles.headerTitleContainer}>
-            <Ionicons name="person-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Personal Settings</Text>
-          </View>
-          <View style={{ width: 48 }} />
-        </View>
-      </LinearGradient>
+      <ScreenHeader title="Personal Settings" icon="person-outline" left={<BackButton onPress={() => router.back()} accessibilityLabel="Go back" />} />
 
       <KeyboardAvoidingView
         style={{ flex: 1, paddingBottom: keyboardInset }}

@@ -14,12 +14,12 @@ import { validateText } from '@/lib/validation';
 import { canAddScannerAnswer, hasAnyText, remainingMs, remainingSeconds } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 const stripControlChars = (text: string) => text.replace(/[\u0000-\u001F\u007F]/g, '');
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = topSafePadding(60, 20);
 const MODAL_TOP_MARGIN = topSafePadding(50, 20);
 
 export default function ToolkitFocus() {
@@ -276,12 +276,7 @@ export default function ToolkitFocus() {
   return (
     <View style={{ flex: 1, backgroundColor: '#F7F0FE' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      {/* Header */}
-      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
-        <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Focus Toolkit</Text>
-        <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 }}>Strengthen your attention and clarity</Text>
-      </View>
+      <ScreenHeader title="Focus Toolkit" icon="eye-outline" subtitle="Strengthen your attention and clarity" left={<BackButton onPress={() => router.back()} accessibilityLabel="Go back" />} />
 
       <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <View style={{ paddingVertical: 20 }}>

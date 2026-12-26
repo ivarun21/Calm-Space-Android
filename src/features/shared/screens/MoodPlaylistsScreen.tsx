@@ -8,6 +8,7 @@ import { logger } from '@/lib/logger';
 import { isSafeExternalUrl, openExternalUrl } from '@/lib/externalLinkSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -148,11 +149,7 @@ export default function MoodPlaylists() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Mood Playlists</Text>
-        <View style={{ width: 48 }} />
-      </View>
+      <ScreenHeader title="Mood Playlists" icon="musical-notes-outline" left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
         <Text style={[styles.featuredHeading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Featured Today</Text>

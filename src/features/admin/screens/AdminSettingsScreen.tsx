@@ -1,11 +1,11 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, StyleSheet, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
@@ -80,24 +80,7 @@ export default function AdminSetting() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       
-      {/* Header with Gradient */}
-      <LinearGradient
-        colors={['#E7E4FB', '#FBDCE6']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
-        <View style={styles.headerContent}>
-          <View style={{ width: 44 }} />
-          
-          <View style={styles.headerTitleContainer}>
-            <Ionicons name="settings-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Settings</Text>
-          </View>
-          
-          <View style={{ width: 44 }} />
-        </View>
-      </LinearGradient>
+      <ScreenHeader title="Settings" icon="settings-outline" />
 
       <KeyboardAvoidingView
         style={{ flex: 1, paddingBottom: keyboardInset }}

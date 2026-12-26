@@ -1,13 +1,12 @@
 import { topSafePadding } from '@/lib/topSafePadding';
 import { useRouter } from 'expo-router';
 import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { DataCleanupSection } from '@/components/admin/DataCleanupSection';
 
@@ -35,21 +34,7 @@ export default function AdminDataCleanup() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
-      <LinearGradient
-        colors={['#E7E4FB', '#FBDCE6']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
-        <View style={styles.headerContent}>
-          <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
-          <View style={styles.headerTitleContainer}>
-            <Ionicons name="trash-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Data Cleanup</Text>
-          </View>
-          <View style={{ width: 48 }} />
-        </View>
-      </LinearGradient>
+      <ScreenHeader title="Data Cleanup" icon="trash-outline" left={<BackButton onPress={() => router.back()} accessibilityLabel="Go back" />} />
 
       <ScrollView
         style={styles.content}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet } from 'react-native';
@@ -173,17 +174,20 @@ export const ExpertCommunityTab = ({
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <View style={[styles.header, { paddingTop: Math.max(50, insets.top + 15) }]}>
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Expert Community</Text>
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={onAddPost}
-          accessibilityRole="button"
-          accessibilityLabel="Create post"
-        >
-          <Ionicons name="add" size={28} color={'#5B4BC4'} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Expert Community"
+        icon="people-outline"
+        right={(
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={onAddPost}
+            accessibilityRole="button"
+            accessibilityLabel="Create post"
+          >
+            <Ionicons name="add" size={28} color={'#5B4BC4'} />
+          </TouchableOpacity>
+        )}
+      />
 
       <FlatList
         data={posts}

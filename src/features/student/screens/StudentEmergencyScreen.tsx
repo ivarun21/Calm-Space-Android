@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -180,10 +181,8 @@ export default function Emergency() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <ScreenHeader title="Emergency Support" icon="medkit-outline" subtitle="Help is just a tap away." />
       <ScrollView contentContainerStyle={styles.contentContainer}>
-        {/* Title */}
-        <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Emergency Support</Text>
-        <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Help is just a tap away.</Text>
 
         {/* Crisis numbers first: 112, Tele-MANAS, KIRAN */}
         <CrisisHelplines />
@@ -259,7 +258,7 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: 20,
     alignItems: 'center',
-    paddingTop: topSafePadding(100, 76),
+    paddingTop: 20,
     paddingBottom: GLASS_TAB_BAR_SPACE,
   },
   backButton: {

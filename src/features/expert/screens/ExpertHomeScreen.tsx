@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import { Colors } from '@/constants/Colors';
@@ -58,7 +59,6 @@ import { usePrefetchRoutes } from '@/lib/usePrefetchRoutes';
 
 // Same header offset as the student front page, grown on devices
 // with a taller status bar/notch so nothing touches it.
-const HEADER_TOP_PADDING = topSafePadding(40, 20);
 
 export default function ExpertHome() {
   const insets = useSafeAreaInsets();
@@ -381,7 +381,8 @@ export default function ExpertHome() {
       <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
         <SmoothFadeIn style={{ width: '100%' }}>
         <KeepAliveTab active={activeTab === 'home'}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingTop: Math.max(HEADER_TOP_PADDING, insets.top + 20), paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 0, paddingBottom: GLASS_TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <ScreenHeader style={{ marginHorizontal: -22, marginBottom: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
                 <MaterialCommunityIcons name={timeOfDayIcon().name} size={19} color={timeOfDayIcon().color} />
@@ -405,7 +406,8 @@ export default function ExpertHome() {
               </TouchableOpacity>
             </View>
             <Text style={{ color: '#171233', fontSize: 32, fontWeight: '800', marginTop: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
-            <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6, marginBottom: 22 }}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
+            <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6 }}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
+            </ScreenHeader>
 
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
 

@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Colors } from '@/constants/Colors';
 import { StyleSheet, Text, TouchableOpacity, View} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -68,7 +69,7 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
     return (
       <>
         <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={[styles.container, !embedded && { paddingTop: topSafePadding(50) }]}>
-            {/* Header */}
+            <ScreenHeader style={{ marginHorizontal: -18, marginTop: embedded ? -20 : -topSafePadding(50), marginBottom: 18 }}>
             <View style={styles.header}>
                 <View style={styles.dateRow}>
                     <Ionicons name="moon" size={16} color="#6E6A85" />
@@ -77,6 +78,7 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
                 <Text style={[styles.welcomeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Welcome{profile?.name ? `, ${profile.name}` : ''}!</Text>
                 <Text style={[styles.subText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Peer Listener Dashboard</Text>
             </View>
+            </ScreenHeader>
 
             {/* Buttons Container */}
             <View style={styles.buttonContainer}>
@@ -143,7 +145,7 @@ const styles = StyleSheet.create({
         paddingBottom: GLASS_TAB_BAR_SPACE,
     },
     header: {
-        marginBottom: 18,
+        marginBottom: 0,
         alignItems: 'flex-start',
     },
     dateRow: {

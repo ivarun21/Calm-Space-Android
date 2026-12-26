@@ -13,6 +13,7 @@ import { SessionHistoryItem } from '@/components/student/SessionHistoryItem';
 import { BookingModal } from '@/components/student/modals/BookingModal';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { AutoRetry } from '@/components/AutoRetry';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -60,11 +61,7 @@ export default function StudentCalm() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>CALM Support</Text>
-        <View style={{ width: 48 }} />
-      </View>
+      <ScreenHeader title="CALM Support" icon="heart-outline" left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Support Card */}

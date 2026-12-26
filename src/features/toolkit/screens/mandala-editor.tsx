@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { memo, useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import type * as React from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -225,7 +226,8 @@ const SampleMandala = () => {
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={styles.content}>
-        {/* Mandala top app bar (design): X close, pencil custom colour, check save */}
+        {/* Mandala top app bar: X close, pencil custom colour, share */}
+        <ScreenHeader compact topPadding={12} style={{ marginHorizontal: -8, marginBottom: 4 }}>
         <View style={styles.topBar}>
           <TouchableOpacity onPress={() => confirmDiscard(() => router.back())} style={styles.topCircle}
             accessibilityRole="button" accessibilityLabel="Close mandala colouring">
@@ -245,6 +247,7 @@ const SampleMandala = () => {
             </TouchableOpacity>
           </View>
         </View>
+        </ScreenHeader>
         {/* Template selection (compact strip, canvas keeps the space) */}
         <View style={styles.card}>
           <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Choose a template</Text>

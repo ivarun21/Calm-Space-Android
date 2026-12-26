@@ -43,6 +43,7 @@ import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { ProfileBioSheet } from '@/components/chat/ProfileBioSheet';
 import { cleanBio } from '@/lib/profileBio';
@@ -1071,8 +1072,8 @@ export default function Chat() {
     >
       <SafeAreaView style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      {/* Header */}
-      <View style={styles.header}>
+      <ScreenHeader compact>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <BackButton onPress={handleBackPress} style={styles.backButton} accessibilityLabel="Go back" />
 
         <TouchableOpacity
@@ -1120,7 +1121,8 @@ export default function Chat() {
         >
           <Text style={[styles.menuButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>⋯</Text>
         </TouchableOpacity>
-      </View>
+        </View>
+      </ScreenHeader>
 
       {/* Messages */}
       <View style={{ flex: 1 }}>

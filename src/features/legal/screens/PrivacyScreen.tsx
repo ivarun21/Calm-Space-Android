@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = topSafePadding(50, 20);
@@ -76,12 +77,7 @@ export default function PrivacyPolicy() {
       colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
       style={styles.container}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Privacy Policy</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Privacy Policy" icon="shield-checkmark-outline" left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       <ScrollView
         style={styles.scrollView}

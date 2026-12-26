@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -626,44 +627,25 @@ export default function BuddyConnect() {
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <View style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingTop: HEADER_TOP_PADDING,
-        paddingBottom: 20,
-        borderBottomWidth: 1,
-        borderBottomColor: '#E7E4FB',
-      }}>
-        {/* No back button on Community (Varun): the tab bar below
-            is the way out, same as Home. Spacer keeps title centred. */}
-        <View style={{ width: 40 }} />
-
-        <Text style={{
-          fontSize: 20,
-          fontWeight: 'bold',
-          color: '#171233',
-          textAlign: 'center', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
-          Community
-        </Text>
-        
-        <TouchableOpacity
-          style={{
-            padding: 8,
-          }}
-          onPress={() => {
-            if (!viewerId) return;
-            setDraftOwnerId(viewerId);
-            setModalVisible(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Create new post"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="add" size={24} color={'#171233'} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Community"
+        icon="people-outline"
+        right={(
+          <TouchableOpacity
+            style={{ padding: 8 }}
+            onPress={() => {
+              if (!viewerId) return;
+              setDraftOwnerId(viewerId);
+              setModalVisible(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Create new post"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="add" size={24} color={'#171233'} />
+          </TouchableOpacity>
+        )}
+      />
 
       {/* Posts List */}
       <FlatList

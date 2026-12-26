@@ -17,6 +17,7 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { requestEventPush } from '@/lib/notificationService';
 import { sessionsForStudent, summarizeProviderSessions } from '@/lib/providerSummary';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
@@ -819,25 +820,22 @@ export default function ExpertClientPage() {
     <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <View style={styles.headerContent}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Session Requests</Text>
-          <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
-            {(searchQuery ? filteredSessions.length : sessionRequests.length)} request{(searchQuery ? filteredSessions.length : sessionRequests.length) !== 1 ? 's' : ''}
-          </Text>
-        </View>
-        <View style={{ width: 48, alignItems: 'flex-end' }}>
-        <TouchableOpacity
-          onPress={onRefresh}
-          style={styles.refreshButton}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh session requests"
-        >
-          <Ionicons name="refresh-outline" size={24} color="#171233" />
-        </TouchableOpacity>
-        </View>
-      </View>
+      <ScreenHeader
+        title="Session Requests"
+        icon="people-outline"
+        subtitle={`${(searchQuery ? filteredSessions.length : sessionRequests.length)} request${(searchQuery ? filteredSessions.length : sessionRequests.length) !== 1 ? 's' : ''}`}
+        left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />}
+        right={(
+          <TouchableOpacity
+            onPress={onRefresh}
+            style={styles.refreshButton}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh session requests"
+          >
+            <Ionicons name="refresh-outline" size={24} color="#171233" />
+          </TouchableOpacity>
+        )}
+      />
 
       {/* Content */}
       <ScrollView

@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -593,20 +594,22 @@ export default function ConsultationPage() {
         <KeyboardAvoidingView style={[styles.container, { paddingBottom: keyboardInset }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             {/* Header */}
-            <View style={styles.header}>
-                <View style={styles.headerTitleContainer}>
-                    <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Consultations</Text>
-                    <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
-                </View>
-                <TouchableOpacity
-                    onPress={() => router.push('/expert/new-chat' as never)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Start a new chat"
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
-                    <Ionicons name="create-outline" size={17} color="#FFFFFF" />
-                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
-                </TouchableOpacity>
-            </View>
+            <ScreenHeader
+                title="Consultations"
+                icon="chatbubbles-outline"
+                subtitle={`Private chats${profile?.name ? ` with ${profile.name}` : ''}`}
+                sideWidth={112}
+                right={(
+                    <TouchableOpacity
+                        onPress={() => router.push('/expert/new-chat' as never)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Start a new chat"
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
+                        <Ionicons name="create-outline" size={17} color="#FFFFFF" />
+                        <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
+                    </TouchableOpacity>
+                )}
+            />
 
             {/* Search sirf purani chats ke liye (student Messages style) */}
             <View style={styles.searchContainer}>

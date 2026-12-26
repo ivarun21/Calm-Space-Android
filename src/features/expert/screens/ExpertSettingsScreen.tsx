@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { friendlyErrorMessage } from '@/lib/userError';
@@ -35,7 +36,7 @@ export default function ExpertSetting() {
   const router = useRouter();
   const { session } = useAuth();
   const currentUserId = session?.user.id ?? null;
-  const { data: profile, refetch: refetchProfile, isRefetching } = useProfile(currentUserId);
+  const { data: profile } = useProfile(currentUserId);
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
@@ -104,21 +105,7 @@ export default function ExpertSetting() {
       colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
       style={styles.container}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={{ width: 44 }} />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Settings</Text>
-        <TouchableOpacity
-          style={[styles.refreshButton, isRefetching && { opacity: 0.5 }]}
-          onPress={() => { void refetchProfile(); }}
-          disabled={isRefetching}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh profile"
-          accessibilityState={{ disabled: isRefetching, busy: isRefetching }}
-        >
-          <Ionicons name="refresh" size={20} color={'#5B4BC4'} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Settings" icon="settings-outline" />
 
       {/* Profile Section with ScrollView */}
       <ScrollView removeClippedSubviews={false}
@@ -253,13 +240,6 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     paddingHorizontal: 8,
-  },
-  refreshButton: {
-    padding: 8,
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   scrollView: {
     flex: 1,

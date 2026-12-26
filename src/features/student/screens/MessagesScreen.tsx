@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Colors } from '@/constants/Colors';
@@ -762,20 +763,22 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>My Conversations</Text>
-          <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Private chats{profile?.name ? ` with ${profile.name}` : ''}</Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => router.push(newChatPathname as never)}
-          accessibilityRole="button"
-          accessibilityLabel="Start a new chat"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
-          <Ionicons name="create-outline" size={17} color="#FFFFFF" />
-          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="My Conversations"
+        icon="chatbubbles-outline"
+        subtitle={`Private chats${profile?.name ? ` with ${profile.name}` : ''}`}
+        sideWidth={112}
+        right={(
+          <TouchableOpacity
+            onPress={() => router.push(newChatPathname as never)}
+            accessibilityRole="button"
+            accessibilityLabel="Start a new chat"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
+            <Ionicons name="create-outline" size={17} color="#FFFFFF" />
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
+          </TouchableOpacity>
+        )}
+      />
 
       {/* Search Box: sirf purani chats me dhoondhta hai; nayi chat upar wale New Chat se */}
       <View style={styles.searchContainer}>

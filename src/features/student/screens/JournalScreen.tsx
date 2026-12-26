@@ -25,6 +25,7 @@ import { validateText } from '@/lib/validation';
 import { getLocalDateKey } from '@/lib/moodSafety';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { recordAudit } from '@/lib/integrity';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,7 +47,6 @@ const formatDateKey = (key: string) => {
 };
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = topSafePadding(45, 20);
 
 type GratitudeEntry = { id: string; date: string; items: string[]; timestamp: string };
 
@@ -624,19 +624,20 @@ export default function Journal() {
 
       {/* My Journal seedha likhne wala page hai: upar tabs nahi,
           pehle likha hua calendar aur neeche ki entries mein dikhta hai. */}
-      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-            <BackButton onPress={leaveJournal} accessibilityLabel="Go back" />
-            <Text style={{ color: '#171233', fontSize: 28, fontWeight: '800' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>My Journal</Text>
-          </View>
+      <ScreenHeader
+        title="My Journal"
+        icon="book-outline"
+        left={<BackButton onPress={leaveJournal} accessibilityLabel="Go back" />}
+        right={(
           <TouchableOpacity onPress={() => { if (searchOpen) { setSearchQuery(''); setVisibleCount(30); } setSearchOpen((v) => !v); }}
             style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#F7F0FE', alignItems: 'center', justifyContent: 'center' }}
             accessibilityRole="button" accessibilityLabel="Search journal entries"
             accessibilityState={{ expanded: searchOpen }}>
             <Ionicons name="search" size={21} color="#171233" />
           </TouchableOpacity>
-        </View>
+        )}
+      />
+      <View style={{ paddingHorizontal: 22, paddingBottom: 8 }}>
         {searchOpen && (
           <TextInput value={searchQuery}
             onChangeText={(text) => { setSearchQuery(stripSearchControlChars(text)); setVisibleCount(30); }}

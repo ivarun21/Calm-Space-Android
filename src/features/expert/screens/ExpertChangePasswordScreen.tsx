@@ -17,6 +17,7 @@ import { changePasswordWithCurrent, REENCRYPT_FAILURE_WARNING } from '@/lib/chan
 import { reencryptPrivateDataForNewPassword } from '@/lib/privateData';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
@@ -116,11 +117,7 @@ export default function ExpertChangePassword() {
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={isSubmitting} />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Change Password</Text>
-        <View style={styles.refreshButton} />
-      </View>
+      <ScreenHeader title="Change Password" icon="key-outline" left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" disabled={isSubmitting} />} />
 
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.settingContainer} keyboardShouldPersistTaps="handled">

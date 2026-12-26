@@ -10,6 +10,7 @@ import { normalizeSenderType } from '@/lib/chatConversationSafety';
 import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useAuth } from '@/providers/AuthProvider';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { AutoRetry } from '@/components/AutoRetry';
 
@@ -127,14 +128,7 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>New Chat</Text>
-          <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Search by name or registration number</Text>
-        </View>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="New Chat" icon="create-outline" subtitle="Search by name or registration number" left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       <View style={styles.searchContainer}>
         <View style={styles.searchBox}>

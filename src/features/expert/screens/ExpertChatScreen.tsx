@@ -38,6 +38,7 @@ import { Alert } from '@/lib/appAlert';
 import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { ProfileBioSheet } from '@/components/chat/ProfileBioSheet';
 import { cleanBio } from '@/lib/profileBio';
@@ -568,9 +569,9 @@ export default function ExpertChatPage() {
             keyboardVerticalOffset={0}
         >
             <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-            {/* Header */}
-            <View style={styles.header}>
-                <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
+            <ScreenHeader compact>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <BackButton onPress={() => router.back()} style={[styles.backButton, { marginBottom: 0 }]} accessibilityLabel="Go back" />
                 <TouchableOpacity
                     style={styles.headerRow}
                     onPress={() => setBioSheetOpen(true)}
@@ -619,7 +620,8 @@ export default function ExpertChatPage() {
                     pictureIndex={visibleStudentProfile?.profile_picture_index}
                     onClose={() => setBioSheetOpen(false)}
                 />
-            </View>
+                </View>
+            </ScreenHeader>
 
             {/* Student Info Card */}
             <View style={styles.studentInfoCard}>
@@ -740,7 +742,6 @@ const styles = StyleSheet.create({
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 8,
     },
     headerAvatar: {
         marginRight: 10,

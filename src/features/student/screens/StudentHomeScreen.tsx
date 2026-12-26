@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
 import React, { useEffect, useState } from 'react';
@@ -48,7 +49,6 @@ const C = {
   streakBg: '#FDEBD7', streakInk: '#C2610C', todayBg: '#E7E4FB', todayInk: '#5B4BC4',
 };
 
-const HEADER_TOP_PADDING = topSafePadding(40, 20);
 const TAB_SPACE = 92;
 
 // Five faces in the design, mapped to existing mood values so slot
@@ -234,7 +234,8 @@ export default function StudentHome() {
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1 }}>
       <SmoothFadeIn style={{ flex: 1 }}>
         <KeepAliveTab active={activeTab === 'home'}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 22, paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 0, paddingHorizontal: 22, paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false}>
+            <ScreenHeader style={{ marginHorizontal: -22 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
                 <MaterialCommunityIcons name={timeOfDayIcon().name} size={19} color={timeOfDayIcon().color} />
@@ -252,6 +253,7 @@ export default function StudentHome() {
             )}
             <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
             <Text style={{ color: C.sub, fontSize: 15, marginTop: 6 }}>Take a gentle breath and check in with yourself.</Text>
+            </ScreenHeader>
 
             <View style={{ backgroundColor: C.checkin, borderRadius: 28, padding: 20, marginTop: 22, shadowColor: '#8B7AC8', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -388,9 +390,12 @@ export default function StudentHome() {
         </KeepAliveTab>
 
         <KeepAliveTab active={activeTab === 'mood'}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: Math.max(HEADER_TOP_PADDING, insets.top + 28), paddingHorizontal: 16, paddingBottom: TAB_SPACE + Math.max(insets.bottom, 14) }}>
-            <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
-          </ScrollView>
+          <View style={{ flex: 1 }}>
+            <ScreenHeader title="Stats" icon="bar-chart-outline" />
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 16, paddingHorizontal: 16, paddingBottom: TAB_SPACE + Math.max(insets.bottom, 14) }}>
+              <MoodCalendar moodHistory={moodHistory} dailyMoodEntries={dailyMoodEntries} todayMoodProgress={todayMoodProgress} onUpdateEntry={updateMoodEntry} onDeleteEntry={deleteMoodEntry} />
+            </ScrollView>
+          </View>
         </KeepAliveTab>
         <KeepAliveTab active={activeTab === 'peer'}>{profile?.type === 'PEER' ? <PeerScreen embedded /> : null}</KeepAliveTab>
         {activeTab === 'peer' && !profile && (

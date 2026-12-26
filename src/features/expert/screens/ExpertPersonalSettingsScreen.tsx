@@ -18,6 +18,7 @@ import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
@@ -162,11 +163,7 @@ export default function ExpertPersonalSettings({ initialView = 'profile' }: { in
       colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations}
       style={styles.container}
     >
-      <View style={styles.header}>
-        <BackButton onPress={goBack} accessibilityLabel="Go back" />
-        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{view === 'profile' ? 'Profile' : 'Edit Profile'}</Text>
-        <View style={{ width: 48 }} />
-      </View>
+      <ScreenHeader title={view === 'profile' ? 'Profile' : 'Edit Profile'} icon="person-outline" left={<BackButton onPress={goBack} accessibilityLabel="Go back" />} />
 
       <ScrollView removeClippedSubviews={false}
         style={styles.scrollView}

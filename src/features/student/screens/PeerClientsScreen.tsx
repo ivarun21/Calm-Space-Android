@@ -19,6 +19,7 @@ import { roleLabel } from '@/lib/profileBio';
 import { Alert } from '@/lib/appAlert';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { requestEventPush } from '@/lib/notificationService';
 import { facultyLabel } from '@/constants/courses';
 import { sessionsForStudent } from '@/lib/providerSummary';
@@ -715,18 +716,7 @@ export default function PeerClientsPage() {
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>My Clients</Text>
-          {!!profile?.registration_number && (
-            <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
-              Reg No: {profile.registration_number}
-            </Text>
-          )}
-        </View>
-        <View style={styles.placeholder} />
-      </View>
+      <ScreenHeader title="My Clients" icon="people-outline" subtitle={profile?.registration_number ? `Reg No: ${profile.registration_number}` : undefined} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>

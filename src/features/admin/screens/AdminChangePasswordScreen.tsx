@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, StatusBar } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { supabase } from '@/lib/supabase';
@@ -17,6 +16,7 @@ import { changePasswordWithCurrent, REENCRYPT_FAILURE_WARNING } from '@/lib/chan
 import { reencryptPrivateDataForNewPassword } from '@/lib/privateData';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
@@ -169,23 +169,7 @@ export default function AdminChangePassword() {
       <StatusBar barStyle="dark-content" />
 
       {/* Header */}
-      <LinearGradient
-        colors={['#E7E4FB', '#FBDCE6']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
-        <View style={styles.headerContent}>
-          <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-
-          <View style={styles.headerTitleContainer}>
-            <Ionicons name="key-outline" size={28} color="#5B4BC4" />
-            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Change Password</Text>
-          </View>
-
-          <View style={{ width: 48 }} />
-        </View>
-      </LinearGradient>
+      <ScreenHeader title="Change Password" icon="key-outline" left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: keyboardInset }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

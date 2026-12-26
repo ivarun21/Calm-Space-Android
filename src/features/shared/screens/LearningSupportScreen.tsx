@@ -13,6 +13,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { downloadResource, previewResource, useLibraryResources } from '@/api/Resources';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import * as DocumentPicker from 'expo-document-picker';
 import { Alert } from '@/lib/appAlert';
 import { ResourceUploadError, uploadLearningResource, validateResourceInput } from '@/lib/resourceUpload';
@@ -354,15 +355,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
   return (
     <SafeAreaView style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      {/* Header */}
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Learning Support</Text>
-          <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Academic Resources{profile?.name ? ` for ${profile.name}` : ''}</Text>
-        </View>
-        <View style={{ width: 48 }} />
-      </View>
+      <ScreenHeader title="Learning Support" icon="school-outline" subtitle={`Academic Resources${profile?.name ? ` for ${profile.name}` : ''}`} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
 
       {canUpload && (
         <TouchableOpacity

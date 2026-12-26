@@ -1,4 +1,3 @@
-import { topSafePadding } from '@/lib/topSafePadding';
 // Terms of service screen.
 import { useFonts } from 'expo-font';
 import { useRouter } from 'expo-router';
@@ -7,10 +6,9 @@ import { ScrollView, Text, View } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { globalStyles } from '@/constants/GlobalStyles';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 
-// Keep the back button clear of taller status bars/notches.
-const BACK_TOP = topSafePadding(12, 12);
 
 export default function TermsPage() {
   const router = useRouter();
@@ -25,15 +23,8 @@ export default function TermsPage() {
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
-      {/* Back Button - Top Left */}
-      <View style={{ position: 'absolute', top: BACK_TOP, left: 16, zIndex: 100 }}>
-        <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: BACK_TOP + 58, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Text style={[globalStyles.title, { fontSize: 32, textAlign: 'center', marginBottom: 16 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.55}>
-          Terms and Conditions
-        </Text>
+      <ScreenHeader title="Terms and Conditions" icon="document-text-outline" left={<BackButton onPress={() => router.back()} accessibilityLabel="Go back" />} />
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
         <View
           style={{
             backgroundColor: Colors.surface,

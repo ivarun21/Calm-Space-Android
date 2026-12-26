@@ -12,12 +12,12 @@ import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { hasAnyText } from '@/lib/toolkitLogic';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 
 const stripControlChars = (text: string) => text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
-const HEADER_TOP_PADDING = topSafePadding(60, 20);
 
 export default function ToolkitGrounding() {
   const router = useRouter();
@@ -172,12 +172,7 @@ export default function ToolkitGrounding() {
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      {/* Header */}
-      <View style={{ paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 20, paddingBottom: 20 }}>
-        <BackButton onPress={() => router.back()} style={{ marginBottom: 15, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityLabel="Go back" />
-  <Text style={{ color: '#171233', fontSize: 28, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Grounding Techniques</Text>
-        <Text style={{ color: '#4B4560', fontSize: 16, textAlign: 'center', marginTop: 5 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Stay present and centered</Text>
-      </View>
+      <ScreenHeader title="Grounding Techniques" icon="leaf-outline" subtitle="Stay present and centered" left={<BackButton onPress={() => router.back()} accessibilityLabel="Go back" />} />
 
       <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         {/* Activity Grid */}
