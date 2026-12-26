@@ -21,16 +21,32 @@ export function isFcmToken(value: unknown): value is string {
 export function parseServiceAccount(raw: string | undefined): FcmServiceAccount | null {
   if (!raw) return null
   try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>
-    if (typeof parsed.project_id !== 'string' || !parsed.project_id ||
-        typeof parsed.client_email !== 'string' || !parsed.client_email ||
-        typeof parsed.private_key !== 'string' || !parsed.private_key.includes('PRIVATE KEY')) {
+    // Secret dashboard mein haath se paste hota hai: aas-paas
+    // code-fence/extra text, ya poora JSON ek string ke roop mein
+    // (double-encoded) aa jaye to bhi asal JSON nikaal lo.
+    // 26 Dec 2026 ko paste ki hui value parse nahi ho rahi thi,
+    // isliye har push PUSH_NOT_CONFIGURED par ruk raha tha.
+    let text = raw.trim()
+    const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/)
+    if (fence) text = fence[1].trim()
+    if (!text.startsWith('{') && !text.startsWith('"')) {
+      const start = text.indexOf('{')
+      const end = text.lastIndexOf('}')
+      if (start >= 0 && end > start) text = text.slice(start, end + 1)
+    }
+    let parsed: unknown = JSON.parse(text)
+    if (typeof parsed === 'string') parsed = JSON.parse(parsed)
+    if (!parsed || typeof parsed !== 'object') return null
+    const account = parsed as Record<string, unknown>
+    if (typeof account.project_id !== 'string' || !account.project_id ||
+        typeof account.client_email !== 'string' || !account.client_email ||
+        typeof account.private_key !== 'string' || !account.private_key.includes('PRIVATE KEY')) {
       return null
     }
     return {
-      project_id: parsed.project_id,
-      client_email: parsed.client_email,
-      private_key: parsed.private_key,
+      project_id: account.project_id,
+      client_email: account.client_email,
+      private_key: account.private_key.replace(/\\n/g, '\n'),
     }
   } catch {
     return null
