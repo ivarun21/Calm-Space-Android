@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -69,6 +70,8 @@ export default function ForgotPasswordScreen() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [newPasswordVisible, setNewPasswordVisible] = useState(false);
+  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const inFlight = useRef(false);
 
@@ -245,6 +248,42 @@ export default function ForgotPasswordScreen() {
     </>
   );
 
+  // Varun (26 Dec 2026): Forgot Password screen par eye button,
+  // taaki password visible ho sake. Dono field ka apna toggle.
+  const passwordField = (
+    label: string, value: string, set: (v: string) => void,
+    placeholder: string, visible: boolean, setVisible: (v: boolean) => void,
+    showLabel: string, hideLabel: string,
+  ) => (
+    <>
+      <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
+      <View style={styles.passwordWrap}>
+        <TextInput
+          style={styles.passwordInput}
+          placeholder={placeholder}
+          placeholderTextColor="#6E6A85"
+          value={value}
+          onChangeText={set}
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel={label}
+          onFocus={scrollFocusedIntoView}
+          secureTextEntry={!visible}
+          maxLength={INPUT_LIMITS.newPassword}
+        />
+        <TouchableOpacity
+          onPress={() => setVisible(!visible)}
+          style={styles.eyeIcon}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel={visible ? hideLabel : showLabel}
+        >
+          <Ionicons name={visible ? 'eye-off' : 'eye'} size={22} color="#6E6A85" />
+        </TouchableOpacity>
+      </View>
+    </>
+  );
+
   return (
     <LinearGradient
       colors={Colors.backgroundGradient}
@@ -354,14 +393,14 @@ export default function ForgotPasswordScreen() {
           {step === 'password' && (
             <>
               <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Choose a new password.</Text>
-              {field('New Password', newPassword, setNewPassword,
-                'Enter new password', {
-                  secureTextEntry: true, maxLength: INPUT_LIMITS.newPassword,
-                })}
-              {field('Confirm New Password', confirmPassword, setConfirmPassword,
-                'Confirm new password', {
-                  secureTextEntry: true, maxLength: INPUT_LIMITS.newPassword,
-                })}
+              {passwordField('New Password', newPassword, setNewPassword,
+                'Enter new password', newPasswordVisible,
+                setNewPasswordVisible,
+                'Show new password', 'Hide new password')}
+              {passwordField('Confirm New Password', confirmPassword,
+                setConfirmPassword, 'Confirm new password',
+                confirmPasswordVisible, setConfirmPasswordVisible,
+                'Show confirm password', 'Hide confirm password')}
               <SubmitButton label="Update Password" onPress={submitPassword} isLoading={isLoading} />
             </>
           )}
@@ -437,6 +476,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#F7F0FE', borderRadius: 28, paddingHorizontal: 22,
     paddingVertical: 17, fontSize: 16, marginBottom: 20, color: '#171233',
     borderWidth: 1, borderColor: '#E7E0F5',
+  },
+  passwordWrap: { position: 'relative', marginBottom: 20 },
+  passwordInput: {
+    backgroundColor: '#F7F0FE', borderRadius: 28, paddingHorizontal: 22,
+    paddingRight: 56, paddingVertical: 17, fontSize: 16, color: '#171233',
+    borderWidth: 1, borderColor: '#E7E0F5',
+  },
+  eyeIcon: {
+    position: 'absolute', right: 12, top: 0, bottom: 0,
+    justifyContent: 'center', paddingHorizontal: 6,
   },
   button: {
     backgroundColor: '#5B4BC4', paddingVertical: 18, borderRadius: 32,
