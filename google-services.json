@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "989323256356",
+    "project_id": "calm-space-2093f",
+    "storage_bucket": "calm-space-2093f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:989323256356:android:9cb2cd19eed259a626aeb1",
+        "android_client_info": {
+          "package_name": "com.calmspace.helpdeskapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDelfM1vVv5Tmcwk-7mUv79-6uoek6LQMI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
