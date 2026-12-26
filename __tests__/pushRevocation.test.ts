@@ -21,7 +21,7 @@ jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
   getPermissionsAsync: jest.fn(),
-  getExpoPushTokenAsync: jest.fn(),
+  getDevicePushTokenAsync: jest.fn(),
   dismissAllNotificationsAsync: jest.fn(),
   cancelAllScheduledNotificationsAsync: jest.fn(),
   setBadgeCountAsync: jest.fn(),
@@ -43,14 +43,14 @@ describe('current-device push token revocation', () => {
   const eqTwo = jest.fn();
   const select = jest.fn();
   const maybeSingle = jest.fn();
-  const token = 'ExpoPushToken[device-42]';
+  const token = 'fcm-device-token-42-1234567890';
 
   beforeEach(() => {
     jest.clearAllMocks();
     getUser.mockResolvedValue({ data: { user: { id: 'user-one' } }, error: null });
     (Notifications.setNotificationChannelAsync as jest.Mock).mockResolvedValue(undefined);
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
-    (Notifications.getExpoPushTokenAsync as jest.Mock).mockResolvedValue({ data: token });
+    (Notifications.getDevicePushTokenAsync as jest.Mock).mockResolvedValue({ type: 'fcm', data: token });
     (Notifications.dismissAllNotificationsAsync as jest.Mock).mockResolvedValue(undefined);
     (Notifications.cancelAllScheduledNotificationsAsync as jest.Mock).mockResolvedValue(undefined);
     (Notifications.setBadgeCountAsync as jest.Mock).mockResolvedValue(true);

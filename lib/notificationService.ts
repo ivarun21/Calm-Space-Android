@@ -85,7 +85,7 @@ const savedTokens = new Map<string, string>();
 let lastRegisteredUserId: string | null = null;
 let tokenListenerStarted = false;
 
-/** Expo can rotate the push token while the app stays open for days.
+/** Firebase can rotate the push token while the app stays open for days.
  * Re-register the fresh token for the signed-in account so closed-app
  * notifications keep reaching this phone. */
 function watchPushTokenChanges(Notifications: NotificationsModule): void {
@@ -103,11 +103,6 @@ function watchPushTokenChanges(Notifications: NotificationsModule): void {
     tokenListenerStarted = false;
   }
 }
-
-const expoProjectId = () =>
-  Constants.expoConfig?.extra?.expoPushProjectId ??
-  Constants.expoConfig?.extra?.eas?.projectId ??
-  Constants.easConfig?.projectId;
 
 /** Stop new registrations while logout is revoking this account's device token. */
 export function beginPushLogout(userId: string): void {
@@ -185,21 +180,17 @@ async function registerPushToken(userId: string): Promise<string | null> {
       return null;
     }
 
-    // Get push token from Expo config
-    // EAS Build is not required for local Android Studio builds.
-    // Preserve the Expo Push Service project identity separately from EAS.
-    // Legacy fallback covers already-generated native projects until refreshed.
-    const projectId = expoProjectId();
-
-    if (!projectId) {
-      logger.error('No Expo Project ID found in configuration. Push notifications will not work.');
+    // Direct Firebase: device ka apna FCM token save hota hai,
+    // Expo push service istemal nahi hoti (Expo credentials/
+    // keystore ki zaroorat nahi). Android par type 'fcm' aata
+    // hai; google-services.json build mein hona chahiye.
+    const deviceToken = await Notifications.getDevicePushTokenAsync();
+    if (Platform.OS === 'android' && deviceToken.type !== 'fcm') {
+      logger.warn('Device push token is not an FCM token');
       return null;
     }
-
-    const pushToken = await Notifications.getExpoPushTokenAsync({
-      projectId,
-    });
-    token = pushToken.data;
+    token = typeof deviceToken.data === 'string' ? deviceToken.data : null;
+    if (!token) return null;
 
     logger.info('Push token obtained successfully');
 
@@ -239,7 +230,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
 }
 
 /**
- * Revoke only this device's Expo token for the authenticated account. A failed
+ * Revoke only this device's FCM token for the authenticated account. A failed
  * or unconfirmed DELETE is never presented as successful revocation.
  * Database RLS must enforce user_id = auth.uid() for both reads and deletes.
  */
@@ -256,9 +247,8 @@ export async function revokeCurrentDevicePushToken(userId: string): Promise<bool
     if (!token) {
       const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
       if (!permission.granted) return false;
-      const projectId = expoProjectId();
-      if (!projectId) return false;
-      token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+      const deviceToken = await Notifications.getDevicePushTokenAsync();
+      token = typeof deviceToken.data === 'string' ? deviceToken.data : undefined;
     }
     if (!token) return false;
     const { data: latest, error: latestError } = await supabase.auth.getUser();
