@@ -827,7 +827,7 @@ export default function ExpertClientPage() {
             {(searchQuery ? filteredSessions.length : sessionRequests.length)} request{(searchQuery ? filteredSessions.length : sessionRequests.length) !== 1 ? 's' : ''}
           </Text>
         </View>
-        <View style={{ width: 76, alignItems: 'flex-end' }}>
+        <View style={{ width: 88, alignItems: 'flex-end' }}>
         <TouchableOpacity
           onPress={onRefresh}
           style={styles.refreshButton}

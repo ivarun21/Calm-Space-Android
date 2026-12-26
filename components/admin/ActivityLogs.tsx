@@ -11,6 +11,7 @@ import { fetchAdminProfileList } from '@/lib/publicProfiles';
 import { Alert } from '@/lib/appAlert';
 import { Ionicons } from '@expo/vector-icons';
 import { DatePickerModal } from '@/components/DatePickerModal';
+import { BackButton } from '@/components/BackButton';
 import { AutoRetry } from '@/components/AutoRetry';
 import { formatUsageMinutes, formatUsageShort } from '@/lib/formatUsage';
 
@@ -565,16 +566,8 @@ export function ActivityLogs() {
     ];
     return (
       <View style={styles.container}>
-        <TouchableOpacity activeOpacity={0.85}
-          style={[styles.back, deleting && { opacity: 0.5 }]}
-          onPress={() => setSelectedId(null)}
-          disabled={deleting}
-          accessibilityRole="button"
-          accessibilityLabel="Back to activity logs"
-          accessibilityState={{ disabled: deleting, busy: deleting }}
-        >
-          <Text style={[styles.backText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>‹ Activity Logs</Text>
-        </TouchableOpacity>
+        <BackButton onPress={() => setSelectedId(null)} disabled={deleting}
+          style={{ marginBottom: 4 }} accessibilityLabel="Back to activity logs" />
 
         <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>User Details</Text>
         <View style={styles.card}>

@@ -9,6 +9,7 @@ import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
 import { validateEnum, validateText, validateTimeOfDay } from '@/lib/validation';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
+import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { AutoRetry } from '@/components/AutoRetry';
 
@@ -237,17 +238,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         <AppErrorBoundary onRecover={onClose} recoverLabel="Close">
         <View style={styles.content}>
           <View style={styles.header}>
-            <TouchableOpacity onPress={backStep} disabled={booking} style={styles.headerBtn}
-              accessibilityRole="button" accessibilityLabel={step === 'directory' ? 'Close booking' : 'Back'}
-              accessibilityState={{ disabled: booking }}>
-              <Ionicons name="arrow-back" size={20} color="#171233" />
-            </TouchableOpacity>
+            <BackButton onPress={backStep} disabled={booking}
+              accessibilityLabel={step === 'directory' ? 'Close booking' : 'Back'} />
             <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {step === 'directory' ? `${roleLabel} Directory`
                 : step === 'profile' ? `${roleLabel} Profile`
                 : step === 'booking' ? 'Book a Session' : 'Request Sent'}
             </Text>
-            <View style={styles.headerBtn} />
+            <View style={{ width: 88 }} />
           </View>
 
           <ScrollView style={styles.body}

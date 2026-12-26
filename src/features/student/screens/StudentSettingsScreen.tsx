@@ -28,6 +28,7 @@ import { legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
+import { BackButton } from '@/components/BackButton';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -284,19 +285,18 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={styles.container}>
       <View style={styles.designHeader}>
         {view !== 'settings' ? (
-          <TouchableOpacity onPress={goBack}
-            style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Back">
-            <Ionicons name="arrow-back" size={20} color="#171233" />
-          </TouchableOpacity>
-        ) : <View style={styles.headerBtn} />}
+          <BackButton onPress={goBack} accessibilityLabel="Go back" />
+        ) : <View style={{ width: 88 }} />}
         <Text style={[styles.designHeaderTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : 'Edit Profile'}
         </Text>
+        <View style={{ width: 88, alignItems: 'flex-end' }}>
         {view === 'settings' ? (
           <TouchableOpacity onPress={() => router.push('/student/student-profile' as never)} accessibilityRole="button" accessibilityLabel="View profile">
             <Image source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />
           </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
+        </View>
       </View>
 
       {/* Har route ek hi view dikhata hai; clipped subviews

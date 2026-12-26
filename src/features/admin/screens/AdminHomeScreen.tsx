@@ -17,6 +17,7 @@ import {
 import { useAdminUsers } from '@/hooks/admin/useAdminUsers';
 import { useAdminCommunity } from '@/hooks/admin/useAdminCommunity';
 import { AdminOverview } from '@/components/admin/AdminOverview';
+import { BackButton } from '@/components/BackButton';
 import { AdminUserCard } from '@/components/admin/AdminUserCard';
 import { AdminStatsRow } from '@/components/admin/AdminStatsRow';
 import { CommunityPostCard } from '@/components/admin/CommunityPostCard';
@@ -593,14 +594,13 @@ export default function AdminHome() {
   const renderCommunityContent = () => (
     <View style={{ flex: 1 }}>
       <View style={styles.communityHeader}>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => setActiveTab('home')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-          accessibilityRole="button" accessibilityLabel="Back to Support Team dashboard">
-          <Ionicons name="arrow-back" size={21} color="#171233" />
-        </TouchableOpacity>
+        <BackButton onPress={() => setActiveTab('home')} accessibilityLabel="Back to Support Team dashboard" />
         <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
+        <View style={{ width: 88, alignItems: 'flex-end' }}>
         <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#5B4BC4" />
         </TouchableOpacity>
+        </View>
       </View>
 
       {/* Moderation ke teeno upper button: har ek par apna

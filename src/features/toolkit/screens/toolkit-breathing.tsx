@@ -533,7 +533,7 @@ export default function ToolkitBreathing() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
   <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Breathing Exercise</Text>
-        <View style={{ width: 76 }} />
+        <View style={{ width: 88 }} />
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
@@ -758,7 +758,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     paddingVertical: 8,
     borderRadius: 24,
-    marginRight: 15,
   },
   backButtonText: {
     color: '#171233',

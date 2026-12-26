@@ -3,6 +3,7 @@ import {Modal, View, Text, TouchableOpacity, StyleSheet, Pressable, ScrollView} 
 import { useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
+import { BackButton } from '@/components/BackButton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface ToolkitModalProps {
@@ -53,12 +54,9 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
           accessibilityRole="button" accessibilityLabel="Close self-help toolkit" />
         <View style={[styles.container, { paddingBottom: 22 + insets.bottom }]}>
           <View style={styles.header}>
-            <TouchableOpacity onPress={onClose} style={styles.backBtn}
-              accessibilityRole="button" accessibilityLabel="Close self-help toolkit">
-              <Ionicons name="arrow-back" size={20} color="#171233" />
-            </TouchableOpacity>
+            <BackButton onPress={onClose} accessibilityLabel="Close self-help toolkit" />
             <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Self-help Toolkit</Text>
-            <View style={{ width: 44 }} />
+            <View style={{ width: 88 }} />
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>

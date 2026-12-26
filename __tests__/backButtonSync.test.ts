@@ -37,6 +37,23 @@ describe('back button sync', () => {
     expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
   });
 
+  it('back pill ek hi size hai, squeeze nahi hota', () => {
+    const btn = fs.readFileSync(path.join(root, 'components/BackButton.tsx'), 'utf8');
+    expect(btn).toContain('width: 88');
+    expect(btn).toContain('height: 44');
+    expect(btn).toContain('flexShrink: 0');
+  });
+
+  it('koi screen apna icon-only back nahi banati', () => {
+    const offenders = files.filter((f) => {
+      if (f.endsWith('components/BackButton.tsx')) return false;
+      const text = fs.readFileSync(f, 'utf8');
+      return text.includes('accessibilityLabel="Back"')
+        || text.includes('‹ Activity Logs');
+    });
+    expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
+  });
+
   it('mood grid shows all moods in 3 + 3 + 2 rows', () => {
     const grid = fs.readFileSync(path.join(root, 'components/student/MoodGrid.tsx'), 'utf8');
     expect(grid).toContain('MOOD_EMOJIS.slice(0, 3)');

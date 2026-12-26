@@ -49,7 +49,7 @@ export default function SupportPage() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Support Shelf</Text>
-        <View style={{ width: 76 }} />
+        <View style={{ width: 88 }} />
       </View>
       {/* Support Content */}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
@@ -123,7 +123,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 24,
-    marginRight: 15,
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },

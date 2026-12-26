@@ -7,6 +7,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { PanelTabBar } from '@/components/PanelTabBar';
+import { BackButton } from '@/components/BackButton';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { DataCleanupSection } from '@/components/admin/DataCleanupSection';
 
@@ -41,20 +42,12 @@ export default function AdminDataCleanup() {
         style={styles.header}
       >
         <View style={styles.headerContent}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <Ionicons name="chevron-back" size={22} color="#171233" />
-          </TouchableOpacity>
+          <BackButton onPress={() => router.back()} accessibilityLabel="Go back" />
           <View style={styles.headerTitleContainer}>
             <Ionicons name="trash-outline" size={28} color="#5B4BC4" />
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Data Cleanup</Text>
           </View>
-          <View style={{ width: 44 }} />
+          <View style={{ width: 88 }} />
         </View>
       </LinearGradient>
 

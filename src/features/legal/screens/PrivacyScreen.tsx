@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   headerSpacer: {
-    width: 76,
+    width: 88,
   },
   scrollView: {
     flex: 1,

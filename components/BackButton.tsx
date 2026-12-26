@@ -48,10 +48,9 @@ export function BackButton({ onPress, style, disabled, accessibilityLabel = 'Go 
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
-      // Small visual pill, generous invisible tap area around it.
-      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
     >
-      <Ionicons name="arrow-back" size={17} color="#5B4BC4" />
+      <Ionicons name="arrow-back" size={20} color="#5B4BC4" />
       <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Back</Text>
     </TouchableOpacity>
   );
@@ -64,18 +63,22 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   fixedLook: {
-    // Fixed width: screen titles centre against a same-width spacer
-    // on the opposite side, so the title sits at the true centre.
-    width: 76,
-    height: 'auto',
-    minWidth: 36,
-    minHeight: 36,
+    // One fixed size for the whole app (Varun, 26 Dec 2026): every
+    // screen shows the same 88x44 pill, Doodle included. flexShrink 0
+    // so a tight header row can never squeeze it smaller, and screen
+    // titles centre against a same-width (88) spacer opposite.
+    width: 88,
+    height: 44,
+    minWidth: 88,
+    minHeight: 44,
+    flexShrink: 0,
+    flexGrow: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#D9CFF5',
@@ -89,7 +92,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   label: {
     color: '#171233',
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
   },
 });
