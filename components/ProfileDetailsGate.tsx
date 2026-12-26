@@ -27,7 +27,9 @@ type Mode = 'checking' | 'clear' | 'update';
 // ho to bina update kiye aage nahi badh sakte, kyunki bina
 // inke Forgot Password ho hi nahi sakta. Registration number
 // mein phone number pada ho to woh bhi missing maana jata
-// hai. Teeno bhare hon to koi extra screen nahi aati. Sign
+// hai, aur galat format wala saved phone/DOB/registration bhi
+// (Batch 4): page dobara khulega, sahi karke hi aage badhega.
+// Teeno sahi bhare hon to koi extra screen nahi aati. Sign
 // out yahan nahi hai, woh sirf Settings mein hai.
 export default function ProfileDetailsGate({ userId, active = true, onClearChange }: {
   userId: string;
@@ -46,8 +48,10 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
   const [busy, setBusy] = useState(false);
   const updateDetails = useUpdateProfileDetails();
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
-  // v2: DOB bhi compulsory hai, purana cached clear ab nahi chalega.
-  const completeKey = `calm.profileDetailsComplete.v2.${userId}`;
+  // v3: galat saved phone/DOB/registration par bhi gate dobara
+  // khulta hai, isliye v2 ka cached clear ab nahi chalega —
+  // warna Home/mood ek pal ke liye khulkar band hota.
+  const completeKey = `calm.profileDetailsComplete.v3.${userId}`;
   const onClearChangeRef = useRef(onClearChange);
   useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
   useEffect(() => {
@@ -82,10 +86,16 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
             return;
           }
           void AsyncStorage.removeItem(completeKey).catch(() => null);
+          // Saved phone +91 ke saath pada ho to normalized wala
+          // hi asal hai: prefill aur duplicate-check dono usi se,
+          // warna apna hi number "dusre account ka" lagega.
+          const savedPhoneCheck = validatePhone(state.phoneNumber);
+          const savedPhoneValue = savedPhoneCheck.ok
+            ? savedPhoneCheck.value : state.phoneNumber;
           setSavedRegistration(state.registrationNumber);
-          setSavedPhone(state.phoneNumber);
+          setSavedPhone(savedPhoneValue);
           setRegistrationNumber(state.registrationNumber);
-          setPhoneNumber(state.phoneNumber);
+          setPhoneNumber(savedPhoneValue);
           // Database YYYY-MM-DD rakhta hai, calendar box DD/MM/YYYY.
           setDateOfBirth(state.dateOfBirth
             ? state.dateOfBirth.split('-').reverse().join('/') : '');
@@ -121,9 +131,11 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       return;
     }
     // Registration number 2 se start hota hai (Varun, 25 Dec 2026).
-    // Pehle se saved wala bina badle chalega, naya/badla hua 2 se
-    // start na ho to galat hai.
-    if (reg !== savedRegistration && !reg.startsWith('2')) {
+    // Pehle se saved 9-start wala (Admin/Test One) bina badle
+    // chalega; naya/badla hua, ya galat saved wala bina sudhaare,
+    // 2 se start na ho to galat hai.
+    if (!reg.startsWith('2')
+      && !(reg === savedRegistration && reg.startsWith('9'))) {
       setError('Wrong registration_number');
       return;
     }

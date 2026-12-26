@@ -575,8 +575,10 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     return true;
   };
 
-  // Closing the popup without choosing is a skip for this slot: mark it
-  // handled so it is not asked again on the next open/login.
+  // Sirf "Skip for now" button yahan aata hai: slot skipped
+  // mark hota hai aur dobara nahi poochha jata. Backdrop/back
+  // se band karna yahan nahi aata — woh sirf popup band karta
+  // hai, slot handled nahi hota aur dobara poochha jayega.
   const dismissMoodPrompt = useCallback(async () => {
     if (!userId || !currentPromptInfo) return;
     const { scheduleKey } = currentPromptInfo;

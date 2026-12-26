@@ -7,7 +7,10 @@ import { Alert } from '@/lib/appAlert';
 interface MoodCheckInModalProps {
   visible: boolean;
   onClose: () => void;
-  // Closing without choosing skips this slot for good (not re-asked).
+  // Sirf "Skip for now" button hi slot ko skipped mark karta
+  // hai. Backdrop/back se band karna sirf band karna hai —
+  // slot handled nahi hota, isliye wohi slot dobara poochha
+  // jayega (Varun, Batch 4, 26 Dec 2026).
   onSkip?: () => void;
   onSelectMood: (mood: string, note?: string) => void | Promise<string | boolean | void>;
   // Kept in the props contract for existing callers; the one-tap flow
@@ -85,7 +88,7 @@ export const MoodCheckInModal = ({
             style={{
               backgroundColor: '#F7F0FE',
               borderRadius: 28,
-              padding: 18,
+              padding: 14,
               alignItems: 'center',
               width: '90%',
               maxWidth: 360,
@@ -105,22 +108,22 @@ export const MoodCheckInModal = ({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <Text style={{ fontSize: 25, lineHeight: 31, marginBottom: 6, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%', flexShrink: 1 }} numberOfLines={2}>
+            <Text style={{ fontSize: 22, lineHeight: 27, marginBottom: 2, color: '#171233', fontWeight: 'bold', textAlign: 'center', maxWidth: '100%', flexShrink: 1 }} numberOfLines={2}>
               Mood Check-In
             </Text>
 
             {currentPromptInfo && (
-              <View style={{ width: '100%', marginBottom: 10 }}>
-                <Text style={{ fontSize: 16, lineHeight: 21, color: '#5B4BC4', textAlign: 'center', fontWeight: 'bold', marginBottom: 8, flexShrink: 1 }} numberOfLines={2}>
+              <View style={{ width: '100%', marginBottom: 4 }}>
+                <Text style={{ fontSize: 16, lineHeight: 21, color: '#5B4BC4', textAlign: 'center', fontWeight: 'bold', marginBottom: 4, flexShrink: 1 }} numberOfLines={2}>
                   {currentPromptInfo.timeLabel}
                 </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', marginBottom: 5 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', marginBottom: 2 }}>
                   {[1, 2, 3, 4, 5, 6].map((num) => (
                     <View
                       key={num}
                       style={{
-                        width: 30,
-                        height: 30,
+                        width: 26,
+                        height: 26,
                         borderRadius: 20,
                         backgroundColor: todayMoodProgress.completed >= num ? '#5B4BC4' : '#FFFFFF',
                         marginHorizontal: 3,
@@ -140,25 +143,25 @@ export const MoodCheckInModal = ({
                   Check-in {todayMoodProgress.completed + 1} of 6 today
                 </Text>
                 {missedPromptsQueue.length > 1 && (
-                  <Text style={{ fontSize: 14, lineHeight: 19, color: '#9A6A1F', fontWeight: '600', textAlign: 'center', marginTop: 5 }} numberOfLines={2}>
+                  <Text style={{ fontSize: 14, lineHeight: 19, color: '#9A6A1F', fontWeight: '600', textAlign: 'center', marginTop: 2 }} numberOfLines={2}>
                     {missedPromptsQueue.length} pending check-ins
                   </Text>
                 )}
               </View>
             )}
 
-            <Text style={{ fontSize: 17, lineHeight: 24, color: '#4B4560', textAlign: 'center', marginBottom: 10 }} numberOfLines={2}>
+            <Text style={{ fontSize: 17, lineHeight: 24, color: '#4B4560', textAlign: 'center', marginBottom: 6 }} numberOfLines={2}>
               Hi {studentName}! How are you feeling right now?
             </Text>
 
-            <View style={{ width: '100%', marginBottom: 14 }}>
+            <View style={{ width: '100%', marginBottom: 8 }}>
               <MoodGrid
                 selectedEmoji={selected?.emoji}
                 disabled={isSubmitting}
                 onSelect={(mood) => { void submitMood(mood); }}
               />
             </View>
-            <Text style={{ fontSize: 15, lineHeight: 21, color: '#4B4560', textAlign: 'center', marginBottom: 8 }} numberOfLines={2}>
+            <Text style={{ fontSize: 15, lineHeight: 21, color: '#4B4560', textAlign: 'center', marginBottom: 4 }} numberOfLines={2}>
               Tap a mood — it saves and closes by itself.
             </Text>
             {isSubmitting && <ActivityIndicator size="small" color={'#5B4BC4'} accessibilityLabel="Saving mood" />}

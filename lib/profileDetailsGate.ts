@@ -8,6 +8,19 @@
 // pada milta hai (Varun, 25 Dec 2026): woh asal registration
 // number nahi hai, isliye use missing maana jata hai aur user
 // ko sahi registration number bharna padta hai.
+//
+// Galat saved details bhi missing hi hain (Batch 4, 26 Dec
+// 2026): pehle sirf khaali check hota tha, isliye galat format
+// wala phone (5 se start, kam digit), na-mumkin DOB
+// (30 Feb, future, age 16 se kam/100 se zyada) ya galat
+// registration gate clear kar deta tha aur Forgot Password
+// baad mein fail hota tha. Ab saved value wahi validation
+// pass kare jo Update Your Profile submit par lagti hai,
+// warna page dobara khulega. Ek chhoot: pehle se saved
+// 9-start registration (Admin/Test One) bina badle chalega,
+// naya/badla hua registration 2 se hi start hoga.
+import { validateDateOfBirth, validatePhone } from './validation';
+
 export interface ProfileDetailsState {
   registrationNumber: string;
   phoneNumber: string;
@@ -30,6 +43,20 @@ function cleanDob(value: unknown): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
 }
 
+/**
+ * Saved registration sahi hai ya nahi: sirf digit, zero nahi,
+ * aur 2 se start — ya pehle se saved 9-start wala (Admin/Test
+ * One) bina badle. Phone number wala registration yahan nahi
+ * aata, woh pehle hi missing maana ja chuka hota hai.
+ */
+export function isSavedRegistrationValid(value: string): boolean {
+  if (!/^\d+$/.test(value)) return false;
+  if (!Number.isSafeInteger(Number(value)) || Number(value) === 0) {
+    return false;
+  }
+  return value.startsWith('2') || value.startsWith('9');
+}
+
 export function profileDetailsState(profile: {
   registration_number?: unknown;
   phone_number?: unknown;
@@ -43,10 +70,13 @@ export function profileDetailsState(profile: {
   return {
     registrationNumber,
     phoneNumber,
-    dateOfBirth,
-    missingRegistration: !registrationNumber,
-    missingPhone: !phoneNumber,
-    missingDateOfBirth: !dateOfBirth,
+    // Galat DOB calendar mein prefill nahi hogi: khaali box se
+    // sahi date chunna padega, galat date chupke se save nahi
+    // hogi.
+    dateOfBirth: validateDateOfBirth(dateOfBirth).ok ? dateOfBirth : '',
+    missingRegistration: !isSavedRegistrationValid(registrationNumber),
+    missingPhone: !validatePhone(phoneNumber).ok,
+    missingDateOfBirth: !validateDateOfBirth(dateOfBirth).ok,
     registrationIsPhone,
   };
 }

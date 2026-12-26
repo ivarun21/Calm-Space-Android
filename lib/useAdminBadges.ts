@@ -8,11 +8,15 @@ import { CONTENT_REPORT_FALLBACK_PATTERN } from '@/lib/contentReportFallback';
 // button par apni-apni ginti — Reports (pending), Location
 // (active SOS: status active + is_emergency, Overview ke
 // Emergency card wali hi definition — aam location share is
-// ginti mein nahi) aur Help. Report fallback wali help rows Reports
-// mein ginti hain, Help mein nahi, taaki report kahin gayab
-// na ho aur double bhi na gine. Naya aate hi number badhta
-// hai, delete/inactive/reviewed hote hi ghat jata hai, kyunki
-// har realtime badlav par ginti server se dobara li jaati hai.
+// ginti mein nahi) aur Help (sirf unresolved, Batch 4: status
+// column live hote hi resolved wali ginti se bahar; column na
+// ho to purani kul ginti hi chalegi, badge tootta nahi).
+// Report fallback wali help rows Reports mein ginti hain, Help
+// mein nahi, taaki report kahin gayab na ho aur double bhi na
+// gine. Naya aate hi number badhta hai,
+// delete/inactive/reviewed/resolved hote hi ghat jata hai,
+// kyunki har realtime badlav par ginti server se dobara li
+// jaati hai.
 
 export interface AdminBadgeCounts {
   helpCount: number;
@@ -62,8 +66,17 @@ export function useAdminBadges(
     const stale = () =>
       generation !== generationRef.current || ownerRef.current !== owner;
     const [help, locations, reports, fallbackReports] = await Promise.all([
-      headCount('help', (q) =>
-        q.not('message', 'ilike', CONTENT_REPORT_FALLBACK_PATTERN)),
+      // Unresolved help hi badge mein: resolved mark hote hi
+      // number ghat jata hai. Status column live na ho to ye
+      // count fail hoga aur purani kul ginti chalegi.
+      (async () => {
+        const unresolved = await headCount('help', (q) =>
+          q.not('message', 'ilike', CONTENT_REPORT_FALLBACK_PATTERN)
+            .or('status.is.null,status.neq.resolved'));
+        if (unresolved !== null) return unresolved;
+        return headCount('help', (q) =>
+          q.not('message', 'ilike', CONTENT_REPORT_FALLBACK_PATTERN));
+      })(),
       headCount('student_locations', (q) => applyActiveSosFilter(q)),
       headCount('content_reports', (q) => q.eq('status', 'pending')),
       headCount('help', (q) =>

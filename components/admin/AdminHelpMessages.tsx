@@ -13,18 +13,27 @@ import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAut
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { isContentReportFallbackMessage } from '@/lib/contentReportFallback';
+import {
+  isHelpResolved, isMissingHelpStatusColumn, sortHelpByResolved,
+  unresolvedHelpCount,
+} from '@/lib/helpResolved';
 
 // Help messages pehle Settings mein the; 26 Dec 2026 ko Varun ke
 // kehne par Moderation ke Help tab mein aa gaye. Kaam waisa hi:
 // realtime list, sender details popup, direct message, delete.
+// Resolved state (Batch 4): help table mein status column live
+// hote hi Mark resolved button aur unresolved badge chalu ho
+// jayenge; tab tak purana behaviour hi chalega, kuch tootta
+// nahi. Live DB change Varun ke yes ke bina nahi hoga.
 
-type HelpMessage = { id: string; message: string; sender_id?: string | null; sender_type?: string; sender_name?: string | null; sender_email?: string | null; sender_registration_number?: number | null; created_at: string };
+type HelpMessage = { id: string; message: string; sender_id?: string | null; sender_type?: string; sender_name?: string | null; sender_email?: string | null; sender_registration_number?: number | null; status?: string | null; created_at: string };
 
 type HelpLoad =
   | { kind: 'clear' }
   | { kind: 'stale' }
   | { kind: 'denied' | 'ok' | 'error'; viewerId: string; requestSeq: number;
-      messages?: HelpMessage[]; hadCache?: boolean };
+      messages?: HelpMessage[]; hadCache?: boolean;
+      statusAvailable?: boolean };
 
 export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
   const router = useRouter();
@@ -39,6 +48,8 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
   const helpFetchSeq = useRef(0);
   const helpSenderSeq = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
+  // Status column live hai ya nahi: button/badge usi par nirbhar.
+  const [helpStatusAvailable, setHelpStatusAvailable] = useState(false);
   const { blockedIds, toggleBlock } = useAdminBlockToggle(adminId);
 
   const loadHelpMessages = useCallback(async (viewerId: string | null): Promise<HelpLoad> => {
@@ -51,26 +62,39 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
       if (!await verifyActiveAdminAccount(viewerId)) {
         return isCurrent() ? { kind: 'denied', viewerId, requestSeq } : { kind: 'stale' };
       }
-      let { data, error } = await supabase
-        .from('help')
-        .select('id, message, sender_id, sender_type, sender_name, sender_email, sender_registration_number, created_at')
-        .order('created_at', { ascending: false })
-        .limit(100);
-      if (error && (error.code === 'PGRST204' || error.code === '42703')) {
-        // Contact columns not live yet: purane columns se padho.
-        ({ data, error } = await supabase
+      // Column jo live hain unhi se padho: pehle status+contact,
+      // phir bina status, phir status+purane, phir sirf purane.
+      // Koi column missing ho to list phir bhi aati hai.
+      const attempts: { columns: string; status: boolean }[] = [
+        { columns: 'id, message, sender_id, sender_type, sender_name, sender_email, sender_registration_number, status, created_at', status: true },
+        { columns: 'id, message, sender_id, sender_type, sender_name, sender_email, sender_registration_number, created_at', status: false },
+        { columns: 'id, message, sender_id, sender_type, sender_name, status, created_at', status: true },
+        { columns: 'id, message, sender_id, sender_type, sender_name, created_at', status: false },
+      ];
+      let data: HelpMessage[] | null = null;
+      let statusAvailable = false;
+      for (const attempt of attempts) {
+        const result = await supabase
           .from('help')
-          .select('id, message, sender_id, sender_type, sender_name, created_at')
+          .select(attempt.columns)
           .order('created_at', { ascending: false })
-          .limit(100) as typeof data extends never ? never : { data: typeof data; error: typeof error });
+          .limit(100);
+        if (!result.error) {
+          data = (result.data || []) as unknown as HelpMessage[];
+          statusAvailable = attempt.status;
+          break;
+        }
+        if (!isMissingHelpStatusColumn(result.error)) {
+          throw new Error('Help messages are unavailable');
+        }
       }
-      if (error) throw new Error('Help messages are unavailable');
+      if (!data) throw new Error('Help messages are unavailable');
       if (!isCurrent()) return { kind: 'stale' };
       // Report fallback rows Help mein nahi: wo Admin Reports
       // mein pending report bankar dikhti hain.
-      const messages = (data || []).filter(
-        (row) => !isContentReportFallbackMessage(row.message));
-      return { kind: 'ok', viewerId, requestSeq, messages };
+      const messages = sortHelpByResolved(data.filter(
+        (row) => !isContentReportFallbackMessage(row.message)));
+      return { kind: 'ok', viewerId, requestSeq, messages, statusAvailable };
     } catch {
       return isCurrent()
         ? { kind: 'error', viewerId, requestSeq, hadCache: Boolean(cached) }
@@ -81,6 +105,7 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
   const applyHelpMessages = useCallback((result: HelpLoad) => {
     if (result.kind === 'clear') {
       setHelpMessages([]);
+      setHelpStatusAvailable(false);
       return;
     }
     if (result.kind === 'stale') return;
@@ -90,9 +115,11 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
     if (!isCurrent()) return;
     if (result.kind === 'denied') {
       setHelpMessages([]);
+      setHelpStatusAvailable(false);
     } else if (result.kind === 'ok' && result.messages) {
       const messages = result.messages;
       setHelpMessages(messages);
+      setHelpStatusAvailable(Boolean(result.statusAvailable));
       saveScreenCache(viewerId, 'admin-help', messages);
       // Sender photos for the help cards; tapping one opens details.
       const senderIds = [...new Set(messages
@@ -165,6 +192,44 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
 
     return () => { stopRealtime(); };
   }, [adminId, fetchHelpMessages, loadHelpMessages, applyHelpMessages]);
+
+  const [updatingHelpId, setUpdatingHelpId] = useState<string | null>(null);
+  // Mark resolved/unresolved: server par save hone ke baad hi
+  // list badalti hai, taaki dusre phone par bhi wahi dikhe.
+  // Status column live na ho to button hi nahi dikhta.
+  const handleToggleHelpResolved = async (messageObj: HelpMessage) => {
+    if (!adminId || updatingHelpId || !helpStatusAvailable) return;
+    const nextStatus = isHelpResolved(messageObj) ? 'open' : 'resolved';
+    setUpdatingHelpId(messageObj.id);
+    try {
+      if (!await verifyActiveAdminAccount(adminId)) {
+        Alert.alert('Update failed', 'This account does not have permission to update help messages.');
+        return;
+      }
+      const { data, error } = await supabase
+        .from('help')
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq('id', messageObj.id)
+        .select('id, status')
+        .maybeSingle();
+      if (error || String(data?.id) !== String(messageObj.id)
+        || data?.status !== nextStatus) {
+        Alert.alert('Update failed', 'The help message could not be updated. Please try again.');
+        return;
+      }
+      setHelpMessages(previous => {
+        const next = sortHelpByResolved(previous.map(message =>
+          String(message.id) === String(messageObj.id)
+            ? { ...message, status: nextStatus } : message));
+        saveScreenCache(adminId, 'admin-help', next);
+        return next;
+      });
+    } catch {
+      Alert.alert('Update failed', 'The help message could not be updated. Please try again.');
+    } finally {
+      setUpdatingHelpId(null);
+    }
+  };
 
   const [deletingHelpId, setDeletingHelpId] = useState<string | null>(null);
   const handleDeleteHelpMessage = (messageId: string) => {
@@ -273,8 +338,13 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
           <Ionicons name="chatbubbles-outline" size={24} color={'#5B4BC4'} />
           <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Help Messages</Text>
         </View>
-        <View style={styles.badge}>
-          <Text style={[styles.badgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpMessages.length}</Text>
+        <View
+          style={styles.badge}
+          accessibilityLabel={helpStatusAvailable
+            ? `${unresolvedHelpCount(helpMessages)} unresolved help messages`
+            : `${helpMessages.length} help messages`}
+        >
+          <Text style={[styles.badgeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{helpStatusAvailable ? unresolvedHelpCount(helpMessages) : helpMessages.length}</Text>
         </View>
       </View>
 
@@ -340,17 +410,44 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
 
               <Text style={styles.messageText}>{messageObj.message}</Text>
 
-              <TouchableOpacity
-                onPress={() => handleDeleteHelpMessage(messageObj.id)}
-                disabled={deletingHelpId === messageObj.id}
-                accessibilityRole="button"
-                accessibilityLabel="Delete this help message"
-                style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}
-              >
-                <Text style={{ color: '#9D174D', fontWeight: 'bold' }}>
-                  {deletingHelpId === messageObj.id ? 'Deleting...' : 'Delete'}
-                </Text>
-              </TouchableOpacity>
+              <View style={styles.cardActions}>
+                {helpStatusAvailable && isHelpResolved(messageObj) ? (
+                  <View style={styles.resolvedChip}>
+                    <Text style={[styles.resolvedChipText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Resolved</Text>
+                  </View>
+                ) : <View />}
+                <View style={styles.cardButtons}>
+                  {helpStatusAvailable ? (
+                    <TouchableOpacity
+                      onPress={() => { void handleToggleHelpResolved(messageObj); }}
+                      disabled={updatingHelpId === messageObj.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={isHelpResolved(messageObj)
+                        ? 'Mark this help message unresolved'
+                        : 'Mark this help message resolved'}
+                      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}
+                    >
+                      <Text style={{ color: '#2E7D5B', fontWeight: 'bold' }}>
+                        {updatingHelpId === messageObj.id
+                          ? 'Please wait...'
+                          : isHelpResolved(messageObj)
+                            ? 'Mark unresolved' : 'Mark resolved'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity
+                    onPress={() => handleDeleteHelpMessage(messageObj.id)}
+                    disabled={deletingHelpId === messageObj.id}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete this help message"
+                    style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}
+                  >
+                    <Text style={{ color: '#9D174D', fontWeight: 'bold' }}>
+                      {deletingHelpId === messageObj.id ? 'Deleting...' : 'Delete'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
               <View style={styles.messageDivider} />
             </View>
           ))}
@@ -477,6 +574,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#171233',
     lineHeight: 22,
+  },
+  cardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  cardButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+  },
+  resolvedChip: {
+    backgroundColor: '#DDF0E4',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    flexShrink: 1,
+  },
+  resolvedChipText: {
+    color: '#171233',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   messageDivider: {
     height: 1,
