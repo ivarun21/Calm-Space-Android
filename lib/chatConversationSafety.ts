@@ -43,7 +43,7 @@ export function normalizeSenderType(
  * Optimistic (temp_) messages and realtime arrivals newer than the
  * snapshot must not vanish because a poll started before they landed.
  */
-export function mergeChatMessages<T extends { id: string; created_at: string; sender_id?: string; message?: string }>(
+export function mergeChatMessages<T extends { id: string; created_at: string; sender_id?: string; message?: string; send_state?: 'sending' | 'failed' }>(
     serverMessages: readonly T[],
     currentMessages: readonly T[],
 ): T[] {
@@ -55,6 +55,12 @@ export function mergeChatMessages<T extends { id: string; created_at: string; se
 
     const preserved = currentMessages.filter(message => {
         if (serverIds.has(message.id)) return false;
+        // Fail hua / bheja ja raha message poll se kabhi gayab
+        // nahi hota: saamne wale ka naya message aa jaye tab bhi
+        // woh bubble retry ke saath screen par rehta hai. Server
+        // par wahi id aa jaye to upar wali line use pakka kar
+        // deti hai, duplicate nahi banta.
+        if (message.send_state) return true;
         if (message.id.startsWith('temp_')) {
             // Realtime/poll may deliver the saved row before the send
             // confirms: drop the optimistic copy it matches.

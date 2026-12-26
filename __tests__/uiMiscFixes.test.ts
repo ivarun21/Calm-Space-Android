@@ -225,9 +225,10 @@ describe('messages long-press select + three dots + pin (Varun, 22 Dec)', () => 
     expect(src).toContain("'Unblock User' : 'Block User'");
     // Pin ki hui chat upar
     expect(src).toContain('pinnedFirst');
-    // Pin limit 3, chauthi par saaf message
-    expect(src).toContain('pinnedIds.length >= 3');
-    expect(src).toContain('Unpin one chat first');
+    // Pin limit andar hi hai (shared hook), screen par number nahi
+    expect(src).toContain('useChatPins(signedInUserId)');
+    expect(read('lib/chatPins.ts')).toContain('MAX_CHAT_PINS = 3');
+    expect(read('lib/useChatPins.ts')).toContain('Unpin one chat first');
     // Delete se pehle pakka poochha jata hai
     expect(src).toContain("'Delete All Chats'");
   });
@@ -245,7 +246,8 @@ describe('messages long-press select + three dots + pin (Varun, 22 Dec)', () => 
     expect(src).toContain("label: 'Report User'");
     expect(src).toContain("'Unblock User' : 'Block User'");
     expect(src).toContain('pinnedFirst');
-    expect(src).toContain('pinnedIds.length >= 3');
-    expect(src).toContain('Unpin one chat first');
+    expect(src).toContain('useChatPins(session?.user.id ?? null)');
+    expect(read('lib/chatPins.ts')).toContain('MAX_CHAT_PINS = 3');
+    expect(read('lib/useChatPins.ts')).toContain('Unpin one chat first');
   });
 });

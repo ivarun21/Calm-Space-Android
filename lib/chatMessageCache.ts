@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ChatMessage } from '@/types/Message';
 import { isConversationMessage } from '@/lib/chatConversationSafety';
 import { isLockedText } from '@/lib/privateDataCrypto';
+import { cachedSendState } from '@/lib/chatSendState';
 
 // Chat turant khule isliye aakhri messages phone par cache rehte hain:
 // chat khulte hi cache dikhta hai, server se taaza copy peeche se aakar
@@ -35,6 +36,11 @@ function slim(message: ChatMessage): ChatMessage {
     created_at: message.created_at,
     is_read: Boolean(message.is_read),
     reply_to: message.reply_to ?? null,
+    // Fail hua message cache mein bhi failed nishan ke saath:
+    // chat dobara khule to woh bheja hua na lage, retry dikhe.
+    ...(cachedSendState(message)
+      ? { send_state: cachedSendState(message) }
+      : {}),
   };
 }
 
@@ -47,7 +53,7 @@ export function sanitizeCachedMessages(
 ): ChatMessage[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
-  return value
+  const kept = value
     .filter((item): item is ChatMessage =>
       Boolean(item) && typeof item === 'object' &&
       typeof (item as ChatMessage).message === 'string' &&
@@ -63,6 +69,27 @@ export function sanitizeCachedMessages(
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
     .slice(-CHAT_CACHE_LIMIT)
     .map(slim);
+  // Limit ke chakkar mein fail hua message cache se na gire:
+  // woh retry ke liye hai, purana ho tab bhi rakho.
+  const keptIds = new Set(kept.map(message => message.id));
+  const failedKept = value
+    .filter((item): item is ChatMessage =>
+      Boolean(item) && typeof item === 'object' &&
+      (item as ChatMessage).send_state === 'failed' &&
+      typeof (item as ChatMessage).message === 'string' &&
+      typeof (item as ChatMessage).created_at === 'string' &&
+      Number.isFinite(Date.parse((item as ChatMessage).created_at)) &&
+      now - Date.parse((item as ChatMessage).created_at) <= CACHE_MAX_AGE_MS &&
+      isConversationMessage(item as ChatMessage, accountId, contactId) &&
+      !keptIds.has((item as ChatMessage).id))
+    .filter(item => {
+      if (keptIds.has(item.id)) return false;
+      keptIds.add(item.id);
+      return true;
+    })
+    .map(slim);
+  return [...kept, ...failedKept]
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
 
 /** Memory cache: chat khulte hi bina wait kiye milta hai. */
@@ -117,8 +144,16 @@ export function saveCachedMessages(
   // Jo ab bhi "Private" hai woh cache me jaaye hi nahi: key
   // khulne ke baad wahi placeholder asal chat ki jagah dikhta
   // rehta tha. Asal text aate hi wohi message cache ho jayega.
+  // Inbox se cache bharne par fail hua message mit na jaye:
+  // nayi list mein woh na ho tab bhi purana failed rakho.
+  // Wahi id nayi list mein pakki hokar aa gayi ho to nayi hi
+  // rahegi, failed wali copy nahi.
+  const incomingIds = new Set(messages.map(message => message.id));
+  const keptFailed = (memoryCache.get(key) ?? []).filter(message =>
+    message.send_state === 'failed' && !incomingIds.has(message.id));
   const clean = sanitizeCachedMessages(
-    withOriginal.filter(message => !isLockedText(message.message)),
+    [...withOriginal, ...keptFailed]
+      .filter(message => !isLockedText(message.message)),
     accountId, contactId);
   if (clean.length === 0) return;
   // Re-insert so Map order = least-recently-saved first, then trim

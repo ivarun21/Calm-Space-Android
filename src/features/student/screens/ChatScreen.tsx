@@ -59,6 +59,8 @@ import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatFadeIn, ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 import { AutoRetry } from '@/components/AutoRetry';
+import { applySendState, isFailedMessage } from '@/lib/chatSendState';
+import { isLockedText } from '@/lib/privateDataCrypto';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = topSafePadding(30, 20);
@@ -79,7 +81,8 @@ const MessageItem = React.memo(({
   pictureIndex,
   formatTime,
   quote,
-  onReply
+  onReply,
+  onRetry
 }: {
   item: ChatMessage;
   isSentByMe: boolean;
@@ -88,6 +91,7 @@ const MessageItem = React.memo(({
   formatTime: (timestamp: string) => string;
   quote: ReplyTarget | null;
   onReply: (message: ChatMessage) => void;
+  onRetry: (message: ChatMessage) => void;
 }) => {
   const { width: windowWidth } = useWindowDimensions();
   return (
@@ -108,6 +112,18 @@ const MessageItem = React.memo(({
       <Text style={[styles.messageTime, isSentByMe ? styles.myMessageTime : styles.theirMessageTime, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
         {formatTime(item.created_at)}
       </Text>
+      {isSentByMe && isFailedMessage(item) ? (
+        <TouchableOpacity
+          onPress={() => onRetry(item)}
+          accessibilityRole="button"
+          accessibilityLabel="Message not sent. Tap to retry"
+          activeOpacity={0.7}
+          delayPressIn={0}
+          style={{ paddingTop: 6, paddingBottom: 2 }}
+        >
+          <Text style={{ color: '#000000', fontSize: 13, fontWeight: 'bold', textDecorationLine: 'underline', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Not sent. Tap to retry</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
 
     {isSentByMe && (
@@ -291,6 +307,8 @@ export default function Chat() {
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
   const sendRequestInFlight = useRef(false);
+  // Ek fail hue message par baar-baar tap se do retry na chalein.
+  const retryInFlightRef = useRef(new Set<string>());
   // Presence ka sirf aakhri aaye message ka time rakho; Online/
   // Last seen ka label ek hi shared rule (usePresenceLabel) se
   // banta hai, Expert chat jaisa hi, timer ke saath.
@@ -603,9 +621,16 @@ export default function Chat() {
               !isConversationMessage(newMessage, owner, contact) ||
               !isMessageVisibleAfterClear(newMessage, clearCutoffRef.current.cutoff)) return;
           setChatMessages(prev => {
-            const exists = prev.some(msg => msg.id === newMessage.id);
-            if (exists) return prev;
-            return [...prev, newMessage];
+            const existing = prev.find(msg => msg.id === newMessage.id);
+            if (!existing) return [...prev, newMessage];
+            // Wahi id server se aa gayi: fail/bheja-ja-raha
+            // bubble pakka ho jata hai, duplicate nahi banta.
+            // Asal text screen par ho to "Private" se na badlo.
+            if (!isLockedText(newMessage.message) &&
+                (existing.send_state || isLockedText(existing.message))) {
+              return prev.map(msg => msg.id === newMessage.id ? newMessage : msg);
+            }
+            return prev;
           });
           if (isNearBottomRef.current) {
             setTimeout(() => {
@@ -616,7 +641,11 @@ export default function Chat() {
           // Incoming while this chat is open: no local notification
           // (the message is already on screen).
           if (newMessage.sender_id === resolvedParticipantId) {
-            setParticipantLastMessageAt(newMessage.created_at);
+            // Purane message ka UPDATE aakhri samay peeche na
+            // le jaye: sirf naya samay hi rakho.
+            setParticipantLastMessageAt(current =>
+              !current || Date.parse(newMessage.created_at) >= Date.parse(current)
+                ? newMessage.created_at : current);
             void markIncomingAsRead(owner, contact, key);
           }
     };
@@ -634,6 +663,21 @@ export default function Chat() {
         }, onMessageInserted)
         .on('postgres_changes', {
           event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `sender_id=eq.${owner}`,
+        }, onMessageInserted)
+        // Sender ne message dobara encrypt kiya ho (recipient ki
+        // key baad mein mili) to "Private" wahi khule chat mein
+        // asal text ban jata hai, dobara kholna nahi padta.
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'messages',
+          filter: `receiver_id=eq.${owner}`,
+        }, onMessageInserted)
+        .on('postgres_changes', {
+          event: 'UPDATE',
           schema: 'public',
           table: 'messages',
           filter: `sender_id=eq.${owner}`,
@@ -691,6 +735,14 @@ export default function Chat() {
       if (outcome === 'sent-unreturned') {
         // Insert succeeded but the saved row was not returned; keep the
         // optimistic copy and let polling/realtime reconcile it.
+        // Fail wala nishan hata do: message ja chuka hai.
+        if (tempId) {
+          setChatMessages(prev => {
+            const next = applySendState(prev, tempId, null);
+            saveCachedMessages(owner, contact, next);
+            return next;
+          });
+        }
         void loadChatMessages();
       } else if (data) {
         // Push is best effort and is not proof of device delivery.
@@ -716,18 +768,24 @@ export default function Chat() {
       }
     } catch (error) {
       if (activeChatKeyRef.current === key) {
-        if (tempId) setChatMessages(prev => prev.filter(item => item.id !== tempId));
-        // If the user has not begun another draft, restore the failed message.
-        setNewMessage(current => current || text);
-        if (replySnapshot) {
-          setReplyTarget(current => current ?? replySnapshot);
+        // Fail hua message screen par hi rehta hai, "Not sent.
+        // Tap to retry" ke saath: text bhi nahi khota aur dusra
+        // draft likha ho to woh bhi nahi mitta. Retry usi id se
+        // jaata hai, duplicate nahi banta.
+        if (tempId) {
+          setChatMessages(prev => {
+            const next = applySendState(prev, tempId, 'failed');
+            saveCachedMessages(owner, contact, next);
+            return next;
+          });
+        } else {
+          setNewMessage(current => current || text);
         }
-        Alert.alert(
-          'Message not sent',
-          error instanceof PrivateDataLockedError
-            ? error.message
-            : 'Your message could not be sent. Please try again.',
-        );
+        // Band private data wali wajah bubble se samajh nahi
+        // aati, isliye sirf usi par saaf message dikhao.
+        if (error instanceof PrivateDataLockedError) {
+          Alert.alert('Message not sent', error.message);
+        }
       }
     }
   }, [newMessage, signedInUserId, resolvedParticipantId, chatKey,
@@ -791,6 +849,7 @@ export default function Chat() {
       sender_name: profile.name,
       sender_type: (profile.type || 'STUDENT') as never,
       reply_to: replyTo,
+      send_state: 'sending' as const,
     };
 
     setChatMessages(prev => {
@@ -820,6 +879,39 @@ export default function Chat() {
       }
     })();
   }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey, replyTarget, online, sendMessage]);
+
+  // Fail hue bubble par tap: wahi text, wahi id, wahi quote.
+  // Server par woh id pehle se ho to duplicate nahi banta,
+  // wahi message pakka ho jata hai.
+  const retryMessage = useCallback((item: ChatMessage) => {
+    if (!isFailedMessage(item) || retryInFlightRef.current.has(item.id)) return;
+    if (!online) {
+      Alert.alert('No internet', 'You are offline. Your message is kept here; retry when internet is back.');
+      return;
+    }
+    if (isContactBlocked) {
+      Alert.alert('Cannot send message', 'You blocked this user. Unblock them from the chat options menu to send messages.');
+      return;
+    }
+    if (!chatKey || displayedChatKey !== chatKey || !signedInUserId || !resolvedParticipantId) return;
+    retryInFlightRef.current.add(item.id);
+    setChatMessages(prev => applySendState(prev, item.id, 'sending'));
+    const replySnapshot = item.reply_to
+      ? quoteFor(item, messagesById(visibleChatMessages), signedInUserId, profile?.name,
+          visibleAlias || participantName)
+        ?? { id: item.reply_to, senderId: resolvedParticipantId,
+             senderName: visibleAlias || participantName || 'User', text: '' }
+      : null;
+    void (async () => {
+      try {
+        await sendMessage(item.message, item.id, replySnapshot);
+      } finally {
+        retryInFlightRef.current.delete(item.id);
+      }
+    })();
+  }, [online, isContactBlocked, chatKey, displayedChatKey, signedInUserId,
+    resolvedParticipantId, profile?.name, visibleAlias, participantName,
+    visibleChatMessages, sendMessage]);
 
   // Swipe/long-press: usi message ka quote laga kar jawab taiyaar.
   const startReply = useCallback((message: ChatMessage) => {
@@ -998,10 +1090,11 @@ export default function Chat() {
         quote={quoteFor(item, visibleById, signedInUserId, profile?.name,
           visibleAlias || participantName)}
         onReply={startReply}
+        onRetry={retryMessage}
       />
     );
   }, [profile, resolvedParticipantId, visibleAlias, ownPictureIndex, participantPictureIndex,
-    visibleById, signedInUserId, participantName, startReply]);
+    visibleById, signedInUserId, participantName, startReply, retryMessage]);
 
   // Memoized message key extractor for better FlatList performance
   const keyExtractor = useCallback((item: ChatListItem<ChatMessage>) => item.id, []);

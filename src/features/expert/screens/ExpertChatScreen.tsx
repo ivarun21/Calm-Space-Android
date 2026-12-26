@@ -52,6 +52,8 @@ import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { fetchPublicProfileByRegistration } from '@/lib/publicProfiles';
 import { AutoRetry } from '@/components/AutoRetry';
+import { applySendState, isFailedMessage } from '@/lib/chatSendState';
+import { isLockedText } from '@/lib/privateDataCrypto';
 
 
 
@@ -78,7 +80,7 @@ function formatTimestamp(timestamp: string) {
 // render hoti hai, par purani rows dobara nahi banti — pehle har
 // keystroke par poori list (aur har row ke liye messagesById map)
 // dobara banta tha, wahi typing lag tha.
-const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertName, expertPictureIndex, studentName, studentPictureIndex, onReply }: {
+const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertName, expertPictureIndex, studentName, studentPictureIndex, onReply, onRetry }: {
     item: ChatMessage;
     fromExpert: boolean;
     quote: ReplyTarget | null;
@@ -87,6 +89,7 @@ const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertNam
     studentName: string | null | undefined;
     studentPictureIndex: unknown;
     onReply: (item: ChatMessage) => void;
+    onRetry: (item: ChatMessage) => void;
 }) {
     return (
         <SwipeToReply onReply={() => onReply(item)}>
@@ -110,6 +113,18 @@ const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertNam
             </View>
             {quote ? <QuotedBlock target={quote} onMine={false} /> : null}
             <Text style={styles.messageText}>{item.message}</Text>
+            {fromExpert && isFailedMessage(item) ? (
+                <TouchableOpacity
+                    onPress={() => onRetry(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Message not sent. Tap to retry"
+                    activeOpacity={0.7}
+                    delayPressIn={0}
+                    style={{ paddingTop: 6, paddingBottom: 2 }}
+                >
+                    <Text style={{ color: '#000000', fontSize: 13, fontWeight: 'bold', textDecorationLine: 'underline', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Not sent. Tap to retry</Text>
+                </TouchableOpacity>
+            ) : null}
         </View>
         </SwipeToReply>
     );
@@ -340,8 +355,19 @@ export default function ExpertChatPage() {
             if (!isConversationMessage(incoming, expertId, studentId)) return;
             if (!isMessageVisibleAfterClear(incoming, clearCutoffRef.current)) return;
 
-            setMessages(previous => previous.some(item => item.id === incoming.id)
-                ? previous : [...previous, incoming]);
+            setMessages(previous => {
+                const existing = previous.find(item => item.id === incoming.id);
+                if (!existing) return [...previous, incoming];
+                // Wahi id server se aa gayi / dobara encrypt hokar
+                // khul gayi: bubble pakka, duplicate nahi. Asal
+                // text par "Private" kabhi na chadhao.
+                if (!isLockedText(incoming.message) &&
+                    (existing.send_state || isLockedText(existing.message))) {
+                    return previous.map(item =>
+                        item.id === incoming.id ? incoming : item);
+                }
+                return previous;
+            });
             setDisplayedChatKey(chatKey);
 
             // This chat is on screen: no local notification for it.
@@ -362,6 +388,20 @@ export default function ExpertChatPage() {
                 }, onMessageInserted)
                 .on('postgres_changes', {
                     event: 'INSERT',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `sender_id=eq.${expertId}`,
+                }, onMessageInserted)
+                // Sender ne dobara encrypt kiya ho to "Private"
+                // khule chat mein hi asal text ban jata hai.
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `receiver_id=eq.${expertId}`,
+                }, onMessageInserted)
+                .on('postgres_changes', {
+                    event: 'UPDATE',
                     schema: 'public',
                     table: 'messages',
                     filter: `sender_id=eq.${expertId}`,
@@ -397,6 +437,86 @@ export default function ExpertChatPage() {
 
     const expertName = profile?.name;
     const studentName = visibleStudentProfile?.name;
+    // Ek hi bhejne ka rasta: naya message aur fail hue ka retry
+    // dono yahin se jaate hain. Retry mein wahi id jaati hai,
+    // isliye server par pehle se ho to duplicate nahi banta.
+    const attemptSend = useCallback(async (
+        text: string,
+        tempId: string,
+        replySnapshot: ReplyTarget | null,
+    ) => {
+        if (!chatKey || !expertId || !studentId) return;
+        try {
+            // Auth check ka alag network roundtrip message late karta tha;
+            // session local hai aur RLS server par final rok hai.
+            const cipherText = await encryptForUser(expertId, studentId, text);
+            const { outcome, data, errorCode } = await sendChatMessage(
+                async (payload) => {
+                    const { data: saved, error } = await supabase
+                        .from('messages')
+                        .insert([payload])
+                        .select()
+                        .maybeSingle();
+                    return { data: saved, error };
+                },
+                {
+                    senderId: expertId,
+                    receiverId: studentId,
+                    senderName: expertName || 'Expert',
+                    senderType: 'EXPERT',
+                    message: cipherText,
+                    id: tempId,
+                    replyTo: replySnapshot?.id ?? null,
+                },
+            );
+            if (outcome === 'failed') {
+                logger.warn('Message insert failed', { code: errorCode });
+                throw new Error('Message could not be sent');
+            }
+            // Activity log: sirf kis se baat hui, message ka text kabhi nahi.
+            void recordAudit('message.send', 'profiles', studentId, { partner_name: studentName ?? null });
+            if (activeChatRef.current !== chatKey) return;
+
+            if (data) {
+                // Optimistic copy usi jagah pakki hoti hai, message hilta nahi.
+                setMessages(previous => {
+                    const displayRow = { ...data, message: text };
+                    const next = previous.map(item =>
+                        item.id === tempId || item.id === data.id ? displayRow : item);
+                    saveCachedMessages(expertId, studentId, next);
+                    return next;
+                });
+                // Push is best-effort; the message was already persisted.
+                void notifyNewMessage(studentId, expertId, data.id)
+                    .catch(() => logger.warn('Message push notification unavailable'));
+            } else {
+                // Row wapas nahi aayi par message ja chuka hai:
+                // fail wala nishan hata do, poll mila lega.
+                setMessages(previous => {
+                    const next = applySendState(previous, tempId, null);
+                    saveCachedMessages(expertId, studentId, next);
+                    return next;
+                });
+            }
+            setDisplayedChatKey(chatKey);
+            scrollToLatest(true);
+        } catch (error) {
+            if (activeChatRef.current === chatKey) {
+                // Fail hua message screen par hi rehta hai, "Not
+                // sent. Tap to retry" ke saath: text nahi khota,
+                // dusra draft bhi nahi mitta.
+                setMessages(previous => {
+                    const next = applySendState(previous, tempId, 'failed');
+                    saveCachedMessages(expertId, studentId, next);
+                    return next;
+                });
+                if (error instanceof PrivateDataLockedError) {
+                    Alert.alert('Message not sent', error.message);
+                }
+            }
+        }
+    }, [chatKey, expertId, studentId, expertName, studentName, scrollToLatest]);
+
     const sendMessage = useCallback(async () => {
         if (!online) {
             Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
@@ -423,84 +543,44 @@ export default function ExpertChatPage() {
             sender_name: expertName || 'Expert', sender_type: 'EXPERT',
             message: text, created_at: new Date().toISOString(), is_read: false,
             reply_to: replySnapshot?.id ?? null,
+            send_state: 'sending',
         } as ChatMessage]);
         setNewMessage('');
         scrollToLatest(true);
-
         try {
-            // Auth check ka alag network roundtrip message late karta tha;
-            // session local hai aur RLS server par final rok hai.
-            const cipherText = await encryptForUser(expertId, studentId, text);
-            const { outcome, data, errorCode } = await sendChatMessage(
-                async (payload) => {
-                    const { data: saved, error } = await supabase
-                        .from('messages')
-                        .insert([payload])
-                        .select()
-                        .maybeSingle();
-                    return { data: saved, error };
-                },
-                {
-                    senderId: expertId,
-                    receiverId: studentId,
-                    senderName: expertName || 'Expert',
-                    senderType: 'EXPERT',
-                    message: cipherText,
-                    id: tempId,
-                    replyTo: replySnapshot?.id ?? null,
-                },
-            );
-            if (outcome === 'failed') {
-                logger.warn('Message insert failed', { code: errorCode });
-                setMessages(previous => previous.filter(item => item.id !== tempId));
-                setNewMessage(current => current || text);
-                if (replySnapshot) {
-                    setReplyTarget(current => current ?? replySnapshot);
-                }
-                if (activeChatRef.current === chatKey) {
-                    Alert.alert('Message not sent', 'Your message could not be sent. Please try again.');
-                }
-                return;
-            }
-            // Activity log: sirf kis se baat hui, message ka text kabhi nahi.
-            void recordAudit('message.send', 'profiles', studentId, { partner_name: studentName ?? null });
-            if (activeChatRef.current !== chatKey) return;
-
-            if (data) {
-                // Optimistic copy usi jagah pakki hoti hai, message hilta nahi.
-                setMessages(previous => {
-                    const displayRow = { ...data, message: text };
-                    const next = previous.map(item =>
-                        item.id === tempId || item.id === data.id ? displayRow : item);
-                    saveCachedMessages(expertId, studentId, next);
-                    return next;
-                });
-                // Push is best-effort; the message was already persisted.
-                void notifyNewMessage(studentId, expertId, data.id)
-                    .catch(() => logger.warn('Message push notification unavailable'));
-            }
-            setDisplayedChatKey(chatKey);
-            scrollToLatest(true);
-        } catch (error) {
-            setMessages(previous => previous.filter(item => item.id !== tempId));
-            setNewMessage(current => current || text);
-            if (replySnapshot) {
-                setReplyTarget(current => current ?? replySnapshot);
-            }
-            if (activeChatRef.current === chatKey) {
-                Alert.alert(
-                    'Message not sent',
-                    error instanceof PrivateDataLockedError
-                        ? error.message
-                        : 'Your message could not be sent. Please try again.',
-                );
-            }
+            await attemptSend(text, tempId, replySnapshot);
         } finally {
             sendInFlightRef.current = false;
             setIsSending(false);
         }
     }, [online, newMessage, chatKey, expertId, studentId, chatReady,
-        replyTarget, expertName, studentName, scrollToLatest]);
+        replyTarget, expertName, scrollToLatest, attemptSend]);
+
+    // Fail hue bubble par tap: wahi text, wahi id, wahi quote.
+    const retryInFlightRef = useRef(new Set<string>());
+    const retryMessage = useCallback((item: ChatMessage) => {
+        if (!isFailedMessage(item) || retryInFlightRef.current.has(item.id)) return;
+        if (!online) {
+            Alert.alert('No internet', 'You are offline. Your message is kept here; retry when internet is back.');
+            return;
+        }
+        if (!chatKey || !expertId || !studentId || !chatReady) return;
+        retryInFlightRef.current.add(item.id);
+        setMessages(previous => applySendState(previous, item.id, 'sending'));
+        const replySnapshot = item.reply_to
+            ? quoteFor(item, messagesById(visibleMessages), expertId, expertName, studentName)
+                ?? { id: item.reply_to, senderId: studentId,
+                     senderName: studentName || 'Student', text: '' }
+            : null;
+        void (async () => {
+            try {
+                await attemptSend(item.message, item.id, replySnapshot);
+            } finally {
+                retryInFlightRef.current.delete(item.id);
+            }
+        })();
+    }, [online, chatKey, expertId, studentId, chatReady, visibleMessages,
+        expertName, studentName, attemptSend]);
 
     const listItems = useMemo(
         () => withDateSeparators(visibleMessages), [visibleMessages]);
@@ -532,10 +612,11 @@ export default function ExpertChatPage() {
                 studentName={studentName}
                 studentPictureIndex={studentPictureIndex}
                 onReply={handleReply}
+                onRetry={retryMessage}
             />
         );
     }, [byId, expertId, expertName, expertPictureIndex, studentName,
-        studentPictureIndex, handleReply]);
+        studentPictureIndex, handleReply, retryMessage]);
 
     const keyExtractor = useCallback(
         (item: ChatListItem<ChatMessage>) => item.id, []);

@@ -7,7 +7,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { decryptMessageRows, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { decryptMessageRows, migratePlainSentMessages, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { useChatPins } from '@/lib/useChatPins';
 import { isLockedText } from '@/lib/privateDataCrypto';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -58,7 +59,7 @@ export default function ConsultationPage() {
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [menuTarget, setMenuTarget] = useState<GroupedConversation | null>(null);
     // Pin ki hui chat sabse upar rehti hai, isi device par yaad rehta hai.
-    const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+    const { pinnedIds, togglePin } = useChatPins(session?.user.id ?? null);
     const [nicknameTarget, setNicknameTarget] = useState<GroupedConversation | null>(null);
     const [aliases, setAliases] = useState<{ [participantId: string]: string }>({});
     const { blockedIds, block, unblock } = useBlockedUsers(session?.user.id ?? null);
@@ -165,6 +166,13 @@ export default function ConsultationPage() {
                 return { kind: 'error' as const, ownerId };
             }
 
+            // Mere bheje message dusre ki key se dobara band karo
+            // taaki use "Private" na dikhe; chat khulne ka
+            // intezaar nahi.
+            void migratePlainSentMessages(
+                messagesData.filter(msg => msg.sender_id === ownerId).slice(0, 200),
+                ownerId,
+            );
             const partnerIds = Array.from(new Set(messagesData.map(msg =>
                 msg.sender_id === ownerId ? msg.receiver_id : msg.sender_id)));
             // Cutoffs, profiles aur decrypt saath-saath, loading
@@ -403,49 +411,6 @@ export default function ConsultationPage() {
                         clear ? 'Please try again.' : 'Could not delete the conversation(s). Please try again.');
                 }
              }}]);
-    };
-
-    const pinStorageKey = (ownerId: string) => `chatPins:${ownerId}`;
-
-    const [prevPinOwner, setPrevPinOwner] = useState<string | undefined>(undefined);
-    if (session?.user.id !== prevPinOwner) {
-        setPrevPinOwner(session?.user.id);
-        if (!session?.user.id) setPinnedIds([]);
-    }
-
-    useEffect(() => {
-        const owner = session?.user.id;
-        if (!owner) return;
-        void (async () => {
-            try {
-                const saved = await AsyncStorage.getItem(pinStorageKey(owner));
-                const parsed = saved ? JSON.parse(saved) : [];
-                if (Array.isArray(parsed)) {
-                    setPinnedIds(parsed.filter(id => typeof id === 'string'));
-                }
-            } catch {
-                // Pin na mile to koi chat pin nahi mani jayegi.
-            }
-        })();
-    }, [session?.user.id]);
-
-    const togglePin = async (partnerId: string) => {
-        const owner = session?.user.id;
-        if (!owner) return;
-        // WhatsApp jaisi limit: sirf 3 chat pin ho sakti hain.
-        if (!pinnedIds.includes(partnerId) && pinnedIds.length >= 3) {
-            Alert.alert('Cannot pin chat', 'Unpin one chat first to pin this chat.');
-            return;
-        }
-        const next = pinnedIds.includes(partnerId)
-            ? pinnedIds.filter(id => id !== partnerId)
-            : [...pinnedIds, partnerId];
-        setPinnedIds(next);
-        try {
-            await AsyncStorage.setItem(pinStorageKey(owner), JSON.stringify(next));
-        } catch {
-            // Save na ho to pin is baar ke liye hi rahega.
-        }
     };
 
     // Expert Student/Peer ko block kare to woh account block hai:

@@ -889,27 +889,48 @@ export async function fetchPublicKeyFresh(
   return fetchPublicKey(userId);
 }
 
-async function fetchPublicKeyUncached(userId: string): Promise<string | null> {
+async function queryPublicKey(
+  table: 'public_profiles' | 'profiles',
+  userId: string,
+): Promise<{ key: string | null; failed: boolean }> {
   try {
-    // public_profiles view first: profiles SELECT is own-or-admin
-    // only (20 Dec 2026), the view carries public_key for everyone.
-    let { data, error } = await supabase
-      .from('public_profiles').select('public_key').eq('id', userId).maybeSingle();
-    if (error) {
-      ({ data, error } = await supabase
-        .from('profiles').select('public_key').eq('id', userId).maybeSingle());
-    }
-    if (error) {
-      logger.warn('Public key fetch failed', error.code ?? 'unknown');
-      return null;
-    }
+    const { data, error } = await supabase
+      .from(table).select('public_key').eq('id', userId).maybeSingle();
+    if (error) return { key: null, failed: true };
     const key = typeof data?.public_key === 'string' && data.public_key
       ? data.public_key : null;
-    if (key) cachePublicKey(userId, key);
-    return key;
+    return { key, failed: false };
   } catch {
-    return null;
+    return { key: null, failed: true };
   }
+}
+
+async function fetchPublicKeyUncached(userId: string): Promise<string | null> {
+  // Ek jhatke ki network dikkat par key "nahi hai" maan lene se
+  // message apni key se band ho jata tha aur dusre ko "Private"
+  // dikhta tha. Error par bandhi hui retry karo; saaf jawab
+  // "key nahi hai" aaye to turant ruk jao, bhejna late na ho.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    // public_profiles view first: profiles SELECT is own-or-admin
+    // only (20 Dec 2026), the view carries public_key for everyone.
+    const view = await queryPublicKey('public_profiles', userId);
+    if (view.key) {
+      cachePublicKey(userId, view.key);
+      return view.key;
+    }
+    if (!view.failed) return null;
+    const profiles = await queryPublicKey('profiles', userId);
+    if (profiles.key) {
+      cachePublicKey(userId, profiles.key);
+      return profiles.key;
+    }
+    if (attempt < 2) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, attempt === 0 ? 200 : 500));
+    }
+  }
+  logger.warn('Public key fetch failed after retries');
+  return null;
 }
 
 export class PrivateDataLockedError extends Error {
@@ -966,9 +987,15 @@ export async function encryptForUser(
       'Your old private data is locked and safe. Restore it with your Security PIN before saving new private data.',
     );
   }
-  const otherPublic = otherUserId === currentUserId
+  let otherPublic = otherUserId === currentUserId
     ? bytesToBase64(own.publicKey)
     : await fetchPublicKey(otherUserId);
+  if (!otherPublic && otherUserId !== currentUserId) {
+    // Dusra abhi-abhi updated app kholkar key publish kar chuka
+    // ho to ek taaza koshish se message seedha usi ki key se
+    // band hoga, "Private" wala rasta hi nahi aayega.
+    otherPublic = await fetchPublicKeyFresh(otherUserId);
+  }
   // Dusre ki key abhi nahi hai (updated app khola hi nahi) to
   // message rokna galat hai: apni key se band karke bhej do,
   // database mein plain phir bhi nahi jata. Dusra updated app
@@ -1022,8 +1049,20 @@ export async function decryptWithUser(
   }
   // Mera bheja message jo dusre ki key na hone par meri key se
   // band hua tha, woh mujhe yahan khulna chahiye.
-  return decryptFrom(value, bytesToBase64(own.publicKey), own.secretKey)
-    ?? LOCKED_TEXT;
+  const ownOpened = decryptFrom(
+    value, bytesToBase64(own.publicKey), own.secretKey);
+  if (ownOpened !== null && ownOpened !== undefined) return ownOpened;
+  if (!otherPublic && otherUserId !== currentUserId) {
+    // Key pehli koshish mein nahi mili thi (network ya dusra
+    // abhi key publish kar raha tha): taaza key laakar ek baar
+    // aur kholo, warna sahi message "Private" dikhta rahega.
+    const fresh = await fetchPublicKeyFresh(otherUserId);
+    if (fresh) {
+      const reopened = decryptFrom(value, fresh, own.secretKey);
+      if (reopened !== null && reopened !== undefined) return reopened;
+    }
+  }
+  return LOCKED_TEXT;
 }
 
 export async function decryptForSelfUser(
@@ -1056,34 +1095,77 @@ export async function decryptMessageRows<T extends MessageLike>(
  * database mein badal do. Dusre ke bheje plain uske login/chat par
  * usi ke haath encrypt honge.
  */
+// Jo row recipient ko padhni pakki ho gayi, use har poll par
+// dobara check karke phone garam na karo. Row badle (naya
+// cipher) to check apne aap phir hoga.
+const recipientReadableCheckedAt = new Map<string, number>();
+const RECIPIENT_CHECK_TTL_MS = 5 * 60 * 1000;
+
 export async function migratePlainSentMessages(
   rows: readonly MessageLike[],
   currentUserId: string,
 ): Promise<number> {
   let migrated = 0;
+  const own = await waitForOwnKeyPair(currentUserId);
+  if (!own) return 0;
+  // Har recipient ki taaza key ek hi baar: woh abhi updated app
+  // kholkar key publish kar chuka ho to purani cached "key
+  // nahi" wali haalat par message "Private" na atka rahe.
+  const receiverKeys = new Map<string, Promise<string | null>>();
+  const receiverKeyFor = (receiverId: string) => {
+    let pending = receiverKeys.get(receiverId);
+    if (!pending) {
+      pending = fetchPublicKeyFresh(receiverId);
+      receiverKeys.set(receiverId, pending);
+    }
+    return pending;
+  };
   for (const row of rows) {
     if (!row.id || row.sender_id !== currentUserId || !row.message) continue;
+    const checkKey = `${currentUserId}:${row.id}:${row.message}`;
+    const checkedAt = recipientReadableCheckedAt.get(checkKey);
+    if (checkedAt && Date.now() - checkedAt < RECIPIENT_CHECK_TTL_MS) continue;
     try {
       let plain = row.message;
       if (isEncrypted(row.message)) {
         // Dusre ki key ab aa gayi ho aur message meri key se band
         // ho to uski key se dobara band karo, taaki use khule.
-        const receiverKey = await fetchPublicKey(row.receiver_id);
+        const receiverKey = await receiverKeyFor(row.receiver_id);
         if (!receiverKey) continue;
-        const own = await getOwnKeyPair(currentUserId);
-        if (!own) continue;
-        if (decryptFrom(row.message, receiverKey, own.secretKey)) continue;
+        if (decryptFrom(row.message, receiverKey, own.secretKey) !== null) {
+          if (recipientReadableCheckedAt.size > 2000) {
+            recipientReadableCheckedAt.clear();
+          }
+          recipientReadableCheckedAt.set(checkKey, Date.now());
+          continue;
+        }
         const opened = decryptFrom(
           row.message, bytesToBase64(own.publicKey), own.secretKey);
-        if (!opened) continue;
+        if (opened === null) {
+          // Na recipient ki nayi key se khula, na meri key se:
+          // ye kisi purani key se band hai aur asal text mere
+          // paas bhi nahi hai. Row ko haath mat lagao.
+          if (recipientReadableCheckedAt.size > 2000) {
+            recipientReadableCheckedAt.clear();
+          }
+          recipientReadableCheckedAt.set(checkKey, Date.now());
+          continue;
+        }
         plain = opened;
       }
       const cipher = await encryptForUser(currentUserId, row.receiver_id, plain);
-      const { error } = await supabase.from('messages')
-        .update({ message: cipher }).eq('id', row.id).eq('sender_id', currentUserId);
-      if (!error) migrated += 1;
+      // Sirf wahi purani row badlo jo padhi thi: beech mein
+      // dusre phone ne use badal diya ho to us par purana text
+      // dobara na chadh jaye. Row confirm karke hi gino.
+      const { data: updated, error } = await supabase.from('messages')
+        .update({ message: cipher })
+        .eq('id', row.id)
+        .eq('sender_id', currentUserId)
+        .eq('message', row.message)
+        .select('id');
+      if (!error && updated?.length) migrated += 1;
     } catch {
-      // Dusre ki key abhi nahi hai; agle login par phir try hoga.
+      // Dusre ki key abhi nahi hai; agle login/chat par phir try hoga.
     }
   }
   return migrated;
@@ -1100,6 +1182,9 @@ export async function migratePlainBookingReasons(studentId: string): Promise<num
       .select('id, expert_id, notes, reason')
       .eq('student_id', studentId).limit(200);
     if (error || !data) return 0;
+    const own = await waitForOwnKeyPair(studentId);
+    if (!own) return 0;
+    const providerKeys = new Map<string, Promise<string | null>>();
     for (const row of data as Record<string, unknown>[]) {
       let plain = typeof row.reason === 'string' && row.reason
         ? row.reason
@@ -1108,20 +1193,26 @@ export async function migratePlainBookingReasons(studentId: string): Promise<num
       if (!plain || !providerId || !row.id) continue;
       try {
         if (isEncrypted(plain)) {
-          const providerKey = await fetchPublicKey(providerId);
-          const own = await getOwnKeyPair(studentId);
-          if (!providerKey || !own) continue;
-          if (decryptFrom(plain, providerKey, own.secretKey)) continue;
+          let pending = providerKeys.get(providerId);
+          if (!pending) {
+            pending = fetchPublicKeyFresh(providerId);
+            providerKeys.set(providerId, pending);
+          }
+          const providerKey = await pending;
+          if (!providerKey) continue;
+          if (decryptFrom(plain, providerKey, own.secretKey) !== null) continue;
           const opened = decryptFrom(
             plain, bytesToBase64(own.publicKey), own.secretKey);
-          if (!opened) continue;
+          if (opened === null) continue;
           plain = opened;
         }
         const cipher = await encryptForUser(studentId, providerId, plain);
-        const { error: updateError } = await supabase.from('book_request')
+        const { data: updated, error: updateError } = await supabase
+          .from('book_request')
           .update({ notes: cipher, reason: cipher })
-          .eq('id', row.id).eq('student_id', studentId);
-        if (!updateError) migrated += 1;
+          .eq('id', row.id).eq('student_id', studentId)
+          .select('id');
+        if (!updateError && updated?.length) migrated += 1;
       } catch {
         // Provider ki key abhi nahi; agle login par phir try.
       }

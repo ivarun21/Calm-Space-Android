@@ -9,7 +9,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { decryptMessageRows, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { decryptMessageRows, migratePlainSentMessages, onPrivateKeyUnlockSettled } from '@/lib/privateData';
+import { useChatPins } from '@/lib/useChatPins';
 import { isLockedText } from '@/lib/privateDataCrypto';
 import { ReceivedMessage } from '@/types/Message';
 import { useProfile } from '@/api/Profile';
@@ -77,7 +78,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   const [selectedMessages, setSelectedMessages] = useState<string[]>([]);
   const [menuTarget, setMenuTarget] = useState<ReceivedMessage | null>(null);
   // Pin ki hui chat sabse upar rehti hai, isi device par yaad rehta hai.
-  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const { pinnedIds, togglePin } = useChatPins(signedInUserId);
   const [nicknameTarget, setNicknameTarget] = useState<ReceivedMessage | null>(null);
   const [aliases, setAliases] = useState<{[participantId: string]: string}>({});
   const [loadError, setLoadError] = useState(false);
@@ -93,7 +94,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     setSentMessages(signedInUserId ? peekScreenCache<ReceivedMessage[]>(signedInUserId, 'inbox') ?? [] : []);
     setSelectedMessages([]);
     setIsSelectMode(false);
-    setPinnedIds([]);
     setSettledAccountId(signedInUserId && peekScreenCache(signedInUserId, 'inbox') ? signedInUserId : null);
   }
 
@@ -245,6 +245,14 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         // Inbox ke messages se har chat ka cache bhar do: chat khulte
         // hi turant dikhega, server copy peeche se mil jaayegi.
         seedChatCacheFromInbox(profileId, visibleMessages);
+        // Mere bheje message dusre ki key na hone par meri key
+        // se band hue the to inbox khulte hi unhe dusre ki key
+        // se dobara band karo: sirf wahi chat khulne ka intezaar
+        // karne se dusre ko "Private" dikhta rehta tha.
+        void migratePlainSentMessages(
+          messages.filter(msg => msg.sender_id === profileId).slice(0, 200),
+          profileId,
+        );
         setLoadError(false);
         setSettledAccountId(profileId);
         const transformedMessages = Array.from(conversationMap.values())
@@ -543,43 +551,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       });
     } catch {
       Alert.alert('Error', 'Could not save the nickname. Please try again.');
-    }
-  };
-
-  const pinStorageKey = (ownerId: string) => `chatPins:${ownerId}`;
-
-  useEffect(() => {
-    const owner = signedInUserId;
-    if (!owner) return;
-    void (async () => {
-      try {
-        const saved = await AsyncStorage.getItem(pinStorageKey(owner));
-        const parsed = saved ? JSON.parse(saved) : [];
-        if (owner === activeAccountRef.current && Array.isArray(parsed)) {
-          setPinnedIds(parsed.filter(id => typeof id === 'string'));
-        }
-      } catch {
-        // Pin na mile to koi chat pin nahi mani jayegi.
-      }
-    })();
-  }, [signedInUserId]);
-
-  const togglePin = async (partnerId: string) => {
-    const owner = signedInUserId;
-    if (!owner) return;
-    // WhatsApp jaisi limit: sirf 3 chat pin ho sakti hain.
-    if (!pinnedIds.includes(partnerId) && pinnedIds.length >= 3) {
-      Alert.alert('Cannot pin chat', 'Unpin one chat first to pin this chat.');
-      return;
-    }
-    const next = pinnedIds.includes(partnerId)
-      ? pinnedIds.filter(id => id !== partnerId)
-      : [...pinnedIds, partnerId];
-    setPinnedIds(next);
-    try {
-      await AsyncStorage.setItem(pinStorageKey(owner), JSON.stringify(next));
-    } catch {
-      // Save na ho to pin is baar ke liye hi rahega.
     }
   };
 
