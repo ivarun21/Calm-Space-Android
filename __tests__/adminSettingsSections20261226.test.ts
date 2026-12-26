@@ -30,7 +30,7 @@ describe('Admin Settings sections (26 Dec 2026)', () => {
     expect(account).toContain('{!hideHelpSos && (<>');
   });
 
-  it('Authenticator se Blocked Users tak Personal Settings se bahar main Settings par', () => {
+  it('Admin mein Authenticator setup nahi, Passkey/Blocked Users main Settings par', () => {
     const page = read('src/features/admin/screens/AdminPersonalSettingsScreen.tsx');
     for (const gone of ['MfaSettingsSection', 'PasskeySettingsSection', 'BlockedUsersSection', 'Change Password']) {
       expect(page).not.toContain(gone);
@@ -40,13 +40,27 @@ describe('Admin Settings sections (26 Dec 2026)', () => {
     // Admin panel me Change Password button nahi hai (26 Dec 2026)
     expect(s).not.toContain('Change Password');
     expect(s).not.toContain('/admin/change-password');
-    // Main Settings par wahi order: Authenticator, Passkey, Blocked Users
-    const order = ['<MfaSettingsSection', '<PasskeySettingsSection', '<BlockedUsersSection']
+    // Admin Settings mein Authenticator setup section nahi hai
+    // (Varun, 26 Dec 2026)
+    expect(s).not.toContain('MfaSettingsSection');
+    // Main Settings par order: Passkey, Blocked Users
+    const order = ['<PasskeySettingsSection', '<BlockedUsersSection']
       .map((x) => s.indexOf(x));
     expect(order.every((i) => i > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // Personal Settings button ke baad, App Settings se pehle
     expect(order[0]).toBeGreaterThan(s.indexOf('Personal Settings'));
-    expect(order[3]).toBeLessThan(s.indexOf('App Settings'));
+    expect(order[1]).toBeLessThan(s.indexOf('App Settings'));
+    // Admin account role-switch karke Student/Expert panel jaaye
+    // to wahan bhi setup nahi dikhega; normal Student/Expert
+    // ke liye section waisa hi hai
+    const mfa = read('components/settings/MfaSettingsSection.tsx');
+    expect(mfa).toContain('isAdminAccountEmail(session?.user.email)');
+    expect(mfa).toContain('if (isAdminAccount) return null;');
+    expect(mfa).toContain('Set up authenticator app');
+    expect(read('src/features/student/screens/StudentSettingsScreen.tsx'))
+      .toContain('<MfaSettingsSection />');
+    expect(read('src/features/expert/screens/ExpertSettingsScreen.tsx'))
+      .toContain('<MfaSettingsSection />');
   });
 });

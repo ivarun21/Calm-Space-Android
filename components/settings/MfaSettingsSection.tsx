@@ -17,6 +17,8 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { scheduleAutoFocus, useAutoFocusInput } from '@/lib/useAutoFocusInput';
 import PinBoxes from '@/components/PinBoxes';
 import { AutoRetry } from '@/components/AutoRetry';
+import { useAuth } from '@/providers/AuthProvider';
+import { isAdminAccountEmail } from '@/lib/adminAccount';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
@@ -32,6 +34,14 @@ const ghostButtonStyle = {
 };
 
 export function MfaSettingsSection() {
+  const { session } = useAuth();
+  // Admin account mein Authenticator setup system nahi hai
+  // (Varun, 26 Dec 2026): Admin Settings se section hata diya,
+  // aur Admin role-switch karke Student/Expert panel mein jaaye
+  // to wahan bhi setup nahi dikhega. Normal Student/Expert ke
+  // liye section waisa hi hai. Pehle se enrolled factor yahan se
+  // delete nahi hota; login gate use pehle jaisa hi maangega.
+  const isAdminAccount = isAdminAccountEmail(session?.user.email);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [factors, setFactors] = useState<MfaFactor[]>([]);
@@ -77,12 +87,15 @@ export function MfaSettingsSection() {
   // an account that already has a verified authenticator still saw
   // "Set up authenticator app", and tapping it failed at Supabase.
   const refresh = useCallback(async () => {
+    if (isAdminAccount) return;
     applyMfaState(await getMfaState(true));
-  }, [applyMfaState]);
+  }, [applyMfaState, isAdminAccount]);
 
   // Screen khulte hi aur wapas aate hi taaza state: authenticator
   // dusre phone par on/off hua ho to yahan purana haal na dikhe.
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+
+  if (isAdminAccount) return null;
 
   const verified = factors.find((f) => f.status === 'verified');
 

@@ -18,7 +18,8 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 // Personal Settings page: profile aur account yahin.
-// Authenticator se Blocked Users tak main Settings par hai.
+// Passkey aur Blocked Users main Settings par hain; Admin mein
+// Authenticator setup nahi hai (Varun, 26 Dec 2026).
 // Header corner par DP nahi hai, main DP neeche already hai.
 export default function AdminPersonalSettings() {
   const keyboardInset = useKeyboardComposerInset();
