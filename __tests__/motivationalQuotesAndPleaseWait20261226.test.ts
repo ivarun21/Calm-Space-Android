@@ -167,32 +167,19 @@ describe('motivational quotes: schedule wiring', () => {
   });
 });
 
-describe('Please wait overlap: Authenticator aur Passkey', () => {
-  it('Authenticator loading mein sirf ek Please wait, phir Set up/Turn off', () => {
+describe('Please wait text nahi: Authenticator aur Passkey', () => {
+  it('Authenticator mein Please wait kahin nahi, refresh background', () => {
     const mfa = read('components/settings/MfaSettingsSection.tsx');
-    expect(mfa).toContain('loading && !verified && !enrollment');
-    expect(mfa).toContain('key="mfa-loading"');
-    expect(mfa).toContain('key="mfa-setup"');
-    expect(mfa).toContain('key="mfa-turn-off"');
-    // Loading wala button Set up/Turn off se pehle aata hai aur
-    // teeno ki key alag hai, label overlap nahi karega.
-    expect(mfa.indexOf('key="mfa-loading"'))
-      .toBeLessThan(mfa.indexOf('key="mfa-turn-off"'));
-    expect(mfa.indexOf('key="mfa-loading"'))
-      .toBeLessThan(mfa.indexOf('key="mfa-setup"'));
+    expect(mfa).not.toContain('Please wait');
+    expect(mfa).toContain('cachedFactors');
     expect(mfa).toContain('Set up authenticator app');
     expect(mfa).toContain('Turn off authenticator');
   });
 
-  it('Passkey loading mein sirf ek Please wait, phir Add a passkey', () => {
+  it('Passkey mein Please wait kahin nahi, refresh background', () => {
     const passkey = read('components/settings/PasskeySettingsSection.tsx');
-    expect(passkey).toContain('key="passkey-loading"');
-    expect(passkey).toContain('key="passkey-add"');
-    expect(passkey.indexOf('key="passkey-loading"'))
-      .toBeLessThan(passkey.indexOf('key="passkey-add"'));
+    expect(passkey).not.toContain('Please wait');
+    expect(passkey).toContain('cachedItems');
     expect(passkey).toContain('Add a passkey');
-    // Add aur Remove ka Please wait ek saath nahi dikhta.
-    expect(passkey).toContain("busy === 'add' ? 'Please wait...'");
-    expect(passkey).toContain("busy === 'remove' && removingId === item.id");
   });
 });

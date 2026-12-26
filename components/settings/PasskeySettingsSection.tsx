@@ -16,19 +16,20 @@ const buttonStyle = {
   marginBottom: 12, paddingHorizontal: 12,
 };
 
+let cachedItems: PasskeyListItem[] | null = null;
+
 export function PasskeySettingsSection() {
-  // Authenticator wali hi baat yahan bhi (26 Dec 2026): list
-  // loading mein sirf ek Please wait button, haalat pakki hone
-  // par hi passkey list + Add a passkey. Har haalat ki alag key
-  // hai taaki purana label naye par overlap na kare.
+  // Authenticator wali hi baat yahan bhi (26 Dec 2026): screen
+  // par loading wala koi text nahi, purani list/button dikhta
+  // hai aur refresh background mein hota hai.
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'add' | 'remove' | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [items, setItems] = useState<PasskeyListItem[]>([]);
+  const [items, setItems] = useState<PasskeyListItem[]>(() => cachedItems ?? []);
   const available = isPasskeyAvailable();
 
   const refresh = useCallback(async () => {
-    if (available) setItems(await listPasskeys());
+    if (available) { const next = await listPasskeys(); cachedItems = next; setItems(next); }
   }, [available]);
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export function PasskeySettingsSection() {
     void (async () => {
       try {
         const passkeys = await listPasskeys();
+        cachedItems = passkeys;
         if (alive) setItems(passkeys);
       } finally {
         if (alive) setLoading(false);
@@ -70,11 +72,11 @@ export function PasskeySettingsSection() {
       <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
         Sign in with fingerprint or face. No password needed.
       </Text>
-      {loading ? (
+      {loading && items.length === 0 ? (
         <TouchableOpacity key="passkey-loading" style={buttonStyle} disabled
-          accessibilityRole="button" accessibilityLabel="Please wait"
+          accessibilityRole="button" accessibilityLabel="Add a passkey"
           accessibilityState={{ disabled: true, busy: true }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Please wait...</Text>
+          <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Add a passkey</Text>
         </TouchableOpacity>
       ) : (
         <>
@@ -98,7 +100,7 @@ export function PasskeySettingsSection() {
                   })();
                 }}>
                 <Text style={{ color: '#B3261E', fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
-                  {busy === 'remove' && removingId === item.id ? 'Please wait...' : 'Remove'}
+                  Remove
                 </Text>
               </TouchableOpacity>
             </View>
@@ -107,7 +109,7 @@ export function PasskeySettingsSection() {
             onPress={() => void beginRegister()}
             accessibilityRole="button" accessibilityLabel="Add a passkey">
             <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
-              {busy === 'add' ? 'Please wait...' : 'Add a passkey'}
+              Add a passkey
             </Text>
           </TouchableOpacity>
         </>

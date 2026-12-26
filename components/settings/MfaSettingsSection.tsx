@@ -33,6 +33,11 @@ const ghostButtonStyle = {
   ...buttonStyle, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E0F5',
 };
 
+// Aakhri pakki haalat yaad rakho taaki Settings dobara khulne par
+// purana button hi dikhe aur refresh background mein ho jaye.
+// Screen par loading wala koi text nahi aata (Varun, 26 Dec 2026).
+let cachedFactors: { email: string; factors: MfaFactor[] } | null = null;
+
 export function MfaSettingsSection() {
   const { session } = useAuth();
   // Admin account mein Authenticator setup system nahi hai
@@ -44,7 +49,8 @@ export function MfaSettingsSection() {
   const isAdminAccount = isAdminAccountEmail(session?.user.email);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [factors, setFactors] = useState<MfaFactor[]>([]);
+  const [factors, setFactors] = useState<MfaFactor[]>(() =>
+    cachedFactors && cachedFactors.email === session?.user.email ? cachedFactors.factors : []);
   const [enrollment, setEnrollment] = useState<MfaEnrollment | null>(null);
   const [code, setCode] = useState('');
   const [showDisable, setShowDisable] = useState(false);
@@ -78,9 +84,10 @@ export function MfaSettingsSection() {
       } else {
         setLoadError(null);
         setFactors(state.factors);
+        if (session?.user.email) cachedFactors = { email: session.user.email, factors: state.factors };
       }
       setLoading(false);
-    }, []);
+    }, [session?.user.email]);
 
   // Settings must load the factor list itself (true): without it the
   // state comes back empty whenever no login challenge is pending, so
@@ -169,9 +176,9 @@ export function MfaSettingsSection() {
 
       {loading && !verified && !enrollment ? (
         <TouchableOpacity key="mfa-loading" style={buttonStyle} disabled
-          accessibilityRole="button" accessibilityLabel="Please wait"
+          accessibilityRole="button" accessibilityLabel="Set up authenticator app"
           accessibilityState={{ disabled: true, busy: true }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Please wait...</Text>
+          <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Set up authenticator app</Text>
         </TouchableOpacity>
       ) : verified && !enrollment ? (
         <>
@@ -219,7 +226,7 @@ export function MfaSettingsSection() {
               <TouchableOpacity key="mfa-turn-off-confirm" style={buttonStyle} disabled={busy || !password.trim() || disableCode.length !== 6}
                 onPress={() => void confirmDisable()}
                 accessibilityRole="button" accessibilityLabel="Confirm turning off authenticator">
-                <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Please wait...' : 'Turn off authenticator'}</Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Turn off authenticator</Text>
               </TouchableOpacity>
               <TouchableOpacity style={ghostButtonStyle} disabled={busy}
                 onPress={() => { setShowDisable(false); setPassword(''); setDisableCode(''); setDisableFocusTarget('password'); }}
@@ -264,7 +271,7 @@ export function MfaSettingsSection() {
           <TouchableOpacity key="mfa-verify" style={buttonStyle} disabled={busy || code.length !== 6}
             onPress={() => void confirmEnroll()}
             accessibilityRole="button" accessibilityLabel="Verify code and turn on authenticator">
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Please wait...' : 'Verify and turn on'}</Text>
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Verify and turn on</Text>
           </TouchableOpacity>
           <TouchableOpacity style={ghostButtonStyle} disabled={busy}
             onPress={() => { setEnrollment(null); setCode(''); }}
@@ -282,7 +289,7 @@ export function MfaSettingsSection() {
           {loadError ? <AutoRetry onRetry={() => { void refresh(); }} /> : null}
           <TouchableOpacity key="mfa-setup" style={buttonStyle} disabled={busy} onPress={() => void beginEnroll()}
             accessibilityRole="button" accessibilityLabel="Set up authenticator app">
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Please wait...' : 'Set up authenticator app'}</Text>
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Set up authenticator app</Text>
           </TouchableOpacity>
         </>
       )}
