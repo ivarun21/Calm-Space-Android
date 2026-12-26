@@ -118,8 +118,16 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             void supabase.auth.startAutoRefresh();
         }
         const appStateSub = AppState.addEventListener('change', (state) => {
-            if (state === 'active') void supabase.auth.startAutoRefresh();
-            else void supabase.auth.stopAutoRefresh();
+            if (state === 'active') {
+                void supabase.auth.startAutoRefresh();
+                // Token pehli baar save na hua ho (net/permission/
+                // Firebase der) to har wapas-aane par phir koshish
+                // karo, warna band-app notification kabhi nahi aayega.
+                void supabase.auth.getSession().then(({ data }) => {
+                    const uid = data.session?.user.id;
+                    if (uid) void registerForPushNotificationsAsync(uid).catch(() => undefined);
+                }).catch(() => undefined);
+            } else void supabase.auth.stopAutoRefresh();
         });
 
         return () => {

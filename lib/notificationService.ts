@@ -193,7 +193,18 @@ async function registerPushToken(userId: string): Promise<string | null> {
     // Expo push service istemal nahi hoti (Expo credentials/
     // keystore ki zaroorat nahi). Android par type 'fcm' aata
     // hai; google-services.json build mein hona chahiye.
-    const deviceToken = await Notifications.getDevicePushTokenAsync();
+    // Pehli koshish kabhi-kabhi Firebase taiyaar hone se pehle
+    // fail ho jaati hai; teen koshish karo, warna token kabhi
+    // save nahi hota aur band-app notification nahi aata.
+    let deviceToken: Awaited<ReturnType<typeof Notifications.getDevicePushTokenAsync>> | null = null;
+    for (let attempt = 0; attempt < 3 && !deviceToken; attempt += 1) {
+      try {
+        deviceToken = await Notifications.getDevicePushTokenAsync();
+      } catch {
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+    if (!deviceToken) return null;
     if (Platform.OS === 'android' && deviceToken.type !== 'fcm') {
       logger.warn('Device push token is not an FCM token');
       return null;
@@ -214,12 +225,10 @@ async function registerPushToken(userId: string): Promise<string | null> {
     // Save token to Supabase only for the authenticated account.
     const { error: dbError } = await supabase
       .from('push_tokens')
-      .upsert({
-        user_id: userId,
-        push_token: token,
-        platform: Platform.OS,
-        created_at: new Date().toISOString(),
-      });
+      .upsert(
+        { user_id: userId, push_token: token, platform: Platform.OS },
+        { onConflict: 'user_id,push_token' },
+      );
 
     if (dbError) {
       logger.warn('Failed to persist push token');
@@ -256,7 +265,18 @@ export async function revokeCurrentDevicePushToken(userId: string): Promise<bool
     if (!token) {
       const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
       if (!permission.granted) return false;
-      const deviceToken = await Notifications.getDevicePushTokenAsync();
+      // Pehli koshish kabhi-kabhi Firebase taiyaar hone se pehle
+    // fail ho jaati hai; teen koshish karo, warna token kabhi
+    // save nahi hota aur band-app notification nahi aata.
+    let deviceToken: Awaited<ReturnType<typeof Notifications.getDevicePushTokenAsync>> | null = null;
+    for (let attempt = 0; attempt < 3 && !deviceToken; attempt += 1) {
+      try {
+        deviceToken = await Notifications.getDevicePushTokenAsync();
+      } catch {
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+    if (!deviceToken) return null;
       token = typeof deviceToken.data === 'string' ? deviceToken.data : undefined;
     }
     if (!token) return false;
