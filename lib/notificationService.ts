@@ -172,9 +172,18 @@ async function registerPushToken(userId: string): Promise<string | null> {
       }
     }
 
-    // Check permissions but don't request them here
-    const permissionStatus = await Notifications.getPermissionsAsync() as { granted: boolean };
-
+    // Permission na mili ho aur phone dobara poochne de to yahin
+    // maang lo. Pehle sirf check hota tha: ek baar popup miss/mana
+    // ho jaye to token kabhi save nahi hota tha aur open/band
+    // dono haalat mein notification nahi aata tha.
+    let permissionStatus = await Notifications.getPermissionsAsync() as {
+      granted: boolean; status?: string; canAskAgain?: boolean;
+    };
+    if (!permissionStatus.granted && permissionStatus.canAskAgain !== false) {
+      permissionStatus = await Notifications.requestPermissionsAsync() as {
+        granted: boolean; status?: string; canAskAgain?: boolean;
+      };
+    }
     if (!permissionStatus.granted) {
       logger.info('Push notification permission not granted. Skipping token registration.');
       return null;

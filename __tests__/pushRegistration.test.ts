@@ -21,6 +21,7 @@ jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
   getPermissionsAsync: jest.fn(),
+  requestPermissionsAsync: jest.fn(),
   getDevicePushTokenAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(),
@@ -76,6 +77,13 @@ describe('push token registration', () => {
     expect(await registerForPushNotificationsAsync('user-one')).toBe('fcm-device-token-1234567890');
     expect(channel.mock.invocationCallOrder[0]).toBeLessThan(getPermissions.mock.invocationCallOrder[0]);
     expect(getPermissions.mock.invocationCallOrder[0]).toBeLessThan(getToken.mock.invocationCallOrder[0]);
+  });
+
+  it('permission na mili ho to dobara maang kar token save karta hai', async () => {
+    getPermissions.mockResolvedValue({ granted: false, status: 'undetermined', canAskAgain: true });
+    (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
+    expect(await registerForPushNotificationsAsync('user-one')).toBe('fcm-device-token-1234567890');
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalled();
   });
 
   it('direct FCM device token leta hai, Expo project ID nahi chahiye', async () => {

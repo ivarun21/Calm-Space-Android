@@ -39,5 +39,13 @@ describe('direct FCM push (Expo push nahi)', () => {
       private_key: '-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n',
     }));
     expect(ok?.project_id).toBe('calm-space-2093f');
+    // Haath se paste ki hui value: double-encoded / fence wali bhi chalegi.
+    const inner = JSON.stringify({
+      project_id: 'calm-space-2093f',
+      client_email: 'a@b.iam.gserviceaccount.com',
+      private_key: '-----BEGIN PRIVATE KEY-----\\nx\\n-----END PRIVATE KEY-----',
+    });
+    expect(parseServiceAccount(JSON.stringify(inner))?.project_id).toBe('calm-space-2093f');
+    expect(parseServiceAccount('```json\n' + inner + '\n```')?.project_id).toBe('calm-space-2093f');
   });
 });
