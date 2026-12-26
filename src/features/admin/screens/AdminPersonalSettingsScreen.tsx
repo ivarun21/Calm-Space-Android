@@ -20,7 +20,7 @@ const HEADER_TOP_PADDING = topSafePadding(50, 20);
 
 // Personal Settings page: profile aur account yahin.
 // Authenticator se Blocked Users tak main Settings par hai.
-// Header ke corner mein chhoti DP bhi hai.
+// Header corner par DP nahi hai, main DP neeche already hai.
 export default function AdminPersonalSettings() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
@@ -54,15 +54,7 @@ export default function AdminPersonalSettings() {
             <Ionicons name="person-outline" size={28} color="#5B4BC4" />
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Personal Settings</Text>
           </View>
-          <View style={{ width: 48, alignItems: 'flex-end' }}>
-          {!!adminProfile ? (
-            <Image
-              source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
-              style={styles.cornerDp}
-              accessibilityLabel="Profile photo"
-            />
-          ) : <View style={{ width: 44 }} />}
-          </View>
+          <View style={{ width: 48 }} />
         </View>
       </LinearGradient>
 
@@ -125,10 +117,6 @@ const styles = StyleSheet.create({
     width: 44, height: 44, borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.65)',
     alignItems: 'center', justifyContent: 'center',
-  },
-  cornerDp: {
-    width: 44, height: 44, borderRadius: 22,
-    borderWidth: 2, borderColor: '#FFFFFF',
   },
   headerTitleContainer: {
     flex: 1, minWidth: 0, justifyContent: 'center',
