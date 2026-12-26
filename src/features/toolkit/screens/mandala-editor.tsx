@@ -113,13 +113,15 @@ const SampleMandala = () => {
   );
   const [selectedTemplate, setSelectedTemplate] = useState<MandalaTemplate | null>(null);
   const [hasColouring, setHasColouring] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
   const zoomHintRef = useRef<((zoom: number) => void) | null>(null);
   const registerZoomHint = useCallback((setZoom: ((zoom: number) => void) | null) => {
     zoomHintRef.current = setZoom;
   }, []);
 
   const [showColorPicker, setShowColorPicker] = useState(false);
-  const [selectedColor, setSelectedColor] = useState<string>("#FF0000");
+  const [selectedColor, setSelectedColor] = useState<string>("#DDA0DD");
 
   const predefinedColors = [
     "#F6C6B8", "#F9DCC4", "#DCE8C8", "#BFE3D0", "#C9D6E8", "#F3C6C6",
@@ -169,21 +171,65 @@ const SampleMandala = () => {
       }
     };
   }, []);
+  // Undo/redo: har rang-badal ek kadam hai (purana rang ya
+  // undefined = template ka asal rang). Artwork/logic waisa hi.
+  type ColourStep = { id: number; prev: string | undefined; next: string };
+  const undoStackRef = useRef<ColourStep[]>([]);
+  const redoStackRef = useRef<ColourStep[]>([]);
+  const syncHistoryButtons = useCallback(() => {
+    setCanUndo(undoStackRef.current.length > 0);
+    setCanRedo(redoStackRef.current.length > 0);
+  }, []);
+  const resetHistory = useCallback(() => {
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    syncHistoryButtons();
+  }, [syncHistoryButtons]);
+  const applyColour = useCallback((id: number, colour: string | undefined) => {
+    const entry = fillSettersRef.current.get(id);
+    if (colour === undefined) {
+      delete pathColorsRef.current[id];
+      if (entry) entry.setFill(entry.defaultFill);
+    } else {
+      pathColorsRef.current[id] = colour;
+      entry?.setFill(colour);
+    }
+    setHasColouring(Object.keys(pathColorsRef.current).length > 0);
+  }, []);
+  const undoColour = useCallback(() => {
+    const step = undoStackRef.current.pop();
+    if (!step) return;
+    redoStackRef.current.push(step);
+    applyColour(step.id, step.prev);
+    syncHistoryButtons();
+  }, [applyColour, syncHistoryButtons]);
+  const redoColour = useCallback(() => {
+    const step = redoStackRef.current.pop();
+    if (!step) return;
+    undoStackRef.current.push(step);
+    applyColour(step.id, step.next);
+    syncHistoryButtons();
+  }, [applyColour, syncHistoryButtons]);
   const clearColours = useCallback(() => {
     Object.keys(pathColorsRef.current).forEach((key) => {
       const entry = fillSettersRef.current.get(Number(key));
       if (entry) entry.setFill(entry.defaultFill);
     });
     pathColorsRef.current = {};
+    resetHistory();
     setHasColouring(false);
-  }, []);
+  }, [resetHistory]);
   const handlePress = useCallback((id: number) => {
     if (!selectedTemplateRef.current) return;
-    if (pathColorsRef.current[id] === selectedColorRef.current) return;
+    const prev = pathColorsRef.current[id];
+    if (prev === selectedColorRef.current) return;
+    undoStackRef.current.push({ id, prev, next: selectedColorRef.current });
+    redoStackRef.current = [];
+    syncHistoryButtons();
     pathColorsRef.current[id] = selectedColorRef.current;
     fillSettersRef.current.get(id)?.setFill(selectedColorRef.current);
     setHasColouring(true);
-  }, []);
+  }, [syncHistoryButtons]);
 
   // inside your component
   const svgRef = useRef<React.ElementRef<typeof View> | null>(null);
@@ -226,7 +272,7 @@ const SampleMandala = () => {
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <View style={styles.content}>
-        {/* Mandala top app bar: X close, pencil custom colour, share */}
+        {/* Mandala top app bar: X close, share (custom colour sirf colour tray mein) */}
         <ScreenHeader compact topPadding={12} style={{ marginHorizontal: -8, marginBottom: 4 }}>
         <View style={styles.topBar}>
           <TouchableOpacity onPress={() => confirmDiscard(() => router.back())} style={styles.topCircle}
@@ -235,10 +281,6 @@ const SampleMandala = () => {
           </TouchableOpacity>
           <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={2} maxFontSizeMultiplier={1.15}>{'Pick a design, choose a colour,\ntap a part to fill it.'}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <TouchableOpacity onPress={() => setShowColorPicker(true)} style={styles.topCircle}
-              accessibilityRole="button" accessibilityLabel="Custom colour">
-              <Ionicons name="pencil-outline" size={19} color="#171233" />
-            </TouchableOpacity>
             <TouchableOpacity onPress={() => { if (selectedTemplate) void saveSvgToGallery(); }}
               disabled={!selectedTemplate || isSharing} style={[styles.topCircle, (!selectedTemplate || isSharing) && { opacity: 0.45 }]}
               accessibilityRole="button" accessibilityLabel="Share image"
@@ -263,6 +305,7 @@ const SampleMandala = () => {
                   if (selectedTemplate?.id === template.id) return;
                   confirmDiscard(() => {
                     pathColorsRef.current = {};
+                    resetHistory();
                     setHasColouring(false);
                     setSelectedTemplate(template);
                   });
@@ -307,7 +350,11 @@ const SampleMandala = () => {
                 accessibilityRole="button"
                 accessibilityLabel={`Colour ${color}`}
                 accessibilityState={{ selected: selectedColor === color }}
-              />
+              >
+                {selectedColor === color ? (
+                  <Ionicons name="checkmark" size={17} color="#171233" />
+                ) : null}
+              </TouchableOpacity>
             ))}
             <TouchableOpacity
               hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
@@ -373,6 +420,26 @@ const SampleMandala = () => {
 
         {/* Actions */}
         <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.historyButton, !canUndo && styles.buttonDisabled]}
+            disabled={!canUndo}
+            onPress={undoColour}
+            accessibilityRole="button"
+            accessibilityLabel="Undo"
+            accessibilityState={{ disabled: !canUndo }}
+          >
+            <Ionicons name="arrow-undo-outline" size={20} color={'#5B4BC4'} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.historyButton, !canRedo && styles.buttonDisabled]}
+            disabled={!canRedo}
+            onPress={redoColour}
+            accessibilityRole="button"
+            accessibilityLabel="Redo"
+            accessibilityState={{ disabled: !canRedo }}
+          >
+            <Ionicons name="arrow-redo-outline" size={20} color={'#5B4BC4'} />
+          </TouchableOpacity>
           <TouchableOpacity
             style={[styles.saveButton, (!selectedTemplate || isSharing) && styles.buttonDisabled]}
             disabled={!selectedTemplate || isSharing}
@@ -528,17 +595,23 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   colorCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: '#E2D5F0',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    shadowColor: '#8B7AC8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 3,
+    elevation: 2,
     alignItems: "center",
     justifyContent: "center",
   },
   selectedColorCircle: {
     borderWidth: 3,
     borderColor: '#5B4BC4',
+    transform: [{ scale: 1.12 }],
   },
   addColorCircle: {
     backgroundColor: Colors.sunGlowSoft,
@@ -603,7 +676,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
   },
   saveButton: {
     flex: 1.4,
@@ -650,6 +723,16 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     opacity: 0.45,
+  },
+  historyButton: {
+    width: 48,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.cardLavender,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#E2D5F0',
   },
 
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingVertical: 2 },
