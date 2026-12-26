@@ -16,6 +16,7 @@ import { profilePics } from '@/constants/ProfilePhotos';
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
+import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
@@ -120,6 +121,11 @@ export default function AdminSetting() {
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
+
+          {/* Switch role Personal Settings ke andar nahi, yahin
+              Personal Settings button ke neeche hai (Varun,
+              26 Dec 2026). Kaam waisa hi hai. */}
+          <AdminRoleSwitchSection profile={adminProfile ?? null} userId={adminId} />
         </View>
 
         {/* Admin mein Authenticator setup nahi hai (Varun,

@@ -78,6 +78,26 @@ describe('admin account role switch', () => {
     expect(account).toContain('AdminRoleSwitchSection');
   });
 
+  it('Admin mein Switch role Settings page par, Personal Settings ke andar nahi', () => {
+    // Varun, 26 Dec 2026: Switch role Personal Settings ke
+    // andar se bahar, Settings page par Personal Settings
+    // button ke neeche. Duplicate nahi hona chahiye.
+    const adminSettings = readFileSync(
+      join(process.cwd(), 'src/features/admin/screens/AdminSettingsScreen.tsx'),
+      'utf8',
+    );
+    expect(adminSettings).toContain('AdminRoleSwitchSection');
+    expect(adminSettings.indexOf('Personal Settings'))
+      .toBeLessThan(adminSettings.indexOf('<AdminRoleSwitchSection'));
+    expect(adminSettings.match(/<AdminRoleSwitchSection/g)).toHaveLength(1);
+    const adminPersonal = readFileSync(
+      join(process.cwd(), 'src/features/admin/screens/AdminPersonalSettingsScreen.tsx'),
+      'utf8',
+    );
+    expect(adminPersonal).toContain('hideRoleSwitch');
+    expect(adminPersonal).not.toContain('<AdminRoleSwitchSection');
+  });
+
   it('database: dusra Admin band, khud ka role sirf admin account', () => {
     expect(sql).toContain('set_admin_account_role');
     expect(sql).toContain('Only the Calm Space admin account can be ADMIN');

@@ -73,7 +73,7 @@ export default function AdminPersonalSettings() {
             )}
             <AccountSettingsSection
               profile={adminProfile?.id === adminId ? adminProfile : null}
-              userId={adminId} hideHelpSos lockedDetails />
+              userId={adminId} hideHelpSos lockedDetails hideRoleSwitch />
           </View>
           <View style={{ height: GLASS_TAB_BAR_SPACE }} />
         </ScrollView>
