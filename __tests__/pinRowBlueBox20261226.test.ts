@@ -43,4 +43,13 @@ describe('PIN page blue box sirf ek row mein (26 Dec 2026)', () => {
     const gate = read('components/RecoveryPinGate.tsx');
     expect(gate).toContain("else { setPinRow('confirm'); confirmPinRef.current?.focus(); }");
   });
+
+  it('Security PIN page par PIN hamesha visible rahega', () => {
+    const gate = read('components/RecoveryPinGate.tsx');
+    // Set PIN, Confirm PIN aur Enter PIN: teeno par digit dikhega,
+    // band gola nahi (Varun, 26 Dec 2026).
+    expect(gate).toContain('label="Security PIN" value={pin} autoFocus showDigits');
+    expect(gate).toContain('label="Confirm PIN" value={confirmPin} showDigits');
+    expect(gate).toContain('label="Security PIN" value={pin} onChange={setPin} autoFocus showDigits');
+  });
 });

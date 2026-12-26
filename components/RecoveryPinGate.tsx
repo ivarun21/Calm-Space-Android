@@ -553,7 +553,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                   This 6-digit PIN protects your private data.
                   Keep it safe and do not share it.
                 </Text>
-                <PinBoxes label="Security PIN" value={pin} autoFocus inputRef={pinInputRef}
+                <PinBoxes label="Security PIN" value={pin} autoFocus showDigits inputRef={pinInputRef}
                   active={pinRow === 'pin'}
                   onChange={(v) => { setPinRow('pin'); setPin(v); }}
                   onRowPress={() => { setPinRow('pin'); return false; }}
@@ -562,7 +562,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                     if (confirmPin.length === 6) submitSet(entered, confirmPin);
                     else { setPinRow('confirm'); confirmPinRef.current?.focus(); }
                   }} />
-                <PinBoxes label="Confirm PIN" value={confirmPin}
+                <PinBoxes label="Confirm PIN" value={confirmPin} showDigits
                   inputRef={confirmPinRef}
                   active={pinRow === 'confirm' && pin.length === 6}
                   onChange={(v) => {
@@ -615,7 +615,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
                 <Text style={styles.subtitle}>
                   Enter your 6-digit Security PIN to open your private data again.
                 </Text>
-                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus onFocus={scrollFocusedIntoView}
+                <PinBoxes label="Security PIN" value={pin} onChange={setPin} autoFocus showDigits onFocus={scrollFocusedIntoView}
                   onComplete={(entered) => { void submitRestore(entered); }} />
                 {!!error && <Text style={styles.error}>{error}</Text>}
                 {button('Restore My Data', () => { void submitRestore(); })}
