@@ -10,8 +10,12 @@
 // Reports help ki inhi rows ko parse karke apni list mein
 // pending report ki tarah dikhata hai, Help tab inhe chhupata
 // hai, aur badge inhe Reports mein ginta hai. Report kahin
-// gayab nahi hoti. Asli DB fix (content_reports insert kyun
-// fail hota hai) Varun ke yes ke bina live nahi hoga.
+// gayab nahi hoti. 26 Dec 2026 ko Varun ki haan ke baad
+// migration taiyaar hai: purani fallback rows content_reports
+// mein copy hokar resolved mark hongi. Isliye resolved
+// fallback row Reports/badge mein dobara nahi ginni chahiye,
+// aur ek hi cheez dobara report karna galti nahi hai — woh
+// pehle se report ki hui hai, fallback mein nahi jayegi.
 
 export const CONTENT_REPORT_FALLBACK_PREFIX = '[Content report]';
 
@@ -70,4 +74,40 @@ export function parseContentReportFallbackMessage(
     reporterId: UUID_RE.test(reporterId) ? reporterId : '',
     reason: reason.trim(),
   };
+}
+
+/**
+ * Ek hi cheez dobara report karne par unique rule
+ * (reporter + type + target) insert rokta hai. Ye fail nahi
+ * hai: report pehle se Admin ke paas hai, isliye success mano
+ * aur Help fallback mein dusri copy mat bhejo.
+ */
+export function isAlreadyReportedError(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  if (!e) return false;
+  if (e.code === '23505') return true;
+  const message = String(e.message ?? '').toLowerCase();
+  return message.includes('duplicate key')
+    || message.includes('unique constraint');
+}
+
+/** Ek report ki pehchan: wahi reporter, wahi cheez. */
+export function contentReportKey(
+  reporterId: string,
+  targetType: string,
+  targetId: string,
+): string {
+  return `${reporterId}|${targetType}|${targetId}`;
+}
+
+/**
+ * Resolved mark hui fallback row asal report ki copy ban
+ * chuki hai; use Reports list/badge mein dobara ginna double
+ * count hoga. Status column live na ho to status khaali
+ * aayega aur row pehle ki tarah ginni jayegi.
+ */
+export function isResolvedFallbackReport(
+  status: string | null | undefined,
+): boolean {
+  return status === 'resolved';
 }

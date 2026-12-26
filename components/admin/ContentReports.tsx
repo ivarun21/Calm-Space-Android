@@ -11,6 +11,8 @@ import { Alert } from '@/lib/appAlert';
 import { AutoRetry } from '@/components/AutoRetry';
 import {
   CONTENT_REPORT_FALLBACK_PATTERN,
+  contentReportKey,
+  isResolvedFallbackReport,
   parseContentReportFallbackMessage,
 } from '@/lib/contentReportFallback';
 
@@ -35,14 +37,29 @@ interface ReportRow {
  */
 async function fetchFallbackReports(): Promise<ReportRow[]> {
   try {
-    const { data, error } = await supabase
+    // Status ke saath padho taaki migration ke baad resolved
+    // mark hui copy dobara na gine. Column live na ho to bina
+    // status ke purana tareeka chalega, list tootti nahi.
+    let result = await supabase
       .from('help')
-      .select('id, message, created_at')
+      .select('id, message, created_at, status')
       .ilike('message', CONTENT_REPORT_FALLBACK_PATTERN)
       .order('created_at', { ascending: false })
       .limit(100);
+    if (result.error) {
+      result = await supabase
+        .from('help')
+        .select('id, message, created_at')
+        .ilike('message', CONTENT_REPORT_FALLBACK_PATTERN)
+        .order('created_at', { ascending: false })
+        .limit(100);
+    }
+    const { data, error } = result;
     if (error || !data) return [];
-    return data.map((row: { id: string; message: string; created_at: string }) => {
+    return data
+      .filter((row: { status?: string | null }) =>
+        !isResolvedFallbackReport(row.status))
+      .map((row: { id: string; message: string; created_at: string }) => {
       const fields = parseContentReportFallbackMessage(row.message);
       return {
         id: `help:${row.id}`,
@@ -54,8 +71,8 @@ async function fetchFallbackReports(): Promise<ReportRow[]> {
         status: 'pending',
         created_at: row.created_at,
         source: 'help-fallback' as const,
-      };
-    });
+        };
+      });
   } catch {
     return [];
   }
@@ -207,9 +224,14 @@ export function ContentReports() {
       ]);
       if (error && !fallback.length) throw error;
       if (!isAlive()) return;
+      // Jo report content_reports mein aa chuki hai, uski
+      // fallback copy dobara mat dikhao — ek report, ek row.
+      const realKeys = new Set(((data ?? []) as ReportRow[]).map((r) =>
+        contentReportKey(r.reporter_id, r.target_type, r.target_id)));
       const reports = [
         ...((data ?? []) as ReportRow[]),
-        ...fallback,
+        ...fallback.filter((r) => !realKeys.has(
+          contentReportKey(r.reporter_id, r.target_type, r.target_id))),
       ].sort(byNewest);
       setHasMore(!error && (data ?? []).length >= REPORT_PAGE_SIZE);
       setUnavailable(Boolean(error));

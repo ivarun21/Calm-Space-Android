@@ -79,8 +79,17 @@ export function useAdminBadges(
       })(),
       headCount('student_locations', (q) => applyActiveSosFilter(q)),
       headCount('content_reports', (q) => q.eq('status', 'pending')),
-      headCount('help', (q) =>
-        q.ilike('message', CONTENT_REPORT_FALLBACK_PATTERN)),
+      // Resolved mark hui fallback copy asal report ban chuki
+      // hai; use badge mein dobara ginna double count hoga.
+      // Status column live na ho to purani kul ginti chalegi.
+      (async () => {
+        const open = await headCount('help', (q) =>
+          q.ilike('message', CONTENT_REPORT_FALLBACK_PATTERN)
+            .or('status.is.null,status.neq.resolved'));
+        if (open !== null) return open;
+        return headCount('help', (q) =>
+          q.ilike('message', CONTENT_REPORT_FALLBACK_PATTERN));
+      })(),
     ]);
     const reportTotal = reports === null && fallbackReports === null
       ? null

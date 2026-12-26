@@ -6,7 +6,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { recordAudit } from '@/lib/integrity';
-import { buildContentReportFallbackMessage } from '@/lib/contentReportFallback';
+import {
+  buildContentReportFallbackMessage,
+  isAlreadyReportedError,
+} from '@/lib/contentReportFallback';
 
 export type ReportTargetType = 'post' | 'comment' | 'message' | 'user';
 
@@ -239,6 +242,10 @@ export async function submitReport(input: ReportInput): Promise<boolean> {
         { reason: input.reason });
       return true;
     }
+    // Ek hi cheez dobara report: pehli report Admin ke paas
+    // hai hi, isliye success. Help fallback mein dusri copy
+    // bhejna hi woh galti thi jisse report chhup jaati thi.
+    if (isAlreadyReportedError(error)) return true;
   } catch {
     // Fall through to the help-table fallback.
   }
