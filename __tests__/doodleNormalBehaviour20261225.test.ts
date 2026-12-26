@@ -11,14 +11,17 @@ describe('doodle normal behaviour 2026-12-25', () => {
     const s = screen();
     expect(s).toContain('function doodleSmoothPath');
     expect(s).toContain('doodleSmoothPath(livePointsRef.current)');
-    expect(s).toContain('doodlePathForCommit(doodleSmoothPath(livePointsRef.current))');
+    expect(s).toContain('doodlePathForCommit(doodleSmoothPath(allPointsRef.current))');
     // Ek point par bhi line banti hai, dot ungli uthane se pehle dikhta hai.
     expect(s).toContain('pts.length === 1');
   });
 
-  it('tez ungli ke beech points bharte hain, kone nahi katte', () => {
+  it('nakli beech points nahi, smooth curve kone nahi kaatti', () => {
     const s = screen();
-    expect(s).toContain('Math.floor(dist / 12)');
+    // 26 Dec 2026 video: nakli points path lamba karke line ko
+    // ungli se peeche kar rahe the. Ab sirf asal points hain.
+    expect(s).not.toContain('Math.floor(dist / 12)');
+    expect(s).toContain('const minGap = 4 / zoomRef.current;');
   });
 
   it('pinch ungliyon ke beech anchor, pan had canvas size se', () => {

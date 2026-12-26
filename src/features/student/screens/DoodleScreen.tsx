@@ -88,18 +88,45 @@ const CommittedStrokes = memo(function CommittedStrokes({ paths, width, height }
 // gesture) nahi. Pehle har frame poori screen render hoti thi aur
 // naya drawGesture banta tha, isliye purane phone par cursor
 // minuteon tak atka rehta tha (Varun, 25 Dec 2026).
+type LiveStrokeApi = {
+  setLive: (d: string) => void;
+  addChunk: (d: string) => void;
+  clear: () => void;
+};
+
 function LiveStroke({ liveColor, liveWidth, width, height, onRegister }: {
   liveColor: string; liveWidth: number; width: number; height: number;
-  onRegister: (setter: ((d: string) => void) | null) => void;
+  onRegister: (api: LiveStrokeApi | null) => void;
 }) {
   const [liveD, setLiveD] = useState('');
+  // Lambi line ke purane tukde yahin rehte hain: live path chhota
+  // rehta hai, isliye har frame poori lambi line dobara parse
+  // nahi hoti aur line ungli ke peeche ruk-ruk kar jump nahi
+  // karti (Varun video, 26 Dec 2026). Stroke khatm hone par
+  // poori line ek hi committed stroke banti hai, undo waisa hi.
+  const [chunks, setChunks] = useState<string[]>([]);
   useLayoutEffect(() => {
-    onRegister(setLiveD);
+    onRegister({
+      setLive: setLiveD,
+      addChunk: (d: string) => setChunks((prev) => [...prev, d]),
+      clear: () => { setChunks([]); setLiveD(''); },
+    });
     return () => { onRegister(null); };
   }, [onRegister]);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height }}>
       <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        {chunks.map((d, i) => (
+          <SvgPath
+            key={i}
+            d={d}
+            stroke={liveColor}
+            fill="none"
+            strokeWidth={liveWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
         {liveD ? (
           <SvgPath
             d={liveD}
@@ -118,7 +145,7 @@ function LiveStroke({ liveColor, liveWidth, width, height, onRegister }: {
 const DoodleCanvas = memo(function DoodleCanvas({ paths, liveColor, liveWidth, width, height, onRegisterLive }: {
   paths: Stroke[]; liveColor: string; liveWidth: number;
   width: number; height: number;
-  onRegisterLive: (setter: ((d: string) => void) | null) => void;
+  onRegisterLive: (api: LiveStrokeApi | null) => void;
 }) {
   return (
     <View style={{ width: '100%', height: '100%' }}>
@@ -135,9 +162,9 @@ export default function EnhancedDoodle() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [paths, setPaths] = useState<Stroke[]>([]);
-  const liveSetterRef = useRef<((d: string) => void) | null>(null);
-  const registerLive = useCallback((setter: ((d: string) => void) | null) => {
-    liveSetterRef.current = setter;
+  const liveApiRef = useRef<LiveStrokeApi | null>(null);
+  const registerLive = useCallback((api: LiveStrokeApi | null) => {
+    liveApiRef.current = api;
   }, []);
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [currentColor, setCurrentColor] = useState<string>('#222222');
@@ -154,6 +181,10 @@ export default function EnhancedDoodle() {
   // canvas khulte hi poori app crash kar raha tha. SVG poori app
   // me pehle se surakshit chal raha hai.
   const livePointsRef = useRef<{ x: number; y: number }[]>([]);
+  // Poore stroke ke points commit ke liye; livePoints sirf
+  // current chhota tukda hai jo screen par live banta hai.
+  const allPointsRef = useRef<{ x: number; y: number }[]>([]);
+  const liveFrameRef = useRef<number | null>(null);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const drawingRef = useRef(false);
   const savingRef = useRef(false);
@@ -166,8 +197,30 @@ export default function EnhancedDoodle() {
   // Live line seedha, usi pal: koi frame ka intezaar nahi.
   // Page khulte hi pehla touch bhi turant dikhna chahiye
   // (Varun, 25 Dec 2026: page dobara banakar pakka karo).
+  // Ek frame me ek hi redraw: touch events frame se tez aate
+  // hain, har event par SVG dobara banana hi line ko ungli se
+  // peeche kar raha tha. Beech ke points judte rehte hain,
+  // frame aate hi line seedha ungli tak pahunch jati hai.
   const queueLiveRedraw = useCallback(() => {
-    liveSetterRef.current?.(doodleSmoothPath(livePointsRef.current));
+    if (liveFrameRef.current !== null) return;
+    liveFrameRef.current = requestAnimationFrame(() => {
+      liveFrameRef.current = null;
+      liveApiRef.current?.setLive(doodleSmoothPath(livePointsRef.current));
+    });
+  }, []);
+  const redrawLiveNow = useCallback(() => {
+    if (liveFrameRef.current !== null) {
+      cancelAnimationFrame(liveFrameRef.current);
+      liveFrameRef.current = null;
+    }
+    liveApiRef.current?.setLive(doodleSmoothPath(livePointsRef.current));
+  }, []);
+  const clearLive = useCallback(() => {
+    if (liveFrameRef.current !== null) {
+      cancelAnimationFrame(liveFrameRef.current);
+      liveFrameRef.current = null;
+    }
+    liveApiRef.current?.clear();
   }, []);
 
   useLayoutEffect(() => {
@@ -193,7 +246,7 @@ export default function EnhancedDoodle() {
     if (!drawingRef.current) return;
     drawingRef.current = false;
     lastPointRef.current = null;
-    const d = doodlePathForCommit(doodleSmoothPath(livePointsRef.current));
+    const d = doodlePathForCommit(doodleSmoothPath(allPointsRef.current));
     if (d) {
       const brush = brushRef.current;
       setPaths((prev) => [...prev, {
@@ -205,18 +258,20 @@ export default function EnhancedDoodle() {
       setRedoStack([]);
     }
     livePointsRef.current = [];
+    allPointsRef.current = [];
     // Live stroke usi render me saaf ho jisme committed stroke
     // aata hai: ek frame ke liye dohari line ya blink nahi.
-    liveSetterRef.current?.('');
-  }, []);
+    clearLive();
+  }, [clearLive]);
 
   const handleTouchStart = useCallback((locationX: number, locationY: number) => {
     if (drawingRef.current) commitCurrentPath();
     livePointsRef.current = [{ x: locationX, y: locationY }];
+    allPointsRef.current = [{ x: locationX, y: locationY }];
     lastPointRef.current = { x: locationX, y: locationY };
     drawingRef.current = true;
-    queueLiveRedraw();
-  }, [commitCurrentPath, queueLiveRedraw]);
+    redrawLiveNow();
+  }, [commitCurrentPath, redrawLiveNow]);
 
   const handleTouchMove = useCallback((locationX: number, locationY: number) => {
     if (!drawingRef.current) return;
@@ -224,25 +279,26 @@ export default function EnhancedDoodle() {
     // Skip points too close to see: the line looks the same and the
     // path stays short. The gap shrinks as the user zooms in, so
     // zoomed-in drawing keeps its detail.
-    const minGap = 2 / zoomRef.current;
+    // 4px se paas ke points dikhte nahi, sirf path lamba karke
+    // redraw dheera karte hain. Smooth quadratic curve tez
+    // ungli par bhi kone nahi kaatti, beech ke nakli points
+    // bharne ki zaroorat nahi.
+    const minGap = 4 / zoomRef.current;
     if (last) {
       const dx = locationX - last.x;
       const dy = locationY - last.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < minGap) return;
-      // Tez ungli par phone points door-door deta hai; beech ke
-      // points bhar do taaki smooth curve kone na kaate aur line
-      // ungli ke raaste par hi chale.
-      const steps = Math.floor(dist / 12);
-      for (let i = 1; i < steps; i += 1) {
-        livePointsRef.current.push({
-          x: last.x + (dx * i) / steps,
-          y: last.y + (dy * i) / steps,
-        });
-      }
+      if (Math.hypot(dx, dy) < minGap) return;
     }
     lastPointRef.current = { x: locationX, y: locationY };
     livePointsRef.current.push({ x: locationX, y: locationY });
+    allPointsRef.current.push({ x: locationX, y: locationY });
+    // Live tukda 70 points par band karke purana hissa chunk me
+    // rakh do: live path hamesha chhota, redraw hamesha tez,
+    // lambi line par bhi ungli ke saath-saath chalegi.
+    if (livePointsRef.current.length >= 70) {
+      liveApiRef.current?.addChunk(doodleSmoothPath(livePointsRef.current));
+      livePointsRef.current = [{ x: locationX, y: locationY }];
+    }
     queueLiveRedraw();
   }, [queueLiveRedraw]);
 
@@ -401,9 +457,10 @@ export default function EnhancedDoodle() {
         setPaths([]);
         setRedoStack([]);
         livePointsRef.current = [];
+        allPointsRef.current = [];
         lastPointRef.current = null;
         drawingRef.current = false;
-        liveSetterRef.current?.('');
+        clearLive();
       } },
     ]);
   };
@@ -642,6 +699,9 @@ export default function EnhancedDoodle() {
           onTouchMove={onCanvasTouchMove}
           onTouchEnd={onCanvasTouchEnd}
           onTouchCancel={onCanvasTouchEnd}
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderTerminationRequest={() => false}
           style={{
             // White paper on purpose: the eraser paints white, so the
             // sheet must stay white; only the frame is themed.
