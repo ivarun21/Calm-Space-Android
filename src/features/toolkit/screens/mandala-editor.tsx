@@ -233,7 +233,7 @@ const SampleMandala = () => {
             accessibilityRole="button" accessibilityLabel="Close mandala colouring">
             <Ionicons name="close" size={20} color="#171233" />
           </TouchableOpacity>
-          <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Pick a design, choose a colour, tap a part to fill it.</Text>
+          <Text style={[styles.subtitle, { flexShrink: 1 }]} numberOfLines={2} maxFontSizeMultiplier={1.15}>{'Pick a design, choose a colour,\ntap a part to fill it.'}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <TouchableOpacity onPress={() => setShowColorPicker(true)} style={styles.topCircle}
               accessibilityRole="button" accessibilityLabel="Custom colour">
@@ -433,9 +433,10 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 15,
-    color: '#4B4560',
+    fontSize: 15,
+    lineHeight: 19,
+    fontWeight: '600',
+    color: '#171233',
     textAlign: 'center',
   },
   card: {

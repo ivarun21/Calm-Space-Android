@@ -764,23 +764,11 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
       <ScreenHeader
-        title="My Conversations"
+        title="Messages"
         icon="chatbubbles-outline"
-        subtitle={`Private chats${profile?.name ? ` with ${profile.name}` : ''}`}
-        sideWidth={112}
-        right={(
-          <TouchableOpacity
-            onPress={() => router.push(newChatPathname as never)}
-            accessibilityRole="button"
-            accessibilityLabel="Start a new chat"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
-            <Ionicons name="create-outline" size={17} color="#FFFFFF" />
-            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
-          </TouchableOpacity>
-        )}
       />
 
-      {/* Search Box: sirf purani chats me dhoondhta hai; nayi chat upar wale New Chat se */}
+      {/* Search Box: sirf purani chats me dhoondhta hai; nayi chat neeche wale New Chat se */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBox}>
           <Ionicons name="search-outline" size={18} color="#8B7AC8" />
@@ -806,6 +794,18 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
             </TouchableOpacity>
           )}
         </View>
+      </View>
+
+      {/* New Chat search box ke neeche hai, header mein nahi */}
+      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+        <TouchableOpacity
+          onPress={() => router.push(newChatPathname as never)}
+          accessibilityRole="button"
+          accessibilityLabel="Start a new chat"
+          style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#5B4BC4' }}>
+          <Ionicons name="create-outline" size={17} color="#FFFFFF" />
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New Chat</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Select box sirf long-press ke baad upar banta hai */}
@@ -888,7 +888,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
                   <Ionicons name="search-outline" size={44} color="#8B7AC8" />
                   <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No Conversations Found</Text>
                   <Text style={styles.emptyText}>
-                    No chats found for &quot;{searchText}&quot;. Tap New Chat above to talk to someone new.
+                    No chats found for &quot;{searchText}&quot;. Tap New Chat to talk to someone new.
                   </Text>
                 </>
               ) : (
@@ -896,7 +896,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
                   <Ionicons name="mail-outline" size={44} color="#8B7AC8" />
                   <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>No messages yet</Text>
                   <Text style={styles.emptyText}>
-Start a chat with New Chat above. When someone messages you, it will appear here.
+Start a chat with New Chat. When someone messages you, it will appear here.
                   </Text>
                 </>
               )}

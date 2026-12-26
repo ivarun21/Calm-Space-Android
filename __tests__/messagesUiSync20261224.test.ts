@@ -16,7 +16,7 @@ describe('messages UI sync 2026-12-24', () => {
     expect(src).not.toContain('inboxFooterText');
     // Ek bhi message na ho to ye dikhe.
     expect(src).toContain('No messages yet');
-    expect(src).toContain('Start a chat with New Chat above');
+    expect(src).toContain('Start a chat with New Chat');
   });
 
   it.each([
