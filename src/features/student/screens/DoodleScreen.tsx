@@ -249,7 +249,11 @@ export default function EnhancedDoodle() {
       zoomLabelRef.current = setter;
     }, []);
 
-  const colors = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#FFA500', '#800080'];
+  // Mandala wale pastel rang hi Doodle ke default rang hain.
+  const colors = [
+    '#F6C6B8', '#F9DCC4', '#DCE8C8', '#BFE3D0', '#C9D6E8', '#F3C6C6',
+    '#FFC0CB', '#DDA0DD', '#FFEAA7', '#96CEB4', '#45B7D1', '#4ECDC4',
+  ];
 
   // Drawing area first: near-full width, and all height left after
   // the compact header/palette/slider/bottom bar (~294px reserved).
