@@ -68,6 +68,9 @@ export default function TermsPage() {
           </Text>
         </View>
         <MedicalDisclaimer />
+        <Text style={{ marginTop: 16, textAlign: 'center', fontSize: 11, color: '#8A84A3' }}>
+          Developed by Varun Kumar and Harsh Dalal
+        </Text>
       </ScrollView>
     </View>
   );
