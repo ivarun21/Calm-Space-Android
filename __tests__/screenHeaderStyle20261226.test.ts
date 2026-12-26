@@ -12,11 +12,13 @@ describe('sabhi header ek hi style (26 Dec 2026)', () => {
   it('shared ScreenHeader screenshot wala style rakhta hai', () => {
     const h = read('components/ScreenHeader.tsx');
     expect(h).toContain("colors={['#E7E4FB', '#FBDCE6']}");
-    expect(h).toContain('borderBottomLeftRadius: 30');
-    expect(h).toContain('borderBottomRightRadius: 30');
-    expect(h).toContain('fontSize: 28');
+    expect(h).toContain('borderBottomLeftRadius: 26');
+    expect(h).toContain('borderBottomRightRadius: 26');
+    expect(h).toContain('fontSize: 26');
+    expect(h).toContain("fontWeight: '800'");
+    expect(h).toContain('paddingBottom: compact ? 10 : 14');
     expect(h).toContain("color: '#171233'");
-    expect(h).toContain('size={compact ? 24 : 28}');
+    expect(h).toContain('size={compact ? 22 : 26}');
     expect(h).toContain('sideWidth = 48');
   });
 

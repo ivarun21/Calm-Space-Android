@@ -45,8 +45,8 @@ export function ScreenHeader({
       style={[
         styles.band,
         {
-          paddingTop: topPadding ?? topSafePadding(50, 20),
-          paddingBottom: compact ? 12 : 20,
+          paddingTop: topPadding ?? topSafePadding(46, 14),
+          paddingBottom: compact ? 10 : 14,
         },
         style,
       ]}
@@ -56,7 +56,7 @@ export function ScreenHeader({
           <View style={[styles.side, { width: sideWidth, alignItems: 'flex-start' }]}>{left}</View>
           <View style={styles.center}>
             <View style={styles.titleRow}>
-              {!!icon && <Ionicons name={icon as never} size={compact ? 24 : 28} color="#5B4BC4" />}
+              {!!icon && <Ionicons name={icon as never} size={compact ? 22 : 26} color="#5B4BC4" />}
               <Text
                 style={[styles.title, compact && styles.titleCompact]}
                 numberOfLines={1}
@@ -89,8 +89,8 @@ export function ScreenHeader({
 const styles = StyleSheet.create({
   band: {
     paddingHorizontal: 20,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
     shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   side: {
-    minHeight: 48,
+    minHeight: 44,
     justifyContent: 'center',
     flexShrink: 0,
   },
@@ -118,18 +118,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
     maxWidth: '100%',
   },
   title: {
     flexShrink: 1,
-    fontSize: 28,
-    fontWeight: 'bold',
+    fontSize: 26,
+    fontWeight: '800',
     color: '#171233',
     textAlign: 'center',
   },
   titleCompact: {
-    fontSize: 24,
+    fontSize: 22,
+    fontWeight: '800',
   },
   subtitle: {
     flexShrink: 1,
