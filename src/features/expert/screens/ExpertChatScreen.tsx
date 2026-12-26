@@ -580,22 +580,15 @@ export default function ExpertChatPage() {
                     activeOpacity={0.7}
                 >
                     <ChatAvatar
-                        name={visibleStudentProfile?.name}
+                        name={visibleStudentProfile?.name || 'Student'}
                         pictureIndex={visibleStudentProfile?.profile_picture_index}
-                        size={40}
+                        size={44}
                         style={styles.headerAvatar}
                     />
                     <View style={styles.headerText}>
-                        <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Chat</Text>
-                        <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
-                            {visibleStudentProfile?.name
-                                ? (visibleStudentProfile.registration_number
-                                    ? `${visibleStudentProfile.name} (${visibleStudentProfile.registration_number})`
-                                    : visibleStudentProfile.name)
-                                : 'Student'}
-                        </Text>
+                        <Text style={[styles.headerTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleStudentProfile?.name || 'Student'}</Text>
                         {!!headerBio && (
-                            <Text style={styles.headerBio}>
+                            <Text style={[styles.headerBio, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                                 {headerBio}
                             </Text>
                         )}
@@ -604,13 +597,12 @@ export default function ExpertChatPage() {
                                 {studentPresence === 'Online' ? (
                                     <View style={styles.onlineDot} />
                                 ) : null}
-                                <Text style={styles.presenceText}>
+                                <Text style={[styles.presenceText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                                     {studentPresence}
                                 </Text>
                             </View>
                         ) : null}
                     </View>
-                    <View style={{ width: 50 }} />
                 </TouchableOpacity>
                 <ProfileBioSheet
                     visible={bioSheetOpen}
@@ -740,8 +732,11 @@ const styles = StyleSheet.create({
         marginBottom: 15,
     },
     headerRow: {
+        flex: 1,
+        minWidth: 0,
         flexDirection: 'row',
         alignItems: 'center',
+        marginLeft: 12,
     },
     headerAvatar: {
         marginRight: 10,
@@ -755,27 +750,18 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         color: '#171233',
-        fontSize: 24,
+        fontSize: 18,
         fontWeight: 'bold',
-        textAlign: 'center',
-        marginBottom: 5,
-    },
-    headerSubtitle: {
-        color: '#4B4560',
-        fontSize: 16,
-        textAlign: 'center',
     },
     headerBio: {
-        color: '#4B4560',
-        fontSize: 13,
-        textAlign: 'center',
-        marginTop: 2,
+        color: '#5B4BC4',
+        fontSize: 12,
+        marginTop: 1,
     },
     presenceRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 2,
+        marginTop: 1,
     },
     onlineDot: {
         width: 8,
@@ -786,7 +772,7 @@ const styles = StyleSheet.create({
     },
     presenceText: {
         color: '#4B4560',
-        fontSize: 13,
+        fontSize: 12,
     },
     studentInfoCard: {
         backgroundColor: '#F7F0FE',

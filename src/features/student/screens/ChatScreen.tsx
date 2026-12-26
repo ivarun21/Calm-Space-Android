@@ -39,7 +39,7 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
-import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { lastSeenLabel, withDateSeparators, type ChatListItem } from '@/lib/chatDates';
 import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
@@ -434,11 +434,11 @@ export default function Chat() {
         onlineTimeoutRef.current = setTimeout(() => {
           if (activeChatKeyRef.current !== key) return;
           setParticipantOnline(false);
-          setParticipantLastSeen(formatTime(data.created_at));
+          setParticipantLastSeen(lastSeenLabel(data.created_at));
         }, 90 * 1000);
       } else {
         setParticipantOnline(false);
-        setParticipantLastSeen(formatTime(data.created_at));
+        setParticipantLastSeen(lastSeenLabel(data.created_at));
       }
     } catch {
       if (activeChatKeyRef.current === key && request === latestStatusRequest.current) {
@@ -641,7 +641,7 @@ export default function Chat() {
             onlineTimeoutRef.current = setTimeout(() => {
               if (activeChatKeyRef.current !== key) return;
               setParticipantOnline(false);
-              setParticipantLastSeen(formatTime(newMessage.created_at));
+              setParticipantLastSeen(lastSeenLabel(newMessage.created_at));
             }, 90 * 1000);
           }
     };
@@ -1080,25 +1080,25 @@ export default function Chat() {
           style={styles.headerCenter}
           onPress={() => setBioSheetOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`View profile of ${visibleAlias || participantName || participantPublicName || 'Chat'}`}
+          accessibilityLabel={`View profile of ${visibleAlias || participantName || participantPublicName || 'User'}`}
           activeOpacity={0.7}
         >
           <ChatAvatar
-            name={visibleAlias || participantName || participantPublicName || 'Chat'}
+            name={visibleAlias || participantName || participantPublicName || 'User'}
             pictureIndex={participantPictureIndex}
-            size={36}
+            size={44}
             style={styles.headerProfileImage}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.headerTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleAlias || participantName || participantPublicName || 'Chat'}</Text>
+            <Text style={[styles.headerTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{visibleAlias || participantName || participantPublicName || 'User'}</Text>
             {!!participantBio && (
-              <Text style={styles.headerBio}>{participantBio}</Text>
+              <Text style={[styles.headerBio, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{participantBio}</Text>
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {participantOnline ? (
                 <View style={styles.onlineDot} />
               ) : null}
-              <Text style={[styles.headerStatus, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{participantOnline ? 'Online' : (participantLastSeen ? `Last message ${participantLastSeen}` : '')}</Text>
+              <Text style={[styles.headerStatus, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{participantOnline ? 'Online' : (participantLastSeen || '')}</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -1114,7 +1114,7 @@ export default function Chat() {
         <TouchableOpacity
           onPress={handleMenuPress}
           accessibilityRole="button"
-          accessibilityLabel="Chat options"
+          accessibilityLabel="Conversation options"
           style={styles.menuButton}
           activeOpacity={0.3}
           delayPressIn={0}

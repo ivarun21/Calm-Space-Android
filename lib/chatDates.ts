@@ -30,13 +30,32 @@ export function withDateSeparators<T extends { id: string; created_at: string }>
 }
 
 /**
+ * Header ka last seen aakhri aaye message ke time se banta hai.
+ * Aaj/kal ke liye din ka naam, usse purana ho to poori date.
+ */
+export function lastSeenLabel(lastMessageAt: string | null, now = Date.now()): string {
+  if (!lastMessageAt) return '';
+  const ts = Date.parse(lastMessageAt);
+  if (!Number.isFinite(ts)) return '';
+  const date = new Date(ts);
+  const day = chatDateLabel(lastMessageAt, new Date(now));
+  const when = day === 'Today'
+    ? 'today'
+    : day === 'Yesterday'
+      ? 'yesterday'
+      : `on ${day}`;
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `Last seen ${when} at ${time}`;
+}
+
+/**
  * Presence aakhri message se pata chalti hai: pichhle 5 minute mein
- * message aaya ho to "Online", warna "Last message …".
+ * message aaya ho to "Online", warna "Last seen …".
  */
 export function presenceLabel(lastMessageAt: string | null, now = Date.now()): string {
   if (!lastMessageAt) return '';
   const ts = Date.parse(lastMessageAt);
   if (!Number.isFinite(ts)) return '';
   if (now - ts <= 5 * 60 * 1000) return 'Online';
-  return `Last message ${new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  return lastSeenLabel(lastMessageAt, now);
 }
