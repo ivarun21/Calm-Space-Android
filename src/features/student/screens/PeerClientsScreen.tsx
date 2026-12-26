@@ -81,6 +81,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
     ? `peer_id.eq.${profile.id},peer_registration_number.eq.${profile.registration_number}`
     : `peer_id.eq.${profile?.id}`;
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'complete'>('all');
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [selectedClient, setSelectedClient] = useState<ClientDetails | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
@@ -693,6 +694,50 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
     }
   };
 
+  // All/Pending wali row hata kar saare filter ek Filter button ke
+  // menu mein hain (Varun 26 Dec). Schedule bhi usi ke side mein hai;
+  // neeche wala Schedule circle hata diya gaya hai.
+  const filterOptions = [
+    { value: 'all', label: 'All' },
+    { value: 'pending', label: 'Pending' },
+    { value: 'approved', label: 'Approved' },
+    { value: 'rejected', label: 'Rejected' },
+    { value: 'complete', label: 'Completed' },
+  ] as const;
+  const selectedFilterLabel = filterOptions.find((option) => option.value === selectedFilter)?.label ?? 'All';
+  const filterCount = (value: typeof filterOptions[number]['value']) =>
+    value === 'all' ? clients.length : clients.filter((client) => client.status === value).length;
+  const handleSchedule = () => {
+    router.push(profile?.registration_number ? `/student/peer-schedule?registration=${profile.registration_number}` : '/student/peer-schedule');
+  };
+  const filterAndScheduleButtons = (
+    <View style={styles.headingActions}>
+      <TouchableOpacity
+        style={[styles.headingButton, styles.filterButton, selectedFilter !== 'all' && styles.filterButtonActive]}
+        onPress={() => setShowFilterMenu(true)}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={`Filter clients, currently ${selectedFilterLabel}`}
+      >
+        <Ionicons name="funnel-outline" size={17} color={selectedFilter !== 'all' ? '#FFFFFF' : '#5B4BC4'} />
+        <Text style={[styles.headingButtonText, selectedFilter !== 'all' && styles.headingButtonTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+          Filter
+        </Text>
+        <Ionicons name="chevron-down" size={14} color={selectedFilter !== 'all' ? '#FFFFFF' : '#5B4BC4'} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.headingButton, styles.scheduleButton]}
+        onPress={handleSchedule}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Schedule"
+      >
+        <Ionicons name="calendar-outline" size={17} color="#FFFFFF" />
+        <Text style={[styles.headingButtonText, styles.headingButtonTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   if (!isPeer) {
     return (
       <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
@@ -722,9 +767,13 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
         <View style={styles.embeddedHeading}>
           <Ionicons name="people-outline" size={24} color="#5B4BC4" />
           <Text style={[styles.embeddedTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>My Clients</Text>
+          {filterAndScheduleButtons}
         </View>
       ) : (
-        <ScreenHeader title="My Clients" icon="people-outline" subtitle={profile?.registration_number ? `Reg No: ${profile.registration_number}` : undefined} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
+        <>
+          <ScreenHeader title="My Clients" icon="people-outline" subtitle={profile?.registration_number ? `Reg No: ${profile.registration_number}` : undefined} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
+          <View style={styles.standaloneActions}>{filterAndScheduleButtons}</View>
+        </>
       )}
 
       {/* Search Bar */}
@@ -748,42 +797,11 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
         )}
       </View>
 
-      {/* Filter Tabs */}
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterContainer}
-        contentContainerStyle={styles.filterContent}
-      >
-        {(['all', 'pending', 'approved', 'rejected', 'complete'] as const).map((filter) => (
-          <TouchableOpacity
-            key={filter}
-            style={[
-              styles.filterTab,
-              selectedFilter === filter && styles.filterTabActive
-            ]}
-            onPress={() => setSelectedFilter(filter)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: selectedFilter === filter }}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === filter && styles.filterTextActive
-              ]}
-            >
-              {filter === 'complete' ? 'Completed' : filter.charAt(0).toUpperCase() + filter.slice(1)}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
       {/* Content */}
       {loading ? (
         null
       ) : filteredClients.length === 0 ? (
-        <View style={[styles.emptyContainer, embedded && { paddingBottom: 190 }]}>
+        <View style={[styles.emptyContainer, embedded && { paddingBottom: 110 }]}>
           <Ionicons name="people-outline" size={80} color={'#4B4560'} />
           <Text style={styles.emptyText}>
             {loadError && !searchQuery ? 'Could Not Load Clients' : searchQuery ? 'No matching clients found' : 'No client sessions yet'}
@@ -804,7 +822,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
           data={filteredClients}
           keyExtractor={(client) => String(client.id)}
           style={styles.scrollView}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: embedded ? 210 : 20 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: embedded ? 124 : 20 }}
           showsVerticalScrollIndicator={false}
           initialNumToRender={8}
           maxToRenderPerBatch={8}
@@ -980,6 +998,48 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
           )}
         />
       )}
+
+      {/* Filter menu: All/Pending/Approved/Rejected/Completed yahi hain */}
+      <Modal statusBarTranslucent navigationBarTranslucent
+        visible={showFilterMenu}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setShowFilterMenu(false)}
+      >
+        <View style={styles.filterMenuOverlay}>
+          <TouchableOpacity
+            style={styles.filterMenuBackdrop}
+            activeOpacity={1}
+            onPress={() => setShowFilterMenu(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close filter"
+          />
+          <View style={styles.filterMenuCard}>
+            <Text style={styles.filterMenuTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Filter</Text>
+            {filterOptions.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                style={[styles.filterMenuOption, selectedFilter === option.value && styles.filterMenuOptionActive]}
+                onPress={() => {
+                  setSelectedFilter(option.value);
+                  setShowFilterMenu(false);
+                }}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedFilter === option.value }}
+                accessibilityLabel={`Show ${option.label} clients`}
+              >
+                <Text style={[styles.filterMenuOptionText, selectedFilter === option.value && styles.filterMenuOptionTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                  {option.label} ({filterCount(option.value)})
+                </Text>
+                {selectedFilter === option.value && (
+                  <Ionicons name="checkmark" size={20} color="#5B4BC4" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
 
       {/* Client Details Modal */}
       <Modal statusBarTranslucent navigationBarTranslucent
@@ -1203,12 +1263,12 @@ const styles = StyleSheet.create({
   embeddedHeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
+    gap: 6,
+    paddingHorizontal: 16,
     marginTop: 4,
   },
   embeddedTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     color: '#171233',
   },
@@ -1271,36 +1331,99 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#171233',
   },
-  filterContainer: {
-    marginBottom: 15,
-    maxHeight: 60,
+  headingActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginLeft: 'auto',
+    flexShrink: 0,
   },
-  filterContent: {
-    paddingHorizontal: 20,
-    paddingRight: 40,
+  standaloneActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 16,
+    marginTop: 12,
   },
-  filterTab: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
+  headingButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: 24,
-    backgroundColor: '#F7F0FE',
+    paddingHorizontal: 11,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#D9CFF5',
-    marginRight: 10,
   },
-  filterTabActive: {
+  filterButton: {
+    backgroundColor: '#F7F0FE',
+    borderColor: '#D9CFF5',
+  },
+  filterButtonActive: {
     backgroundColor: '#5B4BC4',
     borderColor: '#5B4BC4',
   },
-  filterText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#4B4560',
+  scheduleButton: {
+    backgroundColor: '#5B4BC4',
+    borderColor: '#5B4BC4',
   },
-  filterTextActive: {
+  headingButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#171233',
+  },
+  headingButtonTextActive: {
     color: '#FFFFFF',
+  },
+  filterMenuOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(23, 18, 51, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  filterMenuBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  filterMenuCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 18,
+    gap: 8,
+  },
+  filterMenuTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#171233',
+    marginBottom: 4,
+  },
+  filterMenuOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: '#F7F0FE',
+    borderWidth: 1,
+    borderColor: '#D9CFF5',
+  },
+  filterMenuOptionActive: {
+    backgroundColor: '#EFE9FB',
+    borderColor: '#5B4BC4',
+  },
+  filterMenuOptionText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#171233',
+    flexShrink: 1,
+  },
+  filterMenuOptionTextActive: {
+    fontWeight: '800',
   },
   loadingContainer: {
     flex: 1,

@@ -4,8 +4,6 @@ import { Colors } from '@/constants/Colors';
 import { StyleSheet, Text, TouchableOpacity, View} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { AppIcon } from '@/components/AppIcon';
-import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
 import { useEffect, useState } from "react";
@@ -59,10 +57,6 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
         );
     }
     
-    const handleSchedule = () => {
-        router.push(profile?.registration_number ? `/student/peer-schedule?registration=${profile.registration_number}` : '/student/peer-schedule');
-    };
-
     return (
       <>
         <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={[styles.container, !embedded && { paddingTop: topSafePadding(50) }]}>
@@ -78,24 +72,13 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
             </ScreenHeader>
 
             {/* My Clients page yahi dikhta hai, uska koi button nahi
-                (Varun 26 Dec). Search, filter, list, approve/reject
-                sab yahi chalte hain. */}
+                (Varun 26 Dec). My Clients ke side mein Filter button
+                aur uske side mein Schedule hai; neeche wala Schedule
+                circle hata diya gaya hai. */}
             <View style={styles.clientsWrap}>
                 <PeerClientsPage embedded />
             </View>
 
-            {/* Schedule sabse neeche, tab bar ke upar circle mein:
-                andar schedule icon aur Schedule likha hai. */}
-            <TouchableOpacity
-                style={styles.scheduleCircle}
-                onPress={handleSchedule}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="Schedule"
-            >
-                <AppIcon name="calendar" size={34} />
-                <Text style={[styles.scheduleCircleText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule</Text>
-            </TouchableOpacity>
         </LinearGradient>
         {/* Fixed tab bar, baaki tab screens jaisa hi — dead-end nahi.
             Home ke andar embedded ho to Home ki bar hi kaafi hai. */}
@@ -145,33 +128,6 @@ const styles = StyleSheet.create({
     clientsWrap: {
         flex: 1,
         marginHorizontal: -18,
-    },
-    // Tab bar ke bilkul upar centre mein gol Schedule button.
-    scheduleCircle: {
-        position: 'absolute',
-        alignSelf: 'center',
-        bottom: GLASS_TAB_BAR_SPACE - 6,
-        width: 88,
-        height: 88,
-        borderRadius: 44,
-        backgroundColor: '#EFE9FB',
-        borderWidth: 1,
-        borderColor: '#D9CFF5',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 2,
-        shadowColor: '#8B7AC8',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.2,
-        shadowRadius: 12,
-        elevation: 6,
-        zIndex: 5,
-    },
-    scheduleCircleText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#171233',
-        textAlign: 'center',
     },
 });
 

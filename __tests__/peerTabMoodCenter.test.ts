@@ -4,7 +4,7 @@ import * as path from 'path';
 const root = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
 
-describe('peer page: My Clients yahi, Schedule circle neeche', () => {
+describe('peer page: My Clients yahi, Filter aur Schedule side mein', () => {
   const peer = read('src/features/student/screens/PeerScreen.tsx');
   const clients = read('src/features/student/screens/PeerClientsScreen.tsx');
 
@@ -15,19 +15,16 @@ describe('peer page: My Clients yahi, Schedule circle neeche', () => {
     expect(peer).not.toContain('View and manage your client sessions');
   });
 
-  it('Schedule tab bar ke upar circle mein icon aur naam ke saath hai', () => {
-    expect(peer).toContain('scheduleCircle');
-    expect(peer).toContain('borderRadius: 44');
-    expect(peer).toContain('bottom: GLASS_TAB_BAR_SPACE - 6');
-    expect(peer).toContain('<AppIcon name="calendar" size={34} />');
-    expect(peer).toContain('accessibilityLabel="Schedule"');
-    expect(peer).toContain('/student/peer-schedule');
+  it('neeche wala Schedule circle nahi hai, Schedule My Clients ke side mein hai', () => {
+    expect(peer).not.toContain('scheduleCircle');
+    expect(clients).toContain('accessibilityLabel="Schedule"');
+    expect(clients).toContain('/student/peer-schedule');
   });
 
   it('embedded clients apna header/back nahi dikhata, standalone route waisa hi hai', () => {
     expect(clients).toContain('embeddedHeading');
     expect(clients).toContain('title="My Clients"');
-    expect(clients).toContain('paddingBottom: embedded ? 210 : 20');
+    expect(clients).toContain('paddingBottom: embedded ? 124 : 20');
   });
 });
 
