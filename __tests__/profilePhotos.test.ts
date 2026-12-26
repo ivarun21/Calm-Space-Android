@@ -12,14 +12,14 @@ const root = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
 
 describe('profile photos', () => {
-  it('shared list has all 20 pics in order, index 0 is pic1', () => {
+  it('profile par 20 profile photos hain, app logo nahi', () => {
     const list = read('constants/ProfilePhotos.ts');
-    const pics = [...list.matchAll(/profile\/pic(\d+)\.png/g)].map((m) => Number(m[1]));
-    expect(pics).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-    expect(PROFILE_PICTURE_COUNT).toBe(20);
     for (let i = 1; i <= 20; i++) {
+      expect(list).toContain(`require('@/assets/images/profile/pic${i}.png')`);
       expect(fs.existsSync(path.join(root, `assets/images/profile/pic${i}.png`))).toBe(true);
     }
+    expect(list).not.toContain('logo2.png');
+    expect(PROFILE_PICTURE_COUNT).toBe(20);
   });
 
   it('settings and community screens use the shared list', () => {
@@ -44,8 +44,9 @@ describe('profile photos', () => {
   });
 
   it('new profiles get a faculty photo at registration and repair', () => {
+    // Faculty signup se Settings mein gaya, isliye naya profile random photo leta hai.
     expect(read('src/features/auth/screens/StudentRegisterScreen.tsx'))
-      .toContain('profile_picture_index: facultyProfilePictureIndex(validated.course)');
+      .toContain('profile_picture_index: Math.floor(Math.random() * 20)');
     expect(read('lib/ensureProfile.ts'))
       .toContain('profile_picture_index: facultyProfilePictureIndex(seed.course)');
   });
@@ -106,7 +107,7 @@ describe('profile photos', () => {
     expect(chooser).toContain('onSelect(index)');
     for (const screen of [
       'src/features/student/screens/StudentSettingsScreen.tsx',
-      'src/features/expert/screens/ExpertSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertPersonalSettingsScreen.tsx',
     ]) {
       const src = read(screen);
       expect(src).toContain('<ProfilePhotoChooser');

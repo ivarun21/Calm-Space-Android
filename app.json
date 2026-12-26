@@ -1,24 +1,30 @@
 {
   "expo": {
     "name": "Calm Space",
-    "version": "2.0.0",
+    "slug": "calm-space-app",
+    "version": "2.0.3",
     "icon": "./assets/images/logo2.png",
     "scheme": "calmspace",
     "userInterfaceStyle": "light",
     "updates": {
-      "enabled": false
+      "enabled": true,
+      "url": "https://jkkpeutduevzuelhlxnk.supabase.co/functions/v1/ota-manifest",
+      "checkAutomatically": "NEVER",
+      "fallbackToCacheTimeout": 0
     },
-    "runtimeVersion": "1.0.1",
+    "runtimeVersion": "2.0.7",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.calmspace.helpdeskapp",
       "buildNumber": "20",
-      "icon": "./assets/images/icon-ios.png",
+      "icon": "./assets/images/logo2.png",
       "infoPlist": {
         "UIBackgroundModes": [
           "remote-notification"
         ],
         "NSPhotoLibraryUsageDescription": "Calm Space lets you choose a photo or video from your library to share in community posts and learning resources.",
+        "NSCameraUsageDescription": "Calm Space lets you take a photo or record a video with your camera to share in community posts.",
+        "NSMicrophoneUsageDescription": "Calm Space uses your microphone only when you record a video with sound for a community post.",
         "NSLocationWhenInUseUsageDescription": "Calm Space uses your location only when you share it during an SOS emergency so help can reach you.",
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -56,8 +62,10 @@
     },
     "android": {
       "package": "com.calmspace.helpdeskapp",
-      "versionCode": 20,
+      "versionCode": 23,
       "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -89,7 +97,6 @@
         }
       ],
       "allowBackup": false,
-      "jsEngine": "hermes",
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
@@ -100,12 +107,31 @@
     "plugins": [
       "expo-router",
       [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Calm Space uses your microphone only when you speak to write your journal or record a video with sound.",
+          "speechRecognitionPermission": "Calm Space uses speech recognition only when you speak to write your journal.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts"
+          ]
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "style": "dark",
+          "hidden": true
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "compileSdkVersion": 36,
+            "compileSdkVersion": 37,
             "targetSdkVersion": 36,
             "minSdkVersion": 24,
             "enablePngCrunchInReleaseBuilds": true
@@ -115,10 +141,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/logo2.png",
+          "image": "./assets/images/logo-transparent.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#F0E7FA"
         }
       ],
       [
@@ -141,6 +167,7 @@
       "./plugins/withNetworkSecurityConfig",
       "./plugins/withProguardRules",
       "./plugins/withForceLightTheme",
+      "./plugins/withGradleVersion",
       [
         "expo-location",
         {
@@ -151,24 +178,20 @@
         "expo-image-picker",
         {
           "photosPermission": "Calm Space lets you choose a photo or video from your library to share in community posts and learning resources.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "cameraPermission": "Calm Space lets you take a photo or record a video with your camera to share in community posts.",
+          "microphonePermission": "Calm Space uses your microphone only when you record a video with sound for a community post."
         }
-      ]
+      ],
+      "./plugins/withCameraPermission",
+      "./plugins/withOta"
     ],
     "experiments": {
       "typedRoutes": true
     },
-    "splash": {
-      "image": "./assets/images/logo2.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "extra": {
       "router": {},
-      "expoPushProjectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa"
-    },
-    "owner": "helpdeskcalms-organization",
-    "jsEngine": "hermes"
+      "expoPushProjectId": "346bfa06-6746-4ad2-8bd2-54bfed189daa",
+      "playIntegrityCloudProjectNumber": "188756484691"
+    }
   }
 }

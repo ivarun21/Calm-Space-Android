@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { Colors } from '@/constants/Colors';
 import { profilePics } from '@/constants/ProfilePhotos';
 import {
   genderForProfilePictureIndex,
@@ -21,9 +20,11 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
     genderForProfilePictureIndex(selectedIndex));
 
   // Open on the side the current photo belongs to.
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState({ visible, selectedIndex });
+  if (prevOpen.visible !== visible || prevOpen.selectedIndex !== selectedIndex) {
+    setPrevOpen({ visible, selectedIndex });
     if (visible) setGender(genderForProfilePictureIndex(selectedIndex));
-  }, [visible, selectedIndex]);
+  }
 
   const indices = profilePictureIndicesForGender(gender);
 
@@ -35,10 +36,10 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
   const circleSize = Math.max(64, Math.min(84, Math.floor((contentWidth - 32) / 3)));
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={styles.content}>
-          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Choose Profile Photo</Text>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Choose Profile Photo</Text>
           <View style={styles.toggle} accessibilityRole="tablist">
             {(['male', 'female'] as const).map((side) => (
               <Pressable
@@ -85,8 +86,8 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
               </View>
             ))}
           </ScrollView>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Cancel">
-            <Text style={styles.closeText} numberOfLines={1}>Cancel</Text>
+          <TouchableOpacity activeOpacity={0.85} onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Cancel">
+            <Text style={[styles.closeText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -97,30 +98,30 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: Colors.primaryOverlay,
+    backgroundColor: 'rgba(23,18,51,0.55)',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 24,
   },
   content: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+    backgroundColor: '#F7F0FE',
+    borderRadius: 28,
     padding: 24,
     alignItems: 'center',
     width: '92%',
     maxWidth: 340,
     maxHeight: '85%',
     borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: Colors.shadow,
+    borderColor: '#D9CFF5',
+    shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 10,
   },
   title: {
-    color: Colors.primary,
+    color: '#171233',
     fontSize: 22,
     fontWeight: 'bold',
     marginBottom: 16,
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
   toggle: {
     flexDirection: 'row',
     width: '100%',
-    backgroundColor: Colors.accentLight,
+    backgroundColor: '#E7E4FB',
     borderRadius: 999,
     padding: 4,
     marginBottom: 8,
@@ -142,15 +143,15 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   toggleBtnActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#2E6BD8',
   },
   toggleText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 16,
     fontWeight: '600',
   },
   toggleTextActive: {
-    color: Colors.white,
+    color: '#FFFFFF',
   },
   gridScroll: {
     width: '100%',
@@ -179,30 +180,28 @@ const styles = StyleSheet.create({
   picCircle: {
     overflow: 'hidden',
     borderWidth: 2,
-    borderColor: Colors.border,
-    backgroundColor: Colors.accentLight,
+    borderColor: '#D9CFF5',
+    backgroundColor: '#E7E4FB',
   },
   picImage: {
     width: '100%',
     height: '100%',
   },
   selectedPicCircle: {
-    borderColor: Colors.primary,
+    borderColor: '#2E6BD8',
     borderWidth: 3,
   },
   closeBtn: {
     minHeight: 44,
     justifyContent: 'center',
     marginTop: 8,
-    backgroundColor: Colors.white,
-    borderRadius: 16,
+    backgroundColor: '#EFE9FB',
+    borderRadius: 999,
     paddingVertical: 10,
     paddingHorizontal: 26,
-    borderWidth: 2,
-    borderColor: Colors.primary,
   },
   closeText: {
-    color: Colors.primary,
+    color: '#5B4BC4',
     fontSize: 16,
     fontWeight: '600',
   },
