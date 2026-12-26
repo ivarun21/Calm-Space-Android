@@ -46,7 +46,9 @@ interface ClientDetails extends ClientSession {
   studentType?: string;
 }
 
-export default function PeerClientsPage() {
+// embedded: Peer page ke andar hi My Clients dikhta hai (Varun
+// 26 Dec) — wahan apna header/back nahi, Peer page ka header hai.
+export default function PeerClientsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const router = useRouter();
   const {session } = useAuth();
   const {data: profile} = useProfile(session?.user.id);
@@ -56,10 +58,10 @@ export default function PeerClientsPage() {
   // client data is loaded for them. profile is undefined while
   // loading, so only redirect on a real (loaded) profile answer.
   useEffect(() => {
-    if (session?.user.id && profile !== undefined && !isPeer) {
+    if (!embedded && session?.user.id && profile !== undefined && !isPeer) {
       router.replace('/student/student-home' as never);
     }
-  }, [session?.user.id, profile, isPeer, router]);
+  }, [embedded, session?.user.id, profile, isPeer, router]);
 
   const [clients, setClients] = useState<ClientSession[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -716,7 +718,14 @@ export default function PeerClientsPage() {
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Header */}
-      <ScreenHeader title="My Clients" icon="people-outline" subtitle={profile?.registration_number ? `Reg No: ${profile.registration_number}` : undefined} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
+      {embedded ? (
+        <View style={styles.embeddedHeading}>
+          <Ionicons name="people-outline" size={24} color="#5B4BC4" />
+          <Text style={[styles.embeddedTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>My Clients</Text>
+        </View>
+      ) : (
+        <ScreenHeader title="My Clients" icon="people-outline" subtitle={profile?.registration_number ? `Reg No: ${profile.registration_number}` : undefined} left={<BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />} />
+      )}
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>
@@ -774,7 +783,7 @@ export default function PeerClientsPage() {
       {loading ? (
         null
       ) : filteredClients.length === 0 ? (
-        <View style={styles.emptyContainer}>
+        <View style={[styles.emptyContainer, embedded && { paddingBottom: 190 }]}>
           <Ionicons name="people-outline" size={80} color={'#4B4560'} />
           <Text style={styles.emptyText}>
             {loadError && !searchQuery ? 'Could Not Load Clients' : searchQuery ? 'No matching clients found' : 'No client sessions yet'}
@@ -795,7 +804,7 @@ export default function PeerClientsPage() {
           data={filteredClients}
           keyExtractor={(client) => String(client.id)}
           style={styles.scrollView}
-          contentContainerStyle={{ paddingHorizontal: 20 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: embedded ? 210 : 20 }}
           showsVerticalScrollIndicator={false}
           initialNumToRender={8}
           maxToRenderPerBatch={8}
@@ -1190,6 +1199,18 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
+  },
+  embeddedHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    marginTop: 4,
+  },
+  embeddedTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#171233',
   },
   header: {
     flexDirection: 'row',

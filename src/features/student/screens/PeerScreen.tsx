@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { ensureAutoSlots } from "@/lib/autoSchedule";
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { topSafePadding } from '@/lib/topSafePadding';
+import PeerClientsPage from './PeerClientsScreen';
 
 // embedded: Student Home ke Peer tab ke andar chalta hai, wahan
 // Home ki apni tab bar pehle se hai — dusri bar upar chipak jaati
@@ -62,10 +63,6 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
         router.push(profile?.registration_number ? `/student/peer-schedule?registration=${profile.registration_number}` : '/student/peer-schedule');
     };
 
-    const handleMyClients = () => {
-        router.push(`/student/peer-clients`);
-    };
-
     return (
       <>
         <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={[styles.container, !embedded && { paddingTop: topSafePadding(50) }]}>
@@ -80,49 +77,25 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
             </View>
             </ScreenHeader>
 
-            {/* Buttons Container */}
-            <View style={styles.buttonContainer}>
-                {/* Schedule Button */}
-                <TouchableOpacity 
-                    style={styles.button}
-                    onPress={handleSchedule}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Schedule"
-                >
-                    <View style={styles.iconContainer}>
-                        <AppIcon name="calendar" size={52} />
-                    </View>
-                    <Text style={[styles.buttonTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule</Text>
-                    <Text style={styles.buttonDescription}>
-                        Manage your availability and appointments
-                    </Text>
-                </TouchableOpacity>
-
-                {/* My Clients Button */}
-                <TouchableOpacity 
-                    style={[styles.button, { backgroundColor: '#FBDCE6' }]}
-                    onPress={handleMyClients}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel="My Clients"
-                >
-                    <View style={styles.iconContainer}>
-                        <AppIcon name="community" size={52} />
-                    </View>
-                    <Text style={[styles.buttonTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>My Clients</Text>
-                    <Text style={styles.buttonDescription}>
-                        View and manage your client sessions
-                    </Text>
-                </TouchableOpacity>
+            {/* My Clients page yahi dikhta hai, uska koi button nahi
+                (Varun 26 Dec). Search, filter, list, approve/reject
+                sab yahi chalte hain. */}
+            <View style={styles.clientsWrap}>
+                <PeerClientsPage embedded />
             </View>
 
-            {/* Info Section */}
-            <View style={styles.infoSection}>
-                <Text style={styles.infoText}>
-                    As a peer listener, you can help fellow students by providing support and guidance.
-                </Text>
-            </View>
+            {/* Schedule sabse neeche, tab bar ke upar circle mein:
+                andar schedule icon aur Schedule likha hai. */}
+            <TouchableOpacity
+                style={styles.scheduleCircle}
+                onPress={handleSchedule}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Schedule"
+            >
+                <AppIcon name="calendar" size={34} />
+                <Text style={[styles.scheduleCircleText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule</Text>
+            </TouchableOpacity>
         </LinearGradient>
         {/* Fixed tab bar, baaki tab screens jaisa hi — dead-end nahi.
             Home ke andar embedded ho to Home ki bar hi kaafi hai. */}
@@ -142,7 +115,7 @@ const styles = StyleSheet.create({
         backgroundColor: 'transparent',
         paddingHorizontal: 18,
         paddingTop: 20,
-        paddingBottom: GLASS_TAB_BAR_SPACE,
+        paddingBottom: 0,
     },
     header: {
         marginBottom: 0,
@@ -169,69 +142,36 @@ const styles = StyleSheet.create({
         fontSize: 15,
         color: '#4B4560',
     },
-    // Two small cards side by side, same look as the home buttons.
-    buttonContainer: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        gap: 12,
-    },
-    button: {
+    clientsWrap: {
         flex: 1,
-        maxWidth: 170,
-        minHeight: 132,
+        marginHorizontal: -18,
+    },
+    // Tab bar ke bilkul upar centre mein gol Schedule button.
+    scheduleCircle: {
+        position: 'absolute',
+        alignSelf: 'center',
+        bottom: GLASS_TAB_BAR_SPACE - 6,
+        width: 88,
+        height: 88,
+        borderRadius: 44,
         backgroundColor: '#EFE9FB',
-        borderRadius: 28,
-        paddingVertical: 14,
-        paddingHorizontal: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#8B7AC8',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.12,
-        shadowRadius: 12,
-        elevation: 4,
         borderWidth: 1,
         borderColor: '#D9CFF5',
-    },
-    iconContainer: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        backgroundColor: '#F7F0FE',
-        justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 8,
+        justifyContent: 'center',
+        gap: 2,
+        shadowColor: '#8B7AC8',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.2,
+        shadowRadius: 12,
+        elevation: 6,
+        zIndex: 5,
     },
-    icon: {
-        width: 46,
-        height: 46,
-        resizeMode: 'contain',
-    },
-    buttonTitle: {
-        fontSize: 15,
+    scheduleCircleText: {
+        fontSize: 12,
         fontWeight: '700',
         color: '#171233',
-        marginBottom: 4,
         textAlign: 'center',
-    },
-    buttonDescription: {
-        fontSize: 12,
-        color: '#4B4560',
-        textAlign: 'center',
-        lineHeight: 16,
-    },
-    infoSection: {
-        backgroundColor: '#FBDCE6',
-        borderRadius: 24,
-        padding: 16,
-        marginTop: 16,
-        marginBottom: 16,
-    },
-    infoText: {
-        fontSize: 13,
-        color: '#171233',
-        textAlign: 'center',
-        lineHeight: 18,
     },
 });
 
