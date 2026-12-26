@@ -29,7 +29,10 @@ async function checkOnce(): Promise<void> {
     const result = await Updates.checkForUpdateAsync();
     if (!result.isAvailable) return;
     const fetched = await Updates.fetchUpdateAsync();
-    if (fetched.isNew) await Updates.reloadAsync();
+    // Download pehle ho chuka ho to isNew false aata hai, phir bhi
+    // reload zaroori hai warna update phone par pada rehta hai,
+    // lagta kabhi nahi (26 Dec: Settings line gayab rahi).
+    if (fetched.isNew || result.isAvailable) await Updates.reloadAsync();
   } catch (error) {
     // Chup chaap: net band ho ya server ek pal fail ho, agli
     // check par khud theek ho jayega. User ko kuch nahi dikhana.

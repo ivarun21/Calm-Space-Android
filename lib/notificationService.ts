@@ -156,6 +156,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
   try {
     // Skip push notifications in Expo Go since they're not supported in SDK 53+
     if (!Notifications) {
+      await recordPushStatus('Notifications setup pending');
       logger.info('Push notifications are not available in Expo Go. Use a development build for full functionality.');
       return null;
     }
@@ -219,6 +220,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
     }
     if (!deviceToken) { await recordPushStatus('Notifications setup pending'); return null; }
     if (Platform.OS === 'android' && deviceToken.type !== 'fcm') {
+      await recordPushStatus('Notifications setup pending');
       logger.warn('Device push token is not an FCM token');
       return null;
     }
@@ -255,6 +257,7 @@ async function registerPushToken(userId: string): Promise<string | null> {
     logger.info('Push token persisted to database');
 
   } catch {
+    await recordPushStatus('Notifications setup pending');
     logger.warn('Push registration failed');
     return null;
   }
