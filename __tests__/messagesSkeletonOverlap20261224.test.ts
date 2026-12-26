@@ -25,9 +25,11 @@ describe('messages overlapping permanent fix 2026-12-26', () => {
     expect(src).toContain("active=\"messages\"");
   });
 
-  it('nakli rows bilkul nahi — sirf spinner, overlapping ho hi nahi sakti', () => {
+  it('loading bilkul nahi — na spinner na text, seedha load', () => {
     const src = read('components/chat/ChatLoadingSkeleton.tsx');
-    expect(src).toContain('ActivityIndicator');
+    expect(src).not.toContain('ActivityIndicator');
+    expect(src).not.toContain('Loading chats');
+    expect(src).not.toContain('Loading messages');
     expect(src).not.toContain('Animated');
     expect(src).not.toContain('useNativeDriver');
     // Nakli chat rows wale style wapas nahi aane chahiye.
