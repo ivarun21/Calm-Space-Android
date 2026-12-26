@@ -48,6 +48,11 @@ export function MfaSettingsSection() {
   // delete nahi hota; login gate use pehle jaisa hi maangega.
   const isAdminAccount = isAdminAccountEmail(session?.user.email);
   const [loading, setLoading] = useState(true);
+  // Haalat pakki hai ya nahi: pakki hue bina Set up button kabhi
+  // nahi dikhega, warna ON wale account par bhi setup dikhkar
+  // Turn off wale hisse se overlap karta tha (Varun, 26 Dec 2026).
+  const [known, setKnown] = useState(() =>
+    Boolean(cachedFactors && cachedFactors.email === session?.user.email));
   const [busy, setBusy] = useState(false);
   const [factors, setFactors] = useState<MfaFactor[]>(() =>
     cachedFactors && cachedFactors.email === session?.user.email ? cachedFactors.factors : []);
@@ -86,6 +91,7 @@ export function MfaSettingsSection() {
         setFactors(state.factors);
         if (session?.user.email) cachedFactors = { email: session.user.email, factors: state.factors };
       }
+      setKnown(true);
       setLoading(false);
     }, [session?.user.email]);
 
@@ -174,12 +180,8 @@ export function MfaSettingsSection() {
         Authenticator, etc.) on top of your password when you sign in.
       </Text>
 
-      {loading && !verified && !enrollment ? (
-        <TouchableOpacity key="mfa-loading" style={buttonStyle} disabled
-          accessibilityRole="button" accessibilityLabel="Set up authenticator app"
-          accessibilityState={{ disabled: true, busy: true }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Set up authenticator app</Text>
-        </TouchableOpacity>
+      {!known && !verified && !enrollment ? (
+        <View key="mfa-unknown" style={{ minHeight: 56, marginBottom: 12 }} />
       ) : verified && !enrollment ? (
         <>
           <Text style={{ color: '#2E7D5B', fontWeight: '600', marginBottom: 12 }}>

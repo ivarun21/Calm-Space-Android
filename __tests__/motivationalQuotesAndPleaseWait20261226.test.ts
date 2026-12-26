@@ -172,6 +172,10 @@ describe('Please wait text nahi: Authenticator aur Passkey', () => {
     const mfa = read('components/settings/MfaSettingsSection.tsx');
     expect(mfa).not.toContain('Please wait');
     expect(mfa).toContain('cachedFactors');
+    // ON hai to setup kabhi nahi: haalat pakki hue bina blank,
+    // setup sirf known haalat mein.
+    expect(mfa).toContain('!known && !verified && !enrollment');
+    expect(mfa).toContain('key="mfa-unknown"');
     expect(mfa).toContain('Set up authenticator app');
     expect(mfa).toContain('Turn off authenticator');
   });
