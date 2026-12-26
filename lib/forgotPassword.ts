@@ -94,28 +94,6 @@ export function validateForgotPasswordDetails(
   };
 }
 
-export const FORGOT_PASSWORD_GENERIC_MESSAGE =
-  'If those details match an account, a password reset link has been sent to the email address.';
-
-export async function requestPasswordReset(
-  details: ForgotPasswordDetails,
-  client: any = supabase,
-): Promise<{ sent: boolean }> {
-  // Details must match the profile in the database first. A mismatch,
-  // a missing account and a rate limit all look the same here.
-  const matched = await verifyResetDetails(details, client);
-  if (matched !== 'matched') return { sent: false };
-
-  const { error } = (await withNetworkTimeout(
-    client.auth.resetPasswordForEmail(details.email, {
-      redirectTo: 'calmspace://reset-password',
-    }),
-    AUTH_TIMEOUTS.authMs,
-    'Password reset email',
-  )) as { error: unknown };
-  return { sent: !error };
-}
-
 // Email OTP flow (20 Dec 2026): security details sahi hon tab
 // Supabase recovery email bhejta hai, 6-digit code usi email mein
 // aata hai, app mein code kabhi nahi dikhta.

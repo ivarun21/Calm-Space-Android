@@ -433,20 +433,6 @@ export async function sendPushNotificationToUsers(
   }
 }
 
-/**
- * Audience broadcasts are not supported by the current secure send-push
- * Edge Function. Do not enumerate profiles or send unauthorized requests.
- */
-export async function sendNotificationToUserType(
-  _userType: 'STUDENT' | 'EXPERT' | 'PEER' | 'ADMIN' | 'ALL',
-  _title: string,
-  _body: string,
-  _data?: unknown,
-): Promise<PushRequestStatus> {
-  logger.warn('Broadcast push is unavailable until an authorized server-side flow exists');
-  return 'rejected';
-}
-
 /** Announcement/booking push. Only the row id travels; the server
  * verifies the row, the actor and resolves recipients itself. */
 export async function requestEventPush(

@@ -17,7 +17,7 @@ import { normalizeSessionTimeToDb } from '@/lib/peerScheduleSafety';
 import { formatSlotTime } from '@/lib/bookingSlots';
 import { roleLabel } from '@/lib/profileBio';
 import { Alert } from '@/lib/appAlert';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { requestEventPush } from '@/lib/notificationService';
@@ -244,16 +244,20 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
     // with eq.null would open a dead channel and poll for nothing.
     if (!isPeer || !profile?.id) return;
 
-    // Set up real-time subscription for instant updates
-    const channel = supabase
+    // Real-time subscription helper se: channel band ho to backoff
+    // resubscribe, SUBSCRIBED par catch-up reload pehle jaisa.
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
       .channel(uniqueChannelName(`peer_clients_${profile.id}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'book_request', filter: `expert_id=eq.${profile.id}` },
         () => { loadClients(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'book_request', filter: `expert_registration_number=eq.${profile.registration_number ?? -1}` },
-        () => { loadClients(); })
-      .subscribe((status) => {
+        () => { loadClients(); }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
         if (status === 'SUBSCRIBED') loadClients();
-      });
+      },
+    );
 
     // Also keep polling as backup (every 45 seconds)
     autoRefreshIntervalRef.current = setInterval(() => {
@@ -261,7 +265,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
     }, RefreshConfig.CLIENT_LIST_REFRESH_INTERVAL);
 
     return () => {
-      supabase.removeChannel(channel);
+      stopRealtime();
       if (autoRefreshIntervalRef.current) {
         clearInterval(autoRefreshIntervalRef.current);
       }

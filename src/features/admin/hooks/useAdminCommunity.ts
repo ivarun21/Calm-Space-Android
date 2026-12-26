@@ -19,6 +19,10 @@ import {
 import { Alert } from '@/lib/appAlert';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { requestEventPush } from '@/lib/notificationService';
+import {
+  mapCommunityCommentRow, mapCommunityFeedRow,
+  mapLegacyCommunityComment, mapLegacyCommunityPost,
+} from '@/lib/communityFeed';
 import { FEED_MAX_POSTS, mergePages, pageRange, PAGE_SIZE, trimFeed } from '@/lib/pagination';
 import {
   isValidAdminCommunityPost,
@@ -118,16 +122,9 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
           .order('created_at', { ascending: false })
           .range(from, to);
         if (legacyError) throw new Error('Community posts unavailable');
-        nextPosts = (legacy || []).map(post => ({
-          ...post,
-          author_name: post.profiles?.name || post.profiles?.username || 'User',
-          author_username: post.profiles?.username || post.profiles?.name || 'User',
-          author_profile_pic: post.profiles?.profile_picture_index || 0,
-          author_type: post.profiles?.type || 'STUDENT',
-          author_id: post.profile_id || post.user_id,
-        }));
+        nextPosts = (legacy || []).map(post => mapLegacyCommunityPost(post, false));
       } else {
-        nextPosts = data || [];
+        nextPosts = (data || []).map(row => mapCommunityFeedRow(row, false));
       }
 
       if (!isCurrent() || !activeFor(viewer) || currentTab.current !== 'BuddyConnect' ||
@@ -228,20 +225,9 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
           .order('created_at', { ascending: false })
           .limit(200);
         if (legacyError) throw new Error('Community comments unavailable');
-        nextComments = (legacy || []).map(comment => ({
-          ...comment,
-          author_name: comment.profiles?.name || comment.profiles?.username || 'User',
-          author_username: comment.profiles?.username || comment.profiles?.name || 'User',
-          author_profile_pic: comment.profiles?.profile_picture_index || 0,
-          author_type: comment.profiles?.type || 'STUDENT',
-          isExpert: comment.profiles?.type === 'EXPERT',
-          author_id: comment.profile_id || comment.user_id,
-        }));
+        nextComments = (legacy || []).map(comment => mapLegacyCommunityComment(comment, false));
       } else {
-        nextComments = (data || []).map(comment => ({
-          ...comment,
-          isExpert: comment.author_type === 'EXPERT',
-        }));
+        nextComments = (data || []).map(comment => mapCommunityCommentRow(comment, false));
       }
       if (!isCurrent() || !activeFor(viewer) ||
           !await verifyViewer(viewer) || !isCurrent()) return;

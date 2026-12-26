@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { decryptBookingRows } from '@/lib/privateData';
 import { logger } from '@/lib/logger';
 import { normalizeSessionTime } from '@/lib/bookingSlots';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
 import {
   isMissingDeleteRpc,
@@ -199,7 +199,8 @@ export const useSessionHistory = (profileId: string | undefined) => {
     })();
     // Channel scoped to this student (a shared name collides across
     // mounts/accounts) and filtered to their own rows only.
-    const channel = supabase
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
       .channel(uniqueChannelName(`session_history_${profileId}`))
       .on(
         'postgres_changes',
@@ -210,9 +211,13 @@ export const useSessionHistory = (profileId: string | undefined) => {
           filter: `student_id=eq.${profileId}`,
         },
         () => loadSessionHistory(),
-      )
-      .subscribe();
-    return () => { active = false; void supabase.removeChannel(channel); };
+      ),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') loadSessionHistory();
+      },
+    );
+    return () => { active = false; stopRealtime(); };
   }, [fetchSessionRows, loadSessionHistory, profileId]);
 
   return { sessionHistory, loadingHistory, historyError, refreshHistory: loadSessionHistory, deleteSession };

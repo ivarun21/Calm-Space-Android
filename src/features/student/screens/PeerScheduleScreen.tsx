@@ -21,7 +21,7 @@ import {
 import { formatSlotTime, isBookableDate } from '@/lib/bookingSlots';
 import { validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { AutoRetry } from '@/components/AutoRetry';
@@ -196,19 +196,23 @@ export default function PeerSchedule() {
         }
       })();
 
-      // Set up real-time subscription for schedule changes
-      const channel = supabase
+      // Real-time subscription helper se: channel band ho to
+      // backoff resubscribe, SUBSCRIBED par catch-up pehle jaisa.
+      const stopRealtime = subscribeWithResubscribe(
+        () => supabase
         .channel(uniqueChannelName(`peer_schedule_${profile.id}`))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'student_schedule', filter: `peer_id=eq.${profile.id}` },
           () => { loadAllSchedules(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'student_schedule', filter: `peer_registration_number=eq.${profile.registration_number ?? -1}` },
-          () => { loadAllSchedules(); })
-        .subscribe((status) => {
+          () => { loadAllSchedules(); }),
+        (channel) => supabase.removeChannel(channel),
+        (status) => {
           if (status === 'SUBSCRIBED') loadAllSchedules();
-        });
+        },
+      );
 
       return () => {
-        supabase.removeChannel(channel);
+        stopRealtime();
       };
     }
   }, [currentMonth, profile, isPeer, loadAllSchedules, fetchAllSchedules]);

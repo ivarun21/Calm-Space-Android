@@ -20,7 +20,7 @@ import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { requestEventPush } from '@/lib/notificationService';
 import { sessionsForStudent, summarizeProviderSessions } from '@/lib/providerSummary';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import {
   bookingStatusLabel, normalizeBookingStatus, type BookingStatus,
@@ -233,8 +233,10 @@ export default function ExpertClientPage() {
   useEffect(() => {
     if (!profileId) return;
 
-    // Set up real-time subscription for instant updates
-    const channel = supabase
+    // Real-time subscription helper se: channel band ho to backoff
+    // resubscribe, SUBSCRIBED par catch-up reload.
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
       .channel(uniqueChannelName(`expert_clients_${profileId}`))
       .on(
         'postgres_changes',
@@ -249,8 +251,12 @@ export default function ExpertClientPage() {
           // Reload data immediately on any change
           void loadSessionRequests();
         }
-      )
-      .subscribe();
+      ),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') void loadSessionRequests();
+      },
+    );
 
     // Also keep polling as backup (every 45 seconds)
     autoRefreshIntervalRef.current = setInterval(() => {
@@ -258,7 +264,7 @@ export default function ExpertClientPage() {
     }, RefreshConfig.CLIENT_LIST_REFRESH_INTERVAL);
 
     return () => {
-      supabase.removeChannel(channel);
+      stopRealtime();
       if (autoRefreshIntervalRef.current) {
         clearInterval(autoRefreshIntervalRef.current);
       }

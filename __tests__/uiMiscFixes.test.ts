@@ -159,7 +159,9 @@ describe('community expert badge + logout button (Varun, 22 Dec)', () => {
     expect(src).toContain("!== 'EXPERT') return null");
     expect(src).toContain('<ExpertBadge authorType={item.author_type} />');
     // Naam ab bhi nahi dikhta, community anonymous hi hai
-    expect(src).toContain("author_name: '', author_username: ''");
+    // Naam shared mapping (lib/communityFeed) anonymous par khaali karta hai.
+    expect(src).toContain('mapCommunityFeedRow(row, true)');
+    expect(read('lib/communityFeed.ts')).toContain("author_name: '', author_username: ''");
   });
 
   it('logout har panel me Admin jaisa button hai, sirf text nahi', () => {

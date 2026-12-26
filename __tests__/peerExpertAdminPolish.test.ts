@@ -43,7 +43,10 @@ describe('peer panel audit', () => {
     const buddy = read('src/features/student/screens/BuddyConnectScreen.tsx');
     expect(buddy).not.toContain('profiles(name, username');
     expect(buddy).not.toContain('author?.name');
-    expect(buddy).toContain("author_name: ''");
+    // Mapping ab shared lib/communityFeed mein hai, anonymous=true ke saath.
+    expect(buddy).toContain('mapLegacyCommunityPost(p, true)');
+    expect(buddy).toContain('mapCommunityFeedRow(row, true)');
+    expect(read('lib/communityFeed.ts')).toContain("author_name: ''");
     expect(buddy).not.toContain('{item.author_name}');
   });
 

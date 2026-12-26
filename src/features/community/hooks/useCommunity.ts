@@ -12,8 +12,12 @@ import {
   isOwnedCommunityPost, isConfirmedCommunityPostDelete,
   isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert,
   isValidCommunityPostText, isValidCommunityText,
-  getOwnedCommunityMediaPath, normalizeJoinedProfile,
+  getOwnedCommunityMediaPath,
 } from '@/lib/communitySafety';
+import {
+  mapCommunityCommentRow, mapCommunityFeedRow,
+  mapLegacyCommunityComment, mapLegacyCommunityPost,
+} from '@/lib/communityFeed';
 import {
   friendlyCommunityMediaError,
   uploadCommunityMedia,
@@ -86,23 +90,9 @@ export const useCommunity = (userRegNo: string | undefined, enabled: boolean = t
           .order('created_at', { ascending: false })
           .range(from, to);
         if (legacyError) throw new Error('Community posts unavailable');
-        nextPosts = (legacy ?? []).map(post => {
-          const author = normalizeJoinedProfile(post.profiles);
-          return {
-          id: post.id,
-          author_id: post.profile_id || post.user_id,
-          author_name: author?.name || author?.username || 'User',
-          author_username: author?.username || author?.name || 'User',
-          author_profile_pic: author?.profile_picture_index || 0,
-          author_type: author?.type || 'STUDENT',
-          content: post.content,
-          media_url: post.media_url,
-          media_type: post.media_type,
-          created_at: post.created_at,
-          };
-        });
+        nextPosts = (legacy ?? []).map(post => mapLegacyCommunityPost(post, false));
       } else {
-        nextPosts = (data ?? []) as CommunityPost[];
+        nextPosts = ((data ?? []) as CommunityPost[]).map(row => mapCommunityFeedRow(row, false));
       }
       if (!await verifiedViewer(viewerId)) {
         throw new Error('Community account changed');
@@ -269,26 +259,9 @@ export const useCommunity = (userRegNo: string | undefined, enabled: boolean = t
         const { data: fallback, error: fallbackError } = await fallbackQuery
           .order('created_at', { ascending: false }).limit(200);
         if (fallbackError) throw new Error('Comments unavailable');
-        next = [...(fallback ?? [])].reverse().map(comment => {
-          const author = normalizeJoinedProfile(comment.profiles);
-          return {
-            id: comment.id,
-            post_id: comment.post_id,
-            author_id: comment.profile_id,
-            author_name: author?.name || author?.username || 'User',
-            author_username: author?.username || author?.name || 'User',
-            author_profile_pic: author?.profile_picture_index || 0,
-            author_type: author?.type || 'STUDENT',
-            content: comment.content,
-            created_at: comment.created_at,
-            isExpert: author?.type === 'EXPERT',
-          };
-        });
+        next = [...(fallback ?? [])].reverse().map(comment => mapLegacyCommunityComment(comment, false));
       } else {
-        next = [...(data ?? [])].reverse().map(comment => ({
-          ...comment,
-          isExpert: comment.author_type === 'EXPERT',
-        }));
+        next = [...(data ?? [])].reverse().map(comment => mapCommunityCommentRow(comment, false));
       }
       if (!await verifiedViewer(owner)) return null;
       return filterBlockedContent(next, blockedIds, owner);

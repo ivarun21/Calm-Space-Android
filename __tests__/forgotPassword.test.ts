@@ -7,7 +7,6 @@ import {
   maskEmail,
   requestInAppResetOtp,
   resetPasswordWithInAppOtp,
-  requestPasswordReset,
   resetOtpErrorMessage,
   sendResetOtp,
   sendResetOtpDetailed,
@@ -61,33 +60,13 @@ describe('forgot password', () => {
     }).ok).toBe(true);
   });
 
-  it('sends the reset email only when details match', async () => {
-    const checked = validateForgotPasswordDetails(good);
-    if (!checked.ok) throw new Error('setup');
-    const sent: string[] = [];
-    const matchClient = {
-      rpc: async () => ({ data: true, error: null }),
-      auth: {
-        resetPasswordForEmail: async (email: string) => {
-          sent.push(email);
-          return { error: null };
-        },
-      },
-    };
-    await expect(requestPasswordReset(checked.value, matchClient))
-      .resolves.toEqual({ sent: true });
-    expect(sent).toEqual(['student@example.com']);
-
-    const noMatchClient = {
-      rpc: async () => ({ data: false, error: null }),
-      auth: {
-        resetPasswordForEmail: async () => {
-          throw new Error('must not send');
-        },
-      },
-    };
-    await expect(requestPasswordReset(checked.value, noMatchClient))
-      .resolves.toEqual({ sent: false });
+  it('purana email-link reset function gaya, in-app + email OTP bache', () => {
+    const lib = read('lib/forgotPassword.ts');
+    expect(lib).not.toContain('requestPasswordReset');
+    expect(lib).not.toContain('FORGOT_PASSWORD_GENERIC_MESSAGE');
+    expect(lib).toContain('requestInAppResetOtp');
+    expect(lib).toContain('sendResetOtpDetailed');
+    expect(lib).toContain('verifyResetOtp');
   });
 
   it('login links to forgot password, warning is shown, migration is rate limited', () => {

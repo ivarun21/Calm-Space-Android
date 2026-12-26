@@ -19,8 +19,9 @@
 //     9+ (API 28) par hi passkey chalega, purane phone par password.
 //
 // Jab tak RP ID set nahi, isPasskeyAvailable() false rehta hai, login
-// par button nahi dikhta aur Settings plain shabdon mein status
-// batata hai. Password/authenticator login par koi asar nahi.
+// par button nahi dikhta aur Settings section bhi hidden rehta hai
+// (kuch render nahi hota). Password/authenticator login par koi
+// asar nahi. Ye future feature hai, delete nahi karna.
 
 import { supabase } from './supabase';
 import {

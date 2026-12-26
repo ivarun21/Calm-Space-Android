@@ -130,13 +130,26 @@ export async function verifyPlayIntegrityOnServer(): Promise<PlayIntegrityVerdic
       { body: { token, requestHash } },
     );
     if (error || !verdict?.ok) return null;
-    return {
+    const result: PlayIntegrityVerdict = {
       trusted: verdict.trusted === true,
       appVerdict: typeof verdict.appVerdict === 'string' ? verdict.appVerdict : null,
       deviceVerdict: Array.isArray(verdict.deviceVerdict) ? verdict.deviceVerdict : [],
       licensingVerdict:
         typeof verdict.licensingVerdict === 'string' ? verdict.licensingVerdict : null,
     };
+    // Verdict ka sirf internal log signal: token/user detail nahi,
+    // aur is par koi user block/rok nahi lagti (fail-open). Trusted
+    // verdict ka dawa sirf Play build par phone check se hoga.
+    const signal = {
+      trusted: result.trusted,
+      appVerdict: result.appVerdict,
+      deviceVerdict: result.deviceVerdict,
+      licensingVerdict: result.licensingVerdict,
+    };
+    // info release mein chup rehta hai, isliye untrusted par warn.
+    if (result.trusted) logger.info('Play Integrity verdict', signal);
+    else logger.warn('Play Integrity verdict', signal);
+    return result;
   } catch {
     logger.warn('Play Integrity server check unavailable');
     return null;

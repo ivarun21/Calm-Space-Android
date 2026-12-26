@@ -42,7 +42,8 @@ import {
 } from '@/lib/communityOptimistic';
 import { CommunityMediaPreview } from '@/components/community/CommunityMediaPreview';
 import { CommunityMediaSourceButtons } from '@/components/community/CommunityMediaSourceButtons';
-import { isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
+import { isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath } from '@/lib/communitySafety';
+import { mapCommunityCommentRow, mapCommunityFeedRow, mapLegacyCommunityComment, mapLegacyCommunityPost } from '@/lib/communityFeed';
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
@@ -147,23 +148,11 @@ export default function BuddyConnect() {
           .select('id, profile_id, user_id, content, media_url, media_type, created_at, profiles(profile_picture_index, type)')
           .order('created_at', { ascending: false }).range(from, to);
         if (fallbackError) throw new Error('Feed unavailable');
-        rows = (legacy ?? []).map(p => {
-          const author = normalizeJoinedProfile(p.profiles);
-          return {
-          id: p.id, author_id: p.profile_id || p.user_id,
-          author_name: '',
-          author_username: '',
-          author_profile_pic: author?.profile_picture_index || 0,
-          author_type: author?.type || 'STUDENT',
-          content: p.content, media_url: p.media_url, media_type: p.media_type, created_at: p.created_at,
-          };
-        });
+        rows = (legacy ?? []).map(p => mapLegacyCommunityPost(p, true));
       } else {
         // Anonymous for students/peers: author name/username never
         // enter state here, even if the feed view returns them.
-        rows = ((data ?? []) as CommunityPost[]).map(row => ({
-          ...row, author_name: '', author_username: '',
-        }));
+        rows = ((data ?? []) as CommunityPost[]).map(row => mapCommunityFeedRow(row, true));
       }
       if (!await verifiedViewer(id)) throw new Error('Community account changed');
       return rows;
@@ -404,23 +393,9 @@ export default function BuddyConnect() {
           .order('created_at', { ascending: false }).limit(200);
         rawCount = fallback?.length ?? 0;
         if (fbError) throw new Error('Comments unavailable');
-        next = [...(fallback ?? [])].reverse().map(c => {
-          const author = normalizeJoinedProfile(c.profiles);
-          return {
-          id: c.id, post_id: c.post_id, author_id: c.profile_id,
-          author_name: '',
-          author_username: '',
-          author_profile_pic: author?.profile_picture_index || 0,
-          author_type: author?.type || 'STUDENT',
-          content: c.content, created_at: c.created_at,
-          isExpert: author?.type === 'EXPERT',
-          };
-        });
+        next = [...(fallback ?? [])].reverse().map(c => mapLegacyCommunityComment(c, true));
       } else {
-        next = [...(data ?? [])].reverse().map(c => ({
-          ...c, author_name: '', author_username: '',
-          isExpert: c.author_type === 'EXPERT',
-        }));
+        next = [...(data ?? [])].reverse().map(c => mapCommunityCommentRow(c, true));
       }
       if (accountRef.current !== owner || commentsRequest.current !== request ||
           selectedPostRef.current !== postId || !await verifiedViewer(owner)) return;

@@ -17,7 +17,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { AutoRetry } from '@/components/AutoRetry';
 
 interface TimeSlot {
@@ -225,7 +225,8 @@ export default function ExpertSchedulePage() {
     }
     void loadAllSchedulesData().then(applyAllSchedules);
 
-    const channel = supabase
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
       .channel(uniqueChannelName(`expert_schedule_${profileId}`))
       .on(
         'postgres_changes',
@@ -239,11 +240,18 @@ export default function ExpertSchedulePage() {
           void loadAllSchedules();
           if (selectedDateRef.current) void loadSlotsForDate(selectedDateRef.current);
         }
-      )
-      .subscribe();
+      ),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') {
+          void loadAllSchedules();
+          if (selectedDateRef.current) void loadSlotsForDate(selectedDateRef.current);
+        }
+      },
+    );
 
     return () => {
-      supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [profileId, profileName, profileType, registrationNumber, currentMonth,
     loadAllSchedules, loadAllSchedulesData, applyAllSchedules, loadSlotsForDate]);
