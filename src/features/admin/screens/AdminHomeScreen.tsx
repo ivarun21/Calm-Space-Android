@@ -599,11 +599,11 @@ export default function AdminHome() {
         title={moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}
         icon={moderationTab === 'posts' ? 'people-outline' : 'shield-checkmark-outline'}
         left={<BackButton onPress={() => setActiveTab('home')} accessibilityLabel="Back to Support Team dashboard" />}
-        right={(
+        right={moderationTab === 'posts' ? (
           <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
             <Ionicons name="add" size={28} color="#5B4BC4" />
           </TouchableOpacity>
-        )}
+        ) : undefined}
       />
 
       {/* Moderation ke teeno upper button: har ek par apna
@@ -858,7 +858,7 @@ const styles = StyleSheet.create({
   communityTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', color: '#171233', textAlign: 'center' },
 
   modHeading: { fontSize: 19, fontWeight: '800', color: '#171233', marginTop: 14, marginBottom: 6 },
-  modTabRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginBottom: 12 },
+  modTabRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 14, marginBottom: 12 },
   modTabBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EFE9FB', paddingHorizontal: 8 },
   modTabBtnActive: { backgroundColor: '#2E6BD8' },
   modTabText: { color: '#5B4BC4', fontWeight: '700', fontSize: 15 },
