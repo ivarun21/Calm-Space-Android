@@ -41,7 +41,7 @@ describe('bio visible in settings and chat', () => {
   it('all settings screens show the saved bio', () => {
     for (const file of [
       'src/features/student/screens/StudentSettingsScreen.tsx',
-      'src/features/expert/screens/ExpertSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertPersonalSettingsScreen.tsx',
     ]) {
       expect(read(file)).toContain('No bio yet');
     }

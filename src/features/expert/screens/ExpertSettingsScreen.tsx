@@ -3,15 +3,13 @@ import { logger } from '@/lib/logger';
 import { Colors } from '@/constants/Colors';
 import { friendlyErrorMessage } from '@/lib/userError';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
-import { useProfile, useUpdateProfilePicture, useDeleteAccount } from '@/api/Profile';
+import { useProfile, useDeleteAccount } from '@/api/Profile';
 import { legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { handleLogout } from '@/api/OtherMethods';
@@ -20,15 +18,11 @@ import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
-import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
-import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
-import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { exportMyData } from '@/lib/dataExport';
-import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
+import { isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
-import { facultyLabel } from '@/constants/courses';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
@@ -38,28 +32,16 @@ const HEADER_TOP_PADDING = topSafePadding(50, 20);
 export default function ExpertSetting() {
   const keyboardInset = useKeyboardComposerInset();
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-
-  // Settings states
-  const [selectedProfilePic, setSelectedProfilePic] = useState(0);
-  const [photoOwnerId, setPhotoOwnerId] = useState<string | null>(null);
-  const [choosePicModal, setChoosePicModal] = useState(false);
-  const photoSaveInFlight = useRef(false);
-  const [fadeAnim] = useState(() => new Animated.Value(1));
-
   const { session } = useAuth();
   const currentUserId = session?.user.id ?? null;
-  const currentUserRef = useRef(currentUserId);
-  useLayoutEffect(() => { currentUserRef.current = currentUserId; }, [currentUserId]);
   const { data: profile, refetch: refetchProfile, isRefetching } = useProfile(currentUserId);
-  const updateProfilePicture = useUpdateProfilePicture();
   const deleteAccount = useDeleteAccount();
   const deletionInFlight = useRef(false);
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const safeProfile = profile?.id === currentUserId ? profile : null;
-  const visibleProfilePhoto = photoOwnerId === currentUserId && safeProfile
-    ? selectedProfilePic : 0;
+  const visibleProfilePhoto = safeProfile && isValidProfilePhotoIndex(safeProfile.profile_picture_index, profilePics.length)
+    ? safeProfile.profile_picture_index : 0;
 
   // Account deletion (Play compliance): same flow as student settings.
   const performDeleteAccount = async () => {
@@ -105,97 +87,6 @@ export default function ExpertSetting() {
     setDeleteGateVisible(true);
   };
 
-  // Never display or import an avatar stored under a previous account.
-  const profileId = profile?.id;
-  const profilePicIndex = profile?.profile_picture_index;
-  const photoKey = `${currentUserId ?? ''}|${profileId ?? ''}|${profilePicIndex ?? ''}`;
-  const [prevPhotoKey, setPrevPhotoKey] = useState<string | null>(null);
-  if (photoKey !== prevPhotoKey) {
-    setPrevPhotoKey(photoKey);
-    setSelectedProfilePic(0);
-    setPhotoOwnerId(null);
-    setChoosePicModal(false);
-  }
-
-  const loadProfilePicData = useCallback(async (ownerId: string, remoteIndex: unknown) => {
-    if (isValidProfilePhotoIndex(remoteIndex, profilePics.length)) {
-      return { ownerId, index: remoteIndex, cacheIndex: remoteIndex };
-    }
-    try {
-      const stored = await AsyncStorage.getItem(profilePhotoStorageKey(ownerId));
-      const candidate = stored === null ? NaN : Number(stored);
-      return {
-        ownerId,
-        index: isValidProfilePhotoIndex(candidate, profilePics.length) ? candidate : 0,
-        cacheIndex: null,
-      };
-    } catch {
-      return { ownerId, index: null, cacheIndex: null };
-    }
-  }, []);
-
-  const applyProfilePic = useCallback(
-    (result: Awaited<ReturnType<typeof loadProfilePicData>>) => {
-      if (currentUserRef.current !== result.ownerId) return;
-      if (result.index !== null) setSelectedProfilePic(result.index);
-      setPhotoOwnerId(result.ownerId);
-      if (result.cacheIndex !== null) {
-        void AsyncStorage.setItem(
-          profilePhotoStorageKey(result.ownerId), String(result.cacheIndex),
-        ).catch(() => logger.warn('Unable to cache expert profile photo'));
-      }
-    }, []);
-
-  useEffect(() => {
-    if (!currentUserId || profileId !== currentUserId) return;
-    let active = true;
-    void loadProfilePicData(currentUserId, profilePicIndex).then((result) => {
-      if (active) applyProfilePic(result);
-    });
-    return () => { active = false; };
-  }, [currentUserId, profileId, profilePicIndex, loadProfilePicData, applyProfilePic]);
-
-  useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 75, useNativeDriver: true }).start();
-  }, [fadeAnim]);
-
-  const handleSelectExpertProfilePic = async (index: number) => {
-    const owner = currentUserId;
-    if (!owner || safeProfile?.id !== owner || photoSaveInFlight.current ||
-        !isValidProfilePhotoIndex(index, profilePics.length)) return;
-    photoSaveInFlight.current = true;
-    setLoading(true);
-    setChoosePicModal(false);
-
-    try {
-      const { data: identity, error: authError } = await supabase.auth.getUser();
-      if (authError || identity.user?.id !== owner || currentUserRef.current !== owner) {
-        throw new Error('Stale profile session');
-      }
-
-      // Only publish the new selection after the server confirms the row.
-      await updateProfilePicture.mutateAsync({ id: owner, profilePictureIndex: index });
-      if (currentUserRef.current !== owner) return;
-      setSelectedProfilePic(index);
-      setPhotoOwnerId(owner);
-
-      try {
-        await AsyncStorage.setItem(profilePhotoStorageKey(owner), String(index));
-      } catch {
-        // The server change succeeded; cache failure is not a failed save.
-        logger.warn('Unable to cache expert profile photo');
-      }
-    } catch {
-      if (currentUserRef.current === owner) {
-        Alert.alert('Save failed', 'Unable to update your profile photo. Please try again.');
-      }
-    } finally {
-      photoSaveInFlight.current = false;
-      setLoading(false);
-    }
-  };
-
-
   const confirmLogout = () => {
     if (loggingOut) return;
     Alert.alert('Logout', 'Are you sure you want to log out?', [
@@ -217,12 +108,12 @@ export default function ExpertSetting() {
         <View style={{ width: 44 }} />
         <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Settings</Text>
         <TouchableOpacity
-          style={[styles.refreshButton, (loading || isRefetching) && { opacity: 0.5 }]}
+          style={[styles.refreshButton, isRefetching && { opacity: 0.5 }]}
           onPress={() => { void refetchProfile(); }}
-          disabled={loading || isRefetching}
+          disabled={isRefetching}
           accessibilityRole="button"
           accessibilityLabel="Refresh profile"
-          accessibilityState={{ disabled: loading || isRefetching, busy: isRefetching }}
+          accessibilityState={{ disabled: isRefetching, busy: isRefetching }}
         >
           <Ionicons name="refresh" size={20} color={'#5B4BC4'} />
         </TouchableOpacity>
@@ -236,77 +127,36 @@ export default function ExpertSetting() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.settingContainer}>
-          <Animated.View style={{ opacity: fadeAnim, marginBottom: 16 }}>
-            <ProfileProgressRing percent={profileCompletionPercent(safeProfile)}>
-              <Image source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.profilePic} accessibilityLabel="Profile photo" />
-            </ProfileProgressRing>
-          </Animated.View>
-
-          <TouchableOpacity style={[styles.editPhotoBtn, loading && { opacity: 0.6 }]} onPress={() => setChoosePicModal(true)} disabled={loading} accessibilityState={{ disabled: loading, busy: loading }}>
-            <Text style={[styles.editPhotoText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{loading ? 'Saving...' : 'Edit your profile photo'}</Text>
+          {/* Personal Settings ek button mein, Admin jaisa:
+              button ke aage DP, click par alag page jisme
+              Edit button aur user details hain. */}
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={() => router.push('/expert/personal-settings' as never)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Personal Settings"
+          >
+            <View style={styles.logoutContent}>
+              <View style={styles.logoutIconContainer}>
+                <Ionicons name="person-outline" size={24} color="#171233" />
+              </View>
+              <View style={styles.logoutTextContainer}>
+                <Text style={[styles.logoutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Personal Settings</Text>
+                <Text style={styles.logoutSubtext}>{safeProfile?.name ? safeProfile.name : 'Profile and account'}</Text>
+              </View>
+              <Image
+                source={profilePics[visibleProfilePhoto]}
+                defaultSource={profilePics[0]}
+                style={styles.buttonDp}
+                accessibilityLabel="Profile photo"
+              />
+              <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
+            </View>
           </TouchableOpacity>
 
-          {/* Expert Information */}
-          <View style={styles.infoBox}>
-            <View style={styles.sectionTitleRow}>
-              <Ionicons name="person-circle" size={24} color={'#5B4BC4'} />
-              <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Expert Information</Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
-                <Ionicons name="person-outline" size={22} color={'#5B4BC4'} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Full Name</Text>
-                <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.name}</Text>
-              </View>
-            </View>
-
-            <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
-                <Ionicons name="id-card-outline" size={22} color={'#5B4BC4'} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration ID</Text>
-                <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.registration_number}</Text>
-              </View>
-            </View>
-
-            <View style={styles.infoRow}>
-              <View style={styles.statIcon}>
-                <Ionicons name="mail-outline" size={22} color={'#5B4BC4'} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email</Text>
-                <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.email}</Text>
-              </View>
-            </View>
-
-            {facultyLabel(safeProfile?.course) && (
-              <View style={styles.infoRow}>
-                <View style={styles.statIcon}>
-                  <Ionicons name="school-outline" size={22} color={'#5B4BC4'} />
-                </View>
-                <View style={styles.statContent}>
-                  <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Faculty</Text>
-                  <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{facultyLabel(safeProfile?.course)}</Text>
-                </View>
-              </View>
-            )}
-
-            <View style={styles.infoRow}>
-                <View style={styles.statIcon}>
-                  <Ionicons name="chatbubble-ellipses-outline" size={22} color={'#5B4BC4'} />
-                </View>
-                <View style={styles.statContent}>
-                  <Text style={[styles.infoLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Bio</Text>
-                  <Text style={[styles.infoValue, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{safeProfile?.bio?.trim() || 'No bio yet'}</Text>
-              </View>
-            </View>
-          </View>
-
-          <AccountSettingsSection profile={safeProfile} userId={currentUserId} />
+          {/* SOS, Need Help aur Export main Settings par hi rahenge. */}
+          <AccountSettingsSection profile={safeProfile} userId={currentUserId} section="prefs" />
         <MfaSettingsSection />
         <PasskeySettingsSection />
 
@@ -362,12 +212,6 @@ export default function ExpertSetting() {
         onClose={() => setDeleteGateVisible(false)}
         onExport={async () => { if (currentUserId) await exportMyData(currentUserId, safeProfile); }}
         onConfirmed={() => { void performDeleteAccount(); }}
-      />
-      <ProfilePhotoChooser
-        visible={choosePicModal}
-        selectedIndex={visibleProfilePhoto}
-        onSelect={(index) => { void handleSelectExpertProfilePic(index); }}
-        onClose={() => setChoosePicModal(false)}
       />
       <PanelTabBar panel="expert" active="settings" />
     </LinearGradient>
@@ -596,6 +440,9 @@ const styles = StyleSheet.create({
   logoutSubtext: {
     fontSize: 13,
     color: '#4B4560',
+  },
+  buttonDp: {
+    width: 40, height: 40, borderRadius: 20, marginRight: 8,
   },
   deleteBtn: {
     flexDirection: 'row',

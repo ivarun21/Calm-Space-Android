@@ -107,7 +107,7 @@ describe('profile photos', () => {
     expect(chooser).toContain('onSelect(index)');
     for (const screen of [
       'src/features/student/screens/StudentSettingsScreen.tsx',
-      'src/features/expert/screens/ExpertSettingsScreen.tsx',
+      'src/features/expert/screens/ExpertPersonalSettingsScreen.tsx',
     ]) {
       const src = read(screen);
       expect(src).toContain('<ProfilePhotoChooser');
