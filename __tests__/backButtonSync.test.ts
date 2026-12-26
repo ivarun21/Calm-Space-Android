@@ -46,6 +46,19 @@ describe('back button sync', () => {
     expect(btn).toContain('flexShrink: 0');
   });
 
+  it('purana pill padding arrow ko nahi dabata (Expert chat)', () => {
+    const btn = fs.readFileSync(path.join(root, 'components/BackButton.tsx'), 'utf8');
+    // padding: 0 akela kaafi nahi: screen ka paddingHorizontal usse
+    // jeet jata hai, isliye specific padding bhi zero hona chahiye.
+    expect(btn).toContain('paddingHorizontal: 0');
+    expect(btn).toContain('paddingVertical: 0');
+    const expertChat = fs.readFileSync(
+      path.join(root, 'src/features/expert/screens/ExpertChatScreen.tsx'), 'utf8');
+    const style = expertChat.match(/backButton: \{([^}]*)\}/)?.[1] ?? '';
+    expect(style).not.toContain('padding');
+    expect(style).toContain('marginBottom: 15');
+  });
+
   it('koi screen apna icon-only back nahi banati', () => {
     const offenders = files.filter((f) => {
       if (f.endsWith('components/BackButton.tsx')) return false;

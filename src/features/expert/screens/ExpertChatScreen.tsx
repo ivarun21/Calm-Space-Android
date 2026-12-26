@@ -731,21 +731,11 @@ const styles = StyleSheet.create({
         shadowOpacity: 0,
         shadowRadius: 4,
     },
+    // Sirf jagah: arrow ka look shared BackButton ka hai. Purana pill
+    // padding yahan raha to circle ke andar arrow dab jata tha.
     backButton: {
-        minWidth: 44,
-        minHeight: 44,
-        justifyContent: 'center',
-        backgroundColor: '#F7F0FE',
-        paddingVertical: 8,
-        paddingHorizontal: 20,
-        borderRadius: 25,
         alignSelf: 'flex-start',
         marginBottom: 15,
-    },
-    backButtonText: {
-        color: '#171233',
-        fontSize: 16,
-        fontWeight: 'bold',
     },
     headerRow: {
         flexDirection: 'row',

@@ -76,7 +76,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    // Specific padding bhi zero: React Native mein paddingHorizontal/
+    // paddingVertical, padding: 0 se jeet jata hai. Kuch screens ka
+    // purana pill style (Expert chat mein paddingHorizontal: 20) isiliye
+    // 48 ke circle ke andar arrow ko daba raha tha, proper nahi dikhta tha.
     padding: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
+    paddingLeft: 0,
+    paddingRight: 0,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#D9CFF5',
