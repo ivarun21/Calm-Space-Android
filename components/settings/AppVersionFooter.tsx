@@ -9,13 +9,19 @@ import { currentAppVersion } from '@/lib/appUpdate';
 // Settings yahi footer use karte hain, taaki har panel mein ek jaisa rahe.
 export function AppVersionFooter() {
   const version = currentAppVersion();
-  const [pushStatus, setPushStatus] = useState('');
+  const [pushStatus, setPushStatus] = useState('Notifications setup pending');
   useEffect(() => {
     let alive = true;
-    AsyncStorage.getItem(PUSH_STATUS_KEY)
-      .then((value) => { if (alive && value) setPushStatus(value); })
-      .catch(() => undefined);
-    return () => { alive = false; };
+    const read = () => {
+      AsyncStorage.getItem(PUSH_STATUS_KEY)
+        .then((value) => { if (alive && value) setPushStatus(value); })
+        .catch(() => undefined);
+    };
+    read();
+    // Registration Settings khulne ke baad poora ho sakta hai;
+    // haalat bina page band-khole dikh jaye isliye dobara padho.
+    const timer = setInterval(read, 5000);
+    return () => { alive = false; clearInterval(timer); };
   }, []);
   return (
     <View>
@@ -29,11 +35,9 @@ export function AppVersionFooter() {
     >
       {`Version ${version.name} (${version.code})`}
     </Text>
-    {pushStatus ? (
-      <Text style={styles.push} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
-        {pushStatus}
-      </Text>
-    ) : null}
+    <Text style={styles.push} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
+      {pushStatus}
+    </Text>
     </View>
   );
 }
