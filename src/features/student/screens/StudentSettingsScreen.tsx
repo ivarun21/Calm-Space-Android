@@ -400,7 +400,6 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
             <ProfileProgressRing percent={profileCompletionPercent(safeProfile)} size={120}>
               <Image source={profilePics[visibleProfilePhoto]} style={styles.editPic} />
             </ProfileProgressRing>
-            <Text style={[styles.changePhotoText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Change{'\n'}Photo</Text>
           </TouchableOpacity>
           <View style={{ width: '100%', marginTop: 18 }}>
             <Text style={[styles.editLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Full Name</Text>
@@ -752,7 +751,6 @@ const styles = StyleSheet.create({
   editProfileBtn: { width: '100%', minHeight: 58, borderRadius: 29, backgroundColor: '#5B4BC4', alignItems: 'center', justifyContent: 'center' },
   editProfileText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   editPic: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderColor: '#171233' },
-  changePhotoText: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: '#171233', marginTop: 10, lineHeight: 19 },
   editLab: { fontSize: 13, fontWeight: '600', color: '#4B4560', marginBottom: 6 },
   darkPill: { backgroundColor: '#EFE9FB', borderRadius: 26, borderWidth: 1, borderColor: '#E7E0F5', minHeight: 56, justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 10, marginBottom: 14 },
   darkPillText: { color: '#171233', fontSize: 15 },
