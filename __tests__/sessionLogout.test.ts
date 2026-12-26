@@ -9,6 +9,7 @@ import {
   endPushLogout,
   waitForPushRegistration,
   revokeCurrentDevicePushToken,
+  cancelMotivationalQuoteSchedule,
   clearLocalNotificationsAfterLogout,
   registerForPushNotificationsAsync,
 } from '@/lib/notificationService';
@@ -42,6 +43,7 @@ jest.mock('@/lib/notificationService', () => ({
   endPushLogout: jest.fn(),
   waitForPushRegistration: jest.fn(),
   revokeCurrentDevicePushToken: jest.fn(),
+  cancelMotivationalQuoteSchedule: jest.fn(),
   clearLocalNotificationsAfterLogout: jest.fn(),
   registerForPushNotificationsAsync: jest.fn(),
 }));
@@ -55,6 +57,7 @@ describe('account-safe logout', () => {
     (supabase.auth.signOut as jest.Mock).mockResolvedValue({ error: null });
     (waitForPushRegistration as jest.Mock).mockResolvedValue(undefined);
     (revokeCurrentDevicePushToken as jest.Mock).mockResolvedValue(true);
+    (cancelMotivationalQuoteSchedule as jest.Mock).mockResolvedValue(true);
     (clearLocalNotificationsAfterLogout as jest.Mock).mockResolvedValue(true);
   });
 
@@ -95,6 +98,7 @@ describe('account-safe logout', () => {
   it('does not clear local notifications if sign-out fails', async () => {
     (supabase.auth.signOut as jest.Mock).mockResolvedValue({ error: { message: 'Network' } });
     await expect(signOutCurrentSession()).rejects.toThrow('Sign-out');
+    expect(cancelMotivationalQuoteSchedule).not.toHaveBeenCalled();
     expect(clearLocalNotificationsAfterLogout).not.toHaveBeenCalled();
     // SignOut fail par local data (private key/cache) saaf nahi hoga.
     expect(clearPrivateDataKeys).not.toHaveBeenCalled();
@@ -104,6 +108,7 @@ describe('account-safe logout', () => {
 
   it('clears local notifications after a successful signout', async () => {
     await signOutCurrentSession();
+    expect(cancelMotivationalQuoteSchedule).toHaveBeenCalledWith('account-a');
     expect(clearLocalNotificationsAfterLogout).toHaveBeenCalledTimes(1);
   });
 

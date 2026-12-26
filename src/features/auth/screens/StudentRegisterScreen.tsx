@@ -18,6 +18,7 @@ import { unlockPrivateData } from '@/lib/privateData';
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout, yieldToUi } from '@/lib/networkTimeout';
 import { scrollPaddingAboveKeyboard, useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { saveCachedRole } from '@/lib/roleCache';
+import { requestEventPush } from '@/lib/notificationService';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = topSafePadding(50, 20);
@@ -292,6 +293,12 @@ export default function StudentRegister() {
         // karke nayi key ki public key publish karega. Slow/failed
         // publish agle login par retry hota hai.
         markProfileReady();
+        // Admin ko naye user ka closed-app push, profile row
+        // pakki hone ke baad hi: sirf user id jaata hai, server
+        // actor + STUDENT profile + account ki umar verify
+        // karta hai. Email-confirmation wale raaste mein session
+        // nahi hota, wahan pehle login par ensureProfile bhejega.
+        if (profileSaved) void requestEventPush('new_user', userId);
       })();
       // Role pehle se save kar do taaki guard bina network check
       // ke Home turant khole. Security PIN ka ek hi page hai jo

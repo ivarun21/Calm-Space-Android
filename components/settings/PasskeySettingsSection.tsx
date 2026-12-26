@@ -17,7 +17,13 @@ const buttonStyle = {
 };
 
 export function PasskeySettingsSection() {
-  const [busy, setBusy] = useState(false);
+  // Authenticator wali hi baat yahan bhi (26 Dec 2026): list
+  // loading mein sirf ek Please wait button, haalat pakki hone
+  // par hi passkey list + Add a passkey. Har haalat ki alag key
+  // hai taaki purana label naye par overlap na kare.
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<'add' | 'remove' | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [items, setItems] = useState<PasskeyListItem[]>([]);
   const available = isPasskeyAvailable();
 
@@ -26,17 +32,25 @@ export function PasskeySettingsSection() {
   }, [available]);
 
   useEffect(() => {
-    if (!available) return;
+    if (!available) {
+      setLoading(false);
+      return;
+    }
     let alive = true;
     void (async () => {
-      const passkeys = await listPasskeys();
-      if (alive) setItems(passkeys);
+      try {
+        const passkeys = await listPasskeys();
+        if (alive) setItems(passkeys);
+      } finally {
+        if (alive) setLoading(false);
+      }
     })();
     return () => { alive = false; };
   }, [available]);
 
   const beginRegister = async () => {
-    setBusy(true);
+    if (busy || loading) return;
+    setBusy('add');
     try {
       const result = await registerPasskey();
       Alert.alert(
@@ -46,44 +60,58 @@ export function PasskeySettingsSection() {
           : result.error,
       );
       await refresh();
-    } finally { setBusy(false); }
+    } finally { setBusy(null); }
   };
+
+  if (!available) return <View style={{ marginBottom: 8 }} />;
 
   return (
     <View style={{ marginBottom: 8 }}>
-      {available ? (
-        <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
-          Sign in with fingerprint or face. No password needed.
-        </Text>
-      ) : null}
-      {available ? items.map((item) => (
-        <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-          <Text style={{ color: '#171233', flex: 1 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.friendlyName}</Text>
-          <TouchableOpacity disabled={busy} accessibilityRole="button"
-            accessibilityLabel={`Remove ${item.friendlyName}`}
-            onPress={() => {
-              void (async () => {
-                setBusy(true);
-                try {
-                  const result = await deletePasskey(item.id);
-                  if (!result.ok) Alert.alert('Passkey', result.error);
-                  await refresh();
-                } finally { setBusy(false); }
-              })();
-            }}>
-            <Text style={{ color: '#B3261E', fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Remove</Text>
-          </TouchableOpacity>
-        </View>
-      )) : null}
-      {available ? (
-        <TouchableOpacity style={buttonStyle} disabled={busy}
-          onPress={() => void beginRegister()}
-          accessibilityRole="button" accessibilityLabel="Add a passkey">
-          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
-            {busy ? 'Please wait...' : 'Add a passkey'}
-          </Text>
+      <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
+        Sign in with fingerprint or face. No password needed.
+      </Text>
+      {loading ? (
+        <TouchableOpacity key="passkey-loading" style={buttonStyle} disabled
+          accessibilityRole="button" accessibilityLabel="Please wait"
+          accessibilityState={{ disabled: true, busy: true }}>
+          <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Please wait...</Text>
         </TouchableOpacity>
-      ) : null}
+      ) : (
+        <>
+          {items.map((item) => (
+            <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ color: '#171233', flex: 1 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.friendlyName}</Text>
+              <TouchableOpacity key={`passkey-remove-${item.id}`} disabled={busy !== null} accessibilityRole="button"
+                accessibilityLabel={`Remove ${item.friendlyName}`}
+                onPress={() => {
+                  void (async () => {
+                    setBusy('remove');
+                    setRemovingId(item.id);
+                    try {
+                      const result = await deletePasskey(item.id);
+                      if (!result.ok) Alert.alert('Passkey', result.error);
+                      await refresh();
+                    } finally {
+                      setBusy(null);
+                      setRemovingId(null);
+                    }
+                  })();
+                }}>
+                <Text style={{ color: '#B3261E', fontWeight: '700' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                  {busy === 'remove' && removingId === item.id ? 'Please wait...' : 'Remove'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+          <TouchableOpacity key="passkey-add" style={buttonStyle} disabled={busy !== null}
+            onPress={() => void beginRegister()}
+            accessibilityRole="button" accessibilityLabel="Add a passkey">
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+              {busy === 'add' ? 'Please wait...' : 'Add a passkey'}
+            </Text>
+          </TouchableOpacity>
+        </>
+      )}
     </View>
   );
 }

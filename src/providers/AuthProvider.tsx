@@ -4,7 +4,7 @@ import { Session } from "@supabase/supabase-js";
 import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
-import { ensureDailyMoodReminder, registerForPushNotificationsAsync } from "@/lib/notificationService";
+import { ensureDailyMoodReminder, ensureMotivationalQuoteSchedule, registerForPushNotificationsAsync } from "@/lib/notificationService";
 import { ACCOUNT_NOT_FOUND_NOTICE_KEY, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
 import { isAccountNotFoundError } from "@/lib/userError";
 import { subscribeWithResubscribe, uniqueChannelName } from "@/lib/realtimeChannel";
@@ -138,6 +138,10 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             // Mood reminder pehle se schedule ho jaye, app band ho
             // tab bhi slot par notification aaye.
             void ensureDailyMoodReminder(session.user.id).catch(() => undefined);
+            // Motivational quotes sab roles ke liye (Student/Peer/
+            // Expert/Admin): session aate hi schedule pakka karo,
+            // app band ho tab bhi slot par notification aayega.
+            void ensureMotivationalQuoteSchedule(session.user.id).catch(() => undefined);
             // Cache khud limit mein rahe (chat/screen/image), din
             // mein ek baar, peeche se — startup slow nahi hota.
             void runAppMaintenance(session.user.id).catch(() => false);

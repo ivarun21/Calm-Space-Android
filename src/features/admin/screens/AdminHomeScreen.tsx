@@ -739,7 +739,7 @@ export default function AdminHome() {
         onConfirm={() => { void confirmRationale(); }}
         onCancel={cancelRationale}
         title="Notifications"
-        description="Calm Space sends notifications for messages, announcements and sessions. You can turn them off anytime in your phone settings."
+        description="Calm Space sends notifications for messages, announcements, sessions and motivational quotes. You can turn them off anytime in your phone settings."
         iconName="notifications"
         buttonText="Enable"
       />

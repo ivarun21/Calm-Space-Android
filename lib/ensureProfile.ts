@@ -25,6 +25,16 @@ export type ProfileSeed = {
   date_of_birth?: string;
 };
 
+/** Profile pehli baar bani (email-confirmation ke baad pehla
+ * login): Admin ko naye user ka push. Server account ki umar
+ * verify karta hai, isliye purane account ki profile dobara
+ * banne par galat push nahi jayega. */
+function pushNewUser(userId: string): void {
+  void import('./notificationService')
+    .then((m) => m.requestEventPush('new_user', userId))
+    .catch(() => undefined);
+}
+
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
@@ -88,6 +98,7 @@ export function profileSeedFromUser(user: {
 export async function ensureOwnProfile(user: {
   id: string;
   email?: string | null;
+  created_at?: string | null;
   user_metadata?: Record<string, unknown> | null;
 }): Promise<Role | 'ACCOUNT_NOT_FOUND' | null> {
   // Every step is time-bounded: a hung request used to leave login on
@@ -113,7 +124,19 @@ export async function ensureOwnProfile(user: {
   } catch {
     return null;
   }
-  if (!error && existing) return normalizeRole(existing.type as string);
+  if (!error && existing) {
+    // Email-confirmation ke baad pehla login: profile trigger se
+    // pehle hi bani hoti hai, register wala push gaya hi nahi.
+    // Account 15 minute se naya ho to Admin push yahin se bhej
+    // do; server umar phir verify karta hai aur dedupe ek hi
+    // push rakhta hai.
+    const accountAge = Date.now() - new Date(String(user.created_at)).getTime();
+    if (Number.isFinite(accountAge) && accountAge >= 0 &&
+        accountAge <= 15 * 60 * 1000) {
+      pushNewUser(user.id);
+    }
+    return normalizeRole(existing.type as string);
+  }
   if (isAccountNotFoundError(error)) return 'ACCOUNT_NOT_FOUND';
   if (error) return null; // fetch failed: do not guess, caller retries
 
@@ -149,7 +172,10 @@ export async function ensureOwnProfile(user: {
       AUTH_TIMEOUTS.profileMs,
       'Profile creation',
     );
-    if (!full.error && full.data) return normalizeRole(full.data.type) ?? seed.type;
+    if (!full.error && full.data) {
+      pushNewUser(seed.id);
+      return normalizeRole(full.data.type) ?? seed.type;
+    }
   } catch {
     return null;
   }
@@ -167,7 +193,10 @@ export async function ensureOwnProfile(user: {
       AUTH_TIMEOUTS.profileMs,
       'Profile creation',
     );
-    if (!minimal.error && minimal.data) return normalizeRole(minimal.data.type) ?? seed.type;
+    if (!minimal.error && minimal.data) {
+      pushNewUser(seed.id);
+      return normalizeRole(minimal.data.type) ?? seed.type;
+    }
   } catch {
     return null;
   }

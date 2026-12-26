@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import type { Profile } from '@/types/Profile';
+import { requestEventPush } from './notificationService';
 
 export type EmergencyLocationShareResult =
   | { success: true; address?: string | null }
@@ -255,6 +256,8 @@ async function shareEmergencyLocationOnce(
       if (fallbackDeactivateError) {
         logger.warn('Previous emergency locations could not be deactivated');
       }
+      // Is raaste mein row id pata nahi, isliye Admin push nahi
+      // banta; SOS Admin ko list/badge/realtime se dikhta hai.
       return { success: true, address };
     }
 
@@ -271,6 +274,12 @@ async function shareEmergencyLocationOnce(
     if (deactivateError) {
       // Do not log coordinates/profile details; the share itself succeeded.
       logger.warn('Previous emergency locations could not be deactivated');
+    }
+    // Admin ko closed-app SOS push: sirf row id jaata hai,
+    // location notification mein kabhi nahi (server fixed text
+    // bhejta hai aur location column padhta hi nahi).
+    if (typeof saved!.id === 'string') {
+      void requestEventPush('sos', saved!.id);
     }
     return { success: true, address };
   } catch {

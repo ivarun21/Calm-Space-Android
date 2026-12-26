@@ -12,6 +12,8 @@ import { FIELD_LIMITS, validateText } from '@/lib/validation';
 import { BackButton } from '@/components/BackButton';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
+import { generateIdempotencyKey } from '@/lib/idempotency';
+import { requestEventPush } from '@/lib/notificationService';
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
 const BACK_TOP = topSafePadding(50, 20);
@@ -96,14 +98,39 @@ export default function Help() {
             : contact.registrationNumber,
         };
       }
+      // Row id pehle se bana lo: help row wapas padhna sirf Admin
+      // ko allowed hai, isliye insert ke baad id mil hi nahi
+      // sakta. Isi id se Admin ko closed-app push jayega (server
+      // row + sender + umar verify karta hai). Id column live
+      // schema se alag nikla to bina id ke dobara bhej do — help
+      // kabhi push ki wajah se nahi rukegi.
+      const helpId = generateIdempotencyKey();
+      const helpRow = buildHelpMessageRow(checked.value, new Date(), sender);
       let { error } = await supabase
         .from('help')
-        .insert([buildHelpMessageRow(checked.value, new Date(), sender)]);
+        .insert([{ ...helpRow, id: helpId }]);
+      let insertedWithId = !error;
       if (error && isMissingSenderColumn(error)) {
         // Contact columns not live yet: naam/email message ke upar
         // likh kar bhej do taaki admin ko phir bhi pata chale.
+        const fallbackRow = buildHelpFallbackRow(checked.value, new Date(), sender);
         ({ error } = await supabase.from('help')
-          .insert([buildHelpFallbackRow(checked.value, new Date(), sender)]));
+          .insert([{ ...fallbackRow, id: helpId }]));
+        insertedWithId = !error;
+        if (error) {
+          ({ error } = await supabase.from('help').insert([fallbackRow]));
+          insertedWithId = false;
+        }
+      } else if (error?.code === '22P02') {
+        // Live help.id uuid nahi hai: bina id ke bhej do.
+        ({ error } = await supabase.from('help').insert([helpRow]));
+        insertedWithId = false;
+      }
+      // Bina login wali help par push nahi banta (koi actor nahi
+      // jise server verify kare); woh Admin ko list/badge mein
+      // dikhti hai.
+      if (!error && insertedWithId && auth.user) {
+        void requestEventPush('help_request', helpId);
       }
 
       if (error) {

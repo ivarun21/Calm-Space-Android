@@ -164,6 +164,9 @@ async function registerPushToken(userId: string): Promise<string | null> {
         ['community', 'Community'],
         ['bookings', 'Sessions'],
         ['reminders', 'Reminders'],
+        ['admin', 'Admin alerts'],
+        ['sos', 'SOS alerts'],
+        ['motivational', 'Motivational quotes'],
       ] as const) {
         await Notifications.setNotificationChannelAsync(channelId, {
           name,
@@ -433,7 +436,8 @@ export async function sendPushNotificationToUsers(
   }
 }
 
-/** Announcement/booking push. Only the row id travels; the server
+/** Event push (announcement/booking/help/SOS/report/new user).
+ * Only the row id travels; the server
  * verifies the row, the actor and resolves recipients itself. */
 export async function requestEventPush(
   type: EventPushType,
@@ -583,6 +587,164 @@ export async function cancelDailyMoodReminder(userId: string): Promise<boolean> 
     return true;
   } catch {
     logger.warn('Daily mood reminder could not be cancelled');
+    return false;
+  }
+}
+
+/** Motivational quotes (Varun, 26 Dec 2026): sab roles ke liye
+ * 5:00 Good Morning, 9/12/15/18 quote, 21:30 Good Night, 4 din
+ * cycle repeat. Local DATE schedule hai, isliye app band ho tab
+ * bhi lage hue slot par notification aata hai. 4 din cycle DAILY
+ * trigger se nahi banta, isliye aage ka window (Android 14 din,
+ * iOS 7 din - wahan pending notification ki 64 wali seema hai)
+ * har login/home visit par phir bhar diya jaata hai. Mood ke 6
+ * reminder se bilkul alag type/channel/storage key hai, isliye
+ * ye schedule mood wale ko nahi todta. */
+const motivationalQuoteInFlight = new Map<string, Promise<void>>();
+
+export function ensureMotivationalQuoteSchedule(userId: string): Promise<void> {
+  if (!userId) return Promise.resolve();
+  const running = motivationalQuoteInFlight.get(userId);
+  if (running) return running;
+  const work = ensureMotivationalQuoteScheduleInner(userId).finally(() => {
+    if (motivationalQuoteInFlight.get(userId) === work) {
+      motivationalQuoteInFlight.delete(userId);
+    }
+  });
+  motivationalQuoteInFlight.set(userId, work);
+  return work;
+}
+
+async function ensureMotivationalQuoteScheduleInner(userId: string): Promise<void> {
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications || !userId) return;
+  try {
+    const { default: AsyncStorage } =
+      await import('@react-native-async-storage/async-storage');
+    const { motivationalQuoteNotificationIdKey } =
+      await import('./accountSettings');
+    const { planMotivationalQuotes } = await import('./motivationalQuotes');
+    const permission = await Notifications.getPermissionsAsync() as { granted: boolean };
+    if (!permission.granted) return;
+    const planned = planMotivationalQuotes(
+      new Date(), Platform.OS === 'ios' ? 7 : 14,
+    );
+    const desired = new Map(planned.map((entry) => [entry.slotKey, entry]));
+    // Phone par lage saare quote slot dekho: sahi slot rakho,
+    // duplicate/purane/dusre account ke slot hata do, sirf
+    // missing slot naye lagao. Isi se duplicate nahi banta,
+    // chahe AuthProvider aur Home ek saath bula lein.
+    let scheduled: { identifier: string; content?: { data?: unknown } }[] = [];
+    try {
+      scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    } catch {
+      scheduled = [];
+    }
+    const keptIds: string[] = [];
+    const keptSlotKeys = new Set<string>();
+    for (const item of scheduled) {
+      const data = item.content?.data as
+        | { type?: unknown; userId?: unknown; slotKey?: unknown }
+        | undefined;
+      if (data?.type !== 'motivational_quote') continue;
+      const slotKey = typeof data.slotKey === 'string' ? data.slotKey : '';
+      if (data.userId === userId && desired.has(slotKey) && !keptSlotKeys.has(slotKey)) {
+        keptSlotKeys.add(slotKey);
+        keptIds.push(item.identifier);
+      } else {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier)
+          .catch(() => undefined);
+      }
+    }
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('motivational', {
+        name: 'Motivational quotes',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        vibrationPattern: [0, 250],
+        lightColor: '#7452C2',
+      });
+    }
+    const ids = [...keptIds];
+    for (const entry of planned) {
+      if (keptSlotKeys.has(entry.slotKey)) continue;
+      ids.push(await Notifications.scheduleNotificationAsync({
+        content: {
+          title: entry.title,
+          body: entry.body,
+          data: {
+            type: 'motivational_quote',
+            userId,
+            slotKey: entry.slotKey,
+            cycleDay: entry.cycleDay,
+            kind: entry.kind,
+          },
+          sound: true,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: entry.fireAt,
+          channelId: 'motivational',
+        },
+      }));
+    }
+    await AsyncStorage.setItem(
+      motivationalQuoteNotificationIdKey(userId), JSON.stringify(ids),
+    );
+  } catch {
+    logger.warn('Motivational quote schedule could not be set');
+  }
+}
+
+/** Cancel saare motivational quote slot (logout par). Mood
+ * reminder aur baaki schedule isse nahi chhute. */
+export async function cancelMotivationalQuoteSchedule(
+  userId: string,
+): Promise<boolean> {
+  if (!userId) return false;
+  try {
+    const { default: AsyncStorage } =
+      await import('@react-native-async-storage/async-storage');
+    const { motivationalQuoteNotificationIdKey } =
+      await import('./accountSettings');
+    const stored = await AsyncStorage.getItem(
+      motivationalQuoteNotificationIdKey(userId),
+    );
+    let ids: string[] = [];
+    try {
+      const parsed = stored ? JSON.parse(stored) : [];
+      ids = Array.isArray(parsed)
+        ? parsed.filter((id) => typeof id === 'string')
+        : [];
+    } catch {
+      ids = [];
+    }
+    const Notifications = await loadNotificationsModule();
+    if (Notifications) {
+      // Save id ke alawa phone par lage is account ke quote slot
+      // bhi hatao, chahe unke id save list mein hon ya na hon.
+      try {
+        const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+        for (const item of scheduled) {
+          const data = item.content?.data as
+            | { type?: unknown; userId?: unknown }
+            | undefined;
+          if (data?.type === 'motivational_quote' && data.userId === userId
+            && !ids.includes(item.identifier)) {
+            ids.push(item.identifier);
+          }
+        }
+      } catch {
+        // Save id wali list se cancel phir bhi hoga.
+      }
+      for (const id of ids) {
+        await Notifications.cancelScheduledNotificationAsync(id)
+          .catch(() => undefined);
+      }
+    }
+    await AsyncStorage.removeItem(motivationalQuoteNotificationIdKey(userId));
+    return true;
+  } catch {
+    logger.warn('Motivational quote schedule could not be cancelled');
     return false;
   }
 }

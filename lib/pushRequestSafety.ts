@@ -40,12 +40,21 @@ export function classifyMessagePushResponse(response: unknown): PushRequestStatu
   return 'rejected';
 }
 
-export type EventPushType = 'announcement' | 'booking' | 'community_post';
+export type EventPushType =
+  | 'announcement' | 'booking' | 'community_post'
+  | 'help_request' | 'sos' | 'report' | 'report_update' | 'new_user';
 
-/** Announcement/booking push: only the row id travels; server verifies. */
+const EVENT_PUSH_TYPES: readonly string[] = [
+  'announcement', 'booking', 'community_post',
+  'help_request', 'sos', 'report', 'report_update', 'new_user',
+];
+
+/** Event push: only the row id travels; the server verifies the
+ * actor, the row and its age, and resolves recipients itself. */
 export function isSupportedEventPushRequest(data: unknown): boolean {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
   const payload = data as { type?: unknown; id?: unknown };
-  return (payload.type === 'announcement' || payload.type === 'booking' || payload.type === 'community_post') &&
+  return typeof payload.type === 'string' &&
+    EVENT_PUSH_TYPES.includes(payload.type) &&
     typeof payload.id === 'string' && UUID.test(payload.id);
 }
