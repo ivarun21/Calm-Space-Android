@@ -117,6 +117,7 @@ export const useSessionHistory = (profileId: string | undefined) => {
       setSessionHistory((rows) => rows.filter((row) => row.id !== sessionId));
 
       let removed = false;
+      let cancelledFallback = false;
       const { data: rpcResult, error: rpcError } = await supabase
         .rpc('delete_my_booking', { p_booking_id: sessionId });
       if (!rpcError && rpcResult === 'deleted') {
@@ -143,6 +144,7 @@ export const useSessionHistory = (profileId: string | undefined) => {
           if (cancelError || !cancelled) {
             throw cancelError || deleteError || new Error('Delete not confirmed');
           }
+          cancelledFallback = true;
           logger.error(
             'Booking delete blocked by policy; cancelled + hidden fallback used',
             deleteError,
@@ -160,7 +162,6 @@ export const useSessionHistory = (profileId: string | undefined) => {
           .eq('start_time', normalizeSessionTime(sessionData.session_time) ?? sessionData.session_time)
           .eq('booked_by', sessionData.student_id)
           .select('id');
-        void requestEventPush('booking', sessionId);
         if (slotError || !freed?.length) {
           // The session is deleted, but say plainly that freeing its
           // slot could not be confirmed instead of implying it was.
@@ -171,6 +172,10 @@ export const useSessionHistory = (profileId: string | undefined) => {
           );
         }
       }
+      // Cancel -> Peer/Expert push sirf tab jab row cancelled
+      // bankar bachi ho. Hard-delete ho gayi row ko server
+      // verify hi nahi kar sakta, isliye us par push nahi banta.
+      if (cancelledFallback) void requestEventPush('booking', sessionId);
       return true;
     } catch (error) {
       logger.error('Error deleting session', error);

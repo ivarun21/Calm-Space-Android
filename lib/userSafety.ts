@@ -10,6 +10,15 @@ import {
   buildContentReportFallbackMessage,
   isAlreadyReportedError,
 } from '@/lib/contentReportFallback';
+import { generateIdempotencyKey } from '@/lib/idempotency';
+
+/** Nayi report par Admin ko closed-app push: sirf row id jaata
+ * hai, server reporter + row + umar verify karta hai. */
+function pushNewReport(rowId: string): void {
+  void import('./notificationService')
+    .then((m) => m.requestEventPush('report', rowId))
+    .catch(() => undefined);
+}
 
 export type ReportTargetType = 'post' | 'comment' | 'message' | 'user';
 
@@ -227,9 +236,12 @@ export async function unblockUser(viewerId: string, blockedId: string): Promise<
  */
 export async function submitReport(input: ReportInput): Promise<boolean> {
   if (validateReportInput(input)) return false;
+  // Row id pehle se: insert ke baad isi id se Admin push jayega.
+  const reportId = generateIdempotencyKey();
   try {
     const { error } = await supabase.from('content_reports').insert([
       {
+        id: reportId,
         reporter_id: input.reporterId,
         reported_user_id: isValidUserId(input.reportedUserId) ? input.reportedUserId : null,
         target_type: input.targetType,
@@ -240,6 +252,7 @@ export async function submitReport(input: ReportInput): Promise<boolean> {
     if (!error) {
       void recordAudit('report.create', input.targetType, input.targetId,
         { reason: input.reason });
+      pushNewReport(reportId);
       return true;
     }
     // Ek hi cheez dobara report: pehli report Admin ke paas
@@ -249,21 +262,30 @@ export async function submitReport(input: ReportInput): Promise<boolean> {
   } catch {
     // Fall through to the help-table fallback.
   }
+  const fallbackId = generateIdempotencyKey();
+  const fallbackRow = {
+    message: buildContentReportFallbackMessage({
+      targetType: input.targetType,
+      targetId: input.targetId,
+      reportedUserId: isValidUserId(input.reportedUserId)
+        ? input.reportedUserId : null,
+      reporterId: input.reporterId,
+      reason: input.reason,
+    }),
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
   try {
-    const { error } = await supabase.from('help').insert([
-      {
-        message: buildContentReportFallbackMessage({
-          targetType: input.targetType,
-          targetId: input.targetId,
-          reportedUserId: isValidUserId(input.reportedUserId)
-            ? input.reportedUserId : null,
-          reporterId: input.reporterId,
-          reason: input.reason,
-        }),
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-    ]);
+    let { error } = await supabase.from('help')
+      .insert([{ ...fallbackRow, id: fallbackId }]);
+    let insertedWithId = !error;
+    if (error) {
+      // Id column live schema se alag ho to bina id ke bhej do;
+      // report push ki wajah se kabhi nahi rukegi.
+      ({ error } = await supabase.from('help').insert([fallbackRow]));
+      insertedWithId = false;
+    }
+    if (!error && insertedWithId) pushNewReport(fallbackId);
     return !error;
   } catch {
     return false;

@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/utils';
 import { useAuth } from '@/providers/AuthProvider';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { Alert } from '@/lib/appAlert';
+import { requestEventPush } from '@/lib/notificationService';
 import { AutoRetry } from '@/components/AutoRetry';
 import {
   CONTENT_REPORT_FALLBACK_PATTERN,
@@ -375,6 +376,9 @@ export function ContentReports() {
       .select('id, status')
       .maybeSingle();
     if (!error && data?.status === status) {
+      // Reporter ko closed-app push: sirf row id jaata hai,
+      // server Admin actor + status + umar verify karta hai.
+      void requestEventPush('report_update', row.id);
       if (accountId) {
         // Build the saved copy from the latest list, so another
         // report changed a moment ago is not reverted by this save.

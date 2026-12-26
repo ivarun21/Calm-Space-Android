@@ -11,6 +11,7 @@ import {
   clearLastNotificationResponse,
   getLastNotificationResponse,
   ensureDailyMoodReminder,
+  ensureMotivationalQuoteSchedule,
   registerForPushNotificationsAsync,
   removeNotificationListeners,
   setupNotificationListeners,
@@ -72,6 +73,9 @@ export function useHomeNotifications({
       const data = response.notification.request.content.data as
         | { type?: unknown }
         | undefined;
+      if (data?.type === 'motivational_quote') {
+        return;
+      }
       if (data?.type === 'mood_reminder') {
         callbacksRef.current.onMoodTap();
         return;
@@ -103,12 +107,14 @@ export function useHomeNotifications({
           if (granted && active) {
             void registerForPushNotificationsAsync(userId).catch(() => undefined);
             void ensureDailyMoodReminder(userId).catch(() => undefined);
+            void ensureMotivationalQuoteSchedule(userId).catch(() => undefined);
             void syncSessionReminders(userId).catch(() => undefined);
           }
         }
       } else if (status === 'granted' && userId) {
         void registerForPushNotificationsAsync(userId).catch(() => undefined);
         void ensureDailyMoodReminder(userId).catch(() => undefined);
+        void ensureMotivationalQuoteSchedule(userId).catch(() => undefined);
         void syncSessionReminders(userId).catch(() => undefined);
       } else {
         logger.debug('Notification permission not granted');
@@ -139,6 +145,7 @@ export function useHomeNotifications({
     if (granted && callbacksRef.current.userId) {
       void registerForPushNotificationsAsync(callbacksRef.current.userId).catch(() => undefined);
       void ensureDailyMoodReminder(callbacksRef.current.userId).catch(() => undefined);
+      void ensureMotivationalQuoteSchedule(callbacksRef.current.userId).catch(() => undefined);
       void syncSessionReminders(callbacksRef.current.userId).catch(() => undefined);
     }
   }, [requestPermission]);

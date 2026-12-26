@@ -8,7 +8,8 @@ import {
   toolkitGratitudeKey,
 } from '@/lib/journalStorage';
 import {
-  notificationsPrefKey, reminderHourKey, reminderNotificationIdKey,
+  motivationalQuoteNotificationIdKey, notificationsPrefKey,
+  reminderHourKey, reminderNotificationIdKey,
 } from '@/lib/accountSettings';
 import { chatAliasPrefix } from '@/lib/chatAliasStorage';
 import { clearCachedRole, ROLE_CACHE_KEY } from '@/lib/roleCache';
@@ -22,6 +23,7 @@ import {
   endPushLogout,
   waitForPushRegistration,
   revokeCurrentDevicePushToken,
+  cancelMotivationalQuoteSchedule,
   clearLocalNotificationsAfterLogout,
   registerForPushNotificationsAsync,
 } from '@/lib/notificationService';
@@ -76,6 +78,7 @@ export async function clearLocalAccountData(
       notificationsPrefKey(userId),
       reminderHourKey(userId),
       reminderNotificationIdKey(userId),
+      motivationalQuoteNotificationIdKey(userId),
       profilePhotoStorageKey(userId),
       `blocked_users:${userId}`,
       ...(keepLoginSpeedCache ? [] : [
@@ -182,6 +185,13 @@ async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
     // private key, recovery flag, role/profile cache, aur chal
     // raha unlock bhi bekaar (clearPrivateDataKeys ke andar).
     if (userId) {
+      // Logout pakka hone ke baad hi quote schedule band karo;
+      // sign-out fail ho to schedule chalta rahega. Iske baad
+      // clearLocalNotificationsAfterLogout baaki local schedule
+      // (mood samet) bhi saaf karta hai.
+      await withNetworkTimeout(
+        cancelMotivationalQuoteSchedule(userId), 10_000, 'Notification cleanup',
+      ).catch(() => undefined);
       await withNetworkTimeout(
         clearLocalAccountData(userId, [], true), 15_000, 'Local cleanup',
       ).catch(() => undefined);

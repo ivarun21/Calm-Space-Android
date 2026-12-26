@@ -2,6 +2,12 @@
 export const notificationsPrefKey = (userId: string) => `settings.v1.${userId}.notifications`;
 export const reminderHourKey = (userId: string) => `settings.v1.${userId}.reminder_hour`;
 export const reminderNotificationIdKey = (userId: string) => `settings.v1.${userId}.reminder_id`;
+// Motivational quotes ke lage hue local notification id. Mood
+// reminder wali key se alag hai taaki dono schedule ek dusre ko
+// na todein; settings.v1 prefix ki wajah se logout cleanup mein
+// ye key apne aap saaf ho jaati hai.
+export const motivationalQuoteNotificationIdKey = (userId: string) =>
+  `settings.v1.${userId}.motivational_quote_ids`;
 // Mood reminder ke 6 slots: subah 8 se raat 9 se pehle tak
 // (Varun, 22 Dec 2026).
 export const REMINDER_HOURS = [8, 11, 14, 16, 18, 20] as const;

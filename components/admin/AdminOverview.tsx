@@ -17,6 +17,7 @@ import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { applyActiveSosFilter } from '@/lib/sosCount';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { bookingStatusLabel } from '@/lib/bookingStatus';
+import { requestEventPush } from '@/lib/notificationService';
 
 interface Props {
   onOpenSos: () => void;
@@ -213,6 +214,9 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         .select('id, status')
         .maybeSingle();
       if (error || data?.status !== 'cancelled') throw new Error('not confirmed');
+      // Cancel -> Peer/Expert ko closed-app push (table niyam);
+      // server Admin actor + cancelled row verify karta hai.
+      void requestEventPush('booking', booking.id);
       // Slot wapas khaali karo taaki koi aur book kar sake.
       // Freeing the slot must be confirmed, not assumed: if the
       // update errors or changes no row, tell the admin plainly.
