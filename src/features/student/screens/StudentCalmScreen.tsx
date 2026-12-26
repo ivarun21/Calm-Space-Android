@@ -155,7 +155,7 @@ export default function StudentCalm() {
 
 const SupportButton = ({ label, onPress }: { label: string, onPress: () => void }) => (
   <TouchableOpacity style={styles.supportBtn} onPress={onPress}>
-    <AppIcon name="connect" size={44} />
+    <AppIcon name="connect" size={32} />
     <Text style={styles.supportLabel}>{label}</Text>
   </TouchableOpacity>
 );
@@ -171,9 +171,9 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 22, fontWeight: '800', color: '#171233', textAlign: 'center' },
   cardSubtitle: { fontSize: 16, lineHeight: 22, color: '#4B4560', textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  supportBtn: { width: '48%', minHeight: 136, paddingVertical: 14, paddingHorizontal: 10, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFE9FB', gap: 8 },
+  supportBtn: { width: '48%', minHeight: 96, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFE9FB', gap: 6 },
   supportIcon: { width: 50, height: 50, marginBottom: 8, resizeMode: 'contain' },
-  supportLabel: { color: '#171233', fontSize: 15, fontWeight: '800', textAlign: 'center', lineHeight: 20 },
+  supportLabel: { color: '#171233', fontSize: 14, fontWeight: '800', textAlign: 'center', lineHeight: 18 },
   infoText: { textAlign: 'center', color: '#4B4560', marginTop: 10 },
   retryBtn: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 28, borderRadius: 24, backgroundColor: '#5B4BC4', marginTop: 14, marginBottom: 6 },
   retryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 }

@@ -22,11 +22,12 @@ describe('heading ek line, kata hua text kahin nahi', () => {
 
   it('CALM Support ke card aur button text wrap hokar poore size mein dikhte hain', () => {
     const src = read('src/features/student/screens/StudentCalmScreen.tsx');
-    // Varun, 26 Dec 2026: ye text chhote pad rahe the, wrap karke bade rakho.
+    // Varun, 26 Dec 2026: text wrap rahe, button chhota bas click/read layak.
     expect(src).toContain('<Text style={styles.cardTitle}>Professional Support</Text>');
     expect(src).toContain('<Text style={styles.cardSubtitle}>Connect with health professionals, anytime</Text>');
     expect(src).toContain('<Text style={styles.supportLabel}>{label}</Text>');
-    expect(src).toContain('fontSize: 15');
+    expect(src).toContain('minHeight: 96');
+    expect(src).toContain("supportLabel: { color: '#171233', fontSize: 14");
     // Sirf header title ek line mein rehta hai.
     expect(src.match(/adjustsFontSizeToFit/g)).toHaveLength(1);
   });
