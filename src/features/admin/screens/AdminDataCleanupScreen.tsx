@@ -47,7 +47,7 @@ export default function AdminDataCleanup() {
             <Ionicons name="trash-outline" size={28} color="#5B4BC4" />
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Data Cleanup</Text>
           </View>
-          <View style={{ width: 88 }} />
+          <View style={{ width: 48 }} />
         </View>
       </LinearGradient>
 

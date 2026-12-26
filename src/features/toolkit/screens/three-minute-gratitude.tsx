@@ -406,7 +406,7 @@ export default function ThreeMinuteGratitude() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back" />
   <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>3-Minute Gratitude</Text>
-        <View style={{ width: 88 }} />
+        <View style={{ width: 48 }} />
       </View>
 
       {/* Edge-to-edge Android: window resize nahi hoti, isliye chat wala

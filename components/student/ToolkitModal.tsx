@@ -56,7 +56,7 @@ export const ToolkitModal = ({ visible, onClose, registration, area = 'student' 
           <View style={styles.header}>
             <BackButton onPress={onClose} accessibilityLabel="Close self-help toolkit" />
             <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Self-help Toolkit</Text>
-            <View style={{ width: 88 }} />
+            <View style={{ width: 48 }} />
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>

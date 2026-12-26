@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerSpacer: {
-    width: 88,
+    width: 48,
   },
   headerTitle: {
     color: '#171233',

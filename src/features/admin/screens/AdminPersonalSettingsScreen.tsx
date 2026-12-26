@@ -54,7 +54,7 @@ export default function AdminPersonalSettings() {
             <Ionicons name="person-outline" size={28} color="#5B4BC4" />
             <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Personal Settings</Text>
           </View>
-          <View style={{ width: 88, alignItems: 'flex-end' }}>
+          <View style={{ width: 48, alignItems: 'flex-end' }}>
           {!!adminProfile ? (
             <Image
               source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}

@@ -286,11 +286,11 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
       <View style={styles.designHeader}>
         {view !== 'settings' ? (
           <BackButton onPress={goBack} accessibilityLabel="Go back" />
-        ) : <View style={{ width: 88 }} />}
+        ) : <View style={{ width: 48 }} />}
         <Text style={[styles.designHeaderTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
           {view === 'settings' ? 'Settings' : view === 'profile' ? 'Profile' : 'Edit Profile'}
         </Text>
-        <View style={{ width: 88, alignItems: 'flex-end' }}>
+        <View style={{ width: 48, alignItems: 'flex-end' }}>
         {view === 'settings' ? (
           <TouchableOpacity onPress={() => router.push('/student/student-profile' as never)} accessibilityRole="button" accessibilityLabel="View profile">
             <Image source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />

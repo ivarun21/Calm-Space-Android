@@ -509,13 +509,13 @@ export default function EnhancedDoodle() {
       <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       {/* Compact header: back + title share one row, canvas keeps the space */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: HEADER_TOP_PADDING, paddingHorizontal: 12, marginBottom: 8 }}>
-        <View style={{ width: 88, alignItems: 'flex-start' }}>
+        <View style={{ width: 48, alignItems: 'flex-start' }}>
           <BackButton onPress={handleClose} accessibilityLabel="Go back" />
         </View>
         <Text style={{ color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
           Digital Doodle
         </Text>
-        <View style={{ width: 88, alignItems: 'flex-end' }}>
+        <View style={{ width: 48, alignItems: 'flex-end' }}>
           <ZoomLabel onRegister={registerZoomLabel} />
         </View>
       </View>

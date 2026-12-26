@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: { color: '#5B4BC4', fontSize: 16, fontWeight: 'bold' },
   headerTitle: { color: '#171233', fontSize: 24, fontWeight: 'bold', flex: 1, textAlign: 'center' },
-  headerSpacer: { width: 88 },
+  headerSpacer: { width: 48 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 40, paddingBottom: 24, alignItems: 'center' },
   welcomeText: { color: '#171233', fontSize: 22, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
   warningText: { color: '#4B4560', fontSize: 15, lineHeight: 21, marginBottom: 32, textAlign: 'center' },

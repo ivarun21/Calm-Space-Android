@@ -361,7 +361,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
           <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>Learning Support</Text>
           <Text style={[styles.headerSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Academic Resources{profile?.name ? ` for ${profile.name}` : ''}</Text>
         </View>
-        <View style={{ width: 88 }} />
+        <View style={{ width: 48 }} />
       </View>
 
       {canUpload && (

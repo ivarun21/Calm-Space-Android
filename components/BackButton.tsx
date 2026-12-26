@@ -1,7 +1,7 @@
-// One back button for the whole app: lavender pill, violet arrow + "Back".
+// One back button for the whole app: lavender circle, sirf violet arrow.
 // Every screen uses this so the back control looks the same everywhere,
 // on light backgrounds and on purple headers alike.
-import { StyleSheet, Text, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useSegments, type Href } from 'expo-router';
 
@@ -48,10 +48,9 @@ export function BackButton({ onPress, style, disabled, accessibilityLabel = 'Go 
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
-      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
     >
-      <Ionicons name="arrow-back" size={20} color="#5B4BC4" />
-      <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Back</Text>
+      <Ionicons name="arrow-back" size={24} color="#5B4BC4" />
     </TouchableOpacity>
   );
 }
@@ -63,22 +62,21 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   fixedLook: {
-    // One fixed size for the whole app (Varun, 26 Dec 2026): every
-    // screen shows the same 88x44 pill, Doodle included. flexShrink 0
-    // so a tight header row can never squeeze it smaller, and screen
-    // titles centre against a same-width (88) spacer opposite.
-    width: 88,
-    height: 44,
-    minWidth: 88,
-    minHeight: 44,
+    // Sirf arrow, ek fixed 48x48 circle poori app mein (Varun,
+    // 26 Dec 2026). Touch area hitSlop se har taraf 14 bahar tak
+    // hai, matlab dikhne wale circle se halka bahar tap bhi chalega.
+    // flexShrink 0 so a tight header row can never squeeze it, and
+    // screen titles centre against a same-width (48) spacer opposite.
+    width: 48,
+    height: 48,
+    minWidth: 48,
+    minHeight: 48,
     flexShrink: 0,
     flexGrow: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
+    padding: 0,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#D9CFF5',
@@ -90,9 +88,4 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   disabled: { opacity: 0.5 },
-  label: {
-    color: '#171233',
-    fontSize: 15,
-    fontWeight: '700',
-  },
 });

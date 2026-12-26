@@ -596,7 +596,7 @@ export default function AdminHome() {
       <View style={styles.communityHeader}>
         <BackButton onPress={() => setActiveTab('home')} accessibilityLabel="Back to Support Team dashboard" />
         <Text style={styles.communityTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{moderationTab === 'posts' ? 'Community Posts' : 'Moderation'}</Text>
-        <View style={{ width: 88, alignItems: 'flex-end' }}>
+        <View style={{ width: 48, alignItems: 'flex-end' }}>
         <TouchableOpacity activeOpacity={0.85} onPress={() => setPostModalVisible(true)} style={styles.addPostBtn} accessibilityRole="button" accessibilityLabel="Create post">
           <Ionicons name="add" size={28} color="#5B4BC4" />
         </TouchableOpacity>

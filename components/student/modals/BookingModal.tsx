@@ -245,7 +245,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 : step === 'profile' ? `${roleLabel} Profile`
                 : step === 'booking' ? 'Book a Session' : 'Request Sent'}
             </Text>
-            <View style={{ width: 88 }} />
+            <View style={{ width: 48 }} />
           </View>
 
           <ScrollView style={styles.body}
