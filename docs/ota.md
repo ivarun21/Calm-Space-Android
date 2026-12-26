@@ -44,3 +44,5 @@ Expo/EAS server use nahi hota, isliye Expo OTA limit ka asar nahi.
 - APK jis commit se bana hai, usi ka update "naya" nahi mana jata;
   uske baad wala push hi update bankar aayega.
 - Internet na ho to app waise hi chalti hai, agli baar try hota hai.
+
+- OTA publish dobara chalaya gaya: 26 Dec 2026.
