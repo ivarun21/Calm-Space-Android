@@ -72,12 +72,8 @@ export function PasskeySettingsSection() {
       <Text style={{ color: '#4B4560', marginBottom: 12, lineHeight: 20 }}>
         Sign in with fingerprint or face. No password needed.
       </Text>
-      {loading && items.length === 0 ? (
-        <TouchableOpacity key="passkey-loading" style={buttonStyle} disabled
-          accessibilityRole="button" accessibilityLabel="Add a passkey"
-          accessibilityState={{ disabled: true, busy: true }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Add a passkey</Text>
-        </TouchableOpacity>
+      {loading && cachedItems === null ? (
+        <View key="passkey-unknown" style={{ minHeight: 56, marginBottom: 12 }} />
       ) : (
         <>
           {items.map((item) => (
