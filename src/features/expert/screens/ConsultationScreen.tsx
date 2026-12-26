@@ -577,8 +577,8 @@ export default function ConsultationPage() {
             (c.latest_message ?? '').toLowerCase().includes(searchTerm))
         : pinnedFirst;
 
-    // Skeleton sirf bina cache, pehle load tak. List aate hi key
-    // badalkar area dobara banta hai, skeleton overlap nahi karta.
+    // Skeleton sirf bina cache, pehle load tak. Skeleton static hai
+    // aur area par remount key nahi hai, isliye ghost nahi banta.
     const inboxBodyState = groupedConversations.length > 0
         ? 'messages'
         : isSearchMode
@@ -689,7 +689,7 @@ export default function ConsultationPage() {
                 </View>
             )}
 
-            <View key={inboxBodyState} style={styles.messagesArea}>
+            <View style={styles.messagesArea}>
                 {visibleConversations.length === 0 ? (
                     inboxBodyState === 'skeleton' ? (
                         <ChatLoadingSkeleton variant="inbox" />

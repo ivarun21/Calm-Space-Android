@@ -1,21 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 
-// Halka smooth skeleton: chat load hote time khaali screen ya
-// "No messages" ki jagah ye dikhta hai, phir messages fade se aate hain.
+// Static skeleton: chat load hote time khaali screen ya
+// "No messages" ki jagah ye dikhta hai. Pulse animation
+// bilkul nahi hai — pehle pulse wali native layer chats aane ke
+// baad bhi list ke upar ghost bankar reh jati thi (26 Dec).
+// Plain View unmount hote hi poori tarah hat jata hai.
 export function ChatLoadingSkeleton({ variant = 'chat' }: { variant?: 'chat' | 'inbox' }) {
-  const [pulse] = useState(() => new Animated.Value(0.45));
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.9, duration: 135, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.45, duration: 135, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
 
   const rows = variant === 'inbox'
     ? [0, 1, 2, 3, 4]
@@ -28,12 +19,11 @@ export function ChatLoadingSkeleton({ variant = 'chat' }: { variant?: 'chat' | '
       accessibilityRole="progressbar"
     >
       {rows.map((row) => (
-        <Animated.View
+        <View
           key={row}
           style={[
             styles.row,
             variant === 'chat' && row % 2 === 1 ? styles.rowRight : null,
-            { opacity: pulse },
           ]}
         >
           {variant === 'inbox' ? <View style={styles.avatar} /> : null}
@@ -41,7 +31,7 @@ export function ChatLoadingSkeleton({ variant = 'chat' }: { variant?: 'chat' | '
             <View style={[styles.line, styles.lineWide]} />
             <View style={[styles.line, styles.lineShort]} />
           </View>
-        </Animated.View>
+        </View>
       ))}
     </View>
   );
@@ -65,6 +55,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    opacity: 0.65,
   },
   rowRight: {
     justifyContent: 'flex-end',

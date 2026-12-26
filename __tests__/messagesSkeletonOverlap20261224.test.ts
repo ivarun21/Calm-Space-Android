@@ -13,7 +13,7 @@ describe('messages skeleton overlap 2026-12-24', () => {
     expect(src).not.toContain('BackButton');
     expect(src).toContain('PanelTabBar');
     expect(src).toContain('const inboxBodyState');
-    expect(src).toContain('key={inboxBodyState}');
+    expect(src).not.toContain('key={inboxBodyState}');
     expect(src).toContain("inboxBodyState === 'skeleton'");
     expect(src).toContain('removeClippedSubviews={false}');
   });
@@ -22,6 +22,12 @@ describe('messages skeleton overlap 2026-12-24', () => {
     const src = read('src/features/student/screens/MessagesScreen.tsx');
     expect(src).toContain('sentMessages.length > 0');
     expect(src).toContain("active=\"messages\"");
+  });
+
+  it('skeleton static hai, Animated/native driver nahi — ghost nahi banega', () => {
+    const src = read('components/chat/ChatLoadingSkeleton.tsx');
+    expect(src).not.toContain('Animated');
+    expect(src).not.toContain('useNativeDriver');
   });
 
   it('expert cache hote hi skeleton band', () => {

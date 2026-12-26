@@ -746,9 +746,8 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   };
 
   // Skeleton sirf tab jab cache bhi na ho aur pehla load baki ho.
-  // Cache/list aate hi state badalta hai aur neeche wala key poora
-  // area dobara banata hai, taaki skeleton list ke upar ghost bankar
-  // overlap na kare.
+  // Skeleton static hai aur area par remount key nahi hai — list
+  // aate hi skeleton usi jagah se hat jata hai, ghost nahi banta.
   const inboxBodyState = sentMessages.length > 0
     ? 'messages'
     : searchText.length > 0
@@ -847,7 +846,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       )}
 
       {/* Content Area */}
-      <View key={inboxBodyState} style={styles.messagesArea}>
+      <View style={styles.messagesArea}>
         {isSelectMode && filteredMessages.length > 0 && (
           <View style={[styles.footer, { backgroundColor: '#FDEBD7' }]}>
             <Text style={[styles.footerText, { color: '#C27B33' }]}>
