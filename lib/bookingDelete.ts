@@ -5,6 +5,8 @@
  * "cancelled" row sitting in the student's history.
  */
 
+import { normalizeBookingStatus } from './bookingStatus';
+
 export interface DeletableBooking {
   id: string;
   student_id?: string | null;
@@ -29,7 +31,7 @@ export function planBookingRemoval(
     booking?.id && profileId && booking.student_id &&
     String(booking.student_id) === String(profileId),
   );
-  const status = String(booking?.status ?? '').toLowerCase();
+  const status = normalizeBookingStatus(booking?.status);
   return {
     allowed,
     freeSlot: allowed && (status === 'pending' || status === 'approved'),
@@ -46,7 +48,7 @@ export function visibleSessionHistory<T extends { status?: string | null }>(
   rows: readonly T[] | null | undefined,
 ): T[] {
   return (rows ?? []).filter(
-    (row) => String(row?.status ?? '').toLowerCase() !== 'cancelled',
+    (row) => normalizeBookingStatus(row?.status) !== 'cancelled',
   );
 }
 

@@ -14,6 +14,7 @@ import {
   filterAdminBookings, isCancellableBooking, normalizeAdminBooking,
 } from '@/lib/adminOverview';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
+import { bookingStatusLabel } from '@/lib/bookingStatus';
 
 interface Props {
   onOpenSos: () => void;
@@ -168,7 +169,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         .from('book_request')
         .update({ status: 'cancelled' })
         .eq('id', booking.id)
-        .eq('status', booking.status)
+        .eq('status', booking.rawStatus ?? booking.status)
         .select('id, status')
         .maybeSingle();
       if (error || data?.status !== 'cancelled') throw new Error('not confirmed');
@@ -237,7 +238,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   // Filter button ke menu mein hain (Varun 26 Dec), Peer jaisa hi.
   const filterOptions = BOOKING_STATUS_FILTERS.map((status) => ({
     value: status,
-    label: status.charAt(0).toUpperCase() + status.slice(1),
+    label: status === 'all' ? 'All' : bookingStatusLabel(status),
   }));
   const selectedFilterLabel = filterOptions.find(
     (option) => option.value === statusFilter)?.label ?? 'All';
@@ -425,7 +426,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
             {booking.studentName} → {booking.expertName}
           </Text>
           <Text style={styles.note}>
-            {booking.sessionDate} • {booking.sessionTime} • {booking.status}
+            {booking.sessionDate} • {booking.sessionTime} • {bookingStatusLabel(booking.status)}
             {booking.sessionType ? ` • ${booking.sessionType.replace(/_/g, ' ')}` : ''}
           </Text>
           {isCancellableBooking(booking) && (

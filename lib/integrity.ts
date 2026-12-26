@@ -17,8 +17,12 @@
 import { logger } from './logger';
 import { supabase } from './supabase';
 import { can, canReadSensitive, normalizeRole } from './rbac';
+import {
+  normalizeBookingStatus,
+  type BookingStatus,
+} from './bookingStatus';
 
-export type BookingStatus = 'pending' | 'approved' | 'rejected' | 'complete' | 'cancelled';
+export { normalizeBookingStatus, type BookingStatus };
 
 const BOOKING_TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
   pending: ['approved', 'rejected', 'cancelled'],
@@ -27,13 +31,6 @@ const BOOKING_TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
   complete: [],
   cancelled: [],
 };
-
-export function normalizeBookingStatus(status: string | null | undefined): BookingStatus | null {
-  const lower = (status ?? '').toLowerCase();
-  return (Object.keys(BOOKING_TRANSITIONS) as BookingStatus[]).includes(lower as BookingStatus)
-    ? (lower as BookingStatus)
-    : null;
-}
 
 /** Clark-Wilson: only the listed transitions are well-formed. */
 export function isValidBookingTransition(

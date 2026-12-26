@@ -22,6 +22,9 @@ import { requestEventPush } from '@/lib/notificationService';
 import { sessionsForStudent, summarizeProviderSessions } from '@/lib/providerSummary';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import {
+  bookingStatusLabel, normalizeBookingStatus, type BookingStatus,
+} from '@/lib/bookingStatus';
 
 interface SessionRequest {
   id: string; // auto generated UUID
@@ -34,7 +37,10 @@ notes: string | null;
   session_date: string;
   session_time: string;
   booking_mode: 'online' | 'offline';
-  status: 'pending' | 'approved' | 'rejected' | 'complete';
+  // Canonical status; cancelled bhi yahin hai, anjaan 'unknown'.
+  status: BookingStatus | 'unknown';
+  /** DB ka asal status; delete guard usi se match kare. */
+  rawStatus: string;
   updated_at: string;
   expert_name: string;
   expert_registration_number: string;
@@ -126,7 +132,9 @@ export default function ExpertClientPage() {
       session_date: session.session_date || '',
       session_time: session.session_time || '',
       booking_mode: session.booking_mode || 'online',
-      status: session.status || 'pending',
+      // Cancelled/anjaan ko pending mat banao.
+      status: normalizeBookingStatus(session.status) ?? 'unknown',
+      rawStatus: String(session.status ?? ''),
       updated_at: session.updated_at || session.created_at || '',
       notes: session.notes || '',
       expert_name: session.expert_name || '',
@@ -444,7 +452,7 @@ export default function ExpertClientPage() {
                   updated_at: new Date().toISOString()
                 })
                 .eq('id', session.id)
-                .in('status', ['pending', 'approved'])
+                .eq('status', session.rawStatus ?? session.status)
                 .select('id, status')
                 .maybeSingle();
 
@@ -506,7 +514,7 @@ export default function ExpertClientPage() {
                 .update({ status: 'complete', updated_at: new Date().toISOString() })
                 .eq('id', session.id)
                 .eq('expert_id', session.expert_id)
-                .eq('status', 'approved')
+                .eq('status', session.rawStatus ?? session.status)
                 .select('id, status')
                 .maybeSingle();
               if (error || !updated || updated.status !== 'complete') {
@@ -561,7 +569,7 @@ export default function ExpertClientPage() {
                 .delete()
                 .eq('id', session.id)
                 .eq('expert_id', profile.id)
-                .eq('status', session.status)
+                .eq('status', session.rawStatus ?? session.status)
                 .select('id');
 
               if (error || !deleted?.length) {
@@ -602,6 +610,7 @@ export default function ExpertClientPage() {
       case 'approved': return '#2F6B45';
       case 'rejected': return '#5B4BC4';
       case 'complete': return '#5B4BC4';
+      case 'cancelled': return '#6E6A85';
       default: return '#6E6A85';
     }
   };
@@ -612,6 +621,7 @@ export default function ExpertClientPage() {
       case 'approved': return 'checkmark-circle-outline' as const;
       case 'rejected': return 'close-circle-outline' as const;
       case 'complete': return 'checkmark-done-outline' as const;
+      case 'cancelled': return 'close-circle-outline' as const;
       default: return 'clipboard-outline' as const;
     }
   };
@@ -651,7 +661,7 @@ export default function ExpertClientPage() {
         <View style={[styles.sessionStatusBadge, { backgroundColor: getStatusColor(session.status) + '20' }]}>
           <Ionicons name={getStatusIcon(session.status)} size={15} color={getStatusColor(session.status)} />
           <Text style={[styles.sessionStatusText, { color: getStatusColor(session.status) }]}>
-            {session.status.charAt(0).toUpperCase() + session.status.slice(1)}
+            {bookingStatusLabel(session.status)}
           </Text>
         </View>
         <TouchableOpacity

@@ -3,6 +3,8 @@
 // aata — na query mein, na is type mein, na screen par. Admin sirf
 // metadata dekhta hai (kaun, kab, status).
 
+import { normalizeBookingStatus } from './bookingStatus';
+
 export interface AdminBooking {
   id: string;
   studentId: string | null;
@@ -12,6 +14,9 @@ export interface AdminBooking {
   sessionDate: string;
   sessionTime: string;
   status: string;
+  /** DB mein jo asal status hai; cancel guard usi se match kare,
+   * warna purani 'confirmed' row cancel nahi hogi. */
+  rawStatus: string;
   sessionType: string;
   createdAt: string;
 }
@@ -28,7 +33,10 @@ export function normalizeAdminBooking(row: Record<string, unknown>): AdminBookin
     expertName: text(row.expert_name) || 'Expert / Peer',
     sessionDate: text(row.session_date),
     sessionTime: text(row.session_time),
-    status: (text(row.status) || 'pending').toLowerCase(),
+    // Canonical: 'completed' wali purani row bhi Complete filter
+    // mein aaye; anjaan status pending nahi banta.
+    status: normalizeBookingStatus(text(row.status)) ?? 'unknown',
+    rawStatus: text(row.status),
     sessionType: text(row.session_type),
     createdAt: text(row.created_at),
   };

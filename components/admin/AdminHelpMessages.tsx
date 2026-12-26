@@ -12,6 +12,7 @@ import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { isContentReportFallbackMessage } from '@/lib/contentReportFallback';
 
 // Help messages pehle Settings mein the; 26 Dec 2026 ko Varun ke
 // kehne par Moderation ke Help tab mein aa gaye. Kaam waisa hi:
@@ -65,7 +66,11 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
       }
       if (error) throw new Error('Help messages are unavailable');
       if (!isCurrent()) return { kind: 'stale' };
-      return { kind: 'ok', viewerId, requestSeq, messages: data || [] };
+      // Report fallback rows Help mein nahi: wo Admin Reports
+      // mein pending report bankar dikhti hain.
+      const messages = (data || []).filter(
+        (row) => !isContentReportFallbackMessage(row.message));
+      return { kind: 'ok', viewerId, requestSeq, messages };
     } catch {
       return isCurrent()
         ? { kind: 'error', viewerId, requestSeq, hadCache: Boolean(cached) }

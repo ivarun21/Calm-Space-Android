@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatSlotTime } from '@/lib/bookingSlots';
+import { normalizeBookingStatus } from '@/lib/bookingStatus';
 
 interface SessionHistoryItemProps {
   session: any;
@@ -10,15 +11,15 @@ interface SessionHistoryItemProps {
 }
 
 export const SessionHistoryItem: React.FC<SessionHistoryItemProps> = ({ session, onDelete, deleting }) => {
-  const statusKey = String(session.status ?? '').trim().toLowerCase();
+  // Canonical status: writer 'complete' likhta hai, purani row
+  // 'completed'/'confirmed'/'declined' la sakti hai — sab yahin
+  // ek bante hain (lib/bookingStatus).
   const statusView = (() => {
-    switch (statusKey) {
+    switch (normalizeBookingStatus(session.status)) {
       case 'pending': return { label: 'Waiting for approval', color: '#9A6B14' };
-      case 'approved':
-      case 'confirmed': return { label: 'Confirmed', color: '#3F7A57' };
-      case 'completed': return { label: 'Completed', color: '#2E6BD8' };
-      case 'rejected':
-      case 'declined': return { label: 'Not accepted', color: '#C2436B' };
+      case 'approved': return { label: 'Confirmed', color: '#3F7A57' };
+      case 'complete': return { label: 'Completed', color: '#2E6BD8' };
+      case 'rejected': return { label: 'Not accepted', color: '#C2436B' };
       case 'cancelled': return { label: 'Cancelled', color: '#6E6A85' };
       default: return { label: 'Status not available', color: '#6E6A85' };
     }

@@ -12,6 +12,7 @@ import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { normalizeSessionTime, localDateString } from './bookingSlots';
 import { logger } from './logger';
+import { normalizeBookingStatus } from './bookingStatus';
 
 const isExpoGo =
   Constants.appOwnership === 'expo' ||
@@ -46,7 +47,9 @@ export interface PlannedSessionReminder {
   soon: boolean;
 }
 
-const REMINDER_STATUSES = new Set(['pending', 'approved', 'confirmed']);
+// Sirf aane wali booking yaad dilao: pending/approved.
+// Purani 'confirmed' row normalize hokar approved banti hai.
+const REMINDER_STATUSES = new Set(['pending', 'approved']);
 const LEAD_MS = 60 * 60 * 1000;
 const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 /** Closer than this, a reminder would arrive during the session. */
@@ -63,7 +66,7 @@ export function planSessionReminders(
     const bookingId = row.id == null ? '' : String(row.id);
     if (!bookingId || seen.has(bookingId)) continue;
     if (typeof row.status !== 'string' ||
-        !REMINDER_STATUSES.has(row.status.trim().toLowerCase())) {
+        !REMINDER_STATUSES.has(normalizeBookingStatus(row.status) ?? '')) {
       continue;
     }
     if (typeof row.session_date !== 'string') continue;

@@ -26,7 +26,8 @@ describe('admin overview bookings', () => {
     const b = normalizeAdminBooking({ id: 'x' });
     expect(b.studentName).toBe('Student');
     expect(b.expertName).toBe('Expert / Peer');
-    expect(b.status).toBe('pending');
+    // Anjaan/missing status pending nahi banta (Batch 1).
+    expect(b.status).toBe('unknown');
     expect(b.studentId).toBeNull();
   });
 

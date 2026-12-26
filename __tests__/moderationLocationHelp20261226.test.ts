@@ -19,7 +19,7 @@ describe('moderation location + help tabs 2026-12-26', () => {
 
   it('badge hook teeno ginti realtime par dobara leta hai', () => {
     const hook = read('lib/useAdminBadges.ts');
-    expect(hook).toContain("headCount('help')");
+    expect(hook).toContain("headCount('help',");
     expect(hook).toContain("headCount('student_locations'");
     expect(hook).toContain("headCount('content_reports'");
     expect(hook).toContain("q.eq('status', 'pending')");
@@ -29,11 +29,11 @@ describe('moderation location + help tabs 2026-12-26', () => {
   it('Help message aaye to Moderation tab par red-dot number, Settings par nahi', () => {
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain("label: 'Moderation'");
-    expect(home).toContain('badge: helpCount');
+    expect(home).toContain('badge: helpCount + reportCount');
     expect(home).not.toContain("label: 'Settings', icon: 'settings', active: false, badge:");
     const bar = read('components/PanelTabBar.tsx');
     expect(bar).toContain("label: 'Moderation'");
-    expect(bar).toContain('badge: helpCount');
+    expect(bar).toContain('badge: helpCount + reportCount');
     expect(bar).not.toContain("label: 'Settings', icon: 'settings', active: active === 'settings', badge:");
   });
 

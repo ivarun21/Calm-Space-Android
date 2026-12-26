@@ -1,9 +1,12 @@
 // Report/block for user content (Play UGC policy). Blocks save on-device
-// first, then server; reports fall back to the admin `help` table.
+// first, then server; reports fall back to the admin `help` table,
+// jahan se Admin Reports unhe parse karke dikhata hai
+// (lib/contentReportFallback) — report gayab nahi hoti.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { recordAudit } from '@/lib/integrity';
+import { buildContentReportFallbackMessage } from '@/lib/contentReportFallback';
 
 export type ReportTargetType = 'post' | 'comment' | 'message' | 'user';
 
@@ -242,10 +245,14 @@ export async function submitReport(input: ReportInput): Promise<boolean> {
   try {
     const { error } = await supabase.from('help').insert([
       {
-        message:
-          `[Content report] type=${input.targetType} target=${input.targetId} ` +
-          `reported_user=${input.reportedUserId ?? 'unknown'} ` +
-          `reporter=${input.reporterId} reason=${input.reason}`,
+        message: buildContentReportFallbackMessage({
+          targetType: input.targetType,
+          targetId: input.targetId,
+          reportedUserId: isValidUserId(input.reportedUserId)
+            ? input.reportedUserId : null,
+          reporterId: input.reporterId,
+          reason: input.reason,
+        }),
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       },

@@ -17,7 +17,7 @@ describe('admin badges 2026-12-24', () => {
 
   it('badge hook help aur active location ginta hai, realtime par dobara', () => {
     const hook = read('lib/useAdminBadges.ts');
-    expect(hook).toContain("headCount('help')");
+    expect(hook).toContain("headCount('help',");
     expect(hook).toContain("headCount('student_locations'");
     expect(hook).toContain("q.eq('status', 'active')");
     // Naya aane par bhi, delete/inactive par bhi recount.
@@ -28,10 +28,10 @@ describe('admin badges 2026-12-24', () => {
   it('Moderation tab par help number: home bar aur PanelTabBar dono me', () => {
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain('useAdminBadges');
-    expect(home).toContain("badge: helpCount");
+    expect(home).toContain("badge: helpCount + reportCount");
     const bar = read('components/PanelTabBar.tsx');
     expect(bar).toContain("panel === 'admin'");
-    expect(bar).toContain('badge: helpCount');
+    expect(bar).toContain('badge: helpCount + reportCount');
     // Settings tab par ab badge nahi (Help Moderation me gaya).
     expect(bar).not.toContain("label: 'Settings', icon: 'settings', active: active === 'settings', badge:");
   });

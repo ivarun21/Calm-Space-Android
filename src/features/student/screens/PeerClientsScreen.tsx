@@ -24,6 +24,9 @@ import { requestEventPush } from '@/lib/notificationService';
 import { facultyLabel } from '@/constants/courses';
 import { sessionsForStudent } from '@/lib/providerSummary';
 import { AutoRetry } from '@/components/AutoRetry';
+import {
+  bookingStatusLabel, normalizeBookingStatus, type BookingStatus,
+} from '@/lib/bookingStatus';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = topSafePadding(50, 20);
@@ -36,7 +39,8 @@ interface ClientSession {
   session_date: string;
   session_time: string;
   booking_mode?: 'online' | 'offline';
-  status: 'pending' | 'approved' | 'rejected' | 'complete';
+  // Canonical status; cancelled bhi yahin hai, anjaan 'unknown'.
+  status: BookingStatus | 'unknown';
   notes?: string;
   studentCourse?: string;
   created_at: string;
@@ -80,7 +84,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
   const slotOwnerFilter = profile?.registration_number
     ? `peer_id.eq.${profile.id},peer_registration_number.eq.${profile.registration_number}`
     : `peer_id.eq.${profile?.id}`;
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'complete'>('all');
+  const [selectedFilter, setSelectedFilter] = useState<'all' | BookingStatus>('all');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [selectedClient, setSelectedClient] = useState<ClientDetails | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
@@ -156,8 +160,9 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
         session_time: session.session_time || '',
         booking_mode: ['online', 'offline'].includes(String(session.booking_mode || '').toLowerCase())
           ? String(session.booking_mode).toLowerCase() as 'online' | 'offline' : undefined,
-        status: (['pending', 'approved', 'rejected', 'complete'].includes(String(session.status || '').trim().toLowerCase())
-          ? String(session.status).trim().toLowerCase() : 'pending') as ClientSession['status'],
+        // Cancelled/anjaan ko pending mat banao: cancelled sahi
+        // dikhe, anjaan par Approve/Reject button na aaye.
+        status: normalizeBookingStatus(session.status) ?? 'unknown',
         notes: session.notes || session.reason || '',
         studentCourse: session.student_course || '',
         created_at: session.created_at || ''
@@ -534,7 +539,8 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
                 Alert.alert('Error', 'Failed to fetch session details');
                 return;
               }
-              if (sessionData.status !== 'pending' && sessionData.status !== 'approved') {
+              const currentStatus = normalizeBookingStatus(sessionData.status);
+              if (currentStatus !== 'pending' && currentStatus !== 'approved') {
                 Alert.alert('Already Updated', 'This request can no longer be rejected.');
                 await loadClients();
                 return;
@@ -562,7 +568,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
               // request may never have reserved one; that is fine.
               {
                 const freed = await freeBookedSlot(sessionData);
-                if (!freed && sessionData.status === 'approved') {
+                if (!freed && currentStatus === 'approved') {
                   Alert.alert(
                     'Session Rejected',
                     'The session was rejected, but its slot could not be freed. Please check your schedule.',
@@ -610,7 +616,8 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
                 return;
               }
               // Only an approved session can be completed.
-              if (sessionData.status !== 'approved') {
+              // Purani 'confirmed' row bhi approved hi hai.
+              if (normalizeBookingStatus(sessionData.status) !== 'approved') {
                 Alert.alert('Not Approved', 'Only an approved session can be marked as completed.');
                 await loadClients();
                 return;
@@ -638,7 +645,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
                 .update({ status: 'complete' })
                 .eq('id', clientId)
                 .or(ownerFilter)
-                .eq('status', 'approved')
+                .eq('status', sessionData.status)
                 .select('id')
                 .maybeSingle();
 
@@ -690,6 +697,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
       case 'approved': return '#1E6B3C';
       case 'rejected': return '#9D174D';
       case 'complete': return '#4B3A8F';
+      case 'cancelled': return '#6E6A85';
       default: return '#4B4560';
     }
   };
@@ -703,6 +711,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
     { value: 'approved', label: 'Approved' },
     { value: 'rejected', label: 'Rejected' },
     { value: 'complete', label: 'Completed' },
+    { value: 'cancelled', label: 'Cancelled' },
   ] as const;
   const selectedFilterLabel = filterOptions.find((option) => option.value === selectedFilter)?.label ?? 'All';
   const filterCount = (value: typeof filterOptions[number]['value']) =>
@@ -860,7 +869,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
                       { color: getStatusColor(client.status) }
                     ]}
                   >
-                    {client.status.charAt(0).toUpperCase() + client.status.slice(1)}
+                    {bookingStatusLabel(client.status)}
                   </Text>
                 </View>
               </View>
@@ -1154,7 +1163,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
                       <Text style={[styles.modalDetailLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Status</Text>
                       <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedClient.status) + '20' }]}>
                         <Text style={[styles.statusText, { color: getStatusColor(selectedClient.status) }]}>
-                          {selectedClient.status.charAt(0).toUpperCase() + selectedClient.status.slice(1)}
+                          {bookingStatusLabel(selectedClient.status)}
                         </Text>
                       </View>
                     </View>

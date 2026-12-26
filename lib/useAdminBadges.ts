@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { CONTENT_REPORT_FALLBACK_PATTERN } from '@/lib/contentReportFallback';
 
-// Support Team ke red-dot number: Moderation tab par help
-// messages ki ginti, aur Moderation ke teeno upper button par
-// apni-apni ginti — Reported Posts (pending), Location (active)
-// aur Help. Naya aate hi number badhta hai, delete/inactive/
-// reviewed hote hi ghat jata hai, kyunki har realtime badlav
-// par ginti server se dobara li jaati hai.
+// Support Team ke red-dot number: Moderation ke teeno upper
+// button par apni-apni ginti — Reports (pending), Location
+// (active) aur Help. Report fallback wali help rows Reports
+// mein ginti hain, Help mein nahi, taaki report kahin gayab
+// na ho aur double bhi na gine. Naya aate hi number badhta
+// hai, delete/inactive/reviewed hote hi ghat jata hai, kyunki
+// har realtime badlav par ginti server se dobara li jaati hai.
 
 export interface AdminBadgeCounts {
   helpCount: number;
@@ -56,11 +58,17 @@ export function useAdminBadges(
     const generation = ++generationRef.current;
     const stale = () =>
       generation !== generationRef.current || ownerRef.current !== owner;
-    const [help, locations, reports] = await Promise.all([
-      headCount('help'),
+    const [help, locations, reports, fallbackReports] = await Promise.all([
+      headCount('help', (q) =>
+        q.not('message', 'ilike', CONTENT_REPORT_FALLBACK_PATTERN)),
       headCount('student_locations', (q) => q.eq('status', 'active')),
       headCount('content_reports', (q) => q.eq('status', 'pending')),
+      headCount('help', (q) =>
+        q.ilike('message', CONTENT_REPORT_FALLBACK_PATTERN)),
     ]);
+    const reportTotal = reports === null && fallbackReports === null
+      ? null
+      : (reports ?? 0) + (fallbackReports ?? 0);
     if (stale()) return;
     // Ek ginti fail ho to uska purana number hi rehne do.
     setEntry((prev) => {
@@ -70,7 +78,7 @@ export function useAdminBadges(
         counts: {
           helpCount: help ?? before.helpCount,
           locationCount: locations ?? before.locationCount,
-          reportCount: reports ?? before.reportCount,
+          reportCount: reportTotal ?? before.reportCount,
         },
       };
     });

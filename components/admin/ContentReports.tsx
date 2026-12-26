@@ -9,6 +9,10 @@ import { useAuth } from '@/providers/AuthProvider';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { Alert } from '@/lib/appAlert';
 import { AutoRetry } from '@/components/AutoRetry';
+import {
+  CONTENT_REPORT_FALLBACK_PATTERN,
+  parseContentReportFallbackMessage,
+} from '@/lib/contentReportFallback';
 
 interface ReportRow {
   id: string;
@@ -19,7 +23,46 @@ interface ReportRow {
   reason: string;
   status: string;
   created_at: string;
+  /** 'help-fallback': content_reports fail hone par help table
+   * mein gayi report; id 'help:<help-row-id>' hota hai. */
+  source?: 'content_reports' | 'help-fallback';
 }
+
+/**
+ * Help table ki fallback report rows ko Reports list ki row
+ * banao, taaki wo Admin ko yahin dikhe, gayab na ho. Format
+ * bigda ho tab bhi row dikhti hai, reason mein asal message.
+ */
+async function fetchFallbackReports(): Promise<ReportRow[]> {
+  try {
+    const { data, error } = await supabase
+      .from('help')
+      .select('id, message, created_at')
+      .ilike('message', CONTENT_REPORT_FALLBACK_PATTERN)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error || !data) return [];
+    return data.map((row: { id: string; message: string; created_at: string }) => {
+      const fields = parseContentReportFallbackMessage(row.message);
+      return {
+        id: `help:${row.id}`,
+        reporter_id: fields?.reporterId ?? '',
+        reported_user_id: fields?.reportedUserId ?? null,
+        target_type: fields?.targetType ?? 'content',
+        target_id: fields?.targetId ?? '',
+        reason: fields?.reason ?? row.message,
+        status: 'pending',
+        created_at: row.created_at,
+        source: 'help-fallback' as const,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+const byNewest = (a: ReportRow, b: ReportRow) =>
+  String(b.created_at).localeCompare(String(a.created_at));
 
 const REPORT_PAGE_SIZE = 50;
 
@@ -152,16 +195,24 @@ export function ContentReports() {
   const fetchReports = useCallback(async (isAlive: () => boolean) => {
     const cached = cachedReports();
     try {
-      const { data, error } = await supabase
-        .from('content_reports')
-        .select('id, reporter_id, reported_user_id, target_type, target_id, reason, status, created_at')
-        .order('created_at', { ascending: false })
-        .range(0, REPORT_PAGE_SIZE - 1);
-      if (error) throw error;
+      // content_reports aur help-fallback dono ek saath: fallback
+      // report bhi yahin pending bankar dikhe.
+      const [{ data, error }, fallback] = await Promise.all([
+        supabase
+          .from('content_reports')
+          .select('id, reporter_id, reported_user_id, target_type, target_id, reason, status, created_at')
+          .order('created_at', { ascending: false })
+          .range(0, REPORT_PAGE_SIZE - 1),
+        fetchFallbackReports(),
+      ]);
+      if (error && !fallback.length) throw error;
       if (!isAlive()) return;
-      const reports = (data ?? []) as ReportRow[];
-      setHasMore(reports.length >= REPORT_PAGE_SIZE);
-      setUnavailable(false);
+      const reports = [
+        ...((data ?? []) as ReportRow[]),
+        ...fallback,
+      ].sort(byNewest);
+      setHasMore(!error && (data ?? []).length >= REPORT_PAGE_SIZE);
+      setUnavailable(Boolean(error));
       setRows(reports);
       setLoading(false);
       const { names: nextNames, previews: nextPreviews } =
@@ -213,7 +264,10 @@ export function ContentReports() {
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const from = rowsRef.current.length;
+      // Offset sirf content_reports rows se: fallback rows is
+      // paging mein nahi aati, warna purani report chhoot jaati.
+      const from = rowsRef.current.filter(
+        (r) => r.source !== 'help-fallback').length;
       const { data, error } = await supabase
         .from('content_reports')
         .select('id, reporter_id, reported_user_id, target_type, target_id, reason, status, created_at')
@@ -226,7 +280,7 @@ export function ContentReports() {
       const seen = new Set(rowsRef.current.map((r) => r.id));
       const fresh = older.filter((r) => !seen.has(r.id));
       const { names: moreNames, previews: morePreviews } = await enrichReports(fresh);
-      const nextRows = [...rowsRef.current, ...fresh];
+      const nextRows = [...rowsRef.current, ...fresh].sort(byNewest);
       const nextNames = { ...namesRef.current, ...moreNames };
       const nextPreviews = { ...previewsRef.current, ...morePreviews };
       rowsRef.current = nextRows;
@@ -250,6 +304,39 @@ export function ContentReports() {
     updatingRef.current.add(row.id);
     setUpdatingIds((prev) => new Set(prev).add(row.id));
     const previousStatus = row.status;
+    // Fallback report help table mein hai: band karna matlab
+    // woh row hatana. Fail ho to report list mein rehti hai.
+    if (row.source === 'help-fallback') {
+      try {
+        const { data, error } = await supabase
+          .from('help')
+          .delete()
+          .eq('id', row.id.slice('help:'.length))
+          .select('id')
+          .maybeSingle();
+        if (error || !data) throw error || new Error('not deleted');
+        const nextRows = rowsRef.current.filter((r) => r.id !== row.id);
+        rowsRef.current = nextRows;
+        setRows(nextRows);
+        if (accountId) {
+          saveScreenCache(accountId, 'admin-reports', {
+            rows: nextRows,
+            names: namesRef.current,
+            previews: previewsRef.current,
+          });
+        }
+      } catch {
+        Alert.alert('Could not update', 'Report status could not be saved. Please try again.');
+      } finally {
+        updatingRef.current.delete(row.id);
+        setUpdatingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(row.id);
+          return next;
+        });
+      }
+      return;
+    }
     try {
     // UI turant badlo; server mana kare to wapas purana + saaf
     // sandesh. Pehle fail chup-chaap hota tha, admin ko lagta tha
@@ -306,6 +393,15 @@ export function ContentReports() {
   };
 
   const confirmStatus = (row: ReportRow, status: string) => {
+    if (row.source === 'help-fallback') {
+      Alert.alert('Close this report?',
+        'This report was saved through the Help fallback. Closing it removes it from Reports.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Close report', onPress: () => { void setStatus(row, status); } },
+        ]);
+      return;
+    }
     const reopening = status === 'reviewed'
       && (row.status === 'actioned' || row.status === 'dismissed');
     if (!reopening) {
@@ -372,6 +468,9 @@ export function ContentReports() {
             {' • '}{formatDateTime(row.created_at)}
           </Text>
           <Text style={[styles.status, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Status: {row.status}</Text>
+          {row.source === 'help-fallback' ? (
+            <Text style={styles.note}>Saved through Help fallback</Text>
+          ) : null}
           <View style={styles.actions}>
             {(NEXT_STATUS[row.status] ?? []).map((status) => (
               <TouchableOpacity activeOpacity={0.85}

@@ -3,6 +3,8 @@
 // today's load, pending decisions, and whether this student has come
 // before. No message/journal/mood data is involved, by design.
 
+import { normalizeBookingStatus } from './bookingStatus';
+
 export interface ProviderSessionLike {
   student_id?: string | null;
   student_registration_number?: string | number | null;
@@ -35,7 +37,7 @@ export function summarizeProviderSessions(
   let pending = 0;
   let approved = 0;
   for (const session of sessions) {
-    const status = (session.status ?? '').toLowerCase();
+    const status = normalizeBookingStatus(session.status);
     if (status === 'pending') pending += 1;
     if (status === 'approved') approved += 1;
     if (session.session_date === todayKey
