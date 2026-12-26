@@ -41,7 +41,7 @@ function dobForForm(profile: Profile | null): string {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
 }
 
-export function AccountSettingsSection({ profile, userId, section = 'all', hideHelpSos = false, lockedDetails = false, onSaved }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs'; hideHelpSos?: boolean; lockedDetails?: boolean; onSaved?: () => void | Promise<void> }) {
+export function AccountSettingsSection({ profile, userId, section = 'all', hideHelpSos = false, lockedDetails = false, hideRoleSwitch = false, onSaved }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs'; hideHelpSos?: boolean; lockedDetails?: boolean; hideRoleSwitch?: boolean; onSaved?: () => void | Promise<void> }) {
   const router = useRouter();
   // SOS Settings ke andar (Varun): helplines/location flow same route.
   const sosRoute = profile?.type === 'ADMIN' ? '/admin/location' : profile?.type === 'EXPERT' ? '/expert/emergency' : '/student/emergency';
@@ -257,7 +257,11 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
       </>)}
 
 
-      <AdminRoleSwitchSection profile={profile} userId={userId} />
+      {/* Admin Personal Settings mein Switch role nahi hai;
+          wo Admin Settings page par Personal Settings button
+          ke neeche hai (Varun, 26 Dec 2026). Expert panel mein
+          wapas Admin banne ke liye yahan waisa hi rahega. */}
+      {!hideRoleSwitch && <AdminRoleSwitchSection profile={profile} userId={userId} />}
 
       {!detailsLocked && (
       <TouchableOpacity onPress={() => { void exportData(); }} disabled={busy}

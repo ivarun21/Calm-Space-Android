@@ -14,9 +14,9 @@ import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
-import { MfaSettingsSection } from '@/components/settings/MfaSettingsSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
+import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 
@@ -121,12 +121,17 @@ export default function AdminSetting() {
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
+
+          {/* Switch role Personal Settings ke andar nahi, yahin
+              Personal Settings button ke neeche hai (Varun,
+              26 Dec 2026). Kaam waisa hi hai. */}
+          <AdminRoleSwitchSection profile={adminProfile ?? null} userId={adminId} />
         </View>
 
-        {/* Authenticator se Blocked Users tak Personal Settings se
-            bahar, main Settings par waise hi. */}
+        {/* Admin mein Authenticator setup nahi hai (Varun,
+            26 Dec 2026). Passkey aur Blocked Users Personal
+            Settings se bahar, main Settings par waise hi. */}
         <View style={styles.section}>
-          <MfaSettingsSection />
           <PasskeySettingsSection />
           <BlockedUsersSection userId={adminId} />
         </View>
