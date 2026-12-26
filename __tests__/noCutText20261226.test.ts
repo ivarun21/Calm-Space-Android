@@ -20,6 +20,17 @@ describe('heading ek line, kata hua text kahin nahi', () => {
     expect(src).toContain('numberOfLines={1} adjustsFontSizeToFit');
   });
 
+  it('CALM Support ke card aur button text wrap hokar poore size mein dikhte hain', () => {
+    const src = read('src/features/student/screens/StudentCalmScreen.tsx');
+    // Varun, 26 Dec 2026: ye text chhote pad rahe the, wrap karke bade rakho.
+    expect(src).toContain('<Text style={styles.cardTitle}>Professional Support</Text>');
+    expect(src).toContain('<Text style={styles.cardSubtitle}>Connect with health professionals, anytime</Text>');
+    expect(src).toContain('<Text style={styles.supportLabel}>{label}</Text>');
+    expect(src).toContain('fontSize: 15');
+    // Sirf header title ek line mein rehta hai.
+    expect(src.match(/adjustsFontSizeToFit/g)).toHaveLength(1);
+  });
+
   it('quote aur journal title slice se nahi kat-te', () => {
     expect(read('lib/chatReply.ts')).not.toContain('…');
     expect(read('src/features/student/screens/JournalScreen.tsx')).not.toContain('slice(0, 42)');

@@ -69,8 +69,8 @@ export default function StudentCalm() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Support Card */}
         <View style={styles.card}>
-          <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Professional Support</Text>
-          <Text style={[styles.cardSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Connect with health professionals, anytime</Text>
+          <Text style={styles.cardTitle}>Professional Support</Text>
+          <Text style={styles.cardSubtitle}>Connect with health professionals, anytime</Text>
           <View style={styles.row}>
             <SupportButton
               label="Connect with Psychologist"
@@ -85,8 +85,8 @@ export default function StudentCalm() {
 
         {/* History Card */}
         <View style={styles.card}>
-          <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Session History</Text>
-          <Text style={[styles.cardSubtitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Your booked sessions</Text>
+          <Text style={styles.cardTitle}>Session History</Text>
+          <Text style={styles.cardSubtitle}>Your booked sessions</Text>
           {(profileError || (!profileLoading && session?.user.id)) && !profile ? (
             <>
               <Text style={styles.infoText}>Your account could not be loaded, so your sessions cannot be shown yet.</Text>
@@ -156,7 +156,7 @@ export default function StudentCalm() {
 const SupportButton = ({ label, onPress }: { label: string, onPress: () => void }) => (
   <TouchableOpacity style={styles.supportBtn} onPress={onPress}>
     <AppIcon name="connect" size={44} />
-    <Text style={[styles.supportLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{label}</Text>
+    <Text style={styles.supportLabel}>{label}</Text>
   </TouchableOpacity>
 );
 
@@ -169,11 +169,11 @@ const styles = StyleSheet.create({
   scrollContent: { paddingBottom: 40 },
   card: { backgroundColor: '#F7F0FE', borderRadius: 26, padding: 24, marginHorizontal: 20, marginBottom: 20, elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   cardTitle: { fontSize: 22, fontWeight: '800', color: '#171233', textAlign: 'center' },
-  cardSubtitle: { fontSize: 16, color: '#4B4560', textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
+  cardSubtitle: { fontSize: 16, lineHeight: 22, color: '#4B4560', textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  supportBtn: { width: '48%', minHeight: 118, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFE9FB' },
+  supportBtn: { width: '48%', minHeight: 136, paddingVertical: 14, paddingHorizontal: 10, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFE9FB', gap: 8 },
   supportIcon: { width: 50, height: 50, marginBottom: 8, resizeMode: 'contain' },
-  supportLabel: { color: '#171233', fontSize: 13, fontWeight: '800', textAlign: 'center', lineHeight: 18 },
+  supportLabel: { color: '#171233', fontSize: 15, fontWeight: '800', textAlign: 'center', lineHeight: 20 },
   infoText: { textAlign: 'center', color: '#4B4560', marginTop: 10 },
   retryBtn: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 28, borderRadius: 24, backgroundColor: '#5B4BC4', marginTop: 14, marginBottom: 6 },
   retryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 }
