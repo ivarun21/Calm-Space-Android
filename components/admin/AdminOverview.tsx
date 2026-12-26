@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Modal, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -59,6 +59,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   const [bookingsUnavailable, setBookingsUnavailable] = useState(false);
   const [loading, setLoading] = useState(() => !cachedOverview());
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [query, setQuery] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [bookingsExpanded, setBookingsExpanded] = useState(false);
@@ -232,6 +233,14 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   const sosActive = typeof counts.sos === 'number' && counts.sos > 0;
   const sosAllClear = sosFresh && counts.sos === 0;
   const sosChecking = !sosActive && !sosAllClear && (loading || refreshing);
+  // All/Pending wali chips row hata kar saare status filter ek
+  // Filter button ke menu mein hain (Varun 26 Dec), Peer jaisa hi.
+  const filterOptions = BOOKING_STATUS_FILTERS.map((status) => ({
+    value: status,
+    label: status.charAt(0).toUpperCase() + status.slice(1),
+  }));
+  const selectedFilterLabel = filterOptions.find(
+    (option) => option.value === statusFilter)?.label ?? 'All';
 
   return (
     <View>
@@ -335,7 +344,22 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
 
       {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
 
-      <Text style={[styles.heading, { marginTop: 20 }]}>Recent bookings</Text>
+      <View style={[styles.headerRow, { marginTop: 20, marginBottom: 14 }]}>
+        <Text style={[styles.heading, { marginBottom: 0, flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Recent bookings</Text>
+        <TouchableOpacity
+          style={[styles.filterButton, statusFilter !== 'all' && styles.filterButtonActive]}
+          onPress={() => setShowFilterMenu(true)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`Filter bookings, currently ${selectedFilterLabel}`}
+        >
+          <Ionicons name="funnel-outline" size={17} color={statusFilter !== 'all' ? '#FFFFFF' : '#5B4BC4'} />
+          <Text style={[styles.filterButtonText, statusFilter !== 'all' && styles.filterButtonTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+            Filter
+          </Text>
+          <Ionicons name="chevron-down" size={14} color={statusFilter !== 'all' ? '#FFFFFF' : '#5B4BC4'} />
+        </TouchableOpacity>
+      </View>
       <TextInput
         value={query}
         onChangeText={(t) => setQuery(t.replace(/[\u0000-\u001F\u007F]/g, ''))}
@@ -346,22 +370,48 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         returnKeyType="search"
         accessibilityLabel="Search bookings"
       />
-      <View style={styles.chips}>
-        {BOOKING_STATUS_FILTERS.map((status) => (
-          <TouchableOpacity activeOpacity={0.85}
-            key={status}
-            onPress={() => setStatusFilter(status)}
-            style={[styles.chip, statusFilter === status && styles.chipActive]}
+
+      {/* Filter menu: All/Pending/Approved/Rejected/Cancelled/Complete yahi hain */}
+      <Modal statusBarTranslucent navigationBarTranslucent
+        visible={showFilterMenu}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setShowFilterMenu(false)}
+      >
+        <View style={styles.filterMenuOverlay}>
+          <TouchableOpacity
+            style={styles.filterMenuBackdrop}
+            activeOpacity={1}
+            onPress={() => setShowFilterMenu(false)}
             accessibilityRole="button"
-            accessibilityState={{ selected: statusFilter === status }}
-            accessibilityLabel={`Show ${status} bookings`}
-          >
-            <Text style={[styles.chipText, statusFilter === status && styles.chipTextActive]}>
-              {status} ({statusCounts[status] ?? 0})
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+            accessibilityLabel="Close filter"
+          />
+          <View style={styles.filterMenuCard}>
+            <Text style={styles.filterMenuTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Filter</Text>
+            {filterOptions.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                style={[styles.filterMenuOption, statusFilter === option.value && styles.filterMenuOptionActive]}
+                onPress={() => {
+                  setStatusFilter(option.value);
+                  setShowFilterMenu(false);
+                }}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ selected: statusFilter === option.value }}
+                accessibilityLabel={`Show ${option.label} bookings`}
+              >
+                <Text style={[styles.filterMenuOptionText, statusFilter === option.value && styles.filterMenuOptionTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                  {option.label} ({statusCounts[option.value] ?? 0})
+                </Text>
+                {statusFilter === option.value && (
+                  <Ionicons name="checkmark" size={20} color="#5B4BC4" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
 
       {loading ? (
         null
@@ -434,14 +484,38 @@ const styles = StyleSheet.create({
     backgroundColor: '#F7F0FE', color: '#171233', paddingHorizontal: 20, minHeight: 54,
     borderRadius: 999, fontSize: 16, borderWidth: 1, borderColor: '#D9CFF5', marginBottom: 10,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  chip: {
-    minHeight: 44, justifyContent: 'center', paddingHorizontal: 14,
-    borderRadius: 26, backgroundColor: '#EFE9FB',
+  filterButton: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44,
+    paddingHorizontal: 11, borderRadius: 22, borderWidth: 1,
+    backgroundColor: '#F7F0FE', borderColor: '#D9CFF5', flexShrink: 0,
   },
-  chipActive: { backgroundColor: '#2E6BD8' },
-  chipText: { color: '#5B4BC4', fontWeight: '600', textTransform: 'capitalize' },
-  chipTextActive: { color: '#FFFFFF' },
+  filterButtonActive: { backgroundColor: '#5B4BC4', borderColor: '#5B4BC4' },
+  filterButtonText: { fontSize: 13, fontWeight: '700', color: '#171233' },
+  filterButtonTextActive: { color: '#FFFFFF' },
+  filterMenuOverlay: {
+    flex: 1, backgroundColor: 'rgba(23, 18, 51, 0.35)',
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28,
+  },
+  filterMenuBackdrop: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+  },
+  filterMenuCard: {
+    width: '100%', maxWidth: 360, backgroundColor: '#FFFFFF',
+    borderRadius: 24, padding: 18, gap: 8,
+  },
+  filterMenuTitle: {
+    fontSize: 20, fontWeight: '800', color: '#171233', marginBottom: 4,
+  },
+  filterMenuOption: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: 48, paddingHorizontal: 14, borderRadius: 16,
+    backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#D9CFF5',
+  },
+  filterMenuOptionActive: { backgroundColor: '#EFE9FB', borderColor: '#5B4BC4' },
+  filterMenuOptionText: {
+    fontSize: 15, fontWeight: '600', color: '#171233', flexShrink: 1,
+  },
+  filterMenuOptionTextActive: { fontWeight: '800' },
   note: { fontSize: 14, color: '#4B4560', marginTop: 4 },
   bookingCard: {
     backgroundColor: '#F7F0FE', borderRadius: 24, padding: 16, marginBottom: 12,
