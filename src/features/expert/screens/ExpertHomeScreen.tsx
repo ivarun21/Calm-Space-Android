@@ -26,6 +26,8 @@ import { setCommunityOpen, useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
 import { MoodCheckInModal } from '@/components/student/MoodCheckInModal';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
+import { areEntryGatesClear } from '@/lib/entryGates';
+import { useEntryGatesClear } from '@/hooks/useEntryGatesClear';
 import { useCommunity } from '@/hooks/useCommunity';
 import { ExpertMoodTab } from '@/components/expert/ExpertMoodTab';
 import { ExpertCommunityTab } from '@/components/expert/ExpertCommunityTab';
@@ -90,6 +92,8 @@ export default function ExpertHome() {
     return () => setCommunityOpen(session?.user.id, false);
   }, [activeTab, session?.user.id, markCommunitySeen]);
   const { data: profile } = useProfile(session?.user.id);
+  const entryGatesClear = useEntryGatesClear(session?.user.id);
+  const homeReadyForMood = entryGatesClear && !!profile && profile.id === session?.user.id;
   const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
     ? profile.profile_picture_index
     : facultyProfilePictureIndex(profile?.course, null, profilePics.length);
@@ -287,6 +291,7 @@ export default function ExpertHome() {
         });
       },
       onMoodTap: () => {
+        if (!areEntryGatesClear(session?.user.id)) return;
         void (async () => {
           if (await checkForMoodPrompt()) setMoodModalVisible(true);
         })();
@@ -304,25 +309,35 @@ export default function ExpertHome() {
       },
     });
 
+  // Register ke baad pehle PIN, phir details, phir Home proper
+  // load ho, uske baad hi mood apne aap aaye (Varun, 26 Dec 2026).
   useEffect(() => {
-    const init = async () => {
-      if (await checkForMoodPrompt()) setMoodModalVisible(true);
-    };
-    void init();
-  }, [checkForMoodPrompt]);
+    if (!homeReadyForMood) {
+      setMoodModalVisible(false);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      void (async () => {
+        if (alive && await checkForMoodPrompt()) setMoodModalVisible(true);
+      })();
+    }, 600);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [checkForMoodPrompt, homeReadyForMood]);
 
   // App khula rahe to agla mood slot aate hi poochho. Din me sirf
   // chhe slot hain, har slot ek hi baar, duplicate nahi.
   useEffect(() => {
+    if (!homeReadyForMood) return;
     const timer = setInterval(() => {
-      if (!moodModalVisible) {
+      if (!moodModalVisible && areEntryGatesClear(session?.user.id)) {
         void (async () => {
           if (await checkForMoodPrompt()) setMoodModalVisible(true);
         })();
       }
     }, 60_000);
     return () => clearInterval(timer);
-  }, [checkForMoodPrompt, moodModalVisible]);
+  }, [checkForMoodPrompt, moodModalVisible, homeReadyForMood, session?.user.id]);
 
   const handleSelectMood = async (mood: string, note?: string) => saveMood(mood, note ?? '');
 

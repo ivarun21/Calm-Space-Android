@@ -22,6 +22,8 @@ import { ToolkitModal } from '@/components/student/ToolkitModal';
 import { AnnouncementsCard } from '@/components/student/AnnouncementsCard';
 import { useMoodTracking } from '@/hooks/useMoodTracking';
 import { currentMoodSlot, getLocalDateKey, moodSlotForEntryTime } from '@/lib/moodSafety';
+import { areEntryGatesClear } from '@/lib/entryGates';
+import { useEntryGatesClear } from '@/hooks/useEntryGatesClear';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
@@ -98,6 +100,8 @@ export default function StudentHome() {
   const unreadMessages = useUnreadMessageCount();
   const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: profile, isError: isProfileError, refetch: refetchProfile } = useProfile(session?.user.id);
+  const entryGatesClear = useEntryGatesClear(session?.user.id);
+  const homeReadyForMood = entryGatesClear && !!profile && profile.id === session?.user.id;
   const {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
     missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt,
@@ -109,7 +113,7 @@ export default function StudentHome() {
     useHomeNotifications({
       userId: session?.user.id,
       onMessageTap: (senderId) => router.push({ pathname: '/student/chat', params: { participantId: senderId } }),
-      onMoodTap: () => { void (async () => { if (await checkForMoodPrompt()) setMoodModalVisible(true); })(); },
+      onMoodTap: () => { if (!areEntryGatesClear(session?.user.id)) return; void (async () => { if (await checkForMoodPrompt()) setMoodModalVisible(true); })(); },
       onEventTap: (type) => {
         if (type === 'booking') router.push('/student/student-calm');
         else if (type === 'community_post') { markCommunitySeen(); router.push('/student/buddy-connect'); }
@@ -117,22 +121,35 @@ export default function StudentHome() {
       },
     });
 
+  // Register ke baad pehle PIN, phir details, phir Home proper
+  // load ho, uske baad hi mood apne aap aaye (Varun, 26 Dec 2026).
   useEffect(() => {
-    void (async () => { if (await checkForMoodPrompt()) setMoodModalVisible(true); })();
-  }, [checkForMoodPrompt]);
+    if (!homeReadyForMood) {
+      setMoodModalVisible(false);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      void (async () => {
+        if (alive && await checkForMoodPrompt()) setMoodModalVisible(true);
+      })();
+    }, 600);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [checkForMoodPrompt, homeReadyForMood]);
 
   // App khula rahe to agla mood slot aate hi poochho. Din me sirf
   // chhe slot hain, har slot ek hi baar, duplicate nahi.
   useEffect(() => {
+    if (!homeReadyForMood) return;
     const timer = setInterval(() => {
-      if (!moodModalVisible) {
+      if (!moodModalVisible && areEntryGatesClear(session?.user.id)) {
         void (async () => {
           if (await checkForMoodPrompt()) setMoodModalVisible(true);
         })();
       }
     }, 60_000);
     return () => clearInterval(timer);
-  }, [checkForMoodPrompt, moodModalVisible]);
+  }, [checkForMoodPrompt, moodModalVisible, homeReadyForMood, session?.user.id]);
 
   // Top-right gola: user's chosen nayi profile pic (pic1-20);
   // faculty wali default jab tak chosen nahi hai.

@@ -31,6 +31,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAutoFocusInput } from '@/lib/useAutoFocusInput';
 import RecoveryPinGate from '@/components/RecoveryPinGate';
 import ProfileDetailsGate from '@/components/ProfileDetailsGate';
+import { setEntryGatesClear } from '@/lib/entryGates';
 import PinBoxes from '@/components/PinBoxes';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { verifyPlayIntegrityOnServer } from '@/lib/playIntegrity';
@@ -286,6 +287,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   // phir profile, phir home). Kis user ke liye clear hai woh saath
   // rakha hai: account badalte hi purana clear naye par nahi lagega.
   const [pinClearUserId, setPinClearUserId] = useState<string | null>(null);
+  const [profileClearUserId, setProfileClearUserId] = useState<string | null>(null);
 
   const decision = decideNavigationGuard({
     segments,
@@ -293,6 +295,20 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     hasSession: !!userId,
     profileType,
   });
+
+  // Mood tabhi auto khulega jab MFA + PIN + details teeno clear
+  // hon aur Home panel me ho. Register ke baad order yahi hai:
+  // pehle Security PIN, phir details confirm, phir Home, phir mood.
+  const entryGatesClear = !!userId
+    && mfaStatus === 'clear'
+    && decision.action === 'allow'
+    && pinClearUserId === userId
+    && profileClearUserId === userId
+    && ['student', 'expert', 'admin'].includes(segments[0] ?? '');
+  useEffect(() => {
+    setEntryGatesClear(userId, entryGatesClear);
+    return () => setEntryGatesClear(userId, false);
+  }, [userId, entryGatesClear]);
 
   useEffect(() => {
     if (decision.action !== 'redirect-login' || !navigationState?.key) return;
@@ -407,6 +423,10 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
             active={mfaStatus === 'clear' && decision.action === 'allow'
               && pinClearUserId === userId
               && ['student', 'expert', 'admin'].includes(segments[0] ?? '')}
+            onClearChange={(clear) => {
+              setProfileClearUserId((prev) =>
+                clear ? userId : prev === userId ? null : prev);
+            }}
           />
           <RecoveryPinGate
             key={`pin-${userId}`}

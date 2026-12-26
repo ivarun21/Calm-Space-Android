@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -29,10 +29,12 @@ type Mode = 'checking' | 'clear' | 'update';
 // mein phone number pada ho to woh bhi missing maana jata
 // hai. Teeno bhare hon to koi extra screen nahi aati. Sign
 // out yahan nahi hai, woh sirf Settings mein hai.
-export default function ProfileDetailsGate({ userId, active = true }: {
+export default function ProfileDetailsGate({ userId, active = true, onClearChange }: {
   userId: string;
   // active false = check peeche chalao, page PIN ke baad hi dikhao.
   active?: boolean;
+  // Details confirm ho jayein tabhi Home ke baad mood khulega.
+  onClearChange?: (clear: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>('checking');
   const [registrationNumber, setRegistrationNumber] = useState('');
@@ -46,6 +48,12 @@ export default function ProfileDetailsGate({ userId, active = true }: {
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   // v2: DOB bhi compulsory hai, purana cached clear ab nahi chalega.
   const completeKey = `calm.profileDetailsComplete.v2.${userId}`;
+  const onClearChangeRef = useRef(onClearChange);
+  useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
+  useEffect(() => {
+    onClearChangeRef.current?.(active && mode === 'clear');
+  }, [active, mode]);
+  useEffect(() => () => { onClearChangeRef.current?.(false); }, []);
 
   useEffect(() => {
     let alive = true;
