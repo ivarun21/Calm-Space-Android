@@ -11,7 +11,7 @@ import {
   normalizeAdminRequestStatus,
 } from '@/lib/adminAccountSafety';
 import { changeUserRole, fetchAuthenticatorUserIds } from '@/lib/adminUpdates';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 
 type UsersLoad =
@@ -291,18 +291,24 @@ export const useAdminUsers = (activeTab: string, enabled = true) => {
     }
     void loadUsers().then(applyUsers);
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const channel = supabase
-      .channel(uniqueChannelName('admin_users_' + accountId))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' },
-        () => {
-          if (changingTypeNow.current) return;
-          if (timer) clearTimeout(timer);
-          timer = setTimeout(() => { void fetchUsers(); }, 1500);
-        })
-      .subscribe();
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName('admin_users_' + accountId))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' },
+          () => {
+            if (changingTypeNow.current) return;
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(() => { void fetchUsers(); }, 1500);
+          }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        // Dobara jude to beech ke profile changes pakad lo.
+        if (status === 'SUBSCRIBED') void fetchUsers();
+      },
+    );
     return () => {
       if (timer) clearTimeout(timer);
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [accountId, fetchUsers, loadUsers, applyUsers]);
 

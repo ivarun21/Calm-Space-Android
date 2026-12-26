@@ -16,7 +16,7 @@ import {
   showIncomingMessageNotification,
   syncAppBadgeCount,
 } from './notificationService';
-import { shouldCatchUp, shouldRetry, uniqueChannelName } from './realtimeChannel';
+import { shouldCatchUp, shouldRetry, subscribeWithResubscribe, uniqueChannelName } from './realtimeChannel';
 import { logger } from './logger';
 
 export interface IncomingMessageRow {
@@ -80,7 +80,7 @@ export function useUnreadMessageCount(): number {
 }
 
 let watcherUserId: string | null = null;
-let watcherChannel: ReturnType<typeof supabase.channel> | null = null;
+let stopWatcherRealtime: (() => void) | null = null;
 let appStateSub: { remove: () => void } | null = null;
 const notifiedIds = new Set<string>();
 
@@ -138,7 +138,8 @@ export function startUnreadMessageWatcher(userId: string): void {
   watcherUserId = userId;
   void refreshUnreadCount(userId);
 
-  watcherChannel = supabase
+  stopWatcherRealtime = subscribeWithResubscribe(
+    () => supabase
     .channel(uniqueChannelName(`unread_messages_${userId}`))
     .on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'messages',
@@ -167,12 +168,14 @@ export function startUnreadMessageWatcher(userId: string): void {
       event: 'DELETE', schema: 'public', table: 'messages',
     }, () => {
       void refreshUnreadCount(userId);
-    })
-    .subscribe((status) => {
+    }),
+    (channel) => supabase.removeChannel(channel),
+    (status) => {
       if (shouldCatchUp(status) || shouldRetry(status)) {
         void refreshUnreadCount(userId);
       }
-    });
+    },
+  );
 
   appStateSub = AppState.addEventListener('change', (state) => {
     if (state === 'active') void refreshUnreadCount(userId);
@@ -181,8 +184,8 @@ export function startUnreadMessageWatcher(userId: string): void {
 
 /** Stop on sign-out / account switch and clear the badge. */
 export function stopUnreadMessageWatcher(): void {
-  if (watcherChannel) void supabase.removeChannel(watcherChannel);
-  watcherChannel = null;
+  stopWatcherRealtime?.();
+  stopWatcherRealtime = null;
   appStateSub?.remove();
   appStateSub = null;
   watcherUserId = null;

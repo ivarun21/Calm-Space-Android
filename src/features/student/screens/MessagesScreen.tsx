@@ -1,7 +1,7 @@
 import { topSafePadding } from '@/lib/topSafePadding';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
-import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
+import { shouldCatchUp, shouldRetry, subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -336,7 +336,8 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     };
     const onInsert = scheduleReload;
     const onUpdate = scheduleReload;
-    const channel = supabase
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
       .channel(uniqueChannelName(`conversations_${profileId}`))
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
@@ -353,18 +354,20 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       .on('postgres_changes', {
         event: 'UPDATE', schema: 'public', table: 'messages',
         filter: `sender_id=eq.${profileId}`,
-      }, onUpdate)
-      .subscribe((status) => {
+      }, onUpdate),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
         // Reconnect catch-up turant, debounce ke bina.
         if (shouldCatchUp(status) || shouldRetry(status)) loadSentMessages();
-      });
+      },
+    );
 
     return () => {
       if (realtimeReloadTimerRef.current) {
         clearTimeout(realtimeReloadTimerRef.current);
         realtimeReloadTimerRef.current = null;
       }
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
     }, [profileId, loadSentMessages])
   );

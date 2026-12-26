@@ -21,7 +21,8 @@ import { Alert } from '@/lib/appAlert';
 import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { applyActiveSosFilter } from '@/lib/sosCount';
 
 type StudentLocation = NormalizedStudentLocation;
 
@@ -90,9 +91,10 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
       const loadEmergency = async () => {
         const rows: unknown[] = [];
         for (let from = 0; ; from += 500) {
-          const { data, error } = await supabase
-            .from('student_locations').select(LOCATION_SELECT)
-            .eq('status', 'active').eq('is_emergency', true)
+          // Emergency list wahi active SOS definition jo badge
+          // aur Overview ginte hain (lib/sosCount).
+          const { data, error } = await applyActiveSosFilter(supabase
+            .from('student_locations').select(LOCATION_SELECT))
             .order('shared_at', { ascending: false }).range(from, from + 499);
           if (error) return { rows, error };
           rows.push(...(data ?? []));
@@ -202,7 +204,8 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
         return next;
       });
     };
-    const channel = supabase
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
       .channel(uniqueChannelName('student_locations_admin_' + adminId))
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'student_locations' },
@@ -220,13 +223,20 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
             saveScreenCache(adminId, 'admin-locations', next);
             return next;
           });
-        })
-      .subscribe();
+        }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        // Dobara jude to beech ke SOS/location badlav pakad lo.
+        if (status === 'SUBSCRIBED' && active) {
+          void fetchStudentLocationsData(adminId).then(applyStudentLocations);
+        }
+      },
+    );
 
     return () => {
       active = false;
       if (activeAdminId.current === adminId) activeAdminId.current = null;
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [adminId, fetchStudentLocationsData, applyStudentLocations]);
 

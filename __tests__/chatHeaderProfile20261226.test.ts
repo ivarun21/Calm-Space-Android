@@ -13,8 +13,11 @@ describe('chat header profile, name and last seen', () => {
     expect(src).toContain(
       "visibleAlias || participantName || participantPublicName || 'User'",
     );
-    expect(src).toContain('lastSeenLabel(data.created_at)');
-    expect(src).toContain('lastSeenLabel(newMessage.created_at)');
+    // Presence ek hi shared rule se: aakhri message ka time
+    // rakho, label usePresenceLabel banata hai.
+    expect(src).toContain('setParticipantLastMessageAt(data.created_at)');
+    expect(src).toContain('setParticipantLastMessageAt(newMessage.created_at)');
+    expect(src).toContain('usePresenceLabel(participantLastMessageAt)');
     expect(src).not.toContain('Last message');
     expect(src).not.toContain("|| 'Chat'");
     // Admin wahi screen use karta hai, alag header nahi banta.

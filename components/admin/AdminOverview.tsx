@@ -14,6 +14,8 @@ import {
   filterAdminBookings, isCancellableBooking, normalizeAdminBooking,
 } from '@/lib/adminOverview';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
+import { applyActiveSosFilter } from '@/lib/sosCount';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { bookingStatusLabel } from '@/lib/bookingStatus';
 
 interface Props {
@@ -94,7 +96,8 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
     const [pending, sos, bookingResult] =
       await Promise.all([
         headCount('book_request', (q) => q.eq('status', 'pending')),
-        headCount('student_locations', (q) => q.eq('status', 'active').eq('is_emergency', true)),
+        // Active SOS ki ek hi definition (badge wali hi): lib/sosCount.
+        headCount('student_locations', (q) => applyActiveSosFilter(q)),
         supabase
           .from('book_request')
           .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, created_at')
@@ -152,6 +155,43 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
       await fetchOverview(requestSeq);
     })();
   }, [fetchOverview, accountId, cachedOverview]);
+
+  // SOS ginti badge ke saath-saath taaza rahe: location badle
+  // to realtime par, warna 60s poll par sirf SOS dobara gino
+  // (poori Overview/booking list dobara nahi aati). Channel
+  // band ho to khud resubscribe hota hai.
+  useEffect(() => {
+    if (!accountId) return;
+    let active = true;
+    const recountSos = async () => {
+      const sos = await headCount(
+        'student_locations', (q) => applyActiveSosFilter(q));
+      if (!active) return;
+      if (sos === null) {
+        setSosFresh(false);
+        return;
+      }
+      setCounts((prev) => ({ ...prev, sos }));
+      setSosFresh(true);
+    };
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName(`admin_overview_sos_${accountId}`))
+        .on('postgres_changes',
+          { event: '*', schema: 'public', table: 'student_locations' },
+          () => { void recountSos(); }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') void recountSos();
+      },
+    );
+    const timer = setInterval(() => { void recountSos(); }, 60_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      stopRealtime();
+    };
+  }, [accountId]);
 
   const visible = useMemo(
     () => filterAdminBookings(bookings, statusFilter, query),

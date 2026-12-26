@@ -7,7 +7,7 @@ import { AppState } from "react-native";
 import { ensureDailyMoodReminder, registerForPushNotificationsAsync } from "@/lib/notificationService";
 import { ACCOUNT_NOT_FOUND_NOTICE_KEY, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
 import { isAccountNotFoundError } from "@/lib/userError";
-import { uniqueChannelName } from "@/lib/realtimeChannel";
+import { subscribeWithResubscribe, uniqueChannelName } from "@/lib/realtimeChannel";
 import { clearLocalAccountData } from "@/lib/sessionLogout";
 import { runAppMaintenance } from "@/lib/appMaintenance";
 import { isAdminAccountEmail } from "@/lib/adminAccount";
@@ -169,7 +169,8 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         };
         void checkBlocked();
         const timer = setInterval(() => { void checkBlocked(); }, 180_000);
-        const channel = supabase
+        const stopRealtime = subscribeWithResubscribe(
+            () => supabase
             .channel(uniqueChannelName(`admin_block_watch_${sessionUserId}`))
             .on('postgres_changes', {
                 event: 'UPDATE', schema: 'public', table: 'profiles',
@@ -183,15 +184,17 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             }, (payload) => {
                 const oldId = (payload.old as { id?: string } | null)?.id;
                 if (!oldId || oldId === sessionUserId) void checkBlocked();
-            })
-            .subscribe((status) => {
+            }),
+            (channel) => supabase.removeChannel(channel),
+            (status) => {
                 // Socket toot ke jude to beech ka block change pakdo.
                 if (status === 'SUBSCRIBED') void checkBlocked();
-            });
+            },
+        );
         return () => {
             active = false;
             clearInterval(timer);
-            void supabase.removeChannel(channel);
+            stopRealtime();
         };
     }, [sessionUserId, sessionEmail]);
 

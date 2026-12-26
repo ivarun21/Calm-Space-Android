@@ -17,7 +17,7 @@ import {
   removePostFromList,
 } from '@/lib/communityOptimistic';
 import { Alert } from '@/lib/appAlert';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { requestEventPush } from '@/lib/notificationService';
 import { FEED_MAX_POSTS, mergePages, pageRange, PAGE_SIZE, trimFeed } from '@/lib/pagination';
 import {
@@ -493,21 +493,25 @@ export const useAdminCommunity = (activeTab: string = 'BuddyConnect') => {
         void fetchPosts(0, true);
       }
     };
-    const channel = supabase
-      .channel(uniqueChannelName('admin_community_posts_' + viewer))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
-        () => {
-          if (refreshTimer) clearTimeout(refreshTimer);
-          refreshTimer = setTimeout(refresh, 800);
-        }).subscribe((status) => {
-          // Reconnect par beech ke post changes ke liye ek baar refresh.
-          if (status === 'SUBSCRIBED') refresh();
-        });
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName('admin_community_posts_' + viewer))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
+          () => {
+            if (refreshTimer) clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(refresh, 800);
+          }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        // Reconnect par beech ke post changes ke liye ek baar refresh.
+        if (status === 'SUBSCRIBED') refresh();
+      },
+    );
     const pollTimer = setInterval(refresh, 45_000);
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(pollTimer);
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [activeTab, accountId, fetchPosts]);
 

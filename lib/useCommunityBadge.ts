@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 
 // Community tab ke upar red badge: jitni nayi post aayi hain,
 // utna number. Community kholte hi number saaf ho jata hai, phir
@@ -90,18 +90,23 @@ export function useCommunityBadge(userId: string | null | undefined) {
   useEffect(() => {
     void recount();
     if (!userId) return;
-    const channel = supabase
-      .channel(uniqueChannelName(`community_badge_${userId}`))
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'community_post' },
-        () => { void recount(); },
-      )
-      .subscribe();
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName(`community_badge_${userId}`))
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'community_post' },
+          () => { void recount(); },
+        ),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') void recount();
+      },
+    );
     const timer = setInterval(() => { void recount(); }, 60_000);
     return () => {
       clearInterval(timer);
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [userId, recount]);
 

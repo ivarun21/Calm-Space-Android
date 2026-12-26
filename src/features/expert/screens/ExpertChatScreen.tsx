@@ -7,10 +7,11 @@ import { logger } from '@/lib/logger';
 import { recordAudit } from '@/lib/integrity';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { presenceLabel, withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { usePresenceLabel } from '@/lib/usePresenceLabel';
 import { QuotedBlock, ReplyBar, SwipeToReply } from '@/components/chat/ReplyQuote';
 import { messagesById, quoteFor, toReplyTarget, type ReplyTarget } from '@/lib/chatReply';
-import { shouldCatchUp, shouldRetry , uniqueChannelName } from '@/lib/realtimeChannel';
+import { shouldCatchUp, shouldRetry, subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import {
@@ -348,23 +349,28 @@ export default function ExpertChatPage() {
             if (isNearBottomRef.current) scrollToLatest(true);
         };
 
-        const channel = supabase
-            .channel(uniqueChannelName(`expert_chat_${expertId}_${studentId}_${retryCount}`))
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'messages',
-                filter: `receiver_id=eq.${expertId}`,
-            }, onMessageInserted)
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'messages',
-                filter: `sender_id=eq.${expertId}`,
-            }, onMessageInserted)
-            .subscribe((status) => {
+        // Channel band/error ho to backoff ke saath khud dobara
+        // judta hai; 60s poll backup pehle jaisa hi hai.
+        const stopRealtime = subscribeWithResubscribe(
+            () => supabase
+                .channel(uniqueChannelName(`expert_chat_${expertId}_${studentId}_${retryCount}`))
+                .on('postgres_changes', {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `receiver_id=eq.${expertId}`,
+                }, onMessageInserted)
+                .on('postgres_changes', {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `sender_id=eq.${expertId}`,
+                }, onMessageInserted),
+            (channel) => supabase.removeChannel(channel),
+            (status) => {
                 if (shouldCatchUp(status) || shouldRetry(status)) void loadMessages();
-            });
+            },
+        );
 
         setActiveChatSenderId(studentId);
         // Login wala unlock khatm hote hi chat dobara load:
@@ -385,7 +391,7 @@ export default function ExpertChatPage() {
                 clearTimeout(scrollTimeoutRef.current);
                 scrollTimeoutRef.current = null;
             }
-            void supabase.removeChannel(channel);
+            stopRealtime();
         };
     }, [chatKey, expertId, studentId, scrollToLatest, retryCount]));
 
@@ -548,12 +554,13 @@ export default function ExpertChatPage() {
         });
     }, []);
 
-    // Student ka aakhri message 5 minute ke andar aaya ho to Online.
-    const studentPresence = useMemo(() => {
-        const lastStudentMessageAt = [...visibleMessages].reverse()
-            .find(message => message.sender_id === studentId)?.created_at ?? null;
-        return presenceLabel(lastStudentMessageAt);
-    }, [visibleMessages, studentId]);
+    // Online/Last seen ek hi shared rule se (Student chat jaisa
+    // hi 150s window), timer ke saath: window khatm hote hi
+    // label khud Last seen ho jata hai, stale Online nahi rehta.
+    const lastStudentMessageAt = useMemo(() => [...visibleMessages].reverse()
+        .find(message => message.sender_id === studentId)?.created_at ?? null,
+    [visibleMessages, studentId]);
+    const studentPresence = usePresenceLabel(lastStudentMessageAt);
     const chatBodyState = resolveChatBodyState({
         messageCount: visibleMessages.length,
         initialLoadDone: !loading && chatKey !== null &&

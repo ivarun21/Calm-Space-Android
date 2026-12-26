@@ -67,7 +67,7 @@ describe('speed fixes code mein hain', () => {
     const fetchPart = src.slice(start, src.indexOf('useEffect', start));
     expect(fetchPart).not.toContain('getUser');
     expect(src).toContain('const LOCATION_PAGE_SIZE = 50;');
-    expect(fetchPart).toContain(".eq('is_emergency', true)");
+    expect(fetchPart).toContain('applyActiveSosFilter(supabase');
     expect(fetchPart).toContain('.range(0, wanted - 1)');
     expect(fetchPart).not.toContain("select('*')");
   });

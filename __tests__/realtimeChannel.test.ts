@@ -5,6 +5,7 @@ describe('realtime channel status', () => {
     expect(shouldCatchUp('CLOSED')).toBe(false);
     expect(shouldRetry('CHANNEL_ERROR')).toBe(true);
     expect(shouldRetry('TIMED_OUT')).toBe(true);
+    expect(shouldRetry('CLOSED')).toBe(true);
     expect(shouldRetry('SUBSCRIBED')).toBe(false);
   });
 });

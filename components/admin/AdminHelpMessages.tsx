@@ -11,7 +11,7 @@ import { profilePics } from '@/constants/ProfilePhotos';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { isContentReportFallbackMessage } from '@/lib/contentReportFallback';
 
 // Help messages pehle Settings mein the; 26 Dec 2026 ko Varun ke
@@ -150,14 +150,20 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
     if (!adminId) return;
 
     void loadHelpMessages(adminId).then(applyHelpMessages);
-    const channel = supabase
-      .channel(uniqueChannelName('admin_help_messages_' + adminId))
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'help',
-      }, () => { void fetchHelpMessages(true); })
-      .subscribe();
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName('admin_help_messages_' + adminId))
+        .on('postgres_changes', {
+          event: '*', schema: 'public', table: 'help',
+        }, () => { void fetchHelpMessages(true); }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        // Dobara jude to beech ke help messages pakad lo.
+        if (status === 'SUBSCRIBED') void fetchHelpMessages(true);
+      },
+    );
 
-    return () => { void supabase.removeChannel(channel); };
+    return () => { stopRealtime(); };
   }, [adminId, fetchHelpMessages, loadHelpMessages, applyHelpMessages]);
 
   const [deletingHelpId, setDeletingHelpId] = useState<string | null>(null);

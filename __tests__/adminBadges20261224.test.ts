@@ -19,7 +19,8 @@ describe('admin badges 2026-12-24', () => {
     const hook = read('lib/useAdminBadges.ts');
     expect(hook).toContain("headCount('help',");
     expect(hook).toContain("headCount('student_locations'");
-    expect(hook).toContain("q.eq('status', 'active')");
+    // Location badge = active SOS (Overview wali hi definition).
+    expect(hook).toContain('applyActiveSosFilter(q)');
     // Naya aane par bhi, delete/inactive par bhi recount.
     expect(hook).toContain("event: '*', schema: 'public', table: 'help'");
     expect(hook).toContain("event: '*', schema: 'public', table: 'student_locations'");

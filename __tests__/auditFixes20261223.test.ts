@@ -16,7 +16,7 @@ describe('audit fixes 2026-12-23', () => {
 
   it('emergency location poora aata hai, baaki load-more', () => {
     const s = read('src/features/admin/screens/AdminLocationScreen.tsx');
-    expect(s).toContain(".eq('is_emergency', true)");
+    expect(s).toContain('applyActiveSosFilter(supabase');
     expect(s).toContain('Load older locations');
     expect(s).not.toContain('MAX_LOCATIONS');
   });

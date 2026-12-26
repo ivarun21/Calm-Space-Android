@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { applyActiveSosFilter } from '@/lib/sosCount';
 import { CONTENT_REPORT_FALLBACK_PATTERN } from '@/lib/contentReportFallback';
 
 // Support Team ke red-dot number: Moderation ke teeno upper
 // button par apni-apni ginti — Reports (pending), Location
-// (active) aur Help. Report fallback wali help rows Reports
+// (active SOS: status active + is_emergency, Overview ke
+// Emergency card wali hi definition — aam location share is
+// ginti mein nahi) aur Help. Report fallback wali help rows Reports
 // mein ginti hain, Help mein nahi, taaki report kahin gayab
 // na ho aur double bhi na gine. Naya aate hi number badhta
 // hai, delete/inactive/reviewed hote hi ghat jata hai, kyunki
@@ -61,7 +64,7 @@ export function useAdminBadges(
     const [help, locations, reports, fallbackReports] = await Promise.all([
       headCount('help', (q) =>
         q.not('message', 'ilike', CONTENT_REPORT_FALLBACK_PATTERN)),
-      headCount('student_locations', (q) => q.eq('status', 'active')),
+      headCount('student_locations', (q) => applyActiveSosFilter(q)),
       headCount('content_reports', (q) => q.eq('status', 'pending')),
       headCount('help', (q) =>
         q.ilike('message', CONTENT_REPORT_FALLBACK_PATTERN)),
@@ -87,7 +90,8 @@ export function useAdminBadges(
   useEffect(() => {
     if (!enabled || !userId) return;
     void recount();
-    const channel = supabase
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
       .channel(uniqueChannelName(`admin_badges_${userId}`))
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'help' },
@@ -97,12 +101,16 @@ export function useAdminBadges(
         () => { void recount(); })
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'content_reports' },
-        () => { void recount(); })
-      .subscribe();
+        () => { void recount(); }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        if (status === 'SUBSCRIBED') void recount();
+      },
+    );
     const timer = setInterval(() => { void recount(); }, 60_000);
     return () => {
       clearInterval(timer);
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [enabled, userId, recount]);
 

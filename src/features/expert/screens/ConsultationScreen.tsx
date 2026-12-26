@@ -28,7 +28,7 @@ import {
 } from '@/lib/chatClearStorage';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
@@ -247,7 +247,8 @@ export default function ConsultationPage() {
     useEffect(() => {
         if (!profile) return;
 
-        const channel = supabase
+        const stopRealtime = subscribeWithResubscribe(
+            () => supabase
             .channel(uniqueChannelName(`expert_messages_${profile.id}`))
             .on(
                 'postgres_changes',
@@ -288,13 +289,20 @@ export default function ConsultationPage() {
                         msg.id === updatedMessage.id ? updatedMessage : msg
                     ));
                 }
-            )
-            .subscribe();
+            ),
+            (channel) => supabase.removeChannel(channel),
+            (status) => {
+                // Dobara jude to beech ke messages pakad lo.
+                if (status === 'SUBSCRIBED') {
+                    void loadMessagesData(profile.id).then(applyMessages);
+                }
+            },
+        );
 
         return () => {
-            supabase.removeChannel(channel);
+            stopRealtime();
         };
-    }, [profile]);
+    }, [profile, loadMessagesData, applyMessages]);
 
 
     const senderTypeIcon = (type?: string | null) => {

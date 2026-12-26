@@ -17,7 +17,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import * as DocumentPicker from 'expo-document-picker';
 import { Alert } from '@/lib/appAlert';
 import { ResourceUploadError, uploadLearningResource, validateResourceInput } from '@/lib/resourceUpload';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { AutoRetry } from '@/components/AutoRetry';
@@ -234,26 +234,29 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     // Channel scoped to this user: a shared name collides when the
     // student and expert screens (or a remount) overlap, and
     // removeChannel fully releases it instead of leaving a zombie.
-    const channel = supabase
-      .channel(uniqueChannelName(`library_changes_${userId}`))
-      .on('postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'library'
-        },
-        () => {
-          logger.debug('Library resource change detected');
-          // Reload resources when changes occur
-          refetchResources();
-        }
-      )
-      .subscribe((status) => {
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName(`library_changes_${userId}`))
+        .on('postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'library'
+          },
+          () => {
+            logger.debug('Library resource change detected');
+            // Reload resources when changes occur
+            refetchResources();
+          }
+        ),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
         if (status === 'SUBSCRIBED') refetchResources();
-      });
+      },
+    );
 
     return () => {
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [userId, refetchResources]);
 

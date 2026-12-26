@@ -36,7 +36,9 @@ describe('message dusre ki key na ho tab bhi jaye (20 Dec 2026)', () => {
 describe('Emergency Alert sirf active SOS par (20 Dec 2026)', () => {
   it('ginti status active aur emergency wali hi hai', () => {
     const src = read('components/admin/AdminOverview.tsx');
-    expect(src).toContain("eq('status', 'active').eq('is_emergency', true)");
+    expect(src).toContain('applyActiveSosFilter(q)');
+    expect(read('lib/sosCount.ts')).toContain(
+      "eq('status', 'active').eq('is_emergency', true)");
     expect(src).toContain('No active SOS');
     expect(src).not.toContain('SOS shared in last 24 hours');
   });

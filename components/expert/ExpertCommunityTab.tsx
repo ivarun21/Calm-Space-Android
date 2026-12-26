@@ -12,7 +12,7 @@ import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { authorRoleLabel } from '@/lib/expertCommunityAuthor';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { AutoRetry } from '@/components/AutoRetry';
 
 const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComments, onOpenPostMenu, onOpenAuthor }: {
@@ -145,20 +145,24 @@ export const ExpertCommunityTab = ({
     if (!currentUserId || !active) return;
     const viewerId = currentUserId;
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-    const channel = supabase
-      .channel(uniqueChannelName('expert_community_posts_' + viewerId))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
-        () => {
-          if (refreshTimer) clearTimeout(refreshTimer);
-          refreshTimer = setTimeout(() => {
-            void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
-          }, 800);
-        }).subscribe((status) => {
-          // Reconnect par beech ke post changes ke liye ek baar refresh.
-          if (status === 'SUBSCRIBED') {
-            void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
-          }
-        });
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName('expert_community_posts_' + viewerId))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
+          () => {
+            if (refreshTimer) clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(() => {
+              void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
+            }, 800);
+          }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        // Reconnect par beech ke post changes ke liye ek baar refresh.
+        if (status === 'SUBSCRIBED') {
+          void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] });
+        }
+      },
+    );
     // Realtime kabhi band/miss ho jaye to bhi nayi post apne aap
     // aa jaye: tab khula ho tab har 45 second me ek baar peeche
     // se refresh, user ko kuch dabana nahi padta.
@@ -168,7 +172,7 @@ export const ExpertCommunityTab = ({
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(pollTimer);
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [currentUserId, queryClient, active]);
   return (

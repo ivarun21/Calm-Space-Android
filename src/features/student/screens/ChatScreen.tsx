@@ -39,8 +39,9 @@ import { INPUT_LIMITS } from '@/lib/inputSafety';
 import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
-import { lastSeenLabel, withDateSeparators, type ChatListItem } from '@/lib/chatDates';
-import { shouldCatchUp, shouldRetry, uniqueChannelName } from '@/lib/realtimeChannel';
+import { withDateSeparators, type ChatListItem } from '@/lib/chatDates';
+import { usePresenceLabel } from '@/lib/usePresenceLabel';
+import { shouldCatchUp, shouldRetry, subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -290,8 +291,13 @@ export default function Chat() {
   const [isSending, setIsSending] = useState(false);
   // State updates are asynchronous: guard rapid taps before the next render.
   const sendRequestInFlight = useRef(false);
-  const [participantOnline, setParticipantOnline] = useState(false);
-  const [participantLastSeen, setParticipantLastSeen] = useState<string | null>(null);
+  // Presence ka sirf aakhri aaye message ka time rakho; Online/
+  // Last seen ka label ek hi shared rule (usePresenceLabel) se
+  // banta hai, Expert chat jaisa hi, timer ke saath.
+  const [participantLastMessageAt, setParticipantLastMessageAt] =
+    useState<string | null>(null);
+  const participantPresence = usePresenceLabel(participantLastMessageAt);
+  const participantOnline = participantPresence === 'Online';
   const [alias, setAlias] = useState<string | null>(null);
   const [aliasOwnerKey, setAliasOwnerKey] = useState<string | null>(null);
   const visibleAlias = chatKey && aliasOwnerKey === chatKey ? alias : null;
@@ -310,8 +316,7 @@ export default function Chat() {
     setFailedChatKey(null);
     setNewMessage('');
     setReplyTarget(null);
-    setParticipantOnline(false);
-    setParticipantLastSeen(null);
+    setParticipantLastMessageAt(null);
   }
 
   useEffect(() => {
@@ -326,7 +331,6 @@ export default function Chat() {
   const flatListRef = useRef<FlatList>(null);
   // Auto-scroll on new messages only while the reader is at the bottom.
   const isNearBottomRef = useRef(true);
-  const onlineTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Memoized functions for better performance
@@ -414,36 +418,15 @@ export default function Chat() {
         .limit(1)
         .maybeSingle();
       if (activeChatKeyRef.current !== key || request !== latestStatusRequest.current) return;
-      if (error || !data?.created_at) {
-        setParticipantOnline(false);
-        setParticipantLastSeen(null);
+      if (error || !data?.created_at ||
+          !Number.isFinite(Date.parse(data.created_at))) {
+        setParticipantLastMessageAt(null);
         return;
       }
-
-      const timestamp = Date.parse(data.created_at);
-      const seconds = (Date.now() - timestamp) / 1000;
-      if (!Number.isFinite(seconds) || seconds < 0) {
-        setParticipantOnline(false);
-        setParticipantLastSeen(null);
-        return;
-      }
-      if (seconds <= 60) {
-        setParticipantOnline(true);
-        setParticipantLastSeen(null);
-        if (onlineTimeoutRef.current) clearTimeout(onlineTimeoutRef.current);
-        onlineTimeoutRef.current = setTimeout(() => {
-          if (activeChatKeyRef.current !== key) return;
-          setParticipantOnline(false);
-          setParticipantLastSeen(lastSeenLabel(data.created_at));
-        }, 90 * 1000);
-      } else {
-        setParticipantOnline(false);
-        setParticipantLastSeen(lastSeenLabel(data.created_at));
-      }
+      setParticipantLastMessageAt(data.created_at);
     } catch {
       if (activeChatKeyRef.current === key && request === latestStatusRequest.current) {
-        setParticipantOnline(false);
-        setParticipantLastSeen(null);
+        setParticipantLastMessageAt(null);
       }
     }
   }, [signedInUserId, resolvedParticipantId, chatKey]);
@@ -633,42 +616,35 @@ export default function Chat() {
           // Incoming while this chat is open: no local notification
           // (the message is already on screen).
           if (newMessage.sender_id === resolvedParticipantId) {
-            setParticipantOnline(true);
-            setParticipantLastSeen(null);
+            setParticipantLastMessageAt(newMessage.created_at);
             void markIncomingAsRead(owner, contact, key);
-
-            if (onlineTimeoutRef.current) clearTimeout(onlineTimeoutRef.current);
-            onlineTimeoutRef.current = setTimeout(() => {
-              if (activeChatKeyRef.current !== key) return;
-              setParticipantOnline(false);
-              setParticipantLastSeen(lastSeenLabel(newMessage.created_at));
-            }, 90 * 1000);
           }
     };
 
-    const channel = supabase
-      .channel(uniqueChannelName(`chat_messages_${owner}_${contact}`))
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `receiver_id=eq.${owner}`,
-      }, onMessageInserted)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `sender_id=eq.${owner}`,
-      }, onMessageInserted)
-      .subscribe((status) => {
+    // Channel band/error ho to backoff ke saath khud dobara
+    // judta hai; 60s poll backup pehle jaisa hi hai.
+    return subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName(`chat_messages_${owner}_${contact}`))
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `receiver_id=eq.${owner}`,
+        }, onMessageInserted)
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `sender_id=eq.${owner}`,
+        }, onMessageInserted),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
         // Catch up on connect/reconnect; poll faster while socket is down.
         if (shouldCatchUp(status)) void loadChatMessages();
         else if (shouldRetry(status)) void loadChatMessages();
-      });
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+      },
+    );
   }, [signedInUserId, resolvedParticipantId, chatKey, loadChatMessages,
     markIncomingAsRead]);
 
@@ -900,10 +876,6 @@ export default function Chat() {
           clearInterval(autoRefreshIntervalRef.current);
           autoRefreshIntervalRef.current = null;
         }
-        if (onlineTimeoutRef.current) {
-          clearTimeout(onlineTimeoutRef.current);
-          onlineTimeoutRef.current = null;
-        }
         unsubscribeOnline();
         unsubscribeUnlock();
         unsubscribe?.();
@@ -1098,7 +1070,7 @@ export default function Chat() {
               {participantOnline ? (
                 <View style={styles.onlineDot} />
               ) : null}
-              <Text style={[styles.headerStatus, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{participantOnline ? 'Online' : (participantLastSeen || '')}</Text>
+              <Text style={[styles.headerStatus, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{participantPresence}</Text>
             </View>
           </View>
         </TouchableOpacity>

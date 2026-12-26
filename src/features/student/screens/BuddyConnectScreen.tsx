@@ -45,7 +45,7 @@ import { CommunityMediaSourceButtons } from '@/components/community/CommunityMed
 import { isOwnedCommunityPost, isConfirmedCommunityPostInsert, isConfirmedCommunityCommentInsert, isConfirmedCommunityPostDelete, getOwnedCommunityMediaPath, normalizeJoinedProfile } from '@/lib/communitySafety';
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
-import { uniqueChannelName } from '@/lib/realtimeChannel';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -206,22 +206,26 @@ export default function BuddyConnect() {
     setCommunityOpen(id, true);
     void markCommunitySeen(id);
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-    const channel = supabase.channel(uniqueChannelName('community_posts_' + id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
-        () => {
-          if (accountRef.current !== id) return;
-          if (refreshTimer) clearTimeout(refreshTimer);
-          refreshTimer = setTimeout(() => {
-            if (accountRef.current === id) {
-              void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
-            }
-          }, 800);
-        }).subscribe((status) => {
-          // Reconnect par beech ke post changes ke liye ek baar refresh.
-          if (status === 'SUBSCRIBED' && accountRef.current === id) {
-            void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
-          }
-        });
+    const stopRealtime = subscribeWithResubscribe(
+      () => supabase.channel(uniqueChannelName('community_posts_' + id))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' },
+          () => {
+            if (accountRef.current !== id) return;
+            if (refreshTimer) clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(() => {
+              if (accountRef.current === id) {
+                void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
+              }
+            }, 800);
+          }),
+      (channel) => supabase.removeChannel(channel),
+      (status) => {
+        // Reconnect par beech ke post changes ke liye ek baar refresh.
+        if (status === 'SUBSCRIBED' && accountRef.current === id) {
+          void queryClient.invalidateQueries({ queryKey: ['community_posts', id] });
+        }
+      },
+    );
     // Realtime kabhi band/miss ho jaye to bhi nayi post apne aap
     // aa jaye: screen khuli ho tab har 45 second me ek baar
     // peeche se refresh, user ko kuch dabana nahi padta.
@@ -235,7 +239,7 @@ export default function BuddyConnect() {
       void markCommunitySeen(id);
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(pollTimer);
-      void supabase.removeChannel(channel);
+      stopRealtime();
     };
   }, [viewerId, queryClient]));
 
