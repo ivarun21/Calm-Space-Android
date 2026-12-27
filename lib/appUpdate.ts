@@ -24,8 +24,8 @@ export const PLAY_STORE_WEB_URL =
 
 // Abhi ka release. Constants se asal version na mile to yehi maana
 // jata hai taaki purani setting se koi galti se block na ho.
-export const CURRENT_VERSION_FALLBACK_CODE = 23;
-export const CURRENT_VERSION_FALLBACK_NAME = '2.0.3';
+export const CURRENT_VERSION_FALLBACK_CODE = 24;
+export const CURRENT_VERSION_FALLBACK_NAME = '2.0.4';
 
 export interface AppVersionConfig {
   latestVersionCode: number;
@@ -71,6 +71,11 @@ export function decideAppUpdate(
   if (!config) return { kind: 'none' };
   const current = positiveInt(currentVersionCode);
   if (current === null) return { kind: 'none' };
+  // Pichhla version (latest se ek peeche, jaise 23 jab latest 24
+  // hai) kabhi force par nahi atkega: Play Store par update kuch
+  // phone par der se dikhta hai, isliye use sirf soft banner milega
+  // taaki update dikhe bhi aur app chale bhi. Usse purana force.
+  if (current === config.latestVersionCode - 1) return { kind: 'optional', config };
   if (current < config.minSupportedVersionCode) return { kind: 'force', config };
   if (current < config.latestVersionCode) return { kind: 'optional', config };
   return { kind: 'none' };

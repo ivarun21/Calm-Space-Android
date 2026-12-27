@@ -80,7 +80,8 @@ describe('app update check', () => {
     const compulsory = {
       latestVersionCode: 21, minSupportedVersionCode: 21, updateMessage: null,
     };
-    expect(decideAppUpdate(20, compulsory).kind).toBe('force');
+    expect(decideAppUpdate(20, compulsory).kind).toBe('optional');
+    expect(decideAppUpdate(19, compulsory).kind).toBe('force');
     expect(decideAppUpdate(16, compulsory).kind).toBe('force');
     expect(decideAppUpdate(21, compulsory)).toEqual({ kind: 'none' });
     // Uske baad sirf latest badha: normal banner, Later chalega.
@@ -90,11 +91,13 @@ describe('app update check', () => {
     expect(decideAppUpdate(21, normal).kind).toBe('optional');
     expect(decideAppUpdate(23, normal).kind).toBe('optional');
     expect(decideAppUpdate(24, normal)).toEqual({ kind: 'none' });
-    // App zyada purana ho jaye to minimum phir badha: Update Now.
+    // Latest/min dono 24: pichhla 23 soft banner (atkega nahi,
+    // Play par update der se dikhta hai), 22 se purana force.
     const tooOld = {
       latestVersionCode: 24, minSupportedVersionCode: 24, updateMessage: null,
     };
-    expect(decideAppUpdate(23, tooOld).kind).toBe('force');
+    expect(decideAppUpdate(23, tooOld).kind).toBe('optional');
+    expect(decideAppUpdate(22, tooOld).kind).toBe('force');
     expect(decideAppUpdate(24, tooOld)).toEqual({ kind: 'none' });
   });
 
@@ -107,14 +110,14 @@ describe('app update check', () => {
     await cacheAppVersionConfig(compulsory);
     const cached = await readCachedAppVersionConfig();
     expect(cached).toEqual(compulsory);
-    expect(decideAppUpdate(20, cached).kind).toBe('force');
+    expect(decideAppUpdate(19, cached).kind).toBe('force');
   });
 
   it('agla version code 24 hai aur fallback usi se mila hai', () => {
     const appJson = JSON.parse(
       fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8'),
     ) as { expo: { version: string; android: { versionCode: number } } };
-    expect(appJson.expo.android.versionCode).toBe(27);
+    expect(appJson.expo.android.versionCode).toBe(24);
     expect(CURRENT_VERSION_FALLBACK_CODE).toBe(appJson.expo.android.versionCode);
     expect(CURRENT_VERSION_FALLBACK_NAME).toBe(appJson.expo.version);
   });
