@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@expo/app-integrity": "~58.0.2",
+    "@expo/config-plugins": "^58.0.14",
     "@expo/metro-runtime": "~58.0.19",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "2.2.0",

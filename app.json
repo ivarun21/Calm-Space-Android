@@ -185,7 +185,8 @@
       ],
       "./plugins/withCameraPermission",
       "./plugins/withOta",
-      "./plugins/withGoogleServices"
+      "./plugins/withGoogleServices",
+      "./plugins/withGradleMemory"
     ],
     "experiments": {
       "typedRoutes": true
