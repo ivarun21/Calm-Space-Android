@@ -21,15 +21,11 @@ describe('google-services har prebuild par pakka (26 Dec 2026)', () => {
     expect(plugin).toContain("apply plugin: 'com.google.gms.google-services'");
   });
 
-  it('token haalat Settings footer mein dikhti hai, token khud nahi', () => {
-    const service = read('lib/notificationService.ts');
-    expect(service).toContain('PUSH_STATUS_KEY');
-    expect(service).toContain("recordPushStatus('Notifications on')");
+  it('Settings footer mein sirf version, notification haalat nahi', () => {
     const footer = read('components/settings/AppVersionFooter.tsx');
-    expect(footer).toContain('PUSH_STATUS_KEY');
-    // Line kabhi gayab nahi: haalat save na hui ho to bhi
-    // setup pending dikhe, warna OTA aaya ya nahi pata nahi chalta.
-    expect(footer).toContain("useState('Notifications setup pending')");
+    expect(footer).toContain('currentAppVersion');
+    expect(footer).not.toContain('PUSH_STATUS_KEY');
+    expect(footer).not.toContain('Notifications');
     const ota = read('lib/ota.ts');
     expect(ota).toContain('fetched.isNew || result.isAvailable');
   });
