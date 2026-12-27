@@ -208,8 +208,11 @@ async function registerPushToken(userId: string): Promise<string | null> {
 
     // Direct Firebase: device ka apna FCM token save hota hai,
     // Expo push service istemal nahi hoti (Expo credentials/
-    // keystore ki zaroorat nahi). Android par type 'fcm' aata
-    // hai; google-services.json build mein hona chahiye.
+    // keystore ki zaroorat nahi). Android par token type
+    // 'android' aata hai (kuch version 'fcm' bhi dete hain),
+    // data hi asal FCM token hota hai; google-services.json
+    // build mein hona chahiye. 27 Dec 2026 ko sirf 'fcm'
+    // maan-ne se token save hi nahi ho raha tha.
     // Pehli koshish kabhi-kabhi Firebase taiyaar hone se pehle
     // fail ho jaati hai; teen koshish karo, warna token kabhi
     // save nahi hota aur band-app notification nahi aata.
@@ -231,7 +234,8 @@ async function registerPushToken(userId: string): Promise<string | null> {
       );
       return null;
     }
-    if (Platform.OS === 'android' && deviceToken.type !== 'fcm') {
+    if (Platform.OS === 'android' &&
+        deviceToken.type !== 'android' && deviceToken.type !== 'fcm') {
       await recordPushStatus(
         `Notifications setup pending (token type ${deviceToken.type})`,
       );

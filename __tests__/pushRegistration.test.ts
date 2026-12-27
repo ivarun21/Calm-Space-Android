@@ -61,7 +61,8 @@ describe('push token registration', () => {
     jest.clearAllMocks();
     channel.mockResolvedValue(undefined);
     getPermissions.mockResolvedValue({ granted: true });
-    getToken.mockResolvedValue({ type: 'fcm', data: 'fcm-device-token-1234567890' });
+    // Asal phone par type 'android' aata hai (27 Dec 2026).
+    getToken.mockResolvedValue({ type: 'android', data: 'fcm-device-token-1234567890' });
     authGetUser.mockResolvedValue({ data: { user: { id: 'user-one' } }, error: null });
     from.mockReturnValue({ upsert });
     upsert.mockResolvedValue({ error: null });
@@ -89,6 +90,20 @@ describe('push token registration', () => {
   it('direct FCM device token leta hai, Expo project ID nahi chahiye', async () => {
     await registerForPushNotificationsAsync('user-one');
     expect(getToken).toHaveBeenCalledWith();
+  });
+
+  it("token type 'android' accept karke platform android save karta hai", async () => {
+    expect(await registerForPushNotificationsAsync('user-one')).toBe('fcm-device-token-1234567890');
+    expect(upsert).toHaveBeenCalledWith(
+      { user_id: 'user-one', push_token: 'fcm-device-token-1234567890', platform: 'android' },
+      { onConflict: 'user_id,push_token' },
+    );
+  });
+
+  it("token type 'fcm' bhi accept karta hai", async () => {
+    getToken.mockResolvedValue({ type: 'fcm', data: 'fcm-device-token-1234567890' });
+    expect(await registerForPushNotificationsAsync('user-one')).toBe('fcm-device-token-1234567890');
+    expect(upsert).toHaveBeenCalled();
   });
 
   it('does not report a token as registered when database persistence fails', async () => {
