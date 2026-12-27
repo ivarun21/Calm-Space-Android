@@ -368,10 +368,17 @@ serve(async (req) => {
       .filter(isFcmToken))]
     if (!fcmTokens.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
 
-    // Message ka content kabhi nahi, sirf naam-jaisa fixed text.
+    // Message ka content kabhi nahi, sirf bhejne wale ka naam.
+    // Naam client se nahi, server par sender ki profile se aata
+    // hai; naam na mile to purana fixed text hi jayega.
+    const { data: senderProfile } = await supabase.from('profiles')
+      .select('name').eq('id', auth.user.id).maybeSingle()
+    const senderName = typeof senderProfile?.name === 'string'
+      ? senderProfile.name.trim().replace(/\s+/g, ' ').slice(0, 60)
+      : ''
     const result = await sendFcm(fcmAccount, fcmTokens, {
-      title: 'New message',
-      body: 'You have a new message',
+      title: senderName || 'New message',
+      body: 'Sent you a message',
       channelId: 'messages',
       data: { type: 'message', senderId: auth.user.id },
     })

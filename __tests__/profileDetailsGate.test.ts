@@ -58,7 +58,8 @@ describe('compulsory profile details gate', () => {
     const server = read('supabase/functions/send-push/index.ts');
     expect(local).toContain("body: 'Sent you a message'");
     expect(local).toContain("title: 'Mood check-in'");
-    expect(server).toContain("title: 'New message'");
+    expect(server).toContain("title: senderName || 'New message'");
+    expect(server).toContain("body: 'Sent you a message'");
     expect(server).toContain("title = 'New announcement'");
     expect(server).toContain("title = 'New community post'");
     expect(/[\u0900-\u097F]/.test(local + server)).toBe(false);
