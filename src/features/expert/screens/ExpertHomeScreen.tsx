@@ -405,7 +405,7 @@ export default function ExpertHome() {
                 <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FEFCFF' }} />
               </TouchableOpacity>
             </View>
-            <Text style={{ color: '#171233', fontSize: 32, fontWeight: '800', marginTop: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
+            <Text style={{ color: '#171233', fontSize: 30, fontWeight: '800', marginTop: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
             <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6 }}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
             </ScreenHeader>
 
