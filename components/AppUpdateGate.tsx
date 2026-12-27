@@ -14,7 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { CRISIS_HELPLINES, crisisHelplineTelUrl } from '@/lib/crisisHelplines';
 import { callHelpline } from '@/lib/callHelpline';
 import {
-  currentAppVersion,
+  readEffectiveAppVersion,
   decideAppUpdate,
   fetchAppVersionConfig,
   isUpdateSnoozed,
@@ -47,11 +47,11 @@ export default function AppUpdateGate() {
       // taaza setting aakar use badal degi.
       const cached = await readCachedAppVersionConfig();
       if (cached) {
-        const cachedDecision = decideAppUpdate(currentAppVersion().code, cached);
+        const cachedDecision = decideAppUpdate((await readEffectiveAppVersion()).code, cached);
         if (cachedDecision.kind === 'force') setDecision(cachedDecision);
       }
       const config = await fetchAppVersionConfig();
-      const next = decideAppUpdate(currentAppVersion().code, config);
+      const next = decideAppUpdate((await readEffectiveAppVersion()).code, config);
       if (next.kind === 'optional') {
         const snooze = await readUpdateSnooze();
         if (isUpdateSnoozed(snooze, next.config.latestVersionCode, Date.now())) {

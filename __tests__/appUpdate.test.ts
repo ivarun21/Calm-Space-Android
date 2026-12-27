@@ -1,8 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import {
-  CURRENT_VERSION_FALLBACK_CODE,
-  CURRENT_VERSION_FALLBACK_NAME,
+  effectiveAppVersion,
   PLAY_STORE_MARKET_URL,
   PLAY_STORE_WEB_URL,
   UPDATE_SNOOZE_MS,
@@ -113,13 +110,16 @@ describe('app update check', () => {
     expect(decideAppUpdate(19, cached).kind).toBe('force');
   });
 
-  it('agla version code 24 hai aur fallback usi se mila hai', () => {
-    const appJson = JSON.parse(
-      fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8'),
-    ) as { expo: { version: string; android: { versionCode: number } } };
-    expect(appJson.expo.android.versionCode).toBe(24);
-    expect(CURRENT_VERSION_FALLBACK_CODE).toBe(appJson.expo.android.versionCode);
-    expect(CURRENT_VERSION_FALLBACK_NAME).toBe(appJson.expo.version);
+  it('Firebase wala 24 dikhega, bina Firebase 23 soft banner', () => {
+    expect(effectiveAppVersion({ code: 23, name: '2.0.3' }, true))
+      .toEqual({ code: 24, name: '2.0.4' });
+    expect(effectiveAppVersion({ code: 23, name: '2.0.3' }, false))
+      .toEqual({ code: 23, name: '2.0.3' });
+    expect(effectiveAppVersion({ code: 24, name: '2.0.4' }, false))
+      .toEqual({ code: 24, name: '2.0.4' });
+    const latest24 = { latestVersionCode: 24, minSupportedVersionCode: 24, updateMessage: null };
+    expect(decideAppUpdate(23, latest24).kind).toBe('optional');
+    expect(decideAppUpdate(24, latest24)).toEqual({ kind: 'none' });
   });
 
   it('Later dabane par wahi update ek din chup, naya version phir dikhega', () => {

@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { currentAppVersion } from '@/lib/appUpdate';
+import { currentAppVersion, readEffectiveAppVersion } from '@/lib/appUpdate';
 
 // Settings ke sabse neeche grey version: kaun sa version chal raha hai,
 // ek nazar mein saaf dikhe. Student/Peer, Expert aur Admin teeno
 // Settings yahi footer use karte hain, taaki har panel mein ek jaisa rahe.
 export function AppVersionFooter() {
-  const version = currentAppVersion();
+  const [version, setVersion] = useState(currentAppVersion);
+  useEffect(() => { void readEffectiveAppVersion().then(setVersion); }, []);
   return (
     <Text
       style={styles.version}

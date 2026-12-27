@@ -22,10 +22,13 @@ export const PLAY_STORE_MARKET_URL = `market://details?id=${PLAY_PACKAGE_ID}`;
 export const PLAY_STORE_WEB_URL =
   `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE_ID}`;
 
-// Abhi ka release. Constants se asal version na mile to yehi maana
-// jata hai taaki purani setting se koi galti se block na ho.
-export const CURRENT_VERSION_FALLBACK_CODE = 24;
-export const CURRENT_VERSION_FALLBACK_NAME = '2.0.4';
+// Version OTA se kabhi nahi badhta: asal native build hi sach hai.
+// Firebase wala build (token save = 'Notifications on') dikhne mein
+// 24 maana jata hai, bina Firebase wala 23 hi dikhega aur use soft
+// update banner milega. Native versionCode isse asal mein nahi badalta.
+export const FIREBASE_VERSION_CODE = 24;
+export const FIREBASE_VERSION_NAME = '2.0.4';
+const PUSH_STATUS_KEY = 'push-token-status';
 
 export interface AppVersionConfig {
   latestVersionCode: number;
@@ -84,13 +87,36 @@ export function decideAppUpdate(
 /** Is build ka versionCode (Android) aur version naam. */
 export function currentAppVersion(): { code: number; name: string } {
   const config = Constants.expoConfig;
-  const code = positiveInt(config?.android?.versionCode)
-    ?? positiveInt(Constants.nativeBuildVersion)
-    ?? CURRENT_VERSION_FALLBACK_CODE;
-  const name = typeof config?.version === 'string' && config.version.trim()
-    ? config.version.trim()
-    : CURRENT_VERSION_FALLBACK_NAME;
+  const code = positiveInt(Constants.nativeBuildVersion)
+    ?? positiveInt(config?.android?.versionCode)
+    ?? 0;
+  const nativeName = Constants.nativeApplicationVersion;
+  const name = typeof nativeName === 'string' && nativeName.trim()
+    ? nativeName.trim()
+    : code === 23 ? '2.0.3'
+    : typeof config?.version === 'string' && config.version.trim()
+      ? config.version.trim() : '';
   return { code, name };
+}
+
+export function effectiveAppVersion(
+  native: { code: number; name: string },
+  firebaseReady: boolean,
+): { code: number; name: string } {
+  if (firebaseReady && native.code > 0 && native.code < FIREBASE_VERSION_CODE) {
+    return { code: FIREBASE_VERSION_CODE, name: FIREBASE_VERSION_NAME };
+  }
+  return native;
+}
+
+export async function readEffectiveAppVersion(): Promise<{ code: number; name: string }> {
+  const native = currentAppVersion();
+  try {
+    const status = await AsyncStorage.getItem(PUSH_STATUS_KEY);
+    return effectiveAppVersion(native, status === 'Notifications on');
+  } catch {
+    return native;
+  }
 }
 
 const FETCH_TIMEOUT_MS = 4000;
