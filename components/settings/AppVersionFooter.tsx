@@ -35,7 +35,7 @@ export function AppVersionFooter() {
     >
       {`Version ${version.name} (${version.code})`}
     </Text>
-    <Text style={styles.push} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
+    <Text style={styles.push} numberOfLines={2}>
       {pushStatus}
     </Text>
     </View>
@@ -43,7 +43,7 @@ export function AppVersionFooter() {
 }
 
 const styles = StyleSheet.create({
-  push: { textAlign: 'center', fontSize: 12, color: '#8A84A3', marginBottom: 8 },
+  push: { textAlign: 'center', fontSize: 12, color: '#8A84A3', marginBottom: 8, paddingHorizontal: 16 },
   version: {
     marginTop: 20,
     marginBottom: 8,

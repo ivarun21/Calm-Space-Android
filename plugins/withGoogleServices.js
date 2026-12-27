@@ -31,6 +31,7 @@ function withGoogleServices(config) {
       const androidRoot = modConfig.modRequest.platformProjectRoot;
       const source = path.join(projectRoot, 'google-services.json');
       if (fs.existsSync(source)) {
+        fs.mkdirSync(path.join(androidRoot, 'app'), { recursive: true });
         fs.copyFileSync(source, path.join(androidRoot, 'app', 'google-services.json'));
       }
       const rootGradle = path.join(androidRoot, 'build.gradle');

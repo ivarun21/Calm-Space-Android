@@ -5,6 +5,7 @@ import { logger } from './logger';
 import { classifyMessagePushResponse, isSupportedEventPushRequest, isSupportedMessagePushRequest } from './pushRequestSafety';
 import type { EventPushType , PushRequestStatus } from './pushRequestSafety';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
+import { pushStatusReason } from './pushStatusReason';
 
 // Check if running in Expo Go
 const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient';
@@ -156,7 +157,9 @@ async function registerPushToken(userId: string): Promise<string | null> {
   try {
     // Skip push notifications in Expo Go since they're not supported in SDK 53+
     if (!Notifications) {
-      await recordPushStatus('Notifications setup pending');
+      await recordPushStatus(
+        `Notifications setup pending (${isExpoGo ? 'Expo Go' : 'module missing'})`,
+      );
       logger.info('Push notifications are not available in Expo Go. Use a development build for full functionality.');
       return null;
     }
@@ -211,21 +214,35 @@ async function registerPushToken(userId: string): Promise<string | null> {
     // fail ho jaati hai; teen koshish karo, warna token kabhi
     // save nahi hota aur band-app notification nahi aata.
     let deviceToken: Awaited<ReturnType<typeof Notifications.getDevicePushTokenAsync>> | null = null;
+    let lastTokenError: unknown = null;
     for (let attempt = 0; attempt < 3 && !deviceToken; attempt += 1) {
       try {
         deviceToken = await Notifications.getDevicePushTokenAsync();
-      } catch {
+      } catch (error) {
+        // Asal wajah phenko mat: Settings line mein wahi dikhegi,
+        // warna har baar sirf "setup pending" par atke rahenge.
+        lastTokenError = error;
         if (attempt < 2) await new Promise((r) => setTimeout(r, 2000));
       }
     }
-    if (!deviceToken) { await recordPushStatus('Notifications setup pending'); return null; }
+    if (!deviceToken) {
+      await recordPushStatus(
+        `Notifications setup pending (${pushStatusReason(lastTokenError)})`,
+      );
+      return null;
+    }
     if (Platform.OS === 'android' && deviceToken.type !== 'fcm') {
-      await recordPushStatus('Notifications setup pending');
+      await recordPushStatus(
+        `Notifications setup pending (token type ${deviceToken.type})`,
+      );
       logger.warn('Device push token is not an FCM token');
       return null;
     }
     token = typeof deviceToken.data === 'string' ? deviceToken.data : null;
-    if (!token) return null;
+    if (!token) {
+      await recordPushStatus('Notifications setup pending (empty token)');
+      return null;
+    }
 
     logger.info('Push token obtained successfully');
 
@@ -234,6 +251,11 @@ async function registerPushToken(userId: string): Promise<string | null> {
     const { supabase } = await import('./supabase');
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || authData.user?.id !== userId || loggingOutAccounts.has(userId)) {
+      // Session jaanch fail ho to wajah likho; account badal gaya
+      // ho to naye account ki registration haalat khud likhegi.
+      if (authError) {
+        await recordPushStatus('Notifications save failed (session check)');
+      }
       return null;
     }
 
@@ -246,7 +268,9 @@ async function registerPushToken(userId: string): Promise<string | null> {
       );
 
     if (dbError) {
-      await recordPushStatus('Notifications save failed');
+      await recordPushStatus(
+        `Notifications save failed (${pushStatusReason(dbError)})`,
+      );
       logger.warn('Failed to persist push token');
       return null;
     }
@@ -256,8 +280,10 @@ async function registerPushToken(userId: string): Promise<string | null> {
     await recordPushStatus('Notifications on');
     logger.info('Push token persisted to database');
 
-  } catch {
-    await recordPushStatus('Notifications setup pending');
+  } catch (error) {
+    await recordPushStatus(
+      `Notifications setup pending (${pushStatusReason(error)})`,
+    );
     logger.warn('Push registration failed');
     return null;
   }
