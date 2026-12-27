@@ -514,30 +514,36 @@ export async function sendPushNotificationToUsers(
     logger.warn('Unsupported push request; one-to-one saved messages only');
     return 'rejected';
   }
-  try {
-    const { supabase } = await import('./supabase');
-    // Do not transmit caller-supplied message text/title to an API that
-    // intentionally ignores them. It uses a fixed private-safe preview.
-    const { data: result, error } = await supabase.functions.invoke('send-push', {
-      body: { userIds, data },
-    });
-    if (error) {
+  // Ek koshish par band-app notification ruk jaata tha: server
+  // ek pal ke liye mana kare ya jawab na mile to dobara koshish
+  // hi nahi hoti thi. Do koshish karo; server dedupe sirf
+  // accept hone par kharch karta hai, isliye duplicate nahi banta.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { supabase } = await import('./supabase');
+      // Do not transmit caller-supplied message text/title to an API that
+      // intentionally ignores them. It uses a fixed private-safe preview.
+      const { data: result, error } = await supabase.functions.invoke('send-push', {
+        body: { userIds, data },
+      });
+      if (!error) {
+        const status = classifyMessagePushResponse(result);
+        if (status === 'accepted') {
+          logger.info('Message push accepted by server; delivery not confirmed');
+          return status;
+        }
+        if (status === 'no_registered_tokens') {
+          logger.info('Recipient has no registered push devices');
+          return status;
+        }
+      }
       logger.warn('Message push request was not accepted by the server');
-      return 'rejected';
+    } catch {
+      logger.warn('Message push request unavailable');
     }
-    const status = classifyMessagePushResponse(result);
-    if (status === 'accepted') {
-      logger.info('Message push accepted by Expo; delivery not confirmed');
-    } else if (status === 'no_registered_tokens') {
-      logger.info('Recipient has no registered push devices');
-    } else {
-      logger.warn('Message push response was not confirmed');
-    }
-    return status;
-  } catch {
-    logger.warn('Message push request unavailable');
-    return 'rejected';
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 2500));
   }
+  return 'rejected';
 }
 
 /** Event push (announcement/booking/help/SOS/report/new user).

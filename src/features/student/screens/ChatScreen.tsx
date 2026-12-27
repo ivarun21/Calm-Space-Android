@@ -730,13 +730,13 @@ export default function Chat() {
       void recordAudit('message.send', 'profiles', contact, {
         partner_name: participantName || null,
       });
+      // Push pehle: chat screen badal gayi ho tab bhi band-app
+      // notification jaana chahiye, screen ki haalat se push
+      // ka koi lena-dena nahi.
+      void notifyNewMessage(contact, owner, sentMessageId);
       if (activeChatKeyRef.current !== key) return;
 
       if (outcome === 'sent-unreturned') {
-        // Row wapas na aaye tab bhi message save ho chuka hai:
-        // push yahin se bhej do, warna Expert/Admin/Peer ke
-        // message par notification kabhi nahi jaata tha.
-        void notifyNewMessage(contact, owner, sentMessageId);
         // Insert succeeded but the saved row was not returned; keep the
         // optimistic copy and let polling/realtime reconcile it.
         // Fail wala nishan hata do: message ja chuka hai.
@@ -749,8 +749,6 @@ export default function Chat() {
         }
         void loadChatMessages();
       } else if (data) {
-        // Push is best effort and is not proof of device delivery.
-        void notifyNewMessage(contact, owner, data.id);
         // Optimistic copy usi jagah pakki hoti hai: message idhar-udhar
         // nahi hilta, isliye bheja message turant aur sthir dikhta hai.
         setChatMessages(prev => {

@@ -68,7 +68,15 @@ export function buildFcmMessage(token: string, note: FcmNotification) {
       data: note.data,
       android: {
         priority: 'HIGH',
-        notification: { channel_id: note.channelId, sound: 'default' },
+        ttl: '3600s',
+        notification: {
+          channel_id: note.channelId,
+          sound: 'default',
+          notification_priority: 'PRIORITY_MAX',
+          visibility: 'PUBLIC',
+          default_sound: true,
+          default_vibrate_timings: true,
+        },
       },
     },
   }

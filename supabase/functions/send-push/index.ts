@@ -293,25 +293,31 @@ serve(async (req) => {
       }
       // Ek row + ek title par ek hi push: dobara wahi call
       // (retry/double-tap) dusra notification nahi bhejegi.
-      if (!firstPushForMessage(`${event.type}:${eventId}:${title}`)) {
+      // Dedupe sirf push accept hone par kharch hota hai: pehli
+      // koshish token/provider par ruk jaaye to dobara koshish
+      // band-app notification bhej sake. Pehle pehli fail koshish
+      // hi 15 minute ke liye raasta band kar deti thi.
+      const eventDedupeKey = `${event.type}:${eventId}:${title}`
+      if (firstPushForMessage.has(eventDedupeKey)) {
         return json(200, { success: true, status: 'duplicate_suppressed' })
       }
       if (!recipientIds.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
       const { data: tokenRows, error: dbError } = await supabase.from('push_tokens')
-        .select('push_token').in('user_id', recipientIds).eq('platform', 'android').limit(1000)
+        .select('push_token').in('user_id', recipientIds).in('platform', ['android', 'fcm']).limit(1000)
       if (dbError) return json(503, { error: 'SERVICE_UNAVAILABLE' })
       const fcmTokens = [...new Set((tokenRows ?? [])
         .map((row: { push_token: unknown }) => row.push_token)
         .filter(isFcmToken))]
-      if (!fcmTokens.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
+      if (!fcmTokens.length) { console.log('send-push message: no_tokens'); return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' }) }
       const result = await sendFcm(fcmAccount, fcmTokens, {
         title, body, channelId, data: { type: String(event.type), id: eventId },
       })
-      if (!result) return json(502, { error: 'PUSH_PROVIDER_FAILED' })
+      if (!result) { console.log('send-push message: provider_failed'); return json(502, { error: 'PUSH_PROVIDER_FAILED' }) }
       if (result.deadTokens.length) {
         await supabase.from('push_tokens').delete().in('push_token', result.deadTokens)
       }
       if (!result.accepted) return json(502, { error: 'PUSH_PROVIDER_REJECTED' })
+      firstPushForMessage.mark(eventDedupeKey)
       return json(200, { success: true, status: 'accepted', ticketCount: result.accepted })
     }
 
@@ -350,8 +356,9 @@ serve(async (req) => {
         messageAge > MAX_MESSAGE_AGE_MS) {
       return json(403, { error: 'PERMISSION_DENIED' })
     }
-    // Replaying the same message id must not re-notify the recipient.
-    if (!firstPushForMessage(notification.messageId as string)) {
+    // Replaying the same message id must not re-notify the recipient,
+    // lekin dedupe sirf accept hone par kharch hota hai (upar dekho).
+    if (firstPushForMessage.has(notification.messageId as string)) {
       return json(200, { success: true, status: 'duplicate_suppressed' })
     }
 
@@ -359,14 +366,14 @@ serve(async (req) => {
       .from('push_tokens')
       .select('push_token')
       .eq('user_id', userIds[0])
-      .eq('platform', 'android')
+      .in('platform', ['android', 'fcm'])
       .limit(20)
     if (dbError) return json(503, { error: 'SERVICE_UNAVAILABLE' })
 
     const fcmTokens = [...new Set((tokenRows ?? [])
       .map((row: { push_token: unknown }) => row.push_token)
       .filter(isFcmToken))]
-    if (!fcmTokens.length) return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' })
+    if (!fcmTokens.length) { console.log('send-push message: no_tokens'); return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' }) }
 
     // Message ka content kabhi nahi, sirf bhejne wale ka naam.
     // Naam client se nahi, server par sender ki profile se aata
@@ -382,11 +389,13 @@ serve(async (req) => {
       channelId: 'messages',
       data: { type: 'message', senderId: auth.user.id },
     })
-    if (!result) return json(502, { error: 'PUSH_PROVIDER_FAILED' })
+    if (!result) { console.log('send-push message: provider_failed'); return json(502, { error: 'PUSH_PROVIDER_FAILED' }) }
     if (result.deadTokens.length) {
       await supabase.from('push_tokens').delete().in('push_token', result.deadTokens)
     }
+    console.log(`send-push message: accepted=${result.accepted} failed=${result.failed} dead=${result.deadTokens.length}`)
     if (!result.accepted) return json(502, { error: 'PUSH_PROVIDER_REJECTED' })
+    firstPushForMessage.mark(notification.messageId as string)
     return json(200, { success: true, status: 'accepted', ticketCount: result.accepted })
   } catch {
     console.error('send-push failed')

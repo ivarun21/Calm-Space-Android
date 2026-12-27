@@ -85,17 +85,35 @@ export function createRateLimiter(limit: number, windowMs: number): RateLimiter 
  * One-shot dedupe set with expiry (e.g. one push per message id).
  * Returns true the first time a key is seen within the TTL.
  */
-export function createDedupe(ttlMs: number): (key: string, nowMs?: number) => boolean {
+export interface Dedupe {
+  /** True jab key pehle se safal ho chuki ho (dobara mat bhejo). */
+  has(key: string, nowMs?: number): boolean;
+  /** Key ko safal mark karo; sirf push accept hone par bulao. */
+  mark(key: string, nowMs?: number): void;
+  (key: string, nowMs?: number): boolean;
+}
+
+export function createDedupe(ttlMs: number): Dedupe {
   const seen = new Map<string, number>();
-  return (key: string, nowMs: number = Date.now()): boolean => {
-    const first = seen.get(key);
-    if (first !== undefined && nowMs - first < ttlMs) return false;
+  const prune = (nowMs: number) => {
     if (seen.size > 10000) {
       for (const [k, v] of seen) {
         if (nowMs - v >= ttlMs) seen.delete(k);
       }
     }
-    seen.set(key, nowMs);
-    return true;
   };
+  const dedupe = ((key: string, nowMs: number = Date.now()): boolean => {
+    if (dedupe.has(key, nowMs)) return false;
+    dedupe.mark(key, nowMs);
+    return true;
+  }) as Dedupe;
+  dedupe.has = (key: string, nowMs: number = Date.now()): boolean => {
+    const first = seen.get(key);
+    return first !== undefined && nowMs - first < ttlMs;
+  };
+  dedupe.mark = (key: string, nowMs: number = Date.now()): void => {
+    prune(nowMs);
+    seen.set(key, nowMs);
+  };
+  return dedupe;
 }
