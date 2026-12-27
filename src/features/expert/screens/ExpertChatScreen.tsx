@@ -450,7 +450,7 @@ export default function ExpertChatPage() {
             // Auth check ka alag network roundtrip message late karta tha;
             // session local hai aur RLS server par final rok hai.
             const cipherText = await encryptForUser(expertId, studentId, text);
-            const { outcome, data, errorCode } = await sendChatMessage(
+            const { outcome, data, errorCode, id: sentMessageId } = await sendChatMessage(
                 async (payload) => {
                     const { data: saved, error } = await supabase
                         .from('messages')
@@ -490,6 +490,10 @@ export default function ExpertChatPage() {
                 void notifyNewMessage(studentId, expertId, data.id)
                     .catch(() => logger.warn('Message push notification unavailable'));
             } else {
+                // Row wapas na aaye tab bhi push bhej do, warna
+                // Expert ke message par notification nahi jaata tha.
+                void notifyNewMessage(studentId, expertId, sentMessageId)
+                    .catch(() => logger.warn('Message push notification unavailable'));
                 // Row wapas nahi aayi par message ja chuka hai:
                 // fail wala nishan hata do, poll mila lega.
                 setMessages(previous => {

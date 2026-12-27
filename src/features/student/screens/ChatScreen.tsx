@@ -703,7 +703,7 @@ export default function Chat() {
     try {
       // Plain kabhi database mein nahi: pehle encrypt, phir insert.
       const cipherText = await encryptForUser(owner, contact, text);
-      const { outcome, data, errorCode } = await sendChatMessage(
+      const { outcome, data, errorCode, id: sentMessageId } = await sendChatMessage(
         async (payload) => {
           const { data: saved, error } = await supabase.from('messages')
             .insert([payload])
@@ -733,6 +733,10 @@ export default function Chat() {
       if (activeChatKeyRef.current !== key) return;
 
       if (outcome === 'sent-unreturned') {
+        // Row wapas na aaye tab bhi message save ho chuka hai:
+        // push yahin se bhej do, warna Expert/Admin/Peer ke
+        // message par notification kabhi nahi jaata tha.
+        void notifyNewMessage(contact, owner, sentMessageId);
         // Insert succeeded but the saved row was not returned; keep the
         // optimistic copy and let polling/realtime reconcile it.
         // Fail wala nishan hata do: message ja chuka hai.

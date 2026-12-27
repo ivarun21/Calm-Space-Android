@@ -93,6 +93,8 @@ async function recordPushStatus(status: string): Promise<void> {
 }
 
 const pendingRegistrations = new Map<string, Promise<string | null>>();
+const registrationRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const registrationRetryActive = new Set<string>();
 const loggingOutAccounts = new Set<string>();
 const savedTokens = new Map<string, string>();
 let lastRegisteredUserId: string | null = null;
@@ -120,6 +122,10 @@ function watchPushTokenChanges(Notifications: NotificationsModule): void {
 /** Stop new registrations while logout is revoking this account's device token. */
 export function beginPushLogout(userId: string): void {
   loggingOutAccounts.add(userId);
+  const retryTimer = registrationRetryTimers.get(userId);
+  if (retryTimer) clearTimeout(retryTimer);
+  registrationRetryTimers.delete(userId);
+  registrationRetryActive.delete(userId);
   if (lastRegisteredUserId === userId) lastRegisteredUserId = null;
 }
 
@@ -138,7 +144,38 @@ export function registerForPushNotificationsAsync(userId: string): Promise<strin
   if (!userId || loggingOutAccounts.has(userId)) return Promise.resolve(null);
   const ongoing = pendingRegistrations.get(userId);
   if (ongoing) return ongoing;
-  const job = registerPushToken(userId);
+  const job = registerPushToken(userId).then((token) => {
+    // Login ke turant baad session/permission taiyaar na ho to
+    // pehli koshish ruk jaati thi aur Expert/Admin/Peer account
+    // ka token save hi nahi hota tha. Peeche se do baar aur
+    // koshish karo; logout ho gaya ho to ruk jao.
+    if (!token && !loggingOutAccounts.has(userId) &&
+        !registrationRetryTimers.has(userId) &&
+        !registrationRetryActive.has(userId)) {
+      registrationRetryActive.add(userId);
+      let tries = 0;
+      const retry = () => {
+        registrationRetryTimers.delete(userId);
+        if (loggingOutAccounts.has(userId)) { registrationRetryActive.delete(userId); return; }
+        void registerForPushNotificationsAsync(userId)
+          .then((saved) => {
+            tries += 1;
+            if (!saved && tries < 2 && !loggingOutAccounts.has(userId)) {
+              const timer = setTimeout(retry, 15000);
+              (timer as { unref?: () => void }).unref?.();
+              registrationRetryTimers.set(userId, timer);
+            } else {
+              registrationRetryActive.delete(userId);
+            }
+          })
+          .catch(() => undefined);
+      };
+      const timer = setTimeout(retry, 5000);
+      (timer as { unref?: () => void }).unref?.();
+      registrationRetryTimers.set(userId, timer);
+    }
+    return token;
+  });
   pendingRegistrations.set(userId, job);
   const release = () => {
     if (pendingRegistrations.get(userId) === job) pendingRegistrations.delete(userId);
