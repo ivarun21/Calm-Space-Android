@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
-import { profileDetailsState } from '@/lib/profileDetailsGate';
+import { profileDetailsComplete, profileDetailsState } from '@/lib/profileDetailsGate';
 import { validateDateOfBirth, validatePhone } from '@/lib/validation';
 import { DateField } from '@/components/DateField';
 import {
@@ -44,14 +44,20 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [savedRegistration, setSavedRegistration] = useState('');
   const [savedPhone, setSavedPhone] = useState('');
+  const [savedDateOfBirth, setSavedDateOfBirth] = useState('');
+  // Sirf missing/galat field hi maango (Varun, 28 Dec 2026):
+  // jo database mein sahi pada hai woh dobara nahi bharna.
+  const [missing, setMissing] = useState({
+    registration: true, phone: true, dateOfBirth: true,
+  });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const updateDetails = useUpdateProfileDetails();
+  const { mutateAsync: updateDetailsMutate } = useUpdateProfileDetails();
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
-  // v3: galat saved phone/DOB/registration par bhi gate dobara
-  // khulta hai, isliye v2 ka cached clear ab nahi chalega —
-  // warna Home/mood ek pal ke liye khulkar band hota.
-  const completeKey = `calm.profileDetailsComplete.v3.${userId}`;
+  // v4: purani details normalize karke ek baar save hoti hain,
+  // isliye purana cached clear nahi chalega — har purana user
+  // ek baar fresh check se guzrega, phir gate dobara nahi.
+  const completeKey = `calm.profileDetailsComplete.v4.${userId}`;
   const onClearChangeRef = useRef(onClearChange);
   useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
   useEffect(() => {
@@ -81,6 +87,20 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
           if (fetchError || !data) throw new Error('Profile details pending');
           const state = profileDetailsState(data);
           if (!state.missingRegistration && !state.missingPhone && !state.missingDateOfBirth) {
+            // Purani details database mein hain, bas format purana
+            // hai: ek baar sahi format mein save kar do, phir ye
+            // gate hamesha ke liye band (Varun, 28 Dec 2026).
+            if (state.needsNormalizationSave) {
+              const updated = await updateDetailsMutate({
+                id: userId,
+                registrationNumber: state.registrationNumber,
+                phoneNumber: state.phoneNumber,
+                dateOfBirth: state.dateOfBirth,
+              });
+              if (!profileDetailsComplete(updated)) {
+                throw new Error('Profile details pending');
+              }
+            }
             void AsyncStorage.setItem(completeKey, '1').catch(() => null);
             setMode('clear');
             return;
@@ -94,6 +114,12 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
             ? savedPhoneCheck.value : state.phoneNumber;
           setSavedRegistration(state.registrationNumber);
           setSavedPhone(savedPhoneValue);
+          setSavedDateOfBirth(state.dateOfBirth);
+          setMissing({
+            registration: state.missingRegistration,
+            phone: state.missingPhone,
+            dateOfBirth: state.missingDateOfBirth,
+          });
           setRegistrationNumber(state.registrationNumber);
           setPhoneNumber(savedPhoneValue);
           // Database YYYY-MM-DD rakhta hai, calendar box DD/MM/YYYY.
@@ -111,7 +137,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       }
     })();
     return () => { alive = false; };
-  }, [userId, completeKey]);
+  }, [userId, completeKey, updateDetailsMutate]);
 
   // Back dabane par gate bypass nahi hota.
   useEffect(() => {
@@ -125,7 +151,10 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
 
   const submit = async () => {
     if (busy) return;
-    const reg = registrationNumber.replace(/[\s-]/g, '');
+    // Jo field sahi saved hai woh screen par aaya hi nahi:
+    // uski database wali value hi final hai.
+    const reg = (missing.registration ? registrationNumber : savedRegistration)
+      .replace(/[\s-]/g, '');
     if (!/^\d+$/.test(reg) || !Number.isSafeInteger(Number(reg)) || Number(reg) === 0) {
       setError('Please enter your correct registration number.');
       return;
@@ -139,7 +168,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       setError('Wrong registration_number');
       return;
     }
-    const phoneCheck = validatePhone(phoneNumber);
+    const phoneCheck = validatePhone(missing.phone ? phoneNumber : savedPhone);
     if (!phoneCheck.ok) {
       setError('Enter a valid 10-digit mobile number starting with 6-9.');
       return;
@@ -148,7 +177,8 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       setError('Registration number cannot be your phone number. Please enter your correct registration number.');
       return;
     }
-    const dobIso = dateOfBirth.split('/').reverse().join('-');
+    const dobIso = missing.dateOfBirth
+      ? dateOfBirth.split('/').reverse().join('-') : savedDateOfBirth;
     const dobCheck = validateDateOfBirth(dobIso);
     if (!dobCheck.ok) {
       setError('Please select your correct date of birth.');
@@ -169,12 +199,19 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
         setError('This phone number is already used by another account.');
         return;
       }
-      await updateDetails.mutateAsync({
+      const updated = await updateDetailsMutate({
         id: userId,
         registrationNumber: reg,
         phoneNumber: phoneCheck.value,
         dateOfBirth: dobCheck.value,
       });
+      // Save ke baad database se wapas padhkar pakka karo:
+      // teeno sahi hon tabhi gate band, warna dobara nahi khulega
+      // wali baat jhoothi ho jayegi.
+      if (!profileDetailsComplete(updated)) {
+        setError('Your details could not be saved. Please try again.');
+        return;
+      }
       void AsyncStorage.setItem(completeKey, '1').catch(() => null);
       setMode('clear');
     } catch (err) {
@@ -209,9 +246,14 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
           >
             <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Update Your Profile</Text>
             <Text style={styles.subtitle}>
-              Please add your registration number, phone number and
-              date of birth. These are needed if you ever forget your password.
+              Please add your {[
+                missing.registration && 'registration number',
+                missing.phone && 'phone number',
+                missing.dateOfBirth && 'date of birth',
+              ].filter(Boolean).join(', ')}. {missing.registration || missing.phone || missing.dateOfBirth
+                ? 'These are needed if you ever forget your password.' : ''}
             </Text>
+            {missing.registration && <>
             <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Registration No.</Text>
             <TextInput
               style={styles.input}
@@ -226,6 +268,8 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
               accessibilityLabel="Registration No."
               onFocus={scrollFocusedIntoView}
             />
+            </>}
+            {missing.phone && <>
             <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Phone Number</Text>
             <TextInput
               style={styles.input}
@@ -240,10 +284,13 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
               accessibilityLabel="Phone Number"
               onFocus={scrollFocusedIntoView}
             />
+            </>}
+            {missing.dateOfBirth && <>
             <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Date of Birth</Text>
             <DateField label="Date of Birth" value={dateOfBirth}
               onChange={setDateOfBirth} format="DD/MM/YYYY"
               placeholder="DD/MM/YYYY" initialYearsAgo={20} />
+            </>}
             {!!error && <Text style={styles.error}>{error}</Text>}
             <TouchableOpacity
               style={[styles.button, busy && { opacity: 0.6 }]}
@@ -254,7 +301,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
               accessibilityState={{ disabled: busy, busy }}
             >
               {busy && <ActivityIndicator size="small" color="#FFFFFF" />}
-              <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Please wait...' : 'Save and Continue'}</Text>
+              <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Saving...' : 'Save and Continue'}</Text>
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>

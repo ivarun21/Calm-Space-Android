@@ -32,6 +32,50 @@ describe('compulsory profile details gate', () => {
     expect(gate).toContain('Registration number cannot be your phone number');
   });
 
+  it('purani details alag format mein hon to missing nahi, ek baar normalize save (28 Dec 2026)', () => {
+    const state = profileDetailsState({
+      registration_number: '2413 00001', phone_number: '+91 90000 00002',
+      date_of_birth: '15/01/2004',
+    });
+    expect(state.registrationNumber).toBe('241300001');
+    expect(state.phoneNumber).toBe('9000000002');
+    expect(state.dateOfBirth).toBe('2004-01-15');
+    expect(state.missingRegistration).toBe(false);
+    expect(state.missingPhone).toBe(false);
+    expect(state.missingDateOfBirth).toBe(false);
+    expect(state.needsNormalizationSave).toBe(true);
+    expect(profileDetailsComplete({
+      registration_number: '2413-00001', phone_number: '919000000002',
+      date_of_birth: '15-01-2004',
+    })).toBe(true);
+    // Sahi format pehle se ho to dobara save/gate nahi.
+    expect(profileDetailsState({
+      registration_number: 241300001, phone_number: 9000000002,
+      date_of_birth: '2004-01-15',
+    }).needsNormalizationSave).toBe(false);
+    // Admin/Test One ka saved 9-start bina badle chalega.
+    expect(profileDetailsComplete({
+      registration_number: 900000001, phone_number: 9000000002,
+      date_of_birth: '2004-01-15',
+    })).toBe(true);
+    // Galat registration (2/9 dono nahi) ab bhi missing hai.
+    expect(profileDetailsState({
+      registration_number: 123456789, phone_number: 9000000002,
+      date_of_birth: '2004-01-15',
+    }).missingRegistration).toBe(true);
+  });
+
+  it('gate sirf missing/galat field maangta hai, sahi saved dobara nahi', () => {
+    const gate = read('components/ProfileDetailsGate.tsx');
+    expect(gate).toContain('{missing.registration && <>');
+    expect(gate).toContain('{missing.phone && <>');
+    expect(gate).toContain('{missing.dateOfBirth && <>');
+    expect(gate).toContain('needsNormalizationSave');
+    expect(gate).toContain('profileDetailsComplete(updated)');
+    expect(gate).toContain('calm.profileDetailsComplete.v4.');
+    expect(gate).not.toContain('Please wait');
+  });
+
   it('order is Security PIN, then profile update, then home', () => {
     const layout = read('app/_layout.tsx');
     expect(layout.indexOf('<ProfileDetailsGate')).toBeLessThan(layout.indexOf('<RecoveryPinGate'));
