@@ -10,7 +10,8 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
-import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
+import { isAdminAccountEmail } from '@/lib/adminAccount';
+import { resolveStableProfilePhoto } from '@/lib/profilePhotoStorage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -19,7 +20,7 @@ import { useInsertNotification, useNotificationsByExpertId } from '@/api/Notific
 import { ensureAutoSlots } from '@/lib/autoSchedule';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { BlurTargetView } from 'expo-blur';
-import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
@@ -84,7 +85,7 @@ export default function ExpertHome() {
 
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
-  const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
+  const { markCommunitySeen } = useCommunityBadge(session?.user.id);
   // Community tab khula ho to badge na badhe.
   useEffect(() => {
     if (activeTab !== 'community') return;
@@ -95,9 +96,7 @@ export default function ExpertHome() {
   const { data: profile } = useProfile(session?.user.id);
   const entryGatesClear = useEntryGatesClear(session?.user.id);
   const homeReadyForMood = entryGatesClear && !!profile && profile.id === session?.user.id;
-  const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
-    ? profile.profile_picture_index
-    : facultyProfilePictureIndex(profile?.course, null, profilePics.length);
+  const selectedProfilePic = resolveStableProfilePhoto(session?.user.id, profile?.profile_picture_index, profile?.course, profilePics.length);
 
   // Expert slots for the next 30 days appear automatically.
   useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
@@ -107,7 +106,7 @@ export default function ExpertHome() {
   const { 
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
     missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt
-  } = useMoodTracking(session?.user.id, 'EXPERT');
+  } = useMoodTracking(session?.user.id, isAdminAccountEmail(session?.user.email) ? 'ADMIN' : 'EXPERT');
 
   const {
     posts, loadingPosts, postsError, refetchPosts, fetchNextPage, hasNextPage, deletePost, createPost,
@@ -406,7 +405,7 @@ export default function ExpertHome() {
                 <ProfileAvatar name={profile?.name} pictureIndex={selectedProfilePic} size={44} />
               </TouchableOpacity>
             </View>
-            <Text style={{ color: '#171233', fontSize: 32, fontWeight: '800', marginTop: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
+            <Text style={{ color: '#171233', fontSize: 30, fontWeight: '800', marginTop: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
             <Text style={{ color: '#4B4560', fontSize: 15, marginTop: 6 }}>Welcome{profile?.name ? `, ${profile.name}` : ''}. Take a gentle breath and check in with yourself.</Text>
             </ScreenHeader>
 
@@ -496,12 +495,10 @@ export default function ExpertHome() {
         </SmoothFadeIn>
       </BlurTargetView>
 
-      <TabBar activeTab={activeTab} setActiveTab={setActiveTab} blurTarget={blurTargetRef} communityBadge={communityBadge} markCommunitySeen={markCommunitySeen} />
 
       <MoodCheckInModal
         visible={moodModalVisible}
-        onClose={() => setMoodModalVisible(false)}
-        onSkip={() => { void dismissMoodPrompt(); }}
+        onClose={() => { setMoodModalVisible(false); void dismissMoodPrompt(); }}
         onSelectMood={handleSelectMood}
         studentName={profile?.name || 'Expert'}
         currentPromptInfo={currentPromptInfo}
@@ -579,7 +576,7 @@ export default function ExpertHome() {
           },
         ] : []}
       />
-      <Modal statusBarTranslucent navigationBarTranslucent visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={announcementsOpen} animationType="fade" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
         <Pressable
           style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'flex-end', paddingBottom: keyboardInset }}
           onPress={() => setAnnouncementsOpen(false)}
@@ -650,20 +647,6 @@ const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5
   </TouchableOpacity>
 );
 
-const TabBar = ({ activeTab, setActiveTab, blurTarget, communityBadge, markCommunitySeen }: any) => {
-  const router = useRouter();
-  return (
-    <GlassTabBar
-      blurTarget={blurTarget}
-      items={[
-        { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
-        { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
-        { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'community', badge: communityBadge, onPress: () => { markCommunitySeen?.(); setActiveTab('community'); } },
-        { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/expert/expert-setting') },
-      ]}
-    />
-  );
-};
 
 // Student Home wale hi icon, design same to same rahe.
 const WindIcon: React.FC = () => (

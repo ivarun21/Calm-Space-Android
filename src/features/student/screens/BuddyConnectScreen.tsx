@@ -4,7 +4,7 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } fr
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
-import { ActivityIndicator, View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
@@ -47,7 +47,7 @@ import { mapCommunityCommentRow, mapCommunityFeedRow, mapLegacyCommunityComment,
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
-import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AutoRetry } from '@/components/AutoRetry';
@@ -627,7 +627,7 @@ export default function BuddyConnect() {
       />
 
       {/* Posts List */}
-      <FlatList
+      <FlatList updateCellsBatchingPeriod={16}
         data={visiblePosts}
         onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
         onEndReachedThreshold={0.5}
@@ -819,16 +819,6 @@ export default function BuddyConnect() {
 
       {/* Same glass tab bar as Home; Community active. Modals below
           render above it, so comments sheet opens over the bar. */}
-      <GlassTabBar
-        items={[
-          { key: 'home', label: 'Home', icon: 'home', active: false, onPress: () => router.dismissTo('/student/student-home?tab=home' as never) },
-          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.dismissTo('/student/student-home?tab=mood' as never) },
-          { key: 'community', label: 'Community', icon: 'people', active: true, onPress: () => {} },
-          // Messages tab nahi: home par already Messages button hai.
-          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: false, onPress: () => router.dismissTo('/student/student-home?tab=peer' as never) }] : []),
-          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.replace((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
-        ]}
-      />
 
       <Modal statusBarTranslucent navigationBarTranslucent
         animationType="none"
@@ -940,7 +930,7 @@ export default function BuddyConnect() {
 
       {/* Comments Modal */}
       <Modal statusBarTranslucent navigationBarTranslucent
-        animationType="slide"
+        animationType="fade"
         transparent={true}
         visible={commentsModalVisible && Boolean(viewerId) && commentsOwnerId === viewerId}
         onRequestClose={closeComments}
@@ -1012,7 +1002,7 @@ export default function BuddyConnect() {
               </View>
             )}
 
-            <FlatList
+            <FlatList removeClippedSubviews windowSize={7} maxToRenderPerBatch={8} updateCellsBatchingPeriod={16}
               data={visibleComments}
               keyboardShouldPersistTaps="handled"
               keyExtractor={(item) => item.id}
@@ -1028,7 +1018,7 @@ export default function BuddyConnect() {
                   style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 }}
                 >
                   {commentsLoading
-                    ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading older comments" />
+                    ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Loading...</Text>
                     : <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>View older comments</Text>}
                 </TouchableOpacity>
               ) : undefined}

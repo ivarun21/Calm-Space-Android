@@ -47,8 +47,8 @@ export function ProfilePhotoChooser({ visible, selectedIndex, name, onSelect, on
 
   const indices = profilePictureIndicesForGender(gender);
   const { width: windowWidth } = useWindowDimensions();
-  const contentWidth = Math.min(windowWidth * 0.92, 360) - 48;
-  const circleSize = Math.max(60, Math.min(80, Math.floor((contentWidth - 32) / 3)));
+  const contentWidth = Math.min(windowWidth * 0.92, 340) - 48;
+  const circleSize = Math.max(64, Math.min(84, Math.floor((contentWidth - 32) / 3)));
   const smallCircle = Math.floor((contentWidth - 36) / 4);
   const draftCode = draft.kind === 'emoji'
     ? encodeEmojiAvatar(draft.emojiIndex, draft.backgroundIndex)
@@ -250,7 +250,7 @@ export function ProfilePhotoChooser({ visible, selectedIndex, name, onSelect, on
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(23,18,51,0.55)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 24 },
-  content: { backgroundColor: '#F7F0FE', borderRadius: 28, padding: 24, alignItems: 'center', width: '92%', maxWidth: 360, maxHeight: '88%', borderWidth: 1, borderColor: '#D9CFF5', shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.12, shadowRadius: 10, elevation: 10 },
+  content: { backgroundColor: '#F7F0FE', borderRadius: 28, padding: 24, alignItems: 'center', width: '92%', maxWidth: 340, maxHeight: '88%', borderWidth: 1, borderColor: '#D9CFF5', shadowColor: '#8B7AC8', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.12, shadowRadius: 10, elevation: 10 },
   title: { color: '#171233', fontSize: 22, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
   toggle: { flexDirection: 'row', width: '100%', backgroundColor: '#E7E4FB', borderRadius: 999, padding: 4, marginBottom: 8 },
   toggleBtn: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },

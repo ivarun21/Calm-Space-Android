@@ -75,7 +75,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
 
   return (
     <Modal statusBarTranslucent navigationBarTranslucent
-      animationType="slide"
+      animationType="fade"
       transparent={true}
       visible={visible}
       onRequestClose={onClose}

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Image, View, Text, TextInput, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
+import { Image, View, Text, TextInput, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
@@ -151,8 +151,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setBookingError('That time has already passed. Please choose another time.');
       return;
     }
-    if (normalizedTime < '09:00:00') {
-      setBookingError('Slots start from 9:00 AM. Please choose another time.');
+    if (normalizedTime < '09:00:00' || normalizedTime >= '16:00:00') {
+      setBookingError('Slots are available from 9:00 AM to 4:00 PM only.');
       return;
     }
     const reasonCheck = validateText(reason, { label: 'Reason', maxLength: 500, required: false });
@@ -214,13 +214,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       participantPictureIndex: String(e.profile_picture_index ?? ''),
     } } as never);
   };
-  const slotGroups = (['Morning', 'Afternoon', 'Evening'] as const).map((label) => ({
+  const slotGroups = (['Morning', 'Afternoon'] as const).map((label) => ({
     label,
     slots: availableSlots.filter((slot) => {
       const t = normalizeSessionTime(slot?.start_time);
-      if (!t) return false;
+      const end = normalizeSessionTime(slot?.end_time);
+      if (!t || t < '09:00:00' || t >= '16:00:00' || (end && end > '16:00:00')) return false;
       const h = Number(t.split(':')[0]);
-      return label === 'Morning' ? h < 12 : label === 'Afternoon' ? h >= 12 && h < 17 : h >= 17;
+      return label === 'Morning' ? h < 12 : h >= 12;
     }),
   })).filter((g) => g.slots.length > 0);
   const backStep = () => {
@@ -231,7 +232,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   };
 
   return (
-    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="slide" transparent onRequestClose={backStep}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="fade" transparent onRequestClose={backStep}>
       <View style={[styles.overlay, { paddingBottom: keyboardInset }]}>
         <AppErrorBoundary onRecover={onClose} recoverLabel="Close">
         <View style={styles.content}>
@@ -462,7 +463,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 disabled={!selectedTime || (type === 'EXPERT' && !bookingMode) || booking}
                 accessibilityRole="button" accessibilityLabel="Send booking request"
                 accessibilityState={{ disabled: !selectedTime || (type === 'EXPERT' && !bookingMode) || booking, busy: booking }}>
-                {booking ? <ActivityIndicator color="#FFFFFF" accessibilityLabel="Booking session" />
+                {booking ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Booking...</Text>
                   : <Text style={[styles.confirmText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Send Request</Text>}
               </TouchableOpacity>
             </>)}

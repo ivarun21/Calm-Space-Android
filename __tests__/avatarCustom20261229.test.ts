@@ -28,6 +28,10 @@ describe('avatar tab (reference defaults)', () => {
   it('Edit Profile chooser mein Avatar tab hai, sab panel ek hi chooser', () => {
     const chooser = read('components/settings/ProfilePhotoChooser.tsx');
     expect(chooser).toContain("'avatar'");
+    expect(chooser).toContain("'photo'");
+    // Stale-base overwrite se PanelTabBar import wapas aaya tha aur
+    // OTA export fail hua tha; fixed bar root layout mein hi hai.
+    for (const f of ['src/features/student/screens/StudentSettingsScreen.tsx','src/features/expert/screens/ExpertPersonalSettingsScreen.tsx','src/features/expert/screens/ExpertSettingsScreen.tsx','src/features/admin/screens/AdminSettingsScreen.tsx','src/features/admin/screens/AdminPersonalSettingsScreen.tsx']) expect(read(f)).not.toContain('PanelTabBar');
     expect(chooser).toContain('Background Color');
     expect(chooser).toContain('Suggestions');
     expect(read('src/features/student/screens/StudentSettingsScreen.tsx')).toContain('ProfilePhotoChooser');

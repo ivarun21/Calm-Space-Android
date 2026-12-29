@@ -10,9 +10,9 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
+import Toast from 'react-native-toast-message';
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
@@ -54,6 +54,12 @@ export default function AdminSetting() {
               }
               void status;
               router.replace('/');
+              Toast.show({
+                type: 'success',
+                text1: 'Log out successful',
+                position: 'bottom',
+                visibilityTime: 2500,
+              });
             } catch {
               // Keep the current screen rather than treating an error as logout.
               Alert.alert('Error', 'Logout could not be completed. Please try again.');
@@ -181,8 +187,6 @@ export default function AdminSetting() {
         <View style={{ height: GLASS_TAB_BAR_SPACE }} />
       </ScrollView>
       </KeyboardAvoidingView>
-
-      <PanelTabBar panel="admin" active="settings" />
     </View>
   );
 }

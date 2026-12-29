@@ -193,7 +193,7 @@ export const ExpertCommunityTab = ({
         )}
       />
 
-      <FlatList
+      <FlatList updateCellsBatchingPeriod={16}
         data={posts}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}

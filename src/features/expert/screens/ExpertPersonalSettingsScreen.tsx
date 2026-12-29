@@ -20,7 +20,6 @@ import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profileP
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -263,7 +262,6 @@ export default function ExpertPersonalSettings({ initialView = 'profile' }: { in
         onSelect={(index) => { void handleSelectExpertProfilePic(index); }}
         onClose={() => setChoosePicModal(false)}
       />
-      <PanelTabBar panel="expert" active="settings" />
     </LinearGradient>
   );
 }
