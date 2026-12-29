@@ -30,7 +30,7 @@ import {
 } from '@/lib/adminUpdates';
 import { ACCOUNT_NOT_FOUND_MESSAGE } from '@/lib/userError';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
-import { readSavedLoginIdentifier, saveLoginIdentifier } from '@/lib/loginAutofill';
+import { clearSavedLoginIdentifier, readSavedLoginIdentifier, saveLoginIdentifier } from '@/lib/loginAutofill';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = topSafePadding(60, 20);
@@ -515,7 +515,14 @@ useEffect(() => {
           <Text style={[styles.welcomeTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Welcome Back</Text>
 
           <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email-Id / Registration No.</Text>
-          <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#6E6A85" value={loginInput} onChangeText={(text) => { loginEditedRef.current = true; setLoginInput(text); }} autoCapitalize="none" autoCorrect={false} keyboardType="default" autoComplete="username" textContentType="username" importantForAutofill="yes" returnKeyType="next" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
+          <View style={styles.loginInputContainer}>
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#6E6A85" value={loginInput} onChangeText={(text) => { loginEditedRef.current = true; setLoginInput(text); }} autoCapitalize="none" autoCorrect={false} keyboardType="default" autoComplete="username" textContentType="username" importantForAutofill="yes" returnKeyType="next" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
+            {loginInput ? (
+              <TouchableOpacity onPress={() => { loginEditedRef.current = true; setLoginInput(''); void clearSavedLoginIdentifier(); }} style={styles.clearIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Clear email or registration number">
+                <Ionicons name="close-circle" size={22} color="#6E6A85" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
 
           <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Password</Text>
           <View style={styles.passwordContainer}>
@@ -560,9 +567,11 @@ const styles = StyleSheet.create({
   logoWrap: { alignItems: 'center', marginBottom: 28 },
   welcomeTitle: { textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#171233', marginBottom: 52, letterSpacing: 0.2 },
   inputLabel: { fontSize: 15, color: '#171233', marginBottom: 8, fontWeight: '500' },
-  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, fontSize: 16, marginBottom: 22, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
+  loginInputContainer: { position: 'relative', marginBottom: 22 },
+  input: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingRight: 52, paddingVertical: 17, fontSize: 16, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
   passwordContainer: { position: 'relative', marginBottom: 6 },
   passwordInput: { backgroundColor: '#FFFFFF', borderRadius: 28, paddingHorizontal: 22, paddingVertical: 17, paddingRight: 52, fontSize: 16, color: '#171233', borderWidth: 1, borderColor: '#E7E0F5' },
+  clearIcon: { position: 'absolute', right: 18, top: 15, padding: 4 },
   eyeIcon: { position: 'absolute', right: 18, top: 15, padding: 4 },
   forgotWrap: { alignSelf: 'flex-end', minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 },
   forgotText: { color: '#4B4560', fontSize: 13, fontWeight: '600' },

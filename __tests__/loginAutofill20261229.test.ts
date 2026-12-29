@@ -31,4 +31,14 @@ describe('Login autofill', () => {
     expect(login).toContain('textContentType="password"');
     expect(login.match(/importantForAutofill="yes"/g)?.length).toBe(2);
   });
+
+  it('cross dabane par box aur saved autofill dono clear hote hain', () => {
+    const lib = read('lib/loginAutofill.ts');
+    const login = read('src/features/auth/screens/LoginScreen.tsx');
+    expect(lib).toContain('clearSavedLoginIdentifier');
+    expect(lib).toContain('SecureStore.deleteItemAsync');
+    expect(login).toContain('name="close-circle"');
+    expect(login).toContain("setLoginInput('')");
+    expect(login).toContain('clearSavedLoginIdentifier()');
+  });
 });

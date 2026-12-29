@@ -21,6 +21,16 @@ async function readRaw(): Promise<string | null> {
   return SecureStore.getItemAsync(IDENTIFIER_KEY);
 }
 
+async function deleteRaw(): Promise<void> {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(IDENTIFIER_KEY);
+    }
+    return;
+  }
+  await SecureStore.deleteItemAsync(IDENTIFIER_KEY);
+}
+
 async function writeRaw(value: string): Promise<void> {
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined') {
@@ -50,5 +60,13 @@ export async function saveLoginIdentifier(identifier: string): Promise<void> {
     await writeRaw(value);
   } catch {
     // Yaad na rahe to bhi login par koi asar nahi.
+  }
+}
+
+export async function clearSavedLoginIdentifier(): Promise<void> {
+  try {
+    await deleteRaw();
+  } catch {
+    // Clear na ho to bhi login par koi asar nahi.
   }
 }
