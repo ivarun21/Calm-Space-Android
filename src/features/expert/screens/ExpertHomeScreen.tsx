@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { isAdminAccountEmail } from '@/lib/adminAccount';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
@@ -104,7 +105,7 @@ export default function ExpertHome() {
   const { 
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
     missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt
-  } = useMoodTracking(session?.user.id, 'EXPERT');
+  } = useMoodTracking(session?.user.id, isAdminAccountEmail(session?.user.email) ? 'ADMIN' : 'EXPERT');
 
   const {
     posts, loadingPosts, postsError, refetchPosts, fetchNextPage, hasNextPage, deletePost, createPost,

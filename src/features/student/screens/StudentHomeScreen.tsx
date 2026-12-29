@@ -1,4 +1,5 @@
 import { topSafePadding } from '@/lib/topSafePadding';
+import { isAdminAccountEmail } from '@/lib/adminAccount';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
@@ -105,7 +106,7 @@ export default function StudentHome() {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
     missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt,
     isMoodQueryError, loadMoodData
-  } = useMoodTracking(session?.user.id, profile?.type);
+  } = useMoodTracking(session?.user.id, isAdminAccountEmail(session?.user.email) ? 'ADMIN' : profile?.type);
   const router = useRouter();
 
   const { isRationaleVisible, confirmRationale, cancelRationale } =

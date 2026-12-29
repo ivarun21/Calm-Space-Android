@@ -10,6 +10,7 @@ import { usePermissions } from '@/lib/useAppPermissions';
 import {
   clearLastNotificationResponse,
   getLastNotificationResponse,
+  cancelDailyMoodReminder,
   ensureDailyMoodReminder,
   ensureMotivationalQuoteSchedule,
   registerForPushNotificationsAsync,
@@ -39,6 +40,9 @@ interface HomeNotificationOptions {
   onMessageTap: (senderId: string) => void;
   onMoodTap: () => void;
   onEventTap?: (type: 'announcement' | 'booking' | 'community_post') => void;
+  // Admin ke liye mood reminder nahi (Varun, 29 Dec 2026):
+  // false ho to purane lage reminder bhi cancel ho jate hain.
+  moodReminders?: boolean;
 }
 
 export function useHomeNotifications({
@@ -46,6 +50,7 @@ export function useHomeNotifications({
   onMessageTap,
   onMoodTap,
   onEventTap,
+  moodReminders = true,
 }: HomeNotificationOptions) {
   const { requestPermission, checkPermissionStatus } = usePermissions();
   const [isRationaleVisible, setIsRationaleVisible] = useState(false);
@@ -124,14 +129,14 @@ export function useHomeNotifications({
           const granted = await requestPermission('notifications');
           if (granted && active) {
             void registerForPushNotificationsAsync(userId).catch(() => undefined);
-            void ensureDailyMoodReminder(userId).catch(() => undefined);
+            void (moodReminders ? ensureDailyMoodReminder(userId) : cancelDailyMoodReminder(userId)).catch(() => undefined);
             void ensureMotivationalQuoteSchedule(userId).catch(() => undefined);
             void syncSessionReminders(userId).catch(() => undefined);
           }
         }
       } else if (status === 'granted' && userId) {
         void registerForPushNotificationsAsync(userId).catch(() => undefined);
-        void ensureDailyMoodReminder(userId).catch(() => undefined);
+        void (moodReminders ? ensureDailyMoodReminder(userId) : cancelDailyMoodReminder(userId)).catch(() => undefined);
         void ensureMotivationalQuoteSchedule(userId).catch(() => undefined);
         void syncSessionReminders(userId).catch(() => undefined);
       } else {
@@ -154,7 +159,7 @@ export function useHomeNotifications({
       active = false;
       removeNotificationListeners(listeners);
     };
-  }, [checkPermissionStatus, requestPermission, userId]);
+  }, [checkPermissionStatus, requestPermission, userId, moodReminders]);
 
   const confirmRationale = useCallback(async () => {
     setIsRationaleVisible(false);
@@ -162,7 +167,7 @@ export function useHomeNotifications({
     // Register right away on grant; do not wait for the next sign-in.
     if (granted && callbacksRef.current.userId) {
       void registerForPushNotificationsAsync(callbacksRef.current.userId).catch(() => undefined);
-      void ensureDailyMoodReminder(callbacksRef.current.userId).catch(() => undefined);
+      void (moodReminders ? ensureDailyMoodReminder(callbacksRef.current.userId) : cancelDailyMoodReminder(callbacksRef.current.userId)).catch(() => undefined);
       void ensureMotivationalQuoteSchedule(callbacksRef.current.userId).catch(() => undefined);
       void syncSessionReminders(callbacksRef.current.userId).catch(() => undefined);
     }

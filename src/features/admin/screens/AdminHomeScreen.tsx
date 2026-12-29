@@ -37,8 +37,6 @@ import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { useNotificationsByExpertId , useInsertNotification } from '@/api/Notifications';
-import { MoodCalendar } from '@/components/student/MoodCalendar';
-import { useMoodTracking } from '@/src/features/mood/hooks/useMoodTracking';
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { BlurTargetView } from 'expo-blur';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
@@ -119,19 +117,17 @@ export default function AdminHome() {
         params: { participantId: senderId },
       } as never),
       onMoodTap: () => {},
+      moodReminders: false,
       onEventTap: (type) => {
         if (type === 'community_post') { markCommunitySeen(); setModerationTab('posts'); setActiveTab('BuddyConnect'); }
         else setActiveTab('logs');
       },
     });
-  const [homeSection, setHomeSection] = useState<'overview' | 'users' | 'mood'>('overview');
+  const [homeSection, setHomeSection] = useState<'overview' | 'users'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const { data: myAnnouncements = [] } = useNotificationsByExpertId(hasAdminAccess ? session?.user.id : undefined);
   const { blockedIds, toggleBlock } = useAdminBlockToggle(hasAdminAccess ? (session?.user.id ?? null) : null);
-  // Admin ka apna mood calendar: student jaise edit/delete, sirf apni entry.
-  const { moodHistory, dailyMoodEntries, todayMoodProgress, updateMoodEntry, deleteMoodEntry } =
-    useMoodTracking(hasAdminAccess ? session?.user.id : undefined, 'ADMIN');
   const [authorPopup, setAuthorPopup] = useState<{ id: string; name: string; type: string; pic: number } | null>(null);
   const [authorDetails, setAuthorDetails] = useState<AuthorDetails | null>(null);
   const [authorLoading, setAuthorLoading] = useState(false);
@@ -488,7 +484,7 @@ export default function AdminHome() {
       <AppUsageCard />
 
       <View style={styles.sectionSwitch}>
-        {(['overview', 'users', 'mood'] as const).map((section) => (
+        {(['overview', 'users'] as const).map((section) => (
           <TouchableOpacity activeOpacity={0.85}
             key={section}
             onPress={() => {
@@ -499,26 +495,16 @@ export default function AdminHome() {
             style={[styles.sectionBtn, homeSection === section && styles.sectionBtnActive]}
             accessibilityRole="button"
             accessibilityState={{ selected: homeSection === section }}
-            accessibilityLabel={section === 'overview' ? 'Show overview' : section === 'users' ? 'Show users' : 'Show my mood calendar'}
+            accessibilityLabel={section === 'overview' ? 'Show overview' : 'Show users'}
           >
             <Text style={[styles.sectionText, homeSection === section && styles.sectionTextActive]}>
-              {section === 'overview' ? 'Overview' : section === 'users' ? 'Users' : 'Mood'}
+              {section === 'overview' ? 'Overview' : 'Users'}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {homeSection === 'mood' ? (
-        <View style={{ alignItems: 'center' }}>
-          <MoodCalendar
-            moodHistory={moodHistory}
-            dailyMoodEntries={dailyMoodEntries}
-            todayMoodProgress={todayMoodProgress}
-            onUpdateEntry={updateMoodEntry}
-            onDeleteEntry={deleteMoodEntry}
-          />
-        </View>
-      ) : homeSection === 'overview' ? (
+      {homeSection === 'overview' ? (
         <AdminOverview
           onOpenSos={() => router.push('/admin/location')}
           communityBadge={communityBadge}

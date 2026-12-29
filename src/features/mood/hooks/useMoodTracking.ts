@@ -101,6 +101,9 @@ export function getTodayKey() {
 }
 
 export const useMoodTracking = (userId: string | undefined, userType: string = 'STUDENT') => {
+  // Admin ki mood entry nahi hoti (Varun, 29 Dec 2026): prompt
+  // kabhi nahi poochha jayega aur save/update bhi nahi hoga.
+  const moodDisabled = (userType ?? '').toUpperCase() === 'ADMIN';
   const queryClient = useQueryClient();
   const saveGate = React.useRef(createMoodSaveGate());
   // Prompt check ka generation: der se aaya purana jawab naye
@@ -139,7 +142,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       if (error) throw error;
       return (data || []).slice().reverse();
     },
-    enabled: !!userId,
+    enabled: !!userId && !moodDisabled,
     // Always re-read on mount/focus: yesterday's entry must show in
     // the calendar even if the app stayed open overnight.
     staleTime: 0,
@@ -224,7 +227,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
   }, [moodData]);
 
   const checkForMoodPrompt = useCallback(async () => {
-    if (!userId) return false;
+    if (!userId || moodDisabled) return false;
     const seq = ++promptCheckSeq.current;
     const stale = () => seq !== promptCheckSeq.current;
     const now = new Date();
@@ -299,9 +302,10 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       setMissedPromptsQueue([]);
     }
     return false;
-  }, [userId]);
+  }, [userId, moodDisabled]);
 
   const saveMood = async (mood: string, notes: string = '') => {
+    if (moodDisabled) return false;
     if (!userId) {
       logger.warn('Cannot save mood without an account');
       return false;
@@ -552,7 +556,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
   };
 
   const updateMoodEntry = async (id: string, mood: string, notes: string = '') => {
-    if (!userId || !id) return false;
+    if (moodDisabled || !userId || !id) return false;
     const info = MOOD_EMOJIS.find(m => m.emoji === mood);
     if (!info) return false;
     try {

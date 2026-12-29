@@ -4,7 +4,7 @@ import { Session } from "@supabase/supabase-js";
 import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
-import { ensureDailyMoodReminder, ensureMotivationalQuoteSchedule, registerForPushNotificationsAsync } from "@/lib/notificationService";
+import { cancelDailyMoodReminder, ensureDailyMoodReminder, ensureMotivationalQuoteSchedule, registerForPushNotificationsAsync } from "@/lib/notificationService";
 import { ACCOUNT_NOT_FOUND_NOTICE_KEY, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
 import { isAccountNotFoundError } from "@/lib/userError";
 import { subscribeWithResubscribe, uniqueChannelName } from "@/lib/realtimeChannel";
@@ -221,8 +221,12 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         if (session?.user.id) {
             void registerForPushNotificationsAsync(session.user.id).catch(() => undefined);
             // Mood reminder pehle se schedule ho jaye, app band ho
-            // tab bhi slot par notification aaye.
-            void ensureDailyMoodReminder(session.user.id).catch(() => undefined);
+            // tab bhi slot par notification aaye. Admin ki mood
+            // entry nahi hoti (Varun, 29 Dec 2026), isliye Admin
+            // account par purane reminder cancel hote hain.
+            void (isAdminAccountEmail(session.user.email)
+                ? cancelDailyMoodReminder(session.user.id)
+                : ensureDailyMoodReminder(session.user.id)).catch(() => undefined);
             // Motivational quotes sab roles ke liye (Student/Peer/
             // Expert/Admin): session aate hi schedule pakka karo,
             // app band ho tab bhi slot par notification aayega.

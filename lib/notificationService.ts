@@ -716,8 +716,7 @@ export async function cancelDailyMoodReminder(userId: string): Promise<boolean> 
       await import('@react-native-async-storage/async-storage');
     const { reminderNotificationIdKey } = await import('./accountSettings');
     const stored = await AsyncStorage.getItem(reminderNotificationIdKey(userId));
-    if (!stored) return true;
-    let ids: string[] = [stored];
+    let ids: string[] = stored ? [stored] : [];
     try {
       const parsed = JSON.parse(stored);
       if (Array.isArray(parsed)) ids = parsed.filter((id) => typeof id === 'string');
@@ -726,6 +725,18 @@ export async function cancelDailyMoodReminder(userId: string): Promise<boolean> 
     }
     const Notifications = await loadNotificationsModule();
     if (Notifications) {
+      // Save list ke alawa phone par lage saare mood reminder bhi
+      // hatao (purani duplicate race wale bhi), warna Admin ko
+      // reminder aata rahega.
+      try {
+        const scheduled = await Notifications.getAllScheduledNotificationsAsync() as {
+          identifier: string; content?: { data?: unknown };
+        }[];
+        for (const n of scheduled) {
+          if ((n.content?.data as { type?: unknown } | undefined)?.type === 'mood_reminder'
+            && !ids.includes(n.identifier)) ids.push(n.identifier);
+        }
+      } catch { /* list na mile to save wale ids hi cancel honge */ }
       for (const id of ids) {
         await Notifications.cancelScheduledNotificationAsync(id);
       }
