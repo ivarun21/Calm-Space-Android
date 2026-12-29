@@ -56,7 +56,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
   // v4: purani details normalize karke ek baar save hoti hain,
   // isliye purana cached clear nahi chalega — har purana user
   // ek baar fresh check se guzrega, phir gate dobara nahi.
-  const completeKey = `calm.profileDetailsComplete.v4.${userId}`;
+  const completeKey = `calm.profileDetailsComplete.v5.${userId}`;
   const onClearChangeRef = useRef(onClearChange);
   useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
   useEffect(() => {
@@ -72,8 +72,10 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       // page tab aa jayega.
       const cached = await AsyncStorage.getItem(completeKey).catch(() => null);
       if (!alive) return;
-      if (cached === '1') setMode('clear');
+      const cachedClear = cached === '1';
+      if (cachedClear) setMode('clear');
       let waitMs = 1000;
+      let attempts = 0;
       while (alive) {
         try {
           const { data, error: fetchError } = await withNetworkTimeout(
@@ -90,15 +92,18 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
             // hai: ek baar sahi format mein save kar do, phir ye
             // gate hamesha ke liye band (Varun, 28 Dec 2026).
             if (state.needsNormalizationSave) {
-              const updated = await updateDetailsMutate({
-                id: userId,
-                registrationNumber: state.registrationNumber,
-                phoneNumber: state.phoneNumber,
-                dateOfBirth: state.dateOfBirth,
-              });
-              if (!profileDetailsComplete(updated)) {
-                throw new Error('Profile details pending');
-              }
+              // Details asal mein complete hain: format save fail
+              // ho jaye (linked record/trigger/network) tab bhi
+              // user gate par kabhi nahi atkega. Save peeche
+              // koshish bhar hai, aage badhna uspar nahi rukta.
+              try {
+                await withNetworkTimeout(updateDetailsMutate({
+                  id: userId,
+                  registrationNumber: state.registrationNumber,
+                  phoneNumber: state.phoneNumber,
+                  dateOfBirth: state.dateOfBirth,
+                }), 12000, 'Profile details save');
+              } catch { /* complete details par gate band hi rahega */ }
             }
             void AsyncStorage.setItem(completeKey, '1').catch(() => null);
             setMode('clear');
@@ -128,8 +133,17 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
           return;
         } catch {
           if (!alive) return;
-          // Slow network par Try Again wali screen nahi aati,
-          // app khud dobara try karta rehta hai.
+          attempts += 1;
+          // Check baar-baar fail ho to khaali screen par kabhi
+          // mat atko: form khol do taaki details daalkar aage
+          // badh sake. Pehle se clear cached ho to home band
+          // nahi hoga, check peeche chalta rahega.
+          if (!cachedClear && attempts >= 3) {
+            setMissing({ registration: true, phone: true, dateOfBirth: true });
+            setError('Your saved details could not be checked. Please enter them once and tap Save and Continue.');
+            setMode('update');
+            return;
+          }
           await new Promise((resolve) => setTimeout(resolve, waitMs));
           waitMs = Math.min(waitMs * 2, 15000);
         }
@@ -162,8 +176,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
     // Pehle se saved 9-start wala (Admin/Test One) bina badle
     // chalega; naya/badla hua, ya galat saved wala bina sudhaare,
     // 2 se start na ho to galat hai.
-    if (!reg.startsWith('2')
-      && !(reg === savedRegistration && reg.startsWith('9'))) {
+    if (!reg.startsWith('2') && reg !== savedRegistration) {
       setError('Wrong registration_number');
       return;
     }
@@ -179,44 +192,61 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
     const dobIso = missing.dateOfBirth
       ? dateOfBirth.split('/').reverse().join('-') : savedDateOfBirth;
     const dobCheck = validateDateOfBirth(dobIso);
-    if (!dobCheck.ok) {
+    // Pehle se saved sahi DOB umar-jaanch par dobara nahi atkegi.
+    if (!dobCheck.ok && missing.dateOfBirth) {
       setError('Please select your correct date of birth.');
       return;
     }
+    const dobValue = dobCheck.ok ? dobCheck.value : dobIso;
     setBusy(true);
     setError(null);
     try {
-      // Jo pehle se saved hai uska duplicate check nahi hota,
-      // naya wala dusre account ka na ho ye pehle confirm karo.
-      if (reg !== savedRegistration
-        && await checkRegistrationNumberExists(reg)) {
-        setError('This registration number is already used by another account.');
-        return;
+      // Duplicate check sirf pehle bataane ke liye hai: check
+      // fail/timeout ho to save nahi rukega, database ka unique
+      // niyam asal faisla karega aur error saaf dikhega.
+      // Check apne hi saved number ko bhi "hai" bol sakta hai,
+      // isliye uspar rukna hi stuck hone ki wajah tha. Asal
+      // save hi faisla karega: apna number chalega, dusre ka
+      // database saaf error dega.
+      try {
+        if (reg !== savedRegistration) await checkRegistrationNumberExists(reg);
+        if (phoneCheck.value !== savedPhone) await checkPhoneExists(phoneCheck.value);
+      } catch { /* save aage badhega */ }
+      // Sirf badla hua field bhejo: bina badle registration
+      // dobara bhejne se linked record/trigger save rok sakta hai.
+      const patch: Parameters<typeof updateDetailsMutate>[0] = { id: userId };
+      if (reg !== savedRegistration) patch.registrationNumber = reg;
+      if (phoneCheck.value !== savedPhone) patch.phoneNumber = phoneCheck.value;
+      if (dobValue !== savedDateOfBirth) patch.dateOfBirth = dobValue;
+      let updated: unknown = null;
+      if (Object.keys(patch).length > 1) {
+        updated = await withNetworkTimeout(
+          updateDetailsMutate(patch), 15000, 'Profile details save',
+        );
       }
-      if (phoneCheck.value !== savedPhone
-        && await checkPhoneExists(phoneCheck.value)) {
-        setError('This phone number is already used by another account.');
-        return;
+      // Save ke baad database se wapas padhkar pakka karo.
+      if (!profileDetailsComplete(updated as never)) {
+        const { data: fresh } = await withNetworkTimeout(
+          supabase.from('profiles')
+            .select('registration_number, phone_number, date_of_birth')
+            .eq('id', userId).maybeSingle(),
+          8000, 'Profile details check',
+        );
+        updated = fresh;
       }
-      const updated = await updateDetailsMutate({
-        id: userId,
-        registrationNumber: reg,
-        phoneNumber: phoneCheck.value,
-        dateOfBirth: dobCheck.value,
-      });
-      // Save ke baad database se wapas padhkar pakka karo:
-      // teeno sahi hon tabhi gate band, warna dobara nahi khulega
-      // wali baat jhoothi ho jayegi.
-      if (!profileDetailsComplete(updated)) {
-        setError('Your details could not be saved. Please try again.');
+      if (!profileDetailsComplete(updated as never)) {
+        setError('Your details could not be saved. Please check them and try again.');
         return;
       }
       void AsyncStorage.setItem(completeKey, '1').catch(() => null);
       setMode('clear');
     } catch (err) {
-      setError(err instanceof Error && err.message
-        ? err.message
-        : 'Your details could not be saved. Please check your connection and try again.');
+      const message = err instanceof Error ? err.message : '';
+      setError(/already used|already taken/i.test(message)
+        ? message
+        : /foreign key|violates|linked/i.test(message)
+          ? 'This registration number is linked to your old records and could not be changed. Please contact the support team.'
+          : 'Your details could not be saved. Please check your connection and try again.');
     } finally {
       setBusy(false);
     }

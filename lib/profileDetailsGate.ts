@@ -55,14 +55,20 @@ function cleanRegistration(value: unknown): string {
 function cleanPhone(value: unknown): string {
   const raw = clean(value).replace(/\.0+$/, '');
   const check = validatePhone(raw);
-  return check.ok ? check.value : raw.replace(/[\s()-]/g, '').replace(/^\+91/, '');
+  if (check.ok) return check.value;
+  // Purane accounts: 0 ke saath wala number (09876543210) bhi
+  // wahi asal mobile hai, missing nahi.
+  const digits = raw.replace(/[\s()-]/g, '').replace(/^\+91/, '');
+  const withoutZero = /^0[6-9]\d{9}$/.test(digits) ? digits.slice(1) : digits;
+  const recheck = validatePhone(withoutZero);
+  return recheck.ok ? recheck.value : withoutZero;
 }
 
 /** DOB purane formaton se ISO (YYYY-MM-DD) mein badlo. */
 function cleanDob(value: unknown): string {
   const text = clean(value);
-  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
+  if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
   const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
   if (dmy) {
     const day = dmy[1].padStart(2, '0');
@@ -83,7 +89,25 @@ export function isSavedRegistrationValid(value: string): boolean {
   if (!Number.isSafeInteger(Number(value)) || Number(value) === 0) {
     return false;
   }
-  return value.startsWith('2') || value.startsWith('9');
+  // Database mein pehle se saved number asal number hai — expert/
+  // peer ke purane employee number 2 se start na hon tab bhi gate
+  // unhe dobara maangkar atak nahi sakta (Varun, 29 Dec 2026).
+  // Naya/badla hua number submit par 2-start wala niyam rakhta hai.
+  return true;
+}
+
+/** Saved DOB asal calendar date ho to complete hai; umar wali
+ * register-jaanch purane expert/peer ko gate par nahi atkayegi. */
+function isSavedDobValid(value: string): boolean {
+  if (validateDateOfBirth(value).ok) return true;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [y, m, d] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1
+    || date.getUTCDate() !== d) return false;
+  const age = (Date.now() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+  return age >= 5 && age <= 120;
 }
 
 export function profileDetailsState(profile: {
@@ -98,7 +122,7 @@ export function profileDetailsState(profile: {
   const dateOfBirth = cleanDob(profile?.date_of_birth);
   const missingRegistration = !isSavedRegistrationValid(registrationNumber);
   const missingPhone = !validatePhone(phoneNumber).ok;
-  const missingDateOfBirth = !validateDateOfBirth(dateOfBirth).ok;
+  const missingDateOfBirth = !isSavedDobValid(dateOfBirth);
   const complete = !missingRegistration && !missingPhone && !missingDateOfBirth;
   return {
     registrationNumber,

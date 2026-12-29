@@ -28,7 +28,7 @@ describe('compulsory profile details gate', () => {
     })).toBe(false);
     const gate = read('components/ProfileDetailsGate.tsx');
     expect(gate).toContain('Date of Birth');
-    expect(gate).toContain('dateOfBirth: dobCheck.value');
+    expect(gate).toContain('patch.dateOfBirth = dobValue');
     expect(gate).toContain('Registration number cannot be your phone number');
   });
 
@@ -58,11 +58,17 @@ describe('compulsory profile details gate', () => {
       registration_number: 900000001, phone_number: 9000000002,
       date_of_birth: '2004-01-15',
     })).toBe(true);
-    // Galat registration (2/9 dono nahi) ab bhi missing hai.
+    // Purana saved employee number 2 se start na ho tab bhi
+    // asal details hain, gate dobara maangkar nahi atkega.
     expect(profileDetailsState({
       registration_number: 123456789, phone_number: 9000000002,
       date_of_birth: '2004-01-15',
-    }).missingRegistration).toBe(true);
+    }).missingRegistration).toBe(false);
+    // 0-wala phone aur YYYY/MM/DD DOB bhi complete hain.
+    expect(profileDetailsComplete({
+      registration_number: 21625, phone_number: '09000000002',
+      date_of_birth: '1998/02/04',
+    })).toBe(true);
   });
 
   it('gate sirf missing/galat field maangta hai, sahi saved dobara nahi', () => {
@@ -72,7 +78,7 @@ describe('compulsory profile details gate', () => {
     expect(gate).toContain('{missing.dateOfBirth && <>');
     expect(gate).toContain('needsNormalizationSave');
     expect(gate).toContain('profileDetailsComplete(updated)');
-    expect(gate).toContain('calm.profileDetailsComplete.v4.');
+    expect(gate).toContain('calm.profileDetailsComplete.v5.');
     expect(gate).not.toContain('Please wait');
   });
 
@@ -107,5 +113,17 @@ describe('compulsory profile details gate', () => {
     expect(server).toContain("title = 'New announcement'");
     expect(server).toContain("title = 'New community post'");
     expect(/[\u0900-\u097F]/.test(local + server)).toBe(false);
+  });
+});
+
+describe('profile gate kabhi stuck nahi (29 Dec 2026)', () => {
+  it('normalization save fail, check fail aur duplicate check fail gate nahi rokte', () => {
+    const gate = read('components/ProfileDetailsGate.tsx');
+    expect(gate).toContain('complete details par gate band hi rahega');
+    expect(gate).toContain('attempts >= 3');
+    expect(gate).toContain('save aage badhega');
+    expect(gate).toContain('Sirf badla hua field bhejo');
+    expect(gate).toContain("withNetworkTimeout(
+          updateDetailsMutate(patch), 15000");
   });
 });
