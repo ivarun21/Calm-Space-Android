@@ -29,6 +29,7 @@ import {
   parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { fetchChatClearCutoffs, saveChatClear } from '@/lib/chatClearSync';
+import { fetchDeletedMessageIds, filterDeletedMessages } from '@/lib/messageDeleteSync';
 import { Alert } from '@/lib/appAlert';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
@@ -163,13 +164,14 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         // baad ek wait karne se loading seconds tak atka rehta tha.
         const rawPartnerIds = Array.from(new Set(messages.map(msg =>
           msg.sender_id === profileId ? msg.receiver_id : msg.sender_id)));
-        const [cutoffs, decryptedMessages, profilesResult] = await Promise.all([
+        const [cutoffs, deletedIds, decryptedMessages, profilesResult] = await Promise.all([
           loadClearCutoffs(profileId),
+          fetchDeletedMessageIds(profileId),
           decryptMessageRows(messages, profileId),
           fetchPublicProfilesByIds(rawPartnerIds),
         ]);
         if (!isLatest() || profileId !== activeAccountRef.current) return;
-        const visibleMessages = decryptedMessages.filter(msg => {
+        const visibleMessages = filterDeletedMessages(decryptedMessages, deletedIds).filter(msg => {
           const partnerId = msg.sender_id === profileId ? msg.receiver_id : msg.sender_id;
           return isMessageVisibleAfterClear(msg, cutoffs.get(partnerId) ?? null);
         });
@@ -338,6 +340,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       () => supabase
       .channel(uniqueChannelName(`conversations_${profileId}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_clears', filter: `owner_id=eq.${profileId}` }, () => { void loadSentMessages(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'message_deletes', filter: `owner_id=eq.${profileId}` }, () => { void loadSentMessages(); })
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
         filter: `receiver_id=eq.${profileId}`,
@@ -440,7 +443,11 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
       }
       if (owner !== activeAccountRef.current) return false;
       const deletedIds = new Set(partners.map(partner => partner.partnerId));
-      setSentMessages(prev => prev.filter(msg => !deletedIds.has(msg.sender_id)));
+      setSentMessages(prev => {
+        const kept = prev.filter(msg => !deletedIds.has(msg.sender_id));
+        saveScreenCache(owner, 'inbox', kept, { persist: true });
+        return kept;
+      });
       return true;
     } catch {
       return false;

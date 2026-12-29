@@ -28,6 +28,7 @@ import {
     parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { fetchChatClearCutoffs, saveChatClear } from '@/lib/chatClearSync';
+import { fetchDeletedMessageIds, filterDeletedMessages } from '@/lib/messageDeleteSync';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -168,8 +169,9 @@ export default function ConsultationPage() {
                 msg.sender_id === ownerId ? msg.receiver_id : msg.sender_id)));
             // Cutoffs, profiles aur decrypt saath-saath, loading
             // seconds tak atka na rahe.
-            const [clearCutoffs, profilesResult, decryptedMessages] = await Promise.all([
+            const [clearCutoffs, deletedIds, profilesResult, decryptedMessages] = await Promise.all([
                 loadClearCutoffs(ownerId),
+                fetchDeletedMessageIds(ownerId),
                 fetchPublicProfilesByIds(partnerIds),
                 decryptMessageRows(messagesData, ownerId),
             ]);
@@ -183,7 +185,8 @@ export default function ConsultationPage() {
             }
 
             return {
-                kind: 'ok' as const, ownerId, messages: decryptedMessages,
+                kind: 'ok' as const, ownerId,
+                messages: filterDeletedMessages(decryptedMessages, deletedIds),
                 clearCutoffs, partnerProfiles,
             };
         } catch (error) {
@@ -250,6 +253,7 @@ export default function ConsultationPage() {
             () => supabase
             .channel(uniqueChannelName(`expert_messages_${profile.id}`))
             .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_clears', filter: `owner_id=eq.${profile.id}` }, () => { void loadMessagesData(profile.id).then(applyMessages); })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'message_deletes', filter: `owner_id=eq.${profile.id}` }, () => { void loadMessagesData(profile.id).then(applyMessages); })
             .on(
                 'postgres_changes',
                 {

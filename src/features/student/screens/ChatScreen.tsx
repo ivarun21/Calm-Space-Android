@@ -23,6 +23,7 @@ import {
   isMessageVisibleAfterClear,
 } from '@/lib/chatClearStorage';
 import { fetchChatClearCutoff, saveChatClear } from '@/lib/chatClearSync';
+import { fetchDeletedMessageIds, filterDeletedMessages, saveMessageDelete } from '@/lib/messageDeleteSync';
 import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
@@ -83,7 +84,8 @@ const MessageItem = React.memo(({
   formatTime,
   quote,
   onReply,
-  onRetry
+  onRetry,
+  onDelete
 }: {
   item: ChatMessage;
   isSentByMe: boolean;
@@ -93,6 +95,7 @@ const MessageItem = React.memo(({
   quote: ReplyTarget | null;
   onReply: (message: ChatMessage) => void;
   onRetry: (message: ChatMessage) => void;
+  onDelete: (message: ChatMessage) => void;
 }) => {
   const { width: windowWidth } = useWindowDimensions();
   return (
@@ -102,7 +105,7 @@ const MessageItem = React.memo(({
       <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={30} style={styles.profileImage} />
     )}
 
-    <View style={[styles.messageBubble, { maxWidth: windowWidth * 0.7 }, isSentByMe ? styles.myMessageBubble : styles.theirMessageBubble]}>
+    <TouchableOpacity activeOpacity={1} onLongPress={() => onDelete(item)} accessibilityHint="Long press to delete this message" style={[styles.messageBubble, { maxWidth: windowWidth * 0.7 }, isSentByMe ? styles.myMessageBubble : styles.theirMessageBubble]}>
       {!isSentByMe && (
         <Text style={[styles.senderName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{displayName}</Text>
       )}
@@ -125,7 +128,7 @@ const MessageItem = React.memo(({
           <Text style={{ color: '#000000', fontSize: 13, fontWeight: 'bold', textDecorationLine: 'underline', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Not sent. Tap to retry</Text>
         </TouchableOpacity>
       ) : null}
-    </View>
+    </TouchableOpacity>
 
     {isSentByMe && (
       <ChatAvatar name={displayName} pictureIndex={pictureIndex} size={30} style={styles.profileImage} />
@@ -196,6 +199,13 @@ export default function Chat() {
       setClearCutoffState(next);
     }, []);
   const clearInFlightRef = useRef<string | null>(null);
+  // Ek-ek message delete (account tombstone): sab device sync.
+  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set());
+  const deletedIdsRef = useRef<ReadonlySet<string>>(new Set());
+  const updateDeletedIds = useCallback((next: ReadonlySet<string>) => {
+    deletedIdsRef.current = next;
+    setDeletedIds(next);
+  }, []);
   const [isResolvingId, setIsResolvingId] = useState(true);
   const [participantPicture, setParticipantPicture] =
     useState<{ key: string; index: number | null } | null>(null);
@@ -294,12 +304,12 @@ export default function Chat() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const visibleChatMessages = useMemo(() => (
     chatKey && displayedChatKey === chatKey && clearCutoff?.key === chatKey
-      ? chatMessages.filter(message =>
+      ? filterDeletedMessages(chatMessages.filter(message =>
           // Block ke baad bhi purane messages dikhte rehte hain,
           // kisi panel mein hide nahi hote.
-          isMessageVisibleAfterClear(message, clearCutoff.cutoff))
+          isMessageVisibleAfterClear(message, clearCutoff.cutoff)), deletedIds)
       : []
-  ), [chatKey, displayedChatKey, clearCutoff, chatMessages]);
+  ), [chatKey, displayedChatKey, clearCutoff, chatMessages, deletedIds]);
   const [newMessage, setNewMessage] = useState('');
   const composerPaddingBottom = useComposerBottomPadding();
   const keyboardInset = useKeyboardComposerInset();
@@ -493,15 +503,17 @@ export default function Chat() {
       // Clear marker aur phone cache ek saath; auth check ke liye alag
       // network roundtrip nahi (session local hai, RLS server par hai) —
       // wahi do extra roundtrip chat ko 1-2 second late karte the.
-      const [clearRaw, storedCache] = await Promise.all([
+      const [clearRaw, deleted, storedCache] = await Promise.all([
         fetchChatClearCutoff(owner, contact),
+        fetchDeletedMessageIds(owner),
         cached.length > 0 ? Promise.resolve(cached)
           : loadCachedMessages(owner, contact),
       ]);
       const cutoff = clearRaw;
       if (activeChatKeyRef.current !== key || clearInFlightRef.current === key) return;
-      const visibleCache = storedCache.filter(message =>
-        isMessageVisibleAfterClear(message, cutoff));
+      updateDeletedIds(deleted);
+      const visibleCache = filterDeletedMessages(storedCache.filter(message =>
+        isMessageVisibleAfterClear(message, cutoff)), deleted);
       if (visibleCache.length > 0 && displayedChatKeyRef.current !== key) {
         updateClearCutoff({ key, cutoff });
         setChatMessages(visibleCache);
@@ -521,9 +533,9 @@ export default function Chat() {
       hasMoreOlderRef.current = (data ?? []).length >= 100;
       if (activeAccountRef.current !== owner || activeChatKeyRef.current !== key ||
           request !== latestChatRequest.current || clearInFlightRef.current === key) return;
-      const rawConversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
+      const rawConversation = filterDeletedMessages(((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
         isConversationMessage(msg, owner, contact) &&
-        isMessageVisibleAfterClear(msg, cutoff));
+        isMessageVisibleAfterClear(msg, cutoff)), deleted);
       // Database mein ciphertext hai; screen ke liye yahin decrypt.
       // Mere purane plain messages encrypt karke badal bhi do.
       void migratePlainSentMessages(rawConversation, owner);
@@ -534,7 +546,7 @@ export default function Chat() {
       const firstLoad = displayedChatKeyRef.current !== key;
       // Poll merge: optimistic/realtime messages survive the snapshot.
       setChatMessages(prev => {
-        const merged = mergeChatMessages(conversation, prev);
+        const merged = filterDeletedMessages(mergeChatMessages(conversation, prev), deleted);
         saveCachedMessages(owner, contact, merged);
         return merged;
       });
@@ -562,7 +574,7 @@ export default function Chat() {
       }
     }
   }, [signedInUserId, resolvedParticipantId, chatKey, markIncomingAsRead,
-    updateClearCutoff]);
+    updateClearCutoff, updateDeletedIds]);
 
   // Upar scroll par purane message: 100 ki hard limit nahi, page-page
   // karke poori history khulti hai, order aur duplicate sahi rehte hain.
@@ -584,9 +596,9 @@ export default function Chat() {
       if (error || activeChatKeyRef.current !== key) return;
       hasMoreOlderRef.current = (data ?? []).length >= 100;
       const cutoff = clearCutoffRef.current?.key === key ? clearCutoffRef.current.cutoff : null;
-      const rawOlder = ((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
+      const rawOlder = filterDeletedMessages(((data ?? []) as ChatMessage[]).slice().reverse().filter((msg: ChatMessage) =>
         isConversationMessage(msg, owner, contact) &&
-        isMessageVisibleAfterClear(msg, cutoff));
+        isMessageVisibleAfterClear(msg, cutoff)), deletedIdsRef.current);
       const older = await decryptMessageRows(rawOlder, owner);
       if (activeChatKeyRef.current !== key) return;
       setChatMessages(prev => {
@@ -620,6 +632,7 @@ export default function Chat() {
               activeContactRef.current !== contact || clearInFlightRef.current === key ||
               clearCutoffRef.current?.key !== key ||
               !isConversationMessage(newMessage, owner, contact) ||
+              deletedIdsRef.current.has(newMessage.id) ||
               !isMessageVisibleAfterClear(newMessage, clearCutoffRef.current.cutoff)) return;
           setChatMessages(prev => {
             const existing = prev.find(msg => msg.id === newMessage.id);
@@ -657,6 +670,7 @@ export default function Chat() {
       () => supabase
         .channel(uniqueChannelName(`chat_messages_${owner}_${contact}`))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_clears', filter: `owner_id=eq.${owner}` }, () => { void loadChatMessages(); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'message_deletes', filter: `owner_id=eq.${owner}` }, () => { void loadChatMessages(); })
         .on('postgres_changes', {
           event: 'INSERT',
           schema: 'public',
@@ -981,6 +995,35 @@ export default function Chat() {
       setupRealtimeSubscription, signedInUserId])
   );
 
+  // Ek message delete: sirf mere account se, sab device par.
+  // Dusre bande ki copy rehti hai.
+  const deleteMessage = useCallback((item: ChatMessage) => {
+    const owner = signedInUserId;
+    const contact = resolvedParticipantId;
+    if (!owner || !contact || item.send_state) return;
+    Alert.alert(
+      'Delete message',
+      'Delete this message from your account on all your devices? The other person keeps their copy.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete', style: 'destructive',
+          onPress: async () => {
+            const next = new Set(deletedIdsRef.current);
+            next.add(item.id);
+            updateDeletedIds(next);
+            setChatMessages(prev => {
+              const kept = prev.filter(message => message.id !== item.id);
+              saveCachedMessages(owner, contact, kept);
+              return kept;
+            });
+            await saveMessageDelete(owner, contact, item.id);
+          },
+        },
+      ],
+    );
+  }, [signedInUserId, resolvedParticipantId, updateDeletedIds]);
+
   const clearChat = () => {
     const owner = signedInUserId;
     const contact = resolvedParticipantId;
@@ -1095,10 +1138,11 @@ export default function Chat() {
           visibleAlias || participantName)}
         onReply={startReply}
         onRetry={retryMessage}
+        onDelete={deleteMessage}
       />
     );
   }, [profile, resolvedParticipantId, visibleAlias, ownPictureIndex, participantPictureIndex,
-    visibleById, signedInUserId, participantName, startReply, retryMessage]);
+    visibleById, signedInUserId, participantName, startReply, retryMessage, deleteMessage]);
 
   // Memoized message key extractor for better FlatList performance
   const keyExtractor = useCallback((item: ChatListItem<ChatMessage>) => item.id, []);

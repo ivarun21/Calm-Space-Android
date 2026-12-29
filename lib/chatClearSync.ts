@@ -5,6 +5,7 @@
 // Table live na ho to phone wali copy chalti hai, error nahi.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { ensureSession } from '@/lib/ensureSession';
 import {
   chatClearPrefix, chatClearStorageKey, parseChatClearCutoff, parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
@@ -29,16 +30,27 @@ async function loadLocal(ownerId: string): Promise<Map<string, number>> {
   } catch { return new Map(); }
 }
 
-async function pushCutoffs(ownerId: string, cutoffs: ReadonlyMap<string, number>) {
-  if (!cutoffs.size) return;
-  try {
-    await supabase.from('chat_clears').upsert(
-      [...cutoffs].map(([partnerId, cutoff]) => ({
-        owner_id: ownerId, partner_id: partnerId,
-        cutoff_at: new Date(cutoff).toISOString(),
-        updated_at: new Date().toISOString(),
-      })), { onConflict: 'owner_id,partner_id' });
-  } catch { /* table live nahi / offline: local copy asal hai */ }
+async function pushCutoffs(ownerId: string, cutoffs: ReadonlyMap<string, number>): Promise<boolean> {
+  if (!cutoffs.size) return true;
+  // Wajah jo thi: upsert ka error chup-chaap nigal liya jata tha, isliye
+  // delete is phone par dikhta tha par server tak gaya hi nahi aur dusre
+  // phone par purane message bane rehte the. Ab error check + retry hai.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await ensureSession(ownerId);
+      const { error } = await supabase.from('chat_clears').upsert(
+        [...cutoffs].map(([partnerId, cutoff]) => ({
+          owner_id: ownerId, partner_id: partnerId,
+          cutoff_at: new Date(cutoff).toISOString(),
+          updated_at: new Date().toISOString(),
+        })), { onConflict: 'owner_id,partner_id' });
+      if (!error) return true;
+    } catch { /* neeche retry hai */ }
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+    }
+  }
+  return false;
 }
 
 /** Local + server cutoff merge; jo phone par naya hai server bhej do. */
@@ -71,10 +83,15 @@ export async function fetchChatClearCutoff(ownerId: string, partnerId: string): 
 }
 
 /** Delete/clear: pehle phone, phir account (sab device). */
-export async function saveChatClear(ownerId: string, partnerId: string, cutoff: number): Promise<void> {
+export async function saveChatClear(ownerId: string, partnerId: string, cutoff: number): Promise<boolean> {
   const previous = parseChatClearCutoff(
     await AsyncStorage.getItem(chatClearStorageKey(ownerId, partnerId)).catch(() => null)) ?? 0;
   const next = Math.max(previous, cutoff);
   await AsyncStorage.setItem(chatClearStorageKey(ownerId, partnerId), String(next));
-  await pushCutoffs(ownerId, new Map([[partnerId, next]]));
+  const ok = await pushCutoffs(ownerId, new Map([[partnerId, next]]));
+  if (!ok) {
+    // Server abhi nahi gaya: peeche retry, taaki dusra phone bhi sync ho.
+    setTimeout(() => { void pushCutoffs(ownerId, new Map([[partnerId, next]])); }, 15000);
+  }
+  return ok;
 }

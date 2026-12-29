@@ -29,6 +29,7 @@ import {
     parseChatClearCutoff,
 } from '@/lib/chatClearStorage';
 import { fetchChatClearCutoff } from '@/lib/chatClearSync';
+import { fetchDeletedMessageIds, filterDeletedMessages, saveMessageDelete } from '@/lib/messageDeleteSync';
 import { FIELD_LIMITS, validateChatMessage } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -81,7 +82,7 @@ function formatTimestamp(timestamp: string) {
 // render hoti hai, par purani rows dobara nahi banti — pehle har
 // keystroke par poori list (aur har row ke liye messagesById map)
 // dobara banta tha, wahi typing lag tha.
-const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertName, expertPictureIndex, studentName, studentPictureIndex, onReply, onRetry }: {
+const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertName, expertPictureIndex, studentName, studentPictureIndex, onReply, onRetry, onDelete }: {
     item: ChatMessage;
     fromExpert: boolean;
     quote: ReplyTarget | null;
@@ -91,10 +92,11 @@ const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertNam
     studentPictureIndex: unknown;
     onReply: (item: ChatMessage) => void;
     onRetry: (item: ChatMessage) => void;
+    onDelete: (item: ChatMessage) => void;
 }) {
     return (
         <SwipeToReply onReply={() => onReply(item)}>
-        <View style={[
+        <TouchableOpacity activeOpacity={1} onLongPress={() => onDelete(item)} accessibilityHint="Long press to delete this message" style={[
             styles.messageItem,
             fromExpert ? styles.expertMessage : styles.studentMessage
         ]}>
@@ -126,7 +128,7 @@ const MessageRow = memo(function MessageRow({ item, fromExpert, quote, expertNam
                     <Text style={{ color: '#000000', fontSize: 13, fontWeight: 'bold', textDecorationLine: 'underline', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Not sent. Tap to retry</Text>
                 </TouchableOpacity>
             ) : null}
-        </View>
+        </TouchableOpacity>
         </SwipeToReply>
     );
 });
@@ -197,12 +199,19 @@ export default function ExpertChatPage() {
     const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const sendInFlightRef = useRef(false);
     const clearCutoffRef = useRef<number | null>(null);
+    const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set());
+    const deletedIdsRef = useRef<ReadonlySet<string>>(new Set());
+    const updateDeletedIds = useCallback((next: ReadonlySet<string>) => {
+        deletedIdsRef.current = next;
+        setDeletedIds(next);
+    }, []);
     const isNearBottomRef = useRef(true);
 
     // Immediately mask the old conversation during sign-out or account switches.
     const visibleMessages = useMemo(
-        () => chatKey !== null && displayedChatKey === chatKey ? messages : [],
-        [chatKey, displayedChatKey, messages],
+        () => chatKey !== null && displayedChatKey === chatKey
+            ? filterDeletedMessages(messages, deletedIds) : [],
+        [chatKey, displayedChatKey, messages, deletedIds],
     );
     const visibleStudentProfile = chatKey ? studentProfile : null;
 
@@ -268,14 +277,19 @@ export default function ExpertChatPage() {
             // Local clear/hide cutoff (set from Consultations) applies
             // here too: cleared history must not reappear in this chat.
             let cutoff = clearCutoffRef.current;
+            let deleted = deletedIdsRef.current;
             try {
-                cutoff = await fetchChatClearCutoff(expertId, studentId);
+                [cutoff, deleted] = await Promise.all([
+                    fetchChatClearCutoff(expertId, studentId),
+                    fetchDeletedMessageIds(expertId),
+                ]);
                 clearCutoffRef.current = cutoff;
+                if (stillActive()) updateDeletedIds(deleted);
             } catch { /* keep the last known cutoff */ }
             if (!stillActive() || request !== requestNumber) return;
             // Cache turant dikhao, server peeche se taaza laata hai.
-            const cached = peekCachedMessages(expertId, studentId)
-                .filter(message => isMessageVisibleAfterClear(message, cutoff));
+            const cached = filterDeletedMessages(peekCachedMessages(expertId, studentId)
+                .filter(message => isMessageVisibleAfterClear(message, cutoff)), deleted);
             if (cached.length > 0 && initialLoad) {
                 setMessages(cached);
                 setDisplayedChatKey(chatKey);
@@ -283,8 +297,8 @@ export default function ExpertChatPage() {
                 scrollToLatest(false);
             } else if (initialLoad) {
                 void loadCachedMessages(expertId, studentId).then(stored => {
-                    const visibleStored = stored.filter(message =>
-                        isMessageVisibleAfterClear(message, cutoff));
+                    const visibleStored = filterDeletedMessages(stored.filter(message =>
+                        isMessageVisibleAfterClear(message, cutoff)), deleted);
                     if (stillActive() && visibleStored.length > 0) {
                         setMessages(previous =>
                             previous.length > 0 ? previous : visibleStored);
@@ -311,15 +325,15 @@ export default function ExpertChatPage() {
                 const rawConversation = ((data ?? []) as ChatMessage[]).slice().reverse().filter((message: ChatMessage) =>
                     isConversationMessage(message, expertId, studentId));
                 void migratePlainSentMessages(rawConversation, expertId);
-                const conversation = (await decryptMessageRows(rawConversation, expertId))
-                    .filter(message => isMessageVisibleAfterClear(message, cutoff));
+                const conversation = filterDeletedMessages((await decryptMessageRows(rawConversation, expertId))
+                    .filter(message => isMessageVisibleAfterClear(message, cutoff)), deleted);
                 if (!stillActive() || request !== requestNumber) return;
                 const firstLoad = initialLoad;
                 // Poll merge keeps realtime/just-sent messages; a failed
                 // poll above returns early and keeps the loaded history.
                 setMessages(previous => {
-                    const merged = mergeChatMessages(conversation, previous)
-                        .filter(message => isMessageVisibleAfterClear(message, cutoff));
+                    const merged = filterDeletedMessages(mergeChatMessages(conversation, previous)
+                        .filter(message => isMessageVisibleAfterClear(message, cutoff)), deleted);
                     saveCachedMessages(expertId, studentId, merged);
                     return merged;
                 });
@@ -353,6 +367,7 @@ export default function ExpertChatPage() {
             // Realtime filters match one column; verify BOTH participants
             // before putting any payload in this conversation.
             if (!isConversationMessage(incoming, expertId, studentId)) return;
+            if (deletedIdsRef.current.has(incoming.id)) return;
             if (!isMessageVisibleAfterClear(incoming, clearCutoffRef.current)) return;
 
             setMessages(previous => {
@@ -380,6 +395,8 @@ export default function ExpertChatPage() {
         const stopRealtime = subscribeWithResubscribe(
             () => supabase
                 .channel(uniqueChannelName(`expert_chat_${expertId}_${studentId}_${retryCount}`))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_clears', filter: `owner_id=eq.${expertId}` }, () => { void loadMessages(); })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'message_deletes', filter: `owner_id=eq.${expertId}` }, () => { void loadMessages(); })
                 .on('postgres_changes', {
                     event: 'INSERT',
                     schema: 'public',
@@ -433,7 +450,7 @@ export default function ExpertChatPage() {
             }
             stopRealtime();
         };
-    }, [chatKey, expertId, studentId, scrollToLatest, retryCount]));
+    }, [chatKey, expertId, studentId, scrollToLatest, retryCount, updateDeletedIds]));
 
     const expertName = profile?.name;
     const studentName = visibleStudentProfile?.name;
@@ -562,6 +579,31 @@ export default function ExpertChatPage() {
 
     // Fail hue bubble par tap: wahi text, wahi id, wahi quote.
     const retryInFlightRef = useRef(new Set<string>());
+    const deleteMessage = useCallback((item: ChatMessage) => {
+        if (!expertId || !studentId || item.send_state) return;
+        Alert.alert(
+            'Delete message',
+            'Delete this message from your account on all your devices? The other person keeps their copy.',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete', style: 'destructive',
+                    onPress: async () => {
+                        const next = new Set(deletedIdsRef.current);
+                        next.add(item.id);
+                        updateDeletedIds(next);
+                        setMessages(previous => {
+                            const kept = previous.filter(message => message.id !== item.id);
+                            saveCachedMessages(expertId, studentId, kept);
+                            return kept;
+                        });
+                        await saveMessageDelete(expertId, studentId, item.id);
+                    },
+                },
+            ],
+        );
+    }, [expertId, studentId, updateDeletedIds]);
+
     const retryMessage = useCallback((item: ChatMessage) => {
         if (!isFailedMessage(item) || retryInFlightRef.current.has(item.id)) return;
         if (!online) {
@@ -617,10 +659,11 @@ export default function ExpertChatPage() {
                 studentPictureIndex={studentPictureIndex}
                 onReply={handleReply}
                 onRetry={retryMessage}
+                onDelete={deleteMessage}
             />
         );
     }, [byId, expertId, expertName, expertPictureIndex, studentName,
-        studentPictureIndex, handleReply, retryMessage]);
+        studentPictureIndex, handleReply, retryMessage, deleteMessage]);
 
     const keyExtractor = useCallback(
         (item: ChatListItem<ChatMessage>) => item.id, []);
