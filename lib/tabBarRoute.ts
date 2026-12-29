@@ -52,6 +52,8 @@ export function tabBarRoute(
         panel: 'admin',
         active: tabParam === 'community' ? 'community' : tabParam === 'logs' ? 'logs' : 'home',
       };
+    case '/admin/bookings':
+      return { panel: 'admin', active: 'home' };
     case '/admin/message':
       return { panel: 'admin', active: 'messages' };
     case '/admin/admin-setting':

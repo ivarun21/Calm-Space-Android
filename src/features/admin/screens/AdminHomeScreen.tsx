@@ -528,6 +528,7 @@ export default function AdminHome() {
             setActiveTab('BuddyConnect');
           }}
           onOpenLearningSupport={() => router.push('/admin/learning' as never)}
+          onOpenBookings={() => router.push('/admin/bookings' as never)}
           announcementSender={(
             <NotificationSender onSend={handleSendNotification} isSending={sendingNotification} />
           )}

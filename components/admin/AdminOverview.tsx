@@ -28,6 +28,11 @@ interface Props {
   onOpenLearningSupport: () => void;
   // Send Announcement yahin Overview mein, Recent Bookings ke upar.
   announcementSender?: React.ReactNode;
+  // Pending Bookings box dabane par Recent bookings wali nayi page.
+  onOpenBookings?: () => void;
+  // Nayi page par sirf Recent bookings + Filter + Search dikhe.
+  bookingsOnly?: boolean;
+  initialStatusFilter?: string;
 }
 
 type Count = number | null;
@@ -48,7 +53,7 @@ async function headCount(
 }
 
 /** Admin overview: kul ginti, booking dekhna/sambhalna, jaldi wale kaam. */
-export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge, onOpenLearningSupport, announcementSender }: Props) {
+export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge, onOpenLearningSupport, announcementSender, onOpenBookings, bookingsOnly = false, initialStatusFilter = 'all' }: Props) {
   const { session } = useAuth();
   const accountId = session?.user.id ?? null;
   // Aakhri copy pehle render se hi dikhao, taaza peeche se aayegi.
@@ -62,7 +67,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
     () => cachedOverview()?.bookings ?? []);
   const [bookingsUnavailable, setBookingsUnavailable] = useState(false);
   const [loading, setLoading] = useState(() => !cachedOverview());
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [query, setQuery] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -287,108 +292,8 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   const selectedFilterLabel = filterOptions.find(
     (option) => option.value === statusFilter)?.label ?? 'All';
 
-  return (
-    <View>
-      <View style={styles.headerRow}>
-        <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>System Health</Text>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }}
-          style={[styles.refreshBtn, refreshing && { opacity: 0.5 }]}
-          disabled={refreshing}
-          accessibilityRole="button" accessibilityLabel="Refresh overview"
-          accessibilityState={{ disabled: refreshing, busy: refreshing }}>
-          <Ionicons name="refresh" size={18} color="#5B4BC4" />
-          <Text style={styles.refreshText}>{'Refresh'}</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.darkRow}>
-        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={() => setStatusFilter('pending')}
-          accessibilityRole="button" accessibilityLabel={`Pending bookings: ${counts.pending ?? 'not available'}`}>
-          <Text style={[styles.darkLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Pending Bookings</Text>
-          <Text style={[styles.darkVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{val('pending')}</Text>
-          <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Tap to filter below</Text>
-        </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={onOpenCommunityPosts}
-          accessibilityRole="button"
-          accessibilityLabel={communityBadge > 0
-            ? `Community Posts, ${communityBadge} new posts`
-            : 'Community Posts'}>
-          <UnreadBadge count={communityBadge} />
-          <Text style={[styles.darkLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Community Posts</Text>
-          <Text style={[styles.darkVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{communityBadge}</Text>
-          <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New posts • Tap to view all</Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity activeOpacity={0.85} style={styles.learningCard}
-        onPress={onOpenLearningSupport}
-        accessibilityRole="button"
-        accessibilityLabel="Open learning support and resource upload">
-        <View style={styles.learningIcon}>
-          <Ionicons name="book-outline" size={28} color="#5B4BC4" />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.learningTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Learning Support</Text>
-          <Text style={styles.learningSub}>Add, edit or delete resources</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
-      </TouchableOpacity>
-
-      <View style={[styles.emergencyCard,
-        sosAllClear && styles.emergencyCardCalm,
-        !sosActive && !sosAllClear && styles.emergencyCardWarn]}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.emergencyLab,
-            sosAllClear && styles.emergencyTextCalm,
-            !sosActive && !sosAllClear && styles.emergencyTextWarn]}>
-            Emergency Alerts</Text>
-          <Text style={[styles.emergencyVal,
-            sosAllClear && styles.emergencyTextCalm,
-            !sosActive && !sosAllClear && styles.emergencyTextWarn]}>
-            {sosActive
-              ? `${counts.sos} Active`
-              : sosAllClear
-                ? 'No active SOS'
-                : sosChecking
-                  ? 'Checking SOS...'
-                  : 'SOS status unavailable'}</Text>
-          <Text style={styles.note}>
-            {sosActive
-              ? 'A student needs help right now'
-              : sosAllClear
-                ? 'All clear right now'
-                : sosChecking
-                  ? 'Checking for active SOS alerts'
-                  : 'SOS could not be checked. Tap Refresh above and try again.'}</Text>
-        </View>
-        <TouchableOpacity activeOpacity={0.85} onPress={onOpenSos} style={styles.reviewBtn}
-          accessibilityRole="button" accessibilityLabel="Review SOS locations">
-          <Text style={[styles.reviewText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Review</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={[styles.heading, { marginTop: 24 }]}>Key Metrics</Text>
-      <View style={styles.metricCard}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View>
-            <Text style={[styles.metricLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Bookings (7d)</Text>
-            <Text style={[styles.metricVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{weekBars.reduce((a, b) => a + b.count, 0)}</Text>
-          </View>
-          <Ionicons name="people-outline" size={22} color="#2E6BD8" />
-        </View>
-        <View style={styles.barRow}>
-          {weekBars.map((b, i) => (
-            <View key={i} style={styles.barCol}>
-              <Text style={[styles.barCount, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{b.count}</Text>
-              <View style={[styles.bar, { height: 14 + (b.count / maxBar) * 74 }]} />
-              <Text style={[styles.barLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{b.label}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
-
+  const bookingsSection = (
+    <>
       <View style={[styles.headerRow, { marginTop: 20, marginBottom: 14 }]}>
         <Text style={[styles.heading, { marginBottom: 0, flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Recent bookings</Text>
         <TouchableOpacity
@@ -506,6 +411,113 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
           <Ionicons name={bookingsExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5B4BC4" />
         </TouchableOpacity>
       )}
+    </>
+  );
+
+  if (bookingsOnly) return <View>{bookingsSection}</View>;
+
+  return (
+    <View>
+      <View style={styles.headerRow}>
+        <Text style={[styles.heading, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>System Health</Text>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => { void load(); }}
+          style={[styles.refreshBtn, refreshing && { opacity: 0.5 }]}
+          disabled={refreshing}
+          accessibilityRole="button" accessibilityLabel="Refresh overview"
+          accessibilityState={{ disabled: refreshing, busy: refreshing }}>
+          <Ionicons name="refresh" size={18} color="#5B4BC4" />
+          <Text style={styles.refreshText}>{'Refresh'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.darkRow}>
+        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={onOpenBookings}
+          accessibilityRole="button" accessibilityLabel={`Pending bookings: ${counts.pending ?? 'not available'}`}>
+          <Text style={[styles.darkLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Pending Bookings</Text>
+          <Text style={[styles.darkVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{val('pending')}</Text>
+          <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Tap to view bookings</Text>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.85} style={styles.darkCard} onPress={onOpenCommunityPosts}
+          accessibilityRole="button"
+          accessibilityLabel={communityBadge > 0
+            ? `Community Posts, ${communityBadge} new posts`
+            : 'Community Posts'}>
+          <UnreadBadge count={communityBadge} />
+          <Text style={[styles.darkLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Community Posts</Text>
+          <Text style={[styles.darkVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{communityBadge}</Text>
+          <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>New posts • Tap to view all</Text>
+        </TouchableOpacity>
+      </View>
+
+      <TouchableOpacity activeOpacity={0.85} style={styles.learningCard}
+        onPress={onOpenLearningSupport}
+        accessibilityRole="button"
+        accessibilityLabel="Open learning support and resource upload">
+        <View style={styles.learningIcon}>
+          <Ionicons name="book-outline" size={28} color="#5B4BC4" />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.learningTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Learning Support</Text>
+          <Text style={styles.learningSub}>Add, edit or delete resources</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
+      </TouchableOpacity>
+
+      <View style={[styles.emergencyCard,
+        sosAllClear && styles.emergencyCardCalm,
+        !sosActive && !sosAllClear && styles.emergencyCardWarn]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.emergencyLab,
+            sosAllClear && styles.emergencyTextCalm,
+            !sosActive && !sosAllClear && styles.emergencyTextWarn]}>
+            Emergency Alerts</Text>
+          <Text style={[styles.emergencyVal,
+            sosAllClear && styles.emergencyTextCalm,
+            !sosActive && !sosAllClear && styles.emergencyTextWarn]}>
+            {sosActive
+              ? `${counts.sos} Active`
+              : sosAllClear
+                ? 'No active SOS'
+                : sosChecking
+                  ? 'Checking SOS...'
+                  : 'SOS status unavailable'}</Text>
+          <Text style={styles.note}>
+            {sosActive
+              ? 'A student needs help right now'
+              : sosAllClear
+                ? 'All clear right now'
+                : sosChecking
+                  ? 'Checking for active SOS alerts'
+                  : 'SOS could not be checked. Tap Refresh above and try again.'}</Text>
+        </View>
+        <TouchableOpacity activeOpacity={0.85} onPress={onOpenSos} style={styles.reviewBtn}
+          accessibilityRole="button" accessibilityLabel="Review SOS locations">
+          <Text style={[styles.reviewText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Review</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={[styles.heading, { marginTop: 24 }]}>Key Metrics</Text>
+      <View style={styles.metricCard}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View>
+            <Text style={[styles.metricLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Bookings (7d)</Text>
+            <Text style={[styles.metricVal, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{weekBars.reduce((a, b) => a + b.count, 0)}</Text>
+          </View>
+          <Ionicons name="people-outline" size={22} color="#2E6BD8" />
+        </View>
+        <View style={styles.barRow}>
+          {weekBars.map((b, i) => (
+            <View key={i} style={styles.barCol}>
+              <Text style={[styles.barCount, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{b.count}</Text>
+              <View style={[styles.bar, { height: 14 + (b.count / maxBar) * 74 }]} />
+              <Text style={[styles.barLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{b.label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {announcementSender ? <View style={{ marginTop: 20 }}>{announcementSender}</View> : null}
+
     </View>
   );
 }
