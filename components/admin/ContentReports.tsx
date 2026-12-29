@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, StyleSheet, Text, TouchableOpacity, View,
+  StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { fetchPublicProfilesByIds } from '@/lib/publicProfiles';
@@ -528,7 +528,7 @@ export function ContentReports() {
           accessibilityRole="button" accessibilityLabel="Load older reports"
           accessibilityState={{ disabled: loadingMore, busy: loadingMore }}>
           {loadingMore
-            ? <ActivityIndicator color="#FFFFFF" />
+            ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Loading...</Text>
             : <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load older reports</Text>}
         </TouchableOpacity>
       ) : null}

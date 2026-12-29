@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView } from 'react-native';
 import { AdminUser } from '@/types/Admin';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -121,7 +121,6 @@ export const UserTypeModal: React.FC<UserTypeModalProps> = ({
 
           {changingType && (
             <View style={styles.loadingRow}>
-              <ActivityIndicator color="#5B4BC4" accessibilityLabel="Updating user type" />
               <Text style={[styles.loadingText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Updating user type...</Text>
             </View>
           )}

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import Toast from 'react-native-toast-message';
 import type { Notification } from '@/types/Notification';
 import { Alert } from '@/lib/appAlert';
@@ -97,7 +97,7 @@ export const NotificationSender = ({ onSend, isSending }: NotificationSenderProp
           accessibilityLabel="Send announcement"
           accessibilityState={{ disabled: isSending, busy: isSending }}
         >
-          {isSending ? <ActivityIndicator color="#fff" accessibilityLabel="Sending announcement" /> : <Text style={[styles.sendText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Send</Text>}
+          {isSending ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Sending...</Text> : <Text style={[styles.sendText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Send</Text>}
         </TouchableOpacity>
       </View>
     </View>

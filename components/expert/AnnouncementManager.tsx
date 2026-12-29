@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import {
   useDeleteNotification,
@@ -128,7 +128,7 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
                   accessibilityState={{ disabled: busy, busy }}
                 >
                   {updating
-                    ? <ActivityIndicator color="#fff" accessibilityLabel="Saving announcement" />
+                    ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Saving...</Text>
                     : <Text style={[styles.saveText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Save</Text>}
                 </TouchableOpacity>
                 <TouchableOpacity
