@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ElementRef } from 'react';
 import {
-  ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
+  BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
@@ -24,7 +24,6 @@ import {
 import PinBoxes from '@/components/PinBoxes';
 import { topSafePadding } from '@/lib/topSafePadding';
 import { Ionicons } from '@expo/vector-icons';
-import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { DateField } from '@/components/DateField';
 import {
@@ -332,7 +331,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
 
   if (!active || mode === 'clear') return null;
   // PIN check par bhi wahi ek loading screen jo app open par dikhti hai.
-  if (mode === 'checking') return <AppLoadingScreen overlay zIndex={85} elevation={26} />;
+  if (mode === 'checking') return <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 85, elevation: 26, backgroundColor: '#F1E7FA' }} />;
 
   const run = async (work: () => Promise<void>) => {
     if (busy) return;
@@ -521,8 +520,8 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       accessibilityLabel={label}
       accessibilityState={{ disabled: busy, busy }}
     >
-      {busy && <ActivityIndicator size="small" color="#FFFFFF" />}
-      <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Please wait...' : label}</Text>
+      
+      <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Saving...' : label}</Text>
     </TouchableOpacity>
   );
 

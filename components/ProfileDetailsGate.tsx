@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
+  BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,7 +14,6 @@ import { DateField } from '@/components/DateField';
 import {
   checkPhoneExists, checkRegistrationNumberExists, useUpdateProfileDetails,
 } from '@/api/Profile';
-import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { topSafePadding } from '@/lib/topSafePadding';
 
@@ -147,7 +146,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
   }, [mode, active]);
 
   if (!active || mode === 'clear') return null;
-  if (mode === 'checking') return <AppLoadingScreen overlay zIndex={80} elevation={24} />;
+  if (mode === 'checking') return <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 80, elevation: 24, backgroundColor: '#F1E7FA' }} />;
 
   const submit = async () => {
     if (busy) return;
@@ -300,7 +299,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
               accessibilityLabel="Save and Continue"
               accessibilityState={{ disabled: busy, busy }}
             >
-              {busy && <ActivityIndicator size="small" color="#FFFFFF" />}
+              
               <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Saving...' : 'Save and Continue'}</Text>
             </TouchableOpacity>
           </ScrollView>
