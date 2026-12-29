@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useDeleteAccount } from '@/api/Profile';
 import { legacyToolkitGratitudeKey } from '@/lib/journalStorage';
@@ -21,8 +22,9 @@ import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSec
 import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
-import { resolveStableProfilePhoto } from '@/lib/profilePhotoStorage';
+import { isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
+import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
@@ -41,7 +43,8 @@ export default function ExpertSetting() {
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const safeProfile = profile?.id === currentUserId ? profile : null;
-  const visibleProfilePhoto = resolveStableProfilePhoto(currentUserId, safeProfile?.profile_picture_index, safeProfile?.course, profilePics.length);
+  const visibleProfilePhoto = safeProfile && isValidProfilePhotoIndex(safeProfile.profile_picture_index, profilePics.length)
+    ? safeProfile.profile_picture_index : 0;
 
   // Account deletion (Play compliance): same flow as student settings.
   const performDeleteAccount = async () => {
@@ -131,12 +134,7 @@ export default function ExpertSetting() {
                 <Text style={[styles.logoutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Personal Settings</Text>
                 <Text style={styles.logoutSubtext}>{safeProfile?.name ? safeProfile.name : 'Profile and account'}</Text>
               </View>
-              <Image fadeDuration={0}
-                source={profilePics[visibleProfilePhoto]}
-                defaultSource={profilePics[0]}
-                style={styles.buttonDp}
-                accessibilityLabel="Profile photo"
-              />
+<ProfileAvatar name={safeProfile?.name} pictureIndex={visibleProfilePhoto} size={40} style={styles.buttonDp} />
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
           </TouchableOpacity>
@@ -200,6 +198,7 @@ export default function ExpertSetting() {
         onExport={async () => { if (currentUserId) await exportMyData(currentUserId, safeProfile); }}
         onConfirmed={() => { void performDeleteAccount(); }}
       />
+      <PanelTabBar panel="expert" active="settings" />
     </LinearGradient>
   );
 }

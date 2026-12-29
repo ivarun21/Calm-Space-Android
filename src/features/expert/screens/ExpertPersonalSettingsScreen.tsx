@@ -13,12 +13,14 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile, useUpdateProfilePicture } from '@/api/Profile';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
 import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { isValidProfilePhotoIndex, profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { facultyLabel } from '@/constants/courses';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -174,7 +176,7 @@ export default function ExpertPersonalSettings({ initialView = 'profile' }: { in
           {view === 'profile' && (<>
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <ProfileProgressRing percent={profileCompletionPercent(safeProfile)}>
-                <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.profilePic} accessibilityLabel="Profile photo" />
+                <ProfileAvatar name={safeProfile?.name} pictureIndex={visibleProfilePhoto} size={130} />
               </ProfileProgressRing>
             </View>
 
@@ -226,7 +228,7 @@ export default function ExpertPersonalSettings({ initialView = 'profile' }: { in
             <TouchableOpacity onPress={() => setChoosePicModal(true)} style={{ alignItems: 'center' }}
               accessibilityRole="button" accessibilityLabel="Change Photo">
               <ProfileProgressRing percent={profileCompletionPercent(safeProfile)} size={120}>
-                <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.editPic} accessibilityLabel="Profile photo" />
+                <ProfileAvatar name={safeProfile?.name} pictureIndex={visibleProfilePhoto} size={120} style={styles.editPic} />
               </ProfileProgressRing>
             </TouchableOpacity>
             <View style={{ width: '100%', marginTop: 18 }}>
@@ -256,10 +258,12 @@ export default function ExpertPersonalSettings({ initialView = 'profile' }: { in
 
       <ProfilePhotoChooser
         visible={choosePicModal}
+        name={safeProfile?.name}
         selectedIndex={visibleProfilePhoto}
         onSelect={(index) => { void handleSelectExpertProfilePic(index); }}
         onClose={() => setChoosePicModal(false)}
       />
+      <PanelTabBar panel="expert" active="settings" />
     </LinearGradient>
   );
 }

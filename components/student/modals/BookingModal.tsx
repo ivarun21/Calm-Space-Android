@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image, View, Text, TextInput, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
+import { ActivityIndicator, Image, View, Text, TextInput, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { Profile } from '@/types/Profile';
 import { formatSlotTime, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isInternalErrorText } from '@/lib/userError';
@@ -151,8 +151,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setBookingError('That time has already passed. Please choose another time.');
       return;
     }
-    if (normalizedTime < '09:00:00' || normalizedTime >= '16:00:00') {
-      setBookingError('Slots are available from 9:00 AM to 4:00 PM only.');
+    if (normalizedTime < '09:00:00') {
+      setBookingError('Slots start from 9:00 AM. Please choose another time.');
       return;
     }
     const reasonCheck = validateText(reason, { label: 'Reason', maxLength: 500, required: false });
@@ -207,8 +207,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     const specialty = chip !== 'specialty' || !!(e.bio?.trim() || e.course?.trim());
     return matches && specialty;
   });
-  const picFor = (e: Profile) => profilePics[
-    typeof e.profile_picture_index === 'number' && profilePics[e.profile_picture_index] ? e.profile_picture_index : 0];
   const openMessage = (e: Profile) => {
     onClose();
     router.push({ pathname: '/student/chat', params: {
@@ -216,14 +214,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       participantPictureIndex: String(e.profile_picture_index ?? ''),
     } } as never);
   };
-  const slotGroups = (['Morning', 'Afternoon'] as const).map((label) => ({
+  const slotGroups = (['Morning', 'Afternoon', 'Evening'] as const).map((label) => ({
     label,
     slots: availableSlots.filter((slot) => {
       const t = normalizeSessionTime(slot?.start_time);
-      const end = normalizeSessionTime(slot?.end_time);
-      if (!t || t < '09:00:00' || t >= '16:00:00' || (end && end > '16:00:00')) return false;
+      if (!t) return false;
       const h = Number(t.split(':')[0]);
-      return label === 'Morning' ? h < 12 : h >= 12;
+      return label === 'Morning' ? h < 12 : label === 'Afternoon' ? h >= 12 && h < 17 : h >= 17;
     }),
   })).filter((g) => g.slots.length > 0);
   const backStep = () => {
@@ -234,7 +231,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   };
 
   return (
-    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="fade" transparent onRequestClose={backStep}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="slide" transparent onRequestClose={backStep}>
       <View style={[styles.overlay, { paddingBottom: keyboardInset }]}>
         <AppErrorBoundary onRecover={onClose} recoverLabel="Close">
         <View style={styles.content}>
@@ -292,7 +289,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <TouchableOpacity onPress={() => { setSelectedExpert(e); setReason(''); setBookingError(null); setStep('profile'); }}
                     accessibilityRole="button" accessibilityLabel={`View profile of ${e.name || roleLabel}`}>
                     <View style={styles.dirTop}>
-                      <Image fadeDuration={0} source={picFor(e)} style={styles.dirPic} />
+                      <ProfileAvatar name={e.name} pictureIndex={e.profile_picture_index} size={64} style={styles.dirPic} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={[styles.dirName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{e.name || roleLabel}</Text>
                         <Text style={[styles.dirRole, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{e.course?.trim() || roleLabel}</Text>
@@ -318,7 +315,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             {step === 'profile' && selectedExpert && (<>
               <View style={styles.profileHead}>
-                <Image fadeDuration={0} source={picFor(selectedExpert)} style={styles.profilePic} />
+                <ProfileAvatar name={selectedExpert.name} pictureIndex={selectedExpert.profile_picture_index} size={130} style={styles.profilePic} />
                 <Text style={[styles.profileName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>
                 <Text style={[styles.profileRole, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.course?.trim() || roleLabel}</Text>
               </View>
@@ -362,7 +359,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             {step === 'booking' && selectedExpert && (<>
               <View style={styles.darkCard}>
-                <Image fadeDuration={0} source={picFor(selectedExpert)} style={styles.darkPic} />
+                <ProfileAvatar name={selectedExpert.name} pictureIndex={selectedExpert.profile_picture_index} size={58} style={styles.darkPic} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[styles.darkName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>
                   <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.course?.trim() || roleLabel}</Text>
@@ -465,7 +462,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 disabled={!selectedTime || (type === 'EXPERT' && !bookingMode) || booking}
                 accessibilityRole="button" accessibilityLabel="Send booking request"
                 accessibilityState={{ disabled: !selectedTime || (type === 'EXPERT' && !bookingMode) || booking, busy: booking }}>
-                {booking ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Booking...</Text>
+                {booking ? <ActivityIndicator color="#FFFFFF" accessibilityLabel="Booking session" />
                   : <Text style={[styles.confirmText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Send Request</Text>}
               </TouchableOpacity>
             </>)}
@@ -484,7 +481,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <View style={styles.summaryCard}>
                 <Text style={[styles.summaryLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SESSION SUMMARY</Text>
                 <View style={styles.dirTop}>
-                  <Image fadeDuration={0} source={picFor(selectedExpert)} style={styles.darkPic} />
+                  <ProfileAvatar name={selectedExpert.name} pictureIndex={selectedExpert.profile_picture_index} size={58} style={styles.darkPic} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{roleLabel}</Text>
                     <Text style={[styles.darkName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>

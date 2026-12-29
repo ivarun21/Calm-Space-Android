@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import {
   authorDetailRows, authorRoleLabel, type AuthorDetails,
 } from '@/lib/expertCommunityAuthor';
@@ -57,11 +57,7 @@ export function AuthorProfilePopup({
             <Ionicons name="close" size={24} color={Colors.primary} />
           </TouchableOpacity>
 
-          <Image fadeDuration={0}
-            source={profilePics[pic ?? 0] ?? profilePics[0]}
-            style={styles.avatar}
-            accessible={false}
-          />
+<ProfileAvatar name={details?.name} pictureIndex={pic} size={76} style={styles.avatar} />
           <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {details?.name || fallbackName || 'User'}
           </Text>

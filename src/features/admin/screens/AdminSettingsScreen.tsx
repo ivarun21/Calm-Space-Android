@@ -10,14 +10,14 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
+import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
 import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSection';
 import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
-import Toast from 'react-native-toast-message';
 
 
 
@@ -54,12 +54,6 @@ export default function AdminSetting() {
               }
               void status;
               router.replace('/');
-              Toast.show({
-                type: 'success',
-                text1: 'Log out successful',
-                position: 'bottom',
-                visibilityTime: 2500,
-              });
             } catch {
               // Keep the current screen rather than treating an error as logout.
               Alert.alert('Error', 'Logout could not be completed. Please try again.');
@@ -118,11 +112,7 @@ export default function AdminSetting() {
                 </Text>
               </View>
               {!!adminProfile && (
-                <Image fadeDuration={0}
-                  source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
-                  style={styles.buttonDp}
-                  accessibilityLabel="Profile photo"
-                />
+<ProfileAvatar name={adminProfile.name} pictureIndex={adminProfile.profile_picture_index} size={40} style={styles.buttonDp} />
               )}
               <Ionicons name="chevron-forward" size={20} color="#8A84A3" />
             </View>
@@ -192,6 +182,7 @@ export default function AdminSetting() {
       </ScrollView>
       </KeyboardAvoidingView>
 
+      <PanelTabBar panel="admin" active="settings" />
     </View>
   );
 }

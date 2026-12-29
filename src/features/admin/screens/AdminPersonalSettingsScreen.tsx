@@ -4,13 +4,14 @@ import { Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleShee
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
+import { PanelTabBar } from '@/components/PanelTabBar';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { AccountSettingsSection } from '@/components/settings/AccountSettingsSection';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
 import { profileCompletionPercent } from '@/lib/profileCompletion';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
@@ -57,11 +58,7 @@ export default function AdminPersonalSettings() {
             {!!adminProfile && (
               <View style={{ alignItems: 'center', marginVertical: 16 }}>
                 <ProfileProgressRing percent={profileCompletionPercent(adminProfile)}>
-                  <Image fadeDuration={0}
-                    source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
-                    style={{ width: '100%', height: '100%', borderRadius: 65 }}
-                    accessibilityLabel="Profile photo"
-                  />
+<ProfileAvatar name={adminProfile.name} pictureIndex={adminProfile.profile_picture_index} size={130} />
                 </ProfileProgressRing>
                 {!!adminProfile.name && (
                   <Text style={{ color: '#171233', fontWeight: '700', fontSize: 16, marginTop: 10 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
@@ -78,6 +75,7 @@ export default function AdminPersonalSettings() {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      <PanelTabBar panel="admin" active="settings" />
     </View>
   );
 }

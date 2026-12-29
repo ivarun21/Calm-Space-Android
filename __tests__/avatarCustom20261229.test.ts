@@ -1,0 +1,37 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import {
+  AVATAR_COLORS, AVATAR_EMOJIS, AVATAR_SUGGESTIONS,
+  decodeCustomAvatar, emojiBackgroundIndex, encodeEmojiAvatar, encodeMonogramAvatar,
+} from '@/lib/avatarCustom';
+
+const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+
+describe('avatar tab (reference defaults)', () => {
+  it('reference ke 14 colour, 11 emoji, 16 suggestion hain', () => {
+    expect(AVATAR_COLORS).toHaveLength(14);
+    expect(AVATAR_EMOJIS.map((e) => e.emoji)).toEqual(
+      ['😂', '❤️', '😍', '😒', '👌', '☺️', '😊', '😘', '😭', '😩', '💕']);
+    expect(AVATAR_SUGGESTIONS).toHaveLength(16);
+  });
+  it('emoji + colour code wapas wahi khulta hai', () => {
+    const code = encodeEmojiAvatar(2, 8);
+    expect(decodeCustomAvatar(code)).toMatchObject({ kind: 'emoji', emoji: '😍', backgroundIndex: 8 });
+    expect(decodeCustomAvatar(encodeEmojiAvatar(0, emojiBackgroundIndex(0)))).toMatchObject({ emoji: '😂' });
+  });
+  it('monogram font/weight/colour sync hota hai, preset photo alag hai', () => {
+    expect(decodeCustomAvatar(encodeMonogramAvatar(2, '600', 7)))
+      .toMatchObject({ kind: 'monogram', font: 2, weight: '600', backgroundIndex: 7 });
+    expect(decodeCustomAvatar(5)).toBeNull();
+    expect(decodeCustomAvatar(99999)).toBeNull();
+  });
+  it('Edit Profile chooser mein Avatar tab hai, sab panel ek hi chooser', () => {
+    const chooser = read('components/settings/ProfilePhotoChooser.tsx');
+    expect(chooser).toContain("'avatar'");
+    expect(chooser).toContain('Background Color');
+    expect(chooser).toContain('Suggestions');
+    expect(read('src/features/student/screens/StudentSettingsScreen.tsx')).toContain('ProfilePhotoChooser');
+    expect(read('src/features/expert/screens/ExpertPersonalSettingsScreen.tsx')).toContain('ProfilePhotoChooser');
+    expect(read('components/chat/ChatAvatar.tsx')).toContain('ProfileAvatar');
+  });
+});

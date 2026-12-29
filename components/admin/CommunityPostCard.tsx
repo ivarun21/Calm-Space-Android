@@ -3,7 +3,7 @@ import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CommunityPost } from '@/types/Community';
 import { formatRelativeTime } from '@/lib/utils';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { SignedCommunityImage, SignedCommunityVideo } from '@/components/community/SignedCommunityMedia';
 
 interface CommunityPostCardProps {
@@ -53,11 +53,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
           accessibilityRole="button"
           accessibilityLabel={`View profile of ${post.author_username}`}
         >
-          <Image fadeDuration={0}
-            source={profilePics[post.author_profile_pic ?? 0] ?? profilePics[0]}
-            style={styles.avatar}
-            accessible={false}
-          />
+<ProfileAvatar pictureIndex={post.author_profile_pic} size={40} style={styles.avatar} anonymous />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.username, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{post.author_username}</Text>
             <Text style={[styles.time, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>

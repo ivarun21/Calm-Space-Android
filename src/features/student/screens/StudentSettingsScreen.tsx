@@ -20,6 +20,7 @@ import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSec
 import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { ProfilePhotoChooser } from '@/components/settings/ProfilePhotoChooser';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { ProfileProgressRing } from '@/components/settings/ProfileProgressRing';
 import { profileCompletionPercent } from '@/lib/profileCompletion';
 import { exportMyData } from '@/lib/dataExport';
@@ -28,6 +29,7 @@ import { friendlyErrorMessage } from '@/lib/userError';
 import { legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { Alert } from '@/lib/appAlert';
+import { PanelTabBar } from '@/components/PanelTabBar';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
@@ -229,6 +231,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
           <Text style={styles.loadingText}>Could not load your profile. Please check your connection.</Text>
           <AutoRetry onRetry={() => { void refetchProfile(); }} />
         </View>
+        <PanelTabBar panel="student" active="settings" />
       </LinearGradient>
     );
   }
@@ -289,7 +292,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
         left={view !== 'settings' ? <BackButton onPress={goBack} accessibilityLabel="Go back" /> : undefined}
         right={view === 'settings' ? (
           <TouchableOpacity onPress={() => router.push('/student/student-profile' as never)} accessibilityRole="button" accessibilityLabel="View profile">
-            <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />
+            <ProfileAvatar name={safeProfile?.name} pictureIndex={visibleProfilePhoto} size={44} style={styles.headerAvatar} />
           </TouchableOpacity>
         ) : undefined}
       />
@@ -357,7 +360,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
         {view === 'profile' && (<>
           <Animated.View style={{ opacity: fadeAnim, marginBottom: 16 }}>
             <ProfileProgressRing percent={profileCompletionPercent(safeProfile)}>
-              <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
+              <ProfileAvatar name={safeProfile?.name} pictureIndex={visibleProfilePhoto} size={130} />
             </ProfileProgressRing>
           </Animated.View>
           <TouchableOpacity style={styles.editPhotoBtn} onPress={() => setChoosePicModal(true)}
@@ -392,7 +395,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
           <TouchableOpacity onPress={() => setChoosePicModal(true)} style={{ alignItems: 'center' }}
             accessibilityRole="button" accessibilityLabel="Change Photo">
             <ProfileProgressRing percent={profileCompletionPercent(safeProfile)} size={120}>
-              <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} style={styles.editPic} />
+              <ProfileAvatar name={safeProfile?.name} pictureIndex={visibleProfilePhoto} size={120} style={styles.editPic} />
             </ProfileProgressRing>
           </TouchableOpacity>
           <View style={{ width: '100%', marginTop: 18 }}>
@@ -420,10 +423,12 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
       />
       <ProfilePhotoChooser
         visible={choosePicModal}
+        name={safeProfile?.name}
         selectedIndex={visibleProfilePhoto}
         onSelect={(index) => { void handleSelectProfilePic(index); }}
         onClose={() => setChoosePicModal(false)}
       />
+      <PanelTabBar panel="student" active="settings" isPeer={safeProfile?.type === 'PEER'} />
     </LinearGradient>
   );
 }

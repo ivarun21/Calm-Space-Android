@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import type { CommunityPost as CommunityPostType } from '@/types/Community';
 import { SignedCommunityImage, SignedCommunityVideo } from '@/components/community/SignedCommunityMedia';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
@@ -42,7 +42,7 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
           accessibilityRole="button"
           accessibilityLabel={`View profile of ${item.author_name || 'this user'}`}
         >
-          <Image fadeDuration={0} source={profilePics[item.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.avatar} accessible={false} />
+          <ProfileAvatar name={item.author_name} pictureIndex={item.author_profile_pic} size={40} style={styles.avatar} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.authorName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.author_name || 'User'}</Text>
             <Text style={[styles.time, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
@@ -193,7 +193,7 @@ export const ExpertCommunityTab = ({
         )}
       />
 
-      <FlatList updateCellsBatchingPeriod={16}
+      <FlatList
         data={posts}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}

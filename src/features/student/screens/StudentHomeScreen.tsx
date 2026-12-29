@@ -1,5 +1,4 @@
 import { topSafePadding } from '@/lib/topSafePadding';
-import { isAdminAccountEmail } from '@/lib/adminAccount';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import { getGreeting, timeOfDayIcon } from '@/lib/greeting';
@@ -8,6 +7,7 @@ import { Image, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } 
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GlassTabBar } from '@/components/GlassTabBar';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -26,7 +26,8 @@ import { currentMoodSlot, getLocalDateKey, moodSlotForEntryTime } from '@/lib/mo
 import { areEntryGatesClear } from '@/lib/entryGates';
 import { useEntryGatesClear } from '@/hooks/useEntryGatesClear';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { resolveStableProfilePhoto } from '@/lib/profilePhotoStorage';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
+import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { useCommunityBadge } from '@/lib/useCommunityBadge';
@@ -98,7 +99,7 @@ export default function StudentHome() {
 
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
-  const { markCommunitySeen } = useCommunityBadge(session?.user.id);
+  const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: profile, isError: isProfileError, refetch: refetchProfile } = useProfile(session?.user.id);
   const entryGatesClear = useEntryGatesClear(session?.user.id);
   const homeReadyForMood = entryGatesClear && !!profile && profile.id === session?.user.id;
@@ -106,7 +107,7 @@ export default function StudentHome() {
     moodHistory, dailyMoodEntries, todayMoodProgress, currentPromptInfo,
     missedPromptsQueue, checkForMoodPrompt, saveMood, deleteMoodEntry, updateMoodEntry, dismissMoodPrompt,
     isMoodQueryError, loadMoodData
-  } = useMoodTracking(session?.user.id, isAdminAccountEmail(session?.user.email) ? 'ADMIN' : profile?.type);
+  } = useMoodTracking(session?.user.id, profile?.type);
   const router = useRouter();
 
   const { isRationaleVisible, confirmRationale, cancelRationale } =
@@ -153,7 +154,9 @@ export default function StudentHome() {
 
   // Top-right gola: user's chosen nayi profile pic (pic1-20);
   // faculty wali default jab tak chosen nahi hai.
-  const selectedProfilePic = resolveStableProfilePhoto(session?.user.id, profile?.profile_picture_index, profile?.course, profilePics.length);
+  const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
+    ? profile.profile_picture_index
+    : facultyProfilePictureIndex(profile?.course, null, profilePics.length);
 
   // Bura mood select hote hi ek chhota suggestion, ek-tap raste ke
   // saath: breathing, peer se connect, ya journal. Ek baar me ek hi.
@@ -240,7 +243,7 @@ export default function StudentHome() {
                 <Text style={{ color: C.sub, fontSize: 14, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{todayLabel()}</Text>
               </View>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push(settingsRoute as never)}>
-                <Image fadeDuration={0} source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FFFFFF' }} />
+                <ProfileAvatar name={profile?.name} pictureIndex={selectedProfilePic} size={44} />
               </TouchableOpacity>
             </View>
             {streak >= 2 && (
@@ -249,7 +252,7 @@ export default function StudentHome() {
                 <Text style={{ color: C.streakInk, fontSize: 12, fontWeight: '700' }}>{streak}-Day Streak</Text>
               </View>
             )}
-            <Text style={{ color: C.ink, fontSize: 30, fontWeight: '800', marginTop: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
+            <Text style={{ color: C.ink, fontSize: 32, fontWeight: '800', marginTop: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>
             <Text style={{ color: C.sub, fontSize: 15, marginTop: 6 }}>Take a gentle breath and check in with yourself.</Text>
             </ScreenHeader>
 
@@ -420,8 +423,18 @@ export default function StudentHome() {
 
       {/* Shared glass pill tab bar with the sliding bubble, the
           same fixed bar as every other panel. */}
+      <GlassTabBar
+        items={[
+          { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
+          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
+          { key: 'community', label: 'Community', icon: 'people', active: false, badge: communityBadge, onPress: () => { markCommunitySeen(); router.push('/student/buddy-connect'); } },
+          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: activeTab === 'peer', onPress: () => setActiveTab('peer') }] : []),
+          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.push(settingsRoute as never) },
+        ]}
+      />
 
-      <MoodCheckInModal visible={moodModalVisible} onClose={() => { setMoodModalVisible(false); void dismissMoodPrompt(); }} onSelectMood={handleSelectMood}
+      <MoodCheckInModal visible={moodModalVisible} onClose={() => setMoodModalVisible(false)}
+        onSkip={() => { void dismissMoodPrompt(); }} onSelectMood={handleSelectMood}
         studentName={profile?.name || 'Student'} currentPromptInfo={currentPromptInfo}
         todayMoodProgress={todayMoodProgress} missedPromptsQueue={missedPromptsQueue}
         onUndoMood={deleteMoodEntry} onUpdateMoodNote={updateMoodEntry}

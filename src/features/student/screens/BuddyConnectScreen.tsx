@@ -4,10 +4,10 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } fr
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
-import { View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { ActivityIndicator, View, TouchableOpacity, Text, Modal, TextInput, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { requestEventPush } from '@/lib/notificationService';
 import { useAuth } from '@/providers/AuthProvider';
@@ -47,7 +47,7 @@ import { mapCommunityCommentRow, mapCommunityFeedRow, mapLegacyCommunityComment,
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
-import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
+import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AutoRetry } from '@/components/AutoRetry';
@@ -627,7 +627,7 @@ export default function BuddyConnect() {
       />
 
       {/* Posts List */}
-      <FlatList updateCellsBatchingPeriod={16}
+      <FlatList
         data={visiblePosts}
         onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
         onEndReachedThreshold={0.5}
@@ -670,17 +670,7 @@ export default function BuddyConnect() {
               alignItems: 'center',
               marginBottom: 10,
             }}>
-              <Image fadeDuration={0}
-                source={profilePics[item.author_profile_pic || 0] ?? profilePics[0]}
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 24,
-                  marginRight: 10,
-                  borderWidth: 2,
-                  borderColor: '#5B4BC4',
-                }}
-              />
+              <ProfileAvatar pictureIndex={item.author_profile_pic} size={40} anonymous />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <ExpertBadge authorType={item.author_type} />
                 <Text style={{
@@ -829,6 +819,16 @@ export default function BuddyConnect() {
 
       {/* Same glass tab bar as Home; Community active. Modals below
           render above it, so comments sheet opens over the bar. */}
+      <GlassTabBar
+        items={[
+          { key: 'home', label: 'Home', icon: 'home', active: false, onPress: () => router.dismissTo('/student/student-home?tab=home' as never) },
+          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.dismissTo('/student/student-home?tab=mood' as never) },
+          { key: 'community', label: 'Community', icon: 'people', active: true, onPress: () => {} },
+          // Messages tab nahi: home par already Messages button hai.
+          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: false, onPress: () => router.dismissTo('/student/student-home?tab=peer' as never) }] : []),
+          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.replace((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
+        ]}
+      />
 
       <Modal statusBarTranslucent navigationBarTranslucent
         animationType="none"
@@ -940,7 +940,7 @@ export default function BuddyConnect() {
 
       {/* Comments Modal */}
       <Modal statusBarTranslucent navigationBarTranslucent
-        animationType="fade"
+        animationType="slide"
         transparent={true}
         visible={commentsModalVisible && Boolean(viewerId) && commentsOwnerId === viewerId}
         onRequestClose={closeComments}
@@ -989,17 +989,7 @@ export default function BuddyConnect() {
                   alignItems: 'center',
                   marginBottom: 10,
                 }}>
-                  <Image fadeDuration={0}
-                    source={profilePics[selectedPostForComments.author_profile_pic || 0] ?? profilePics[0]}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 20,
-                      marginRight: 10,
-                      borderWidth: 1,
-                      borderColor: '#5B4BC4',
-                    }}
-                  />
+                  <ProfileAvatar pictureIndex={selectedPostForComments.author_profile_pic} size={30} anonymous />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <ExpertBadge authorType={selectedPostForComments.author_type} />
                     <Text style={{
@@ -1022,7 +1012,7 @@ export default function BuddyConnect() {
               </View>
             )}
 
-            <FlatList removeClippedSubviews windowSize={7} maxToRenderPerBatch={8} updateCellsBatchingPeriod={16}
+            <FlatList
               data={visibleComments}
               keyboardShouldPersistTaps="handled"
               keyExtractor={(item) => item.id}
@@ -1038,7 +1028,7 @@ export default function BuddyConnect() {
                   style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 }}
                 >
                   {commentsLoading
-                    ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Loading...</Text>
+                    ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading older comments" />
                     : <Text style={{ color: '#5B4BC4', fontWeight: '700', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>View older comments</Text>}
                 </TouchableOpacity>
               ) : undefined}
@@ -1054,17 +1044,7 @@ export default function BuddyConnect() {
                     alignItems: 'center',
                     marginBottom: 5,
                   }}>
-                    <Image fadeDuration={0}
-                      source={profilePics[item.author_profile_pic || 0] ?? profilePics[0]}
-                      style={{
-                        width: 25,
-                        height: 25,
-                        borderRadius: 16.5,
-                        marginRight: 8,
-                        borderWidth: 1,
-                        borderColor: item.isExpert ? '#8B7AC8' : '#B3A6E6',
-                      }}
-                    />
+                    <ProfileAvatar pictureIndex={item.author_profile_pic} size={25} anonymous />
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                       <Text style={{
                         fontSize: 12,

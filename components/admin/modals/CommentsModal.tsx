@@ -6,7 +6,7 @@ import { PostComment, CommunityPost } from '@/types/Community';
 import { formatRelativeTime } from '@/lib/utils';
 import { FIELD_LIMITS, validateCommunityComment } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { AutoRetry } from '@/components/AutoRetry';
 
@@ -75,7 +75,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
 
   return (
     <Modal statusBarTranslucent navigationBarTranslucent
-      animationType="fade"
+      animationType="slide"
       transparent={true}
       visible={visible}
       onRequestClose={onClose}
@@ -120,7 +120,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                 <View key={comment.id} style={styles.commentItem}>
                   <View style={styles.commentHeader}>
                     {anonymous && (
-                      <Image fadeDuration={0} source={profilePics[comment.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.commentAvatar} accessible={false} />
+                      <ProfileAvatar pictureIndex={comment.author_profile_pic} size={36} style={styles.commentAvatar} anonymous />
                     )}
                     <View style={{ flex: 1, minWidth: 0 }}>
                       {anonymous ? (

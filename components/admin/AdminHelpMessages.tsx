@@ -7,7 +7,7 @@ import { formatDateTime } from '@/lib/utils';
 import { verifyActiveAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
-import { profilePics } from '@/constants/ProfilePhotos';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { AuthorProfilePopup } from '@/components/expert/AuthorProfilePopup';
 import { fetchAuthorDetails, type AuthorDetails } from '@/lib/expertCommunityAuthor';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
@@ -363,11 +363,7 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
                       accessibilityLabel={`View details of ${messageObj.sender_name || 'help sender'}`}
                       style={styles.senderPicTouch}
                     >
-                      <Image fadeDuration={0}
-                        source={profilePics[senderPics[messageObj.sender_id] ?? 0] ?? profilePics[0]}
-                        style={styles.senderPic}
-                        accessible={false}
-                      />
+<ProfileAvatar name={messageObj.sender_name} pictureIndex={senderPics[messageObj.sender_id]} size={36} style={styles.senderPic} />
                     </TouchableOpacity>
                   ) : (
                     <View
