@@ -4,7 +4,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { facultyLabel } from '@/constants/courses';
 import { supabase } from '@/lib/supabase';
 import { decryptBookingRows } from '@/lib/privateData';
@@ -955,7 +955,7 @@ export default function ExpertClientPage() {
               accessibilityRole="button" accessibilityLabel="Load older session requests"
               accessibilityState={{ disabled: loadingMoreSessions, busy: loadingMoreSessions }}>
               {loadingMoreSessions
-                ? <ActivityIndicator color="#FFFFFF" />
+                ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Loading...</Text>
                 : <Text style={[styles.loadMoreText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load older requests</Text>}
             </TouchableOpacity>
           ) : null}
