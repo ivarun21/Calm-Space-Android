@@ -289,21 +289,30 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
       return false;
     }
 
-    // Two fast taps must not send simultaneous inserts for the same check-in.
-    if (!saveGate.current.enter()) return false;
+    // Two fast taps must not send simultaneous inserts for the same
+    // check-in, but the first tap must never be dropped either: if an
+    // earlier save is still running, wait for it and then save this
+    // tap too (same slot updates the same row). Returning false here
+    // is what made users tap a second time to save (Varun, 29 Dec).
+    const gateDeadline = Date.now() + MOOD_TIMEOUT_MS;
+    while (!saveGate.current.enter()) {
+      if (Date.now() > gateDeadline) return false;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
 
     try {
       // A mounted screen can outlive a sign-out or account switch. Do not
       // write personal wellness notes under a stale account identity.
-      // Offline me server se pehchan nahi ho sakti: login session
-      // phone par hai, mood queue me usi user ke naam save hoga aur
-      // sync ke time server khud jaanch lega.
-      const identity = isOnlineNow()
-        ? await withNetworkTimeout(
-          supabase.auth.getUser(), MOOD_TIMEOUT_MS, 'Checking your account',
-        )
-        : null;
-      if (identity && (identity.error || !isCurrentMoodAccount(userId, identity.data.user?.id))) {
+      // Pehchan phone par save session se hoti hai, network se nahi:
+      // pehle getUser() ki network jaanch pehle tap par fail/timeout
+      // hokar save rok deti thi aur dusra tap lagta tha. Server par
+      // RLS waise bhi sirf apni row likhne deta hai. Sirf pakka
+      // alag account dikhe tab roko; session na mile to userId par
+      // bharosa karo, pehla tap kabhi mat roko.
+      const { data: localSession } = await supabase.auth.getSession()
+        .catch(() => ({ data: { session: null } }));
+      const sessionUserId = localSession.session?.user?.id;
+      if (sessionUserId && !isCurrentMoodAccount(userId, sessionUserId)) {
         Alert.alert('Sign in required', 'Please sign in again before saving your mood.');
         return false;
       }
@@ -438,26 +447,37 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         return true;
       };
 
-      if (!(await updateExistingSlotEntry())) {
+      // Existing-row jaanch timeout ho jaye to pehla tap fail mat
+      // karo: seedha insert par jao, unique slot index race pakad
+      // lega aur wahan update ho jayega.
+      const updatedExisting = await updateExistingSlotEntry().catch(() => false);
+      if (!updatedExisting) {
         if (!saveError) {
-          const { data: inserted, error } = await withNetworkTimeout(
-            supabase
-              .from('mood_entries')
-              .insert([moodEntry])
-              .select('id')
-              .maybeSingle(),
-            MOOD_TIMEOUT_MS,
-            'Saving your mood',
-          );
-          if (error) {
-            // Unique slot index (20261217 migration) caught a race:
-            // the row exists now, so update it instead of failing.
-            const code = (error as { code?: string }).code;
-            if (!(finalScheduleKey && code === '23505' && await updateExistingSlotEntry())) {
-              saveError = error;
+          try {
+            const { data: inserted, error } = await withNetworkTimeout(
+              supabase
+                .from('mood_entries')
+                .insert([moodEntry])
+                .select('id')
+                .maybeSingle(),
+              MOOD_TIMEOUT_MS,
+              'Saving your mood',
+            );
+            if (error) {
+              // Unique slot index (20261217 migration) caught a race:
+              // the row exists now, so update it instead of failing.
+              const code = (error as { code?: string }).code;
+              if (!(finalScheduleKey && code === '23505'
+                && await updateExistingSlotEntry().catch(() => false))) {
+                saveError = error;
+              }
+            } else {
+              savedId = inserted?.id ?? null;
             }
-          } else {
-            savedId = inserted?.id ?? null;
+          } catch (insertError) {
+            // Insert timeout bhi pehla tap fail nahi karega: neeche
+            // queue wala raasta mood sambhal lega aur sync kar dega.
+            saveError = insertError;
           }
         }
       }
@@ -493,13 +513,11 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         void recordMoodSlotHandled(userId, entryDate, finalScheduleKey, 'done');
       }
 
-      // A successful database insert must not be reported as failed just
-      // because refreshing the read cache encounters a transient error.
-      try {
-        await queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] });
-      } catch {
-        logger.warn('Mood entry saved; refreshing history failed');
-      }
+      // Cache refresh peeche chale: save pakka ho gaya hai, popup
+      // band hona iske intezaar me mat roko, warna pehla tap
+      // atka lagta hai aur user dusra tap karta hai.
+      void queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] })
+        .catch(() => logger.warn('Mood entry saved; refreshing history failed'));
       setCurrentPromptInfo(null);
       // Activity log me mood ka emoji aur naam dikhega; notes kabhi nahi.
       void recordAudit('mood.save', 'mood_entries', savedId ? String(savedId) : null, {
