@@ -45,6 +45,7 @@ export function tabBarRoute(
     case '/expert/consultation':
       return { panel: 'expert', active: 'messages' };
     case '/expert/emergency':
+    case '/expert/location':
       return { panel: 'expert', active: 'sos' };
     // Admin
     case '/admin/admin-home':

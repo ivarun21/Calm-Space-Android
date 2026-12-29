@@ -11,6 +11,7 @@ const GLYPHS = {
   messages: 'chatbubbles-outline',
   library: 'library-outline',
   sos: 'alert-circle-outline',
+  location: 'location-outline',
   learning: 'school-outline',
   playlist: 'musical-notes-outline',
   help: 'help-buoy-outline',

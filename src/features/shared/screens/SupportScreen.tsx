@@ -74,6 +74,15 @@ export default function SupportPage() {
           </TouchableOpacity>
           )}
         </View>
+        {area === 'expert' && (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
+          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('/expert/location' as Href)} accessibilityRole="button" accessibilityLabel="Location">
+            <SupportIcon name="location" label="Location" />
+            <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Location</Text>
+          </TouchableOpacity>
+          <View style={{ flex: 1, maxWidth: 220, marginHorizontal: 10 }} />
+        </View>
+        )}
       </ScrollView>
     </View>
   );

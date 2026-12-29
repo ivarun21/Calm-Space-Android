@@ -11,9 +11,11 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { openExternalUrl } from '@/lib/externalLinkSafety';
 import {
-  isAuthorizedAdminLocationViewer,
+  isAuthorizedLocationViewer,
   isValidLocationCoordinates,
   isConfirmedLocationDeactivation,
+  isConfirmedLocationDeletion,
+  type LocationViewerRole,
   normalizeStudentLocation,
   type NormalizedStudentLocation,
 } from '@/lib/adminLocationSafety';
@@ -52,13 +54,25 @@ export default function AdminLocation() {
 }
 
 // Moderation ke Location tab mein bhi yahi list chalti hai
-// (embedded): wahan apna header/tab bar nahi, sirf list.
-export function AdminLocationContent({ embedded = false }: { embedded?: boolean }) {
+// (embedded): wahan apna header/tab bar nahi, sirf list. Expert
+// Support mein bhi bilkul yahi UI/action hai (viewerRole EXPERT);
+// Student/Peer is screen se location kabhi nahi dekh sakte.
+export function AdminLocationContent({
+  embedded = false,
+  viewerRole = 'ADMIN',
+}: {
+  embedded?: boolean;
+  viewerRole?: LocationViewerRole;
+}) {
   const { session } = useAuth();
-  const { data: adminProfile, isLoading: profileLoading } = useProfile(session?.user.id);
-  const adminId = isAuthorizedAdminLocationViewer(session?.user.id, adminProfile) ? session!.user.id : null;
+  const { data: viewerProfile, isLoading: profileLoading } = useProfile(session?.user.id);
+  const adminId = isAuthorizedLocationViewer(session?.user.id, viewerProfile, viewerRole)
+    ? session!.user.id
+    : null;
+  const cacheKey = viewerRole === 'EXPERT' ? 'expert-locations' : 'admin-locations';
   const activeAdminId = useRef<string | null>(null);
   const inactiveRequests = useRef(new Set<string>());
+  const deleteRequests = useRef(new Set<string>());
   // Fetch sequence + realtime changes seen while a fetch is running:
   // a slow fetch must neither overwrite a newer fetch nor drop a
   // realtime SOS that arrived after the fetch started (or resurrect
@@ -68,13 +82,14 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
   const [studentLocations, setStudentLocations] = useState<StudentLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [inactiveInFlightIds, setInactiveInFlightIds] = useState<Set<string>>(new Set());
+  const [deleteInFlightIds, setDeleteInFlightIds] = useState<Set<string>>(new Set());
   const [hasMoreLocations, setHasMoreLocations] = useState(false);
   const [loadingMoreLocations, setLoadingMoreLocations] = useState(false);
   const regularLoaded = useRef(0);
   const loadingMoreRef = useRef(false);
 
   // Client-side gating avoids cross-account cached data. Live RLS must
-  // independently restrict location access to authorized ADMIN accounts.
+  // independently restrict location access to authorized Expert/Admin accounts.
   const fetchStudentLocationsData = useCallback(async (viewerId: string): Promise<LocationsLoad> => {
     if (activeAdminId.current !== viewerId) return { kind: 'noop' };
     const requestSeq = ++fetchSeq.current;
@@ -82,7 +97,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
     const isCurrent = () =>
       activeAdminId.current === viewerId && fetchSeq.current === requestSeq;
     try {
-      const cached = peekScreenCache<StudentLocation[]>(viewerId, 'admin-locations');
+      const cached = peekScreenCache<StudentLocation[]>(viewerId, cacheKey);
       const wanted = Math.max(LOCATION_PAGE_SIZE, regularLoaded.current);
       // Emergency aur aam location ek saath: pehle emergency khatm
       // hone ke baad aam shuru hoti thi, SOS screen dugni der mein
@@ -139,10 +154,10 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
       if (!isCurrent()) return { kind: 'stale' };
       return {
         kind: 'failed', viewerId, requestSeq,
-        hadCache: Boolean(peekScreenCache(viewerId, 'admin-locations')),
+        hadCache: Boolean(peekScreenCache(viewerId, cacheKey)),
       };
     }
-  }, []);
+  }, [cacheKey]);
 
   const applyStudentLocations = useCallback((result: LocationsLoad) => {
     if (result.kind === 'noop' || result.kind === 'stale') return;
@@ -153,7 +168,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
       regularLoaded.current = result.regularCount;
       setHasMoreLocations(result.regularCount >= result.wanted);
       setStudentLocations(result.rows);
-      saveScreenCache(result.viewerId, 'admin-locations', result.rows);
+      saveScreenCache(result.viewerId, cacheKey, result.rows);
     } else if (!result.hadCache) {
       setStudentLocations([]);
       Alert.alert('Location unavailable', result.kind === 'error'
@@ -161,7 +176,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
         : 'Unable to load locations. Please try again.');
     }
     setIsLoading(false);
-  }, []);
+  }, [cacheKey]);
 
 
   const [prevAdminId, setPrevAdminId] = useState<string | null | undefined>(undefined);
@@ -169,10 +184,11 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
     setPrevAdminId(adminId);
     setHasMoreLocations(false);
     if (!adminId) {
+
       setStudentLocations([]);
       setIsLoading(false);
     } else {
-      const cached = peekScreenCache<StudentLocation[]>(adminId, 'admin-locations');
+      const cached = peekScreenCache<StudentLocation[]>(adminId, cacheKey);
       setStudentLocations(cached ? sortLocations(cached) : []);
       setIsLoading(!cached);
     }
@@ -181,6 +197,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
   useEffect(() => {
     activeAdminId.current = adminId;
     inactiveRequests.current.clear();
+    deleteRequests.current.clear();
     realtimeChanges.current.clear();
     regularLoaded.current = 0;
     fetchSeq.current += 1;
@@ -199,13 +216,13 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
         const otherLocations = previous.filter((item) => item.id !== row.id);
         const next = sortLocations(
           row.status === 'active' ? [row, ...otherLocations] : otherLocations);
-        saveScreenCache(adminId, 'admin-locations', next);
+        saveScreenCache(adminId, cacheKey, next);
         return next;
       });
     };
     const stopRealtime = subscribeWithResubscribe(
       () => supabase
-      .channel(uniqueChannelName('student_locations_admin_' + adminId))
+      .channel(uniqueChannelName('student_locations_' + viewerRole.toLowerCase() + '_' + adminId))
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'student_locations' },
         (payload) => applyLocation(payload.new))
@@ -219,7 +236,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
           if (deletedId == null) return;
           setStudentLocations((previous) => {
             const next = previous.filter((item) => String(item.id) !== String(deletedId));
-            saveScreenCache(adminId, 'admin-locations', next);
+            saveScreenCache(adminId, cacheKey, next);
             return next;
           });
         }),
@@ -237,7 +254,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
       if (activeAdminId.current === adminId) activeAdminId.current = null;
       stopRealtime();
     };
-  }, [adminId, fetchStudentLocationsData, applyStudentLocations]);
+  }, [adminId, cacheKey, viewerRole, fetchStudentLocationsData, applyStudentLocations]);
 
   const loadMoreLocations = async () => {
     if (!adminId || activeAdminId.current !== adminId || loadingMoreRef.current) return;
@@ -260,7 +277,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
       setStudentLocations((previous) => {
         const seen = new Set(previous.map((row) => row.id));
         const next = sortLocations([...previous, ...older.filter((row) => !seen.has(row.id))]);
-        saveScreenCache(adminId, 'admin-locations', next);
+        saveScreenCache(adminId, cacheKey, next);
         return next;
       });
     } catch {
@@ -296,7 +313,8 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
 
   const markAsInactive = async (locationId: string) => {
     if (!adminId || activeAdminId.current !== adminId ||
-        inactiveRequests.current.has(locationId)) return;
+        inactiveRequests.current.has(locationId) ||
+        deleteRequests.current.has(locationId)) return;
     inactiveRequests.current.add(locationId);
     setInactiveInFlightIds(previous => new Set(previous).add(locationId));
     try {
@@ -322,7 +340,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
       realtimeChanges.current.set(locationId, { row: null, at: Date.now() });
       setStudentLocations((previous) => {
         const next = previous.filter((row) => row.id !== locationId);
-        saveScreenCache(adminId, 'admin-locations', next);
+        saveScreenCache(adminId, cacheKey, next);
         return next;
       });
       Alert.alert('Success', 'Location marked as inactive.');
@@ -333,6 +351,52 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
     } finally {
       inactiveRequests.current.delete(locationId);
       setInactiveInFlightIds(previous => {
+        const next = new Set(previous);
+        next.delete(locationId);
+        return next;
+      });
+    }
+  };
+
+  const deleteLocation = async (locationId: string) => {
+    if (!adminId || activeAdminId.current !== adminId ||
+        deleteRequests.current.has(locationId) ||
+        inactiveRequests.current.has(locationId)) return;
+    deleteRequests.current.add(locationId);
+    setDeleteInFlightIds(previous => new Set(previous).add(locationId));
+    try {
+      const { data: identity, error: authError } = await supabase.auth.getUser();
+      if (activeAdminId.current !== adminId) return;
+      if (authError || identity.user?.id !== adminId) {
+        Alert.alert('Access denied', 'Your session has changed. Please sign in again.');
+        return;
+      }
+      const { data, error } = await supabase
+        .from('student_locations')
+        .delete()
+        .eq('id', locationId)
+        .select('id')
+        .maybeSingle();
+
+      if (activeAdminId.current !== adminId) return;
+      if (error || !isConfirmedLocationDeletion(data, locationId)) {
+        Alert.alert('Delete failed', 'Location could not be deleted. Refresh and try again.');
+        return;
+      }
+      realtimeChanges.current.set(locationId, { row: null, at: Date.now() });
+      setStudentLocations((previous) => {
+        const next = previous.filter((row) => row.id !== locationId);
+        saveScreenCache(adminId, cacheKey, next);
+        return next;
+      });
+      Alert.alert('Success', 'Location deleted.');
+    } catch {
+      if (activeAdminId.current === adminId) {
+        Alert.alert('Delete failed', 'Unable to delete location. Please try again.');
+      }
+    } finally {
+      deleteRequests.current.delete(locationId);
+      setDeleteInFlightIds(previous => {
         const next = new Set(previous);
         next.delete(locationId);
         return next;
@@ -471,7 +535,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
                     minWidth: 140,
                     minHeight: 44,
                     justifyContent: 'center',
-                    opacity: inactiveInFlightIds.has(location.id) ? 0.6 : 1
+                    opacity: inactiveInFlightIds.has(location.id) || deleteInFlightIds.has(location.id) ? 0.6 : 1
                   }}
                   onPress={() => Alert.alert(
                     'Mark location inactive?',
@@ -481,13 +545,42 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
                       { text: 'Mark Inactive', style: 'destructive', onPress: () => { void markAsInactive(location.id); } },
                     ],
                   )}
-                  disabled={inactiveInFlightIds.has(location.id)}
+                  disabled={inactiveInFlightIds.has(location.id) || deleteInFlightIds.has(location.id)}
                   accessibilityRole="button"
                   accessibilityLabel={`Mark ${location.student_name}'s location inactive`}
-                  accessibilityState={{ disabled: inactiveInFlightIds.has(location.id), busy: inactiveInFlightIds.has(location.id) }}
+                  accessibilityState={{ disabled: inactiveInFlightIds.has(location.id) || deleteInFlightIds.has(location.id), busy: inactiveInFlightIds.has(location.id) }}
                 >
                   <Text style={{ color: '#9D174D', fontSize: 14, fontWeight: 'bold', textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                     {inactiveInFlightIds.has(location.id) ? 'Marking...' : <><Ionicons name="close-circle-outline" size={15} color="#C2436B" /> Mark Inactive</>}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity activeOpacity={0.85}
+                  style={{
+                    backgroundColor: '#9D174D',
+                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    borderRadius: 999,
+                    flexBasis: '100%',
+                    minHeight: 44,
+                    justifyContent: 'center',
+                    opacity: deleteInFlightIds.has(location.id) || inactiveInFlightIds.has(location.id) ? 0.6 : 1
+                  }}
+                  onPress={() => Alert.alert(
+                    'Delete location?',
+                    `${location.student_name}'s shared location will be permanently deleted.`,
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Delete', style: 'destructive', onPress: () => { void deleteLocation(location.id); } },
+                    ],
+                  )}
+                  disabled={deleteInFlightIds.has(location.id) || inactiveInFlightIds.has(location.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${location.student_name}'s location`}
+                  accessibilityState={{ disabled: deleteInFlightIds.has(location.id) || inactiveInFlightIds.has(location.id), busy: deleteInFlightIds.has(location.id) }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: 'bold', textAlign: 'center' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                    {deleteInFlightIds.has(location.id) ? 'Deleting...' : <><Ionicons name="trash-outline" size={15} color="#FFFFFF" /> Delete</>}
                   </Text>
                 </TouchableOpacity>
               </View>

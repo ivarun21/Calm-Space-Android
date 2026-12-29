@@ -1,9 +1,21 @@
-/** Client-side location guards; the database must still enforce ADMIN-only RLS. */
+/** Client-side location guards; database RLS must still enforce Expert/Admin-only access. */
+export type LocationViewerRole = 'ADMIN' | 'EXPERT';
+
+export function isAuthorizedLocationViewer(
+  signedInUserId: string | null | undefined,
+  profile: { id?: unknown; type?: unknown } | null | undefined,
+  viewerRole: LocationViewerRole,
+): boolean {
+  return Boolean(
+    signedInUserId && profile?.id === signedInUserId && profile?.type === viewerRole,
+  );
+}
+
 export function isAuthorizedAdminLocationViewer(
   signedInUserId: string | null | undefined,
   profile: { id?: unknown; type?: unknown } | null | undefined,
 ): boolean {
-  return Boolean(signedInUserId && profile?.id === signedInUserId && profile?.type === 'ADMIN');
+  return isAuthorizedLocationViewer(signedInUserId, profile, 'ADMIN');
 }
 
 export function isValidLocationCoordinates(latitude: number, longitude: number): boolean {
@@ -17,6 +29,14 @@ export function isConfirmedLocationDeactivation(
 ): boolean {
   return Boolean(row && String(requestedId).length > 0 &&
     String(row.id) === String(requestedId) && row?.status === 'inactive');
+}
+
+export function isConfirmedLocationDeletion(
+  row: { id?: unknown } | null | undefined,
+  requestedId: number | string,
+): boolean {
+  return Boolean(row && String(requestedId).length > 0 &&
+    String(row.id) === String(requestedId));
 }
 
 export interface NormalizedStudentLocation {
@@ -41,7 +61,7 @@ function toCoordinate(value: unknown): number {
 
 /**
  * Normalize a student_locations row (fetch or realtime payload) so string
- * ids/coordinates and missing fields can never crash the admin screen
+ * ids/coordinates and missing fields can never crash the location screen
  * (e.g. latitude.toFixed on a string). Returns null for rows without an id.
  */
 export function normalizeStudentLocation(row: unknown): NormalizedStudentLocation | null {

@@ -40,6 +40,7 @@ export type Permission =
   | 'chat:send'
   | 'sos:share-location'
   | 'sos:view-locations'
+  | 'sos:manage-locations' // mark inactive / delete shared SOS locations
   | 'users:manage-roles'
   | 'users:view-all'
   | 'help:send'
@@ -63,13 +64,15 @@ const MATRIX: Record<Role, readonly Permission[]> = {
     'community:post', 'community:comment', 'booking:approve',
     'schedule:manage', 'announcement:publish', 'announcement:manage-own',
     'announcement:manage-all', 'students:view', 'peers:view',
-    'chat:send', 'sos:share-location', 'help:send',
+    'chat:send', 'sos:share-location', 'sos:view-locations',
+    'sos:manage-locations', 'help:send',
   ],
   ADMIN: [
     'community:post', 'community:comment', 'community:moderate',
     'announcement:publish', 'announcement:manage-own',
     'announcement:manage-all', 'students:view', 'peers:view', 'chat:send',
-    'sos:view-locations', 'users:manage-roles', 'users:view-all',
+    'sos:view-locations', 'sos:manage-locations',
+    'users:manage-roles', 'users:view-all',
     'help:read-all', 'reports:review',
   ],
 };
@@ -133,7 +136,7 @@ export const AUTH_LEVEL: Record<Role, number> = {
 
 /** Permissions that need an aal2 (authenticator-verified) session. */
 const SENSITIVE_PERMISSIONS: readonly Permission[] = [
-  'sos:view-locations', 'help:read-all', 'reports:review',
+  'sos:view-locations', 'sos:manage-locations', 'help:read-all', 'reports:review',
   'users:manage-roles', 'users:view-all', 'community:moderate',
 ];
 
