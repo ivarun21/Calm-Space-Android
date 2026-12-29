@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Keyboard,
+  PanResponder,
   Platform,
   StyleSheet,
   Text,
@@ -27,31 +28,16 @@ export interface GlassTabItem {
   badge?: number;
 }
 
-// Scroll content needs this much bottom room so the last item can
-// scroll clear of the floating bar.
 export const GLASS_TAB_BAR_SPACE = 104;
 
 /**
- * Floating light pastel glass pill tab bar (#F6F4FD, blue active)
- * matching the student-home design bar, identical for student,
- * expert and admin. It overlays the screen (absolute) so content
- * scrolls behind it, and the pill blurs whatever passes underneath
- * instead of sitting in its own separate section.
- *
- * Bubble indicator (Varun, 21 Dec 2026): a soft bubble sits behind
- * the active tab. Tapping another tab slides the bubble across
- * every tab in between, and the tab action runs immediately on
- * tap while the bubble is still sliding, so the page opens at
- * once. Tapping again mid-slide retargets the bubble and opens
- * that tab at once. The bar itself never moves: tab screens
- * turant badalti hain (see the layouts), koi cross-fade nahi,
- * isliye purani screen ka ghost nayi ke upar nahi dikhta.
- *
- * Android blur needs the content wrapped in a BlurTargetView and
- * handed over as blurTarget. Real blur runs on Android 12+; older
- * phones (Android 10/11) keep the translucent glass gradient, which
- * still shows content moving behind it without the heavy blur cost
- * on weak GPUs. Without a blurTarget the gradient alone is used.
+ * Floating pastel glass pill, same colours/routes for every panel.
+ * Liquid water-glass bubble (Varun, 29 Dec 2026): tap par bubble
+ * slide hota hai, ungli ghaseetne par bubble ungli ke saath bada
+ * hokar chalta hai aur chhodne par sabse paas wale tab par baith
+ * kar wahi tab kholta hai. Bar khud kabhi nahi hilta. Halka rakha
+ * hai: sirf native-driver transform, koi extra blur nahi, taaki
+ * purane phone par bhi smooth chale.
  */
 export function GlassTabBar({
   items,
@@ -62,10 +48,6 @@ export function GlassTabBar({
 }) {
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  // Sirf khuli (focused) screen ka bar dikhe: stack me neeche padi
-  // Home screen ka bar Community ke bar ke neeche dusra bar bankar
-  // dikh raha tha (Varun, 25 Dec 2026). Focus jaate hi bar gayab,
-  // wapas aate hi phir wahi ek bar.
   const [screenFocused, setScreenFocused] = useState(false);
   useFocusEffect(
     useCallback(() => {
@@ -75,28 +57,23 @@ export function GlassTabBar({
   );
   const [barWidth, setBarWidth] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [dragKey, setDragKey] = useState<string | undefined>(undefined);
 
-  // -1 on pages with no tab of their own (SOS): no bubble shows
-  // until a tab is tapped, then it slides in from the left edge.
   const activeIndex = items.findIndex((item) => item.active);
   const activeKey = items[activeIndex]?.key;
-  // What the bubble is on right now. Starts on the active tab and
-  // moves the moment a tab is tapped, before the page changes.
   const [selectedKey, setSelectedKey] = useState(activeKey);
   const [bubbleX] = useState(() => new Animated.Value(0));
+  const [bubbleScale] = useState(() => new Animated.Value(1));
   const placedRef = useRef(false);
   const targetIndexRef = useRef(activeIndex);
   const pendingTokenRef = useRef(0);
   const pendingRef = useRef(false);
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
-  // Touch-down aur release dono handlePress bulate hain; dusri
-  // baar wahi tap dobara navigation na kare, isliye yaad rakho.
   const lastTapRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  const draggingRef = useRef(false);
 
   const itemWidth = barWidth > 0 && items.length > 0 ? (barWidth - 16) / items.length : 0;
 
-  // The bar floats over content, so hide it while typing instead of
-  // letting it ride up over the keyboard and cover the input.
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -120,6 +97,18 @@ export function GlassTabBar({
     };
   }, []);
 
+  const scaleBubble = useCallback(
+    (to: number) => {
+      Animated.timing(bubbleScale, {
+        toValue: reducedMotion ? 1 : to,
+        duration: 140,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    },
+    [bubbleScale, reducedMotion],
+  );
+
   const slideBubbleTo = useCallback(
     (index: number, onArrive?: () => void) => {
       targetIndexRef.current = index;
@@ -129,43 +118,20 @@ export function GlassTabBar({
         return;
       }
       animationRef.current?.stop();
-      // Har doori par ek hi tez time: pehle doori badhne par bubble
-      // dheere hota tha (1 se 4 par 415ms), isliye door wala tab
-      // lag karta lagta tha (Varun, 23 Dec 2026). Bubble ab bhi
-      // beech wale tab paar karke slide hota hai, bas speed
-      // doori ke saath badh jaati hai taaki time hamesha utna hi
-      // rahe aur screen single click me turant khule.
-      // Exact level (Varun, 23 Dec 2026): bubble dikhe bhi aur
-      // app fast bhi lage. 48ms (pehle ka 30%) mein slide dikhta hai, par
-      // screen pehle hi badal chuki hoti hai, isliye slow kabhi
-      // nahi lagta aur bubble peeche bhi nahi rehta.
       const animation = Animated.timing(bubbleX, {
         toValue: index * itemWidth,
-        duration: 48,
+        duration: 190,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       });
       animationRef.current = animation;
-      animation.start(() => {
-        // Animation beech me ruk jaye (screen badal gayi, naya tap
-        // aa gaya) tab bhi onArrive chalao: pehle sirf finished par
-        // chalta tha, isliye pending hamesha atka rehta tha aur
-        // Home khula hone par bhi Community selected dikhta tha
-        // (Varun, 25 Dec 2026).
-        onArrive?.();
-      });
+      animation.start(() => onArrive?.());
     },
     [bubbleX, itemWidth, reducedMotion],
   );
 
-  // Coming back to this screen (for example returning from
-  // Settings) puts the bubble back on the screen's own tab.
   useFocusEffect(
     useCallback(() => {
-      // Jo screen khuli hai wahi tab selected dikhe, hamesha.
-      // Focus aate hi purana tap/pending bhool jao: pehle pending
-      // atka ho to ye sync ruk jata tha aur Home par Community
-      // selected dikhta tha (Varun, 25 Dec 2026).
       pendingRef.current = false;
       pendingTokenRef.current += 1;
       setSelectedKey(activeKey);
@@ -174,45 +140,80 @@ export function GlassTabBar({
     }, [activeIndex, activeKey, itemWidth, slideBubbleTo]),
   );
 
-  // The page changed the active tab some other way (deep link, tab
-  // param): follow it, unless a tap is already travelling.
   useEffect(() => {
-    if (pendingRef.current) return;
+    if (pendingRef.current || draggingRef.current) return;
     setSelectedKey(activeKey);
     if (placedRef.current && itemWidth) slideBubbleTo(activeIndex);
   }, [activeIndex, activeKey, itemWidth, slideBubbleTo]);
 
-  const handlePress = (item: GlassTabItem, index: number, at: number) => {
-    // Ek hi tap ke touch-down aur release me se sirf pehla chale.
-    const now = at;
-    if (lastTapRef.current.key === item.key && now - lastTapRef.current.at < 300) return;
-    lastTapRef.current = { key: item.key, at: now };
-    if (item.key === selectedKey && !pendingRef.current) {
+  const handlePress = useCallback(
+    (item: GlassTabItem, index: number, at: number, force = false) => {
+      const now = at;
+      if (!force && lastTapRef.current.key === item.key && now - lastTapRef.current.at < 300) return;
+      lastTapRef.current = { key: item.key, at: now };
+      if (item.key === selectedKey && !pendingRef.current && !force) {
+        item.onPress();
+        return;
+      }
+      const token = pendingTokenRef.current + 1;
+      pendingTokenRef.current = token;
+      pendingRef.current = true;
       item.onPress();
-      return;
-    }
-    // Latest tap wins: the bubble retargets to the tapped tab and
-    // the tab action runs immediately, in the same tap, while the
-    // bubble slide (same duration/design) plays alongside it.
-    // pendingRef only guards the focus/active sync effects until
-    // the bubble arrives; it no longer delays navigation.
-    const token = pendingTokenRef.current + 1;
-    pendingTokenRef.current = token;
-    pendingRef.current = true;
-    // Pehle screen badlo, phir bubble: bar ka re-render navigation
-    // ko ek frame bhi peeche na kare.
-    item.onPress();
-    setSelectedKey(item.key);
-    slideBubbleTo(index, () => {
-      if (pendingTokenRef.current !== token) return;
-      pendingRef.current = false;
-    });
-  };
+      setSelectedKey(item.key);
+      slideBubbleTo(index, () => {
+        if (pendingTokenRef.current !== token) return;
+        pendingRef.current = false;
+      });
+    },
+    [selectedKey, slideBubbleTo],
+  );
 
-  // Tap chal raha ho tabhi tapped tab selected dikhe; warna khuli
-  // screen ka apna tab hi selected hai. Isse purani selected state
-  // kabhi galat tab nahi dikha sakti.
-  const effectiveSelectedKey = pendingRef.current ? selectedKey : activeKey;
+  // PanResponder ek baar banta hai; latest values ref se padhta hai.
+  const dragStateRef = useRef({ items, itemWidth, handlePress, scaleBubble, slideBubbleTo });
+  dragStateRef.current = { items, itemWidth, handlePress, scaleBubble, slideBubbleTo };
+  const dragStartXRef = useRef(0);
+  const [panResponder] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+        Math.abs(gesture.dx) > 7 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+      onPanResponderGrant: () => {
+        draggingRef.current = true;
+        dragStartXRef.current = targetIndexRef.current * dragStateRef.current.itemWidth;
+        animationRef.current?.stop();
+        dragStateRef.current.scaleBubble(1.14);
+      },
+      onPanResponderMove: (_event, gesture) => {
+        const { items: tabs, itemWidth: width } = dragStateRef.current;
+        if (!width || tabs.length === 0) return;
+        const x = dragStartXRef.current + gesture.dx;
+        const clamped = Math.max(0, Math.min(x, (tabs.length - 1) * width));
+        bubbleX.setValue(clamped);
+        const nearest = Math.round(clamped / width);
+        setDragKey(tabs[nearest]?.key);
+      },
+      onPanResponderRelease: (event, gesture) => {
+        const { items: tabs, itemWidth: width, handlePress: press, scaleBubble: scale } =
+          dragStateRef.current;
+        draggingRef.current = false;
+        setDragKey(undefined);
+        scale(1);
+        if (!width || tabs.length === 0) return;
+        const x = dragStartXRef.current + gesture.dx;
+        const clamped = Math.max(0, Math.min(x, (tabs.length - 1) * width));
+        const nearest = Math.round(clamped / width);
+        const item = tabs[nearest];
+        if (item) press(item, nearest, event.nativeEvent.timestamp, true);
+      },
+      onPanResponderTerminate: () => {
+        draggingRef.current = false;
+        setDragKey(undefined);
+        dragStateRef.current.scaleBubble(1);
+        dragStateRef.current.slideBubbleTo(targetIndexRef.current);
+      },
+    }),
+  );
+
+  const effectiveSelectedKey = dragKey ?? (pendingRef.current ? selectedKey : activeKey);
 
   if (keyboardVisible || !screenFocused) return null;
 
@@ -238,15 +239,12 @@ export function GlassTabBar({
               const width = event.nativeEvent.layout.width;
               if (!width || width === barWidth) return;
               setBarWidth(width);
-              // First measure and every resize (rotation, Peer tab
-              // appearing): place the bubble straight on its tab.
               const nextItemWidth = items.length > 0 ? (width - 16) / items.length : 0;
               bubbleX.setValue(targetIndexRef.current * nextItemWidth);
               placedRef.current = true;
             }}
+            {...panResponder.panHandlers}
           >
-            {/* Soft colour blobs inside the glass, app pastel
-                colours only, like the reference pill. */}
             <View pointerEvents="none" style={[styles.blob, styles.blobLavender]} />
             <View pointerEvents="none" style={[styles.blob, styles.blobPeach]} />
             <View pointerEvents="none" style={[styles.blob, styles.blobBlue]} />
@@ -256,15 +254,29 @@ export function GlassTabBar({
                 pointerEvents="none"
                 style={[
                   styles.bubble,
-                  { width: itemWidth, transform: [{ translateX: bubbleX }] },
+                  {
+                    width: itemWidth,
+                    transform: [
+                      { translateX: bubbleX },
+                      { scaleX: bubbleScale },
+                      { scaleY: bubbleScale },
+                    ],
+                  },
                 ]}
               >
                 <LinearGradient
-                  colors={['rgba(147,197,253,0.60)', 'rgba(196,181,253,0.50)']}
+                  colors={[
+                    'rgba(255,255,255,0.72)',
+                    'rgba(147,197,253,0.42)',
+                    'rgba(196,181,253,0.46)',
+                  ]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.bubbleFill}
-                />
+                >
+                  <View pointerEvents="none" style={styles.bubbleGloss} />
+                  <View pointerEvents="none" style={styles.bubbleEdge} />
+                </LinearGradient>
               </Animated.View>
             )}
             {items.map((item, index) => {
@@ -281,7 +293,12 @@ export function GlassTabBar({
                   accessibilityState={{ selected }}
                   style={styles.item}
                 >
-                  <View style={styles.iconWrap}>
+                  <View
+                    style={[
+                      styles.iconWrap,
+                      { transform: [{ scale: selected ? 1.12 : 1 }] },
+                    ]}
+                  >
                     <Ionicons
                       name={item.icon}
                       size={22}
@@ -291,7 +308,11 @@ export function GlassTabBar({
                   </View>
                   <Text
                     style={[styles.label, selected && styles.labelActive, { flexShrink: 1 }]}
-                   numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.55}
+                    maxFontSizeMultiplier={1.15}
+                  >
                     {item.label}
                   </Text>
                 </TouchableOpacity>
@@ -375,11 +396,11 @@ const styles = StyleSheet.create({
   bubble: {
     position: 'absolute',
     left: 8,
-    top: 8,
-    bottom: 8,
+    top: 4,
+    bottom: 4,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.80)',
+    borderColor: 'rgba(255,255,255,0.90)',
     overflow: 'hidden',
     shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 3 },
@@ -390,6 +411,25 @@ const styles = StyleSheet.create({
   bubbleFill: {
     flex: 1,
     borderRadius: 999,
+  },
+  bubbleGloss: {
+    position: 'absolute',
+    left: 10,
+    right: 18,
+    top: 3,
+    height: 14,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.55)',
+  },
+  bubbleEdge: {
+    position: 'absolute',
+    left: 4,
+    right: 4,
+    bottom: 3,
+    height: 10,
+    borderRadius: 999,
+    borderBottomWidth: 2,
+    borderBottomColor: 'rgba(147,197,253,0.55)',
   },
   item: {
     flex: 1,
