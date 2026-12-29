@@ -3,8 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type * as React from 'react';
 import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { AutoRetry } from '@/components/AutoRetry';
 import { useAuth } from '@/providers/AuthProvider';
@@ -250,6 +250,40 @@ export default function Journal() {
     void load();
     return () => { active = false; };
   }, [userId, loadRetryNonce]);
+
+  // Panel badalkar ya dusre phone se wapas aane par server ki taaza
+  // copy merge ho jati hai: Student/Peer/Expert (aur role-switch
+  // Admin) sab ek hi account ka ek hi journal dekhte hain.
+  const journalFocusSeen = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!journalFocusSeen.current) {
+      journalFocusSeen.current = true;
+      return;
+    }
+    if (!userId) return;
+    let active = true;
+    void (async () => {
+      try {
+        const remote = await withNetworkTimeout(fetchRemoteJournal(userId), 10_000, 'Loading journal');
+        if (!active || activeUserRef.current !== userId) return;
+        const entries = mergeJournalEntries(journalEntriesRef.current, remote.journal);
+        const mergedGratitude = mergeGratitudeEntries(gratitudeEntriesRef.current, remote.gratitude);
+        journalEntriesRef.current = entries;
+        gratitudeEntriesRef.current = mergedGratitude;
+        setJournalEntries(entries);
+        setGratitudeEntries(mergedGratitude);
+        const selected = entries.find((e) => e.date === selectedDateRef.current);
+        if (selected && !pendingJournalSync.current.size) setJournalText(selected.text);
+        await AsyncStorage.multiSet([
+          [journalEntriesKey(userId), JSON.stringify(entries)],
+          [unifiedGratitudeKey(userId), JSON.stringify(mergedGratitude)],
+        ]);
+      } catch {
+        // Offline: phone wali copy hi dikhti rahegi, kuch mitega nahi.
+      }
+    })();
+    return () => { active = false; };
+  }, [userId]));
 
   useEffect(() => () => {
     journalSyncTimers.current.forEach((timer) => clearTimeout(timer));
@@ -957,9 +991,13 @@ export default function Journal() {
           chhupa rahe, warna likhne wali jagah dhak leta hai. */}
       {keyboardInset <= 0 && (
       <TouchableOpacity onPress={() => openGratitudeModal()}
-        style={{ position: 'absolute', right: 24, bottom: 104, width: 64, height: 64, borderRadius: 32, backgroundColor: '#E8A33D', alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
+        style={{ position: 'absolute', right: 20, bottom: 104, height: 56, borderRadius: 28, backgroundColor: '#E8A33D', flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 10, paddingRight: 18, elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
         accessibilityRole="button" accessibilityLabel="Add gratitude">
-        <Ionicons name="add" size={32} color="#FFFFFF" />
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="heart" size={20} color="#E8A33D" />
+        </View>
+        <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '800', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Gratitude</Text>
+        <Ionicons name="add" size={20} color="#FFFFFF" />
       </TouchableOpacity>
       )}
 
