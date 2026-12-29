@@ -50,6 +50,20 @@ export default function FrontPage() {
   const [isRedirecting, setIsRedirecting] = useState(false);
   // Synchronous guards prevent duplicate auth requests before React rerenders.
   const loginRequestInFlight = useRef(false);
+  // Login slow lagne ki badi wajah: registration lookup aur
+  // login-block check button dabane ke baad ek ke baad ek network
+  // par jate the, phir sign-in, phir blocked check, tab toast.
+  // Ab identifier sahi likhte hi pehle do check peeche taiyaar ho
+  // jate hain; button par sirf asal sign-in ka wait rehta hai.
+  const loginPrepareRef = useRef<{
+    key: string;
+    startedAt: number;
+    work: Promise<{
+      email: string | null;
+      lookupFailed: boolean;
+      block: Awaited<ReturnType<typeof checkLoginBlock>>;
+    }>;
+  } | null>(null);
   // User ne box mein khud likha ho to saved identifier us par
   // nahi chadhna chahiye (autofill sirf khaali box bharta hai).
   const loginEditedRef = useRef(false);
@@ -186,6 +200,40 @@ export default function FrontPage() {
       : null;
   };
 
+  const prepareLogin = (parsedInput: NonNullable<ReturnType<typeof parseLoginInput>>) => {
+    const key = `${parsedInput.kind}:${parsedInput.value}`;
+    const cached = loginPrepareRef.current;
+    if (cached?.key === key && Date.now() - cached.startedAt < 30_000) {
+      return cached.work;
+    }
+    const work = (async () => {
+      let email: string | null = parsedInput.value;
+      let lookupFailed = false;
+      if (parsedInput.kind === 'registration') {
+        const resolved = await resolveLoginEmail(parsedInput.value);
+        email = resolved.email?.trim().toLowerCase() ?? null;
+        lookupFailed = resolved.lookupFailed;
+      }
+      const block = email && !lookupFailed
+        ? await checkLoginBlock(email)
+        : { blocked: false } as Awaited<ReturnType<typeof checkLoginBlock>>;
+      return { email, lookupFailed, block };
+    })();
+    loginPrepareRef.current = { key, startedAt: Date.now(), work };
+    return work;
+  };
+
+  // Password likhne ke time mein lookup/block check peeche ho
+  // jaye. Sirf sahi identifier par, thoda ruk kar, taaki har
+  // akshar par network call na jaye.
+  useEffect(() => {
+    const parsedInput = parseLoginInput();
+    if (!parsedInput) return;
+    const timer = setTimeout(() => { void prepareLogin(parsedInput); }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loginInput]);
+
 useEffect(() => {
   let cancelled = false;
   const redirectUser = async () => {
@@ -315,55 +363,36 @@ useEffect(() => {
     try {
       // Validated above: emails arrive trimmed/lowercased, registration
       // numbers are digits only.
-      let email = parsedInput.value;
-
-      if (parsedInput.kind === 'registration') {
-        // Find user by registration number
-        const { email: resolvedEmail, lookupFailed } =
-          await resolveLoginEmail(parsedInput.value);
-        const profileData = resolvedEmail ? { email: resolvedEmail } : null;
-        const profileError = lookupFailed ? new Error('lookup failed') : null;
-        
-        if (profileError) {
-          logger.error('Profile lookup error during login', profileError);
-          Toast.show({
-            type: 'error',
-            text1: 'Registration-number login unavailable',
-            text2: 'Please sign in with your email address instead.',
-            position: 'top',
-            visibilityTime: 3000
-          });
-          setIsLoading(false);
-          return;
-        }
-        
-        if (!profileData) {
-          logger.info('Login attempt with non-existent registration number');
-          Toast.show({
-            type: 'error',
-            text1: ACCOUNT_NOT_FOUND_MESSAGE,
-            position: 'top',
-            visibilityTime: 2000
-          });
-          setIsLoading(false);
-          return;
-        }
-        
-        email = profileData.email.trim().toLowerCase();
+      const prepared = await prepareLogin(parsedInput);
+      if (parsedInput.kind === 'registration' && prepared.lookupFailed) {
+        Toast.show({
+          type: 'error',
+          text1: 'Registration-number login unavailable',
+          text2: 'Please sign in with your email address instead.',
+          position: 'top',
+          visibilityTime: 3000
+        });
+        return;
       }
-      
-      // 1-minute pause after repeated wrong attempts (account + IP,
-      // counted server-side). Fail-open if the guard is not live yet.
-      const block = await checkLoginBlock(email);
-      if (block.blocked) {
+      if (!prepared.email) {
+        logger.info('Login attempt with non-existent registration number');
+        Toast.show({
+          type: 'error',
+          text1: ACCOUNT_NOT_FOUND_MESSAGE,
+          position: 'top',
+          visibilityTime: 2000
+        });
+        return;
+      }
+      const email = prepared.email;
+      if (prepared.block.blocked) {
         Toast.show({
           type: 'error',
           text1: 'Please wait a minute',
-          text2: loginBlockMessage(block.secondsLeft),
+          text2: loginBlockMessage(prepared.block.secondsLeft),
           position: 'top',
           visibilityTime: 3000,
         });
-        setIsLoading(false);
         return;
       }
 
@@ -374,18 +403,20 @@ useEffect(() => {
         'Sign in',
       );
       if (error) {
-        const after = await recordLoginAttempt(email, false);
-        if (after.blocked) {
-          Toast.show({
-            type: 'error',
-            text1: 'Please wait a minute',
-            text2: loginBlockMessage(after.secondsLeft),
-            position: 'top',
-            visibilityTime: 3000,
-          });
-          setIsLoading(false);
-          return;
-        }
+        loginPrepareRef.current = null;
+        // Galti ka toast turant; attempt record peeche. Record se
+        // 1-minute pause lage to woh sandesh uske baad aayega.
+        void recordLoginAttempt(email, false).then((after) => {
+          if (after.blocked) {
+            Toast.show({
+              type: 'error',
+              text1: 'Please wait a minute',
+              text2: loginBlockMessage(after.secondsLeft),
+              position: 'top',
+              visibilityTime: 3000,
+            });
+          }
+        });
         const authError = getAuthErrorDetails(error, 'Login failed');
         Toast.show({
           type: 'error',
@@ -394,23 +425,28 @@ useEffect(() => {
           position: 'top',
           visibilityTime: authError.title === 'Account blocked' ? 4000 : 2000,
         });
-        setIsLoading(false);
         return;
       }
-      
-      // Admin-blocked hai to success dikhaye bina hi bahar rakho.
-      if (signInData.user?.id &&
-          await fetchAdminBlockedStatus(signInData.user.id)) {
-        beginIntentionalSignOut(); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-        setPassword('');
-        setIsLoading(false);
-        Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
-        return;
-      }
+
+      loginPrepareRef.current = null;
       // Agli baar ke liye ye email/registration number yaad
       // rakho (password kabhi nahi).
       void saveLoginIdentifier(parsedInput.value);
+      // Success toast sign-in pakka hote hi turant. Blocked
+      // check peeche chalta hai (AuthProvider bhi wahi jaanch
+      // karta hai); blocked nikle to turant bahar + saaf sandesh.
+      // Pehle toast is network check ke baad aata tha, isliye
+      // login ho jaane par bhi der se dikhta tha.
       Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 2000 });
+      if (signInData.user?.id) {
+        const signedInUserId = signInData.user.id;
+        void fetchAdminBlockedStatus(signedInUserId).then(async (blocked) => {
+          if (!blocked) return;
+          beginIntentionalSignOut();
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
+        }).catch(() => undefined);
+      }
       // Password se private key banti hai: dusre phone par wahi login
       // se messages/journal khul jate hain. Purane booking reason
       // plain hain to encrypt migration bhi yahin se chalta hai.

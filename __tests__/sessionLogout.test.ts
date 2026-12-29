@@ -35,7 +35,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 jest.mock('@/lib/supabase', () => ({
-  supabase: { auth: { getUser: jest.fn(), signOut: jest.fn() } },
+  supabase: { auth: { getUser: jest.fn(), getSession: jest.fn(), signOut: jest.fn() } },
 }));
 
 jest.mock('@/lib/notificationService', () => ({
@@ -53,6 +53,9 @@ describe('account-safe logout', () => {
     jest.clearAllMocks();
     (supabase.auth.getUser as jest.Mock).mockResolvedValue({
       data: { user: { id: 'account-a' } }, error: null,
+    });
+    (supabase.auth.getSession as jest.Mock).mockResolvedValue({
+      data: { session: { user: { id: 'account-a' } } }, error: null,
     });
     (supabase.auth.signOut as jest.Mock).mockResolvedValue({ error: null });
     (waitForPushRegistration as jest.Mock).mockResolvedValue(undefined);
@@ -87,9 +90,13 @@ describe('account-safe logout', () => {
   });
 
   it('never signs out a different account after an account switch', async () => {
-    (supabase.auth.getUser as jest.Mock)
-      .mockResolvedValueOnce({ data: { user: { id: 'account-a' } }, error: null })
-      .mockResolvedValueOnce({ data: { user: { id: 'account-b' } }, error: null });
+    (supabase.auth.getSession as jest.Mock)
+      .mockResolvedValueOnce({
+        data: { session: { user: { id: 'account-a' } } }, error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { session: { user: { id: 'account-b' } } }, error: null,
+      });
     await expect(signOutCurrentSession()).rejects.toThrow('account changed');
     expect(supabase.auth.signOut).not.toHaveBeenCalled();
     expect(endPushLogout).toHaveBeenCalledWith('account-a');

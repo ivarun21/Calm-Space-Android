@@ -353,8 +353,11 @@ export async function revokeCurrentDevicePushToken(userId: string): Promise<bool
   if (!userId) return false;
   try {
     const { supabase } = await import('./supabase');
-    const { data: identity, error: authError } = await supabase.auth.getUser();
-    if (authError || identity.user?.id !== userId) return false;
+    // Pehchan phone par save session se: server check (getUser)
+    // logout ko do baar network par rokta tha. Token delete par
+    // server apni jaanch waise bhi karta hai.
+    const { data: identity } = await supabase.auth.getSession();
+    if (identity.session?.user.id !== userId) return false;
 
     let token = savedTokens.get(userId);
     if (!token) {
@@ -375,8 +378,8 @@ export async function revokeCurrentDevicePushToken(userId: string): Promise<bool
       token = typeof deviceToken.data === 'string' ? deviceToken.data : undefined;
     }
     if (!token) return false;
-    const { data: latest, error: latestError } = await supabase.auth.getUser();
-    if (latestError || latest.user?.id !== userId) return false;
+    const { data: latest } = await supabase.auth.getSession();
+    if (latest.session?.user.id !== userId) return false;
 
     const { data: removed, error } = await supabase.from('push_tokens')
       .delete()

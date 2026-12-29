@@ -17,6 +17,7 @@ import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSec
 import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+import Toast from 'react-native-toast-message';
 
 
 
@@ -53,6 +54,12 @@ export default function AdminSetting() {
               }
               void status;
               router.replace('/');
+              Toast.show({
+                type: 'success',
+                text1: 'Log out successful',
+                position: 'bottom',
+                visibilityTime: 2500,
+              });
             } catch {
               // Keep the current screen rather than treating an error as logout.
               Alert.alert('Error', 'Logout could not be completed. Please try again.');

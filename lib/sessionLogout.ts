@@ -136,37 +136,41 @@ async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
   let pushTokenRemoved = false;
   let signedOut = false;
   try {
-    // Har kadam bandha hua hai: slow network par logout hamesha
-    // ke liye atka na rahe, button busy state me fas na jaye.
-    const { data, error } = await withNetworkTimeout(
-      supabase.auth.getUser(), 10_000, 'Logout check',
-    ).catch(() => ({ data: { user: null }, error: new Error('timeout') }));
-    if (!error) userId = data.user?.id ?? null;
+    // Logout slow lagne ki wajah: pehle server se user check,
+    // phir push registration ka wait, token delete ke andar do
+    // aur server check, phir dobara user check, phir signOut,
+    // phir saari safai ek ke baad ek — toast/navigation sabse
+    // aakhir mein. Ab pehchan phone par save session se turant
+    // (network nahi), har wait bandha hua chhota, aur safai
+    // saath-saath chalti hai.
+    const { data: sessionData } = await withNetworkTimeout(
+      supabase.auth.getSession(), 5_000, 'Logout check',
+    ).catch(() => ({ data: { session: null } }));
+    userId = sessionData.session?.user.id ?? null;
     if (!userId) {
-      // Server check time par na ho to phone par save session se
-      // user pehchano, warna signOut ke baad local saaf hi nahi
-      // hoga aur private key phone par reh jayegi.
-      const { data: sessionData } = await withNetworkTimeout(
-        supabase.auth.getSession(), 5_000, 'Logout check',
-      ).catch(() => ({ data: { session: null } }));
-      userId = sessionData.session?.user.id ?? null;
+      const { data, error } = await withNetworkTimeout(
+        supabase.auth.getUser(), 5_000, 'Logout check',
+      ).catch(() => ({ data: { user: null }, error: new Error('timeout') }));
+      if (!error) userId = data.user?.id ?? null;
     }
 
     if (userId) {
       beginPushLogout(userId);
       await withNetworkTimeout(
-        waitForPushRegistration(userId), 10_000, 'Push cleanup',
+        waitForPushRegistration(userId), 1_500, 'Push cleanup',
       ).catch(() => undefined);
       pushTokenRemoved = await withNetworkTimeout(
-        revokeCurrentDevicePushToken(userId), 15_000, 'Push cleanup',
+        revokeCurrentDevicePushToken(userId), 4_000, 'Push cleanup',
       ).catch(() => false);
 
-      const { data: latest, error: latestError } = await withNetworkTimeout(
-        supabase.auth.getUser(), 10_000, 'Logout check',
-      ).catch(() => ({ data: { user: null }, error: new Error('timeout') }));
-      // Pakka dusra account dikhe tabhi roko; sirf timeout par
-      // logout rokna user ko andar fasaa deta tha.
-      if (!latestError && latest.user?.id && latest.user.id !== userId) {
+      // Account beech mein badal gaya ho to naye account ko
+      // logout mat karo. Ye jaanch phone par save session se
+      // hai, network par nahi, isliye turant hoti hai.
+      const { data: latest } = await withNetworkTimeout(
+        supabase.auth.getSession(), 5_000, 'Logout check',
+      ).catch(() => ({ data: { session: null } }));
+      const latestUserId = latest.session?.user.id ?? null;
+      if (latestUserId && latestUserId !== userId) {
         throw new Error('Active account changed during logout');
       }
     }
@@ -191,25 +195,25 @@ async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
     // chat/screen cache, journal, gratitude, settings prefs,
     // private key, recovery flag, role/profile cache, aur chal
     // raha unlock bhi bekaar (clearPrivateDataKeys ke andar).
-    if (userId) {
-      // Logout pakka hone ke baad hi quote schedule band karo;
-      // sign-out fail ho to schedule chalta rahega. Iske baad
-      // clearLocalNotificationsAfterLogout baaki local schedule
-      // (mood samet) bhi saaf karta hai.
-      await withNetworkTimeout(
-        cancelMotivationalQuoteSchedule(userId), 10_000, 'Notification cleanup',
-      ).catch(() => undefined);
-      await withNetworkTimeout(
-        clearLocalAccountData(userId, [], true), 15_000, 'Local cleanup',
-      ).catch(() => undefined);
-    }
-
-    return {
-      pushTokenRemoved,
-      localNotificationsCleared: await withNetworkTimeout(
+    // Teeno safai saath-saath: pehle ek ke baad ek chalti thi
+    // aur navigation/toast teeno ka time jod kar rukta tha.
+    const [, , localNotificationsCleared] = await Promise.all([
+      userId
+        ? withNetworkTimeout(
+          cancelMotivationalQuoteSchedule(userId), 10_000, 'Notification cleanup',
+        ).catch(() => undefined)
+        : Promise.resolve(undefined),
+      userId
+        ? withNetworkTimeout(
+          clearLocalAccountData(userId, [], true), 15_000, 'Local cleanup',
+        ).catch(() => undefined)
+        : Promise.resolve(undefined),
+      withNetworkTimeout(
         clearLocalNotificationsAfterLogout(), 10_000, 'Notification cleanup',
       ).catch(() => false),
-    };
+    ]);
+
+    return { pushTokenRemoved, localNotificationsCleared };
   } finally {
     if (userId) {
       endPushLogout(userId);
