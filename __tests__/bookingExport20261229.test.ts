@@ -71,5 +71,7 @@ describe('booking export compact UI', () => {
     expect(source).toContain('<DateField label="From date"');
     expect(source).toContain('useKeyboardComposerInset');
     expect(source).toContain('paddingBottom: 16 + exportKeyboardInset');
+    expect(source).toContain('Animated.timing(exportAnim');
+    expect(source).toContain('LayoutAnimation.Presets.easeInEaseOut');
   });
 });

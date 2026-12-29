@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet,
+  Animated, Keyboard, KeyboardAvoidingView, LayoutAnimation, Modal,
+  Platform, ScrollView, StyleSheet, UIManager,
   Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +26,11 @@ import {
 } from '@/lib/bookingExport';
 import { DateField } from '@/components/DateField';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
+
+if (Platform.OS === 'android'
+  && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 interface Props {
   onOpenSos: () => void;
@@ -92,6 +98,22 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   // Chhoti screen: Who/Date/Status alag popup mein (Varun, 29 Dec 2026).
   const [exportPicker, setExportPicker] = useState<'scope' | 'date' | 'status' | null>(null);
   const exportKeyboardInset = useKeyboardComposerInset();
+  const exportAnim = useRef(new Animated.Value(0)).current;
+  const exportPickerAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!showExport) return;
+    exportAnim.setValue(0);
+    Animated.timing(exportAnim, {
+      toValue: 1, duration: 220, useNativeDriver: true,
+    }).start();
+  }, [showExport, exportAnim]);
+  useEffect(() => {
+    if (!exportPicker) return;
+    exportPickerAnim.setValue(0);
+    Animated.timing(exportPickerAnim, {
+      toValue: 1, duration: 180, useNativeDriver: true,
+    }).start();
+  }, [exportPicker, exportPickerAnim]);
   const [bookingsExpanded, setBookingsExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   // SOS may only say "all clear" after a fresh successful check
@@ -499,7 +521,13 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
           <TouchableOpacity style={styles.filterMenuBackdrop} activeOpacity={1}
             onPress={closeExport}
             accessibilityRole="button" accessibilityLabel="Close export" />
-          <View style={[styles.filterMenuCard, styles.exportCard]}>
+          <Animated.View style={[styles.filterMenuCard, styles.exportCard, {
+              opacity: exportAnim,
+              transform: [
+                { translateY: exportAnim.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
+                { scale: exportAnim.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+              ],
+            }]}>
             <View style={styles.exportTitleRow}>
               <Text style={[styles.filterMenuTitle, styles.exportTitle]}>Export bookings</Text>
               <TouchableOpacity activeOpacity={0.85} style={styles.exportClose}
@@ -566,7 +594,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
               <Ionicons name="download-outline" size={19} color="#FFFFFF" />
               <Text style={styles.downloadText}>{exporting ? 'Preparing...' : 'Download Excel'}</Text>
             </TouchableOpacity>
-          </View>
+          </Animated.View>
 
           {/* Who / Date / Status ka alag chhota popup */}
           {exportPicker && (
@@ -574,7 +602,13 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
               <TouchableOpacity style={styles.filterMenuBackdrop} activeOpacity={1}
                 onPress={() => setExportPicker(null)}
                 accessibilityRole="button" accessibilityLabel="Close choice" />
-              <View style={styles.filterMenuCard}>
+              <Animated.View style={[styles.filterMenuCard, styles.exportPickerCard, {
+                opacity: exportPickerAnim,
+                transform: [
+                  { translateY: exportPickerAnim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
+                  { scale: exportPickerAnim.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+                ],
+              }]}>
                 <Text style={styles.filterMenuTitle}>
                   {exportPicker === 'scope' ? 'Whose bookings?'
                     : exportPicker === 'date' ? 'Date' : 'Status'}
@@ -584,6 +618,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
                   nestedScrollEnabled showsVerticalScrollIndicator={false}>
                   {exportPicker === 'scope' && exportScopeOptions.map(([value, label]) =>
                     exportPickerOption(value, label, exportScope === value, () => {
+                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
                       setExportScope(value); setExportName(''); setExportPicker(null);
                     }))}
                   {exportPicker === 'date' && exportRangeOptions.map(([value, label]) =>
@@ -618,7 +653,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
                     </TouchableOpacity>
                   </>
                 )}
-              </View>
+              </Animated.View>
             </View>
           )}
         </KeyboardAvoidingView>
@@ -882,7 +917,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#5B4BC4', flexShrink: 0,
   },
   exportButtonText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
-  exportCard: { maxHeight: '88%', padding: 16 },
+  exportCard: { maxHeight: '88%', padding: 18, borderRadius: 28, backgroundColor: '#FCFAFF', borderWidth: 1, borderColor: '#E4DBFA', shadowColor: '#5B4BC4', shadowOpacity: 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 10 },
   exportTitleRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
@@ -911,6 +946,7 @@ const styles = StyleSheet.create({
   exportNameRowActive: { backgroundColor: '#EFE9FB', borderColor: '#5B4BC4' },
   exportNameText: { fontSize: 15, fontWeight: '600', color: '#171233', flex: 1, minWidth: 0 },
   exportCount: { marginTop: 0 },
+  exportPickerCard: { borderRadius: 28, backgroundColor: '#FCFAFF', borderWidth: 1, borderColor: '#E4DBFA', shadowColor: '#5B4BC4', shadowOpacity: 0.2, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 9 },
   exportPickerOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28,
@@ -924,7 +960,8 @@ const styles = StyleSheet.create({
   downloadBtn: {
     minHeight: 52, flexDirection: 'row', gap: 8, justifyContent: 'center',
     alignItems: 'center', borderRadius: 26, backgroundColor: '#5B4BC4',
-    flexShrink: 0,
+    flexShrink: 0, shadowColor: '#5B4BC4', shadowOpacity: 0.3,
+    shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6,
   },
   downloadText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
   note: { fontSize: 14, color: '#4B4560', marginTop: 4 },
