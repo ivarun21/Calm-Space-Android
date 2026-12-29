@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { activityLabel } from '@/lib/integrity';
@@ -788,7 +788,7 @@ export function ActivityLogs() {
           accessibilityLabel="Load more logs"
         >
           {recentLoadingMore
-            ? <ActivityIndicator color="#5B4BC4" accessibilityLabel="Loading more logs" />
+            ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Loading...</Text>
             : <Text style={[styles.loadMoreText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load more logs</Text>}
         </TouchableOpacity>
       )}
